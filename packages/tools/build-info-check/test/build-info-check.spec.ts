@@ -8,6 +8,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -350,5 +351,106 @@ describe('[build-info-check] a project whose root folder is the workspace', () =
     put(ws, infoOf('lib'), '{');
     expect(notes(ws, ['--build', 'wide'])).toStrictEqual([unreadable(infoOf('lib'))]);
     expect(stateOf(ws, others)).toStrictEqual(before);
+  });
+});
+
+const LAYOUT_INFO = 'lib/out-tsc/lib/tsconfig.tsbuildinfo';
+
+function layoutWorkspace(
+  options: Readonly<Record<string, unknown>>,
+  extra: Readonly<Record<string, unknown>> = {},
+): string {
+  const ws = workspace();
+  put(ws, 'lib/tsconfig.json', {
+    extends: '../tsconfig.base.json',
+    compilerOptions: {
+      rootDir: 'src',
+      outDir: 'out-tsc/lib',
+      tsBuildInfoFile: 'out-tsc/lib/tsconfig.tsbuildinfo',
+      rewriteRelativeImportExtensions: false,
+      ...options,
+    },
+    files: ['src/files.ts', 'src/extra.mts', 'src/hand.d.ts'],
+    ...extra,
+  });
+  return ws;
+}
+
+function expectRepair(ws: string, info: string, types: string): void {
+  built(ws, 'dep');
+  const infos = [info, infoOf('dep')];
+  const before = stateOf(ws, infos);
+  expect(compile(ws, 'dep', CHECKED), info).toStrictEqual({ status: 0, stdout: '', stderr: '' });
+  expect(stateOf(ws, infos)).toStrictEqual(before);
+  const lost = `${types}/files.d.ts`;
+  const repaired = { status: 0, stdout: '', stderr: `${incomplete(info, 1, lost)}\n` };
+  lose(ws, lost);
+  expect(compile(ws, 'lib', CHECKED)).toStrictEqual(repaired);
+  lose(ws, lost);
+  lose(ws, 'dep/out-tsc');
+  expect(compile(ws, 'dep', CHECKED)).toStrictEqual(repaired);
+  expect(has(ws, lost)).toBe(true);
+  put(ws, info, '{');
+  expect(notes(ws, ['--build', 'lib'])).toStrictEqual([unreadable(info)]);
+  expect(has(ws, info)).toBe(false);
+}
+
+describe('[build-info-check] the folders of the declaration files and of the build info file', () => {
+  it('[LDF-12] a declaration folder of its own is checked and named in the note', () => {
+    for (const folder of ['out-tsc/lib/types', 'out-tsc/types']) {
+      expectRepair(layoutWorkspace({ declarationDir: folder }), LAYOUT_INFO, `lib/${folder}`);
+    }
+  });
+
+  it('[LDF-13] a declaration folder from an extended config is checked and named in the note', () => {
+    const ws = layoutWorkspace({}, { extends: '../shared/tsconfig.types.json' });
+    put(ws, 'shared/tsconfig.types.json', {
+      extends: '../tsconfig.base.json',
+      compilerOptions: { declarationDir: '../lib/out-tsc/types' },
+    });
+    expectRepair(ws, LAYOUT_INFO, 'lib/out-tsc/types');
+  });
+
+  it('[LDF-14] a build info file beside the output folder is checked and removed', () => {
+    for (const info of ['out-tsc/tsconfig.lib.tsbuildinfo', 'out-tsc/cache/lib.tsbuildinfo']) {
+      expectRepair(layoutWorkspace({ tsBuildInfoFile: info }), `lib/${info}`, 'lib/out-tsc/lib');
+    }
+  });
+
+  it('[LDF-15] [regression] a configured path that is no build info file of the workspace stays', () => {
+    const ws = workspace();
+    put(ws, 'notes.txt', '{');
+    put(ws, 'top.tsbuildinfo', '{');
+    put(ws, 'elsewhere/linked.tsbuildinfo', '{');
+    symlinkSync(path.join(ws, 'elsewhere'), path.join(ws, 'lib/linked'), 'dir');
+    const forms = [
+      ['src/files.ts', 'lib/src/files.ts'],
+      ['tsconfig.json', 'lib/tsconfig.json'],
+      ['../package.json', 'package.json'],
+      ['../dep/src/use.ts', 'dep/src/use.ts'],
+      ['../notes.txt', 'notes.txt'],
+      [path.join(ws, 'notes.txt'), 'notes.txt'],
+      ['linked/linked.tsbuildinfo', 'elsewhere/linked.tsbuildinfo'],
+    ] as const;
+    const expectKept = (cwd: string, info: string, file: string): void => {
+      const compilerOptions = { rootDir: 'src', outDir: 'out-tsc', tsBuildInfoFile: info };
+      put(ws, 'lib/tsconfig.json', { compilerOptions });
+      const before = stateOf(ws, [file]);
+      expect(notes(cwd, ['--build', path.join(ws, 'lib')]), info).toStrictEqual([]);
+      expect(stateOf(ws, [file]), info).toStrictEqual(before);
+    };
+    for (const [info, file] of forms) expectKept(ws, info, file);
+    expectKept(path.join(ws, 'lib'), '../top.tsbuildinfo', 'top.tsbuildinfo');
+  });
+
+  it('[LDF-16] [regression] a declaration input for another file extension counts as no missing file', () => {
+    const files = ['src/files.ts', 'src/theme.d.css.ts'];
+    const ws = layoutWorkspace({ allowArbitraryExtensions: true }, { files });
+    put(ws, 'lib/src/theme.d.css.ts', 'export declare const y: number;\n');
+    built(ws, 'lib');
+    expect(listed(ws, LAYOUT_INFO, 'theme.d.css.ts')).toStrictEqual(['../../src/theme.d.css.ts']);
+    const before = stateOf(ws, [LAYOUT_INFO]);
+    expect(notes(ws, ['--build', 'lib'])).toStrictEqual([]);
+    expect(stateOf(ws, [LAYOUT_INFO])).toStrictEqual(before);
   });
 });
