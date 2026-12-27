@@ -961,6 +961,25 @@
                 "FakeClockOptions",
                 "fakeClock"
               ],
+              "packages/kernel/src/guards.ts": [
+                "UnknownFunction",
+                "UnknownRecord",
+                "errorCode",
+                "errorMessage",
+                "isArray",
+                "isBoolean",
+                "isFunction",
+                "isNonNegativeFinite",
+                "isNonNegativeInteger",
+                "isNonNegativeSafeInteger",
+                "isNumber",
+                "isPositiveSafeInteger",
+                "isRecord",
+                "isRecordOrArray",
+                "isString",
+                "outcomeMessage",
+                "propertyOf"
+              ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
@@ -1092,12 +1111,16 @@
                 "checkFixMessages",
                 "rowOf"
               ],
+              "packages/lint/src/catalogue/freeze.ts": ["deepFreeze"],
               "packages/lint/src/catalogue/row-types.ts": [
                 "CatalogueRow",
                 "CompilerFlag",
                 "CompilerFlagNeed",
+                "LintHost",
                 "RuleNeeds"
               ],
+              "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
+              "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
               "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
               "packages/lint/src/compiler-flags.ts": [
                 "CompilerFlags",
@@ -1105,9 +1128,11 @@
                 "LeftOutRule",
                 "filterByCompilerFlags"
               ],
+              "packages/lint/src/internal/define-row.ts": ["defineRow"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+              "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
               "packages/lint/src/limits.ts": [
                 "DEFAULT_RECOMMENDED_COMPLEXITY",
                 "DEFAULT_RECOMMENDED_MAX_DEPTH",
@@ -1151,10 +1176,34 @@
                 "renderOxlintPreset"
               ],
               "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
-              "packages/lint/src/rules/migrate-combinators/suggest.ts": [
-                "CallSpec",
-                "TextOf",
-                "callSpecOf"
+              "packages/lint/src/repo/repo-configs.ts": [
+                "RepoConfigs",
+                "RepoSettings",
+                "changedHints",
+                "gateBlocks",
+                "repoConfigsFor",
+                "rootBlocks"
+              ],
+              "packages/lint/src/repo/rule-blocks.ts": [
+                "HostBlock",
+                "InternalGate",
+                "InternalLevel",
+                "InternalSetting",
+                "RuleRow"
+              ],
+              "packages/lint/src/repo/scopes.ts": [
+                "RepoLayout",
+                "Scope",
+                "ScopeRef",
+                "Scopes",
+                "scopeRef"
+              ],
+              "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
+              "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+              "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+                "DepDeclaration",
+                "DepNameConflict",
+                "findConflictingDepNames"
               ],
               "packages/lint/src/types.ts": [
                 "BetterEffectLintPlugin",
@@ -1193,12 +1242,6 @@
                 "StandardSchema"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
-              "packages/test/src/fake-clock.ts": [
-                "DEFAULT_FAKE_CLOCK_START",
-                "FakeClock",
-                "FakeClockOptions",
-                "fakeClock"
-              ],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
