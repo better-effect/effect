@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T070052Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 4 requests changes to #449 for four findings. RED needs the lint baseline and mapping hash pins. Root imports, mixed-library reports and capture of unrelated transaction calls need fixes. Agreed on criteria 1, 6 and 8. The earlier retry concern is resolved.",
+  "verification": "Read inputs/issue.md, body history, prior verdicts and answers, Q482, dependencies, cited decisions and source at 751bf150. inputs/plan-base-check.txt exited 1 with 28 changed files. inputs/changed-lint.txt did not run because no existing How path was identified. inputs/plan-proof.md says none. Skipped reruns for a stale base. No test passes claimed. AC1 pg without Drizzle should write and import Kysely with retry off. generate.ts and kit/generated.ts show a root path mismatch (MSQ-14). AC2 ClickHouse should stay with a driver and alternative in the report. codemod.ts residualOf and report-sites.ts resolveSite support MSQ-08/17. AC3 pnpm check should pass. changed-lint-baseline.spec.ts CLB-1 and mapping-frozen.spec.ts FM-08 pin values missing from RED. AC4 Drizzle projects should get Drizzle even with both dependencies. upgrade/pipeline.ts and codemod-rules.ts support MSQ-15/16, but report-stage.ts can retain both modules for MSQ-20. AC5 no driver should yield no SQL change or report, covered by the planned import guard and MSQ-12. AC6 a second migration should be stable with no retry, codemod.ts fixToFixpoint and MSQ-13/19. AC7 nested pg should use savepoints, unconfirmed libSQL should stay and report. Read transaction-kysely.ts, S-kysely-03/05 and MSQ-23/24/29. AC8 a deadlock should leave one attempt with no new mark. Read transaction.ts, both overloads, TX-30 through TX-33, MSQ-28/29 and the guide. Unrelated free names need a guard.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
