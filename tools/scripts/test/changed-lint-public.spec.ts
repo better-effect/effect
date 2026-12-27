@@ -15,6 +15,7 @@ const CORE_ENTRY = 'packages/core/src/index.ts';
 const LINT_ENTRY = 'packages/lint/src/lint.plugin.ts';
 const SCHEDULE_ENTRY = 'packages/schedule/src/index.ts';
 const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
+const SQL_PG_ENTRY = 'packages/sql-pg/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
 const TEST_ENTRY = 'packages/test/src/index.ts';
 const WIRE_ENTRY = 'packages/wire/src/index.ts';
@@ -131,6 +132,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
       LINT_ENTRY,
       SCHEDULE_ENTRY,
       SCHEMA_ENTRY,
+      SQL_PG_ENTRY,
       SYNC_ENTRY,
       TEST_ENTRY,
       WIRE_ENTRY,
