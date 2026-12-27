@@ -1,11 +1,11 @@
 import { timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
 import { errorText, readOf, valueOp } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import type { OrderTuning } from './order-tuning.ts';
+import type { QuestionEntry, QuestionRows } from './question-rows.ts';
 
 export const NEXT_QUESTION_FILE = 'next-question.json';
 export const NEXT_QUESTION_WHAT =
@@ -22,54 +22,30 @@ export interface QuestionCache {
   readonly ttlMs: number;
   readonly now: () => number;
   readonly byRunner?: boolean;
-}
-
-interface Entry {
-  readonly newest: number;
-  readonly at: number;
-  issued: number;
+  readonly rows?: QuestionRows;
 }
 
 export function questionCacheOf(
-  context: Pick<OrderTuning, 'orderSpeed' | 'numberQuestions'> & { readonly now: () => number },
+  context: Pick<OrderTuning, 'orderSpeed' | 'numberQuestions' | 'questionRows'> & {
+    readonly now: () => number;
+  },
 ): { readonly questionCache?: QuestionCache } {
   const ttlMs = context.orderSpeed?.nextQuestionCacheMs ?? 0;
   if (context.numberQuestions === true) {
     return { questionCache: { ttlMs, now: context.now, byRunner: true } };
   }
-  return ttlMs > 0 ? { questionCache: { ttlMs, now: context.now } } : {};
+  const rows = context.questionRows;
+  return ttlMs > 0 && rows !== undefined
+    ? { questionCache: { ttlMs, now: context.now, rows } }
+    : {};
 }
 
-interface Held {
-  readonly get: (queue: number) => Entry | undefined;
-  readonly set: (queue: number, entry: Entry) => void;
-}
-
-const HELD_KEY = Symbol.for('@better-effect/zf-work-order/next-question-cache');
-
-function isHeld(value: unknown): value is Held {
-  return (
-    isRecord(value) && typeof value['get'] === 'function' && typeof value['set'] === 'function'
-  );
-}
-
-function heldOf(tracker: object): Held | undefined {
-  const found: unknown = Reflect.get(tracker, HELD_KEY);
-  if (isHeld(found)) return found;
-  if (!Object.isExtensible(tracker)) return undefined;
-  const rows = new Map<number, Entry>();
-  const made: Held = Object.freeze({
-    get: (queue: number) => rows.get(queue),
-    set: (queue: number, entry: Entry) => {
-      rows.set(queue, entry);
-    },
-  });
-  Object.defineProperty(tracker, HELD_KEY, { value: made, enumerable: false, writable: false });
-  return made;
-}
-
-function entryOf(held: Held, queue: number, cache: QuestionCache): Entry | undefined {
-  const entry = held.get(queue);
+function entryOf(
+  rows: QuestionRows,
+  queue: number,
+  cache: QuestionCache,
+): QuestionEntry | undefined {
+  const entry = rows.get(queue);
   return entry !== undefined && cache.now() - entry.at < cache.ttlMs ? entry : undefined;
 }
 
@@ -114,9 +90,9 @@ function readQuestionText(
   waitMs: number,
 ): Op<string> {
   return op('next-question')(async (ctx) => {
-    const held = cache !== undefined && cache.ttlMs > 0 ? heldOf(tracker) : undefined;
+    const rows = cache !== undefined && cache.ttlMs > 0 ? cache.rows : undefined;
     const entry =
-      held === undefined || cache === undefined ? undefined : entryOf(held, queue, cache);
+      rows === undefined || cache === undefined ? undefined : entryOf(rows, queue, cache);
     if (entry !== undefined) {
       const next = entry.newest + 1 + entry.issued;
       entry.issued += 1;
@@ -127,8 +103,8 @@ function readQuestionText(
       return textOf({ newest: null, next: null, error: lateText(waitMs) });
     }
     if (!read.ok) return textOf({ newest: null, next: null, error: errorText(read.error) });
-    if (held !== undefined && cache !== undefined) {
-      held.set(queue, { newest: read.value, at: cache.now(), issued: 1 });
+    if (rows !== undefined && cache !== undefined) {
+      rows.set(queue, { newest: read.value, at: cache.now(), issued: 1 });
     }
     return textOf({ newest: read.value, next: read.value + 1 });
   });
