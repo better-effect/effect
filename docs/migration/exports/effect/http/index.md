@@ -123,8 +123,8 @@ Thirty-one modules reimplementing the half of the web platform that was already 
 
 **Provided or proposed by better-effect, or still open** (3)
 
-- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `withSpan('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
-- `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | ParseError` (`NamedError` classes) (`core`)
+- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
+- `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | EmptyBodyError | ParseError` (`NamedError` classes) (`core`)
 - `index.HttpEffect` → Q-C22-04. Today: `app.get('/users/:id', async (c) => { const r = await run(loadUser(c.req.param('id')), deps, { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : toResponse(r.error) })` (`open`)
 
 ## Use these instead
