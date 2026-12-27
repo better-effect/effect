@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T183050Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES REQUESTED round 5. One critical finding: a return of getOrThrow or getOrThrowWith with a wider type argument narrows the inferred type, and the file fails TS2345. Four throwaway cases failed; eleven declaration and copy controls passed. Generator specs passed. The fix stays in the planned files, so the issue goes back to green.",
+  "verification": "Head 78646b0cfd1617c3663b8e4870b3bf7c34703aff. Diff, frozen-diff (none), pr-checks, gate-logs. This round: rules-page 19/0 (RP-06), migration-guide 22/0 (MG-03), export-migration 21/0 (EM-13). Throwaway CLI 11 passed, 4 failed (test-report-r1-2.md).\nOP-38. User: a const or let calls getOrThrow. Expected: guard, then the declaration. Evidence: red-proof-2 499/0; throwaway let, let-with, tagged let, and const-then-push passed.\nOP-39. User: a return or a bare call. Expected: guard then return, or the guard. Evidence: red-proof-1 OP-45 passed (10/0). Four wider-type returns failed after migration with TS2345.\nOP-40. User: another position, or any or never. Expected: a report, no fix. Evidence: red-proof-2 499/0.\nOP-41. User: a comment in the call. Expected: the comment stays. Evidence: red-proof-2 499/0.\nOP-42. User: no checker. Expected: needsTypes, no fix. Evidence: red-proof-2 499/0.\nOP-43. User: catalogue, mapping and generated docs. Expected: two rows, docs match generators. Evidence: mapping cases in red-proof-2; the three specs above; api-report says lint.api.md and cli.api.md are unchanged.\nOP-44. User: code that uses neither member, then the check. Expected: same reports, gates pass. Evidence: Static, Unit, CLI, CLI e2e, Tools shards 1-4, Gates and Runtime smoke success; changed-lint 14 files, 0 findings. Verdict and CI wait for this verdict.\nOP-45. User: a whole file. Expected: type-checks, second run stable, an array call stays. Evidence: red-proof-1 10/0 (OP-45, OP-3434-52, OP-3434-53). Wider-type returns fail TS2345. Property, call, destructure, index and tuple controls passed both runs.\nOP-60. User: a local undefined. Expected: the guard uses void 0. Evidence: red-proof-1 OP-3434-79 passed.\nOP-61. User: a typed thunk. Expected: the arrow is copied whole and called. Evidence: red-proof-1 OP-3434-80 passed.\nOP-62. User: a known none. Expected: no fix, and the file still type-checks. Evidence: red-proof-1 OP-3434-81 through OP-3434-85 passed.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JMBnD"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JMBnH"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JMBnJ"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JP3Wk"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JQSx1"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JQucD"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JQucF"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 5 by grok-4.7"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
