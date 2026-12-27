@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { panic } from '@better-effect/kernel';
 import { isRecord, isString, outcomeMessage } from '@better-effect/kernel/guards';
@@ -8,6 +8,8 @@ import ts from 'typescript';
 export type PublicExports = Readonly<Record<string, readonly string[]>>;
 
 const MAX_REEXPORT_STEPS = 50;
+const DEFAULT_NAME = 'default';
+const SOURCE_CONDITION = '@better-effect/source';
 
 type SourceOf = (file: string) => ts.SourceFile | undefined;
 
@@ -16,14 +18,30 @@ interface NamedPlace {
   readonly name: string;
 }
 
+interface DeclaredPlace {
+  readonly file: string;
+  readonly names: readonly string[];
+}
+
+interface ImportedBinding {
+  readonly local: string;
+  readonly name: string;
+  readonly specifier: ts.Expression;
+}
+
+const isSubpath = (key: string): boolean => key.startsWith('.');
+
+function targetOf(value: unknown): unknown {
+  return isRecord(value) ? (value[SOURCE_CONDITION] ?? value[DEFAULT_NAME]) : value;
+}
+
 function targetsOf(manifest: unknown): readonly string[] {
   if (!isRecord(manifest) || manifest['bin'] !== undefined) return [];
   const exported = manifest['exports'];
-  const values = isRecord(exported) ? Object.values(exported) : [exported];
+  const subpaths = isRecord(exported) && Object.keys(exported).some(isSubpath);
+  const values = subpaths ? Object.values(exported) : [exported];
   return values
-    .map((value) =>
-      isRecord(value) ? (value['@better-effect/source'] ?? value['default']) : value,
-    )
+    .map(targetOf)
     .filter(isString)
     .filter((target) => target.endsWith('.ts') && !target.includes('*'));
 }
@@ -32,9 +50,7 @@ function publicEntriesOf(root: string, folder: string): readonly string[] {
   const manifest = `packages/${folder}/package.json`;
   const read = readJsonFile(path.join(root, manifest));
   if (read.kind === 'ok') {
-    return targetsOf(read.value)
-      .map((target) => path.posix.join('packages', folder, target))
-      .filter((entry) => existsSync(path.join(root, entry)));
+    return targetsOf(read.value).map((target) => path.posix.join('packages', folder, target));
   }
   if (read.kind === 'failure' && read.error.code === MISSING_CODE) return [];
   return panic(new TypeError(`${manifest}: ${outcomeMessage(read)}`));
@@ -44,7 +60,7 @@ function sourcesOf(root: string): SourceOf {
   const sources = new Map<string, ts.SourceFile | undefined>();
   return (file) => {
     const absolute = path.join(root, file);
-    if (!sources.has(file) && existsSync(absolute)) {
+    if (!sources.has(file) && statSync(absolute, { throwIfNoEntry: false })?.isFile() === true) {
       const text = readFileSync(absolute, 'utf8');
       sources.set(file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
     }
@@ -58,20 +74,24 @@ function relativeModule(file: string, specifier: ts.Expression): string | undefi
     : undefined;
 }
 
-function isExported(statement: ts.Statement): boolean {
+function hasModifier(statement: ts.Statement, kind: ts.SyntaxKind): boolean {
   return (
     ts.canHaveModifiers(statement) &&
-    (ts.getModifiers(statement) ?? []).some(
-      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
-    )
+    (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === kind)
+  );
+}
+
+function boundNames(name: ts.BindingName): readonly string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  const elements: readonly ts.ArrayBindingElement[] = name.elements;
+  return elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : boundNames(element.name),
   );
 }
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.flatMap(({ name }) =>
-      ts.isIdentifier(name) ? [name.text] : [],
-    );
+    return statement.declarationList.declarations.flatMap(({ name }) => boundNames(name));
   }
   if (
     ts.isFunctionDeclaration(statement) ||
@@ -85,16 +105,42 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   return [];
 }
 
+function exportedNames(statement: ts.Statement): readonly string[] {
+  if (ts.isExportAssignment(statement)) {
+    return statement.isExportEquals === true ? [] : [DEFAULT_NAME];
+  }
+  if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) return [];
+  return hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+    ? [DEFAULT_NAME]
+    : declaredNames(statement);
+}
+
+function listedNames(statement: ts.Statement, name: string): readonly string[] {
+  return hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+    ? [DEFAULT_NAME, ...declaredNames(statement)]
+    : [name];
+}
+
 function exportListOf(statement: ts.Statement): readonly ts.ExportSpecifier[] {
   if (!ts.isExportDeclaration(statement)) return [];
   const clause = statement.exportClause;
   return clause !== undefined && ts.isNamedExports(clause) ? clause.elements : [];
 }
 
-function importListOf(statement: ts.Statement): readonly ts.ImportSpecifier[] {
+function importsOf(statement: ts.Statement): readonly ImportedBinding[] {
   if (!ts.isImportDeclaration(statement)) return [];
-  const bindings = statement.importClause?.namedBindings;
-  return bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+  const { importClause, moduleSpecifier: specifier } = statement;
+  const bindings = importClause?.namedBindings;
+  const named = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+  const whole = importClause?.name;
+  return [
+    ...(whole === undefined ? [] : [{ local: whole.text, name: DEFAULT_NAME, specifier }]),
+    ...named.map((one) => ({
+      local: one.name.text,
+      name: (one.propertyName ?? one.name).text,
+      specifier,
+    })),
+  ];
 }
 
 function resolveThrough(
@@ -102,7 +148,7 @@ function resolveThrough(
   { file, name }: NamedPlace,
   specifier: ts.Expression,
   steps: number,
-): NamedPlace | undefined {
+): DeclaredPlace | undefined {
   const next = relativeModule(file, specifier);
   return next === undefined ? undefined : resolveIn(sourceOf, { file: next, name }, steps + 1);
 }
@@ -112,24 +158,30 @@ function resolveLocal(
   source: ts.SourceFile,
   place: NamedPlace,
   steps: number,
-): NamedPlace | undefined {
+): DeclaredPlace | undefined {
   const { file, name } = place;
-  if (source.statements.some((statement) => declaredNames(statement).includes(name))) return place;
-  const bound = source.statements.flatMap(importListOf).find((one) => one.name.text === name);
+  const declaring = source.statements.find((one) => declaredNames(one).includes(name));
+  if (declaring !== undefined) return { file, names: listedNames(declaring, name) };
+  const bound = source.statements.flatMap(importsOf).find((one) => one.local === name);
   if (bound === undefined) return undefined;
-  const imported = (bound.propertyName ?? bound.name).text;
-  const { moduleSpecifier } = bound.parent.parent.parent;
-  return resolveThrough(sourceOf, { file, name: imported }, moduleSpecifier, steps);
+  return resolveThrough(sourceOf, { file, name: bound.name }, bound.specifier, steps);
 }
 
-function resolveIn(sourceOf: SourceOf, place: NamedPlace, steps: number): NamedPlace | undefined {
+function resolveIn(
+  sourceOf: SourceOf,
+  place: NamedPlace,
+  steps: number,
+): DeclaredPlace | undefined {
   const { file, name } = place;
   const source = steps > MAX_REEXPORT_STEPS ? undefined : sourceOf(file);
   if (source === undefined) return undefined;
-  const declares = source.statements.some(
-    (statement) => isExported(statement) && declaredNames(statement).includes(name),
-  );
-  if (declares) return place;
+  const declaring = source.statements.find((one) => exportedNames(one).includes(name));
+  if (declaring !== undefined && ts.isExportAssignment(declaring)) {
+    return ts.isIdentifier(declaring.expression)
+      ? resolveLocal(sourceOf, source, { file, name: declaring.expression.text }, steps)
+      : { file, names: [DEFAULT_NAME] };
+  }
+  if (declaring !== undefined) return { file, names: listedNames(declaring, name) };
   const listed = source.statements.flatMap(exportListOf).find((one) => one.name.text === name);
   if (listed === undefined) return undefined;
   const inner = { file, name: (listed.propertyName ?? listed.name).text };
@@ -150,7 +202,7 @@ function packageFolders(root: string): readonly string[] {
 function entryNames(source: ts.SourceFile | undefined): ReadonlySet<string> {
   return new Set(
     (source?.statements ?? []).flatMap((statement) => [
-      ...(isExported(statement) ? declaredNames(statement) : []),
+      ...exportedNames(statement),
       ...exportListOf(statement).map((element) => element.name.text),
     ]),
   );
@@ -163,7 +215,9 @@ export function publicExportsOf(root: string): PublicExports {
     for (const name of entryNames(sourceOf(entry))) {
       const place = resolveIn(sourceOf, { file: entry, name }, 0);
       if (place === undefined) continue;
-      names.set(place.file, (names.get(place.file) ?? new Set<string>()).add(place.name));
+      const known = names.get(place.file) ?? new Set<string>();
+      for (const one of place.names) known.add(one);
+      names.set(place.file, known);
     }
   }
   return Object.fromEntries(
