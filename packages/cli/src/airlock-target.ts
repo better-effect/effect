@@ -35,6 +35,12 @@ interface RawConfig {
 const ROOT_FOLDER = 'airlocks';
 const NO_INPUT_CODES: readonly number[] = Object.freeze([18002, 18003]);
 const DECLARATION_FILE: RegExp = Object.freeze(/\.d\.[cm]?ts$/u);
+const GLOB_PARTS: ReadonlyMap<string, string> = new Map([
+  ['**/', '(?:.*/)?'],
+  ['**', '.*'],
+  ['*', '[^/]*'],
+  ['?', '[^/]'],
+]);
 
 const slashed = (path: string): string => path.replaceAll('\\', '/');
 
@@ -101,11 +107,10 @@ function globMatches(file: string, pattern: string): boolean {
       ? normalized
       : `${normalized}/**/*`;
   const escaped = expanded.replace(/[.+^${}()|[\]\\]/gu, '\\$&');
-  const expression = escaped
-    .replaceAll('**/', '(?:.*/)?')
-    .replaceAll('**', '.*')
-    .replaceAll('*', '[^/]*')
-    .replaceAll('?', '[^/]');
+  const expression = escaped.replaceAll(
+    /\*\*\/|\*\*|\*|\?/gu,
+    (wildcard) => GLOB_PARTS.get(wildcard) ?? wildcard,
+  );
   return new RegExp(`^${expression}$`, 'u').test(file);
 }
 
