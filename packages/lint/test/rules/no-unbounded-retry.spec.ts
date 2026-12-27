@@ -426,7 +426,7 @@ runRuleCases(
 );
 
 describe('no-unbounded-retry options', () => {
-  it('[NUR-16] the rule accepts no options', () => {
+  it('[NUR-16] [no-unbounded-retry] the rule accepts no options', () => {
     expect(acceptsOptions(NAME, noUnboundedRetryRule, [])).toBe(true);
     expect(acceptsOptions(NAME, noUnboundedRetryRule, [{ max: 3 }])).toBe(false);
   });
