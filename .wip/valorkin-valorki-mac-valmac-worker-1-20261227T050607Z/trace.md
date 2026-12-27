@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20261227T050607Z outcome=handed-off off-path=1 tokens=3711543 tokens-in=282430 tokens-cached=3330318 tokens-out=98795 cost=4.0540 price=2026-12-24 usage=reported issue=494 stage=plan round=12 harness=claude stage-since=2026-12-27T04:14:22Z claimed=2026-12-27T05:06:34Z ended=2026-12-27T05:24:51Z agent-s=668 gates-s=0 heavy-wait-s=0 class=none gate=none
+read: repository/knowledge/code.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/worktree.md common-knowledge/questions/follow-up-work.md common-knowledge/tracker/labels.md
+steps: claim-an-item:108,in-plan:990
+guess in work-order.md: that the patch field takes the diff text, and that the only path it takes is inputs/plan-proof.patch
+self-check: no worktree
+summary: The plan now reads the declared errors and deps of an inline op only when op is the core builder (AC 11, T-494-19 to T-494-21). The writer edits of round 11 stay. The binding fix and the writer edits pass the whole cli test target together. A follow-up is filed for the same defect in the direct-yield path of migrate-gen.
