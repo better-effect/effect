@@ -1,12 +1,15 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
 import { borrowed } from '../../../../lint/src/presets.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
+import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 import { effectiveRules } from '../../../../lint/test/support/effective-rules.ts';
 import { REPO_ROWS, REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
 const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
@@ -17,6 +20,7 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
@@ -218,6 +222,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
           },
         ],
       },
+    ]);
+  });
+
+  it('[BR-4608-1] local/no-constant-restatement is an oxlint-only row for the spec files: a root warning with the public exports and a changed error with no option', () => {
+    const publicExports = publicExportsOf(ROOT);
+    expect(publicExports['packages/core/src/resource.ts']).toStrictEqual([
+      'DEFAULT_RELEASE_DEADLINE_MS',
+      'resource',
+    ]);
+    const found = rowOf(CONSTANT_RESTATEMENT);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      { gate: 'root', level: 'warn', files: [...SPEC_FILES], options: [{ publicExports }] },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
     ]);
   });
 
