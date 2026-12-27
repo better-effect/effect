@@ -14,4 +14,25 @@ export interface DatabaseFailureJSON<Tag extends string> {
 
 ## Examples
 
-No examples yet.
+The serialised form of a failure holds no `cause` and no `stack`.
+
+```ts
+import { strict as assert } from 'node:assert';
+import { toDatabaseFailure, UniqueViolation } from '@better-effect/sql-pg';
+import type { DatabaseFailureJSON } from '@better-effect/sql-pg';
+
+const failure = toDatabaseFailure({
+  code: '23505',
+  constraint: 'users_email_key',
+  message: 'duplicate key value',
+});
+assert.ok(failure instanceof UniqueViolation);
+const json: DatabaseFailureJSON<'UniqueViolation'> = failure.toJSON();
+
+assert.deepEqual(json, {
+  name: 'UniqueViolation',
+  message: 'duplicate key value',
+  code: '23505',
+  constraint: 'users_email_key',
+});
+```

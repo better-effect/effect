@@ -346,6 +346,8 @@ function failureOf(cause: unknown, verdict: Verdict, commitSent: boolean): Datab
       return lostConnectionOf(fields, commitSent);
     case 'DatabaseError':
       return new DatabaseError(fields);
+    default:
+      return verdict satisfies never;
   }
 }
 
