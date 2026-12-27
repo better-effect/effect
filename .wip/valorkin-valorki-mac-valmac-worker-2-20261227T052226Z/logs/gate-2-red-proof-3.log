@@ -1,0 +1,54 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T05:40:05.205Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-768/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 5,
+    "failedTests": 0,
+    "passedTests": 5,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1208,
+    "build": 34,
+    "tests": 1174
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/docs-samples-conversion.spec.ts :: [DSC] op and span names in the conversion pages > [DSC-01] no conversion bundle shows an op or a span with the placeholder name @DL-97
+- test/docs-samples-conversion.spec.ts :: [DSC] op and span names in the conversion pages > [DSC-02] no export page shows an op or a span with the placeholder name @DL-97
+- test/docs-samples-conversion.spec.ts :: [DSC] op and span names in the conversion pages > [DSC-03] [regression] the docs sample check reads both conversion folders and finds no placeholder op name @DL-97
+- test/vocabulary-no-redundant-span.spec.ts :: vocabulary > [SPW-06] the vocabulary list has one row for no-redundant-span that bans the old id
+- test/vocabulary-no-redundant-span.spec.ts :: vocabulary > [SPW-07] the generated table lists the row
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
