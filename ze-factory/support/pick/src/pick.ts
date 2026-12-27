@@ -10,7 +10,7 @@ import type { DecideQuorum } from './decide-rule.ts';
 import { vendorOf } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
 import type { Board, Pick, Sources, Worker } from './model.ts';
-import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
+import { DEFAULT_REPOSITORY, PICK_DETAILS, trackerSources } from './tracker.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -173,7 +173,10 @@ function readOptions(args: readonly string[], sources: Sources): Options | undef
   );
 }
 
-export function pick(args: readonly string[], sources: Sources = trackerSources()): Op<Outcome> {
+export function pick(
+  args: readonly string[],
+  sources: Sources = trackerSources(PICK_DETAILS),
+): Op<Outcome> {
   return op('pick')(async (ctx) => {
     const options = readOptions(args, sources);
     if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };

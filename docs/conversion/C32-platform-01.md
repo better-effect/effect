@@ -256,8 +256,8 @@ const idbStore = <T>(namespace: string, database = "app-cache") => {
       if (e.expires !== undefined && e.expires <= now) { await del(key, store); return undefined; }
       return e.value;
     },
-    set: (key: string, value: T, now: number, ttlMs?: number) =>
-      set(key, { value, expires: ttlMs === undefined ? undefined : now + ttlMs } satisfies Entry<T>, store),
+    set: (key: string, value: T, now: number, ttl?: number) =>
+      set(key, { value, expires: ttl === undefined ? undefined : now + ttl } satisfies Entry<T>, store),
     delete: (key: string) => del(key, store),
     clear: () => clear(store),
   };
@@ -362,7 +362,7 @@ Connect inside an op, with an open timeout and cancellation:
 
 ```ts
 class SocketOpenFailed extends NamedError("SocketOpenFailed")<{ url: string; cause: unknown }> {}
-class SocketClosed extends NamedError("SocketClosed")<{ code: number; reason: string }> {}
+class SocketCloseError extends NamedError("SocketCloseError")<{ code: number; reason: string }> {}
 
 const connect = (url: string, protocols?: string[]) =>
   airlock({ classify: (cause) => new SocketOpenFailed({ url, cause }) })((signal) =>
@@ -378,7 +378,7 @@ const messages = (ws: WebSocket) =>
   new ReadableStream<string | ArrayBuffer | Blob>({
     start(c) {
       ws.addEventListener("message", (e) => c.enqueue(e.data));
-      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketClosed({ code: e.code, reason: e.reason }))));
+      ws.addEventListener("close", (e) => (e.wasClean ? c.close() : c.error(new SocketCloseError({ code: e.code, reason: e.reason }))));
     },
     cancel: () => ws.close(),
   });
@@ -386,7 +386,7 @@ const messages = (ws: WebSocket) =>
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketClosed`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
+- Coherent with C30 (`socket/Socket` → platform): `WebSocket` for messages, opened inside an op, failures as a flat `NamedError` union with C30's names (`SocketOpenFailed`, `SocketCloseError`). Whether `@better-effect/stream` ships a WebSocket-to-stream bridge is Q-C30-02 (already recorded); the `messages(ws)` function above is today's recipe from that row.
 - Typed errors inside a `ReadableStream` are Q-C08-10 (stream error typing), already recorded.
 - Browsers give `WebSocket` no backpressure: a slow reader buffers in memory. `WebSocketStream` fixes that where available (Chromium); do not rely on it under C-02 yet.
 - Reconnect is a policy, not a socket feature: `retry(connect(url), { policy })` from `@better-effect/schedule`, or `partysocket`.
