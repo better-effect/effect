@@ -24,7 +24,12 @@ interface Project {
   readonly output: Output | undefined;
 }
 
-type Listing = ReadonlySet<string> | 'absent' | 'unreadable';
+interface FileList {
+  readonly files: ReadonlySet<string>;
+  readonly declarationDir: string | undefined;
+}
+
+type Listing = FileList | 'absent' | 'unreadable';
 
 interface Owner {
   readonly rootDir: string;
@@ -88,24 +93,29 @@ function isUnlinked(cwd: string, file: string): boolean {
   return real.value === path.join(root.value, path.relative(cwd, file));
 }
 
-function isBuildInfo(cwd: string, output: Output): boolean {
-  const { info, outDir } = output;
-  if (!info.endsWith(BUILD_INFO_SUFFIX) || !isUnder(outDir, info) || !isUnder(cwd, info)) {
-    return false;
-  }
+function isBuildInfo(cwd: string, info: string): boolean {
+  if (!info.endsWith(BUILD_INFO_SUFFIX) || !isUnder(cwd, info)) return false;
   const entry = entryKind(info);
   return entry.kind === 'ok' && entry.value === 'file' && isUnlinked(cwd, info);
 }
 
-function listingOf(cwd: string, output: Output): Listing {
-  const { info } = output;
-  if (!isBuildInfo(cwd, output)) return 'absent';
+function declarationDirOf(options: unknown, folder: string): string | undefined {
+  if (!isRecord(options)) return undefined;
+  const { declarationDir } = options;
+  return isString(declarationDir) ? path.resolve(folder, declarationDir) : undefined;
+}
+
+function listingOf(cwd: string, info: string): Listing {
+  if (!isBuildInfo(cwd, info)) return 'absent';
   const read = readJsonFile(info);
   if (read.kind !== 'ok' || !isRecord(read.value)) return 'unreadable';
-  const { fileNames } = read.value;
+  const { fileNames, options } = read.value;
   if (!isArray(fileNames) || !fileNames.every(isString)) return 'unreadable';
   const folder = path.dirname(info);
-  return new Set(fileNames.map((name) => path.resolve(folder, name)));
+  return {
+    files: new Set(fileNames.map((name) => path.resolve(folder, name))),
+    declarationDir: declarationDirOf(options, folder),
+  };
 }
 
 function isUnder(folder: string, file: string): boolean {
@@ -122,7 +132,7 @@ function isOwnSource(rootDir: string, file: string): boolean {
 
 function isOwnedBy(file: string, owner: Owner): boolean {
   const { rootDir, listing } = owner;
-  return isUnder(rootDir, file) && (typeof listing === 'string' || listing.has(file));
+  return isUnder(rootDir, file) && (typeof listing === 'string' || listing.files.has(file));
 }
 
 function referencedBy(config: string, projects: ReadonlyMap<string, Project>): readonly string[] {
@@ -136,17 +146,15 @@ function referencedBy(config: string, projects: ReadonlyMap<string, Project>): r
 
 function declarationsOf(
   output: Output,
-  sources: ReadonlySet<string>,
+  list: FileList,
   owners: readonly Owner[],
 ): readonly string[] {
-  return [...sources]
+  const folder = list.declarationDir ?? output.outDir;
+  return [...list.files]
     .filter((file) => isOwnSource(output.rootDir, file))
     .filter((file) => !owners.some((owner) => isOwnedBy(file, owner)))
     .map((file) =>
-      path.join(
-        output.outDir,
-        path.relative(output.rootDir, file).replace(SOURCE_EXTENSION, '.d.$1ts'),
-      ),
+      path.join(folder, path.relative(output.rootDir, file).replace(SOURCE_EXTENSION, '.d.$1ts')),
     );
 }
 
@@ -159,7 +167,7 @@ function ownersOf(cwd: string, projects: ReadonlyMap<string, Project>): Readonly
   const owners = new Map<string, Owner>();
   for (const [config, { output }] of projects) {
     if (output !== undefined) {
-      owners.set(config, { rootDir: output.rootDir, listing: listingOf(cwd, output) });
+      owners.set(config, { rootDir: output.rootDir, listing: listingOf(cwd, output.info) });
     }
   }
   return owners;
@@ -168,10 +176,10 @@ function ownersOf(cwd: string, projects: ReadonlyMap<string, Project>): Readonly
 function lossOf(
   cwd: string,
   output: Output,
-  sources: ReadonlySet<string>,
+  list: FileList,
   owners: readonly Owner[],
 ): readonly Finding[] {
-  const missing = declarationsOf(output, sources, owners).filter((file) => !isThere(file));
+  const missing = declarationsOf(output, list, owners).filter((file) => !isThere(file));
   const [first] = missing;
   if (first === undefined) return [];
   const count = String(missing.length);
