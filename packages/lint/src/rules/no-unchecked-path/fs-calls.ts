@@ -20,6 +20,10 @@ const PROMISES = 'promises';
 
 const SYNC_SUFFIX = 'Sync';
 
+const NATIVE = 'native';
+
+const NATIVE_OWNERS: ReadonlySet<string> = new Set(['realpath', 'realpathSync']);
+
 const ONE_PATH: readonly string[] = Object.freeze([
   'access',
   'appendFile',
@@ -88,13 +92,24 @@ function membersAfter(source: string, imported: string, names: Chain['names']): 
   return ROOT_MODULES.has(source) && names[0] === PROMISES ? names.slice(1) : names;
 }
 
+function memberFunctionOf(
+  source: string,
+  imported: string,
+  names: Chain['names'],
+): string | undefined {
+  if (names.length === 0) return imported;
+  const members = membersAfter(source, imported, names);
+  return members.length === 1 ? members[0] : undefined;
+}
+
 function functionNameOf(reading: FileReading, callee: NodeRecord): string | undefined {
   const { root, names } = chainOf(callee);
   const entry = importOf(reading, root);
   if (entry === undefined || !FS_MODULES.has(entry.source)) return undefined;
-  if (names.length === 0) return entry.imported;
-  const members = membersAfter(entry.source, entry.imported, names);
-  return members.length === 1 ? members[0] : undefined;
+  const isNative = names.at(-1) === NATIVE;
+  const owner = isNative ? names.slice(0, -1) : names;
+  const name = memberFunctionOf(entry.source, entry.imported, owner);
+  return isNative && !NATIVE_OWNERS.has(name ?? '') ? undefined : name;
 }
 
 function leadingPaths(call: NodeRecord, count: number): readonly NodeRecord[] {

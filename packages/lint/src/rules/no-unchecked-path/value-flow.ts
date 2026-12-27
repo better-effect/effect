@@ -15,6 +15,7 @@ import {
   isArgumentVector,
   isGlobalNamed,
   isIndex,
+  isRequestPart,
   isSourcePart,
   isURLClass,
   keyName,
@@ -135,9 +136,12 @@ function isFirstVisit(walk: Walk, node: NodeRecord, keys: Keys): boolean {
   return true;
 }
 
-function partSourceOf(reading: FileReading, node: NodeRecord, [key]: Keys): string | undefined {
-  return typeof key === 'string' && isSourcePart(reading, node, key)
-    ? `${textOf(reading, node)}.${key}`
+function partSourceOf(walk: Walk, node: NodeRecord, [key, next]: Keys): string | undefined {
+  const { reading } = walk;
+  if (typeof key !== 'string') return undefined;
+  if (isSourcePart(reading, node, key)) return `${textOf(reading, node)}.${key}`;
+  return typeof next === 'string' && isRequestPart(reading, node, key, next)
+    ? `${textOf(reading, node)}.${key}.${next}`
     : undefined;
 }
 
@@ -148,7 +152,7 @@ function follow(walk: Walk, node: unknown, keys: Keys = NO_KEYS): string | undef
   if (!isFirstVisit(walk, target, keys)) return undefined;
   return (
     userSourceOf(walk.reading, target) ??
-    partSourceOf(walk.reading, target, keys) ??
+    partSourceOf(walk, target, keys) ??
     STEPS.get(String(target['type']))?.(walk, target, keys)
   );
 }

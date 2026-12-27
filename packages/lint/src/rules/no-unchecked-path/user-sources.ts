@@ -341,6 +341,16 @@ export function isSourcePart(reading: FileReading, object: unknown, part: string
   return EVENT_PARTS.has(part) && isParameterNamed(reading, aliasOf(reading, holder), EVENT_NAMES);
 }
 
+export function isRequestPart(
+  reading: FileReading,
+  object: unknown,
+  holder: string,
+  part: string,
+): boolean {
+  if (!REQUEST_NAMES.has(holder) || !REQUEST_PARTS.has(part)) return false;
+  return isParameter(reading, aliasOf(reading, object));
+}
+
 function isImportedVector(reading: FileReading, node: NodeRecord): boolean {
   const entry = importOf(reading, node);
   return entry?.imported === ARGUMENT_VECTOR && PROCESS_MODULES.has(entry.source);
