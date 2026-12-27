@@ -142,17 +142,21 @@ async function fixture(): Promise<Fixture> {
       dir,
     );
     let probed: Promise<Probe> | undefined;
+    async function runProbe(): Promise<Probe> {
+      const ran = await realPorts.exec.run(
+        process.execPath,
+        ['--conditions=@better-effect/source', 'probe.ts'],
+        dir,
+      );
+      if (ran.code !== 0) unreachable(`probe failed (${String(ran.code)}): ${ran.stderr}`);
+      const parsed: unknown = JSON.parse(ran.stdout);
+      return isProbe(parsed) ? parsed : unreachable(`probe printed ${ran.stdout}`);
+    }
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
       probe: async () => {
-        probed ??= realPorts.exec
-          .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
-          .then((r) => {
-            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
-            const parsed: unknown = JSON.parse(r.stdout);
-            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
-          });
+        probed ??= runProbe();
         return await probed;
       },
     };
