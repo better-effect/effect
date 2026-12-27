@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T032045Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5065 at a66a1ef. One critical bug breaks criteria 2 and 4. Both hosts missed 16 exported alias cases involving plain assignments. The prior three fixes hold. GREEN can fix the shared resolver within the approved plan.",
+  "verification": "An agent exports open from an airlock and imports it into policy.ts. Lint should flag open and direct the agent to delete the export and call unwrap in a border file. Read inputs/diff.patch, the rule, row, export-calls.ts, callers, tests, settings and generated output at a66a1ef. AC1 FR-17, UE-28 and NUA-10 preserve existing forwarder reports and exclusions. AC2 NUA-01–05 cover renames, but later exports of assigned values are missed. AC3 NUA-14 ignores the local kernel definition. AC4 NUA-06–08 cover constants, but export const open = (slot = unwrap) gets no report. inputs/test-report-r1.md shows the same 16 misses per host, 32 failures in 92 checks. AC5 NUA-09,11–13,15–16 and scratch controls ignore own names, types, unrelated modules, local and mutable aliases. AC6 NUA-17 rejects malformed options. AC7 only this rule opts into runtime value resolution. Unit tests passed. AC8 inputs/pr-checks.json run 52045273774 passed Static checks, Unit tests, CLI tests and e2e, four Tools shards, Gates and Runtime smoke. AC9 registry and catalogue include the goal, severity and fix. gate-2-green-repository.log checked 267 rules. AC10 guide and type pages updated, gate-2-api-report.log shows no drift and both scratch preset comparisons passed. AC11 NUA-01–17 identify valid, invalid and exceptional inputs. AC12 bothGates, root config and baseline enable errors. gate-2-lint-types.log passed across 74 projects and gate-2-lint-types-repository.log reports 0 findings in 19 files. inputs/frozen-diff.md lists two removed temporary specs with an empty patch. Clean-room found 0 shared lines.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5065,
+      "thread": "PRRT_kwDOV_i25c7JNn6P"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5065,
+      "thread": "PRRT_kwDOV_i25c7JN-x1"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5065,
+      "thread": "PRRT_kwDOV_i25c7JOegr"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 4 by gpt-6.3-astra"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
