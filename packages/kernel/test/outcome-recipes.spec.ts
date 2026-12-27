@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { settle } from '../../kernel/src/outcome.ts';
-import { run } from '../../kernel/src/run.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import type { Op, OpContext } from '../../kernel/src/types.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
+import { run } from '../src/run.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, OpContext } from '../src/types.ts';
+import { abortController } from './support/abort-controller.ts';
 import {
   abortAware,
   defectOf,
@@ -15,7 +15,7 @@ import {
   settledPlain,
   throwNow,
   throwing,
-} from '../../kernel/test/support/ops.ts';
+} from './support/ops.ts';
 import { settleAborted } from './support/outcome.ts';
 
 function passOn(outcome: Result<unknown, string>, ctx: OpContext<string, object>): unknown {
