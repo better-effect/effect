@@ -29,7 +29,6 @@ function isKind(value: string): value is PackageKind {
 
 export const usageError = (message: string): Err<UsageError> => err(new UsageError({ message }));
 
-// A token after a flag that takes a value is that value, also when it names a layout flag.
 function separateArgs(args: readonly string[]): SeparatedArgs {
   const layoutTokens: string[] = [];
   const packageTokens: string[] = [];
