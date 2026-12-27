@@ -144,7 +144,7 @@ describe('boundary rules of the zf tags: unit tests generated from this BDD desc
     }
   });
 
-  it('[BD-29] a job reaches a contract, a domain, the testkit and tools-io, an app reaches a job, and a job reaches no other job, no director, no adapter, no harness and no app (valid, invalid)', () => {
+  it('[BD-5262-1] a job reaches a contract, a domain, the testkit and tools-io, an app reaches a job, and a job reaches no other job, no director, no adapter, no harness and no app (valid, invalid)', () => {
     const projects = [
       JOB,
       OTHER_JOB,
