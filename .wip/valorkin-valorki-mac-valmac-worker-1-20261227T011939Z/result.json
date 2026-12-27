@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T011939Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 1, no critical finding, one follow-up issue. The planned change of .gitattributes is missing, because the director commits no such path. A person must make it before GREEN starts: question with Never: person-acts and the label wait:owner.",
+  "verification": "Read inputs/diff.patch, the sources under tools/scripts, inputs/test-report.md, the run logs, inputs/pr-checks.json with the failed log, and the gate logs. At e84c089b3: 77 cases fail in 9 specs. 69 fail with NotImplemented from a stub. ED-21, EM-20, EM-21 and EM-23 fail because the entry files are absent, EM-18 because the package targets are absent, ZNS-4080-1 on the 10 old sources, ACL-41 on the stubs, and GP-14 on the .gitattributes line that the director refused. The branch merged with main gives the same counts. Behaviour before and after, by reading: each case of the six old specs is present with its id, and the assertions stay except for the location options and the planned edits of ED-12, ED-13 and EP-12. EM-18 pins the public commands tools:export-migration and tools:export-paths and the three package targets. Not measured: no GREEN patch exists, so the new cases were not seen passing in their final files; the plan reports 25 probe cases with 0 failed on 0141598cb. The file of the merge conflict with main is not named in the reports; I found no conflict in a frozen path.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "message-assertions",
+      "title": "test(tools): export-migration specs compare the success line and the mapping message",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 4080
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/a-gate-failure.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red-review/check-the-form.md",
+        "missing": "What red review does when the tests are right, but a planned RED file that is not frozen is missing because the director refuses its path. I approved the tests and added the question and the label wait:owner, so that a person acts before GREEN."
+      },
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/red-review/review-tests.md",
+        "missing": "The name of the file that conflicts with main. The merge state is dirty, and the test report of the merged branch does not name a conflict."
+      }
+    ]
+  }
+}
