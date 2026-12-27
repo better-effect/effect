@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T003417Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5192 at 99fb1d9. Two critical findings affect listener registration ownership and AbortSignal.any propagation. Return #468 to GREEN for fixes in the planned kernel shim and raw-site ledger.",
+  "verification": "Reviewed all 20 files in inputs/files-changed.txt against inputs/diff.patch and the approved issue at 99fb1d95910f91d520cbfddd5a6640a5366ee80e. Body history ends before approval. Frozen-diff shows no edits. No open threads. Checked manifests, tests, entry points, implementation, docs, API report and changeset. No test bypass, unplanned scope, security or measured performance issue found. inputs/pr-checks.json reports successful Unit tests, Static checks, Gates, tools shards and Runtime smoke. GREEN READY records 15/15 shim and 40/40 index before commit.\nAC1 Host missing any should preserve classes and propagate real aborts with the first reason. SHIM-02/14 cover basic use. Director scratch report inputs/test-report-r1.md and log F04/F07 show nested wrong reason and premature synthetic cancellation.\nAC2 Complete or repeat import keeps six identities per SHIM-03/11 and install.\nAC3 Missing features give TypeError with feature, caller and fix per defaults, scope, join and SHIM-04/05/12/13.\nAC4 PR gates should pass. Head checks above and inputs/gate-logs show kernel API success, lint/typecheck success, changed-lint 8 files clean and clean-room 0 shared lines. inputs/test-report-r1-2.md confirms 8/8 doc-page checks.\nAC5 Missing classes get all members and scope cancels sleeping child per SHIM-01/06/07/10/15. F05 shows nested reason failure on own signals.\nAC6 Root-only users retain globals and behavior per import graph, index tests, built-globals and smoke.\nAC7 Live listeners run once, removed listeners stay silent and throws are isolated per SHIM-08/09. F01–F03 show lost re-registrations and calls after owner abort. Six shim probes failed. Two native controls with divergent reasons are excluded. Fixes not run.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 1 by gpt-6.3-astra"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
