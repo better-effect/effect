@@ -24,15 +24,15 @@ const FILTERS: ReadonlyMap<string, string> = new Map([
   ['discussion', 'Comments'],
 ]);
 
-function recordsStep(event: Moment): boolean {
+function recordsStep(event: Moment, lineBreak: string | RegExp): boolean {
   if (event.group === 'stage' || event.marker || event.action.startsWith('Review ·')) return true;
-  const firstLine = event.note.split('\n')[0] ?? '';
+  const firstLine = event.note.split(lineBreak)[0] ?? '';
   return event.group === 'work' && markerKeyOfLine(firstLine) !== undefined;
 }
 
 function isStop(event: Moment): boolean {
   return (
-    recordsStep(event) ||
+    recordsStep(event, '\n') ||
     event.action.startsWith('Submitted ') ||
     event.action === 'Approved the work' ||
     event.action === 'Requested changes'
@@ -60,7 +60,7 @@ function nodeText(event: Moment): string {
     return stepText(marker.stage, step === '' ? 'reserved' : step);
   }
   if (marker?.kind === 'released') return `Released · ${marker.reason}`;
-  return recordsStep(event) ? actionText(action) : '';
+  return recordsStep(event, /\r?\n/u) ? actionText(action) : '';
 }
 
 function stopLinks(id: number, stops: readonly Stop[], start: number): ReactNode {
