@@ -42,7 +42,6 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
   ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
   ['migrate-schema/autoSchemaType', 'Schema.Type'],
-  ['migrate-schema/fallbackFilterAsyncOrGenerator', 'Checks.canThrow'],
   ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
   ['migrate-services/autoLayerEntry', 'Layer.succeed'],
   ['migrate-services/autoLayerMerge', 'Layer.mergeAll'],
