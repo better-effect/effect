@@ -18,12 +18,33 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
-import type { RuntimeFile } from './runtime-uses.ts';
+import type { RuntimeFile, RuntimeFinding, RuntimeUses } from './runtime-uses.ts';
 
 interface RuntimeFix {
   readonly range: readonly [number, number];
   readonly text: string;
 }
+
+export interface RuntimeRewrite {
+  readonly fix: RuntimeFix | undefined;
+  readonly findings: readonly RuntimeFinding[];
+  readonly blocked: boolean;
+}
+
+const NOT_REWRITTEN: RuntimeRewrite = Object.freeze({
+  fix: undefined,
+  findings: Object.freeze([]),
+  blocked: true,
+});
+
+const UNMAPPED_APIS: ReadonlySet<string> = new Set([
+  'ManagedRuntime.runSync',
+  'ManagedRuntime.runSyncExit',
+  'ManagedRuntime.runFork',
+  'ManagedRuntime.runCallback',
+]);
+
+const RUN_METHODS: readonly string[] = ['runPromise', 'runPromiseExit'];
 
 function managedLayerText(
   sourceCode: SourceCode,
@@ -38,16 +59,31 @@ function managedLayerText(
     : layerValueText(sourceCode, layer, bindings, plain);
 }
 
+function rewriteOf(
+  source: string,
+  leading: readonly Edit[] | undefined,
+  uses: RuntimeUses,
+): RuntimeRewrite {
+  const fix =
+    leading === undefined || uses.blocked || uses.findings.length > 0
+      ? undefined
+      : spanningReplacement(source, [...leading, ...uses.edits]);
+  return { fix, findings: uses.findings, blocked: leading === undefined || uses.blocked };
+}
+
 function heldRuntimeFix(
   file: RuntimeFile,
   program: NodeRecord,
   make: NodeRecord,
-  wireEdit: Edit,
-): RuntimeFix | undefined {
-  const { sourceCode } = file;
+  wireEdit: Edit | undefined,
+): RuntimeRewrite {
   const holders = factoryConsumers(program, make);
-  if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
-  const edits: Edit[] = [wireEdit];
+  if (holders.length === 0) {
+    const fix = wireEdit === undefined ? undefined : { range: rangeOf(make), text: wireEdit.text };
+    return { fix, findings: [], blocked: wireEdit === undefined };
+  }
+  const edits: Edit[] = [];
+  const findings: RuntimeFinding[] = [];
   const handled = new Set<string>();
   for (const holder of holders) {
     const holderName = identifierName(holder['id']);
@@ -59,19 +95,20 @@ function heldRuntimeFix(
         .map((candidate) => candidate['id']),
     );
     const used = runtimeUseEdits(file, program, holderName, own);
-    if (used !== undefined) edits.push(...used);
+    findings.push(...used.findings);
+    if (!used.blocked) edits.push(...used.edits);
   }
-  return spanningReplacement(sourceCode.text, edits);
+  const leading = wireEdit === undefined ? undefined : [wireEdit];
+  return rewriteOf(file.sourceCode.text, leading, { edits, findings, blocked: false });
 }
 
 function declaredRuntimeFix(
   file: RuntimeFile,
   program: NodeRecord,
   declarator: NodeRecord,
-  wireEdit: Edit,
+  wireEdit: Edit | undefined,
   clock?: ClockRuntimePlan,
-): RuntimeFix | undefined {
-  const { sourceCode } = file;
+): RuntimeRewrite {
   const declaration = parentOf(declarator);
   const name = identifierName(declarator['id']);
   if (
@@ -79,35 +116,36 @@ function declaredRuntimeFix(
     declaratorsOf(declaration).length !== 1 ||
     name === undefined
   ) {
-    return undefined;
+    return NOT_REWRITTEN;
   }
   const used = runtimeUseEdits(file, program, name, new Set([declarator['id']]), clock?.name);
-  return used === undefined
+  const leading =
+    wireEdit === undefined ? undefined : [wireEdit, ...(clock === undefined ? [] : [clock.edit])];
+  return rewriteOf(file.sourceCode.text, leading, used);
+}
+
+function wireEditOf(file: RuntimeFile, make: NodeRecord, plain: PlainDeps): Edit | undefined {
+  const { sourceCode, bindings } = file;
+  const layerText = managedLayerText(sourceCode, make, bindings, plain);
+  return layerText === undefined
     ? undefined
-    : spanningReplacement(sourceCode.text, [
-        wireEdit,
-        ...(clock === undefined ? [] : [clock.edit]),
-        ...used,
-      ]);
+    : {
+        range: rangeOf(make),
+        text: `${emittedName(sourceCode, WIRE_NAME)}(${layerText}, ${WIRE_OPTIONS})`,
+      };
 }
 
 export function managedRuntimeFix(
   file: RuntimeFile,
   make: NodeRecord,
-  bindings: Bindings,
   plain: PlainDeps = NO_PLAIN_DEPS,
   clockExports: ReadonlySet<string> = new Set(),
-): RuntimeFix | undefined {
+): RuntimeRewrite {
   const { sourceCode } = file;
   const declarator = parentOf(make);
-  const layerText = managedLayerText(sourceCode, make, bindings, plain);
-  if (layerText === undefined) return undefined;
-  const wireEdit: Edit = {
-    range: rangeOf(make),
-    text: `${emittedName(sourceCode, WIRE_NAME)}(${layerText}, ${WIRE_OPTIONS})`,
-  };
+  const wireEdit = wireEditOf(file, make, plain);
   const program = programOf(make);
-  if (program === undefined) return undefined;
+  if (program === undefined) return NOT_REWRITTEN;
   if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
     return heldRuntimeFix(file, program, make, wireEdit);
   }
@@ -166,16 +204,22 @@ function methodCalls(program: NodeRecord, name: string, method: string): readonl
 }
 
 function firstRunCall(program: NodeRecord, name: string): NodeRecord | undefined {
-  const first = methodCalls(program, name, 'runPromise')[0];
+  const first = RUN_METHODS.flatMap((method) => methodCalls(program, name, method)).toSorted(
+    (left, right) => rangeOf(left)[0] - rangeOf(right)[0],
+  )[0];
   const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
   if (call?.['type'] !== 'CallExpression') return undefined;
   return methodCalls(program, name, 'dispose').length === 0 ? undefined : call;
 }
 
+function isProvenFinding(finding: RuntimeFinding): boolean {
+  return finding.messageId === 'fallbackExitUsage' || UNMAPPED_APIS.has(finding.data['api'] ?? '');
+}
+
 export function importedRuntimeFix(
   file: RuntimeFile,
   init: NodeRecord,
-): (RuntimeFix & { readonly node: NodeRecord }) | undefined {
+): (RuntimeRewrite & { readonly node: NodeRecord }) | undefined {
   const { sourceCode } = file;
   const declared = declaredRuntime(init);
   const factory = identifierName(init['callee']);
@@ -184,9 +228,12 @@ export function importedRuntimeFix(
   if (!importsRelative(program, factory)) return undefined;
   const call = firstRunCall(program, declared.name);
   if (call === undefined) return undefined;
-  const edits = runtimeUseEdits(file, program, declared.name, new Set([declared.id]));
-  const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
-  return spanned === undefined ? undefined : { node: call, ...spanned };
+  const uses = runtimeUseEdits(file, program, declared.name, new Set([declared.id]));
+  const rewrite = rewriteOf(sourceCode.text, [], uses);
+  const findings = rewrite.findings.filter(isProvenFinding);
+  return rewrite.fix === undefined && findings.length === 0
+    ? undefined
+    : { ...rewrite, findings, node: call };
 }
 
 function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeRecord[] {

@@ -34,6 +34,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-services/autoLayerReturnType': 'Layer.succeed',
   'migrate-services/autoLayerParamType': 'Layer.succeed',
   'migrate-services/autoManagedRuntime': 'ManagedRuntime.make',
+  'migrate-services/fallbackExitUsage': 'ManagedRuntime.runPromiseExit',
+  'migrate-services/fallbackRuntimeMember': 'ManagedRuntime.make',
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',

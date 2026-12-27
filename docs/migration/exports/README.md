@@ -876,5 +876,8 @@ These names are in the upgrade mapping table but in no module above, so they are
 | `Effect.either` | [error-handling](../effect-to-better-effect.md#error-handling) | inferred | high |
 | `Effect.fork` | [concurrency](../effect-to-better-effect.md#concurrency) | defaulted | medium |
 | `Fiber` | [concurrency](../effect-to-better-effect.md#concurrency) | defaulted | medium |
+| `ManagedRuntime.dispose` | [runtime-lazy](../effect-to-better-effect.md#runtime-lazy) | inferred | medium |
+| `ManagedRuntime.runPromise` | [runtime-lazy](../effect-to-better-effect.md#runtime-lazy) | inferred | medium |
+| `ManagedRuntime.runPromiseExit` | [runtime-lazy](../effect-to-better-effect.md#runtime-lazy) | inferred | medium |
 | `Schema.Type` | [rule-migrate-schema](../effect-to-better-effect.md#rule-migrate-schema) | inferred | medium |
 | `TestClock` | [time](../effect-to-better-effect.md#time) | exact | high |
