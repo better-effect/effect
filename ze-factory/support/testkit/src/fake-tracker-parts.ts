@@ -27,6 +27,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'newestQuestion',
     'dependencies',
     'claimRefs',
+    'questionRefs',
     'sweepLog',
     'search',
     'issuesCreatedBy',

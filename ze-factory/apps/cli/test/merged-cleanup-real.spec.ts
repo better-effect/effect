@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,16 +10,8 @@ import { execOf } from '@better-effect/zf-host-node';
 import { serialLock } from '@better-effect/zf-model';
 import { fakeLog, sampleState } from '@better-effect/zf-testkit';
 import type { BranchPull, RunStanding, TidyNote } from '@better-effect/zf-worktrees';
+import { GIT_ENVIRONMENT, gitOutput } from './support/git-fixture.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const CASE_MS = 180_000;
 const RUN = 'octo/mbp/w-1@20261218T090000Z';
 const BEFORE = '2026-12-18T10:00:00Z';
@@ -30,12 +21,8 @@ const BASE = 'one\ntwo\nthree\n';
 const MERGED: BranchPull = { kind: 'merged', number: 7, mergedAt: MERGED_AT };
 
 function shAt(at: string, cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: { ...ENVIRONMENT, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+  const environment = { ...GIT_ENVIRONMENT, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  return gitOutput(environment, cwd, ...args).trim();
 }
 
 function commitAt(at: string, cwd: string, file: string, text: string): void {
@@ -104,7 +91,7 @@ async function cleaned(
       base: {
         git: gitPort({
           mainClone: w.main,
-          exec: execOf(ENVIRONMENT),
+          exec: execOf(GIT_ENVIRONMENT),
           network: { kind: 'url', url: w.origin },
           lsof: ['true'],
         }),
