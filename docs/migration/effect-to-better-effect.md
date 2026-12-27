@@ -1474,31 +1474,7 @@ Effect Schema values become `zod/mini` values, and decoding becomes `decode(sche
 
 A tagged struct becomes a `z.object` whose first field is a `kind` literal, such as `z.object({ kind: z.literal('Circle'), radius: z.string() })`, and a tagged union becomes `z.discriminatedUnion('kind', [...])` (DL-118). A tagged schema that any code uses as a value (exported, decoded, encoded, passed to a function) keeps `_tag` and gets a report. The rewrite reaches only schemas that the file uses for their types. A schema that the rule cannot read, such as one with a computed tag or a spread field, is also reported. Code that reads `_tag` or calls `.make`, `.match` or `.cases` needs a change by hand.
 
-A `Model.Class` whose fields are all plain becomes four sibling schemas and one type (DL-134). A plain field is `Schema.String`, `Schema.optionalKey(...)` of a plain field, or `Schema.Struct({ ... })` of plain fields, with no chained call and no explicit type argument. A class `User` with the field `id: Schema.String` becomes:
-
-```ts
-import { z } from 'zod/mini';
-
-export const User = z.object({ id: z.string() });
-export type User = z.infer<typeof User>;
-export const UserInsert = User;
-export const UserUpdate = User;
-export const UserJson = User;
-```
-
-The three siblings are the same schema, because a plain field is the same in each variant. When one must differ later, write it on its own, for example with `z.omit`.
-
-Each other `Model.Class` is reported and keeps its text. Write its sibling schemas by hand. The class stays as it is when:
-
-- it has another kind of field, a class member, or a form other than `class User extends Model.Class<User>('User')({ ... }) {}` at the top level of the file, with or without `export`;
-- the file already declares, imports or exports `UserInsert`, `UserUpdate` or `UserJson`;
-- `z` in the file is something other than a value import of `z` from `zod/mini`;
-- the file uses the class as more than a type or an argument of `Schema.decodeUnknownEffect`, for example in `new User(...)`, `User.insert`, `instanceof User` or `export { User }`;
-- another `Model.Class` decodes it in one of its fields.
-
-The rule reads one file at a time, so it does not see uses in other files. After the rewrite, `new User(...)` and `User.insert` in another file fail the type check. Decoding gives a plain object, so `instanceof User` no longer works there either.
-
-A field schema that is declared outside a class that stays, such as `const id = Schema.String`, is still rewritten to its `zod/mini` form. The class then holds a zod value, so the type check fails there until you write the siblings.
+A `Model.Class` is reported, keeps its text and has no automatic rewrite yet (DL-134). Write its four sibling schemas by hand: `User`, `UserInsert`, `UserUpdate` and `UserJson`. A field schema that is declared outside the class, such as `const id = Schema.String`, is still rewritten to its `zod/mini` form. The class then holds a zod value, so the type check fails there until you write the siblings.
 
 ### rule-migrate-services
 
