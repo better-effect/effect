@@ -80,9 +80,23 @@ interface Row {
   readonly latency: number;
 }
 
-type ChildOutcome = { readonly rows: readonly Row[] } | { readonly reason: string };
+interface TaskIdentity {
+  readonly name: string;
+  readonly occurrence: number;
+}
 
-type Samples = ReadonlyMap<string, readonly number[]>;
+interface KeyedRow extends TaskIdentity {
+  readonly key: string;
+  readonly latency: number;
+}
+
+interface TaskSamples extends TaskIdentity {
+  readonly values: readonly number[];
+}
+
+type ChildOutcome = { readonly rows: readonly KeyedRow[] } | { readonly reason: string };
+
+type Samples = ReadonlyMap<string, TaskSamples>;
 
 interface SideRoot {
   readonly side: BenchSide;
@@ -103,8 +117,11 @@ const oneLine = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();
 const reasonText = (text: string): string => oneLine(text).slice(0, REASON_LIMIT);
 
 function errorText(thrown: unknown): string {
-  const text = settleSync(() => errorMessage(thrown));
-  return text.kind === 'ok' ? reasonText(text.value) : 'the error has no text form';
+  const text = settleSync(() => {
+    const message: unknown = errorMessage(thrown);
+    return isString(message) ? reasonText(message) : '';
+  });
+  return text.kind === 'ok' && text.value !== '' ? text.value : 'the error has no text form';
 }
 
 function exitText(code: number, stderr: string): string {
@@ -119,13 +136,14 @@ function rowOf(value: unknown): Row | undefined {
   return name === undefined || latency === undefined ? undefined : { name, latency };
 }
 
-function distinctRows(rows: readonly Row[]): readonly Row[] {
+function keyedRows(rows: readonly Row[]): readonly KeyedRow[] {
   const counts = new Map<string, number>();
   return rows.map((row) => {
     const name = oneLine(row.name);
-    const count = (counts.get(name) ?? 0) + 1;
-    counts.set(name, count);
-    return { name: count === 1 ? name : `${name} (${String(count)})`, latency: row.latency };
+    const occurrence = (counts.get(name) ?? 0) + 1;
+    counts.set(name, occurrence);
+    const key = JSON.stringify([name, occurrence]);
+    return { key, name, occurrence, latency: row.latency };
   });
 }
 
@@ -143,7 +161,7 @@ function outcomeOf(stdout: string): ChildOutcome {
     if (row === undefined) return { reason: 'a task has no name or no latency' };
     rows.push(row);
   }
-  return { rows: distinctRows(rows) };
+  return { rows: keyedRows(rows) };
 }
 
 const runOnce = (root: string, file: string, ports: Ports): Op<ChildOutcome> =>
@@ -163,15 +181,24 @@ const runOnce = (root: string, file: string, ports: Ports): Op<ChildOutcome> =>
     return code === 0 ? outcomeOf(stdout) : { reason: exitText(code, stderr) };
   });
 
-function addRows(samples: Map<string, number[]>, rows: readonly Row[]): void {
-  for (const { name, latency } of rows) {
-    samples.set(name, [...(samples.get(name) ?? []), latency]);
-  }
+const CHANGED_TASKS = 'the tasks changed between runs';
+
+function hasSameTasks(samples: Samples, keys: readonly string[]): boolean {
+  return samples.size === keys.length && keys.every((key) => samples.has(key));
+}
+
+function withRows(samples: Samples | undefined, rows: readonly KeyedRow[]): Samples {
+  return new Map(
+    rows.map(({ key, name, occurrence, latency }) => {
+      const values = [...(samples?.get(key)?.values ?? []), latency];
+      return [key, { name, occurrence, values }];
+    }),
+  );
 }
 
 const runRounds = (file: string, sides: readonly SideRoot[], ports: Ports): Op<Rounds> =>
   op('runRounds')(async (ctx): Promise<Rounds> => {
-    const measured = new Map<BenchSide, Map<string, number[]>>();
+    const measured = new Map<BenchSide, Samples>();
     const failed = new Map<BenchSide, string>();
     for (let round = 0; round < BENCH_ROUNDS; round += 1) {
       for (const { side, root } of sides) {
@@ -182,9 +209,14 @@ const runRounds = (file: string, sides: readonly SideRoot[], ports: Ports): Op<R
           measured.delete(side);
           continue;
         }
-        const samples = measured.get(side) ?? new Map<string, number[]>();
-        addRows(samples, outcome.rows);
-        measured.set(side, samples);
+        const samples = measured.get(side);
+        const keys = outcome.rows.map(({ key }) => key);
+        if (samples !== undefined && !hasSameTasks(samples, keys)) {
+          failed.set(side, CHANGED_TASKS);
+          measured.delete(side);
+          continue;
+        }
+        measured.set(side, withRows(samples, outcome.rows));
       }
     }
     return { measured, failed };
@@ -192,7 +224,7 @@ const runRounds = (file: string, sides: readonly SideRoot[], ports: Ports): Op<R
 
 function isNoisy(measured: ReadonlyMap<BenchSide, Samples>): boolean {
   return [...measured.values()].some((samples) =>
-    [...samples.values()].some((values) => series(values, 'ms').noisy),
+    [...samples.values()].some(({ values }) => series(values, 'ms').noisy),
   );
 }
 
@@ -214,16 +246,36 @@ function comparisonOf(
   };
 }
 
+function displayNames(tasks: ReadonlyMap<string, TaskIdentity>): ReadonlyMap<string, string> {
+  const taken = new Set(
+    [...tasks.values()].filter((task) => task.occurrence === 1).map((task) => task.name),
+  );
+  return new Map(
+    [...tasks].map(([key, { name, occurrence }]) => {
+      if (occurrence === 1) return [key, name];
+      let suffix = occurrence;
+      while (taken.has(`${name} (${String(suffix)})`)) suffix += 1;
+      const shown = `${name} (${String(suffix)})`;
+      taken.add(shown);
+      return [key, shown];
+    }),
+  );
+}
+
 function comparisonsOf(
   file: string,
   measured: ReadonlyMap<BenchSide, Samples>,
 ): readonly BenchComparison[] {
   const before = measured.get('before');
   const after = measured.get('after');
-  const names = new Set([...(before?.keys() ?? []), ...(after?.keys() ?? [])]);
-  return [...names].map((name) => {
+  const names = displayNames(new Map([...(before ?? []), ...(after ?? [])]));
+  return [...names].map(([key, name]) => {
     const id = `${file} > ${name}`;
-    return comparisonOf(id, taskOf(id, before?.get(name)), taskOf(id, after?.get(name)));
+    return comparisonOf(
+      id,
+      taskOf(id, before?.get(key)?.values),
+      taskOf(id, after?.get(key)?.values),
+    );
   });
 }
 
@@ -234,7 +286,11 @@ const measureFile = (file: string, sides: readonly SideRoot[], ports: Ports): Op
     const again = sides.filter(({ side }) => kept.has(side));
     for (let rerun = 0; rerun < MAX_RERUNS && isNoisy(kept); rerun += 1) {
       const next = await ctx.use(runRounds(file, again, ports));
-      for (const [side, samples] of next.measured) kept.set(side, samples);
+      for (const [side, samples] of next.measured) {
+        const keys = [...samples.keys()];
+        const earlier = kept.get(side);
+        if (earlier !== undefined && hasSameTasks(earlier, keys)) kept.set(side, samples);
+      }
     }
     return {
       comparisons: comparisonsOf(file, kept),
@@ -243,10 +299,10 @@ const measureFile = (file: string, sides: readonly SideRoot[], ports: Ports): Op
   });
 
 function unreadFailures({ side, search }: SearchedSide): readonly BenchFailure[] {
-  return search.unread.map(({ path, cause }) => ({
+  return search.unread.map(({ path, problem, cause }) => ({
     path,
     side,
-    reason: reasonText(`the folder cannot be listed: ${errorText(cause)}`),
+    reason: reasonText(`${problem}: ${errorText(cause)}`),
   }));
 }
 

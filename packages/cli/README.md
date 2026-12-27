@@ -204,11 +204,12 @@ Each file runs 5 rounds on the tree before the migration and 5 rounds on the mig
 
 The section `## Project benches` of `report.md` shows the median time, the variation and the ratio (after divided by before) of each task. `harness.json` holds the same data. The terminal prints one line with the counts. No gate and no exit code reads the result.
 
-A file or a folder that is `not measured` is named with the side and the reason. This is the result for a file that fails, for example a Vitest `bench` file or a project without tinybench, and for a folder that cannot be listed.
+A file or a folder that is `not measured` is named with the side and the reason. This is the result for a file that fails, for example a Vitest `bench` file or a project without tinybench, for a file whose task names change between runs, and for a folder or a path that cannot be read.
 
 Limits:
 
 - Bench files in a folder with a dot in its name, or in `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`, are left out with no message.
 - `*.bench.tsx` and `*.bench.js` files are left out.
+- A link that leads out of the tree is left out with no message.
 - Node runs each file with type stripping. A file with an import without an extension, or with syntax that needs a transform, is not measured.
 - There is no timeout. A bench that never ends blocks the step.
