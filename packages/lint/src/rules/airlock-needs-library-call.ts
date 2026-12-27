@@ -13,7 +13,6 @@ import { keyName } from '../kit/failure-provenance.ts';
 import { importDeclarations } from '../kit/imports.ts';
 import { globalRoots, memberOn, unwrapped } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 
 const RULE_NAME = 'airlock-needs-library-call';
 
@@ -137,6 +136,4 @@ function createRule(): YagniRule {
   });
 }
 
-export const airlockNeedsLibraryCallRule: YagniRule = Object.freeze(
-  withEslintCreate(RULE_NAME, createRule()),
-);
+export const airlockNeedsLibraryCallRule: YagniRule = createRule();
