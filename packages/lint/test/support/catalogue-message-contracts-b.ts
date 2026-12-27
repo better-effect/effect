@@ -369,4 +369,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'replace the call with `panic(<value>)`',
     ],
   },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
+    ],
+  },
 };
