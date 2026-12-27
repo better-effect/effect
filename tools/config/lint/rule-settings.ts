@@ -45,7 +45,7 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 });
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 
