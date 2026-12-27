@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T092607Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes on PR #3999 for one unresolved critical finding and three notes. [SP-05] failed in three of four review runs across the RED commit and scratch merge. Return #2125 to RED for the remaining repair before freezing.",
+  "verification": "I compared the approved criteria, body history, round 6 verdict, RED READY 598629de4f9f6ffa925428e0b78938fd3da87574, branch diff, latest patch and changed specs. inputs/test-report.md covers all 74 specs and 1,222 tests per tree. The head had zero failures. On the scratch merge only spool-files.spec.ts [SP-05] failed, with AssertionError at line 141 (false instead of true) in inputs/test-runs/129-spool-files.spec.ts.log. inputs/test-report-r1.md and inputs/test-report-r1-2.md each report 8 tests and 1 failure. Both logs show AssertionError at line 67, the bell is not ready, on the head and merge 6c5db73c6e respectively. This leaves criterion 3 unmet. Both trees passed all 40 rstest host cases, 11 wire disposal cases, 16 index failure examples, 62 CLI cases and 32 harness cases. inputs/test-report-r1-3.md and its log confirm 3 expected AssertionErrors among 24 host cases at 8439e19930, missing lines 7 and 11 and both rule IDs. inputs/test-report-r1-4.md shows the intentional diagnostic AssertionError with 2,583 files and zero sites. The supplied RED gate logs show format, lint, typecheck, coverage and changed-lint passed. inputs/pr-checks.json has no failed checks. The proposed repair was not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md"
+    ],
+    "offPath": []
+  }
+}
