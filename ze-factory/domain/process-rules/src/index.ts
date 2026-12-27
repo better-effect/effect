@@ -49,7 +49,6 @@ export type { CapReading, StartLineFields, StartSlot } from './marker-lines.ts';
 export { SLOT_STATES, SLOT_WORD, parseSlotLines, skipsText, slotLine } from './start-slots.ts';
 export type { ParsedSlotLine, SlotLine, SlotState } from './start-slots.ts';
 export {
-  LEASE_CAP_FACTOR,
   claimLine,
   holderOf,
   liveUntilOf,
