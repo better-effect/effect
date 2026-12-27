@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T075009Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 5 requests changes for #3775 with two critical findings. Main already contains the declared-panic edit, and the proposed migrate-gen lookup still counts type-only imports as values. Accepted criteria 3, 11, 13 and 14.",
+  "verification": "Read inputs/issue.md, earlier verdicts and answers in inputs/issue-comments.json, #1284, DL-119, inputs/plan-proof.patch and the six changed files on 751bf150. With the core op import and function make(op: Builder) { return op()(async () => { throw new Error('a'); }); }, main at the plan base gave throwInOp instead of rawThrow. The round 4 review records rawThrow alone after the fix and throwInOp for the other-parameter control. The round 5 plan reports 52/176 namespace, 19/24 collision and 2/2 codemod tests failed before the fix. The supplied inputs/plan-proof.md confirms 176, 24, 23, 17, 36 and 2 passing tests across six specs on 0141598c with all 34 source edits, including ONB-221. The seventh spec was absent as disclosed. inputs/measurements.md identifies 751bf150 as current main. inputs/plan-base-check.txt exited 1 with six changed files. no-throw-in-op/declared-panic.ts:65 already checks isImportedOpBody. inputs/changed-lint.txt exited 0 with 36 files and zero findings. Reviewed kit/imports.ts, migrate-gen/op-context.ts, the installed scope manager and the proof for type-only import handling by inspection. No rerun under the stale-base rule. No current-base test pass claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/criteria.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
