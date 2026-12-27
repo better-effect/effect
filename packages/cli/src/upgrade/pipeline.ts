@@ -1,7 +1,5 @@
 import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { snapshotOf, snapshotPlacement } from '../airlock-clashes.ts';
-import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
@@ -16,7 +14,7 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { abortablePolish } from './abort.ts';
-import { depSource, hashes, usedImports } from './files.ts';
+import { depSource, hashes, textsOf, usedImports } from './files.ts';
 import {
   formatChanged,
   formatPolished,
@@ -25,7 +23,6 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
-import type { ReportInputs } from './report-stage.ts';
 import {
   StageFailure,
   beginStage,
@@ -44,7 +41,6 @@ import { errorMessage } from '@better-effect/kernel/guards';
 type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
-type Migrated = Pick<ReportInputs, 'codemod' | 'placement'>;
 
 const preflightStage = (
   run: Run,
@@ -89,24 +85,7 @@ async function initStage(run: Run): Promise<void> {
   run.notes.push(...lines);
 }
 
-function placementOf(run: Run, result: CodemodResult): AirlockPlacement | undefined {
-  const field = snapshotOf(() => result.airlockPlacement);
-  if (field.kind === 'unreadable') {
-    run.notes.push(`codemod: the airlock placement cannot be read: ${field.message}`);
-    return undefined;
-  }
-  if (field.value === undefined) return undefined;
-  const read = snapshotPlacement(field.value);
-  if (read.kind === 'unreadable') {
-    run.notes.push(`codemod: the airlock placement cannot be read: ${read.message}`);
-    return undefined;
-  }
-  for (const file of read.value.written) run.changed.add(file);
-  run.notes.push(...read.value.notes);
-  return read.value;
-}
-
-async function codemodStage(run: Run, files: readonly string[]): Promise<Migrated> {
+async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
   beginStage(run, 'codemod');
   const { only } = run.options;
   const codemod = await run.stages.codemod(
@@ -121,7 +100,12 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Migrate
       }),
     );
   }
-  return { codemod, placement: placementOf(run, codemod) };
+  return codemod;
+}
+
+function siteFilesOf(codemod: CodemodResult): readonly string[] {
+  const sites = [...(codemod.applied ?? []), ...codemod.residual];
+  return [...new Set(sites.map((site) => site.file))];
 }
 
 async function composeStage(run: Run, project: ProjectInfo): Promise<void> {
@@ -355,7 +339,8 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     }
     const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
     const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
-    const migrated = await codemodStage(run, sourceBefore);
+    const codemod = await codemodStage(run, sourceBefore);
+    const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
     const firstGenerated = await generateStage(run, preflighted.project);
     const deps = await ctx.use(depsStage(run, preflighted.project));
@@ -375,7 +360,8 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
         hashBefore,
         sourceAfter,
         hashAfter,
-        ...migrated,
+        codemod,
+        codemodTexts,
         used: deps.used,
         plan: deps.plan,
         outcome: deps.outcome,

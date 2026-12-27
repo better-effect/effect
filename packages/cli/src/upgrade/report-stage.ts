@@ -1,7 +1,6 @@
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op, ValueOf } from '@better-effect/core';
-import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
@@ -15,8 +14,9 @@ import { REPORT_DIR, buildReport, renderMarkdown } from '../report.ts';
 import type { DependencyRecord, MappingRow, SiteInput } from '../report.ts';
 import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
+import { followSites } from '../site-positions.ts';
 import type { UpgradeStages } from '../upgrade.ts';
-import { sha256 } from './files.ts';
+import { sha256, textsOf } from './files.ts';
 import { CLI_VERSION, exitCodeOf, portableFor, wallNow } from './run.ts';
 import type { Run } from './run.ts';
 
@@ -32,7 +32,7 @@ export interface ReportInputs {
   readonly sourceAfter: readonly string[];
   readonly hashAfter: ReadonlyMap<string, string>;
   readonly codemod: CodemodResult;
-  readonly placement: AirlockPlacement | undefined;
+  readonly codemodTexts: ReadonlyMap<string, string>;
   readonly used: readonly UsedImport[];
   readonly plan: Plan;
   readonly outcome: Applied;
@@ -110,17 +110,11 @@ function addedDependencies(
     }));
 }
 
-function generatedPaths({ generated, placement }: ReportInputs): ReportOf['generated'] {
-  const recipes = generated.filter((file) => file.module.startsWith('airlocks/'));
+function generatedPaths(generated: Generated): ReportOf['generated'] {
   return {
-    airlocks: [...(placement?.written ?? []), ...recipes.map((file) => file.path)],
+    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
     helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
   };
-}
-
-function clashesOf({ placement }: ReportInputs): Pick<ReportOf, 'airlockClashes'> {
-  const clashes = placement?.clashes ?? [];
-  return clashes.length === 0 ? {} : { airlockClashes: clashes };
 }
 
 function dependenciesOf(
@@ -155,6 +149,17 @@ const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
     return undefined;
   });
 
+const sitesAtReport = (run: Run, inputs: ReportInputs): Op<CodemodResult> =>
+  op('sitesAtReport')(async (ctx): Promise<CodemodResult> => {
+    const { codemod, codemodTexts } = inputs;
+    const texts = await ctx.use(textsOf(run.cwd, [...codemodTexts.keys()], run.ports));
+    return {
+      ...codemod,
+      applied: followSites(codemod.applied ?? [], codemodTexts, texts),
+      residual: followSites(codemod.residual, codemodTexts, texts),
+    };
+  });
+
 const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof buildReport>> =>
   op('buildRunReport')(async (ctx): Promise<ReturnType<typeof buildReport>> => {
     const finishedAt = new Date(wallNow(run.context)).toISOString();
@@ -163,7 +168,8 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
     const emittedNames = generatedNames.filter((entry) =>
       inputs.generated.some((file) => file.module === entry.module),
     );
-    const { sites, rows } = sitesOf(inputs.codemod, table, emittedNames);
+    const codemod = await ctx.use(sitesAtReport(run, inputs));
+    const { sites, rows } = sitesOf(codemod, table, emittedNames);
     const split = splitMoves(inputs.outcome.changes);
     const added = addedDependencies(split.rest, inputs.used, finishedAt);
     const { polished, harness } = run;
@@ -190,8 +196,7 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       sites,
       mapping: rows,
       dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
-      generated: generatedPaths(inputs),
-      ...clashesOf(inputs),
+      generated: generatedPaths(inputs.generated),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
       ...(spansNote === undefined ? {} : { spansNote }),
