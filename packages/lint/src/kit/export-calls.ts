@@ -6,7 +6,6 @@ import type { ScopeVariable } from './core-callee.ts';
 import { importsModule } from './edges.ts';
 import { keyName } from './failure-provenance.ts';
 import { importDeclarations, scopeOf } from './imports.ts';
-import { unwrapped } from './local-binding.ts';
 import { propertyKeyName } from './options.ts';
 import { ERASED_WRAPPERS } from './platform-globals.ts';
 import { listOf } from './node-guards.ts';
@@ -74,13 +73,36 @@ function boundName(value: unknown): string | undefined {
   return identifierName(value);
 }
 
+function isLookedThrough(file: FileReading, type: string): boolean {
+  if (type === 'ChainExpression' || type === 'ParenthesizedExpression') {
+    return file.followsRuntimeValue;
+  }
+  return type === 'TSInstantiationExpression' || ERASED_WRAPPERS.has(type);
+}
+
+function innerExpression(file: FileReading, expression: NodeRecord): unknown {
+  const type = String(expression['type']);
+  if (type === 'SequenceExpression' && file.followsRuntimeValue) {
+    return listOf(expression['expressions']).at(-1);
+  }
+  return isLookedThrough(file, type) ? expression['expression'] : undefined;
+}
+
+function suppliedValue(file: FileReading, expression: unknown): unknown {
+  if (!isRecord(expression)) return expression;
+  const inner = innerExpression(file, expression);
+  return inner === undefined ? expression : suppliedValue(file, inner);
+}
+
 function staticKey(
   file: FileReading,
   holder: NodeRecord,
   key: unknown,
   writtenName: (holder: NodeRecord) => string | undefined,
 ): string | undefined {
-  if (file.followsRuntimeValue && holder['computed'] === true) return stringTextOf(unwrapped(key));
+  if (file.followsRuntimeValue && holder['computed'] === true) {
+    return stringTextOf(suppliedValue(file, key));
+  }
   return writtenName(holder);
 }
 
@@ -94,11 +116,6 @@ function takesExport(file: FileReading, pattern: NodeRecord, name: string): bool
         staticKey(file, property, property['key'], propertyKeyName) === file.exportName &&
         boundName(property['value']) === name,
     );
-}
-
-function isLookedThrough(file: FileReading, type: string): boolean {
-  if (type === 'ChainExpression') return file.followsRuntimeValue;
-  return type === 'TSInstantiationExpression' || ERASED_WRAPPERS.has(type);
 }
 
 function constantMeaning(
@@ -137,15 +154,12 @@ function meaningOf(
   expression: unknown,
   open: OpenVariables,
 ): Meaning | undefined {
-  if (!isRecord(expression)) return undefined;
-  const type = String(expression['type']);
-  if (isLookedThrough(file, type)) return meaningOf(file, expression['expression'], open);
-  if (type === 'Identifier') return nameMeaning(file, expression, open);
-  if (type !== 'MemberExpression') return undefined;
-  if (staticKey(file, expression, expression['property'], keyName) !== file.exportName) {
-    return undefined;
-  }
-  return meaningOf(file, expression['object'], open) === 'module' ? 'export' : undefined;
+  const value = suppliedValue(file, expression);
+  if (!isRecord(value)) return undefined;
+  if (value['type'] === 'Identifier') return nameMeaning(file, value, open);
+  if (value['type'] !== 'MemberExpression') return undefined;
+  if (staticKey(file, value, value['property'], keyName) !== file.exportName) return undefined;
+  return meaningOf(file, value['object'], open) === 'module' ? 'export' : undefined;
 }
 
 export function exportSourceTest(
