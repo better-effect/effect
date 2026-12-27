@@ -108,6 +108,11 @@ function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending
   return { kind: 'threw', thrown: root.broken.error };
 }
 
+/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
+export interface TransactionWithoutRetry {
+  readonly retryOnError: false;
+}
+
 type SavepointStep = 'savepoint' | 'rollbackToSavepoint' | 'releaseSavepoint';
 
 export interface KyselyCommand<T> {
@@ -280,6 +285,15 @@ async function runNested<A, E, R extends { readonly db: KyselyDatabase<R['db']> 
 /** Runs one body in one Kysely transaction, or in a savepoint when it is nested. */
 export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
   body: Op<A, E, R> & Idempotent,
+): NoInfer<Op<A, E | DatabaseFailure, R>>;
+/** Runs one body once in one Kysely transaction, or in a savepoint when it is nested. */
+export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+  body: Op<A, E, R>,
+  options: TransactionWithoutRetry,
+): NoInfer<Op<A, E | DatabaseFailure, R>>;
+export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(
+  body: Op<A, E, R> & Partial<Idempotent>,
+  options?: TransactionWithoutRetry,
 ): NoInfer<Op<A, E | DatabaseFailure, R>> {
   return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
     const cleanup: { failed: Caught } = { failed: undefined };
@@ -300,7 +314,8 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
       return finish(await runNested(body, run, state, ctx.attempt));
     }
     refuseForeign(db);
-    const extraTries = body.idempotent === true ? AIRLOCK_RETRY_TIMES : 0;
+    const mayRetry = options?.retryOnError !== false && body.idempotent === true;
+    const extraTries = mayRetry ? AIRLOCK_RETRY_TIMES : 0;
     for (let retried = 0; ; retried += 1) {
       const ending = await runOnce(body, run, ctx.attempt + retried);
       const conflict = ending.kind === 'failure' && isConflict(ending.error);
@@ -420,6 +435,11 @@ function unlessBroken<A, E>(ending: Ending<A, E>, root: TransactionRoot): Ending
   return { kind: 'threw', thrown: root.broken.error };
 }
 
+/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */
+export interface TransactionWithoutRetry {
+  readonly retryOnError: false;
+}
+
 /** A Drizzle database whose transaction callback receives the handle. */
 export interface DrizzleDatabase<Handle> {
   transaction<T>(work: (handle: Handle) => Promise<T>): Promise<T>;
@@ -431,7 +451,7 @@ type SynchronousTransaction<Db> = <T>(work: (handle: Db) => T) => T;
 export type TransactionAdmission<Db> = Db extends {
   readonly transaction: SynchronousTransaction<Db>;
 }
-  ? [synchronousDriverHasNoAsyncTransactions: never]
+  ? [synchronousDriverHasNoAsyncTransactions: never, useAnAsyncDriver: never]
   : [];
 
 /** True for the handle of an open transaction: only its owner runs the whole body again. */
@@ -539,6 +559,16 @@ async function runCall<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }
 export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
   body: Op<A, E, R> & Idempotent,
   ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>
+): NoInfer<Op<A, E | DatabaseFailure, R>>;
+/** Runs one body once in one Drizzle transaction, or in a savepoint when it is nested. */
+export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
+  body: Op<A, E, R>,
+  options: TransactionWithoutRetry,
+  ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>
+): NoInfer<Op<A, E | DatabaseFailure, R>>;
+export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(
+  body: Op<A, E, R> & Partial<Idempotent>,
+  ...[options]: readonly TransactionWithoutRetry[]
 ): NoInfer<Op<A, E | DatabaseFailure, R>> {
   return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
     const cleanup: { failed: Caught } = { failed: undefined };
@@ -561,7 +591,8 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
     refuseDriver(db);
     const openedByApp = isTransactionHandle(db);
     const place = { parent: undefined, raced: !openedByApp };
-    const extraTries = body.idempotent === true && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;
+    const mayRetry = options?.retryOnError !== false && body.idempotent === true;
+    const extraTries = mayRetry && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;
     for (let retried = 0; ; retried += 1) {
       const ending = await runCall(body, run, ctx.attempt + retried, place);
       const conflict = ending.kind === 'failure' && isConflict(ending.error);
@@ -653,9 +684,11 @@ Drizzle on D1 or Neon HTTP has no interactive transaction. `transaction` is a de
 
 `transaction` retries two failures: `Deadlock` and `SerializationFailure`. The database rolled the transaction back, so the whole body runs again from its first statement, in a new transaction. There are at most 3 extra tries. The wait before each one is random, up to 100, 200 and 400 milliseconds. When the last try fails too, its typed failure comes back. An abort during a wait ends the run, and no new transaction opens.
 
-- Mark the body: `transaction(idempotent(body))`. A body without the mark does not compile.
+- Mark the body: `transaction(idempotent(body))`. A body without the mark compiles only with the retry off.
+- Turn the retry off when the body is not safe to repeat: `transaction(body, { retryOnError: false })`. The body runs once and needs no mark, and a deadlock comes back as `Deadlock`. The option also wins over the mark.
 - Do only database work in the body. A rollback does not take back an e-mail or an API call, so a retry sends it again. Do that work after the transaction.
 - A nested transaction does not retry. It leaves the retry to the outer transaction, which runs again as a whole when `transaction` opened it. When the app opened the outer Drizzle transaction itself, the body runs once, and the app decides what to do with the failure. Kysely refuses that call.
+- The option of a nested call covers only that call. When a marked outer body runs again, the nested body runs again with it.
 - Do not wrap the result in `retry` for the same two failures. The tries multiply.
 
 ## CommitOutcomeUnknown
