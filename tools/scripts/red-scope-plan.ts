@@ -13,6 +13,7 @@ export const MAX_COMMENT_PAGES = 20;
 export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
+const NO_RED_FILES = /(?:^|[.!?][ \t]+)RED files: none(?:\.(?=\s|$)|[ \t]*$)/mu;
 const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
 const BRANCH_PATTERN = /^issue-(\d+)$/u;
 const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
@@ -45,6 +46,7 @@ export interface ApprovedPlan {
   readonly issue: number;
   readonly commentId: number;
   readonly files: readonly string[];
+  readonly noRedFiles: boolean;
 }
 
 interface Comment {
@@ -64,6 +66,10 @@ export function redFilesOf(text: string): readonly string[] {
   const block = RED_FILES_BLOCK.exec(text);
   const lines = block?.[1]?.split('\n') ?? [];
   return lines.map((line) => line.trim()).filter((line) => line !== '');
+}
+
+function statesNoRedFiles(text: string): boolean {
+  return redFilesOf(text).length === 0 && NO_RED_FILES.test(text);
 }
 
 function issueNumbersOf(body: string): readonly number[] {
@@ -200,5 +206,10 @@ export async function approvedRedFiles(
       `plan comment ${String(plan.id)} was edited at ${plan.updatedAt}, after the approving verdict at ${verdict.createdAt}`,
     );
   }
-  return ok({ issue: target.issue, commentId: plan.id, files: redFilesOf(plan.body) });
+  return ok({
+    issue: target.issue,
+    commentId: plan.id,
+    files: redFilesOf(plan.body),
+    noRedFiles: statesNoRedFiles(plan.body),
+  });
 }
