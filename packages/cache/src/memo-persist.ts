@@ -1,6 +1,8 @@
-import { DEFAULT_CLOCK, causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
+import { err, ok, settle } from '@better-effect/core';
 import type { Err, KeyValueStore, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
+
+export { waitOrAbort } from '@better-effect/kernel/internal';
 
 /**
  * The structural Standard Schema v1 validator that checks what a store gives back.
@@ -141,20 +143,4 @@ export async function writeStored<A, E>(
       ? persist.store.set(name, entry)
       : persist.store.set(name, entry, ms));
   });
-}
-
-export async function waitOrAbort<T>(
-  work: Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  if (signal === undefined) return await work;
-  const waiting = scope(
-    async (waiter) => {
-      await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
-      return await work;
-    },
-    { onExit: 'abort' },
-  );
-  const done = await waiting({}, { signal });
-  return done.kind === 'ok' ? done.value : panic(causeOf(done));
 }

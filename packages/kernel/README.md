@@ -26,6 +26,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/not-implemented.ts`       | `notImplemented`                  | a          |
 | `src/internal/context.ts`      | abort plumbing                    | a, b       |
 | `src/internal/abandon.ts`      | abandoned runs                    | b          |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`                     | a, b       |
 | `src/internal/cancellation.ts` | `cancellation`                    | b          |
 | `src/clock.ts`                 | the default clock                 | b, c       |
 | `src/defaults.ts`              | default values                    | b          |
@@ -70,6 +71,11 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/abandon.ts`      | `startAbandonable` | `.then`                 | 1     | b      | answers when the run ends, unless it was abandoned first                                                  |
 | `src/internal/abandon.ts`      | `startAbandonable` | `Promise.withResolvers` | 1     | b      | the answer that the deadline settles when it abandons the run                                             |
 | `src/internal/abandon.ts`      | `startAbandonable` | `new AbortController`   | 1     | b      | the own signal of the run, aborted when it is abandoned                                                   |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `.addEventListener`     | 1     | b      | an abort ends the wait at once, also when the work never answers                                          |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `.removeEventListener`  | 1     | b      | a wait that has ended leaves no listener on the signal of the caller                                      |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.race`          | 1     | b      | ends at the abort or at the answer; the abort stands first, so it wins when both are settled              |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.withResolvers` | 1     | b      | the promise that the abort listener settles                                                               |
+| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `try`                   | 1     | a      | removes the listener however the wait ends                                                                |
 | `src/internal/cancellation.ts` | `cancellation`     | `new AbortController`   | 1     | b      | the one controller behind the abortable signal that other packages ask the kernel for                     |
 | `src/internal/invoke.ts`       | `depth`            | `let`                   | 1     | d      | counts synchronous nesting of calls; it is shared by every call on the thread                             |
 | `src/internal/invoke.ts`       | `invoke`           | `.then`                 | 2     | a, c   | continues one call in a microtask turn, so the stack stays bounded, and maps its outcome                  |

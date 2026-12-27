@@ -1,5 +1,6 @@
-import { DEFAULT_CLOCK, causeOf, ok, panic, scope, settle, timeout } from '@better-effect/core';
+import { ok, panic, settle, timeout } from '@better-effect/core';
 import type { KeyValueStore, Op, RunContext } from '@better-effect/core';
+import { waitOrAbort } from '@better-effect/kernel/internal';
 import { FRESH_RECORD, admit, afterEnding, recordOf } from './breaker-record.ts';
 import type { Admission, BreakerRecord, Ending, Limits, Ticket } from './breaker-record.ts';
 
@@ -56,29 +57,14 @@ export function memoryGate(limits: Limits, from: BreakerRecord = FRESH_RECORD): 
   };
 }
 
-async function unlessAborted<T>(
-  step: () => Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  if (signal === undefined) return await step();
-  const waiting = scope(
-    async (waiter) => {
-      const work = step();
-      await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
-      return await work;
-    },
-    { onExit: 'abort' },
-  );
-  const done = await waiting({}, { signal });
-  return done.kind === 'ok' ? done.value : panic(causeOf(done));
-}
-
 async function answerOf<T>(
   step: () => Promise<T>,
   ctx: RunContext | undefined,
 ): Promise<Answer<Awaited<T>>> {
-  const call: Op<Awaited<T>, never, object> = async (_deps, own) =>
-    ok(await unlessAborted(step, own?.signal));
+  const call: Op<Awaited<T>, never, object> = async (_deps, own) => {
+    own?.signal?.throwIfAborted();
+    return ok(await waitOrAbort(step(), own?.signal));
+  };
   const asked = await settle(timeout(call, STORE_ANSWER_LIMIT))({}, ctx);
   if (ctx?.signal?.aborted === true) return panic(ctx.signal.reason);
   const done = asked.kind === 'ok' ? asked.value : asked;
