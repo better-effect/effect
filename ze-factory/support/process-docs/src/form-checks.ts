@@ -11,7 +11,7 @@ interface NumberedLine {
 }
 
 const TITLE = Object.freeze(/^# \S/u);
-const FENCE = Object.freeze(/^\s*(```|~~~)/u);
+const FENCE = Object.freeze(/^\s*(`{3,}|~{3,})/u);
 const TABLE_LINE = Object.freeze(/^\s*\|.*\|\s*$/u);
 const STEP_NUMBER = Object.freeze(/^(\d+)\. /u);
 const LIST_LINE = Object.freeze(/^(?:- |\d+\. )/mu);
@@ -30,7 +30,7 @@ export function linesOutsideFences(text: string): readonly NumberedLine[] {
     if (fence === undefined && marker === undefined)
       lines.push({ at: index + 1, line: line.replace(/\r$/u, '') });
     else if (fence === undefined) fence = marker;
-    else if (marker === fence) fence = undefined;
+    else if (marker?.startsWith(fence) === true) fence = undefined;
   }
   return lines;
 }
@@ -81,7 +81,7 @@ export function pathProblems(file: string, text: string, input: FolderFiles): re
   const exists = (named: string): boolean =>
     input.files.some((each) => each === named || each.startsWith(`${named.replace(/\/$/u, '')}/`));
   return text.split('\n').flatMap((line, index) =>
-    [...line.matchAll(/`([^`\s]+)`/gu)]
+    [...line.matchAll(/`([^`\s]+)(?=`)/gu)]
       .map(([, named = '']) => named)
       .filter((named) => named.startsWith(starts) && !named.endsWith('.md'))
       .map((named) => named.replace(LINE_OR_ANCHOR, ''))
