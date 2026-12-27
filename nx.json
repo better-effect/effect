@@ -52,7 +52,7 @@
       "cache": true,
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+        "command": "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
       }
     },
     "build": {
