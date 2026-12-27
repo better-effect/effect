@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T012523Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "The branch already holds the rule no-unbounded-retry. No file changed this round. Push the head with the merge of main, mark PR #5202 ready and hand off to code review.",
+  "verification": "test-report-r1.md, 10 specs at eb8832b602, 241 tests, 0 failed. New code with times: Infinity gets one report, deprecated code none; finite or no count none: no-unbounded-retry.spec 117. Report text and fix: catalogue-contracts 24, catalogue 16, fix-format 6. Presets and vocabulary: presets-members 15, check-presets 33, exports 14, root-coverage 8, vocabulary 2. Other rules unchanged: baseline 6, NUR-07, NUR-08. Criterion 6 is checked on the pushed head. No stub found in the rule.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
