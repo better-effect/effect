@@ -141,6 +141,100 @@ describe('[repo-public-exports] the public exports of the package entries', () =
     expect(Object.keys(first)).toStrictEqual(Object.keys(first).toSorted());
   });
 
+  const IMPL = 'packages/a/src/impl.ts';
+  const START = "export { default as start } from './impl.ts';\n";
+  const RUN_DEFAULT = 'export default function run(): void {}\n';
+  const implRoot = (entry: string, impl: string): string =>
+    rootWith({
+      'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),
+      'packages/a/src/index.ts': entry,
+      [IMPL]: impl,
+    });
+
+  it.each([
+    ['a named default function', START, RUN_DEFAULT, ['default', 'run']],
+    ['an anonymous default function', START, 'export default function (): void {}\n', ['default']],
+    ['a named default class', START, 'export default class Runner {}\n', ['Runner', 'default']],
+    ['an anonymous default class', START, 'export default class {}\n', ['default']],
+    ['a default expression', START, 'export default 1;\n', ['default']],
+    ['a default export of a local name', START, 'const run = 1;\nexport default run;\n', ['run']],
+    [
+      'a default import',
+      "import f from './impl.ts';\nexport { f as start };\n",
+      RUN_DEFAULT,
+      ['default', 'run'],
+    ],
+    [
+      'an import of default by name',
+      "import { default as f } from './impl.ts';\nexport { f as start };\n",
+      RUN_DEFAULT,
+      ['default', 'run'],
+    ],
+    [
+      'a default function in a list',
+      "export { run } from './impl.ts';\n",
+      `${RUN_DEFAULT}export { run };\n`,
+      ['default', 'run'],
+    ],
+  ] as const)('[RPE-18] %s is listed under its file (valid)', (_what, entry, impl, names) => {
+    expect(publicExportsOf(implRoot(entry, impl))).toStrictEqual({ [IMPL]: names });
+  });
+
+  it.each([
+    ['a shorthand property', 'export const { run } = { run: 1 };\n'],
+    ['a renamed property', 'export const { a: run } = { a: 1 };\n'],
+    ['an array element after a hole', 'export const [, run] = [1, 2];\n'],
+    ['a rest element', 'export const { a, ...run } = { a: 1 };\n'],
+    ['a nested pattern in a local list', 'const { a: [run] } = { a: [1] };\nexport { run };\n'],
+  ] as const)('[RPE-19] %s is listed under its file (valid)', (_what, impl) => {
+    const root = implRoot("export { run } from './impl.ts';\n", impl);
+    expect(publicExportsOf(root)).toStrictEqual({ [IMPL]: ['run'] });
+  });
+
+  it('[RPE-20] an entry lists each name that its pattern binds, and no private one (valid)', () => {
+    const entry =
+      'export const { run, a: [first = 1, , ...rest] } = { run: 1, a: [1, 2, 3] };\nconst { hidden } = { hidden: 1 };\n';
+    expect(publicExportsOf(implRoot(entry, ''))).toStrictEqual({
+      'packages/a/src/index.ts': ['first', 'rest', 'run'],
+    });
+  });
+
+  const conditionRoot = (exports: unknown): string =>
+    rootWith({
+      'packages/a/package.json': packageManifest(exports),
+      'packages/a/src/index.ts': 'export const kept = 1;\n',
+      [IMPL]: 'export const other = 1;\n',
+    });
+  const CONDITIONS = { '@better-effect/source': './src/index.ts', default: './src/impl.ts' };
+  const KEPT = { 'packages/a/src/index.ts': ['kept'] };
+
+  it('[RPE-21] conditions at the root of exports are one target, with the source first (valid)', () => {
+    expect(publicExportsOf(conditionRoot(CONDITIONS))).toStrictEqual(KEPT);
+  });
+
+  it.each([
+    ['the same conditions under a subpath', { '.': CONDITIONS }],
+    ['a root with only the default condition', { default: './src/index.ts' }],
+  ] as const)('[RPE-22] [regression] %s are one target (valid)', (_what, exported) => {
+    expect(publicExportsOf(conditionRoot(exported))).toStrictEqual(KEPT);
+  });
+
+  it.each([
+    ['an entry', { '.': './src/index.ts', './bad': './src/bad.ts' }, ''],
+    ['a re-export', { '.': './src/index.ts' }, "export { x } from './bad.ts';\n"],
+  ] as const)(
+    '[RPE-23] a folder named like a source file is skipped as %s (invalid input)',
+    (_what, exported, extra) => {
+      const root = rootWith({
+        'packages/a/package.json': packageManifest(exported),
+        'packages/a/src/index.ts': `${extra}export const kept = 1;\n`,
+        'packages/a/src/bad.ts/keep.txt': 'x',
+      });
+      expect(() => publicExportsOf(root)).not.toThrow();
+      expect(publicExportsOf(root)).toStrictEqual(KEPT);
+    },
+  );
+
   it('[RPE-13] the keys are sorted when the entry names its files in reverse order (valid)', () => {
     const root = rootWith({
       'packages/a/package.json': packageManifest({ '.': './src/index.ts' }),

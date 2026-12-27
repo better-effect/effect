@@ -33,6 +33,9 @@ const BEHAVIOURS = {
   'NC-18': '[regression] a @mirrors tag excuses no private block, long summary or look-alike',
   'NC-19': 'a @mirrors that TypeScript can read as prose excuses no summary and no @see',
   'NC-20': 'a doc block with @throws or @todo is reported once as a banned tag',
+  'NC-22': 'a doc block above a destructured public name is allowed',
+  'NC-23': '[regression] a doc block above a default export is allowed, with or without a name',
+  'NC-24': '[regression] a doc block above a destructured name that is not public is reported',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -151,6 +154,22 @@ const valid: readonly ValidCase[] = [
   allowed('NC-10', lines(`/** Runs an op. @deprecated @see ${SEE} */`, RUN)),
   allowed('NC-10', lines(`/** Runs an op. @deprecated Use start. @internal @see ${SEE} */`, RUN)),
   allowed('NC-10', lines('const internal = 1;', DOC, RUN)),
+
+  ...[
+    'export const { run } = { run: 1 };',
+    'export const { a: run } = { a: 1 };',
+    'export const { a: { run } } = { a: { run: 1 } };',
+    'export const { run = 1 } = {};',
+    'export const { a, ...run } = { a: 1 };',
+    'export const [, run] = [1, 2];',
+    'export const [...run] = [1];',
+    lines('const { a: [run] } = { a: [1] };', 'export { run };'),
+  ].map((code) => allowed('NC-22', lines(DOC, code))),
+  ...[
+    'export default function () {}',
+    'export default class run {}',
+    'export default class {}',
+  ].map((code) => allowed('NC-23', lines(DOC, code), { options: publicNames('default') })),
 
   allowed('NC-14', lines(DOC, RUN), { filename: '/work/repo/packages/demo/src/sample.ts' }),
   allowed('NC-14', lines(DOC, RUN), { filename: 'C:\\work\\repo\\packages\\demo\\src\\sample.ts' }),
@@ -293,6 +312,10 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-18', lines(`/** ${MIRRORS} */`, 'function helper() {}'), [notPublic(1, 1)]),
   reported('NC-18', lines(`/** One. Two. ${MIRRORS} */`, RUN), [shape(MANY_SENTENCES)]),
   reported('NC-18', lines('/** @mirrorsx node:fs */', RUN), [shape(NO_SUMMARY)]),
+
+  ...['export const { run: hidden } = { run: 1 };', 'const { a: [hidden] } = { a: [1] };'].map(
+    (code) => reported('NC-24', lines(DOC, code), [notPublic(1, 1)], { output: code }),
+  ),
 
   ...[
     `/** See {@link run .env "x} ${MIRRORS} */`,
