@@ -120,6 +120,29 @@ describe('report', () => {
     expect(two).toEqual(one);
   });
 
+  it('[SLN-11] a second row at the same position gets its own id', () => {
+    const report = buildReport(parts({ sites: [TIMEOUT, SLEEP, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:9:1']);
+    expect(validateReport(report)).toStrictEqual([]);
+  });
+
+  it('[SLN-12] the rows at one position are counted up, for each file on its own', () => {
+    const other: SiteInput = { ...FORK, line: 3, column: 5 };
+    const report = buildReport(parts({ sites: [other, SLEEP, { ...SLEEP }, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:3:5#3', 'src/b.ts:3:5']);
+  });
+
+  it('[SLN-13] a problem line names the one row that it is about', () => {
+    const lost: SiteInput = { ...SLEEP, key: 'Effect.noSuchThing' };
+    const report = buildReport(parts({ sites: [lost, { ...lost }] }));
+    expect(report.problems).toStrictEqual([
+      'site src/a.ts:3:5: no mapping entry for `Effect.noSuchThing`',
+      'site src/a.ts:3:5#2: no mapping entry for `Effect.noSuchThing`',
+    ]);
+  });
+
   it('[report] the summary counts by outcome, confidence, target kind, group and rule', () => {
     const { summary } = buildReport(parts());
     expect(summary.files).toBe(3);
