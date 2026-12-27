@@ -68,7 +68,6 @@ export interface FinishRequest {
   readonly made?: MadeResult;
   readonly keepWorktree?: boolean;
   readonly stopping: Stopping;
-  readonly traceExtra?: readonly string[];
 }
 export type FinishResult =
   | {
@@ -181,7 +180,7 @@ export interface FinishDeps extends Omit<
   readonly checkQuestions?: boolean;
   readonly questionNumbers?: QuestionNumbers;
   readonly worktreesFolder: string;
-  readonly privateDirOf?: (runID: string) => string;
+  readonly privateDirOf?: (runId: string) => string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;

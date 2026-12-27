@@ -9,7 +9,7 @@ import {
   execHost,
   listEntries,
   makeDirectory,
-  parseJson,
+  parseJSON,
   readTextFile,
   realPath,
   resolveModule,
@@ -49,11 +49,11 @@ describe('[lint-parity] door', () => {
   });
 
   it('[LPIO-03] parseJson returns the value of valid text (valid)', async () => {
-    expect(valueOf(await parseJson('{"a":1}', 'x'))).toStrictEqual({ a: 1 });
+    expect(valueOf(await parseJSON('{"a":1}', 'x'))).toStrictEqual({ a: 1 });
   });
 
   it('[LPIO-04] parseJson of broken text is a failure that starts with the label (invalid)', async () => {
-    const broken = await parseJson('{', 'host output');
+    const broken = await parseJSON('{', 'host output');
     expectDoorFailure(broken, 'host output');
     expect(messageOf(broken).startsWith('host output')).toBe(true);
   });
