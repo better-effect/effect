@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -20,27 +19,10 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { ROOM_PREPARED_FILE, acquireRoom } from '@better-effect/zf-worktrees';
 import type { RoomAcquired, RoomAsk } from '@better-effect/zf-worktrees';
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const MODULES_TEXT = 'layout: hoisted';
 const INSTANCE = 'inst-a';
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
 
 describe('room reuse on real git: unit tests generated from this BDD description. Given a main clone, a room of a slot that an earlier order prepared and marked, and a model that can write the root of the room. When the model forges the .git file of the room so that it names a copy of the git folder, with a fake marker, a fake instance mark and a clean status, and the runner acquires the room for the next order. Then the forged room is never reused, its marker is never trusted, its prepare is not skipped, the room is kept untouched with a reason, the order gets a room of its own run, and an honest room is still reused with no prepare.', () => {
   let root = '';
@@ -83,7 +65,7 @@ describe('room reuse on real git: unit tests generated from this BDD description
     sh(main, 'commit', '-m', 'first');
     sh(main, 'remote', 'add', 'origin', origin);
     sh(main, 'push', '-u', 'origin', 'main');
-    git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+    git = gitPort({ mainClone: main, exec: execOf(GIT_ENVIRONMENT) });
   });
 
   afterEach(() => {
