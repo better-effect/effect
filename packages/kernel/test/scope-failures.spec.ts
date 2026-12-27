@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { scope } from '../../kernel/src/scope.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
-import { flushAll, settledPlain, throwNow, throwing } from '../../kernel/test/support/ops.ts';
+import { op } from '../src/op.ts';
+import { scope } from '../src/scope.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
+import { flushAll, settledPlain, throwNow, throwing } from './support/ops.ts';
 import { watcher, failingAs, reasonRecorder, started } from './support/scope.ts';
 
 describe('core/scope', () => {
