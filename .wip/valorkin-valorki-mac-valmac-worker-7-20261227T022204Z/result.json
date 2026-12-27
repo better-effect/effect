@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T022204Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 1 with no critical finding, and frozen at c3e44f25. The cases fail on the code of main for the missing behaviour, and all 10 specs pass with the planned source applied on the branch merged with main. One follow-up issue holds three missing regression cases.",
+  "verification": "I read the approved plan, the whole diff, the RED READY marker, the CI log and the test reports. inputs/test-report.md at c3e44f25: migrate-services-runtime-calls 96 tests, 56 failed; cache-read-errors 32, 2 failed; mapping-frozen 8, 1 failed; mapping-table 10, 1 failed; site-keys 10, 1 failed; codemod-managed-runtime-calls 6, 5 failed; codemod-managed-runtime-shapes 24, 14 failed; codemod-cache-lookup-leftovers 5, 0 failed. The counts are the same merged with main 0ba7b76e. The actual values are the behaviour of today. inputs/test-report-r2.md, merged with main and with the source part of the plan proof patch: the same 8 specs plus site-key-guard (8) and hostile-variants (641), 0 failed. Scenario, result and evidence: criterion 1, the three calls are rewritten, type-check, run and are stable: RTC-01 to RTC-05, RTC-20, RTC-21. Criterion 2, four ways to reject: RTC-21, RTC-22. Criterion 3, three auto rows: RTC-30, FM-08. Criterion 4, runFork and others give a finding at the call: RTC-06 to RTC-09, RTC-16, RTC-18, RTC-23, RTC-31 to RTC-33. Criterion 5, log(exit) gives a finding at the use: RTC-10, RTC-11, RTC-34 to RTC-36. Criterion 6, no TS2345: RTC-12, RTC-37, RTC-38, RTC-20, RTC-25. Criterion 7: the regression cases and the two changed cases; the whole targets are owed by GREEN. Criterion 8: GREEN and CI. Criterion 9, operands that cannot move: RTC-13, RTC-42 to RTC-45.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "missing-cases",
+      "title": "test(lint): three missing cases for the ManagedRuntime calls of migrate-services",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 1906
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-note.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
