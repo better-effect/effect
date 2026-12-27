@@ -47,5 +47,5 @@ await run(op, withHeader(deps, { 'x-request-tag': 'batch-7' }));
 `@effect/ai-openrouter`: a gateway client for a gateway that ships its own SDK. `@openrouter/sdk` is the same thing minus the runtime.
 
 - [`@openrouter/sdk`](https://www.npmjs.com/package/@openrouter/sdk) (1.5.144): official OpenRouter SDK (chat, alpha decisions, models). Typed requests and responses, async API key function, no runtime of its own.
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): OpenTelemetry tracing API. The standard `Span` / `trace.getActiveSpan()`; `traced` builds on it.
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): OpenTelemetry tracing API. The standard `Span` / `trace.getActiveSpan()`; `withSpan` builds on it.
 - [`undici`](https://www.npmjs.com/package/undici) (8.14.0): HTTP client for Node (`Agent`, `ProxyAgent`, `MockAgent`). Custom dispatchers and test doubles for `fetch`.

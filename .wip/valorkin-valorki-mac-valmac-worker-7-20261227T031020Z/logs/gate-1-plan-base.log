@@ -1,4 +1,0 @@
-plan-base-check: no listed file changed on main since the plan base cdcd9c18.
-plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.
-- the path docs/api-map/upgrade.md is not on main
-plan-readers: no changed file.

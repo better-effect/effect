@@ -232,7 +232,7 @@ Package fate: see package summary
 | `provideServiceEffect` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateContext` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateService` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
-| `withSpan` | const | `package` | `traced("import.users", consume)` | `@better-effect/opentelemetry`, around the op that consumes the stream: one span per consumption |
+| `withSpan` | const | `package` | `withSpan("import.users", consume)` | `@better-effect/opentelemetry`, around the op that consumes the stream: one span per consumption |
 | `Do` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `let` | re-export | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `bind` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
@@ -797,7 +797,7 @@ For UI state the framework's own reactive primitive is the right tool; these are
 
 Upstream purpose: A hook object that is told when fibers start, suspend, resume and end inside a region, a context reference holding the active supervisor, a way to stack two of them, and a layer that installs one.
 
-Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `traced` are the lifecycle record
+Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `withSpan` are the lifecycle record
 
 Package fate: see package summary
 
@@ -826,13 +826,13 @@ A babysitter for fibers. The children were replaced by promises, who mostly look
 What people use supervisors for is "what is running and for how long". That is a tracing question.
 
 - Nothing to install: `scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("loadUser", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): a `SpanProcessor` with `onStart` / `onEnd` callbacks. Fits because: the standard place to hook "something started / ended" without a library-specific supervisor; Apache-2.0.
 
 ## Notes and gaps
 
 - Consistent with `Effect.withSupervisor` in batch C08 and the provisional index row in C09: not needed.
-- Lifecycle observation without fibers: start and end of an op are the start and end of its span (`traced`, RT-03). A custom `SpanProcessor` receives both events for every traced op, which is the supervisor use case (counting live work, detecting stuck work) expressed in the standard.
+- Lifecycle observation without fibers: start and end of an op are the start and end of its span (`withSpan`, RT-03). A custom `SpanProcessor` receives both events for every traced op, which is the supervisor use case (counting live work, detecting stuck work) expressed in the standard.
 - Suspend and resume events have no counterpart: an awaiting async function is not observable from the library, and better-effect has no scheduler to report it (G2 3.1).
 - Tracking children of one region is the scope itself: with the `{ key }` option on `group.spawn` (P02 proposal) and `taskMap` (N-C09-02) the application can list and abort named children.
 
@@ -1106,7 +1106,7 @@ Diffing is a solved, standalone problem; pick by output format.
 
 Upstream purpose: The tracing abstraction of the runtime: the tracer and span interfaces (identity, parent, attributes, events, links, status, kind), span options, references that hold the active tracer, the parent span, propagation and trace-level settings, and a built-in in-memory tracer used when no exporter is installed.
 
-Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("loadUser", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
 
 Package fate: see package summary
 
@@ -1121,7 +1121,7 @@ Package fate: see package summary
 | `ParentSpanKey` | const | `not-needed` | Nothing to write; the parent lives in the OTel context | String key of a context service |
 | `ParentSpan` | class | `standard` | `trace.getActiveSpan()`; to set one: `context.with(trace.setSpan(context.active(), parent), () => run(op, deps))` |  |
 | `ExternalSpan` | interface | `standard` | `SpanContext`: `{ traceId, spanId, traceFlags, isRemote: true }` |  |
-| `SpanOptions` | interface | `open` | Today: `tracer.startActiveSpan("charge", { kind: SpanKind.CLIENT, attributes, links }, async (span) => { try { … } finally { span.end(); } })`. Q-C12-02 | Does `traced` accept span options? R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
+| `SpanOptions` | interface | `open` | Today: `tracer.startActiveSpan("charge", { kind: SpanKind.CLIENT, attributes, links }, async (span) => { try { … } finally { span.end(); } })`. Q-C12-02 | Does `withSpan` accept span options? R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
 | `SpanOptionsNoTrace` | interface | `standard` | `SpanOptions` from `@opentelemetry/api`: `{ kind, attributes, links, root, startTime }` |  |
 | `TraceOptions` | interface | `not-needed` | Nothing to write; `span.recordException(error)` carries the native stack | No synthetic stack capture (QG-02) |
 | `SpanKind` | type | `standard` | `SpanKind.CLIENT`, `SERVER`, `PRODUCER`, `CONSUMER`, `INTERNAL` from `@opentelemetry/api` |  |
@@ -1131,7 +1131,7 @@ Package fate: see package summary
 | `externalSpan` | const | `standard` | `const ctx = propagation.extract(context.active(), request.headers)`; by hand: `trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: TraceFlags.SAMPLED, isRemote: true })` | W3C Trace Context (ST-17) |
 | `DisablePropagation` | const | `standard` | `context.with(suppressTracing(context.active()), () => run(op, deps))` | `suppressTracing` from `@opentelemetry/core` |
 | `CurrentTraceLevel` | const | `standard` | `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })` | No span levels in OTel; sampling is the control |
-| `MinimumTraceLevel` | const | `standard` | The same sampler; or leave `traced` off ops whose spans are noise | Same |
+| `MinimumTraceLevel` | const | `standard` | The same sampler; or leave `withSpan` off ops whose spans are noise | Same |
 | `TracerKey` | const | `not-needed` | Nothing to write; tracers are looked up by name | String key of a context reference |
 | `Tracer` | const | `standard` | `trace.getTracer("billing", version)`; in tests `trace.setGlobalTracerProvider(testProvider)` | Same row as `Effect.tracer` (C08) |
 | `nativeTracer` | const | `not-needed` | Nothing to write; with no SDK registered the OTel API hands out non-recording spans | The default is already a no-op |
@@ -1165,7 +1165,7 @@ A tracing interface shaped like OpenTelemetry, so that a recipe can translate it
 - `Tracer.externalSpan` → `const ctx = propagation.extract(context.active(), request.headers)`; by hand: `trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: TraceFlags.SAMPLED, isRemote: true })`
 - `Tracer.DisablePropagation` → `context.with(suppressTracing(context.active()), () => run(op, deps))`
 - `Tracer.CurrentTraceLevel` → `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`
-- `Tracer.MinimumTraceLevel` → The same sampler; or leave `traced` off ops whose spans are noise
+- `Tracer.MinimumTraceLevel` → The same sampler; or leave `withSpan` off ops whose spans are noise
 - `Tracer.Tracer` (const) → `trace.getTracer("billing", version)`; in tests `trace.setGlobalTracerProvider(testProvider)`
 
 ## Use these instead
@@ -1177,11 +1177,11 @@ The upstream types mirror these one for one; skip the mirror.
 
 ## Notes and gaps
 
-- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `traced(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/opentelemetry` both talk to `@opentelemetry/api`.
-- `traced("charge", op)` opens a span named `charge` around one run of the op, records a typed failure as status ERROR with the error tag as an attribute, records a defect with `recordException`, marks an abort, and ends the span (RT-03). Everything finer (attributes, events, links) is the OTel API on `trace.getActiveSpan()`.
-- Q-C12-02 (open): does `traced` take span options as a third argument, `traced("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `traced` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `traced(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `traced` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
+- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `withSpan(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/opentelemetry` both talk to `@opentelemetry/api`.
+- `withSpan("charge", op)` opens a span named `charge` around one run of the op, records a typed failure as status ERROR with the error tag as an attribute, records a defect with `recordException`, marks an abort, and ends the span (RT-03). Everything finer (attributes, events, links) is the OTel API on `trace.getActiveSpan()`.
+- Q-C12-02 (open): does `withSpan` take span options as a third argument, `withSpan("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `withSpan` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `withSpan(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `withSpan` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
 - Without a registered SDK the OTel API returns non-recording spans, which is the counterpart of upstream's built-in tracer: code runs, nothing is exported. Tests register a provider with `InMemorySpanExporter` and assert on finished spans.
-- Trace levels do not exist in OpenTelemetry. The control that does exist is sampling (`ParentBasedSampler`, `TraceIdRatioBasedSampler`) on the provider, plus not wrapping an op in `traced` when its span would be noise.
+- Trace levels do not exist in OpenTelemetry. The control that does exist is sampling (`ParentBasedSampler`, `TraceIdRatioBasedSampler`) on the provider, plus not wrapping an op in `withSpan` when its span would be noise.
 - Incoming trace context is extracted from headers with `propagation.extract(context.active(), request.headers)` (W3C Trace Context, ST-17); recipes (the `airlocks/` recipes (DL-05)) do this at the edge.
 
 ---

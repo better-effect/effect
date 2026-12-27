@@ -22,6 +22,7 @@ const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
+const NEW_ERROR = 'unicorn/throw-new-error';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
@@ -49,6 +50,15 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableNumber: false,
   allowNullableEnum: false,
   allowAny: false,
+};
+const TEMPLATE_RULE = '@typescript-eslint/restrict-template-expressions';
+const TEMPLATE_OPTIONS = {
+  allowAny: false,
+  allowBoolean: false,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
 };
 const EVERY_TS: readonly string[] = ['**/*.ts'];
 const SPEC_FILES: readonly string[] = ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'];
@@ -246,6 +256,12 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
+  it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
+    const found = rowOf(NEW_ERROR);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+  });
+
   it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
     expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS, options: ['property'] },
@@ -315,6 +331,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       expect(oxlint.has(id), id).toBe(false);
       expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
     }
+  });
+
+  it('[BR-4588-1] restrict-template-expressions is an eslint-only preset row with one root setting that accepts a number', () => {
+    const found = rowOf(TEMPLATE_RULE);
+    expect(found).toMatchObject({
+      host: ['eslint'],
+      enabledBy: 'typescript-eslint/strict-type-checked',
+    });
+    expect(found?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: EVERY_TS, options: [TEMPLATE_OPTIONS] },
+    ]);
   });
 
   it('[BR-1496-1] no-restricted-syntax is an ESLint row with one setting at error and no setting that is off', () => {

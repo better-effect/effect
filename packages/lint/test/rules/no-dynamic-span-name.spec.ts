@@ -68,41 +68,41 @@ function invalid1(
 
 const valid: ValidCase[] = [
   {
-    name: '[no-dynamic-span-name] valid, a literal name',
+    name: '[no-dynamic-span-name] [regression] valid, a literal name',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      "export const load3 = () => traced('load', work);",
+      "export const load3 = () => withSpan('load', work);",
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a constant identifier or a member access is not judged',
+    name: '[no-dynamic-span-name] [regression] valid, a constant identifier or a member access is not judged',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare const NAMES: { readonly load: string };',
       "const NAME = 'load';",
-      'export const a2 = () => traced(NAME, work);',
-      'export const b2 = () => traced(NAMES.load, work);',
+      'export const a2 = () => withSpan(NAME, work);',
+      'export const b2 = () => withSpan(NAMES.load, work);',
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a template literal without substitution and a concatenation of literals are constants',
+    name: '[no-dynamic-span-name] [regression] valid, a template literal without substitution and a concatenation of literals are constants',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      'export const a3 = () => traced(`load`, work);',
-      "export const b3 = () => traced('load' + '-all', work);",
+      'export const a3 = () => withSpan(`load`, work);',
+      "export const b3 = () => withSpan('load' + '-all', work);",
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a `traced` of another library is not judged',
+    name: '[no-dynamic-span-name] [regression] valid, a `withSpan` of another library is not judged',
     code: lines(
-      "import { traced } from 'some-tracing-lib';",
-      'export const load4 = (id: string) => traced(`load-${id}`, () => id);',
+      "import { withSpan } from 'some-tracing-lib';",
+      'export const load4 = (id: string) => withSpan(`load-${id}`, () => id);',
     ),
   },
   {
@@ -116,65 +116,92 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[no-dynamic-span-name] exceptional, a conditional or a spread name is not reported',
+    name: '[no-dynamic-span-name] [regression] exceptional, a conditional or a spread name is not reported',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare const flag: boolean;',
       'declare const args: [string, Op<string>];',
-      "export const a5 = () => traced(flag ? 'fast' : 'slow', work);",
-      'export const b5 = () => traced(...args);',
+      "export const a5 = () => withSpan(flag ? 'fast' : 'slow', work);",
+      'export const b5 = () => withSpan(...args);',
+    ),
+  },
+  {
+    name: '[SPW-01] valid, a dynamic name in `traced` from @better-effect/otel is not reported',
+    code: lines(
+      "import { traced } from '@better-effect/otel';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => traced(`load-${id}`, work);',
+    ),
+  },
+  {
+    name: '[SPW-02] [regression] valid, a dynamic name in `withSpan` from @better-effect/otel is not reported',
+    code: lines(
+      "import { withSpan } from '@better-effect/otel';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
+    ),
+  },
+  {
+    name: '[SPW-03] [regression] valid, a dynamic name in `withSpan` from @better-effect/core is not reported',
+    code: lines(
+      "import { withSpan } from '@better-effect/core';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
     ),
   },
 ];
 
 const invalid: InvalidCase[] = [
   invalid1(
-    'a template literal with a substitution in `traced` is reported',
+    'a template literal with a substitution in `withSpan` is reported',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      'export const load = (id: string) => traced(`load-${id}`, work);',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
     ),
-    [at('dynamicSpanName', 4, 44, '`load-${id}`', undefined)],
+    [at('dynamicSpanName', 4, 46, '`load-${id}`', undefined)],
     null,
     {},
   ),
   invalid1(
     'a string concatenation with a run-time operand is reported',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      "export const load2 = (id: string) => traced('load-' + id, work);",
+      "export const load2 = (id: string) => withSpan('load-' + id, work);",
     ),
-    [at('dynamicSpanName', 4, 45, "'load-' + id", undefined)],
+    [at('dynamicSpanName', 4, 47, "'load-' + id", undefined)],
     null,
     {},
   ),
   invalid1(
     'a call that builds the name is reported',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare function nameOf(x: number): string;',
-      'export const a = (x: number) => traced(nameOf(x), work);',
-      'export const b = (x: number) => traced(String(x), work);',
+      'export const a = (x: number) => withSpan(nameOf(x), work);',
+      'export const b = (x: number) => withSpan(String(x), work);',
     ),
     [
-      at('dynamicSpanName', 5, 40, 'nameOf(x)', undefined),
-      at('dynamicSpanName', 6, 40, 'String(x)', undefined),
+      at('dynamicSpanName', 5, 42, 'nameOf(x)', undefined),
+      at('dynamicSpanName', 6, 42, 'String(x)', undefined),
     ],
     null,
     {},
   ),
   invalid1(
-    'a renamed import of `traced` is recognised',
+    'a renamed import of `withSpan` is recognised',
     lines(
-      "import { traced as span } from '@better-effect/otel';",
+      "import { withSpan as span } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'export const step = (n: number) => span(`step-${n}`, work);',
@@ -207,12 +234,12 @@ const invalid: InvalidCase[] = [
   invalid1(
     'same diagnostics in every host',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      'export const profile = (user: { id: string }) => traced(`user-${user.id}`, work);',
+      'export const profile = (user: { id: string }) => withSpan(`user-${user.id}`, work);',
     ),
-    [at('dynamicSpanName', 4, 57, '`user-${user.id}`', undefined)],
+    [at('dynamicSpanName', 4, 59, '`user-${user.id}`', undefined)],
     null,
     {},
   ),

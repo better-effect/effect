@@ -51,13 +51,13 @@ function isSinkCall(call: NodeRecord, context: SinkContext): boolean {
   return context.loggerMethods.has(method) && isLoggerObject(object);
 }
 
-function inTracedAttributes(
+function inSpanAttributes(
   call: NodeRecord,
   trail: readonly NodeRecord[],
   context: SinkContext,
 ): boolean {
   const callee = beCallee(call['callee'], context.names, context.namespaces);
-  if (callee?.pkg !== 'otel' || callee.name !== 'traced') return false;
+  if (callee?.pkg !== 'opentelemetry' || callee.name !== 'withSpan') return false;
   const object = trail.at(-1);
   const property = trail.at(-2);
   if (object?.['type'] !== 'ObjectExpression' || property === undefined) return false;
@@ -85,7 +85,7 @@ function stepIsSink(
     return outer?.['type'] !== 'TaggedTemplateExpression' || outer['quasi'] !== current;
   }
   if (type === 'CallExpression' && current['callee'] !== child) {
-    return isSinkCall(current, context) || inTracedAttributes(current, trail, context);
+    return isSinkCall(current, context) || inSpanAttributes(current, trail, context);
   }
   if (type === 'NewExpression' && current['callee'] !== child) {
     return isTaggedConstruction(current, context);

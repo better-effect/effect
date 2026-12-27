@@ -159,6 +159,14 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
+- `{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain
+- `{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)
+  - Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
 
 ## max-depth
 
@@ -336,7 +344,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This logger reads more than the message
   - Fix: Write a `MigratedLogger` by hand, one method per level; see `#logging`
 - Log spans and computed annotations have no counterpart
-  - Fix: Use `traced('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`
+  - Fix: Use `withSpan('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`
 - This log call has a shape with no automatic rewrite
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
 - An argument still holds an Effect call that another migration rule rewrites first
@@ -607,7 +615,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
 
 - An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is
-  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span
+  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
@@ -1162,6 +1170,13 @@ Severity: error. Autofix: none. Presets: none.
 - a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find
   - Fix: return the failure with `fail` in an op
 
+## no-redundant-span
+
+Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
+  - Fix: remove `withSpan`; the op name already gives you a span
+
 ## no-redundant-type-constituents
 
 Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
@@ -1297,13 +1312,6 @@ Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
-
-## no-traced-single-op
-
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
-  - Fix: remove `withSpan`; the op name already gives you a span
 
 ## no-unannotated-factory
 

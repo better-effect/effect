@@ -96,7 +96,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
-  'no-traced-single-op': true,
+  'no-redundant-span': true,
   'no-effect-data-shape': true,
   'no-effect-import': true,
   'no-escaping-lease-value': true,
@@ -228,7 +228,7 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] [regression] RuleName is the union of the registered rule names', () => {
+  it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 

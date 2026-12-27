@@ -178,6 +178,29 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/rstest-calls.spec.ts',
   },
+  {
+    name: '[SPW-08] valid, three retries of spans with different names are different combinations',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import { retry } from '@better-effect/schedule';",
+      "const a = op('loadA')(async () => 1);",
+      "export const one = retry(withSpan('load.one', a), { times: 2 });",
+      "export const two = retry(withSpan('load.two', a), { times: 2 });",
+      "export const three = retry(withSpan('load.three', a), { times: 2 });",
+    ),
+  },
+  {
+    name: '[SPW-09] valid, three copies of traced from @better-effect/otel are not a span helper',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      "import { traced } from '@better-effect/otel';",
+      "const a = op('loadA')(async () => 1);",
+      "export const one = traced('load', a);",
+      "export const two = traced('load', a);",
+      "export const three = traced('load', a);",
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -318,6 +341,19 @@ const invalid: InvalidCase[] = [
     errors: [
       reportAt('repeatedPolicy', 5, 19, { combination: 'shield(timeout(·,800))', count: 3 }),
     ],
+    output: null,
+  },
+  {
+    name: '[SPW-10] three copies of the same withSpan call are reported',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "const a = op('loadA')(async () => 1);",
+      "export const one = withSpan('load', a);",
+      "export const two = withSpan('load', a);",
+      "export const three = withSpan('load', a);",
+    ),
+    errors: [reportAt('repeatedPolicy', 6, 22, { combination: "withSpan('load',·)", count: 3 })],
     output: null,
   },
 ];

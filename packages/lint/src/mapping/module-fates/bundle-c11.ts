@@ -67,7 +67,7 @@ export const BUNDLE_C11_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'RequestResolver',
     disposition: 'package',
     target:
-      '`@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `traced`',
+      '`@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `withSpan`',
     anchor: 'not-yet-covered',
     source: 'C11:546',
   }),

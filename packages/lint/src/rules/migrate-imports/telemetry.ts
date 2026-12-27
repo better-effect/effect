@@ -16,7 +16,7 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ],
   [
     'OtelTracer',
-    "`trace.getTracer('billing')` for hand-written spans; in op code `traced('charge', op)` from `@better-effect/opentelemetry`",
+    "`trace.getTracer('billing')` for hand-written spans; in op code `withSpan('charge', op)` from `@better-effect/opentelemetry`",
   ],
   [
     'Resource',
@@ -42,7 +42,7 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['OtlpSerialization', '`@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)'],
   [
     'OtlpTracer',
-    "`new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`",
+    "`new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `withSpan('charge', op)`",
   ],
   [
     'PrometheusMetrics',
@@ -54,11 +54,11 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ],
   [
     'NodeSdk',
-    'standard → `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()` (C24)',
+    '`new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`, shut down with `await sdk.shutdown()`',
   ],
   [
     'WebSdk',
-    'standard → `new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
+    '`new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
   ],
 ]);
 

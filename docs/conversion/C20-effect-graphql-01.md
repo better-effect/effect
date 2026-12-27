@@ -175,7 +175,7 @@ A client with one method per operation. Also known as: some exported functions.
 - The whole client is: a transport port (`graphql/GraphQLProtocol`), the `gqlOp` helper (`graphql/GraphQL`) and tagged failures (`graphql/GraphQLClientError`). Nothing here needs a `@better-effect/*` export beyond `op`, `decode`, `retry` and `fakeDeps`.
 - Paging: upstream returns a pull-based stream. The honest equivalent in better-effect is a loop in the op body. A reusable `paginate` operator was considered and not proposed: the loop is seven lines and every API's stop condition differs slightly.
 - Subscription resubscribe: with `graphql-ws` it is client configuration. For graphql-sse or a hand-written SSE reader, wrap the connect step in `retry(connect, { policy, retryOnError: 'GqlTransportError' })`; an unbounded retry is not allowed (CC-06), so give it a `times` or `maxElapsed`.
-- Spans: upstream opens a span per call. Here: `traced('graphql.RepoIssues', repoIssues(vars))` or do it once inside `gqlOp` (CC-07).
+- Spans: upstream opens a span per call. Here: `withSpan('graphql.RepoIssues', repoIssues(vars))` or do it once inside `gqlOp` (CC-07).
 
 ---
 <!-- file: api/packages/effect/graphql/GraphQLClientError.md -->
