@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
-import {
+import ts, {
   ModuleResolutionKind,
   findConfigFile,
   flattenDiagnosticMessageText,
@@ -7,7 +7,7 @@ import {
   readConfigFile,
   sys,
 } from 'typescript';
-import type { CompilerOptions, Diagnostic } from 'typescript';
+import type { CompilerOptions, Diagnostic, ParseConfigHost } from 'typescript';
 import type { ImportExtension } from './types.ts';
 
 export type AirlockTarget =
@@ -21,46 +21,40 @@ export type ProjectConfig =
       readonly kind: 'found';
       readonly options: CompilerOptions;
       readonly files: readonly string[];
-      readonly root: string;
-      readonly raw: RawConfig;
+      readonly path: string;
     };
 
 type FoundConfig = Extract<ProjectConfig, { readonly kind: 'found' }>;
-interface RawConfig {
-  readonly files?: readonly string[];
-  readonly include?: readonly string[];
-  readonly exclude?: readonly string[];
+
+interface DirectoryEntries {
+  readonly files: readonly string[];
+  readonly directories: readonly string[];
 }
+
+type UntypedCompilerMatchFiles = (
+  path: string,
+  extensions: readonly string[],
+  excludes: readonly string[] | undefined,
+  includes: readonly string[],
+  useCaseSensitiveFileNames: boolean,
+  currentDirectory: string,
+  depth: number | undefined,
+  entriesOf: (directory: string) => DirectoryEntries,
+  realpath: (path: string) => string,
+) => readonly string[];
 
 const ROOT_FOLDER = 'airlocks';
 const NO_INPUT_CODES: readonly number[] = Object.freeze([18002, 18003]);
 const DECLARATION_FILE: RegExp = Object.freeze(/\.d\.[cm]?ts$/u);
-const GLOB_PARTS: ReadonlyMap<string, string> = new Map([
-  ['**/', '(?:.*/)?'],
-  ['**', '.*'],
-  ['*', '[^/]*'],
-  ['?', '[^/]'],
-]);
 
 const slashed = (path: string): string => path.replaceAll('\\', '/');
 
-function stringList(value: unknown): readonly string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const strings = value.filter((item: unknown): item is string => typeof item === 'string');
-  return strings.length === value.length ? strings : undefined;
-}
+const isMatchFiles = (value: unknown): value is UntypedCompilerMatchFiles =>
+  typeof value === 'function';
 
-function rawConfigOf(value: unknown): RawConfig {
-  if (typeof value !== 'object' || value === null) return {};
-  const files = stringList(Reflect.get(value, 'files'));
-  const include = stringList(Reflect.get(value, 'include'));
-  const exclude = stringList(Reflect.get(value, 'exclude'));
-  return {
-    ...(files === undefined ? {} : { files }),
-    ...(include === undefined ? {} : { include }),
-    ...(exclude === undefined ? {} : { exclude }),
-  };
-}
+const readText = (path: string): string | undefined => sys.readFile(path);
+
+const hasFile = (path: string): boolean => sys.fileExists(path);
 
 function isUnder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`);
@@ -72,7 +66,7 @@ function unreadable(config: string, diagnostic: Diagnostic): ProjectConfig {
 }
 
 function readConfig(config: string): ProjectConfig {
-  const loaded = readConfigFile(config, (path) => sys.readFile(path));
+  const loaded = readConfigFile(config, readText);
   if (loaded.error !== undefined) return unreadable(config, loaded.error);
   const parsed = parseJsonConfigFileContent(loaded.config, sys, dirname(config), undefined, config);
   const problem = parsed.errors.find(({ code }) => !NO_INPUT_CODES.includes(code));
@@ -81,13 +75,12 @@ function readConfig(config: string): ProjectConfig {
     kind: 'found',
     options: parsed.options,
     files: parsed.fileNames.map(slashed).filter((file) => !DECLARATION_FILE.test(file)),
-    root: slashed(dirname(config)),
-    raw: rawConfigOf(parsed.raw),
+    path: config,
   };
 }
 
 function configOf(path: string, known: Map<string, ProjectConfig>): ProjectConfig {
-  const config = findConfigFile(dirname(path), (candidate) => sys.fileExists(candidate));
+  const config = findConfigFile(dirname(path), hasFile);
   if (config === undefined) return { kind: 'missing' };
   const found = known.get(config) ?? readConfig(config);
   known.set(config, found);
@@ -100,37 +93,43 @@ function sharedFolder(files: readonly string[], start: string = files[0] ?? '/')
   return isShared ? folder : sharedFolder(files, folder);
 }
 
-function globMatches(file: string, pattern: string): boolean {
-  const normalized = slashed(pattern).replace(/^\.\//u, '');
-  const expanded =
-    /\.[cm]?[jt]sx?$/u.test(normalized) || normalized.includes('*')
-      ? normalized
-      : `${normalized}/**/*`;
-  const escaped = expanded.replace(/[.+^${}()|[\]\\]/gu, '\\$&');
-  const expression = escaped.replaceAll(
-    /\*\*\/|\*\*|\*|\?/gu,
-    (wildcard) => GLOB_PARTS.get(wildcard) ?? wildcard,
-  );
-  return new RegExp(`^${expression}$`, 'u').test(file);
-}
+const treeHoldingOnly =
+  (file: string) =>
+  (directory: string): DirectoryEntries => {
+    const below = relative(resolve(directory), file);
+    const [first = '', ...rest] = slashed(below).split('/');
+    const isInside = first !== '' && first !== '..' && !isAbsolute(below);
+    return {
+      files: isInside && rest.length === 0 ? [first] : [],
+      directories: isInside && rest.length > 0 ? [first] : [],
+    };
+  };
 
-function selectedCandidate(config: FoundConfig, file: string): boolean {
-  const { root, raw } = config;
-  const candidate = slashed(file);
-  const listed = raw.files?.map((path) => slashed(resolve(root, path)));
-  if (listed !== undefined) return listed.includes(candidate);
-  const relativeFile = slashed(relative(root, candidate));
-  const includes = raw.include ?? ['**/*'];
-  const excludes = [
-    ...(raw.exclude ?? ['node_modules', 'bower_components', 'jspm_packages']),
-    ...(config.options.outDir === undefined
-      ? []
-      : [slashed(relative(root, config.options.outDir))]),
-  ];
-  return (
-    includes.some((pattern) => globMatches(relativeFile, pattern)) &&
-    !excludes.some((pattern) => globMatches(relativeFile, pattern))
-  );
+function selectedCandidate({ path }: FoundConfig, file: string): boolean {
+  const matchFiles: unknown = Reflect.get(ts, 'matchFiles');
+  if (!isMatchFiles(matchFiles)) return false;
+  const candidate = resolve(file);
+  const isCaseSensitive = sys.useCaseSensitiveFileNames;
+  const host: ParseConfigHost = {
+    useCaseSensitiveFileNames: isCaseSensitive,
+    fileExists: hasFile,
+    readFile: readText,
+    readDirectory: (root, extensions, excludes, includes, depth) =>
+      matchFiles(
+        root,
+        extensions,
+        excludes,
+        includes,
+        isCaseSensitive,
+        sys.getCurrentDirectory(),
+        depth,
+        treeHoldingOnly(candidate),
+        (name) => name,
+      ),
+  };
+  const loaded = readConfigFile(path, readText);
+  const parsed = parseJsonConfigFileContent(loaded.config, host, dirname(path), undefined, path);
+  return parsed.fileNames.some((name) => resolve(name) === candidate);
 }
 
 function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {

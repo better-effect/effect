@@ -1,22 +1,30 @@
+import { posix } from 'node:path';
 import type {
   CallExpression,
+  CompilerHost,
   Expression,
+  Identifier,
   ImportDeclaration,
   NamedImports,
   Node,
   SourceFile,
+  Symbol as SymbolOfName,
+  TypeChecker,
 } from 'typescript';
 import {
   ScriptTarget,
+  createProgram,
   createSourceFile,
   forEachChild,
   isCallExpression,
+  isExportSpecifier,
   isIdentifier,
   isImportDeclaration,
   isImportSpecifier,
   isNamedImports,
   isObjectLiteralExpression,
   isPropertyAssignment,
+  isShorthandPropertyAssignment,
   isStringLiteral,
 } from 'typescript';
 import { NO_RETRY_NAME } from './no-retry-helper.ts';
@@ -41,7 +49,7 @@ interface MarkedCall {
 const RELATIVE_MODULE: RegExp = Object.freeze(/^\.\.?\//u);
 const TYPESCRIPT_MODULE: RegExp = Object.freeze(/\.(?:[cm]?ts|tsx)$/u);
 const JAVASCRIPT_MODULE: RegExp = Object.freeze(/\.(?:[cm]?js|jsx)$/u);
-const DATA_MODULE: RegExp = Object.freeze(/\.(?:json|css|svg|wasm|node)$/u);
+const ASSET_OR_UNKNOWN_SUFFIX: RegExp = Object.freeze(/\.[^./]+$/u);
 const FIRST_SUFFIX = 2;
 
 function nodesIn(file: SourceFile): readonly Node[] {
@@ -82,9 +90,10 @@ function freeName(taken: ReadonlySet<string>): string {
 }
 
 function styleOfModule(module: string): ImportExtension | undefined {
-  if (!RELATIVE_MODULE.test(module) || DATA_MODULE.test(module)) return undefined;
+  if (!RELATIVE_MODULE.test(module)) return undefined;
   if (TYPESCRIPT_MODULE.test(module)) return '.ts';
-  return JAVASCRIPT_MODULE.test(module) ? '.js' : '';
+  if (JAVASCRIPT_MODULE.test(module)) return '.js';
+  return ASSET_OR_UNKNOWN_SUFFIX.test(module) ? undefined : '';
 }
 
 function styleOf(
@@ -98,15 +107,50 @@ function styleOf(
   return fallback;
 }
 
-function unusedCallees(nodes: readonly Node[], calls: readonly MarkedCall[]): ReadonlySet<string> {
+function checkerOf(source: SourceFile): TypeChecker {
+  const { fileName } = source;
+  const host: CompilerHost = {
+    getSourceFile: (name) => (name === fileName ? source : undefined),
+    getDefaultLibFileName: () => 'lib.d.ts',
+    writeFile: () => undefined,
+    getCurrentDirectory: () => '/',
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+    fileExists: (name) => name === fileName,
+    readFile: () => undefined,
+  };
+  const options = { allowJs: true, noLib: true, noResolve: true };
+  return createProgram([fileName], options, host).getTypeChecker();
+}
+
+function referencedBy(node: Identifier, checker: TypeChecker): SymbolOfName | undefined {
+  const { parent } = node;
+  if (isShorthandPropertyAssignment(parent) && parent.name === node) {
+    return checker.getShorthandAssignmentValueSymbol(parent);
+  }
+  return isExportSpecifier(parent)
+    ? checker.getExportSpecifierLocalTargetSymbol(parent)
+    : checker.getSymbolAtLocation(node);
+}
+
+function unusedCallees(
+  file: SourceFile,
+  nodes: readonly Node[],
+  calls: readonly MarkedCall[],
+): ReadonlySet<string> {
+  const checker = checkerOf(file);
   const lifted = new Set<Node>(calls.map(({ call }) => call.expression));
   const used = new Set(
     nodes
       .filter(isIdentifier)
       .filter((node) => !lifted.has(node) && !isImportSpecifier(node.parent))
-      .map((node) => node.text),
+      .map((node) => referencedBy(node, checker)),
   );
-  return new Set(calls.map(({ callee }) => callee).filter((name) => !used.has(name)));
+  const unused = calls.filter(
+    ({ call }) => !used.has(checker.getSymbolAtLocation(call.expression)),
+  );
+  return new Set(unused.map(({ callee }) => callee));
 }
 
 function wholeImport(declaration: ImportDeclaration, file: SourceFile): TextEdit {
@@ -169,7 +213,8 @@ export function unmarkAirlocks(text: string, mark: string): string | undefined {
 export function liftAirlocks(input: LiftInput): string | undefined {
   const { text, mark, target } = input;
   if (!text.includes(mark)) return undefined;
-  const file = createSourceFile(input.file, text, ScriptTarget.Latest, true);
+  const virtualName = `/caller${posix.extname(input.file)}`;
+  const file = createSourceFile(virtualName, text, ScriptTarget.Latest, true);
   const nodes = nodesIn(file);
   const marked = nodes.flatMap((node) => markedCallOf(node, mark) ?? []);
   if (marked.length === 0) return unmarkAirlocks(text, mark);
@@ -187,7 +232,7 @@ export function liftAirlocks(input: LiftInput): string | undefined {
   const line = `import { ${binding} } from ${quotedSpecifier};`;
   const lifted = applyEdits(text, [
     ...marked.flatMap((call) => callEdits(call, name, file)),
-    ...importEdits(file, imports, unusedCallees(nodes, marked), line),
+    ...importEdits(file, imports, unusedCallees(file, nodes, marked), line),
   ]);
   return unmarkAirlocks(lifted, mark) ?? lifted;
 }
