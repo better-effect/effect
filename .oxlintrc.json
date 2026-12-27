@@ -363,6 +363,7 @@
             "fakeClock"
           ],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+          "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -432,6 +433,12 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/airlock-needs-library-call": [
+      "warn",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"]
+      }
+    ],
     "@better-effect/fallible-returns-result": [
       "error",
       {
@@ -815,6 +822,7 @@
                 "fakeClock"
               ],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+              "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -851,6 +859,7 @@
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/build-info-check/src/**/*.ts",
         "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",

@@ -18,7 +18,9 @@ const PICK_SUITES: readonly string[] = [
   'author-trust',
   'choose-started',
   'decide-rule',
+  'lease-end',
   'limits-file',
+  'main-entry',
   'model-family',
   'person-built',
   'pick',
@@ -43,7 +45,12 @@ const PICK_SUITES: readonly string[] = [
   'pickable-in',
   'workflows',
 ];
-const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
+const PROCESS_DOCS_SUITES: readonly string[] = [
+  'form-checks',
+  'm2',
+  'process-doc',
+  'process-trace',
+];
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;
