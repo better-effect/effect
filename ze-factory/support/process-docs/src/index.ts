@@ -15,12 +15,12 @@ export {
   OUTPUT_KINDS,
   placesOf,
   responsibilityProblems,
-  section,
   switchProblems,
   taskProblems,
 } from './model.ts';
 export type { Check, ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
 export { processPathsIn } from './paths.ts';
+export { section } from './sections.ts';
 export {
   EXIT_PASS,
   EXIT_PROBLEMS,
