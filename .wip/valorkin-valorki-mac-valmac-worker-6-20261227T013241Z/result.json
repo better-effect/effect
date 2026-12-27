@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T013241Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "CHANGES_REQUESTED for PR #5145, round 2. Three critical findings. The tests accept a timeout row outside the table, a ParseError class inside a comment and default exports of both brands. Return issue #589 to RED.",
+  "verification": "I reviewed the approved issue body, round 1 findings, branch and repair diffs, full api-source-exports.spec.ts and api-spec-copies.spec.ts at 313fdaae13275f7f33d60507b699e4ab1a9fdf99. In inputs/test-report.md, both the RED head and the scratch merge with main passed 8/10. ASE-589-1 and ASE-589-2 failed with AssertionError on ParseErrorBase and TimeoutError. The regression passed. In inputs/test-report-r1.md all 64 tests passed on scratch merge 50c29f4d06c0f2c9157ce4c57a43574ea9044ad7 with the planned documentation edits, across exports, copies, upgrade names, vocabulary and banned words. In inputs/test-report-r1-2.md all 15 export and copy tests also passed with three deliberate violations of criteria 1–3 at the RED commit. The temporary review-589.spec.ts passed 21/25 and had four AssertionErrors confirming the detached row, commented class and two default exports. Named exports and aliases were detected. The ID log shows zero duplicates. inputs/failed-logs/51998704294.log shows only the expected two test failures in Gates plus the verdict and aggregate CI failures. Full CI approval remains outstanding.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
