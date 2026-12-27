@@ -15,11 +15,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
-import { renderPackage } from '../new-package.ts';
-import type { PackageOptions } from '../new-package.ts';
+import { layoutArgs, renderPackage } from '@better-effect/tools-new-package';
+import type { PackageOptions } from '@better-effect/tools-new-package';
 import { isRecord } from '@better-effect/kernel/guards';
+import { nxRunArgs } from '../src/index.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
@@ -235,11 +236,16 @@ const linesBelowMarker = (config: string): readonly (string | undefined)[] => {
 };
 
 function renderedConfig(overrides: Partial<PackageOptions> = {}): string {
+  const parsed = layoutArgs(nxRunArgs('packages/tools/new-package'));
+  if (parsed === undefined) {
+    assert.fail('the run target of new-package names no layout');
+  }
   const files = renderPackage({
     name: 'probe',
     kind: 'package',
     peers: [],
     description: '',
+    layout: parsed.layout,
     ...overrides,
   });
   const config = files.find((file) => file.path === `${PROBE_DIR}/${CONFIG_NAME}`);
