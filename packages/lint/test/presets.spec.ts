@@ -434,8 +434,11 @@ describe('[presets] borrowed lists', () => {
 });
 
 describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
-  it('[presets] rule ids use the @better-effect prefix', () => {
-    expect(PLUGIN_PREFIX).toBe('@better-effect');
+  it('[presets] [regression] rule ids use the @better-effect prefix', () => {
+    const result: NamedPresets = buildPresets([syntheticRow('prefixed-rule', ['recommended'])]);
+    expect(Object.keys(result['recommended'] ?? {})).toStrictEqual([
+      '@better-effect/prefixed-rule',
+    ]);
   });
 });
 

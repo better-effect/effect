@@ -60,7 +60,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Cause.hasInterruptsOnly` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Cause.pretty` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Cause.squash` | @better-effect/core | inferred | high | MG-01 | DV-02 |
-| `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 |  |
+| `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 | DV-47 |
 | `Clock.Clock` | @better-effect/core | exact | high | MG-01 | DV-20 |
 | `Clock.currentTimeMillis` | @better-effect/core | exact | high | MG-01 | DV-20 |
 | `Context.GenericTag` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
@@ -496,6 +496,7 @@ The deviation table below lists every default where better-effect differs from E
 | DV-36 | The rejecting runner throws a wrapped error at the edge | `unwrap(result)` throws the failure as a proper error, only at edges (DL-62) | Rejecting-runner call sites that feed a rejecting callback → `unwrap(await run(…))` |
 | DV-37 | Ops are traced by the traced-function helper when you use it | Ops are **named at definition** (`op<Spec>('loadUser')`), lint requires the name (DL-50) | Names taken from the helper or the variable name |
 | DV-38 | Timeouts and retries do not know whether an effect is safe to repeat | An `idempotent` type marker; `retry` / `timeout` around a non-idempotent call do not compile (DL-48) | The codemod marks ops it cannot prove idempotent as such only when Effect retried them; the report lists them for review (Q-MIG open) |
+| DV-47 | A validator (check function) that throws is caught by decoding and reported as a path-less issue | A validator that throws is a **defect**, not an issue | **Accepted migration difference, no compat option.** A report entry lists every schema with a custom check function that can throw (SP-35) |
 <!-- /generated:deviations -->
 
 The DV-14 and DV-34 rows use two old option names. The migration writes the current ones: `retryOnError: false` on an airlock (DL-169) and `onBuildFailure: 'keep'` on `wire` (DL-271). In DV-38, a timeout alone always compiles; the compiler refuses a `retry` around a timeout of an op without the `idempotent` mark.

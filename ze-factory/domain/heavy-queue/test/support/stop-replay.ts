@@ -84,6 +84,7 @@ export async function replayStop(keepPlacesMs: number, lanes: number): Promise<S
       pollMs: STEP_MS,
       beatMs: 1e9,
       keepPlacesMs,
+      sharedLook: true,
     },
   );
   const places = queue.restore?.(placesLeft) ?? 0;
