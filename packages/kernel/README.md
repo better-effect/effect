@@ -87,7 +87,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/op.ts`                    | `op`               | `.then`                 | 1     | a      | unwraps the settled value of a waitUntil promise                                                          |
 | `src/op.ts`                    | `op`               | `new Promise`           | 1     | a      | the promise of waitUntil must reach the sink before the op starts, so a refusing sink leaves it unstarted |
 | `src/op.ts`                    | `op`               | `Promise.reject`        | 1     | a      | turns a synchronous throw of the body into a rejection without an extra microtask turn                    |
-| `src/op.ts`                    | `op`               | `try`                   | 2     | a      | catches throws of the body and of the boundary to classify them                                           |
+| `src/op.ts`                    | `op`               | `try`                   | 5     | a      | catches body and boundary throws to classify them; three finally blocks run the live registry hooks       |
 | `src/outcome.ts`               | `settle`           | `try`                   | 1     | a      | catches a thrown outcome and turns it into a result value                                                 |
 | `src/panic.ts`                 | `panic`            | `throw`                 | 1     | a      | the one throw statement; every other throw calls panic                                                    |
 | `src/run-main.ts`              | `afterStep`        | `try`                   | 1     | e      | runs a user hook or disposal and turns its throw or rejection into a defect                               |
