@@ -115,12 +115,14 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const removed = await removedExportFindings(project.cwd, files, ports);
-      const report = await ctx.use(readReport(project.cwd, ports));
-      const unlisted = await ctx.use(unlistedMarkFindings(project.cwd, files, report, ports));
+      const findings = await removedExportFindings(project.cwd, files, ports);
+      const fallbacks = fallbackNotes(await ctx.use(readReport(project.cwd, ports)));
       return {
-        findings: [...removed, ...unlisted],
-        notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],
+        findings: [
+          ...findings,
+          ...(await ctx.use(unlistedMarkFindings(project.cwd, files, ports))),
+        ],
+        notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
       };
     },
   );
@@ -150,7 +152,7 @@ export const checkWithLookup = (
     const source = await lintSources(project.cwd, presets);
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
-    const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
+    const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
     const airlocks = await ctx.use(checkAirlocks(project, ports));
