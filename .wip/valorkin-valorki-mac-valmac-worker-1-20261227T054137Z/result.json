@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T054137Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan closes the gap: a kind read counts only when the arguments always evaluate it, else a guard on the same result must give the proof. It also repairs the hidden result, the type-only imports and the excluded inner branches. New cases NUR-31 to NUR-59. Folds #5240 and files one follow-up on emittedName.",
+  "verification": "Scenario and expected result for each criterion are in the table of the plan. Evidence, all at 7936d34b6a (issue branch merged with main): AC 1, 2 and 5: test-report-r2.md (29 new cases without the source edits: 18 fail) and test-report-r2-2.md (with them: 29 of 29 pass). NUR-45 passed without the edits in its first form; its sharper form fails without them (test-report-r4.md) and passes with them (test-report-r4-2.md), run alone. AC 3 and 4: the 30 old cases pass (test-report-r2-2.md). AC 6 and 7: on the branch; the changed-lint baseline passes 6 of 6, and I read the GREEN READY round 2 report for the catalogue and preset specs. AC 8: tools:changed-lint 15 files, 0 findings (r3-3) and lint:typecheck exit 0 (r3-4), both without the two new test files. pnpm check, the whole lint:test, the cli tests and jscpd did not run on the trial. inputs/plan-base-check.txt exits 1 on the old Base and lists 9 files: all belong to the finished part of the branch or are process files. Base is now 323d95e696fa86f859377bf7fd16c108a7d821e3. I read the PLAN GAP marker, the code review verdict of round 2 with its four threads, the diff, the kit files, and #5240, #5172, #5105, #4681 and #4732.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    {
+      "kind": "file-issue",
+      "id": "emitted-name",
+      "title": "fix(lint): emittedName does not return the local name of a type-only import",
+      "bodyFile": "bodies/followup-emitted-name.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 2697
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/followup-filed.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "criterion-reworded", "bodyFile": "bodies/reword.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "work-order.md",
+        "missing": "That the patch field takes the text of the diff and no path of a new file in the run folder. The path form of inputs/plan-proof.md works for the saved patch only."
+      }
+    ]
+  }
+}
