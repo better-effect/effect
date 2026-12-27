@@ -19,6 +19,7 @@ export interface HousekeepingPorts {
   }) => Op<CleanupReport, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
   readonly cloneCare?: () => Op<void, GitError>;
+  readonly wipSweep?: () => Op<void, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
   readonly minFreeGb: number;
   readonly holdDiskLow: (evidence: string) => Op<void, StateError>;
@@ -105,6 +106,9 @@ function fullSteps(pass: Pass, input: { readonly now: number; readonly low: bool
     tally.branches = await task.use(
       guarded(pass, { name: 'branches', key: 'branches' }, ports.branches()),
     );
+    if (ports.wipSweep !== undefined) {
+      await task.use(guarded(pass, { name: 'wip-branches', key: 'wipBranches' }, ports.wipSweep()));
+    }
     if (ports.cloneCare === undefined || input.low) return;
     await task.use(guarded(pass, { name: 'clone-care', key: 'cloneCare' }, ports.cloneCare()));
   });
