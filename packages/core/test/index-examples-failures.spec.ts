@@ -226,25 +226,25 @@ describe('core/index', () => {
       type Stock = InstanceType<typeof OutOfStock>;
       const refunds: string[] = [];
       const chargeCall = classifyingAirlock((cause) => new ChargeFailed({ cause }));
-      const charge = (orderID: string) =>
+      const charge = (orderId: string) =>
         op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async (ctx) =>
-          ctx.use(chargeCall(async (signal) => ctx.deps.pay.charge(orderID, { signal }))),
+          ctx.use(chargeCall(async (signal) => ctx.deps.pay.charge(orderId, { signal }))),
         );
       const pay: Payments = {
         charge: async () => Promise.resolve('ch-1'),
-        refund: async (chargeID) => {
-          refunds.push(chargeID);
+        refund: async (chargeId) => {
+          refunds.push(chargeId);
           return Promise.resolve();
         },
       };
-      const placeOrder = (orderID: string, reserve: (id: string) => Op<void, Stock>) =>
+      const placeOrder = (orderId: string, reserve: (id: string) => Op<void, Stock>) =>
         op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>('index-808')(async (ctx) => {
-          const chargeID = await ctx.use(charge(orderID));
-          const reserved = await ctx.use(settle(reserve(orderID)));
-          if (reserved.kind !== 'ok') await ctx.deps.pay.refund(chargeID);
+          const chargeId = await ctx.use(charge(orderId));
+          const reserved = await ctx.use(settle(reserve(orderId)));
+          if (reserved.kind !== 'ok') await ctx.deps.pay.refund(chargeId);
           switch (reserved.kind) {
             case 'ok':
-              return { orderId: orderID, chargeId: chargeID };
+              return { orderId, chargeId };
             case 'failure':
               return ctx.fail(reserved.error);
             case 'defect':
@@ -255,9 +255,9 @@ describe('core/index', () => {
               return reserved satisfies never;
           }
         });
-      const tryCharge = (orderID: string) =>
+      const tryCharge = (orderId: string) =>
         op<{ deps: { pay: Payments } }>('tryCharge')(async (ctx) => {
-          const r = await ctx.use(asResult(charge(orderID)));
+          const r = await ctx.use(asResult(charge(orderId)));
           if (r.kind === 'failure') return { paid: false as const, why: r.error.name };
           if (r.kind !== 'ok') return throwNow(new Error(`unexpected ${r.kind}`));
           return { paid: true as const, chargeId: r.value };
