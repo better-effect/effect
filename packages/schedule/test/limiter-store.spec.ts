@@ -1,10 +1,33 @@
 import { all, run, unreachable } from '@better-effect/core';
+import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { limiter } from '../src/index.ts';
 import type { LimiterAlgorithm } from '../src/index.ts';
-import { brokenStore, memoryStore, probeOf, probeWrapped } from './support/limiter.ts';
+import {
+  after,
+  answeringStore,
+  asItIs,
+  brokenStore,
+  memoryStore,
+  missing,
+  probeOf,
+  probeWrapped,
+  rejects,
+  unreadable,
+} from './support/limiter.ts';
+import type { Answer, Answers, Probe, Seen } from './support/limiter.ts';
 import { flush } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
+
+const ALGORITHMS: readonly LimiterAlgorithm[] = ['token-bucket', 'fixed-window'];
+
+type Read = Answer<string | undefined>;
+
+function readAfter(clock: Probe['clock'], ms: number, answer: Read = asItIs): Read {
+  return after(async () => {
+    await clock.advance(ms);
+  }, answer);
+}
 
 describe('schedule/limiter store', () => {
   it('[LMS-01] the state is written under exactly the key and read back on the next call', async () => {
@@ -331,5 +354,225 @@ describe('schedule/limiter store', () => {
       ['get', 'a'],
       ['set', 'a', 1000],
     ]);
+  });
+
+  it('[LMS-20] a slow read is decided at the time when it ends', async () => {
+    for (const algorithm of ALGORITHMS) {
+      for (const delay of [400, 1000, 1100]) {
+        const clock = fakeClock();
+        const { store } = answeringStore({ get: [asItIs, readAfter(clock, delay)] });
+        const { calls } = probeOf({ algorithm, store, key: 'a', limit: 1, window: 1000 }, clock);
+        expect(await calls(2)).toStrictEqual(['ok', delay === 400 ? 600 : 'ok']);
+      }
+    }
+  });
+
+  it('[LMS-21] a waiter with a slow read wakes when the token is back', async () => {
+    for (const algorithm of ALGORITHMS) {
+      const clock = fakeClock();
+      const gate = Promise.withResolvers<undefined>();
+      const late: Read = after(async () => {
+        await gate.promise;
+      }, asItIs);
+      const { store } = answeringStore({ get: [asItIs, late] });
+      const options = { algorithm, store, key: 'a', limit: 1, window: 1000, wait: true };
+      const { call, runs } = probeOf(options, clock);
+      expect(await call()).toBe('ok');
+      const pending = call();
+      await flush();
+      await clock.advance(400);
+      gate.resolve(undefined);
+      await flush();
+      expect(clock.pending).toStrictEqual([1000]);
+      expect(runs()).toBe(1);
+      await clock.advance(600);
+      expect(runs()).toBe(2);
+      expect(await pending).toBe('ok');
+    }
+  });
+
+  it('[LMS-22] an abort during the read writes nothing and takes no token', async () => {
+    const answers: readonly Read[] = [asItIs, rejects, unreadable];
+    for (const algorithm of ALGORITHMS) {
+      for (const answer of answers) {
+        const gate = Promise.withResolvers<undefined>();
+        const held: Read = after(async () => {
+          await gate.promise;
+        }, answer);
+        const { calls: storeCalls, store } = answeringStore({ get: [held, answer] });
+        const options = { algorithm, store, key: 'a', limit: 1, window: 1000, wait: true };
+        const { call, clock, limited, runs } = probeOf(options);
+        const host = abortable(limited, clock);
+        const pending = host.start();
+        await flush();
+        host.abort('halt');
+        gate.resolve(undefined);
+        expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+        expect(runs()).toBe(0);
+        expect(storeCalls.some(([method]) => method === 'set')).toBe(false);
+        const next = call();
+        await flush();
+        expect(clock.pending).toStrictEqual([]);
+        expect(await next).toBe('ok');
+        expect(runs()).toBe(1);
+      }
+    }
+  });
+
+  it('[LMS-23] two calls together spend one token when one store call fails', async () => {
+    const rows: readonly (readonly [Answers, number])[] = [
+      [{ get: [rejects] }, 0],
+      [{ get: [asItIs, rejects] }, 1],
+      [{ get: [unreadable] }, 0],
+      [{ get: [asItIs, unreadable] }, 1],
+      [{ set: [rejects] }, 0],
+    ];
+    for (const algorithm of ALGORITHMS) {
+      for (const [answers, sets] of rows) {
+        const { calls: storeCalls, store } = answeringStore(answers);
+        const wrap = limiter({ algorithm, store, key: 'a', limit: 1, window: 1000 });
+        const first = probeWrapped(wrap);
+        const second = probeWrapped(wrap, first.clock);
+        expect(await Promise.all([first.call(), second.call()])).toStrictEqual(['ok', 1000]);
+        expect([first.runs(), second.runs()]).toStrictEqual([1, 0]);
+        expect(storeCalls.filter(([method]) => method === 'set')).toHaveLength(sets);
+      }
+    }
+  });
+
+  it('[LMS-24] five calls together on a limit of three run three times when the store fails in between', async () => {
+    const { calls: storeCalls, store } = answeringStore({
+      get: [asItIs, rejects, asItIs, rejects],
+    });
+    const { call, calls, runs } = probeOf({ limit: 3, window: 3000, store, key: 'a' });
+    const seen = await Promise.all([call(), call(), call(), call(), call()]);
+    expect(seen).toStrictEqual(['ok', 'ok', 'ok', 1000, 1000]);
+    expect(runs()).toBe(3);
+    expect(storeCalls.map(([method]) => method)).toStrictEqual(['get', 'set', 'get', 'set', 'get']);
+    expect(await calls(2)).toStrictEqual(['ok', 1000]);
+  });
+
+  it('[LMS-25] a waiter behind a call that fell back sleeps until the shared token is back', async () => {
+    for (const algorithm of ALGORITHMS) {
+      const { store } = answeringStore({ get: [rejects] });
+      const options = { algorithm, store, key: 'a', limit: 1, window: 1000, wait: true };
+      const { call, clock, runs } = probeOf(options);
+      const pair = Promise.all([call(), call()]);
+      await flush();
+      expect(runs()).toBe(1);
+      expect(clock.pending).toStrictEqual([1000]);
+      await clock.advance(1000);
+      expect(runs()).toBe(2);
+      expect(await pair).toStrictEqual(['ok', 'ok']);
+    }
+  });
+
+  it('[LMS-26] calls together on a working store follow the window of the store', async () => {
+    const clock = fakeClock();
+    const { store } = answeringStore({ get: [asItIs, asItIs, readAfter(clock, 1)] });
+    const options = { limit: 2, window: 1000, algorithm: 'fixed-window', store, key: 'a' } as const;
+    const { call } = probeOf(options, clock);
+    expect(await call()).toBe('ok');
+    await clock.advance(999);
+    const seen = await Promise.all([call(), call(), call(), call()]);
+    expect(seen).toStrictEqual(['ok', 'ok', 'ok', 1000]);
+  });
+
+  it('[LMS-27] a queue that passes the end of a fixed window keeps the limit when it changes between store and memory', async () => {
+    const switches: readonly (readonly [Read, Read])[] = [
+      [asItIs, rejects],
+      [asItIs, unreadable],
+      [rejects, asItIs],
+      [unreadable, asItIs],
+    ];
+    for (const [early, late] of switches) {
+      const clock = fakeClock();
+      const { store } = answeringStore({
+        get: [
+          early,
+          early,
+          readAfter(clock, 1, early),
+          early,
+          late,
+          readAfter(clock, 999, late),
+          readAfter(clock, 1, late),
+        ],
+      });
+      const options = {
+        limit: 2,
+        window: 1000,
+        algorithm: 'fixed-window',
+        store,
+        key: 'a',
+      } as const;
+      const { call, runs } = probeOf(options, clock);
+      expect(await call()).toBe('ok');
+      await clock.advance(999);
+      const seen = await Promise.all([call(), call(), call(), call(), call(), call()]);
+      expect(seen).toStrictEqual(['ok', 'ok', 'ok', 1000, 1, 'ok']);
+      expect(clock.now()).toBe(2000);
+      expect(runs()).toBe(5);
+    }
+  });
+
+  it('[LMS-28] a store that loses its entry in a queue does not give a new budget', async () => {
+    for (const algorithm of ALGORITHMS) {
+      const clock = fakeClock();
+      const { calls: storeCalls, store } = answeringStore({
+        get: [asItIs, readAfter(clock, 400, missing), readAfter(clock, 600, rejects)],
+      });
+      const options = { algorithm, store, key: 'a', limit: 1, window: 1000 };
+      const { call, runs } = probeOf(options, clock);
+      expect(await Promise.all([call(), call(), call()])).toStrictEqual(['ok', 600, 'ok']);
+      expect(runs()).toBe(2);
+      expect(storeCalls.filter(([method]) => method === 'set')).toHaveLength(1);
+    }
+  });
+
+  it('[LMS-29] an entry that is missing again and again in a queue leaves one budget', async () => {
+    const rows: readonly (readonly [LimiterAlgorithm, number, readonly Seen[]])[] = [
+      ['token-bucket', 1, ['ok', 1000, 1000]],
+      ['fixed-window', 1, ['ok', 1000, 1000]],
+      ['token-bucket', 2, ['ok', 'ok', 500]],
+      ['fixed-window', 2, ['ok', 'ok', 1000]],
+    ];
+    for (const [algorithm, limit, expected] of rows) {
+      const { calls: storeCalls, store } = answeringStore({ get: [asItIs, missing, missing] });
+      const { call, runs } = probeOf({ algorithm, store, key: 'a', limit, window: 1000 });
+      expect(await Promise.all([call(), call(), call()])).toStrictEqual(expected);
+      expect(runs()).toBe(limit);
+      expect(storeCalls.filter(([method]) => method === 'set')).toHaveLength(limit);
+    }
+  });
+
+  it('[LMS-30] calls together keep the window that another limiter started on the same store', async () => {
+    for (const now of [0, 1000.1]) {
+      const clock = fakeClock({ now });
+      const gate = Promise.withResolvers<undefined>();
+      const late: Read = after(async () => {
+        await gate.promise;
+      }, asItIs);
+      const { map, store } = answeringStore({ get: [asItIs, late, readAfter(clock, 990)] });
+      const shared = { limit: 2, window: 1000, algorithm: 'fixed-window', key: 'a' } as const;
+      const { call } = probeOf({ ...shared, store }, clock);
+      const other = probeOf({ ...shared, store: map }, clock);
+      const pending = Promise.all([call(), call(), call(), call(), call()]);
+      await flush();
+      await clock.advance(1000);
+      expect(await other.call()).toBe('ok');
+      await clock.advance(10);
+      gate.resolve(undefined);
+      expect(await pending).toStrictEqual(['ok', 'ok', 'ok', 'ok', 1000]);
+    }
+  });
+
+  it('[LMS-31] calls together on a working store get each token that the bucket earned', async () => {
+    const clock = fakeClock();
+    const later = readAfter(clock, 500);
+    const { store } = answeringStore({ get: [asItIs, later, later, later, later, later, later] });
+    const { call } = probeOf({ limit: 3, window: 3000, store, key: 'a' }, clock);
+    expect(await call()).toBe('ok');
+    const seen = await Promise.all([call(), call(), call(), call(), call(), call()]);
+    expect(seen).toStrictEqual(['ok', 'ok', 'ok', 'ok', 500, 'ok']);
   });
 });

@@ -215,4 +215,121 @@ describe('schedule/limiter', () => {
     const period = probeOf({ limit: 2, window: Number.MAX_VALUE, algorithm: 'fixed-window' });
     expect(await period.calls(3)).toStrictEqual(['ok', 'ok', Number.MAX_VALUE]);
   });
+
+  function storageModes(): readonly (
+    | { readonly store?: undefined; readonly key?: undefined }
+    | { readonly store: Map<string, string>; readonly key: string }
+  )[] {
+    return [{}, { store: new Map<string, string>(), key: 'a' }];
+  }
+
+  it('[LMR-17] a fixed window that starts late in time ends when retryAfter says', async () => {
+    for (const mode of storageModes()) {
+      const { calls, clock } = probeOf(
+        { ...mode, limit: 1, window: 1000.0001, algorithm: 'fixed-window' },
+        fakeClock({ now: 1_700_000_000_000 }),
+      );
+      expect(await calls(2)).toStrictEqual(['ok', 1001]);
+      await clock.advance(1001);
+      expect(await calls(1)).toStrictEqual(['ok']);
+    }
+    for (const mode of storageModes()) {
+      const late = probeOf(
+        { ...mode, limit: 1, window: 1000, algorithm: 'fixed-window' },
+        fakeClock({ now: Number.MAX_VALUE }),
+      );
+      expect(await late.calls(2)).toStrictEqual(['ok', 1000]);
+    }
+  });
+
+  it('[LMR-18] a clock that jumps to the largest time fills the bucket once', async () => {
+    for (const mode of storageModes()) {
+      const { calls, clock } = probeOf({ ...mode, limit: 2, window: 1000 });
+      expect(await calls(2)).toStrictEqual(['ok', 'ok']);
+      await clock.setTime(Number.MAX_VALUE);
+      expect(await calls(1)).toStrictEqual(['ok']);
+      if (mode.store !== undefined) {
+        expect(mode.store.get(mode.key)).toBeDefined();
+        expect(mode.store.get(mode.key)).not.toContain('null');
+      }
+      expect(await calls(2)).toStrictEqual(['ok', 500]);
+    }
+  });
+
+  it('[LMR-19] a partial refill of a very large window gives whole tokens and keeps the rest', async () => {
+    for (const mode of storageModes()) {
+      const { calls, clock } = probeOf({ ...mode, limit: 4, window: 2 ** 1023 });
+      expect(await calls(4)).toStrictEqual(['ok', 'ok', 'ok', 'ok']);
+      await clock.setTime(2 ** 1022 + 2 ** 1020);
+      expect(await calls(3)).toStrictEqual(['ok', 'ok', 2 ** 1020]);
+      await clock.setTime(2 ** 1022 + 2 ** 1021);
+      expect(await calls(2)).toStrictEqual(['ok', 2 ** 1021]);
+    }
+  });
+
+  it('[LMR-20] a very large window and a clock that goes far back give a finite retryAfter', async () => {
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      const { call, clock } = probeOf(
+        { algorithm, limit: 1, window: Number.MAX_VALUE },
+        fakeClock({ now: Number.MAX_VALUE }),
+      );
+      expect(await call()).toBe('ok');
+      await clock.setTime(0);
+      expect(await call()).toBe(Number.MAX_VALUE);
+    }
+  });
+
+  it('[LMR-21] a start between two whole milliseconds admits the next call when retryAfter says', async () => {
+    const rows = [
+      ['token-bucket', 1000],
+      ['token-bucket', 1000.1],
+      ['fixed-window', 1000],
+      ['fixed-window', 1000.1],
+    ] as const;
+    for (const [algorithm, now] of rows) {
+      for (const mode of storageModes()) {
+        const { calls, clock, runs } = probeOf(
+          { ...mode, algorithm, limit: 1, window: 1000 },
+          fakeClock({ now }),
+        );
+        expect(await calls(2)).toStrictEqual(['ok', 1000]);
+        await clock.advance(1000);
+        expect(await calls(1)).toStrictEqual(['ok']);
+        expect(runs()).toBe(2);
+      }
+    }
+  });
+
+  it('[LMR-22] polls on the way leave the admission where the first retryAfter put it', async () => {
+    const steps = [30, 1100, 2100, 1769, 1];
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      for (const now of [0.1, 1000.1, 1023.7, 1_700_000_000_000.1]) {
+        const { call, clock } = probeOf({ algorithm, limit: 1, window: 5000 }, fakeClock({ now }));
+        const seen = [await call(), await call()];
+        for (const step of steps) {
+          await clock.advance(step);
+          seen.push(await call());
+        }
+        expect(seen).toStrictEqual(['ok', 5000, 4970, 3870, 1770, 1, 'ok']);
+      }
+    }
+  });
+
+  it('[LMR-23] a fractional window and a fractional poll keep the promise of retryAfter', async () => {
+    const rows = [
+      { algorithm: 'token-bucket', limit: 2, window: 1001 },
+      { algorithm: 'fixed-window', limit: 1, window: 500.5 },
+    ] as const;
+    for (const options of rows) {
+      for (const now of [0.1, 0.7, 1000.1, 1023.3, 2047.9]) {
+        const { calls, clock, rejected } = probeOf(options, fakeClock({ now }));
+        await calls(options.limit);
+        await clock.advance(0.5);
+        const { retryAfter } = await rejected();
+        expect([500, 501]).toContain(retryAfter);
+        await clock.advance(retryAfter);
+        expect(await calls(1)).toStrictEqual(['ok']);
+      }
+    }
+  });
 });

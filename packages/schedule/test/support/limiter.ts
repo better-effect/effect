@@ -126,3 +126,51 @@ export function brokenStore(): BrokenStore {
     },
   };
 }
+
+export type Answer<T> = (works: () => Promise<T>) => Promise<T>;
+
+export interface Answers {
+  readonly get?: readonly Answer<string | undefined>[];
+  readonly set?: readonly Answer<unknown>[];
+}
+
+export async function asItIs<T>(works: () => Promise<T>): Promise<T> {
+  return await works();
+}
+
+export async function rejects(): Promise<never> {
+  return await Promise.reject(new Error('the store rejected'));
+}
+
+export async function unreadable(): Promise<string> {
+  return await Promise.resolve('not json');
+}
+
+export async function missing(): Promise<string | undefined> {
+  return await Promise.resolve<string | undefined>(undefined);
+}
+
+export function after<T>(ready: () => Promise<unknown>, answer: Answer<T>): Answer<T> {
+  return async (works) => {
+    await ready();
+    return await answer(works);
+  };
+}
+
+export function answeringStore(answers: Answers): MemoryStore {
+  const memory = memoryStore();
+  const gets = [...(answers.get ?? [])];
+  const sets = [...(answers.set ?? [])];
+  const store: KeyValueStore<string> = {
+    get: async (key) => {
+      const answer = gets.shift() ?? asItIs;
+      return await answer(async () => await memory.store.get(key));
+    },
+    set: async (key, value, ttl) => {
+      const answer = sets.shift() ?? asItIs;
+      return await answer(async () => await memory.store.set(key, value, ttl));
+    },
+    delete: memory.store.delete,
+  };
+  return { calls: memory.calls, map: memory.map, store };
+}

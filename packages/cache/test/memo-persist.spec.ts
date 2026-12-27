@@ -345,4 +345,20 @@ describe('cache/memo-persist', () => {
     expect(await caller.done).toEqual(LEFT);
     expect(source.loads).toEqual([]);
   });
+
+  it('[MPR-24] a separate caller that stays through a slow read leaves no abort listener [regression]', async () => {
+    const gate = deferred<undefined>();
+    const recorded = gatedStore({ get: gate.promise });
+    const source = users();
+    const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
+    const signals: AbortSignal[] = [];
+    const caller = start(watched(memoized('1'), signals), { clock: fakeClock() });
+    await flush();
+    expect(source.loads).toEqual([]);
+    gate.resolve(undefined);
+    expect(await caller.done).toEqual({ kind: 'ok', value: ADA });
+    expectNoAbortListener(signals);
+    expect(source.loads).toEqual(['1']);
+    expect(recorded.sets).toHaveLength(1);
+  });
 });
