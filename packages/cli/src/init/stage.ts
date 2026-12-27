@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { all, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
-import { readPackageJson } from '../project.ts';
+import { readPackageJSON } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
   AKAMAI_FILE,
@@ -39,7 +39,7 @@ const snapshotOf = (cwd: string, ports: Ports): Op<ProjectSnapshot> =>
     );
     return {
       files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-      manifest: await ctx.use(readPackageJson(cwd, ports)),
+      manifest: await ctx.use(readPackageJSON(cwd, ports)),
     };
   });
 

@@ -98,7 +98,7 @@ describe('check --fix hands a bare Error to the agent', { timeout: AGENT_TEST_TI
 
   it('[GE-03] [regression] a bare Error in a test file is not handed to the agent', async () => {
     const { outcome, requests } = await runWith({ [TEST_FILE]: BARE_ERROR });
-    expect(requests).toEqual([]);
+    expect(requests).toStrictEqual([]);
     expect(outcome.exitCode).toBe(0);
   });
 });
