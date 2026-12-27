@@ -17,6 +17,7 @@ export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
 export interface ExportOrigin {
   readonly name: string;
   readonly modules: readonly string[];
+  readonly throughChains?: boolean;
 }
 
 const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
@@ -27,10 +28,13 @@ const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
   'TSTypeAssertion',
 ]);
 
+const TYPE_AND_CHAIN_WRAPPERS: ReadonlySet<string> = new Set([...TYPE_WRAPPERS, 'ChainExpression']);
+
 type Meaning = 'export' | 'module';
 
 interface FileReading {
   readonly context: Context;
+  readonly wrappers: ReadonlySet<string>;
   readonly exportName: string;
   readonly imports: ReadonlyMap<string, Meaning>;
 }
@@ -127,7 +131,7 @@ function meaningOf(
 ): Meaning | undefined {
   if (!isRecord(expression)) return undefined;
   const type = String(expression['type']);
-  if (TYPE_WRAPPERS.has(type)) return meaningOf(file, expression['expression'], open);
+  if (file.wrappers.has(type)) return meaningOf(file, expression['expression'], open);
   if (type === 'Identifier') return nameMeaning(file, expression, open);
   if (type !== 'MemberExpression' || keyName(expression) !== file.exportName) return undefined;
   return meaningOf(file, expression['object'], open) === 'module' ? 'export' : undefined;
@@ -148,6 +152,7 @@ export function exportCallees(
   origin: ExportOrigin,
 ): (callee: unknown) => boolean {
   const imports = exportImports(program, origin.name, exportSourceTest(context, origin.modules));
-  const file: FileReading = { context, exportName: origin.name, imports };
+  const wrappers = origin.throughChains === true ? TYPE_AND_CHAIN_WRAPPERS : TYPE_WRAPPERS;
+  const file: FileReading = { context, wrappers, exportName: origin.name, imports };
   return (callee) => meaningOf(file, callee, new Set()) === 'export';
 }
