@@ -3,6 +3,7 @@ import { onAborted } from '../src/internal/context.ts';
 import { abortController } from './support/abort-controller.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { spy } from './support/ops.ts';
+import { countAbortAdds } from './support/probes.ts';
 
 describe('kernel/on-aborted', () => {
   it('[KOA-01] a real abort removes the listener and then runs the callback once @DL-191', () => {
@@ -47,9 +48,11 @@ describe('kernel/on-aborted', () => {
 
   it('[KOA-04] a signal that is already aborted runs the callback at once and gets no listener @DL-191', () => {
     const signal = AbortSignal.abort('gone');
+    const adds = countAbortAdds(signal);
     const callback = spy(() => undefined);
     onAborted(signal, callback.fn);
     expect(callback.calls).toHaveLength(1);
+    expect(adds()).toBe(0);
     expect(abortListenerCount(signal)).toBe(0);
   });
 

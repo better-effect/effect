@@ -4,6 +4,7 @@ import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush, onAbort } from '../../kernel/test/support/ops.ts';
+import { countAbortAdds } from '../../kernel/test/support/probes.ts';
 import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Gate, GateWaitOptions } from '../src/index.ts';
@@ -183,9 +184,11 @@ describe('sync/gate', () => {
 
   it('[gate:11] an aborted signal rejects at once and adds no waiter', async () => {
     const signal = AbortSignal.abort('gone');
+    const adds = countAbortAdds(signal);
     const unhandled = await collectUnhandled(async () => {
       for (const latch of [gate({ startOpen: true }), gate()]) {
         await expect(latch.wait({ signal })).rejects.toBe('gone');
+        expect(adds()).toBe(0);
         expect(getEventListeners(signal, 'abort')).toHaveLength(0);
         latch.open();
       }
@@ -254,7 +257,8 @@ describe('sync/gate', () => {
       const { signal } = controller;
       const reason = new Error('stop');
       const cancelled = [1, 2].map(async () => latch.wait({ signal }));
-      const plain = settledProbe(latch.wait());
+      const pending = latch.wait();
+      const plain = settledProbe(pending);
       dispatchAborts(signal, times);
       controller.abort(reason);
       expect(getEventListeners(signal, 'abort')).toHaveLength(0);
@@ -265,6 +269,7 @@ describe('sync/gate', () => {
       latch.open();
       await flush();
       expect(plain.isDone()).toBe(true);
+      await expect(pending).resolves.toBeUndefined();
     },
   );
 
@@ -273,7 +278,8 @@ describe('sync/gate', () => {
     const controller = abortController();
     const { signal } = controller;
     const reason = new Error('stop');
-    const plain = settledProbe(latch.wait());
+    const pending = latch.wait();
+    const plain = settledProbe(pending);
     const abort = (): void => {
       controller.abort(reason);
     };
@@ -286,6 +292,7 @@ describe('sync/gate', () => {
     latch.open();
     await flush();
     expect(plain.isDone()).toBe(true);
+    await expect(pending).resolves.toBeUndefined();
   });
 
   it('[gate:28] an open while a wait registers lets that wait pass', async () => {
@@ -294,10 +301,12 @@ describe('sync/gate', () => {
     const kinds: readonly GateWaitOptions[] = [{}, { signal }];
     for (const options of kinds) {
       latch.close();
-      const earlier = settledProbe(latch.wait());
+      const pending = latch.wait();
+      const earlier = settledProbe(pending);
       const late = waitDuring(latch, latch.open, options);
       await flush();
       expect([earlier.isDone(), late.isDone(), latch.closed]).toStrictEqual([true, true, false]);
+      await expect(pending).resolves.toBeUndefined();
       await expect(late.pending).resolves.toBeUndefined();
     }
     expect(getEventListeners(signal, 'abort')).toHaveLength(0);
@@ -305,12 +314,15 @@ describe('sync/gate', () => {
 
   it('[gate:29] [regression] a pulse while a wait registers leaves that wait for the next release', async () => {
     const latch = gate();
-    const earlier = settledProbe(latch.wait());
+    const pending = latch.wait();
+    const earlier = settledProbe(pending);
     const late = waitDuring(latch, latch.pulse);
     await flush();
     expect([earlier.isDone(), late.isDone(), latch.closed]).toStrictEqual([true, false, true]);
+    await expect(pending).resolves.toBeUndefined();
     latch.pulse();
     await flush();
     expect(late.isDone()).toBe(true);
+    await expect(late.pending).resolves.toBeUndefined();
   });
 });
