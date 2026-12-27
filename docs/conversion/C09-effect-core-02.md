@@ -286,7 +286,7 @@ Package fate: see package summary
 | `runtime` | const | `not-needed` | `(op) => slot.run(op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(op) => slot.run(op)` and `await` the returned handle | Same |
 | `join` | const | `core` | Leaving the owning `scope` returns the child's failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await slot.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await slot.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -305,7 +305,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 ## Notes and gaps
 
 - Gap: "only the latest run matters" (search-as-you-type, config reload, leader loop restart) has no home in G2. `scope` runs many children; nothing replaces a running child.
-- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
+- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.whenEmpty(signal)`. It is the single-key case of `taskMap` (see FiberMap).
 - Sketch (example only): `await scope(async (group) => { const latest = taskSlot(group); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
 - Needs the answer to Q-C09-01 (per-child abort) for its implementation, not for its API.
 
@@ -342,7 +342,7 @@ Package fate: see package summary
 | `runtimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
 | `size` | const | `new-in-be` | `tasks.size` | N-C09-02 |
 | `join` | const | `core` | Leaving the owning `scope` returns the first child failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await tasks.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await tasks.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -361,7 +361,7 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `idle(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
 - Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 

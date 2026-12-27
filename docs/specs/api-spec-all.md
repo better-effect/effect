@@ -8786,7 +8786,7 @@ Columns: Tier 1 = the D-37 recommended set (the three G2 rules `no-floating-op`,
 | `@better-effect/no-nonexhaustive-switch` | 1 | warn | syntax | fix | A `switch` over `x.name`, `x.kind` or `outcome.kind` that has neither a `default` branch that ends in `x satisfies never` nor a `default` that throws. | Without the `satisfies never` guard a new failure tag or outcome kind compiles and falls through silently. This is our reading of G2 `exhaustive-recover` (⚑ Q-API-lint-01): `recover` itself is partial by design (S-core-26), so the exhaustiveness check belongs to hand-written switches. (S-core-21, S-core-26, D-29, D-37) | Add `default: return x satisfies never;`. |
 | `@better-effect/no-duplicate-error-name` | 1 | error | syntax | none | Two `class X extends NamedError('T')` declarations in the checked scope that use the same tag string `T`. | Two failures with one `name` merge silently in `recover`, in `failures` maps and on the wire (S-core-20). Only a project-wide check sees it (⚑ Q-API-lint-05: cross-file state). (S-core-18, D-29, D-37) | Rename one tag (no fix). |
 | `@better-effect/no-fail-without-return` | 2 | error | syntax | fix | A statement `fail(e);` that is not returned. | `fail` ends the body only through `return` (S-core-04); without it the code after it runs and the op may end `ok`. (S-core-04) | Add `return`. |
-| `@better-effect/no-throw-in-op` | 2 | error | syntax-subset | suggestion | `throw new X(...)` inside an op body where `X` extends `NamedError`. | A thrown value is a defect (S-core-05), never a typed failure: `recover` and `retryOnError` will not see it. (S-core-05, S-core-04, D-36) | `return fail(new X(...))` (suggestion). |
+| `@better-effect/no-throw-in-op` | 2 | error | syntax-subset | suggestion | Directly in an op body, not in a nested function: a `throw` of any value, except a rethrow of the parameter of an enclosing `catch` (`throwInOp`); a `panic(new X(...))` where the inline spec of the op names `X` in `errors` (`panicInOp`). | A thrown value is a defect (S-core-05), never a typed failure: `recover` and `retryOnError` will not see it. A `panic` of a declared failure ends the run in the same way. (S-core-05, S-core-04, D-36, DL-122) | `return fail(new X(...))` (suggestion `returnFail`); the same, with `X` added to the `errors` of the op spec (suggestion `returnFailAndDeclare`); `return unreachable(...)` for a thrown `Error` (suggestion `callUnreachable`). |
 | `@better-effect/no-nested-run` | 2 | error | syntax-subset | suggestion | `run(...)` inside an op body; with types also a direct call `sub(deps)` of an op-typed value. Not flagged: `run` in an inbound airlock module (`airlocks/*.ts`), which is not an op body and calls `run` legitimately (DL-05). | A nested run starts a fresh call: it loses the run signal, clock and random source, and turns the sub-op's failure, defect and abort into an outcome value that is easy to drop (DL-27). `use` shares the context. (S-core-02, S-core-03, S-core-11) | `await use(sub)` (suggestion). |
 | `@better-effect/no-instanceof-failure` | 2 | error | syntax-subset | fix | `x instanceof NotFound` where the class extends `NamedError`, including in `catch (e)` blocks. | A failure that crossed a process or two installed copies of a package is a plain `{ name, ...fields }` object (S-core-20) and fails `instanceof`; `name` works everywhere (S-schema-16). The class check is a refinement of the `unknown`-catch habit, so the rule names the `name` form. (S-core-18, S-schema-16, S-core-20) | `x.name === 'NotFound'`. |
 | `@better-effect/no-name-class-mismatch` | 2 | error | syntax | fix | `class A extends NamedError('B')`: tag string different from the class name. | Tag and `name` are one string (S-core-18); a mismatch makes logs and `name` disagree. (S-core-18) | Rewrite the tag to the class name. |
@@ -12858,8 +12858,8 @@ export interface TaskSlot<E, R> extends Disposable {
   readonly current: Task<unknown, E> | undefined;
   /** Aborts the current child; resolves when that child has ended (a newer child is not affected). */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when the slot holds no running child. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts the current child without waiting (the scope still awaits its cleanup before it ends). */
   [Symbol.dispose](): void;
 }
@@ -12878,8 +12878,8 @@ export interface TaskMap<E, R> extends Disposable {
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */
   abort(reason?: unknown): Promise<void>;
-  /** Resolves when no child is running. Abort rejects only this wait. */
-  idle(signal?: AbortSignal): Promise<void>;
+  /** Resolves once no child is running, children started after the call included. Abort rejects only this wait. */
+  whenEmpty(signal?: AbortSignal): Promise<void>;
   /** Aborts every running child without waiting (the scope still awaits their cleanup before it ends). */
   [Symbol.dispose](): void;
 }
@@ -13006,7 +13006,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
   - ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-{06, 08}. Of these, written as open (assumed answer, matches this rule): B-FiberHandle-coreconc02-{06, 08}.
-- **S-sync-33** **`abort` and `idle`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `idle(signal)` resolves when nothing is running; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
+- **S-sync-33** **`abort` and `whenEmpty`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
   - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-08.
   - Re-based in the behaviour final pass (29 Nov): B-FiberMap-coreconc02-06 (written for another answer; see "Statements re-based in the behaviour final pass").
 
@@ -13050,7 +13050,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 | What | Raised by | Kind | When |
 |---|---|---|---|
 | `RangeError` | `channel`, `topic`, `semaphore`, `drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
-| `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `idle`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
+| `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
 | `AbortError` `DOMException` | `taskSlot` / `taskMap` | abort reason given to a replaced child | `ifBusy: 'replace'`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
 
