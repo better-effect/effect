@@ -45,7 +45,6 @@ class ShimAbortSignal {
   #sources: readonly ShimAbortSignal[] = [];
   #dependents: readonly ShimAbortSignal[] = [];
 
-  // Links two own signals without an event, so no listener can run between the two aborts.
   static follow(source: AbortSignal, joined: AbortSignal): boolean {
     if (!(source instanceof ShimAbortSignal && joined instanceof ShimAbortSignal)) return false;
     source.#dependents = [...source.#dependents, joined];
@@ -111,7 +110,6 @@ class ShimAbortSignal {
     for (const signal of this.#commit(reason)) signal.#fire();
   }
 
-  // Every dependent has its reason before the first listener runs.
   #commit(reason: unknown): readonly ShimAbortSignal[] {
     if (this.#aborted) return [];
     this.#aborted = true;
@@ -177,11 +175,9 @@ function anySignal(signals: Iterable<AbortSignal>): AbortSignal {
     source.addEventListener(
       'abort',
       () => {
-        // A host lets a script dispatch `abort` on a live signal.
         if (!source.aborted) return;
-        // An aborted peer that has not reported yet aborted first: its listeners aborted this one.
-        const first = sources.find((peer) => peer !== source && peer.aborted) ?? source;
-        controller.abort(first.reason);
+        const earlier = sources.find((peer) => peer !== source && peer.aborted) ?? source;
+        controller.abort(earlier.reason);
       },
       { signal: controller.signal },
     );
