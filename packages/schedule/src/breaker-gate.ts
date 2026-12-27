@@ -61,11 +61,14 @@ async function unlessAborted<T>(
   signal: AbortSignal | undefined,
 ): Promise<T> {
   if (signal === undefined) return await step();
-  const waiting = scope(async (waiter) => {
-    const work = step();
-    await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
-    return await work;
-  });
+  const waiting = scope(
+    async (waiter) => {
+      const work = step();
+      await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
+      return await work;
+    },
+    { onExit: 'abort' },
+  );
   const done = await waiting({}, { signal });
   return done.kind === 'ok' ? done.value : panic(causeOf(done));
 }

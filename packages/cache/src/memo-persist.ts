@@ -148,10 +148,13 @@ export async function waitOrAbort<T>(
   signal: AbortSignal | undefined,
 ): Promise<T> {
   if (signal === undefined) return await work;
-  const waiting = scope(async (waiter) => {
-    await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
-    return await work;
-  });
+  const waiting = scope(
+    async (waiter) => {
+      await Promise.race([work, DEFAULT_CLOCK.sleep(Infinity, { signal: waiter.signal })]);
+      return await work;
+    },
+    { onExit: 'abort' },
+  );
   const done = await waiting({}, { signal });
   return done.kind === 'ok' ? done.value : panic(causeOf(done));
 }
