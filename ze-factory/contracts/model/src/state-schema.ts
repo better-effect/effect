@@ -114,17 +114,23 @@ const GENERATE_FAILURE = Object.freeze(
 
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
+const WAIT_SPAN = Object.freeze(record({ from: whole(), to: whole() }));
+
 const TIMING = Object.freeze(
-  record({
-    stageSince: orNull('string'),
-    round: orNull('integer'),
-    roundSentAt: orNull('string'),
-    agentMs: whole(),
-    gatesMs: whole(),
-    heavyWaitMs: whole(),
-    refusedGate: orNull('string'),
-    steps: listOf(STEP_MARK),
-  }),
+  record(
+    {
+      stageSince: orNull('string'),
+      round: orNull('integer'),
+      roundSentAt: orNull('string'),
+      agentMs: whole(),
+      gatesMs: whole(),
+      heavyWaitMs: whole(),
+      waits: listOf(WAIT_SPAN),
+      refusedGate: orNull('string'),
+      steps: listOf(STEP_MARK),
+    },
+    ['waits'],
+  ),
 );
 
 const RUN = Object.freeze(
