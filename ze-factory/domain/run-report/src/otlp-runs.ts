@@ -98,23 +98,19 @@ function spanOfEvent(event: ReportEvent): SpanInput | undefined {
     to: event.at,
   });
   const gate = detailText(event, 'gate');
-  switch (event.event) {
-    case 'gate-ran': {
-      const status = detailText(event, 'result');
-      const name = `gate ${wordOr(gate, 'other')}`;
-      return { ...lasted('ms'), name, attributes: { gate, status }, failed: status === 'failed' };
-    }
-    case 'gate-remote-ended': {
-      return { ...lasted('waitMs'), name: 'gate-remote', attributes: { gate } };
-    }
-    case 'run-recovered': {
-      const kind = detailText(event, 'kind');
-      return { ...lasted('ms'), name: 'recover', attributes: { kind } };
-    }
-    default: {
-      return undefined;
-    }
+  if (event.event === 'gate-ran') {
+    const status = detailText(event, 'result');
+    const name = `gate ${wordOr(gate, 'other')}`;
+    return { ...lasted('ms'), name, attributes: { gate, status }, failed: status === 'failed' };
   }
+  if (event.event === 'gate-remote-ended') {
+    return { ...lasted('waitMs'), name: 'gate-remote', attributes: { gate } };
+  }
+  if (event.event === 'run-recovered') {
+    const kind = detailText(event, 'kind');
+    return { ...lasted('ms'), name: 'recover', attributes: { kind } };
+  }
+  return undefined;
 }
 
 function addEvents(

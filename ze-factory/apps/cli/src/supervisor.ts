@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import { CHILD_VARIABLE, EXIT } from '@better-effect/zf-model';
-import type { Environment, JSONValue } from '@better-effect/zf-model';
+import type { Environment, EventName, JSONValue } from '@better-effect/zf-model';
 import { LIVE_MAX_BACKOFF_MS } from './live-claims.ts';
 
 export type Role = 'supervisor' | 'child' | 'direct';
@@ -100,7 +100,7 @@ export interface SupervisorPorts {
   readonly claimsLive?: () => Op<boolean>;
   readonly sleep: (ms: number) => Op<void>;
   readonly personStopped: () => boolean;
-  readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+  readonly event: (name: EventName, detail: Readonly<Record<string, JSONValue>>) => void;
 }
 
 function isFirstCheck(end: ChildEnd, restart: number): boolean {

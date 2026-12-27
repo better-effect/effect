@@ -3,7 +3,7 @@ import type { Op, Result } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import { EXIT } from '@better-effect/zf-model';
-import type { JSONValue } from '@better-effect/zf-model';
+import type { EventName, JSONValue } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Exec } from '@better-effect/zf-ports';
 import type { ContributeExit } from './main-wiring.ts';
@@ -14,7 +14,7 @@ export const TEXT_LIMIT = 1500;
 export const LOAD_LIMIT_MS = 60_000;
 export const QUICK_END_MS = 60_000;
 
-export type FailureEvent = (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+export type FailureEvent = (name: EventName, detail: Readonly<Record<string, JSONValue>>) => void;
 
 const FAILURES: readonly number[] = Object.freeze([EXIT.check, EXIT.fault]);
 

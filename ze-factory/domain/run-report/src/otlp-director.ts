@@ -33,7 +33,8 @@ const START_NAMES: ReadonlyMap<string, string> = new Map([
   ['slots-probed', 'slots-probed'],
   ['board-read', 'board-read'],
 ]);
-const PASSES: ReadonlyMap<string, string> = new Map([
+type ReportName = ReportEvent['event'];
+const PASSES: ReadonlyMap<ReportName, string> = new Map<ReportName, string>([
   ['housekeeping', 'housekeeping'],
   ['pool-made', 'pool make'],
   ['pool-refreshed', 'pool refresh'],
@@ -112,7 +113,7 @@ export function startTraces(events: readonly ReportEvent[]): readonly StartTrace
   );
 }
 
-const TIMED: ReadonlyMap<string, string> = new Map([
+const TIMED: ReadonlyMap<ReportName, string> = new Map<ReportName, string>([
   ['tick-times', 'loop-tick'],
   ['claim-times', 'loop-claim'],
 ]);

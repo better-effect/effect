@@ -11,7 +11,7 @@ import {
   linesOfText,
   newLinesOf,
 } from '@better-effect/zf-sessions';
-import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
+import type { CoreError, EventName, StateError, Limits } from '@better-effect/zf-model';
 import type { GitPort, Log, SafeRead, TelemetryCell } from '@better-effect/zf-ports';
 import { RESULT_FILE_MAX } from '@better-effect/zf-work-order';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -139,7 +139,7 @@ export function readWatchFacts(
 function say(
   context: WatchContext,
   slot: SlotView,
-  event: string,
+  event: EventName,
   detail: Readonly<Record<string, string | number>>,
 ): void {
   context.log.event({ slot: slot.agentName, runId: slot.run.runId, event, detail });

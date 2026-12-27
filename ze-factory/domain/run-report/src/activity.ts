@@ -40,7 +40,7 @@ export const DEFAULT_LIMITS: ActivityLimits = Object.freeze({
 });
 const CAUSE_HEAD = 60;
 const CAUSE_TAIL = 60;
-const TELLS_RUN: readonly string[] = Object.freeze(['run-started', 'run-ended']);
+const TELLS_RUN: readonly ReportEvent['event'][] = Object.freeze(['run-started', 'run-ended']);
 const HANDED: readonly string[] = Object.freeze(['handed-off', 'completed']);
 
 export function shortCause(cause: string): string {

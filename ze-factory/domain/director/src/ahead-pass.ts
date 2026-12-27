@@ -12,7 +12,12 @@ import type {
   AheadNote,
   TakeRoom,
 } from '@better-effect/zf-worktrees';
-import type { PrepareAheadConfig, SerialLock, StateError } from '@better-effect/zf-model';
+import type {
+  EventName,
+  PrepareAheadConfig,
+  SerialLock,
+  StateError,
+} from '@better-effect/zf-model';
 import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { isStateOf } from './ahead-state.ts';
@@ -63,7 +68,7 @@ function depsOf(ports: AheadPorts, entry: AheadEntry): AheadDeps {
 
 export function say(
   ports: Pick<AdoptPorts, 'log'>,
-  event: string,
+  event: EventName,
   detail: Record<string, string | number>,
 ): void {
   const cut: Record<string, string | number> = {};

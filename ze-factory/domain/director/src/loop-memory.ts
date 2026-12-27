@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Outcome, StateError } from '@better-effect/zf-model';
+import type { EventName, Outcome, StateError } from '@better-effect/zf-model';
 import type { LoopMemory, WiringContext } from './loop-context.ts';
 import { RUN_FILES, KILL_GRACE_MS, runIDOfFolder } from '@better-effect/zf-model';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
@@ -70,7 +70,11 @@ export function noteFinished(
 
 export function quiesced<A, E>(
   memory: LoopMemory,
-  input: { readonly slot: string; readonly work: Op<A, E>; readonly say: (event: string) => void },
+  input: {
+    readonly slot: string;
+    readonly work: Op<A, E>;
+    readonly say: (event: EventName) => void;
+  },
 ): Op<A, E> {
   return op<{ errors: E }>('quiesce')(async (ctx) => {
     const task = memory.tasks.get(input.slot);

@@ -3,7 +3,7 @@ import type { OwnerList, OwnerRow } from './activity-types.ts';
 import { detailNumber } from './events.ts';
 import type { ReportEvent } from './events.ts';
 
-const TELLS_OWNER: readonly string[] = Object.freeze(['owner-waits', 'flow-stalled']);
+const TELLS_OWNER: readonly ReportEvent['event'][] = Object.freeze(['owner-waits', 'flow-stalled']);
 
 function rowOf(value: unknown): OwnerRow | undefined {
   if (!isRecord(value)) return undefined;

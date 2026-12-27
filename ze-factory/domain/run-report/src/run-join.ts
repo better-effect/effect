@@ -14,7 +14,7 @@ export interface JoinedRun extends Span {
 }
 
 const LATE_MS = 5000;
-const OF_NO_RUN: readonly string[] = Object.freeze(['line-skipped', 'pick-empty']);
+const OF_NO_RUN: readonly ReportEvent['event'][] = Object.freeze(['line-skipped', 'pick-empty']);
 
 function endTimeOf(end: ReportEvent): number {
   const stated = Date.parse(detailText(end, 'at') ?? '');

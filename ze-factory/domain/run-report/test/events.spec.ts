@@ -135,7 +135,33 @@ describe('run report events: unit tests generated from this BDD description: Giv
     );
     const from = Date.parse('2026-12-20T00:00:00.000Z');
     const parsed = parseEvents([odd, edge].join('\n'), from);
-    expect(parsed.events.map((event) => event.event)).toStrictEqual(['x', 'run-ended']);
+    expect(parsed.events.map((event) => event.event)).toStrictEqual(['unlisted', 'run-ended']);
     expect(parsed.unreadable).toBe(0);
+  });
+
+  it('[ADRR-46] a line with a name that the list does not hold is kept as unlisted with its raw name, and a composed name of the list stays (valid, exceptional)', () => {
+    const unlisted = [
+      'retired-name',
+      'early-retired-name',
+      'early-early-gate-ran',
+      'recover-retired',
+      'toString',
+    ];
+    const listed = ['early-gate-ran', 'recover-finish'];
+    const text = [...unlisted, ...listed]
+      .map((name) => ENDED.replace('"event":"run-ended"', `"event":"${name}"`))
+      .join('\n');
+    const same = {
+      at: Date.parse('2026-12-20T10:00:00.000Z'),
+      slot: 'w1',
+      runID: 'o/m/w1@20261220T090000Z',
+      detail: { outcome: 'handed-off', cause: null, at: '2026-12-20T10:00:00.000Z' },
+    };
+    const parsed = parseEvents(text);
+    expect(parsed.unreadable).toBe(0);
+    expect(parsed.events).toStrictEqual([
+      ...unlisted.map((name) => ({ ...same, event: 'unlisted', unlistedName: name })),
+      ...listed.map((name) => ({ ...same, event: name })),
+    ]);
   });
 });

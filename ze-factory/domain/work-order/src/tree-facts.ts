@@ -95,8 +95,8 @@ export function logLeftovers(
   facts: Pick<WorktreeFacts, 'pruned' | 'kept'>,
 ): void {
   const rows = [
-    ...(facts.pruned ?? []).map((row) => ({ event: 'leftover-worktree-removed', row })),
-    ...(facts.kept ?? []).map((row) => ({ event: 'leftover-kept', row })),
+    ...(facts.pruned ?? []).map((row) => ({ event: 'leftover-worktree-removed' as const, row })),
+    ...(facts.kept ?? []).map((row) => ({ event: 'leftover-kept' as const, row })),
   ];
   for (const { event, row } of rows) {
     context.log?.event({

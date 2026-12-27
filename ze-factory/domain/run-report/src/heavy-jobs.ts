@@ -82,7 +82,11 @@ function closing(job: OpenJob, event: ReportEvent): void {
   job.result = detailText(event, 'result') ?? 'unknown';
 }
 
-const CLOSING: readonly string[] = Object.freeze(['heavy-started', 'heavy-ended', 'heavy-dropped']);
+const CLOSING: readonly ReportEvent['event'][] = Object.freeze([
+  'heavy-started',
+  'heavy-ended',
+  'heavy-dropped',
+]);
 
 function factsOf(job: OpenJob, until: number, stops: readonly number[]): HeavyJobFacts {
   const endedAt = job.endedAt ?? stops.find((at) => at >= job.queuedAt) ?? until;

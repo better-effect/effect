@@ -39,12 +39,12 @@ function harness(failOn?: string, quiet?: () => boolean): Harness {
 }
 
 describe('log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed', () => {
-  it('[ADL-01] an event is one JSON line with the time of the clock and fixed key order', async () => {
+  it('[ADL-01] [regression] an event is one JSON line with the time of the clock and fixed key order', async () => {
     const { appended, log } = harness();
-    log.event({ slot: 'mbp-worker-1', runId: 'r1', event: 'claimed', detail: { issue: 7 } });
+    log.event({ slot: 'mbp-worker-1', runId: 'r1', event: 'run-started', detail: { issue: 7 } });
     expect((await log.flush()({})).kind).toBe('ok');
     expect(appended).toStrictEqual([
-      '{"at":"2026-12-18T10:00:00.000Z","v":2,"slot":"mbp-worker-1","runId":"r1","event":"claimed","detail":{"issue":7}}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"slot":"mbp-worker-1","runId":"r1","event":"run-started","detail":{"issue":7}}',
     ]);
   });
 
@@ -57,10 +57,10 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect(errors).toStrictEqual(['contribute: a warning']);
   });
 
-  it('[ADL-03] a detail key that ends in TOKEN, KEY or SECRET is masked', async () => {
+  it('[ADL-03] [regression] a detail key that ends in TOKEN, KEY or SECRET is masked', async () => {
     const { appended, log } = harness();
     log.event({
-      event: 'env',
+      event: 'start-timing',
       detail: { GH_TOKEN: 'abc', API_KEY: 'k', clientSecret: 's', slot: 'visible' },
     });
     expect((await log.flush()({})).kind).toBe('ok');
@@ -72,22 +72,22 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect(line).toContain('"slot":"visible"');
   });
 
-  it('[ADL-04] a failed append is one error line and never a failure of the caller', async () => {
-    const first = '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"one"}';
+  it('[ADL-04] [regression] a failed append is one error line and never a failure of the caller', async () => {
+    const first = '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"pass-started"}';
     const { errors, log } = harness(first);
-    log.event({ event: 'one' });
+    log.event({ event: 'pass-started' });
     expect((await log.flush()({})).kind).toBe('ok');
     expect(errors).toStrictEqual(['contribute: the event log was not written: disk full']);
   });
 
-  it('[ADL-05] two events keep their order after a flush', async () => {
+  it('[ADL-05] [regression] two events keep their order after a flush', async () => {
     const { appended, log } = harness();
-    log.event({ event: 'first' });
-    log.event({ event: 'second' });
+    log.event({ event: 'pass-started' });
+    log.event({ event: 'pass-ended' });
     expect((await log.flush()({})).kind).toBe('ok');
     expect(appended).toStrictEqual([
-      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"first"}',
-      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"second"}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"pass-started"}',
+      '{"at":"2026-12-18T10:00:00.000Z","v":2,"event":"pass-ended"}',
     ]);
   });
 
