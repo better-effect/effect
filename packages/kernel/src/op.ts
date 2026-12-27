@@ -1,9 +1,13 @@
+// eslint-disable-next-line node/no-unpublished-import -- a package-private `imports` entry of this package, which the rule cannot resolve
+import { bodyEnded, enter, leave, waitEnd, waitStart } from '#live-registry';
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
+import { LIVE_PARENT } from './internal/live-registry-types.ts';
+import type { LiveHandle } from './internal/live-registry-types.ts';
 import { DIRECT, throughHook } from './internal/run-hook.ts';
 import type { HookEntry } from './internal/run-hook.ts';
 import { settle } from './outcome.ts';
@@ -25,6 +29,20 @@ type Settled = Result<unknown, unknown>;
 
 function isOp<A, E, R>(value: unknown): value is Op<A, E, R> {
   return typeof value === 'function';
+}
+
+function isHandle(value: unknown): value is LiveHandle {
+  return typeof value === 'object' && value !== null && 'id' in value && 'name' in value;
+}
+
+function parentOf(resolved: ResolvedContext): LiveHandle | undefined {
+  const parent: unknown = Reflect.get(resolved, LIVE_PARENT);
+  return isHandle(parent) ? parent : undefined;
+}
+
+function childOf(resolved: ResolvedContext, live: LiveHandle | undefined): ResolvedContext {
+  const child = { ...resolved, [LIVE_PARENT]: live };
+  return child;
 }
 
 function foreignFailure(signal: FailSignal, thrownIn: string): TypeError {
@@ -88,6 +106,11 @@ function boundaryDefect(
   return defect;
 }
 
+/**
+ * Makes a named op from an async body that gets its deps and its context.
+ *
+ * @see https://better-effect.dev/api/core/op
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
@@ -100,17 +123,11 @@ export function op<Spec extends OpSpec = {}>(
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
   return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> => {
-    const run = async (
+    const execute = async (
       deps: R,
-      ctx?: RunContext,
-      entry: HookEntry = DIRECT,
+      resolved: ResolvedContext,
+      live: LiveHandle | undefined,
     ): Promise<OpResult<A, E>> => {
-      const resolved = resolveContext(ctx);
-      const hooked = throughHook(run, deps, ctx, resolved, entry);
-      if (hooked !== undefined) return hooked;
-      if (resolved.signal.aborted) {
-        return panic(resolved.signal.reason);
-      }
       const { attempt } = resolved;
       const raised: FailSignal<E>[] = [];
       const raise = (error: E): never => {
@@ -137,10 +154,11 @@ export function op<Spec extends OpSpec = {}>(
               start = resolve;
             }),
           );
+          const detachedCtx = { ...childOf(resolved, live), signal: detachedSignal };
           start(
             // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
-            invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
-              (r): Settled => (r.kind === 'ok' ? r.value : r.error),
+            invoke(settle(detached), deps, detachedCtx).then((r): Settled =>
+              r.kind === 'ok' ? r.value : r.error,
             ),
           );
         },
@@ -151,11 +169,16 @@ export function op<Spec extends OpSpec = {}>(
           if (!isOp<B, E, R>(sub)) {
             return panic(new TypeError('use needs an op'));
           }
-          const result = await invoke(sub, deps, { ...resolved });
-          if (result.kind === 'ok') {
-            return result.value;
+          waitStart(live);
+          try {
+            const result = await invoke(sub, deps, childOf(resolved, live));
+            if (result.kind === 'ok') {
+              return result.value;
+            }
+            return raise(result.error);
+          } finally {
+            waitEnd(live);
           }
-          return raise(result.error);
         },
         fail(error: E): never {
           return raise(error);
@@ -187,7 +210,11 @@ export function op<Spec extends OpSpec = {}>(
       };
       let value: A;
       try {
-        value = await pending;
+        try {
+          value = await pending;
+        } finally {
+          bodyEnded(live);
+        }
         settled = true;
       } catch (error) {
         settled = true;
@@ -202,6 +229,24 @@ export function op<Spec extends OpSpec = {}>(
         return failure(last.error);
       }
       return ok(value);
+    };
+    const run = async (
+      deps: R,
+      ctx?: RunContext,
+      entry: HookEntry = DIRECT,
+    ): Promise<OpResult<A, E>> => {
+      const resolved = resolveContext(ctx);
+      const hooked = throughHook(run, deps, ctx, resolved, entry);
+      if (hooked !== undefined) return hooked;
+      if (resolved.signal.aborted) {
+        return panic(resolved.signal.reason);
+      }
+      const live = enter(name, parentOf(resolved), resolved.signal);
+      try {
+        return await execute(deps, resolved, live);
+      } finally {
+        leave(live);
+      }
     };
     return Object.defineProperty(run, 'name', { value: name });
   };

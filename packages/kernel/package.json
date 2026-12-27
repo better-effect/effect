@@ -9,6 +9,17 @@
   ],
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#live-registry": {
+      "development": {
+        "@better-effect/source": "./src/internal/live-registry.ts",
+        "default": "./dist/internal/live-registry.js"
+      },
+      "@better-effect/source": "./src/internal/live-registry-off.ts",
+      "types": "./src/internal/live-registry-off.ts",
+      "default": "./dist/internal/live-registry-off.js"
+    }
+  },
   "exports": {
     ".": {
       "@better-effect/source": "./src/index.ts",
@@ -31,6 +42,12 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "imports": {
+      "#live-registry": {
+        "development": "./dist/internal/live-registry.js",
+        "default": "./dist/internal/live-registry-off.js"
+      }
+    },
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
