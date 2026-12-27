@@ -173,7 +173,7 @@ function stepOf(
   return typeof step === 'string' ? step : '';
 }
 
-describe('loop: unit tests generated from this BDD description: Given slots and fake hooks, When ticks run, Then the hooks are called in the order of §A14, slots never wait for each other, every state change goes through the cell, and every stop ends with endAll', () => {
+describe('loop', () => {
   it('[ADLP-01] a free slot is claimed, gets a beat, a work order and its order is sent', async () => {
     const parts = build({ claimForFreeSlots: claimOnce(sampleClaimed()) });
     const driven = drive(parts);
@@ -183,7 +183,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       calls.findIndex((call) => call === name),
     );
     expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].toSorted((a, b) => a - b)).toStrictEqual(order);
+    expect([...order].toSorted((left, right) => left - right)).toStrictEqual(order);
     parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
     expect(driven.end()?.reason).toBe('drain');
@@ -217,7 +217,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           }),
         endAll: (input) => {
           ledger = input.ledger.length;
-          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+          return done({ exit: 0, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -345,10 +345,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
   });
 
   it('[ADLP-07] a slow task of one slot does not delay another slot', async () => {
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = Promise.withResolvers<null>();
     const sentFor: string[] = [];
     const parts: TestDeps = build(
       {
@@ -367,7 +364,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const driven = drive(parts);
     expect(await driven.until(() => sentFor.includes(SECOND))).toBe(true);
     expect(sentFor).toStrictEqual([SECOND]);
-    release();
+    release(null);
     expect(await driven.until(() => sentFor.includes('mbp-worker-1'))).toBe(true);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
@@ -378,7 +375,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const parts = build({
       endAll: (input) => {
         reasons.push(input.reason);
-        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        return done({ exit: 0, lines: ['ended'] });
       },
     });
     parts.signals.send('SIGINT');
@@ -417,7 +414,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         checkBreakers: () => panic('hook defect'),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+          return done({ exit: 0, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -448,7 +445,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       endAll: (input) => {
         expect(input.cap).toEqual({ flag: 'max-items', current: 4, configured: 4 });
         reasons.push(input.reason);
-        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        return done({ exit: 0, lines: ['ended'] });
       },
     });
     const driven = drive(parts);
@@ -478,7 +475,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         ...capDrainSteps(signals),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+          return done({ exit: 0, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -548,7 +545,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           done({ kind: 'drain', by: undefined, reason: 'self-update', why: 'a newer runner' }),
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 75, endPosted: true, lines: ['ended'] });
+          return done({ exit: 75, lines: ['ended'] });
         },
       },
       sampleState({ slots: [running()] }),
@@ -676,7 +673,9 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });
+});
 
+describe('loop: the start state, the slot starts and the start beat', () => {
   it('[ADLP-14] the start state keeps the hold, the cooldowns and the slots of the same start', () => {
     const previous = sampleState({
       hold: { at: '2026-12-18T09:00:00Z', by: 'stop-flag' },
@@ -1153,7 +1152,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         },
         endAll: (input) => {
           reasons.push(input.reason);
-          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+          return done({ exit: 0, lines: ['ended'] });
         },
       },
       sampleState({
@@ -1183,7 +1182,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       },
       endAll: () => {
         order.push('end');
-        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        return done({ exit: 0, lines: ['ended'] });
       },
     });
     const driven = drive(parts);

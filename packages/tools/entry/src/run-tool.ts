@@ -27,6 +27,8 @@ const SMALLEST_MAPPED_CODE = 1;
 const LARGEST_MAPPED_CODE = 255;
 const SCRIPT_ARGUMENT_OFFSET = 2;
 
+type CodesByName = Readonly<Record<string, number>>;
+
 function isMappedCode(code: unknown): code is number {
   return (
     typeof code === 'number' &&
@@ -48,8 +50,8 @@ function checkExitCodes(exitCodes: object): void {
   }
 }
 
-function mappedCodeOf(exitCodes: object, name: string): number | undefined {
-  const code: unknown = Reflect.get(exitCodes, name);
+function mappedCodeOf(exitCodes: CodesByName, name: string): number | undefined {
+  const code: unknown = exitCodes[name];
   return isMappedCode(code) ? code : undefined;
 }
 
@@ -57,7 +59,7 @@ function describeDefect(defect: unknown): string {
   return defect instanceof Error ? (defect.stack ?? String(defect)) : String(defect);
 }
 
-function reportEnding(exitCodes: object, result: Result<unknown, ToolFailure>): void {
+function reportEnding(exitCodes: CodesByName, result: Result<unknown, ToolFailure>): void {
   switch (result.kind) {
     case 'ok':
     case 'aborted':

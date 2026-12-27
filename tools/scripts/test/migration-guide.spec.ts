@@ -1,16 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import {
-  GENERATED_BLOCKS,
-  checkDrift,
-  parseDeviations,
-  runCli,
-  slugify,
-} from '../render-migration-guide.ts';
+import { GENERATED_BLOCKS, checkDrift, runCli, slugify } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
+import { loadInput } from '../render-guide-input.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
@@ -26,20 +21,12 @@ async function loadLint(): Promise<{
   const mappingModule: unknown = await import(
     pathToFileURL(path.join(root, 'packages/lint/src/mapping.ts')).href
   );
-  const catalogueModule: unknown = await import(
-    pathToFileURL(path.join(root, 'packages/lint/src/catalogue.ts')).href
-  );
-  const mapping = isRecord(mappingModule) ? mappingModule['MAPPING'] : undefined;
   const base = isRecord(mappingModule) ? mappingModule['GUIDE_URL_BASE'] : undefined;
-  const catalogue = isRecord(catalogueModule) ? catalogueModule['CATALOGUE'] : undefined;
-  if (!Array.isArray(mapping) || !Array.isArray(catalogue) || typeof base !== 'string') {
-    return unreachable('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
+  if (typeof base !== 'string') {
+    return unreachable('lint export GUIDE_URL_BASE is not readable');
   }
-  const deviations = parseDeviations(
-    readFileSync(path.join(root, 'docs/architecture/arc42/effect-deviations.md'), 'utf8'),
-  );
   return {
-    input: { mapping, catalogue, deviations },
+    input: valueOf(await loadInput(root)),
     guideURLBase: base,
   };
 }
@@ -403,5 +390,16 @@ describe('migration guide', () => {
     expect(forwardSignal).not.toBe('');
     expect(rawLibraryCall).not.toBe('');
     expect(forwardSignal.includes('`noRawLibraryCall`')).toBe(rawLibraryCall.includes('`allow`'));
+  });
+
+  it('[MG-1235-1] the guide names DV-47 for a check that can throw and lists its row', () => {
+    const guide = readOrEmpty(guidePath);
+    const naming = guide.split('\n').filter((line) => line.startsWith('| `Checks.canThrow` |'));
+    expect(naming).toStrictEqual([
+      '| `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 | DV-47 |',
+    ]);
+    const rows = deviationsSection(guide).split('\n');
+    const ids = rows.flatMap((row) => /^\| (DV-47) \|/.exec(row)?.[1] ?? []);
+    expect(ids).toStrictEqual(['DV-47']);
   });
 });

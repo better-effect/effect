@@ -39,7 +39,6 @@ export {
   countsOf,
   directorExpired,
   directorFailuresAfter,
-  GATE_FAULT_LIMIT,
   isDirectorSideCause,
   isGateFaultCause,
   isRunnerFaultCause,
@@ -97,6 +96,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  UpkeepLane,
   ShortByCoresConfig,
   PermissionPromptsConfig,
   RedCaseJudgeConfig,
@@ -107,6 +107,8 @@ export type {
 } from './director-config.ts';
 export { CAP_STOP_CAUSE, SELF_UPDATE_CUT_CAUSE, stopCauseOf } from './stop-cause.ts';
 export type { StopSource } from './stop-cause.ts';
+export { DEFAULT_STATE_FILE } from './state-file-config.ts';
+export type { StateFileConfig } from './state-file-config.ts';
 export { FAULTS_OFF } from './faults-config.ts';
 export type { FaultsConfig } from './faults-config.ts';
 export {
@@ -242,7 +244,6 @@ export {
   VENDOR_HOLD_CAUSES,
   boundedEvidence,
   dueHolds,
-  escalationDue,
   holdLifted,
   holdWaitMs,
   probeFailed,
