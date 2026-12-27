@@ -29,6 +29,9 @@ describe('config key intake: unit tests generated from this BDD description: Giv
       runnerTakes: true,
       skipIdlePass: true,
       batch: 10,
+      setsKinds: true,
+      readsOnce: true,
+      clearsEvents: false,
     });
   });
 
@@ -62,6 +65,23 @@ describe('config key intake: unit tests generated from this BDD description: Giv
     }
     for (const batch of [-1, 1.5, '10', null]) {
       expect(messageOf({ intake: { batch } })).toBe('the config file has no valid intake.batch');
+    }
+  });
+
+  it('[AD-CIN-5261-1] setsKinds, readsOnce and clearsEvents are kept as booleans, stay absent, and another value is refused by name (valid, invalid)', () => {
+    expect(intakeOf({ intake: {} })).toStrictEqual(DEFAULT_INTAKE);
+    for (const key of ['setsKinds', 'readsOnce', 'clearsEvents']) {
+      for (const flag of [true, false]) {
+        expect(intakeOf({ intake: { [key]: flag } })).toStrictEqual({
+          ...DEFAULT_INTAKE,
+          [key]: flag,
+        });
+      }
+      for (const wrong of ['yes', 1, null]) {
+        expect(messageOf({ intake: { [key]: wrong } })).toBe(
+          `the config file has no valid intake.${key}`,
+        );
+      }
     }
   });
 });
