@@ -399,4 +399,46 @@ describe('intake kinds: the pass sets the kind label that the text of an issue a
     await apply(found, { board: stale });
     expect(found.tracker.labelsOf(5)).toStrictEqual(['priority:P2', 'wait:owner', 'kind:tracking']);
   });
+
+  it('[KLA-18] each batch item is judged by its own text and its own comments, and an issue that the batch lacks is read alone (invalid, valid)', async () => {
+    const found = rig(
+      [
+        eventOf(1, IN_PLAN, CHECK),
+        eventOf(2, IN_PLAN, CHECK),
+        eventOf(3, IN_PLAN, CHECK),
+        eventOf(4, IN_PLAN, 'No command here.'),
+        eventOf(5, IN_PLAN, CHECK),
+        eventOf(6, IN_PLAN, CHECK),
+      ],
+      {
+        2: [commentOf(claimLine(inMinutes(10)))],
+        3: [commentOf('## Q3: Should this close?')],
+        5: [commentOf(claimLine(inMinutes(10)))],
+      },
+    );
+    const board = found.boardNow();
+    const moved = ['priority:P2', 'stage:red'];
+    found.tracker.setLabels(6, moved);
+    const heldItems: NonNullable<KindPorts['tracker']['heldItems']> = (numbers) =>
+      op<{ errors: TrackerError }>('test-held-items')(async (ctx) => {
+        const items = new Map<number, HeldItem>();
+        for (const number of numbers.filter((each) => each < 5)) {
+          const issue = found.tracker.issueOf(number);
+          const comments = await ctx.use(found.tracker.comments(number));
+          if (issue !== undefined) items.set(number, { issue, comments, blockers: [] });
+        }
+        return items;
+      });
+    const tracker = { ...found.tracker, heldItems };
+    await value(setKinds({ tracker, log: found.log }, found.input({ board, batch: 10 })));
+    const waits = ['priority:P2', 'wait:owner', 'kind:tracking'];
+    expect([1, 2, 3, 4, 5, 6].map((number) => found.tracker.labelsOf(number))).toStrictEqual([
+      ['priority:P2', 'kind:tracking'],
+      IN_PLAN,
+      waits,
+      waits,
+      IN_PLAN,
+      moved,
+    ]);
+  });
 });
