@@ -1,6 +1,5 @@
 import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_ATTEMPT, DEFAULT_RANDOM, DEFAULT_SIGNAL } from '../defaults.ts';
-import { notImplemented } from '../not-implemented.ts';
 import { panic } from '../panic.ts';
 import type { Clock, RunContext } from '../types.ts';
 
@@ -62,5 +61,24 @@ export function linkAbort(parent: AbortSignal | undefined, child: AbortControlle
   };
 }
 
-export const onAborted: (signal: AbortSignal | undefined, callback: () => void) => () => void =
-  notImplemented;
+export function onAborted(signal: AbortSignal | undefined, callback: () => void): () => void {
+  if (signal === undefined) {
+    return () => undefined;
+  }
+  const stop = (): void => {
+    signal.removeEventListener('abort', listener);
+  };
+  const listener = (): void => {
+    if (!signal.aborted) {
+      return;
+    }
+    stop();
+    callback();
+  };
+  if (signal.aborted) {
+    callback();
+  } else {
+    signal.addEventListener('abort', listener);
+  }
+  return stop;
+}

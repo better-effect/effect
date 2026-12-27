@@ -1,4 +1,6 @@
-/** The options of `gate`. @see https://better-effect.dev/api/sync/GateOptions */
+import { onAborted } from '@better-effect/kernel/internal';
+
+/** The options of `gate`.@see https://better-effect.dev/api/sync/GateOptions */
 export interface GateOptions {
   readonly startOpen?: boolean;
 }
@@ -33,22 +35,19 @@ export function gate(options?: GateOptions): Gate {
 
   async function wait(waitOptions?: GateWaitOptions): Promise<void> {
     const signal = waitOptions?.signal;
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     signal?.throwIfAborted();
     if (!closed) return;
-    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
-    const onAbort = (): void => {
-      if (signal?.aborted !== true) return;
-      signal.removeEventListener('abort', onAbort);
-      waiters.delete(release);
-      reject(signal.reason);
-    };
     const release = (): void => {
-      signal?.removeEventListener('abort', onAbort);
+      stopListening();
       if (signal?.aborted === true) reject(signal.reason);
       else resolve(undefined);
     };
     waiters.add(release);
-    signal?.addEventListener('abort', onAbort);
+    const stopListening = onAborted(signal, () => {
+      waiters.delete(release);
+      reject(signal?.reason);
+    });
     await promise;
   }
 

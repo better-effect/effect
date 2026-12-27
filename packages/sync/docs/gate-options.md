@@ -1,6 +1,6 @@
 # GateOptions
 
-The options of `gate`.
+The options of `gate`.@see https://better-effect.dev/api/sync/GateOptions
 
 ```dts
 export interface GateOptions {
