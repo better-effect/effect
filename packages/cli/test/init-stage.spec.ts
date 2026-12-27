@@ -42,13 +42,13 @@ async function linesOf(world: FakeWorld): Promise<readonly string[]> {
 
 async function expectBareProject(files: Readonly<Record<string, string>>): Promise<void> {
   const { detections, lines } = await valueOfOp(runInit(ROOT, worldWith(files).ports));
-  expect(detections.map((found) => [found.id, found.value])).toEqual([
+  expect(detections.map((found) => [found.id, found.value])).toStrictEqual([
     ['layout', 'single-app'],
     ['platform', 'not detected'],
     ['react', 'not detected'],
   ]);
   expect(lines).toContain(PLATFORM_LINE);
-  expect(lines.slice(0, 3).map((line) => line.split(' = ')[0])).toEqual([
+  expect(lines.slice(0, 3).map((line) => line.split(' = ')[0])).toStrictEqual([
     'init: layout',
     'init: platform',
     'init: react',
@@ -76,7 +76,7 @@ describe('[init-stage] the stage alone', () => {
     const world = worldWith({ 'nx.json': '{}', 'package.json': manifest({ react: '19.0.0' }) });
     const first = await linesOf(world);
     expect(first).toContain(LAYOUT_LINE);
-    expect(await linesOf(world)).toEqual(first);
+    expect(await linesOf(world)).toStrictEqual(first);
   });
 
   it('[IN-23] no run calls fs.writeText or fs.rename', async () => {
@@ -84,8 +84,8 @@ describe('[init-stage] the stage alone', () => {
     const before = [...world.files];
     await linesOf(world);
     await linesOf(world);
-    expect(world.writes).toEqual([]);
-    expect([...world.files]).toEqual(before);
+    expect(world.writes).toStrictEqual([]);
+    expect([...world.files]).toStrictEqual(before);
   });
 
   it('[IN-30] the kit line says the dependency is missing or present', async () => {
@@ -110,7 +110,7 @@ describe('[init-stage] inside upgrade', () => {
     const stages = fakeStages([], { findings: 0 }, CHOICES);
     await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports));
     const ran = stagesIn(world);
-    expect(ran.slice(0, 3)).toEqual(['preflight', 'init', 'codemod']);
+    expect(ran.slice(0, 3)).toStrictEqual(['preflight', 'init', 'codemod']);
     const notes = record(world).notes.filter((note) => note.startsWith('init: '));
     expect(notes).toContain(PLATFORM_LINE);
     expect(notes).toContain(KIT_MISSING);
@@ -130,7 +130,7 @@ describe('[init-stage] inside upgrade', () => {
     };
     const stages = fakeStages([], { findings: 0 }, CHOICES);
     expect(await valueOfOp(upgrade({ ...FAKE_BASE, stages }, ports))).toBe(ExitCode.INTERNAL);
-    expect(stagesIn(world)).toEqual(['preflight', 'init']);
+    expect(stagesIn(world)).toStrictEqual(['preflight', 'init']);
     expect(record(world).notes.join('\n')).toContain('disk gone');
   });
 });
