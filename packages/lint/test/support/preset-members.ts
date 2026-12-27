@@ -129,6 +129,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'kernel-boundary',
   'no-raw-throw',
   'no-unwrap-as-throw',
+  'no-unreachable-rethrow',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',

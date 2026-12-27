@@ -1,0 +1,8 @@
+{
+  "extends": "../typed-result/tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["file.ts"]
+}
