@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T032514Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 6 of #268 answers both findings of plan review round 5. Overlapping calls follow the real fixed window of the path that admits, also when it resets inside a queue. waitOrAbort of cache is converted to a core scope for the kernel-boundary rule. RED adds 14 cases in four test files; GREEN changes limiter.ts and memo-persist.ts.",
+  "verification": "The plan has a table with a caller scenario, the expected result and the evidence for each of the 15 criteria. Read: the issue, the round 5 verdict, inputs/plan-base-check.txt (exit 0, no listed file changed in a way the plan must follow), and the reports I asked for, all on 47e09a4cc9 with my patches. test-report-r3-3.md: eight specs with the final drafts, 133 cases, 0 failed. test-report-r1-3.md: limiter-store.spec.ts with tests only, 29 cases, 9 failed (LMS-20 to LMS-28). r3-1: cache:typecheck exit 0. r1-5 and r2-3: schedule:typecheck exit 0. changed-lint: r1-2 with all changes, 18 files, 6 findings, none in limiter.ts or limiter.spec.ts, whose text did not change later; r2-1 with the other files repaired, 18 files, 0 findings; r3-2 with the final memo-persist.ts, 17 files, 0 findings. Not covered: no single changed-lint run held all final texts together; MPR-24 did not run on the old cache code; the new cases of limiter.spec.ts were in no schedule:typecheck run; pnpm check did not run. The plan names these limits and gives them to RED and GREEN.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}

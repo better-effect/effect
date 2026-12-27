@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-1 model=claude-opus-5-6 run=valorkin/valorki-mac/valmac-worker-1@20261227T032514Z outcome=handed-off off-path=0 tokens=6405926 tokens-in=499838 tokens-cached=5760379 tokens-out=145709 cost=6.5613 price=2026-12-24 usage=reported issue=268 stage=plan round=6 harness=claude stage-since=2026-12-27T03:17:27Z claimed=2026-12-27T03:25:31Z ended=2026-12-27T03:45:42Z agent-s=951 gates-s=0 heavy-wait-s=5 class=none gate=none
+read: common-knowledge/planning/plan-sections.md repository/knowledge/scope.md repository/knowledge/planning.md common-knowledge/team-tools/work-order.md common-knowledge/review/round-number.md
+steps: claim-an-item:83,in-plan:1128
+self-check: no worktree
+summary: Plan round 6 of #268 answers both findings of plan review round 5. Overlapping calls follow the real fixed window of the path that admits, also when it resets inside a queue. waitOrAbort of cache is converted to a core scope for the kernel-boundary rule. RED adds 14 cases in four test files; GREEN changes limiter.ts and memo-persist.ts.
