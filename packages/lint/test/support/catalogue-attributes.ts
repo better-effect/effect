@@ -263,6 +263,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
   },
+  'no-unwrap-alias': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: '`unwrap` keeps its name, so `unwrap-at-edges` sees every call of it (#2699)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [
