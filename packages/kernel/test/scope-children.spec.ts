@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../../kernel/src/op.ts';
-import { scope } from '../../kernel/src/scope.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import type { Op, Scope, Task } from '../../kernel/src/types.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred } from '../../kernel/test/support/deferred.ts';
+import { op } from '../src/op.ts';
+import { scope } from '../src/scope.ts';
+import type { Result } from '../src/result.ts';
+import type { Op, Scope, Task } from '../src/types.ts';
+import { abortController } from './support/abort-controller.ts';
+import { deferred } from './support/deferred.ts';
 import {
   failing,
   returning,
@@ -12,8 +12,8 @@ import {
   throwNow,
   throwing,
   untilAborted,
-} from '../../kernel/test/support/ops.ts';
-import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
+} from './support/ops.ts';
+import { rejectionOf } from './support/thrown-by.ts';
 import { thrownByChild, watcher, stubborn, failingAs, started } from './support/scope.ts';
 import type { NoDeps } from './support/scope.ts';
 
