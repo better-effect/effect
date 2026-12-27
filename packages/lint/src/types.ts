@@ -98,6 +98,7 @@ export type RuleName =
   | 'no-unused-deps'
   | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
+  | 'no-unwrap-alias'
   | 'no-wire-deps'
   | 'race-semantics'
   | 'bound-hard-deadlines'
@@ -192,6 +193,9 @@ export interface RuleOptions {
     readonly anywhere?: boolean;
     readonly airlockDirs?: readonly string[];
     readonly allowDirs?: readonly string[];
+    readonly unwrapModules?: readonly string[];
+  };
+  'no-unwrap-alias': {
     readonly unwrapModules?: readonly string[];
   };
   'no-unused-deps': {
