@@ -51,6 +51,8 @@ const EXIT_TYPES: ReadonlySet<string> = new Set([
   'ThrowStatement',
 ]);
 
+const INITIALIZER_TYPES: ReadonlySet<string> = new Set(['AccessorProperty', 'PropertyDefinition']);
+
 const EQUALITY_OPERATORS: ReadonlySet<string> = new Set(['===', '!==']);
 
 const BRANCH_TYPES: ReadonlySet<string> = new Set(['ConditionalExpression', 'IfStatement']);
@@ -214,12 +216,24 @@ function isSettled(context: Context, call: NodeRecord, result: NodeRecord): bool
   return !touchesBefore(context, nodesOf(call['arguments']), variable, rangeOf(result)[0]);
 }
 
+function isInInitializer(read: NodeRecord, call: NodeRecord): boolean {
+  let current = read;
+  let parent = parentOf(current);
+  while (current !== call && parent !== undefined) {
+    if (INITIALIZER_TYPES.has(String(parent['type'])) && parent['value'] === current) return true;
+    current = parent;
+    parent = parentOf(current);
+  }
+  return false;
+}
+
 export function guardedResultOf(context: Context, call: NodeRecord): GuardedResult | undefined {
   const reads = nodesOf(call['arguments'])
     .flatMap(kindReadsIn)
     .toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0]);
   if (reads.length === 0) return fromGuard(context, call);
   const settled = reads
+    .filter((read) => !isInInitializer(read, call))
     .flatMap((read) => {
       const result = kindObjectOf(read);
       return result === undefined ? [] : [result];
