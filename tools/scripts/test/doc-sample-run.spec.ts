@@ -48,6 +48,11 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
     "import { runMain } from '@better-effect/core';",
     'console.log(typeof runMain);',
   ]),
+  'docs/agent-guide/guide.md': page('ts', [
+    "import { z } from 'zod/mini';",
+    "console.log(z.parse(z.string(), 'a'));",
+  ]),
+  'docs/agent-guide/notes.txt': page('ts', ["const unread: number = 'x';"]),
   [`${DOCS}/missing-package.md`]: page('ts', [
     "import { gone } from '@better-effect/not-a-package';",
     'console.log(gone);',
@@ -93,8 +98,8 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
     () => {
       const report = sharedReport();
-      expect(report.pages).toBe(14);
-      expect(report.samples).toBe(13);
+      expect(report.pages).toBe(15);
+      expect(report.samples).toBe(14);
       expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
       expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
       expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
@@ -260,6 +265,20 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     },
     RUN_TIMEOUT_MS,
   );
+
+  it(
+    '[DX-40] an agent-guide page with a zod/mini sample runs and counts as a sample',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, 'docs/agent-guide/guide.md')).toStrictEqual([]);
+      expect(report.samples).toBe(14);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it('[DX-41] [regression] a text file in the agent guide is not read', () => {
+    expect(problemsOf(sharedReport(), 'docs/agent-guide/notes.txt')).toStrictEqual([]);
+  });
 });
 
 describe('doc sample run: pages with nothing to run', () => {
