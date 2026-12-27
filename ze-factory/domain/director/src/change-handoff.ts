@@ -16,9 +16,8 @@ export function settledOf(run: Pick<RunRecord, 'proposal'>): SettledChange {
   const { proposal } = run;
   const settledBase = settledBaseOf(run);
   if (proposal === undefined || settledBase === undefined) return {};
-  if (settledBase !== proposal.head) return { settledBase };
-  const { handoff } = proposal;
-  return handoff === undefined ? {} : { settledBase, settledDigest: handoff };
+  const { head, handoff: settledDigest } = proposal;
+  return settledBase === head ? { settledDigest } : { settledBase, settledDigest };
 }
 
 export function settledHandoff(a: ActInput): ActInput {

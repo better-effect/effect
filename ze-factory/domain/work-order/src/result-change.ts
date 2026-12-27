@@ -37,8 +37,8 @@ export function changeDigest(change: NonNullable<ResultFile['change']>): string 
 export function isSettledHandoff(result: ResultFile, settled: SettledChange): boolean {
   const { change } = result;
   if (change === undefined || !isChangeHandoff(result)) return false;
-  if (change.base !== settled.settledBase) return false;
-  return settled.settledDigest === undefined || changeDigest(change) === settled.settledDigest;
+  const { settledBase, settledDigest } = settled;
+  return change.base === settledBase || changeDigest(change) === settledDigest;
 }
 
 export function changeScopeProblems(
