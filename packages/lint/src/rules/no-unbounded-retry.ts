@@ -1,13 +1,25 @@
 import type { Node, SourceCode, Variable } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, enclosing, isRecord, rootIdentifier } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  descendantsInOrder,
+  enclosing,
+  isRecord,
+  parentOf,
+  rootIdentifier,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { importedCallsOf } from '../kit/better-effect-imports.ts';
+import {
+  beCallee,
+  betterEffectNames,
+  betterEffectNamespaces,
+} from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { variableNamed } from '../kit/imports.ts';
 import { isTypeOnlyNamespace } from '../kit/namespace-visibility.ts';
-import { referenceTo, scopeAt } from '../kit/node-guards.ts';
+import { listOf, referenceTo, scopeAt } from '../kit/node-guards.ts';
 import { numericValue, objectProperty, optionsArgument } from '../kit/options.ts';
 import { isDocBlock } from './no-comments/doc-shape.ts';
 
@@ -32,13 +44,27 @@ const DECLARATION_TYPES: ReadonlySet<string> = Object.freeze(
     'MethodDefinition',
     'PropertyDefinition',
     'AccessorProperty',
-    'Property',
-    'AssignmentPattern',
     'TSParameterProperty',
   ]),
 );
 
-const DEPRECATED_TAG = Object.freeze(/[\s*]@deprecated(?![\w-])/);
+const PATTERN_LINKS: ReadonlySet<string> = Object.freeze(
+  new Set(['ObjectPattern', 'ArrayPattern', 'RestElement', 'AssignmentPattern', 'Property']),
+);
+
+const BINDING_HOLDERS: ReadonlySet<string> = Object.freeze(
+  new Set(['VariableDeclarator', 'TSParameterProperty', 'CatchClause']),
+);
+
+const DOC_LINE_PREFIX = Object.freeze(/^[ \t]*\*? ?/m);
+
+const FENCED_CODE = Object.freeze(
+  /^[ \t]*(`{3,}(?=[^`\n]*$)|~{3,})[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))/m,
+);
+
+const INLINE_CODE = Object.freeze(/(?<!`)(`+)(?!`)(?:(?!\n[ \t]*[@\n])[\s\S])*?(?<!`)\1(?!`)/);
+
+const DEPRECATED_TAG = Object.freeze(/(?:^|[\s*])@deprecated(?![\w-])/);
 
 function bindsValue(variable: Variable): boolean {
   return variable.defs.some((definition) => {
@@ -54,10 +80,32 @@ function countName(value: NodeRecord): NodeRecord | undefined {
   return rootIdentifier(operand);
 }
 
-function isHidden(sourceCode: SourceCode, value: NodeRecord): boolean {
-  const name = countName(value);
+function valueVariableOf(
+  sourceCode: SourceCode,
+  name: NodeRecord | undefined,
+): Variable | undefined {
   const resolved = referenceTo(name, scopeAt(sourceCode, name))?.resolved;
-  return variableNamed(resolved?.scope ?? null, String(name?.['name']), bindsValue) !== undefined;
+  return variableNamed(resolved?.scope ?? null, String(name?.['name']), bindsValue);
+}
+
+function isHidden(sourceCode: SourceCode, value: NodeRecord): boolean {
+  return valueVariableOf(sourceCode, countName(value)) !== undefined;
+}
+
+function isImported(sourceCode: SourceCode, callee: unknown): boolean {
+  const variable = valueVariableOf(sourceCode, rootIdentifier(callee));
+  return variable?.defs.some((definition) => definition.type === 'ImportBinding') === true;
+}
+
+function retryCallsOf(sourceCode: SourceCode, program: Node): readonly NodeRecord[] {
+  const names = betterEffectNames(program);
+  const namespaces = betterEffectNamespaces(program);
+  return descendantsInOrder(asRecord(program)).filter(
+    (node) =>
+      node['type'] === 'CallExpression' &&
+      beCallee(node['callee'], names, namespaces)?.name === 'retry' &&
+      isImported(sourceCode, node['callee']),
+  );
 }
 
 function endlessTimesOf(sourceCode: SourceCode, call: NodeRecord): NodeRecord | undefined {
@@ -68,14 +116,46 @@ function endlessTimesOf(sourceCode: SourceCode, call: NodeRecord): NodeRecord | 
   return isHidden(sourceCode, value) ? undefined : times;
 }
 
+function isParameter(node: NodeRecord): boolean {
+  return listOf(parentOf(node)?.['params']).includes(node);
+}
+
+function isBinding(node: NodeRecord): boolean {
+  let current = node;
+  let holder = parentOf(current);
+  while (holder !== undefined && PATTERN_LINKS.has(String(holder['type']))) {
+    current = holder;
+    holder = parentOf(current);
+  }
+  return isParameter(current) || BINDING_HOLDERS.has(String(holder?.['type']));
+}
+
+function canBeMarked(node: NodeRecord): boolean {
+  const type = String(node['type']);
+  if (type === 'ObjectPattern' || type === 'ArrayPattern' || type === 'RestElement') {
+    return isParameter(node);
+  }
+  if (type === 'AssignmentPattern') return isBinding(node);
+  if (type === 'Property') return parentOf(node)?.['type'] !== 'ObjectPattern' || isBinding(node);
+  return DECLARATION_TYPES.has(type);
+}
+
+function hasDeprecatedTag(comment: string): boolean {
+  const prose = comment
+    .replaceAll(new RegExp(DOC_LINE_PREFIX, 'gm'), '')
+    .replaceAll(new RegExp(FENCED_CODE, 'gm'), '')
+    .replaceAll(new RegExp(INLINE_CODE, 'g'), '_');
+  return DEPRECATED_TAG.test(prose);
+}
+
 function isInDeprecatedCode(sourceCode: SourceCode, call: NodeRecord): boolean {
   const marked = enclosing(
     call,
     (ancestor) =>
-      DECLARATION_TYPES.has(String(ancestor['type'])) &&
+      canBeMarked(ancestor) &&
       sourceCode
         .getCommentsBefore(asNode(ancestor))
-        .some((comment) => isDocBlock(comment) && DEPRECATED_TAG.test(comment.value)),
+        .some((comment) => isDocBlock(comment) && hasDeprecatedTag(comment.value)),
   );
   return marked !== undefined;
 }
@@ -93,7 +173,7 @@ export const noUnboundedRetryRule: YagniRule = Object.freeze(
     createOnce: (context) => ({
       Program(program: Node): void {
         const { sourceCode } = context;
-        for (const call of importedCallsOf(context, program, 'retry')) {
+        for (const call of retryCallsOf(sourceCode, program)) {
           const times = endlessTimesOf(sourceCode, call);
           if (times !== undefined && !isInDeprecatedCode(sourceCode, call)) {
             context.report({ node: asNode(times), messageId: 'unboundedRetry' });
