@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -159,6 +159,14 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
+- `{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain
+- `{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)
+  - Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
 
 ## max-depth
 
@@ -1561,6 +1569,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A variable, an import or a parameter is never used
   - Fix: Remove the unused name, as in `import { used }` instead of `import { used, unused }`
+
+## no-unwrap-as-throw
+
+Severity: error. Autofix: applied by `--fix`. Presets: none.
+
+- `unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see
+  - Fix: call `panic(<error>)` with the value itself
+- `unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is
+  - Fix: replace the call with `panic(<value>)`
 
 ## no-use-in-stream-callback
 

@@ -399,27 +399,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -464,7 +464,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
