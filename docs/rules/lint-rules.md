@@ -18,16 +18,17 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                         | Reason                                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------- |
-| `airlock-needs-library-call` | warn for the repository; enforced on touched files                                        |
-| `kernel-boundary`            | warn for the repository; enforced on touched files                                        |
-| `local/no-constant-copy`     | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
-| `local/no-reflect-get`       | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
-| `max-lines-per-function`     | warn for the repository; enforced on touched files; in `ts`                               |
-| `naming-convention`          | warn for the repository; enforced on touched files; in `ts`                               |
-| `no-comments`                | warn for the repository; enforced on touched files                                        |
-| `suggest-extract`            | warn for the repository; enforced on touched files                                        |
+| Rule                         | Reason                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call` | warn for the repository; enforced on touched files                                                             |
+| `kernel-boundary`            | warn for the repository; enforced on touched files                                                             |
+| `local/no-constant-copy`     | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-reflect-get`       | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
+| `local/no-shared-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
+| `max-lines-per-function`     | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `naming-convention`          | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `no-comments`                | warn for the repository; enforced on touched files                                                             |
+| `suggest-extract`            | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
 
