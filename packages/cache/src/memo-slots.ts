@@ -113,11 +113,11 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
   };
 
   const sweep = (key: MemoKey): void => {
-    for (const load of [...(open.get(key) ?? [])]) isCancelled(load);
+    for (const load of open.get(key) ?? []) isCancelled(load);
   };
 
   const sweepAll = (): void => {
-    for (const key of [...open.keys()]) sweep(key);
+    for (const key of open.keys()) sweep(key);
   };
 
   const put = (key: MemoKey, slot: Slot<A, E>): void => {
