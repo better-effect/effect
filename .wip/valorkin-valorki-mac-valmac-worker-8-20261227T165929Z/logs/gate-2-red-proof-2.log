@@ -1,0 +1,59 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T17:05:34.164Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-3313/ze-factory/domain/state"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 10,
+    "failedTests": 0,
+    "passedTests": 10,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 163,
+    "build": 29,
+    "tests": 134
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-01] an event is one JSON line with the time of the clock and fixed key order
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-02] say and line give the prefixes, and warn goes to the error stream
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-03] a detail key that ends in TOKEN, KEY or SECRET is masked
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-04] a failed append is one error line and never a failure of the caller
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-05] two events keep their order after a flush
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-06] a quiet log writes say, line and warn as console events and prints nothing (valid)
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-07] a log that turns quiet in the middle keeps the order of its lines: the lines before go to the console, the lines after to the event log (exceptional)
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-08] a secret key is masked at any depth, in an object and in a list, and the values beside it stay (invalid)
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-09] a token inside a text is masked in an event and in a printed line, and the text around it stays (invalid)
+- test/log.spec.ts :: log: unit tests generated from this BDD description: Given a log on a fake clock, When lines and events are written, Then each event is one JSON line with the time of the clock, in order, and no secret is printed > [ADL-10] [regression] a text with no secret stays as it is: a sha, a run id, a link, a ref and a word such as disk-low (valid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

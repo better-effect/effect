@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T165929Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Fixes the six findings of code review round 5: control characters in hold evidence, non-string JSON values, bearer values, split JWT signatures, tokens in property names and safe links. Removes the probe spec that was committed by mistake.",
+  "verification": "Test report r1: zz-probe-3313.spec.ts (cases for the six findings) 7 of 7, log.spec.ts 10 of 10, hold-record.spec.ts 18 of 18; typecheck logs of zf-model and zf-state exit 0. These ran before the naming rename in token-text.ts and before the merge of main. The lint findings of that round were the two renamed identifiers and one line of the probe.",
+  "change": {
+    "base": "b8f313c5399579b0c1687f4205294d7d7af11c3c",
+    "message": "test(ze-factory): remove the temporary probe spec of review round 5",
+    "remove": ["ze-factory/domain/state/test/zz-probe-3313.spec.ts"]
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa3", "bodyFile": "bodies/reply-separator.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa3" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa5", "bodyFile": "bodies/reply-nonstring.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa5" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa9", "bodyFile": "bodies/reply-bearer.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa9" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa_", "bodyFile": "bodies/reply-jwt.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNa_" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNbC", "bodyFile": "bodies/reply-name.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNbC" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNbE", "bodyFile": "bodies/reply-link.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JWNbE" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JN5Wt", "bodyFile": "bodies/reply-jwt.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JN5Wt" },
+    { "kind": "reply-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JMX8o", "bodyFile": "bodies/reply-jwt.md" },
+    { "kind": "resolve-thread", "pr": 3852, "thread": "PRRT_kwDOV_i25c7JMX8o" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/green/hand-off-an-implementation.md"],
+    "offPath": []
+  }
+}

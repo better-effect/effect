@@ -1,0 +1,67 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T17:05:33.386Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-3313/ze-factory/contracts/model"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 18,
+    "failedTests": 0,
+    "passedTests": 18,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 166,
+    "build": 80,
+    "tests": 86
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/hold-record.spec.ts :: hold record > [ADHO-01] the wait doubles per attempt inside 20 percent of jitter and stops at the cap (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-02] the jitter is fixed per scope and attempt and differs between scopes (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-03] a negative attempt, a zero attempt, a zero base and a not-a-number attempt give the floor of 1000 ms (invalid)
+- test/hold-record.spec.ts :: hold record > [ADHO-04] a cap under one second still gives the floor of 1000 ms and never less (exceptional)
+- test/hold-record.spec.ts :: hold record > [ADHO-05] a new key starts at attempt 1 with the time, the bounded evidence and no probe (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-06] notBefore later than the wait sets the next probe, and an earlier notBefore changes nothing (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-07] one record exists per key, a second start keeps the times and takes the new evidence, another scope or cause adds a record (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-08] a probe starts, fails with a longer wait and new evidence, a start of a probing record counts one attempt, and a lift removes the record (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-09] a probe or a lift of a key that has no record returns the same list (invalid)
+- test/hold-record.spec.ts :: hold record > [ADHO-10] a record is due when its time came and it is not probing, and a time far ahead after a clock jump back is due too (exceptional)
+- test/hold-record.spec.ts :: hold record > [ADHO-11] runner, slot and vendor holds stay apart, and a probe of a half-open cause lets one claim through while any other probe does not (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-12] [regression] the evidence loses control characters and tokens and is cut to 300 characters (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-22] the evidence of a hold hides each shape that the log hides: a model key, a bearer value, the password of a url, the token of an app and a named secret in JSON (invalid)
+- test/hold-record.spec.ts :: hold record > [ADHO-17] the vendor scope is the lower-case slug of the vendor name that models.md gives, so the scope fits the state schema (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-18] a vendor name with no usable character gets the fallback and a long name is cut to 40 characters (invalid, exceptional)
+- test/hold-record.spec.ts :: hold record > [ADHO-19] vendorHeld finds a hold by the vendor name in any letter case and does not mix vendors (valid)
+- test/hold-record.spec.ts :: hold record > [ADHO-20] the evidence keeps no installation token of the long form with dots (exceptional)
+- test/hold-record.spec.ts :: hold record > [ADHO-21] sessionErrored is true only for a run with the time of its error (valid, invalid, exceptional)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
