@@ -21,7 +21,7 @@ function messageOf(roomPool: unknown): string | undefined {
 
 const FULL = { size: 3, everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
 
-describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, the word auto is kept, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, the file of the repository turns the pool on (CFRP-01 to CFRP-05), and the keys that widen the pool are left out when they are missing, kept as written and refused by name (CFRP-06), and the switches mendFirst and clone are kept as booleans only (CFRP-07)', () => {
+describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, the word auto is kept, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, the file of the repository turns the pool on (CFRP-01 to CFRP-05), and the keys that widen the pool are left out when they are missing, kept as written and refused by name (CFRP-06), and the switches mendFirst, clone and cloneOnAsk are kept as booleans only (CFRP-07)', () => {
   it('[CFRP-01] a config with no roomPool key gives no roomPool field, and the code default is off (valid)', () => {
     const found = foundOf({});
     expect(found.kind === 'ok' ? 'roomPool' in found.value : undefined).toBe(false);
@@ -78,6 +78,7 @@ describe('config key roomPool: unit tests generated from this BDD description: G
       minFreeMemoryPercent: 10,
       mendFirst: true,
       clone: true,
+      cloneOnAsk: true,
     });
     expect(found.kind === 'ok' ? found.value.heavyQueue.prepareWidth : undefined).toBe(5);
   });
@@ -89,12 +90,13 @@ describe('config key roomPool: unit tests generated from this BDD description: G
 
   it('[CFRP-07] the switches mendFirst and clone are kept as written, are left out when they are missing, and a value that is no boolean names its key (valid, invalid, exceptional)', () => {
     for (const on of [true, false]) {
-      const switched = { ...FULL, mendFirst: on, clone: on };
+      const switched = { ...FULL, mendFirst: on, clone: on, cloneOnAsk: on };
       expect(poolOf({ roomPool: switched })).toStrictEqual(switched);
     }
     expect(poolOf({ roomPool: FULL })).not.toHaveProperty('clone');
-    expect(messageOf({ mendFirst: 'yes', clone: null })).toBe(
-      'the config file has no valid roomPool.mendFirst, roomPool.clone',
+    expect(poolOf({ roomPool: FULL })).not.toHaveProperty('cloneOnAsk');
+    expect(messageOf({ mendFirst: 'yes', clone: null, cloneOnAsk: 1 })).toBe(
+      'the config file has no valid roomPool.mendFirst, roomPool.clone, roomPool.cloneOnAsk',
     );
   });
 });

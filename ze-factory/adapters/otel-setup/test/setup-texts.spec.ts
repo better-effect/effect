@@ -80,7 +80,6 @@ describe('collector config text: unit tests generated from this BDD description:
       'traces: { receivers: [routing/director], processors: [filter/short-spans], exporters: [file/traces] }',
     );
     expect(text).toContain('path: /home/octo/.better-effect/otel/director-traces.jsonl');
-    expect('director-traces.jsonl').not.toMatch(/^traces.*\.jsonl$/u);
   });
 
   it('[SPR-18] only a viewer adds the exporter, with no retry (valid, invalid)', () => {

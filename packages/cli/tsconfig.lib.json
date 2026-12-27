@@ -9,13 +9,16 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../sql-pg/tsconfig.lib.json"
+    },
+    {
       "path": "../lint/tsconfig.lib.json"
     },
     {
-      "path": "../core/tsconfig.lib.json"
+      "path": "../kernel/tsconfig.lib.json"
     },
     {
-      "path": "../kernel/tsconfig.lib.json"
+      "path": "../core/tsconfig.lib.json"
     }
   ]
 }
