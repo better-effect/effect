@@ -33,6 +33,14 @@ const LAST_THEIRS = 'nine by theirs';
 const FIRST_THEIRS = 'one by theirs';
 const MERGE_COMMAND = 'merge-tree';
 const AUTHOR = ['-c', 'user.name=Frozen Airlocks', '-c', 'user.email=airlocks@example.invalid'];
+const SILENT_STATUS_1 = `#!/bin/sh\nexit 1\n`;
+const SILENT_STATUS_0 = `#!/bin/sh\nexit 0\n`;
+const TREE_THEN_STATUS_128 = `#!/bin/sh\necho tree\nexit 128\n`;
+const NO_COMMITS: MergeCommits = {
+  base: MISSING_COMMIT,
+  ours: MISSING_COMMIT,
+  theirs: MISSING_COMMIT,
+};
 
 const folders: string[] = [];
 
@@ -97,6 +105,13 @@ function failureOf<A>(
   return result.kind === 'failure'
     ? { name: result.error.name, message: result.error.message }
     : undefined;
+}
+
+function onlyGit(script: string): string {
+  const bin = folder();
+  writeFileSync(path.join(bin, 'git'), script, { mode: EXECUTABLE });
+  stubEnvironment({ PATH: bin });
+  return bin;
 }
 
 useIsolatedGit();
@@ -205,6 +220,26 @@ describe('frozen airlocks git', () => {
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(MERGE_COMMAND);
+  });
+
+  it('[FA-18] a merge that ends with status 1 and prints no tree fails with the standard error of git (invalid)', async () => {
+    const result = await mergeTree(onlyGit(FAKE_GIT), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: broken');
+  });
+
+  it('[FA-19] a merge that ends with status 1 and prints nothing at all fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(SILENT_STATUS_1), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 1');
+  });
+
+  it('[FA-20] a merge that ends with status 0 and prints nothing at all fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(SILENT_STATUS_0), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 0');
+  });
+
+  it('[FA-21] [regression] a merge that prints a tree and ends with status 128 fails and names the status (exceptional)', async () => {
+    const result = await mergeTree(onlyGit(TREE_THEN_STATUS_128), NO_COMMITS);
+    expect(failureOf(result)?.message).toBe('git merge-tree: ended with status 128');
   });
 
   it('[FA-12] the merge changes no file in the working tree, no ref and nothing in the temporary folder (exceptional)', async () => {

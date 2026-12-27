@@ -257,7 +257,6 @@ export interface LoopMemory {
   claimTask: Task<void, never> | undefined;
   missedTicks: number;
   coreDownSince: number | undefined;
-  silentSaid: boolean;
   releaseSaid: Set<string>;
   releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
@@ -380,7 +379,6 @@ export function newMemory(): LoopMemory {
     claimTask: undefined,
     missedTicks: 0,
     coreDownSince: undefined,
-    silentSaid: false,
     releaseSaid: new Set(),
     releaseBy: new Map(),
     finishRetry: new Map(),
