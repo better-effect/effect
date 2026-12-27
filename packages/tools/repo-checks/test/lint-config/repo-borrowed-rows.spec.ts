@@ -1,12 +1,15 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
 import { borrowed } from '../../../../lint/src/presets.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
+import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 import { effectiveRules } from '../../../../lint/test/support/effective-rules.ts';
 import { REPO_ROWS, REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
 const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
@@ -17,9 +20,9 @@ const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
-const PASS_THROUGH = 'local/no-pass-through-module';
-const TOOL_SCRIPT_FILES = 'tools/scripts/**/*.ts';
+const NEW_ERROR = 'unicorn/throw-new-error';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
@@ -68,6 +71,8 @@ const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
 ];
 const MEMO_SPEC_FILE = 'packages/cache/test/memo.spec.ts';
 const MEMO_SOURCE_FILE = 'packages/cache/src/memo.ts';
+const PASS_THROUGH = 'local/no-pass-through-module';
+const TOOL_SCRIPT_FILES = 'tools/scripts/**/*.ts';
 const NO_OFF_RULES: readonly string[] = [
   'forward-signal',
   'name-your-ops',
@@ -223,6 +228,20 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     ]);
   });
 
+  it('[BR-4608-1] local/no-constant-restatement is an oxlint-only row for the spec files: a root warning with the public exports and a changed error with no option', () => {
+    const publicExports = publicExportsOf(ROOT);
+    expect(publicExports['packages/core/src/resource.ts']).toStrictEqual([
+      'DEFAULT_RELEASE_DEADLINE_MS',
+      'resource',
+    ]);
+    const found = rowOf(CONSTANT_RESTATEMENT);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toStrictEqual([
+      { gate: 'root', level: 'warn', files: [...SPEC_FILES], options: [{ publicExports }] },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+  });
+
   it('[BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
     const found = rowOf(ABUSIVE);
     expect(found?.host).toStrictEqual(['oxlint']);
@@ -230,21 +249,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
+  it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
+    const found = rowOf(NEW_ERROR);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+  });
+
   it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
     expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS, options: ['property'] },
     ]);
-  });
-
-  it('[BR-24] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
-    const found = rowOf(PASS_THROUGH);
-    const files = [...SRC, ...TOOL_PACKAGE_SRC, TOOL_SCRIPT_FILES];
-    expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'warn', files },
-      { gate: 'changed', level: 'error', files },
-    ]);
-    expect(found?.internal).toHaveLength(2);
   });
 
   it('[PF-4] promise-function-async applies to all TypeScript files in ESLint only', () => {
@@ -257,6 +271,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS },
     ]);
+  });
+
+  it('[BR-24] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
+    const found = rowOf(PASS_THROUGH);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC, TOOL_SCRIPT_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
