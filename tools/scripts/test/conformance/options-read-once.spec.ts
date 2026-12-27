@@ -56,12 +56,6 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
   },
   {
-    packageName: 'sync',
-    exportName: 'gate',
-    field: 'startOpen',
-    provedIn: 'packages/sync/test/gate.spec.ts',
-  },
-  {
     packageName: 'test',
     exportName: 'fakeClock',
     field: 'now',
@@ -81,7 +75,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
