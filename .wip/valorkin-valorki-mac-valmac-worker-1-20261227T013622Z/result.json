@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T013622Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 1 with no critical finding, and frozen at 3f2f071a23. 38 of 45 cases fail on assertions before the fix; the 7 that pass are marked [regression]. With the planned source edits on the branch merged with main, all 45 pass, and so do the existing reader and walk specs.",
+  "verification": "Bug reproduced: inputs/test-report.md shows packages/cli/test/lockfile-local.spec.ts at 3f2f071a23817e7478b68200d1b544cc360eb93c with 45 tests, 38 failed, all AssertionError, and the same counts on the branch merged with main. Expected and actual values are in inputs/test-runs/1-lockfile-local.spec.ts.log: the actual values are the wrong results of main that the issue names (invalid, a chain without its parent, or ok for an unproved name). After the fix: inputs/test-report-r1.md shows the planned source edits applied on issue-branch-merged-with-main at 510c0d3641cf872e3f58b70035b2c69fd7bf9a16: lockfile-local.spec.ts 45 tests, lockfile-reader.spec.ts 115, lockfile-walk.spec.ts 10, 0 failed in each. I read the two changed test files against the plan and the code rules.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
