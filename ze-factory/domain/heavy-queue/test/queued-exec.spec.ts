@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
+import { scope } from '@better-effect/core';
+import { ExecError, attempt } from '@better-effect/zf-model';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { fakeExec, fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
@@ -246,6 +247,52 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect(waits).toStrictEqual([0, 2001]);
   });
 
+  it('[HVQ-151] an owner whose jobs run beside each other gets the wait and the run time of each, and an owner with no flag runs them one by one (valid, invalid)', async () => {
+    for (const [beside, second] of [
+      [true, 0],
+      [false, 2001],
+    ] as const) {
+      const clock = fakeClock();
+      const queue = heavyQueue(
+        {
+          clock,
+          log: fakeLog(),
+          lanes: memoryLanes(1),
+          shortLanes: memoryLanes(2),
+          pid: 1,
+          home: '/h',
+        },
+        { width: 1, shortWidth: 2, slowWaitMs: 600_000, pollMs: 1 },
+      );
+      const noted: (readonly [number, number])[] = [];
+      const owner: QueuedOwner = {
+        kind: 'request',
+        slot: 'one',
+        issue: 7,
+        cancelled: () => false,
+        beside,
+        noteWait: (waitMs, runMs) =>
+          op('note-both')(async () => {
+            noted.push([waitMs, runMs]);
+            return Promise.resolve();
+          }),
+      };
+      const wrapped = queuedExec(queue, owner, () =>
+        op('slow')(async () => {
+          await clock.sleep(2000);
+          return { code: 0, stdout: '', stderr: '' };
+        }),
+      );
+      const jobs = [run(wrapped(input('pnpm', ['a']))), run(wrapped(input('pnpm', ['b'])))];
+      for (const ms of [0, 0, 2000, 1, 0, 2000]) await clock.advance(ms);
+      await Promise.all(jobs);
+      expect(noted).toStrictEqual([
+        [0, 2000],
+        [second, 2000],
+      ]);
+    }
+  });
+
   it('[HVQ-28] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)', async () => {
     const { clock, queue, exec, waits, noteWait } = slowRig();
     const owner: QueuedOwner = {
@@ -437,5 +484,36 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     const done = await run(wrapped(input('pnpm', ['install'])));
     expect(done.kind).toBe('failure');
     if (done.kind === 'failure') expect(done.error.message).toBe(DROPPED_TEXT);
+  });
+
+  it('[HVQ-136] a scope that ends stops the running job and the waiting job of a slot, and both leave the queue and its lane (exceptional)', async () => {
+    const { log, queue, owner } = rig();
+    const begun = Promise.withResolvers<undefined>();
+    const slow: Exec = () =>
+      op<{ errors: ExecError }>('slow-exec')(async (ctx) => {
+        begun.resolve(undefined);
+        await ctx.sleep(60_000);
+        return { code: 0, stdout: '', stderr: '' };
+      });
+    const wrapped = queuedExec(queue, owner({ beside: true }), slow);
+    const round = scope<string>(
+      async (children) => {
+        children.spawn(attempt(wrapped(input('pnpm', ['one']))));
+        children.spawn(attempt(wrapped(input('pnpm', ['two']))));
+        await begun.promise;
+        return 'a gate failed';
+      },
+      { onExit: 'abort' },
+    );
+    expect(await run(round)).toStrictEqual({ kind: 'ok', value: 'a gate failed' });
+    expect(queue.spare?.('short')).toBe(true);
+    expect(queue.waitingSince('one')).toBeUndefined();
+    const count = (name: string): number =>
+      log.events.filter((event) => event.event === name).length;
+    expect([count('heavy-queued'), count('heavy-started'), count('heavy-ended')]).toStrictEqual([
+      2, 1, 1,
+    ]);
+    const quick = queuedExec(queue, owner(), fakeExec([{ match: ['pnpm'] }]));
+    expect((await run(quick(input('pnpm', ['next'])))).kind).toBe('ok');
   });
 });

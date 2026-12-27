@@ -147,17 +147,17 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layerLocalStorage` | const | `platform` | `wire({ kv: () => storageKv(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))` | Survives browser restarts. No layers (CC-08); the composition root is `wire()` |
-| `layerSessionStorage` | const | `platform` | `wire({ kv: () => storageKv(sessionStorage) })` | Lives as long as the tab. Same five lines, different `Storage` object |
-| `layerIndexedDb` | const | `platform` | `wire({ kv: () => idbKv('app-kv') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)` | IndexedDB stores structured-clone values, so `Uint8Array` needs no base64. Upstream's default database name is `effect_key_value_store`; data written there stays there unless you copy it over |
+| `layerLocalStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))` | Survives browser restarts. No layers (CC-08); the composition root is `wire()` |
+| `layerSessionStorage` | const | `platform` | `wire({ store: () => storageKeyValueStore(sessionStorage) })` | Lives as long as the tab. Same five lines, different `Storage` object |
+| `layerIndexedDb` | const | `platform` | `wire({ store: () => indexedDbKeyValueStore('app-store') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)` | IndexedDB stores structured-clone values, so `Uint8Array` needs no base64. Upstream's default database name is `effect_key_value_store`; data written there stays there unless you copy it over |
 
 ## You already have this
 
 **The platform already does it** (`platform`, 3)
 
-- `BrowserKeyValueStore.layerLocalStorage` → `wire({ kv: () => storageKv(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))`
-- `BrowserKeyValueStore.layerSessionStorage` → `wire({ kv: () => storageKv(sessionStorage) })`
-- `BrowserKeyValueStore.layerIndexedDb` → `wire({ kv: () => idbKv('app-kv') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)`
+- `BrowserKeyValueStore.layerLocalStorage` → `wire({ store: () => storageKeyValueStore(localStorage) })` (recipe below); or directly `localStorage.setItem(key, JSON.stringify(value))`
+- `BrowserKeyValueStore.layerSessionStorage` → `wire({ store: () => storageKeyValueStore(sessionStorage) })`
+- `BrowserKeyValueStore.layerIndexedDb` → `wire({ store: () => indexedDbKeyValueStore('app-store') })` with `idb-keyval` (recipe below): `await set(key, value, store)`, `await get(key, store)`
 
 ## Use these instead
 
@@ -168,39 +168,39 @@ A service in front of `localStorage.getItem`. The method was already named `getI
 - [keyv](https://www.npmjs.com/package/keyv): one KV interface over many stores, with TTL and namespaces. Fits because: promise-based; the same port then works on the server with another store
 - [idb](https://www.npmjs.com/package/idb): thin typed promise wrapper over the whole IndexedDB API. Fits because: for when a key-value store grows indexes; no runtime of its own
 
-A port over the stores the browser already has (same `Kv` shape as in C25 `KeyValueStore`):
+A port over the stores the browser already has (same `KeyValueStore` shape as in C25 `KeyValueStore`):
 
 ```ts
 import { createStore, del, get, set } from "idb-keyval";
 
-type Kv = {
+type KeyValueStore = {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
 };
 
 // localStorage / sessionStorage: synchronous, strings only, about 5 MB per origin
-const storageKv = (s: Storage): Kv => ({
+const storageKeyValueStore = (s: Storage): KeyValueStore => ({
   get: async (k) => s.getItem(k) ?? undefined,
   set: async (k, v) => s.setItem(k, v), // throws QuotaExceededError when full
   delete: async (k) => s.removeItem(k),
 });
 
 // IndexedDB: asynchronous, structured-clone values, large quota
-const idbKv = (database = "app-kv"): Kv => {
+const indexedDbKeyValueStore = (database = "app-store"): KeyValueStore => {
   const store = createStore(database, "entries");
   return { get: (k) => get(k, store), set: (k, v) => set(k, v, store), delete: (k) => del(k, store) };
 };
 
-// composition root: wire({ kv: () => storageKv(localStorage) })
+// composition root: wire({ store: () => storageKeyValueStore(localStorage) })
 ```
 
 ## Notes and gaps
 
 - Whether a `@better-effect/*` package exports a general key-value port type (get / set with optional TTL / delete) is Q-C25-01, already recorded; these three rows do not depend on the answer, because the recipe is the same object literal either way.
 - Reading typed values: `const r = await run(decode(Settings)(JSON.parse(raw)), {})`. Browser storage is user-editable, so treat it as untrusted input.
-- Storage failures worth a typed failure: quota exceeded and storage disabled (private mode). `class KvError extends NamedError('KvError')<{ method: string; key?: string; cause: unknown }> {}` as in C25, lifted with `airlock`.
-- In tests the same port over `new Map()` is the fake (`fakeDeps({ kv: memoryKv() })`, C25).
+- Storage failures worth a typed failure: quota exceeded and storage disabled (private mode). `class KeyValueStoreError extends NamedError('KeyValueStoreError')<{ method: string; key?: string; cause: unknown }> {}` as in C25, lifted with `airlock`.
+- In tests the same port over `new Map()` is the fake (`fakeDeps({ store: memoryKeyValueStore() })`, C25).
 - Target docs page: "Batching and caching", section "Persistent caches", subsection "Key-value stores in the browser (upstream `BrowserKeyValueStore`)".
 
 ---
@@ -809,7 +809,7 @@ The four upstream modules in one file with Dexie (table, version, database with 
 
 ```ts
 import { Dexie, liveQuery, type EntityTable } from "dexie";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 type User = z.output<typeof User>;
@@ -1130,7 +1130,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 |---|---|---|---|---|
 | `BrowserCrypto` | namespace-re-export | `not-needed` | `crypto.subtle`, `crypto.getRandomValues` called directly | See `BrowserCrypto`: ten layers, nothing to provide |
 | `BrowserHttpClient` | namespace-re-export | `platform` | `deps: { fetch: typeof fetch }`; `XMLHttpRequest` only for upload progress | See `BrowserHttpClient` |
-| `BrowserKeyValueStore` | namespace-re-export | `not-needed` | `wire({ kv: () => storageKv(localStorage) })` or an `idb-keyval` store behind your own port | See `BrowserKeyValueStore` (C25: KV is an app port) |
+| `BrowserKeyValueStore` | namespace-re-export | `not-needed` | `wire({ store: () => storageKeyValueStore(localStorage) })` or an `idb-keyval` store behind your own port | See `BrowserKeyValueStore` (C25: KV is an app port) |
 | `BrowserPersistence` | namespace-re-export | `not-needed` | `wire({ users: () => idbStore<User>('users') })`: `{ value, expires }` records in IndexedDB | See `BrowserPersistence` (Q-C11-03 for the tier under `memo`) |
 | `BrowserRuntime` | namespace-re-export | `core` | `await run(main, deps, { signal: leaving.signal })` with `leaving` aborted on `pagehide` | See `BrowserRuntime`; `run` from `@better-effect/core` |
 | `BrowserSocket` | namespace-re-export | `platform` | `new WebSocket(url, protocols)` | See `BrowserSocket` |
@@ -1163,7 +1163,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 **The concept is gone; write this instead** (`not-needed`, 3)
 
 - `platform-browser.BrowserCrypto` → `crypto.subtle`, `crypto.getRandomValues` called directly
-- `platform-browser.BrowserKeyValueStore` → `wire({ kv: () => storageKv(localStorage) })` or an `idb-keyval` store behind your own port
+- `platform-browser.BrowserKeyValueStore` → `wire({ store: () => storageKeyValueStore(localStorage) })` or an `idb-keyval` store behind your own port
 - `platform-browser.BrowserPersistence` → `wire({ users: () => idbStore<User>('users') })`: `{ value, expires }` records in IndexedDB
 
 **Not our product area; write this instead** (`out-of-scope`, 4)
@@ -1461,12 +1461,12 @@ Bind, receive as an async iterator, send, and close with the op:
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
-class UdpBindFailed extends NamedError("UdpBindFailed")<{ port: number; cause: unknown }> {}
+// The error classes and classifiers come from the "Error classification" example of the `DatagramSocket` page.
 
 const listen = (port: number, handle: (msg: Buffer, from: { address: string; port: number }) => void) =>
-  op<{ errors: UdpBindFailed }>('bindSocket')(async ({ signal, use }) => {
+  op<{ errors: DatagramSocketOpenError }>('bindSocket')(async ({ signal, use }) => {
     const socket = createSocket({ type: "udp4", reuseAddr: true, signal }); // abort closes the socket
-    await use(airlock({ classify: (cause) => new UdpBindFailed({ port, cause }) })(() => new Promise<void>((ok, no) => { socket.once("error", no); socket.bind(port, ok); })));
+    await use(airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => new Promise<void>((resolve, reject) => { socket.once("error", reject); socket.bind(port, resolve); })));
     socket.setBroadcast(true);
     try {
       for await (const [msg, rinfo] of on(socket, "message", { signal })) handle(msg, rinfo);
@@ -1475,12 +1475,12 @@ const listen = (port: number, handle: (msg: Buffer, from: { address: string; por
     }
   });
 
-// send: await new Promise<void>((ok, no) => socket.send(bytes, 41234, "192.0.2.10", (e) => (e ? no(e) : ok()))) lifted into UdpSendFailed
+// send: await new Promise<void>((resolve, reject) => socket.send(bytes, 41234, "192.0.2.10", (error) => (error ? reject(error) : resolve()))) lifted with toDatagramSocketWriteError(cause, { host, port }) into DatagramSocketWriteError
 ```
 
 ## Notes and gaps
 
-- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure tags are C30's: `UdpBindFailed`, `UdpSendFailed`, `UdpReceiveFailed`, `UdpClosed`.
+- Coherent with C30 (`socket/DatagramSocket` → `node:dgram`, packets as an async iterable with `on(sock, 'message', { signal })`, a `channel` from `@better-effect/sync` when the consumer can fall behind). Failure classes are C30's: `DatagramSocketOpenError`, `DatagramSocketWriteError`, `DatagramSocketReadError`, `DatagramSocketClosedError`.
 - `node:dgram` is the portable choice (C-02: Node ≥ 24, Bun, Deno). `Bun.udpSocket` is faster and has `sendMany`, at the cost of running only on Bun.
 - Upstream resolves a host-name peer once when the socket opens and handles IPv6 zone ids itself. `dgram` resolves on each send unless you `connect()`; zone ids go in the address string (`fe80::1%eth0`).
 - UDP has no backpressure and no delivery guarantee: a typed "send failed" covers local errors only.
@@ -1503,8 +1503,8 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 |---|---|---|---|---|
 | `Options` | re-export | `platform` | `ResolverOptions` from `node:dns` (`{ timeout: 2_000, tries: 2 }`) plus `resolver.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | Re-export from node-shared: servers, timeout, tries |
 | `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` with `queryDns`, and classify with `toDnsError(host)` (both from the example on `platform/node-shared/NodeDns`) |
-| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()` |
-| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root |
+| `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()`. The op calls `newResolver()` for a `Resolver` of its own: `queryDns` needs one per op (the note after the example on `platform/node-shared/NodeDns`) |
+| `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root. The op calls `newResolver()`, as in the `layer` row |
 
 ## You already have this
 
@@ -1515,11 +1515,11 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 
 **The concept is gone; write this instead** (`not-needed`, 1)
 
-- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it
+- `BunDns.layer` → Nothing to wire: `await lookup(host)` in the op body; or `wire({ newResolver: () => () => new Resolver() })` if tests replace it
 
 **In another `@better-effect/*` package** (`package`, 1)
 
-- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
+- `BunDns.layerConfig` → `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), newResolver: ({ settings }: { settings: Settings }) => () => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })`
 
 ## Use these instead
 

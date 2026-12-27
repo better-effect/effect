@@ -16,6 +16,7 @@ import {
 import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import type { GitCall, GitRaw } from './git-call.ts';
 import { fetchMethods } from './git-fetch.ts';
+import { claimRefMethods } from './git-claim-ref.ts';
 import { remoteTools } from './git-network.ts';
 import type { GitNetwork } from './git-network.ts';
 import {
@@ -25,6 +26,9 @@ import {
   mergedCommitOf,
   parentsOfCommit,
 } from './git-merge-check.ts';
+import { commitFactsOf, snapshotCommitOf } from './git-snapshot.ts';
+import { keptCommitOf } from './git-kept-commit.ts';
+import { treeCommitOf } from './git-tree-commit.ts';
 import { pushShaOf } from './git-push.ts';
 import { careMethods } from './git-care.ts';
 import { editMethods } from './git-edit.ts';
@@ -168,14 +172,15 @@ export function gitPort(input: GitInput): GitPort {
     raw: bare,
     guard,
   });
-  const { fetch, remoteHead, remoteRefs } = fetchMethods({
+  const networked = {
     mainClone,
     raw,
     out,
     guard,
     remote: network.remote,
     ...(input.times === undefined ? {} : { fetchMs: input.times.fetchSeconds * 1000 }),
-  });
+  };
+  const { fetch, remoteHead, remoteRefs } = fetchMethods(networked);
   const localBranch: GitPort['localBranch'] = (branch) =>
     op<{ errors: GitError }>('git-local-branch')(async (ctx) => {
       const local = `refs/heads/${branch}`;
@@ -322,6 +327,10 @@ export function gitPort(input: GitInput): GitPort {
       checked: (args, extra) => checkedCall(mainClone, args, extra),
       defaultBranch: input.defaultBranch,
     }),
+    snapshotCommit: snapshotCommitOf({ out, checked }),
+    commitFacts: commitFactsOf(out),
+    treeCommit: treeCommitOf({ mainClone, raw, out, guard, commonOf: tools.commonOf }),
+    keptCommit: keptCommitOf({ mainClone, out, guard, commonOf: tools.commonOf }),
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
@@ -376,6 +385,7 @@ export function gitPort(input: GitInput): GitPort {
       ]),
     remoteHead,
     remoteRefs,
+    ...claimRefMethods(networked),
     addWorktree: (added) => map(checkedInMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
       op<{ errors: GitError }>('git-remove-worktree')(async (ctx) => {

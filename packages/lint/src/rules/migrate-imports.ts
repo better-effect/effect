@@ -3,7 +3,7 @@ import { asRecord, nodesOf } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings } from '../kit/effect-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   additionFindings,
@@ -77,7 +77,7 @@ export const migrateImportsRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Move effect imports to the better-effect packages.',
-        url: guideUrl('imports'),
+        url: guideURL('imports'),
       },
       messages: messagesOf('migrate-imports'),
     },

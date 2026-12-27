@@ -13,13 +13,16 @@ import {
   runnerFaultCause,
 } from './gate-fault.ts';
 import { apiReport, redRepository } from './gate-ci.ts';
+import { repositoryGate } from './gate-repository.ts';
+import { executedOf } from './gate-executed.ts';
+import type { RemoteVerdict } from './gate-executed.ts';
+import { closedFolders } from './gate-closed-folders.ts';
 import { frozenPaths } from './gate-frozen.ts';
-import { lintTypes, plain } from './gate-plain.ts';
+import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
-  RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
   RED_SCOPE_VERDICT,
   SKIPPED_CLEAN_ROOM,
@@ -33,7 +36,10 @@ import {
 import type { GateName, RunGateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
+import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
+import { testIds } from './gate-test-ids.ts';
+import { treeLock } from './gate-tree-lock.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
@@ -51,11 +57,19 @@ function cleanTree(g: Gate): Op<Step> {
   });
 }
 
+const CLEAN_ROOM_REMOTE: RemoteVerdict = Object.freeze({
+  failed: (log: string) => (cleanRoomCount(log) ?? 0) > 0,
+  passed: 'clean-room: 0 shared lines\n',
+  name: 'clean-room',
+});
+
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
     const made = await ctx.use(mainCloneCommandOf(g.i.commands.cleanRoom, g.i, g.d.exists));
     if (made.kind === 'missing') return missingToolFault('clean-room', made.path);
-    const ran = await ctx.use(runOf(g, 'clean-room', made.command, { heavy: true }));
+    const ran = await ctx.use(
+      executedOf(g, 'clean-room', made.command, { verdict: CLEAN_ROOM_REMOTE }),
+    );
     const fault = faultOf('clean-room', ran);
     if (fault !== undefined) return fault;
     if (ran.stdout.includes(SKIPPED_CLEAN_ROOM)) {
@@ -163,14 +177,19 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'has-commits': (g) => hasCommits(g),
   'remote-moved': (g) => remoteMoved(g),
   'main-merge': (g) => mainMerge(g),
+  'closed-folders': (g) => closedFolders(g),
+  'test-ids': (g) => testIds(g),
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
-  'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'red-lint-types': (g) => redLintTypes(g),
   'lint-types': (g) => lintTypes(g),
   'clean-room': (g) => cleanRoom(g),
   'api-report': (g) => apiReport(g),
   'red-repository': (g) => redRepository(g),
+  'red-coverage': (g) => repositoryGate(g, 'red-coverage'),
+  'green-repository': (g) => repositoryGate(g, 'green-repository'),
+  'repo-checks': (g) => repositoryGate(g, 'repo-checks'),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });
@@ -231,35 +250,77 @@ function settled(
   return undefined;
 }
 
+interface Walk {
+  readonly progress: Progress;
+  readonly notes: string[];
+}
+
+function headRead(g: Gate): Op<{ readonly sha: string } | GateResult> {
+  return op('gate-head-read')(async (ctx) => {
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    return head.kind === 'ok'
+      ? { sha: head.value }
+      : { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
+  });
+}
+
+function inSeries(g: Gate, names: readonly RunGateName[], walk: Walk): Op<GateResult | undefined> {
+  const { progress, notes } = walk;
+  return op('gate-series')(async (ctx) => {
+    for (const name of names) {
+      const head = await ctx.use(headRead(g));
+      if ('kind' in head) return head;
+      const moved = movedAt(progress, head.sha);
+      if (moved !== undefined) return moved;
+      progress.started ??= head.sha;
+      const found = await ctx.use(roundOf({ g, name, head: head.sha, first: progress.first }));
+      progress.first &&= name === 'clean-tree';
+      progress.last = name;
+      if (g.i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
+      const ended = settled(found, notes);
+      if (ended !== undefined) return ended;
+    }
+    return undefined;
+  });
+}
+
+function besideEachOther(
+  g: Gate,
+  lanes: readonly (readonly RunGateName[])[],
+  walk: Walk,
+): Op<GateResult | undefined> {
+  return op('gate-lanes')(async (ctx) => {
+    const walks = lanes.map((names): { readonly names: typeof names; readonly own: Walk } => ({
+      names,
+      own: { progress: { ...walk.progress }, notes: [] },
+    }));
+    const ended = await ctx.use(firstFound(walks.map(({ names, own }) => inSeries(g, names, own))));
+    walk.notes.push(...walks.flatMap(({ own }) => own.notes));
+    walk.progress.last = lanes.at(-1)?.at(-1) ?? walk.progress.last;
+    return ended;
+  });
+}
+
 function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('gate-rounds')(async (ctx) => {
+    const { before, lanes } = lanePlanOf(gatesFor(i.state, i.localGates), d.lanes);
     const g: Gate = {
       d,
       i,
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
       ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       facts: { mainFetched: false },
+      ...(lanes.length === 0 ? {} : { tree: treeLock() }),
     };
-    const notes: string[] = [];
     const progress: Progress = { started: undefined, last: undefined, first: true };
-    for (const name of gatesFor(i.state, i.localGates)) {
-      const head = await ctx.use(attempt(d.git.head(i.worktree)));
-      if (head.kind === 'failed')
-        return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
-      const moved = movedAt(progress, head.value);
-      if (moved !== undefined) return moved;
-      progress.started ??= head.value;
-      const found = await ctx.use(roundOf({ g, name, head: head.value, first: progress.first }));
-      progress.first &&= name === 'clean-tree';
-      progress.last = name;
-      if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
-      const ended = settled(found, notes);
-      if (ended !== undefined) return ended;
-    }
-    const head = await ctx.use(attempt(d.git.head(i.worktree)));
-    if (head.kind === 'failed')
-      return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
-    return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
+    const walk: Walk = { progress, notes: [] };
+    const ended =
+      (await ctx.use(inSeries(g, before, walk))) ??
+      (await ctx.use(besideEachOther(g, lanes, walk)));
+    if (ended !== undefined) return ended;
+    const head = await ctx.use(headRead(g));
+    if ('kind' in head) return head;
+    return movedAt(progress, head.sha) ?? { kind: 'pass', head: head.sha, notes: walk.notes };
   });
 }
 

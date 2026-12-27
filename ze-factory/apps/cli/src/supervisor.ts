@@ -49,6 +49,7 @@ export interface StepInput {
   readonly personStopped: boolean;
   readonly backoffMs: number;
   readonly claimsLive?: boolean;
+  readonly stableMs?: number;
 }
 
 export type Step =
@@ -77,17 +78,23 @@ export function nextStep(end: ChildEnd, input: StepInput): Step {
   if (end.code === EXIT.resume) {
     return { kind: 'restart', waitMs: 0, backoffMs: FIRST_BACKOFF_MS };
   }
-  const longest = input.claimsLive === true ? LIVE_MAX_BACKOFF_MS : MAX_BACKOFF_MS;
-  const grown = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;
+  const short = input.claimsLive === true || end.code === EXIT.outage;
+  const longest = short ? LIVE_MAX_BACKOFF_MS : MAX_BACKOFF_MS;
+  const grown = end.livedMs >= (input.stableMs ?? STABLE_MS) ? FIRST_BACKOFF_MS : input.backoffMs;
   const waitMs = Math.min(grown, longest);
   return { kind: 'restart', waitMs, backoffMs: Math.min(waitMs * 2, MAX_BACKOFF_MS) };
 }
 
+export interface SupervisorPlace {
+  readonly restart: number;
+  readonly last: ChildEnd | undefined;
+}
+
 export interface SupervisorPorts {
-  readonly beforeStart?: (info: {
-    readonly restart: number;
-    readonly last: ChildEnd | undefined;
-  }) => Op<void>;
+  readonly from?: SupervisorPlace;
+  readonly renew?: (place: SupervisorPlace) => Op<number | undefined>;
+  readonly stableMs?: () => Op<number>;
+  readonly beforeStart?: (info: SupervisorPlace) => Op<void>;
   readonly start: (restart: number) => Op<ChildEnd>;
   readonly afterEnd?: (end: ChildEnd) => Op<void>;
   readonly claimsLive?: () => Op<boolean>;
@@ -97,7 +104,7 @@ export interface SupervisorPorts {
 }
 
 function isFirstCheck(end: ChildEnd, restart: number): boolean {
-  return restart === 0 && end.code === EXIT.check;
+  return restart === 0 && (end.code === EXIT.check || end.code === EXIT.outage);
 }
 
 function endedOf(ports: SupervisorPorts, end: ChildEnd): Op<boolean> {
@@ -108,26 +115,53 @@ function endedOf(ports: SupervisorPorts, end: ChildEnd): Op<boolean> {
   });
 }
 
+function begun(ports: SupervisorPorts): SupervisorPlace {
+  const { from } = ports;
+  if (from === undefined) ports.event('supervisor-start', {});
+  else ports.event('supervisor-renewed', { restart: from.restart });
+  return from ?? { restart: 0, last: undefined };
+}
+
+function interrupted(ports: SupervisorPorts, restart: number): number {
+  ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
+  return EXIT.interrupted;
+}
+
+function stepOf(ports: SupervisorPorts, end: ChildEnd, input: StepInput): Op<Step> {
+  return op('supervise-step')(async (ctx) => {
+    const stableMs = ports.stableMs === undefined ? STABLE_MS : await ctx.use(ports.stableMs());
+    return nextStep(end, { ...input, stableMs });
+  });
+}
+
+function renewed(
+  ports: SupervisorPorts,
+  end: ChildEnd,
+  place: SupervisorPlace,
+): Op<number | undefined> {
+  return op('supervise-renewed')(async (ctx) => {
+    const newCode = end.code === EXIT.selfUpdate || end.code === EXIT.resume;
+    return newCode && ports.renew !== undefined ? ctx.use(ports.renew(place)) : undefined;
+  });
+}
+
 export function supervise(ports: SupervisorPorts): Op<number> {
   return op('supervise')(async (ctx) => {
-    let restart = 0;
+    let { restart, last } = begun(ports);
     let backoffMs = FIRST_BACKOFF_MS;
-    ports.event('supervisor-start', {});
-    let last: ChildEnd | undefined;
     for (;;) {
       if (ports.beforeStart !== undefined) {
         await ctx.use(ports.beforeStart({ restart, last }));
-        if (ports.personStopped()) {
-          ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
-          return EXIT.interrupted;
-        }
+        if (ports.personStopped()) return interrupted(ports, restart);
       }
       const end = await ctx.use(ports.start(restart));
       const next = isFirstCheck(end, restart) ? restart : restart + 1;
       last = next === restart ? undefined : end;
       const claimsLive = await ctx.use(endedOf(ports, end));
       const personStopped = ports.personStopped();
-      const step = nextStep(end, { restart, personStopped, backoffMs, claimsLive });
+      const step = await ctx.use(
+        stepOf(ports, end, { restart, personStopped, backoffMs, claimsLive }),
+      );
       if (step.kind === 'end') {
         ports.event('supervisor-end', { code: step.code, signal: end.signal, restart });
         return step.code;
@@ -140,10 +174,9 @@ export function supervise(ports: SupervisorPorts): Op<number> {
         claimsLive,
       });
       await ctx.use(ports.sleep(step.waitMs));
-      if (ports.personStopped()) {
-        ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
-        return EXIT.interrupted;
-      }
+      if (ports.personStopped()) return interrupted(ports, restart);
+      const taken = await ctx.use(renewed(ports, end, { restart: next, last }));
+      if (taken !== undefined) return taken;
       restart = next;
       backoffMs = step.backoffMs;
     }

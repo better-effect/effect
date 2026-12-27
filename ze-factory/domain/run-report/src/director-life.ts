@@ -3,7 +3,7 @@ import type { ReportEvent } from './events.ts';
 import type { DrainRow, StopRow } from './activity-types.ts';
 import type { Span } from './spans.ts';
 
-const STARTS: readonly string[] = Object.freeze(['supervisor-start', 'supervisor-restart']);
+export const STARTS: readonly string[] = Object.freeze(['supervisor-start', 'supervisor-restart']);
 const STOP_MARKS: readonly string[] = Object.freeze([
   'stop-ended',
   'summary-skipped',
@@ -32,7 +32,7 @@ function drainReason(event: ReportEvent): string | undefined {
   return `${detailText(event, 'by') ?? 'unknown'}: ${detailText(event, 'why') ?? 'no reason'}`;
 }
 
-function isStop(event: ReportEvent): boolean {
+export function isStop(event: ReportEvent): boolean {
   return STOP_MARKS.includes(event.event);
 }
 

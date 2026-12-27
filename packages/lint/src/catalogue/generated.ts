@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { ALL_ROWS as LEGACY_ROWS } from './rows.ts';
 import { deepFreeze } from './freeze.ts';
 import { row as fallibleReturnsResultRow } from '../rules/fallible-returns-result/row.ts';

@@ -43,10 +43,10 @@ const TOP_LEVEL_FIELDS = Object.freeze([
 ] as const);
 
 function entriesOf(
-  packageJson: Readonly<Record<string, unknown>>,
+  manifest: Readonly<Record<string, unknown>>,
   field: DependencyField,
 ): readonly (readonly [string, string])[] {
-  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const holder = field === 'pnpm.overrides' ? manifest['pnpm'] : manifest;
   const value = isRecord(holder)
     ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
     : undefined;
@@ -191,7 +191,7 @@ function planZod(
     const notes =
       major !== undefined && major < 4
         ? [
-            `deps: zod ${first[1]} is kept, but \`zod/mini\` needs zod >= 4.1; upgrade zod (the migrated schemas import \`zod/mini\`)`,
+            `deps: zod ${first[1]} is kept, but the migrated schemas need zod ^4.1.0 (the peer range of \`@better-effect/schema\`); upgrade zod`,
           ]
         : [];
     return { changes: [], notes };
@@ -311,7 +311,7 @@ export const applyDependencies = (
       };
     }
     const manager = await packageManager(project, parsed, ports);
-    const result = await ports.exec.run(manager, ['install'], project.cwd);
+    const result = await ports.exec.run(manager, ['install'], project.cwd, { signal: ctx.signal });
     const failed = result.code !== 0;
     return {
       changes: plan.changes,

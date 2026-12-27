@@ -1,5 +1,6 @@
 import { FAILURE_CLASSES } from './constants.ts';
 import {
+  AGENT_ERROR,
   CAP_DRAIN_CAUSE,
   ENVIRONMENT_PREFIX,
   GATE_REMOTE_UNREACHABLE,
@@ -42,6 +43,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'start-exited': 'harness-exited',
   died: 'harness-exited',
   'session-lost': 'harness-exited',
+  [AGENT_ERROR]: 'harness-exited',
   'session-not-ready': 'harness-exited',
   'prompt-not-accepted': 'harness-exited',
   'prompt-not-delivered': 'harness-exited',
@@ -63,6 +65,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'no-result': 'model-result-invalid',
   'bad-result': 'model-result-invalid',
   'too-many-input-rounds': 'model-result-invalid',
+  'input-repeated': 'model-result-invalid',
   'effect-refused': 'model-result-invalid',
   'effect-refused-after-release': 'model-result-invalid',
   'session-pushed': 'model-result-invalid',

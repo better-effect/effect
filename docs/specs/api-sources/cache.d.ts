@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
 import type { Clock, Op, Result, RunOptions } from "./core.js";
@@ -28,9 +28,9 @@ import type { Clock, Op, Result, RunOptions } from "./core.js";
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
 export interface KeyValueStore<V = unknown> {
-  get(key: string): V | undefined | PromiseLike<V | undefined>;
-  set(key: string, value: V, ttl?: number): unknown;
-  delete(key: string): unknown;
+  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+  readonly set: (key: string, value: V, ttl?: number) => unknown;
+  readonly delete: (key: string) => unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,8 +51,11 @@ export interface StandardSchemaLike<Out> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: unknown) => unknown;
-    readonly types?: { readonly input: unknown; readonly output: Out };
+    readonly validate: (value: unknown) =>
+      | { readonly value: Out; readonly issues?: undefined }
+      | { readonly issues: readonly unknown[] }
+      | Promise<{ readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly unknown[] }>;
+    readonly types?: { readonly input: unknown; readonly output: Out } | undefined;
   };
 }
 
@@ -68,8 +71,8 @@ export type StoredEntry =
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
-export interface MemoStore<A, E> {
-  readonly kv: KeyValueStore<StoredEntry>;
+export interface MemoPersistOptions<A, E> {
+  readonly store: KeyValueStore<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -77,6 +80,12 @@ export interface MemoStore<A, E> {
   /** Checks a stored typed failure on read. Without it, typed failures are not written to the store. */
   readonly failure?: StandardSchemaLike<E>;
 }
+
+/** Most entries one `memo` keeps when `capacity` is not given (CC-15: a named default). */
+export declare const DEFAULT_MEMO_CAPACITY: 1000;
+
+/** The `inFlight` value of `memo` when none is given: calls for one key share one load (CC-15). */
+export declare const DEFAULT_MEMO_IN_FLIGHT: "share";
 
 /** Options of `memo`. */
 export interface MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey> {
@@ -96,7 +105,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
-  readonly store?: MemoStore<A, E>;
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
 /** Arguments of a handle method that takes a key, optional when the key can be `undefined`. */

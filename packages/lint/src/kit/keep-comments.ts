@@ -12,6 +12,7 @@ import {
 } from './directive-scope.ts';
 import type { ReadFile, Remark, Span } from './directive-scope.ts';
 import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
+import { writesShadowedName } from './shadowed-names.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
 import { separateWords } from './separate-words.ts';
@@ -326,16 +327,27 @@ function listed(result: ReturnType<FixFn>): Fix[] {
   return all.filter((fix) => fix !== null && fix !== undefined);
 }
 
+const LONE_LINE_FEED = Object.freeze(/(?<!\r)\n/u);
+
+function withSourceLineBreaks(source: string, fixes: readonly Fix[]): Fix[] {
+  if (!source.includes('\r\n') || LONE_LINE_FEED.test(source)) return [...fixes];
+  return fixes.map(({ range, text }) => ({
+    range,
+    text: text.replaceAll(/(?<!\r)\n/gu, '\r\n'),
+  }));
+}
+
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
   (fixer) => {
     const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
     if (fixes.length === 0) return fixes;
+    if (writesShadowedName(host.sourceCode, fixes)) return null;
     const file = fileOf(host.sourceCode);
     const kept = keptFixes(file, fixes);
     const unsafe =
       kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
-    return unsafe ? null : kept;
+    return unsafe ? null : withSourceLineBreaks(file.text, kept);
   };
 
 function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {

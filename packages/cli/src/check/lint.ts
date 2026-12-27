@@ -7,7 +7,7 @@ import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { detectPresets, mergedLevels } from './presets.ts';
+import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
 
 const NAMESPACE = '@better-effect';
 
@@ -52,9 +52,11 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
   const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
     (name) => !name.startsWith(CODEMOD_PREFIX),
   );
+  const options = mergedOptions({ ...plugin }, presets);
   const rules: Linter.RulesRecord = {};
   for (const name of wanted) {
-    if (available.includes(name)) rules[`${NAMESPACE}/${name}`] = 'error';
+    if (!available.includes(name)) continue;
+    rules[`${NAMESPACE}/${name}`] = ['error', ...(options.get(name) ?? [])];
   }
   return rules;
 }

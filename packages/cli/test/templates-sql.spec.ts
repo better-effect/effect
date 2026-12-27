@@ -1,6 +1,7 @@
 import { it, expect, afterAll, describe } from '@rstest/core';
 import { TEMPLATES } from '../src/generate.ts';
 import { sqlTemplate } from '../src/templates/sql.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { readFileText, cleanupProjects } from './support/project.ts';
 import {
   DRIVER_MODULES,
@@ -27,7 +28,9 @@ describe('cli/templates-sql', () => {
       expect(result).toStrictEqual([written(FAILURES_ID), written(moduleId(module))]);
       for (const id of [FAILURES_ID, moduleId(module)]) {
         const template = sqlTemplate(id === FAILURES_ID ? 'sql-failures' : module);
-        expect(await readFileText(dir, id)).toBe(template.text(PACKAGES_STYLE));
+        expect(await readFileText(dir, id)).toBe(
+          `// better-effect template ${CLI_VERSION}\n${template.text(PACKAGES_STYLE)}`,
+        );
       }
     }
   });
@@ -77,7 +80,7 @@ describe('cli/templates-sql', () => {
     FIXTURE_TIMEOUT_MS,
   );
 
-  it('[SQ-17] [regression] a file that imports the six existing modules writes exactly those six, in registry order, with the current texts (valid)', async () => {
+  it('[SQ-17] a file that imports the six existing modules writes exactly those six, in registry order, with the current texts (valid)', async () => {
     const existing = Object.values(TEMPLATES)
       .map((template) => template.path)
       .filter((id) => EXISTING_IDS.includes(id));
@@ -91,7 +94,12 @@ describe('cli/templates-sql', () => {
     expect(result.every((entry) => entry.status === 'written')).toBe(true);
     for (const template of Object.values(TEMPLATES)) {
       if (!EXISTING_IDS.includes(template.path)) continue;
-      expect(await readFileText(dir, template.path)).toBe(template.text(PACKAGES_STYLE));
+      const line = template.path.startsWith('airlocks/')
+        ? `// better-effect template ${CLI_VERSION}\n`
+        : '';
+      expect(await readFileText(dir, template.path)).toBe(
+        `${line}${template.text(PACKAGES_STYLE)}`,
+      );
     }
   });
 });

@@ -63,6 +63,7 @@ export function extrasOf(
       login: d.login,
       review,
       threads,
+      checkAsker: d.checkAsker === true,
     };
   });
 }

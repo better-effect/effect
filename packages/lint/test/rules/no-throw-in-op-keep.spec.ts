@@ -19,6 +19,12 @@ const kept = (head: string, failure?: string): Throwing =>
 
 const unchanged = (before: readonly string[]): Throwing => ({ before, after: before });
 
+const losesFail = (name: string, ...body: readonly string[]): Throwing =>
+  unchanged(throwingAfter(`op('${name}')`, '(ctx)', ...body));
+
+const keepsFail = (name: string, ...body: readonly string[]): Throwing =>
+  rewrite(throwingAfter(`op<{ errors: NotFound }>('${name}')`, '(ctx)', ...body), 'ctx.fail');
+
 function shadowed(op: string, params: string, name: string, value: string): Throwing {
   return unchanged([
     `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
@@ -231,6 +237,47 @@ const keeping: InvalidCase[] = [
         unchanged(throwingAfter("op('k')", '(ctx, _ = (ctx = other))')),
       ],
       plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][NTI-01] a body that assigns ctx.fail gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        losesFail('a', '  ctx.fail = other;'),
+        unchanged(throwingAfter("op<{ errors: NotFound }>('b')", '(ctx)', '  ctx.fail = other;')),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][NTI-02] every other direct write of ctx.fail gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        losesFail('c', "  ctx['fail'] = other;"),
+        losesFail('d', '  delete ctx.fail;'),
+        losesFail('e', '  [ctx.fail] = other;'),
+        losesFail('f', '  ({ fail: ctx.fail } = other);'),
+        losesFail('g', '  (ctx as { fail: unknown }).fail = other;'),
+        losesFail('h', '  void [id].map(() => (ctx.fail = other));'),
+        unchanged(throwingAfter("op('i')", '(ctx, _ = (ctx.fail = other))')),
+        losesFail('j', '  ctx[id] = other;'),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][NTI-03][regression] a body that leaves ctx.fail alone keeps returnFail',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        keepsFail('k', '  void ctx.now();'),
+        keepsFail('l', "  if (id === '') ctx.fail(other);"),
+        keepsFail('m', '  ctx.use = other;'),
+        keepsFail('n', '  {', '    const ctx = { fail: other };', '    ctx.fail = other;', '  }'),
+      ],
+      thrown,
     ),
   },
 ];

@@ -3,7 +3,10 @@ import type { OpResult } from '@better-effect/kernel';
 import { UsageError } from '@better-effect/zf-model';
 import type { Flags } from '@better-effect/zf-model';
 
-export type ReportFlags = Pick<Flags, 'sinceHours' | 'fromAt' | 'toAt' | 'json'>;
+export type ReportFlags = Pick<
+  Flags,
+  'sinceHours' | 'fromAt' | 'toAt' | 'json' | 'otlp' | 'otlpFile' | 'otlpAll'
+>;
 
 export interface ReportWords {
   readonly report: boolean;
@@ -11,6 +14,9 @@ export interface ReportWords {
   readonly since: string | undefined;
   readonly from: string | undefined;
   readonly to: string | undefined;
+  readonly otlp: boolean;
+  readonly otlpFile: string | undefined;
+  readonly otlpAll: boolean;
 }
 
 type Parsed<A> = OpResult<A, UsageError>;
@@ -55,14 +61,25 @@ function timeOf(name: string, text: string | undefined): Parsed<number | undefin
 }
 
 function firstWord(words: ReportWords): string | undefined {
-  const { json, since, from, to } = words;
+  const { json, since, from, to, otlp, otlpFile, otlpAll } = words;
   const given: readonly (readonly [string, boolean])[] = [
     ['--since', since !== undefined],
     ['--from', from !== undefined],
     ['--to', to !== undefined],
     ['--json', json],
+    ['--otlp', otlp],
+    ['--otlp-file', otlpFile !== undefined],
+    ['--otlp-all', otlpAll],
   ];
   return given.find(([, present]) => present)?.[0];
+}
+
+function spansMix({ json, otlp, otlpFile, otlpAll }: ReportWords): string | undefined {
+  const none = !otlp && otlpFile === undefined;
+  if (none) return otlpAll ? '--otlp-all needs --otlp or --otlp-file' : undefined;
+  if (otlpFile?.trim() === '') return '--otlp-file needs the path of a new file';
+  if (otlp && otlpFile !== undefined) return 'choose --otlp or --otlp-file';
+  return json ? 'choose --json, or the spans with --otlp or --otlp-file' : undefined;
 }
 
 function misplaced(words: ReportWords): string | undefined {
@@ -73,7 +90,7 @@ function misplaced(words: ReportWords): string | undefined {
   }
   const window = from ?? to;
   if (since !== undefined && window !== undefined) return 'choose --since, or --from with --to';
-  return to !== undefined && from === undefined ? '--to needs --from' : undefined;
+  return to !== undefined && from === undefined ? '--to needs --from' : spansMix(words);
 }
 
 function windowOf(words: ReportWords): Parsed<Pick<ReportFlags, 'fromAt' | 'toAt'>> {
@@ -99,5 +116,8 @@ export function reportFlagsOf(words: ReportWords): Parsed<ReportFlags> {
     sinceHours: since.value,
     ...window.value,
     ...(words.json ? { json: true } : {}),
+    ...(words.otlp ? { otlp: true } : {}),
+    ...(words.otlpAll ? { otlpAll: true } : {}),
+    ...(words.otlpFile === undefined ? {} : { otlpFile: words.otlpFile }),
   });
 }

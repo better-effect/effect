@@ -2,6 +2,7 @@ export {
   OLD_ISO,
   SAMPLE_AGENT,
   SAMPLE_SLOT,
+  COUNTED_TEXT,
   WIP_TEXT,
   candidateRig,
   claimBody,

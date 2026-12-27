@@ -2,9 +2,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Board, Comment, Details } from '@better-effect/tools-pick';
 import { all } from '@better-effect/core';
-import { byAge, tried } from './claim-io.ts';
+import { tried } from './claim-io.ts';
 import type { ClaimPorts, Got } from './claim-io.ts';
-import { checkStateOf } from '@better-effect/zf-model';
+import { checkStateOf, oldestFirst } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   PullSnapshot,
@@ -13,7 +13,7 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import type { EligibilityComment, EligibilitySnapshot } from '@better-effect/zf-eligibility';
-import { sharedOf } from '@better-effect/zf-ports';
+import { watchedOf } from '@better-effect/zf-ports';
 
 export type SnapshotRead =
   | { readonly kind: 'ok'; readonly snapshot: ItemSnapshot }
@@ -41,8 +41,8 @@ function pullOf(ports: ClaimPorts, number: number | undefined): Op<PullRead> {
     if (number === undefined) return { kind: 'ok', pull: undefined, comments: [] };
     const both = await ctx.use(
       all({
-        pull: tried(ports, () => sharedOf(ports.tracker).pull(number)),
-        comments: tried(ports, () => sharedOf(ports.tracker).pullComments(number)),
+        pull: tried(ports, () => watchedOf(ports.tracker).pull(number)),
+        comments: tried(ports, () => watchedOf(ports.tracker).pullComments(number)),
       }),
     );
     if (!both.pull.ok) return { kind: 'failed', read: 'pull', error: both.pull.error };
@@ -65,10 +65,10 @@ export function readSnapshot(
   return op('candidate-read-snapshot')(async (ctx) => {
     const read = await ctx.use(
       all({
-        issue: tried(ports, () => sharedOf(ports.tracker).issue(input.issue)),
-        comments: tried(ports, () => sharedOf(ports.tracker).comments(input.issue)),
+        issue: tried(ports, () => watchedOf(ports.tracker).issue(input.issue)),
+        comments: tried(ports, () => watchedOf(ports.tracker).comments(input.issue)),
         pull: pullOf(ports, input.pull),
-        blockers: tried(ports, () => sharedOf(ports.tracker).dependencies(input.issue)),
+        blockers: tried(ports, () => watchedOf(ports.tracker).dependencies(input.issue)),
         refs: refsOf(ports),
       }),
     );
@@ -147,7 +147,7 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
     ...s.pullComments.map(commentRow),
     ...(s.pull?.reviews ?? []).map(reviewRow),
   ];
-  return rows.toSorted(byAge).map((each) => ({
+  return rows.toSorted(oldestFirst).map((each) => ({
     createdAt: each.createdAt,
     body: each.body,
     trusted: each.trusted,

@@ -13,6 +13,7 @@ function swapped(deps: LoopDeps, wiring: WiringContext, was: Live, next: LoopSwa
     ...was.plan,
     ...(next.config === undefined ? {} : { config: next.config }),
     ...(next.answer === undefined ? {} : { answer: next.answer }),
+    ...(next.jobs === undefined ? {} : { jobs: next.jobs }),
   };
   const knowledge = next.knowledge ?? was.knowledge;
   const made = deps.steps({ ...wiring, plan, knowledge });

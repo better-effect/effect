@@ -5,7 +5,6 @@
 - The stage label of a PR is the one view that you rebuild from another copy. Its authority is the stage label of its issue.
 - The PR of an issue is an open PR of this repository whose body starts with the line `Closes #<n>`, and whose head branch is `issue-<n>` or whose author is trusted (`ai-sdlc/common-knowledge/tracker/markers.md`). When two PRs match, the PR of the branch `issue-<n>` wins, then the lowest number.
 - The runner rebuilds the stage label of open PRs. It does this in a claim pass that reads the board.
-- The rebuild repairs at most 5 PRs in one pass.
 - The rebuild runs only in a pass that has a free slot, no hold and no new claim.
 - The rebuild covers the PRs whose issue is open and on the board page.
 - A PR that is the PR of its issue by that rule gets the label, and it loses its stage labels when the issue has none.

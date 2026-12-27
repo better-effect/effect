@@ -1,6 +1,6 @@
 # JSONSchemaTarget
 
-No summary yet.
+The JSON Schema drafts that `jsonSchema` can write.
 
 ```dts
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';

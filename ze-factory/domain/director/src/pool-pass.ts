@@ -1,4 +1,5 @@
-import { op } from '@better-effect/kernel';
+import { all } from '@better-effect/core';
+import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { RoomPoolConfig, SerialLock, StateError } from '@better-effect/zf-model';
@@ -13,12 +14,15 @@ import {
   refreshPoolRoom,
   scanPool,
 } from '@better-effect/zf-worktrees';
-import type { PoolDeps, PoolRoomInput, PoolRoomMade } from '@better-effect/zf-worktrees';
+import type { PoolDeps, PoolRoomInput, PoolRoomMade, PoolSeed } from '@better-effect/zf-worktrees';
 import { say } from './ahead-pass.ts';
 import type { BackgroundPlace } from './background-place.ts';
+import { bareRooms, poolTargetOf, seedRoomOf } from './pool-state.ts';
 import type { PoolEntry, PoolMemory, PoolReport } from './pool-state.ts';
 
+const MS_PER_SECOND = 1000;
 const MS_PER_MINUTE = 60_000;
+const FULL_PERCENT = 100;
 const BYTES_PER_GB = 1_000_000_000;
 export const POOL_RETRY_BASE_MS = 60_000;
 export const POOL_RETRY_MAX_MS = 1_800_000;
@@ -35,6 +39,9 @@ export interface PoolTakePorts {
 export interface PoolPorts extends PoolTakePorts, BackgroundPlace {
   readonly config: RoomPoolConfig;
   readonly execFor: (entry: PoolEntry) => Exec;
+  readonly load?: () => number;
+  readonly freeMemory?: () => number;
+  readonly spareLane?: () => boolean;
 }
 
 function stillOurs(ports: PoolTakePorts, entry: PoolEntry): Op<boolean> {
@@ -104,7 +111,8 @@ function ready(memory: PoolMemory): readonly PoolEntry[] {
 }
 
 function doomed(ports: PoolPorts, memory: PoolMemory, now: number): ReadonlyMap<PoolEntry, string> {
-  const { size, maxAgeMinutes } = ports.config;
+  const { size, maxSize = size, maxAgeMinutes } = ports.config;
+  const most = size <= 0 ? 0 : Math.max(size, maxSize);
   const out = new Map<PoolEntry, string>();
   for (const entry of memory.entries.values()) {
     if (entry.status === 'broken') out.set(entry, 'it is not usable');
@@ -113,7 +121,7 @@ function doomed(ports: PoolPorts, memory: PoolMemory, now: number): ReadonlyMap<
     }
   }
   const fresh = ready(memory).filter((entry) => !out.has(entry));
-  const surplus = Math.max(0, memory.entries.size - out.size - size);
+  const surplus = Math.max(0, memory.entries.size - out.size - most);
   for (const entry of fresh.slice(0, surplus)) out.set(entry, 'the pool is over its size');
   return out;
 }
@@ -187,6 +195,7 @@ function settledRoom(
       path: entry.path,
       sha: made.note.sha,
       ran: made.ran,
+      ...(made.cloned === undefined ? {} : { cloned: 1 }),
       ms: now - started,
       rooms: memory.entries.size,
     });
@@ -199,44 +208,138 @@ function depsOf(ports: PoolPorts, entry: PoolEntry): PoolDeps {
   return { git, lock, files, exec: ports.execFor(entry) };
 }
 
+function seedOf(entry: PoolEntry | undefined): PoolSeed | undefined {
+  if (entry?.note === undefined) return undefined;
+  return { path: entry.path, note: entry.note };
+}
+
 function guarded(
   ports: PoolPorts,
   memory: PoolMemory,
   input: {
     readonly entry: PoolEntry;
     readonly fresh: boolean;
-    readonly work: Op<PoolRoomMade, StateError>;
+    readonly main: string;
+    readonly work: (seed: PoolSeed | undefined) => Op<PoolRoomMade, StateError>;
   },
 ): Op<PoolReport['action'], StateError> {
-  const { entry, fresh, work } = input;
+  const { entry, fresh, main, work } = input;
   return op<{ errors: StateError }>('pool-guarded')(async (ctx) => {
     const started = ports.now();
+    const seed = ports.config.clone === true ? seedRoomOf(memory, main) : undefined;
+    if (seed !== undefined) seed.readers = (seed.readers ?? 0) + 1;
     try {
-      const made = await ctx.use(work);
+      const made = await ctx.use(work(seedOf(seed)));
       return await ctx.use(settledRoom(ports, memory, { entry, made, fresh, started }));
     } finally {
+      if (seed !== undefined) seed.readers = (seed.readers ?? 1) - 1;
       if (entry.status === 'busy') entry.status = 'broken';
     }
+  });
+}
+
+function freshMark(
+  ports: PoolPorts,
+  memory: PoolMemory,
+  now: number,
+): { readonly mark: string; readonly since: number } {
+  let since = now;
+  let mark = poolMarkOf(ports.login(), ports.machine(), since);
+  while (memory.entries.has(mark)) {
+    since += MS_PER_SECOND;
+    mark = poolMarkOf(ports.login(), ports.machine(), since);
+  }
+  return { mark, since };
+}
+
+function isCalm(ports: PoolPorts): boolean {
+  const { loadPerCore = Infinity, minFreeMemoryPercent = 0 } = ports.config;
+  const read = settleSync(
+    () =>
+      ports.spareLane?.() !== false &&
+      (ports.load?.() ?? 0) < loadPerCore &&
+      (ports.freeMemory?.() ?? 1) * FULL_PERCENT >= minFreeMemoryPercent,
+  );
+  return read.kind === 'ok' && read.value;
+}
+
+const ENDS_PASS: readonly PoolReport['action'][] = Object.freeze(['failed', 'held', 'stopped']);
+
+function bareOf(ports: PoolPorts, memory: PoolMemory): readonly PoolEntry[] {
+  return ports.config.mendFirst === true ? bareRooms(memory) : [];
+}
+
+function makeMany(
+  ports: PoolPorts,
+  memory: PoolMemory,
+  input: { readonly now: number; readonly main: string },
+): Op<PoolReport['action'], StateError> {
+  const { now, main } = input;
+  const { config } = ports;
+  const { parallel = 1 } = config;
+  const target = (): number => poolTargetOf(memory, config, ports.now());
+  let left = parallel === 1 ? 1 : target();
+  const mayMake = (): boolean =>
+    left > 0 &&
+    memory.entries.size - bareOf(ports, memory).length < target() &&
+    ports.now() >= memory.retryAt;
+  const batch = (): readonly Op<PoolReport['action'], StateError>[] => {
+    const rooms: Op<PoolReport['action'], StateError>[] = [];
+    while (rooms.length < parallel && mayMake() && (rooms.length === 0 || isCalm(ports))) {
+      left -= 1;
+      const [bare] = bareOf(ports, memory);
+      rooms.push(
+        bare === undefined
+          ? makeOne(ports, memory, { now: Math.max(now, ports.now()), main })
+          : refreshRoom(ports, memory, { entry: bare, main }),
+      );
+    }
+    return rooms;
+  };
+  return op<{ errors: StateError }>('pool-make-many')(async (ctx) => {
+    while (mayMake()) {
+      const ended = await ctx.use(all(batch()));
+      const last = ended.find((action) => ENDS_PASS.includes(action));
+      if (last !== undefined) return last;
+      if (mayMake() && (await ctx.use(diskLow(ports, memory)))) return 'held';
+    }
+    return 'made';
   });
 }
 
 function makeOne(
   ports: PoolPorts,
   memory: PoolMemory,
-  now: number,
+  input: { readonly now: number; readonly main: string },
 ): Op<PoolReport['action'], StateError> {
-  const mark = poolMarkOf(ports.login(), ports.machine(), now);
+  const { now, main } = input;
+  const { mark, since } = freshMark(ports, memory, now);
   const entry: PoolEntry = {
     mark,
-    since: now,
+    since,
     flag: { aborted: false },
     path: poolRoomPathOf(ports.root, mark),
     status: 'busy',
     note: undefined,
   };
   memory.entries.set(mark, entry);
-  const work = makePoolRoom(depsOf(ports, entry), inputOf(ports, entry));
-  return guarded(ports, memory, { entry, fresh: true, work });
+  const work = (seed: PoolSeed | undefined): Op<PoolRoomMade, StateError> =>
+    makePoolRoom(depsOf(ports, entry), { ...inputOf(ports, entry), seed });
+  return guarded(ports, memory, { entry, fresh: true, main, work });
+}
+
+function refreshRoom(
+  ports: PoolPorts,
+  memory: PoolMemory,
+  input: { readonly entry: PoolEntry; readonly main: string },
+): Op<PoolReport['action'], StateError> {
+  const { entry, main } = input;
+  const { note } = entry;
+  entry.status = 'busy';
+  entry.flag.aborted = false;
+  const work = (seed: PoolSeed | undefined): Op<PoolRoomMade, StateError> =>
+    refreshPoolRoom(depsOf(ports, entry), { ...inputOf(ports, entry), seed }, { note, main });
+  return guarded(ports, memory, { entry, fresh: false, main, work });
 }
 
 function refreshOne(
@@ -248,11 +351,7 @@ function refreshOne(
     const stale = ready(memory).filter((entry) => entry.note?.sha !== main);
     const entry = stale.find((each) => each.note === undefined) ?? stale[0];
     if (entry === undefined) return 'none';
-    const { note } = entry;
-    entry.status = 'busy';
-    entry.flag.aborted = false;
-    const work = refreshPoolRoom(depsOf(ports, entry), inputOf(ports, entry), { note, main });
-    return ctx.use(guarded(ports, memory, { entry, fresh: false, work }));
+    return ctx.use(refreshRoom(ports, memory, { entry, main }));
   });
 }
 
@@ -267,9 +366,10 @@ export function poolPass(
     if (ports.config.size <= 0 || now < memory.retryAt) return { action: 'none', dropped };
     const main = await ctx.use(attemptGit(ports.git.revParse(MAIN_REF)));
     if (!main.ok || main.value === undefined) return { action: 'none', dropped };
-    const short = memory.entries.size < ports.config.size;
+    const usable = memory.entries.size - bareOf(ports, memory).length;
+    const short = usable < poolTargetOf(memory, ports.config, now);
     if (short && !(await ctx.use(diskLow(ports, memory)))) {
-      return { action: await ctx.use(makeOne(ports, memory, now)), dropped };
+      return { action: await ctx.use(makeMany(ports, memory, { now, main: main.value })), dropped };
     }
     const action = await ctx.use(refreshOne(ports, memory, main.value));
     return { action: action === 'none' && short ? 'held' : action, dropped };

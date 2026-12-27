@@ -13,6 +13,7 @@ export interface EnsureInput {
   readonly jobs?: readonly JobName[];
   readonly leftOut?: readonly string[];
   readonly only?: ReadonlySet<string>;
+  readonly resumed?: boolean;
 }
 export interface EnsureReport {
   readonly reports: readonly SlotReport[];

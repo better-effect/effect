@@ -10,7 +10,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { memoNamesOnce } from './migrate-cache/memo-names.ts';
 import type { MemoNames } from './migrate-cache/memo-names.ts';
 import { pipeUseOf } from './migrate-pipe.ts';
@@ -25,7 +25,7 @@ import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
-import { printRef } from './migrate-gen/typed-inline.ts';
+import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
@@ -96,7 +96,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect generators and Effect types with op and Op.',
-        url: guideUrl('generators'),
+        url: guideURL('generators'),
       },
       messages: messagesOf('migrate-gen'),
     },
@@ -145,6 +145,10 @@ export const migrateGenRule: YagniRule = Object.freeze(
         },
         lookup,
         pipeUse: (call) => pipeUseOf(context, call, bindings),
+        raisesOneErrorClass(operand) {
+          const services = getTypedServices(context);
+          return services !== undefined && raisesOneErrorClass(services, operand);
+        },
         analyze(call) {
           const cached = analyses.get(call);
           if (cached !== undefined) return cached;

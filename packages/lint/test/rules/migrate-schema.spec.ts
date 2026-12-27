@@ -318,6 +318,6 @@ describe('migrate-schema with migrate-imports on a whole module (T-1505)', () =>
   it('[migrate-schema] the validation module of a feedback worker is migrated in repeated passes', () => {
     const result = fixToFixpoint(WORKER_SOURCE);
     expect(result.output).toBe(WORKER_EXPECTED);
-    expect(result.left).toEqual([]);
+    expect(result.left).toStrictEqual([]);
   });
 });

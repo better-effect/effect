@@ -114,17 +114,23 @@ const GENERATE_FAILURE = Object.freeze(
 
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
+const WAIT_SPAN = Object.freeze(record({ from: whole(), to: whole() }));
+
 const TIMING = Object.freeze(
-  record({
-    stageSince: orNull('string'),
-    round: orNull('integer'),
-    roundSentAt: orNull('string'),
-    agentMs: whole(),
-    gatesMs: whole(),
-    heavyWaitMs: whole(),
-    refusedGate: orNull('string'),
-    steps: listOf(STEP_MARK),
-  }),
+  record(
+    {
+      stageSince: orNull('string'),
+      round: orNull('integer'),
+      roundSentAt: orNull('string'),
+      agentMs: whole(),
+      gatesMs: whole(),
+      heavyWaitMs: whole(),
+      waits: listOf(WAIT_SPAN),
+      refusedGate: orNull('string'),
+      steps: listOf(STEP_MARK),
+    },
+    ['waits'],
+  ),
 );
 
 const RUN = Object.freeze(
@@ -149,7 +155,11 @@ const RUN = Object.freeze(
       gateRounds: whole(),
       intakeRounds: whole(),
       infraWaits: whole(),
+      infraSeen: listOf(text()),
+      progressMarks: listOf(text()),
+      inputRepeated: { type: 'boolean' },
       generateFailures: listOf(GENERATE_FAILURE),
+      mainMerge: text(),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -184,7 +194,11 @@ const RUN = Object.freeze(
       'targetBranch',
       'intakeRounds',
       'infraWaits',
+      'infraSeen',
+      'progressMarks',
+      'inputRepeated',
       'generateFailures',
+      'mainMerge',
       'proposal',
       'orderDigest',
       'plainOrderDigest',
@@ -204,22 +218,27 @@ const SESSION = Object.freeze(
 );
 
 const SLOT = Object.freeze(
-  record({
-    slot: { type: 'string', pattern: SLOT_NAME },
-    agentId: text(),
-    role: choice(['worker', ...JOB_NAMES]),
-    harness: { type: 'string', pattern: HARNESS_ID },
-    model: text(),
-    vendor: text(),
-    terminal: orNullRecord({ name: text(), address: text() }),
-    session: SESSION,
-    phase: choice(SLOT_PHASES),
-    run: RUN,
-    nextPickAt: orNull('string'),
-    runsDone: whole(),
-    failedInRow: whole(),
-    stuckInRow: whole(),
-  }),
+  record(
+    {
+      slot: { type: 'string', pattern: SLOT_NAME },
+      agentId: text(),
+      role: choice(['worker', ...JOB_NAMES]),
+      harness: { type: 'string', pattern: HARNESS_ID },
+      model: text(),
+      vendor: text(),
+      terminal: orNullRecord({ name: text(), address: text() }),
+      session: SESSION,
+      phase: choice(SLOT_PHASES),
+      run: RUN,
+      nextPickAt: orNull('string'),
+      runsDone: whole(),
+      failedInRow: whole(),
+      failedCauses: listOf(text()),
+      repeatedCause: orNull('string'),
+      stuckInRow: whole(),
+    },
+    ['failedCauses', 'repeatedCause'],
+  ),
 );
 
 const CAPS = Object.freeze(

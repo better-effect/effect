@@ -6,7 +6,7 @@ import { afterSent, isUnsent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { HeldItem, HeldItems, ItemsOptions } from '@better-effect/zf-ports';
 import { HELD_BLOCKERS, HELD_COMMENTS, heldItemsOf } from './held-decode.ts';
-import { COMMENT_FIELDS, withOlderComments } from './held-pages.ts';
+import { COMMENT_FIELDS, itemAlias, withOlderComments } from './held-pages.ts';
 import { graphDataOf } from './graph-ids.ts';
 import { recordField, textField } from './row-fields.ts';
 import { BODY_FILE } from './gh-tools.ts';
@@ -15,8 +15,8 @@ import { unreadable } from './tracker-decode.ts';
 
 export { HELD_COMMENTS, heldItemOf, heldItemsOf } from './held-decode.ts';
 export const NODE_IDS_LIMIT = 20_000;
-const ISSUE_FIELDS = `number fullDatabaseId url title body state createdAt labels(first:50){totalCount nodes{name}} assignees(first:20){totalCount nodes{login}} comments(last:${String(HELD_COMMENTS)}){${COMMENT_FIELDS}}`;
-const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:50){totalCount nodes{name}}}}`;
+const ITEM_FIELDS = `number fullDatabaseId url title body createdAt labels(first:50){totalCount nodes{name}} assignees(first:20){totalCount nodes{login}} comments(last:${String(HELD_COMMENTS)}){${COMMENT_FIELDS}}`;
+const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:20){totalCount nodes{name}}}}`;
 const EDIT_MUTATION =
   'mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{id}}}';
 
@@ -34,7 +34,7 @@ export interface HeldReader {
 export function heldQuery(numbers: readonly number[], blockers: readonly number[] = []): string {
   const aliases = numbers.map((n) => {
     const extra = blockers.includes(n) ? BLOCKER_FIELDS : '';
-    return `i${String(n)}:issue(number:${String(n)}){${ISSUE_FIELDS}${extra}}`;
+    return itemAlias(n, `${ITEM_FIELDS} state${extra}`, `${ITEM_FIELDS} pullState:state`);
   });
   return `query($o:String!,$r:String!){repository(owner:$o,name:$r){${aliases.join(' ')}}}`;
 }

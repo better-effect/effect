@@ -1,6 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_LIMIT } from '@better-effect/zf-model';
+import { isKnownMark, pauseMarkOf, withMark } from './progress.ts';
 import {
   attempt,
   isoOf,
@@ -29,6 +31,7 @@ import type { CloseInput, Ending, FinishDeps, FinishResult, SessionEnd } from '.
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
+import { pushWork } from './wip-push.ts';
 import { setRoomsAside } from './finish-room-aside.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
@@ -158,6 +161,7 @@ function finished(
           slot: c.slot,
           vendor: held.slot.vendor,
           class: runEndClassOf(ending.outcome, ending.cause),
+          cause: ending.cause,
         },
         now,
       ),
@@ -214,7 +218,9 @@ function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
 function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, StateError> {
   return op<{ errors: StateError }>('finish-paused')(async (ctx) => {
     const rounds = held.run.pausedRounds + 1;
-    if (rounds > c.d.pausedRounds) {
+    const mark =
+      c.d.pausedRounds === NO_LIMIT ? await ctx.use(pauseMarkOf(c.d, held.run)) : undefined;
+    if (rounds > c.d.pausedRounds || isKnownMark(held.run, mark)) {
       return {
         ...c,
         ending: endingOf({
@@ -225,7 +231,7 @@ function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, State
         }),
       };
     }
-    await ctx.use(patchRun(c.d, c.slot, (run) => ({ ...run, pausedRounds: rounds })));
+    await ctx.use(patchRun(c.d, c.slot, (run) => withMark({ ...run, pausedRounds: rounds }, mark)));
     await ctx.use(
       attempt(
         c.d.beatOf(c.slot)?.beatNow() ?? op('no-beat')(async () => Promise.resolve(undefined)),
@@ -323,6 +329,7 @@ interface Closing {
 function endsThenTrace(c: CloseInput, input: Closing): Op<Usage | undefined, StateError> {
   return op<{ errors: StateError }>('finish-ends-then-trace')(async (ctx) => {
     const { fresh, stopped, text } = input;
+    await ctx.use(timedBy(meterOf(c), 'close:wip', pushWork(c.d, c.slot, fresh.run)));
     const later = stopped.kind !== 'held' && lateScratches(c, heldOf(c.d, c.slot) ?? fresh);
     const work = endsOf(c, fresh, stopped, later);
     const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', work));

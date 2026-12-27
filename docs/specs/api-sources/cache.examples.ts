@@ -1,13 +1,13 @@
 // Examples of the @better-effect/cache API spec (§6). Type-checked with the same tsc command as cache.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/cache", "@better-effect/schema",
 // "@better-effect/opentelemetry" and "valibot" (any Standard Schema validator works).
-import { NamedError, op, ok, err, run, airlock } from "./core.js";
+import { NamedError, op, ok, err, run, unwrap, airlock } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
 import type { KeyValueStore, StoredEntry } from "./cache.js";
 import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const User = z.object({ id: z.string(), name: z.string() });
 type User = z.output<typeof User>;
@@ -37,12 +37,11 @@ export const accessToken = memo(() => exchange, {
 
 export const authFetch = (fetchImpl: typeof fetch) =>
   async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const token = await run(accessToken(), {}, { signal: init.signal ?? undefined });
-    if (token.kind !== "ok") throw new Error("token exchange did not succeed", { cause: token.kind === "failure" ? token.error : token.kind === "defect" ? token.defect : token.reason });
-    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.value.accessToken}` } });
+    const token = unwrap(await run(accessToken(), {}, { signal: init.signal ?? undefined }));
+    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.accessToken}` } });
     if (res.status === 401) {
       const current = accessToken.peek();
-      if (current?.kind === "ok" && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
+      if (current?.kind === "ok" && current.value.accessToken === token.accessToken) accessToken.invalidate();
     }
     return res;
   };
@@ -77,10 +76,10 @@ export const makeTracedLoader = (deps: { db: Db }) =>
 
 // #region ex5
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
-export const makeProfileCache = (kv: KeyValueStore<StoredEntry>) =>
+export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
     ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
-    store: { kv, namespace: "profiles/v1", value: User },
+    persist: { store, namespace: "profiles/v1", value: User },
   });
 export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 // #endregion ex5

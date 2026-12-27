@@ -21,7 +21,7 @@ describe('descendantsInOrder', () => {
       const text = parsed.sourceCode.getText(asNode(node));
       return `${String(node['type'])} ${text}`;
     });
-    expect(listed).toEqual([
+    expect(listed).toStrictEqual([
       'CallExpression b(c)',
       'Identifier c',
       'Identifier b',
@@ -31,11 +31,11 @@ describe('descendantsInOrder', () => {
   });
 
   it('[DI-02] a leaf has no descendant', () => {
-    expect(descendantsInOrder(asRecord(nodeOf(parse('a;'), 'Identifier')))).toEqual([]);
+    expect(descendantsInOrder(asRecord(nodeOf(parse('a;'), 'Identifier')))).toStrictEqual([]);
   });
 
   it('[DI-03] a very deep chain is listed in full without a stack overflow', () => {
     const depths = descendantsInOrder(chain(CHAIN_LENGTH)).map((node) => node['depth']);
-    expect(depths).toEqual(Array.from({ length: CHAIN_LENGTH }, (_, index) => index + 1));
+    expect(depths).toStrictEqual(Array.from({ length: CHAIN_LENGTH }, (_, index) => index + 1));
   });
 });

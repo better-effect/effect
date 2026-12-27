@@ -18,4 +18,5 @@ export interface BodyEnv extends FailureScope {
   lookup: (call: NodeRecord) => SiteLookup;
   analyze: (call: NodeRecord) => Analysis;
   pipeUse: (call: NodeRecord) => PipeUse;
+  raisesOneErrorClass: (operand: NodeRecord) => boolean;
 }

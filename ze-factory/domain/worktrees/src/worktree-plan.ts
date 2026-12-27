@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   Continuation,
+  RunRecord,
   SerialLock,
   StateError,
   WorkState,
@@ -161,6 +162,19 @@ export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
 ]);
 export const DETACHED_STATES: readonly WorkState[] = Object.freeze(['red-review', 'code-review']);
 
+function baseNameOf(state: RunRecord['state'], issue: number): string {
+  return `${state}-${String(issue)}`;
+}
+
+export function reviewTreePathOf(
+  root: string,
+  run: Pick<RunRecord, 'state' | 'issue'>,
+): string | undefined {
+  return DETACHED_STATES.some((state) => state === run.state)
+    ? `${root}/${baseNameOf(run.state, run.issue)}`
+    : undefined;
+}
+
 export function nameOf(base: string, taken: ReadonlySet<string>): string | undefined {
   if (!taken.has(base)) return base;
   for (let suffix = 2; suffix <= NAME_SUFFIX_LIMIT; suffix += 1) {
@@ -269,7 +283,7 @@ function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
 }
 
 function freshPlan(facts: WorktreeFacts): WorktreePlan {
-  const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
+  const name = nameOf(baseNameOf(facts.state, facts.issue), facts.taken);
   if (name === undefined) return { kind: 'no-name' };
   if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
   if (facts.local === undefined) {

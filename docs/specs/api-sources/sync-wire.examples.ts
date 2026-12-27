@@ -1,12 +1,12 @@
 // Examples of @better-effect/sync and @better-effect/wire (sync.md §6, wire.md §6), compiled with the declarations.
 // In the spec the imports read "@better-effect/core", "@better-effect/sync", "@better-effect/wire",
 // "@better-effect/schema", "@better-effect/opentelemetry" and "valibot". Erasable syntax only. Nothing here runs.
-import { NamedError, op, run, scope, recover, airlock } from "./core.js";
+import { NamedError, op, run, unwrap, scope, recover, airlock } from "./core.js";
 import { channel, topic, semaphore, gate } from "./sync.js";
 import { wire, lazy, keyed, KeyedAtCapacity } from "./wire.js";
 import { decode } from "./schema.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 interface Db extends AsyncDisposable {
   query(sql: string, args: unknown[], signal: AbortSignal): Promise<{ id: string }[]>;
@@ -95,13 +95,15 @@ const app = wire({
   mailer: (): Mailer => ({ send: async () => {} }),
 });
 
+const toResponse = (error: DbError | import("./schema.js").ParseError): Response =>
+  Response.json({ error: error.name }, { status: error.name === "ParseError" ? 400 : 503 });
+
 export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
-  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-  return new Response(null, { status: 500 }); // a defect or an abort
+  if (outcome.kind === "failure") return toResponse(outcome.error);
+  return Response.json(unwrap(outcome), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
 
 // ── 5. One pool per tenant, leased, with a typed "too many tenants" answer ───────

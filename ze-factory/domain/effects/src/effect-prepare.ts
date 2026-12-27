@@ -1,6 +1,7 @@
 import type { ResultEffect } from '@better-effect/zf-model';
 import { verdictFrom } from './effect-check.ts';
 import type { PlannedVerdict } from './effect-check.ts';
+import { withAskerWorker } from './effect-asker.ts';
 import type { Gathered } from './effect-gather.ts';
 import {
   bodySigOf,
@@ -27,10 +28,12 @@ export function prepare(
   const pushBefore = before.some((earlier) => earlier.kind === 'push');
   const found = normalizeEffectBody(effect, body, g.facts, { pushBefore, headLater });
   const status = normalizeStatus(effect, g.facts, verdictFrom(g, planned)?.round);
+  const filed = withAskerWorker(effect, found.body, g.facts.agentId);
+  const kept = found.replaced.length === 0 && filed === found.body;
   return {
     effect: status.effect,
-    body: found.body,
-    bodySig: found.replaced.length === 0 ? undefined : bodySigOf(found.body),
+    body: filed,
+    bodySig: kept ? undefined : bodySigOf(filed),
     notes: replacedLines([...found.replaced, ...status.replaced]),
   };
 }

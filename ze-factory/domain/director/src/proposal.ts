@@ -160,7 +160,7 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     if (verdict === 'follow-up') return inner.use(retry(a, held, DIRTY_TEXT));
     if (verdict === 'repaired') return inner.use(retry(a, held, REPAIRED_TEXT));
     if (verdict === 'stop') return stop('patch-requires-clean-worktree');
-    const expected = () => run.proposal?.head ?? base;
+    const expected = () => run.proposal?.head ?? run.mainMerge ?? base;
     if (head.value !== expected()) return stop('worktree-changed-outside-director');
 
     return inner.use(handoff(a, held, path, head.value));

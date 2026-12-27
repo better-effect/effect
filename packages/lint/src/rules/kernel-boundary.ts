@@ -15,6 +15,7 @@ import {
   unwrapped,
 } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
+import { someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 import { reportedCatchCall, reportedCatchClause } from './no-catch-all-in-op.ts';
 
@@ -57,7 +58,12 @@ const HANDLER_INDEX: ReadonlyMap<string, number> = new Map([
   ['then', 1],
 ]);
 
-type FindingId = 'cancellationGraph' | 'cancellationTimeout' | 'hostScheduler' | 'hostYield';
+type FindingId =
+  | 'cancellationController'
+  | 'cancellationGraph'
+  | 'cancellationTimeout'
+  | 'hostScheduler'
+  | 'hostYield';
 
 interface Finding {
   readonly node: NodeRecord;
@@ -71,7 +77,7 @@ function judgeController({ node }: GlobalRoot): Finding | undefined {
   const callee = unwrapped(node);
   const parent = parentOf(callee);
   if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== callee) return undefined;
-  return { node: parent, messageId: 'cancellationGraph', name: `new ${ABORT_CONTROLLER}()` };
+  return { node: parent, messageId: 'cancellationController', name: `new ${ABORT_CONTROLLER}()` };
 }
 
 function judgeSignal({ node }: GlobalRoot): Finding | undefined {
@@ -187,6 +193,24 @@ function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): 
   }
 }
 
+function isAwaiting(node: NodeRecord): boolean {
+  switch (node['type']) {
+    case 'AwaitExpression':
+      return true;
+    case 'ForOfStatement':
+      return node['await'] === true;
+    case 'VariableDeclaration':
+      return node['kind'] === 'await using';
+    default:
+      return false;
+  }
+}
+
+function catchMessage(clause: NodeRecord): 'rawCatch' | 'rawCatchSync' {
+  const block = parentOf(clause)?.['block'];
+  return isRecord(block) && someOutsideFunctions(block, isAwaiting) ? 'rawCatch' : 'rawCatchSync';
+}
+
 function kernelBoundary(): YagniRule {
   const rule = defineYagniRule({
     name: 'kernel-boundary',
@@ -225,8 +249,9 @@ function kernelBoundary(): YagniRule {
           context.report({ node, messageId: 'hostScheduler', data: { name: source } });
         },
         CatchClause(node: Node): void {
-          if (reportedCatchClause(asRecord(node), names)) return;
-          context.report({ node, messageId: 'rawCatch' });
+          const clause = asRecord(node);
+          if (reportedCatchClause(clause, names)) return;
+          context.report({ node, messageId: catchMessage(clause) });
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);

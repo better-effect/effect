@@ -13,6 +13,7 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./acting-login": "./src/acting-login.ts",
     "./workflows": "./src/workflows.ts",
     "./model": "./src/model.ts",
     "./package.json": "./package.json"

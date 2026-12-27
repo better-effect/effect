@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, NO_LIMIT } from '@better-effect/zf-model';
 import { limitsOf } from '@better-effect/zf-process-rules';
 import { sampleOrder } from '@better-effect/zf-testkit';
 import { renderOrder } from '../src/work-order-text.ts';
@@ -16,12 +16,12 @@ function limitOf(key: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-describe('the round limits of a work order: unit tests generated from this BDD description: Given the limit constants and limits.md, When the work order is built and rendered, Then limits.md names the same number for each limit (OLM-01), and the order text names the limit of the order (OLM-02)', () => {
-  it('[OLM-01] the limits that the runner reads from limits.md are the numbers that the file names, and a changed line changes them (valid)', () => {
+describe('the round limits of a work order: unit tests generated from this BDD description: Given the limit constants and limits.md, When the work order is built and rendered, Then limits.md names the same number for each limit that it holds (OLM-01), and the order text names the limit of the order (OLM-02)', () => {
+  it('[OLM-01] the limits that the runner reads from limits.md are the numbers that the file names, a limit with no line is no limit, and a changed line changes them (valid)', () => {
     const real = limitsOf(readFileSync(LIMITS, 'utf8')).limits;
     expect([real.inputRounds, real.gateRounds]).toStrictEqual([
-      limitOf('input-rounds'),
-      limitOf('gate-rounds'),
+      limitOf('input-rounds') ?? NO_LIMIT,
+      limitOf('gate-rounds') ?? NO_LIMIT,
     ]);
     const changed = limitsOf(
       '- `input-rounds`: 7. At most this many rounds.\n- `gate-rounds`: 4. At most this many follow-ups.',
@@ -50,5 +50,16 @@ describe('the round limits of a work order: unit tests generated from this BDD d
     const text = renderOrder(order);
     expect(text).toContain('at most 4 follow-ups in one run');
     expect(text).toContain('At most 7 rounds in this run.');
+  });
+
+  it('[OLM-05] an order with no limit names no number of rounds and tells what ends the run (exceptional)', () => {
+    const order = sampleOrder({
+      state: 'red',
+      limits: { inputRounds: NO_LIMIT, gateRounds: NO_LIMIT },
+    });
+    const text = renderOrder(order);
+    expect(text).not.toContain(String(NO_LIMIT));
+    expect(text).not.toContain('rounds in this run');
+    expect(text).toContain('Two rounds in a row that ask only for inputs that you already have');
   });
 });
