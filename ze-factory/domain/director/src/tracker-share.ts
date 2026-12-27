@@ -58,8 +58,7 @@ function isOp(value: unknown): value is Op<unknown, TrackerError> {
   return typeof value === 'function';
 }
 
-function writing(state: State, methods: TrackerMethods, key: string): unknown {
-  const fn: unknown = Reflect.get(methods, key);
+function writing(state: State, methods: TrackerMethods, key: string, fn: unknown): unknown {
   if (typeof fn !== 'function') return fn;
   return (...args: unknown[]): unknown => {
     const drop = dropOf(key, args, (id) => state.ids.get(id));
@@ -80,10 +79,10 @@ function writing(state: State, methods: TrackerMethods, key: string): unknown {
 
 function viewOver(state: State, methods: TrackerMethods, ages: Ages): TrackerMethods {
   const view: TrackerMethods = { ...methods };
-  for (const key of Object.keys(methods)) {
+  for (const [key, member] of Object.entries(methods)) {
     if (isPacingMember(key)) Reflect.deleteProperty(view, key);
     else if (!READ_KEYS.includes(key) && !PASS_KEYS.includes(key)) {
-      Reflect.set(view, key, writing(state, methods, key));
+      Reflect.set(view, key, writing(state, methods, key, member));
     }
   }
   return Object.assign(view, readsOf(state, methods, ages));

@@ -1,4 +1,5 @@
 import type { Op } from '@better-effect/kernel';
+import { isFunction, isRecordOrArray, propertyOf } from '@better-effect/kernel/guards';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ChangeFeedPort } from './change-feed.ts';
 import type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
@@ -68,16 +69,14 @@ export const isPacingMember = (name: string): boolean => Object.hasOwn(PACING_ME
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
   if (typeof view !== 'object' || view === null) return false;
-  return Object.keys(port).every(
-    (key) =>
-      isPacingMember(key) ||
-      typeof Reflect.get(port, key) !== 'function' ||
-      typeof Reflect.get(view, key) === 'function',
+  return Object.entries(port).every(
+    ([key, member]) =>
+      isPacingMember(key) || !isFunction(member) || propertyOf(view, key, isFunction) !== undefined,
   );
 }
 
 function viewOf<P extends object>(port: P, key: string): P {
-  const view: unknown = Reflect.get(port, key);
+  const view = propertyOf(port, key, isRecordOrArray);
   return sameShape(view, port) ? view : port;
 }
 
@@ -101,8 +100,7 @@ function isHeldAt(value: unknown): value is HeldAt {
 }
 
 export function heldAtOf(port: object, issue: number): number | undefined {
-  const at: unknown = Reflect.get(port, 'heldAt');
-  return isHeldAt(at) ? at(issue) : undefined;
+  return propertyOf(port, 'heldAt', isHeldAt)?.(issue);
 }
 
 export function heldOf<P extends object>(port: P): P {
