@@ -15,6 +15,12 @@ const PARSE_ERROR_CLASS = `export declare class ParseError extends Error impleme
   readonly message: string;
   toJSON(): { readonly name: "ParseError"; readonly [field: string]: unknown };
 }`;
+const ABORT_TABLE_HEAD = `
+### Abort reasons set by core
+
+| Reason given to the aborted work | Set by |
+|---|---|
+`;
 
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isFunctionDeclaration(statement)) {
@@ -37,13 +43,24 @@ function staleLines(dropped: RegExp, decision: string): readonly string[] {
 }
 
 function abortReasonRows(setBy: string): readonly string[] {
-  const [, after = ''] = SPEC_TEXT.split('\n### Abort reasons set by core\n');
-  const [section = ''] = after.split('\n#');
-  return section.split('\n').filter((line) => line.startsWith('|') && line.includes(setBy));
+  const [, after = ''] = SPEC_TEXT.split(ABORT_TABLE_HEAD);
+  const [body = ''] = after.split(/\n(?!\|)/u);
+  return body.split('\n').filter((line) => line.startsWith('|') && line.includes(setBy));
+}
+
+function declaredClass(file: string, name: string): string {
+  const source = parsed(`docs/specs/api-sources/${file}`);
+  const found = source.statements.find(
+    (statement) => ts.isClassDeclaration(statement) && statement.name?.text === name,
+  );
+  return found === undefined ? '' : found.getText(source);
 }
 
 function locallyExported(file: string): readonly string[] {
   return parsed(`docs/specs/api-sources/${file}`).statements.flatMap((statement) => {
+    if (ts.isExportAssignment(statement)) {
+      return ts.isIdentifier(statement.expression) ? [statement.expression.text] : [];
+    }
     if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier !== undefined) return [];
     const { exportClause } = statement;
     if (exportClause === undefined || !ts.isNamedExports(exportClause)) return [];
@@ -97,7 +114,7 @@ describe('the API specs list the shipped exports of the decision', () => {
 
   it('[ASE-589-1] schema declares ParseError with no Base constant @DL-379', () => {
     const { text } = parsed('docs/specs/api-sources/schema.d.ts');
-    expect(text).toContain(PARSE_ERROR_CLASS);
+    expect(declaredClass('schema.d.ts', 'ParseError')).toBe(PARSE_ERROR_CLASS);
     expect(text).not.toContain('ParseErrorBase');
     expect(SPEC_TEXT).not.toContain('ParseErrorBase');
   });
