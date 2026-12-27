@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T120412Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "commit-and-push",
+  "summary": "GREEN is committed as 870d9622404, not pushed. The director refuses the planned .gitattributes line, so [EDB-04] and [GP-14] fail. No hand-off.",
+  "cause": "environment: the director refuses to commit .gitattributes, although the plan names it in the heading '### .gitattributes and .oxfmtrc.json'. Without that one line, [EDB-04] and [GP-14] fail on 870d9622404358410281ed2863542ca6b74caaa5.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/blocked.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/green/commit-and-push.md",
+        "missing": "what to do when the director refuses .gitattributes although the plan heading names it"
+      }
+    ]
+  }
+}

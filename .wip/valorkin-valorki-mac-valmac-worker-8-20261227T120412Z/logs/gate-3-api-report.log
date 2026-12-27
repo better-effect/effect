@@ -1,0 +1,99 @@
+
+ NX   Running target api-report for project cli and 8 tasks it depends on:
+
+- cli
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+[1m[36mRslib v1.0.7
+[39m[22m
+[1m[36minfo   [39m[22m build started...
+[1m[32mready  [39m[22m built in [1m0.04s[22m
+[1m[36mstart  [39m[22m generating declaration files... [2m(esm)[22m
+[1m[32mready  [39m[22m declaration files generated in [1m0.67[22m s [2m(esm)[22m
+
+[33m32[39m files generated in [36mdist[39m, [35mtotal:[39m 53.7 kB [2m(esm)[22m
+
+
+> nx run core:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run lint:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+[1m[36mRslib v1.0.7
+[39m[22m
+[1m[36minfo   [39m[22m build started...
+[1m[32mready  [39m[22m built in [1m0.07s[22m
+[1m[36mstart  [39m[22m generating declaration files... [2m(esm)[22m
+[1m[32mready  [39m[22m declaration files generated in [1m0.45[22m s [2m(esm)[22m
+
+[33m12[39m files generated in [36mdist[39m, [35mtotal:[39m 26.0 kB [2m(esm)[22m
+
+
+> nx run lint:build  [local cache]
+
+> rslib build
+
+[1m[36mRslib v1.0.7
+[39m[22m
+[1m[36minfo   [39m[22m build started...
+[1m[32mready  [39m[22m built in [1m0.28s[22m
+[1m[36mstart  [39m[22m generating declaration files... [2m(esm)[22m
+[1m[32mready  [39m[22m declaration files generated in [1m2.02[22m s [2m(esm)[22m
+
+[33m406[39m files generated in [36mdist[39m, [35mtotal:[39m 1771.1 kB [2m(esm)[22m
+
+
+> nx run cli:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+
+> nx run cli:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.19s
+ready   declaration files generated in 2.89 s (esm)
+
+142 files generated in dist, total: 671.2 kB (esm)
+
+
+> nx run cli:api-report
+
+> node --conditions=@better-effect/source tools/scripts/api-report.ts cli
+
+packages/cli/etc/cli.api.md: unchanged
+
+
+
+ NX   Successfully ran target api-report for project cli and 8 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 8 out of 9 tasks.
+
+  Run duration:      2.4s
+  Cache:             8/9 hit (89%)
+  Critical path:     2.3s (5 tasks)
+  Recoverable time:  <1ms
