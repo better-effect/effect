@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const RULE = 'local/no-module-state';
 const KERNEL_INVOKE = 'packages/kernel/src/internal/invoke.ts';
 const DEPTH_LINE = 'let depth = 0;';
+const LIVE_REGISTRY = 'packages/kernel/src/internal/live-registry.ts';
+const TRACKER_START = 'const tracker: ';
 const REASON_SEPARATOR = ' -- ';
 const DIRECTIVE = /eslint-disable(?:-next-line|-line)?\s[^\n]*local\/no-module-state/u;
 const ERROR_LEVELS: readonly unknown[] = ['error', 2];
@@ -77,6 +79,10 @@ function directivesIn(folder: string): readonly Directive[] {
     });
 }
 
+function reasonOf(hit: Directive): string {
+  return hit.text.split(REASON_SEPARATOR).slice(1).join(REASON_SEPARATOR).trim();
+}
+
 describe('module-state at the root gate', () => {
   it(
     '[MS-01] the root ESLint config turns the rule on for package sources (valid)',
@@ -117,14 +123,16 @@ describe('module-state at the root gate', () => {
   );
 
   it(
-    '[MS-04] the depth line is the only disable of the rule in package sources (valid and exceptional)',
+    '[MS-04] the depth line and the live registry holder are the only disables of the rule in package sources (valid and exceptional)',
     () => {
-      const hits = packageSourceFolders().flatMap(directivesIn);
-      expect(hits.map((hit) => hit.file)).toStrictEqual([KERNEL_INVOKE]);
-      const [hit] = hits;
-      expect(hit?.next).toBe(DEPTH_LINE);
-      const reason = (hit?.text ?? '').split(REASON_SEPARATOR).slice(1).join(REASON_SEPARATOR);
-      expect(reason.trim().length).toBeGreaterThan(0);
+      const hits = packageSourceFolders()
+        .flatMap(directivesIn)
+        .toSorted((left, right) => left.file.localeCompare(right.file));
+      expect(hits.map((hit) => hit.file)).toStrictEqual([KERNEL_INVOKE, LIVE_REGISTRY]);
+      const [depthHit, trackerHit] = hits;
+      expect(depthHit?.next).toBe(DEPTH_LINE);
+      expect(trackerHit?.next.startsWith(TRACKER_START)).toBe(true);
+      expect(hits.map((hit) => reasonOf(hit).length > 0)).toStrictEqual([true, true]);
     },
     TIMEOUT_MS,
   );
