@@ -5,13 +5,10 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
-import { repoLint } from '@better-effect/tools-lint-config';
-import { LINT_CONFIG } from '../../config/lint/index.ts';
-import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
+import { rootBlocksFor } from './support/changed-lint.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
 const ERROR = 2;
 const WARN = 1;
 const OFF = 0;
@@ -175,23 +172,6 @@ async function realBlocks(
   return (await changedBlocks(rows)).map((block) => ({
     ...block,
     rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => ids.includes(id))),
-  }));
-}
-
-function changedEntry(entry: RuleEntry): Linter.RuleEntry {
-  if (typeof entry !== 'object') return entry;
-  const [level, ...ruleOptions] = entry;
-  return [level, ...ruleOptions];
-}
-
-function rootBlocks(ids: readonly string[]): readonly ChangedBlock[] {
-  return gateBlocks('eslint', 'root', []).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(
-      Object.entries(block.rules)
-        .filter(([id]) => ids.includes(id))
-        .map(([id, entry]) => [id, changedEntry(entry)]),
-    ),
   }));
 }
 
@@ -379,7 +359,7 @@ describe('[changed-lint-rules] the full rule set', () => {
   });
 
   it('[SB-5] [regression] strict-boolean-expressions is a root error with its options on source and test files', async () => {
-    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocks([STRICT_BOOLEAN]) };
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
     const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
     expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [CORE_FILE, TOOL_FILE, SPEC_FILE, TOOL_SPEC_FILE]) {
@@ -388,8 +368,8 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-13] [regression] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
-    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocks([STRICT_BOOLEAN]) };
+  it('[CLR-15] [regression] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
     const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
     expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE, TOOL_PACKAGE_SPEC_FILE, TOOL_SPEC_FILE]) {

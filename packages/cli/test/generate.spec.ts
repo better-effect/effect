@@ -196,7 +196,7 @@ describe('generate', () => {
     ]);
     expect(result.every((f) => f.status === 'written')).toBe(true);
     expect(await readFileText(dir, 'airlocks/unknown.ts')).toBe(
-      `// better-effect template ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
+      `// better-effect template airlocks/unknown.ts ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
     );
   });
 

@@ -113,7 +113,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+  it('[NCB-11] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
     expect(settingsOfID(NAMING_ROW)).toStrictEqual([
       {
         gate: 'root',
@@ -133,7 +133,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
+  it('[NCB-12] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
     expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
       'warn',
       ...REPO_NAMING_OPTIONS,
@@ -194,7 +194,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and make it a warning at the root', () => {
+  it('[IOO-20] the no-io-outside-op settings make it an error at both gates on the sources without the kernel', () => {
     const settings = settingsOfID('no-io-outside-op');
     expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
@@ -204,9 +204,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       files: ['src', 'tool-package-src'],
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    expect(settings).toContainEqual(
-      expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
-    );
+    expect(settings).toContainEqual({
+      gate: 'root',
+      level: 'error',
+      files: ['src', 'tool-package-src'],
+    });
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
     );
