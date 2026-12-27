@@ -36,12 +36,10 @@ function isKnownMissing(cause: unknown): boolean {
   return missing.kind === 'ok' && missing.value;
 }
 
-const realPathOf = async (path: string, ports: Ports) =>
-  attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
-
 const enterFolder = (walk: Walk, relative: string): Op<void> =>
   op('enterFolder')(async (ctx): Promise<void> => {
-    const real = await realPathOf(join(walk.root, relative), walk.ports);
+    const path = join(walk.root, relative);
+    const real = await attempt(async () => (await walk.ports.fs.realpath?.(path)) ?? path);
     if (real.kind !== 'ok') {
       const cause = causeOf(real);
       if (!isKnownMissing(cause)) walk.unread.push({ path: relative, problem: UNRESOLVED, cause });
@@ -54,7 +52,8 @@ const enterFolder = (walk: Walk, relative: string): Op<void> =>
 
 const addBench = (walk: Walk, relative: string): Op<void> =>
   op('addBench')(async (): Promise<void> => {
-    const real = await realPathOf(join(walk.root, relative), walk.ports);
+    const path = join(walk.root, relative);
+    const real = await attempt(async () => (await walk.ports.fs.realpath?.(path)) ?? path);
     if (real.kind !== 'ok') {
       walk.unread.push({ path: relative, problem: UNRESOLVED, cause: causeOf(real) });
     } else if (isInside(real.value, walk.realRoot)) {
@@ -87,7 +86,7 @@ export const searchBenches = (root: string, ports: Ports): Op<BenchSearch> =>
   op('searchBenches')(async (ctx): Promise<BenchSearch> => {
     const files: string[] = [];
     const unread: UnreadPath[] = [];
-    const real = await realPathOf(root, ports);
+    const real = await attempt(async () => (await ports.fs.realpath?.(root)) ?? root);
     if (real.kind !== 'ok') {
       return { files, unread: [{ path: '.', problem: UNRESOLVED, cause: causeOf(real) }] };
     }
