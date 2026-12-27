@@ -337,18 +337,23 @@ function withSourceLineBreaks(source: string, fixes: readonly Fix[]): Fix[] {
   }));
 }
 
+function keptFixesOf(source: SourceCode, wanted: readonly Fix[]): Fix[] | null {
+  const fixes = separateWords(source.text, wanted);
+  if (fixes.length === 0) return fixes;
+  if (writesShadowedName(source, fixes)) return null;
+  const file = fileOf(source);
+  const kept = keptFixes(file, fixes);
+  const unsafe = kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
+  return unsafe ? null : withSourceLineBreaks(file.text, kept);
+}
+
+export const keepsFix = (source: SourceCode, fix: Fix): boolean =>
+  keptFixesOf(source, [fix]) !== null;
+
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
-  (fixer) => {
-    const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
-    if (fixes.length === 0) return fixes;
-    if (writesShadowedName(host.sourceCode, fixes)) return null;
-    const file = fileOf(host.sourceCode);
-    const kept = keptFixes(file, fixes);
-    const unsafe =
-      kept === null || activatesDirective(file.text, kept) || movesDirective(file, kept);
-    return unsafe ? null : withSourceLineBreaks(file.text, kept);
-  };
+  (fixer) =>
+    keptFixesOf(host.sourceCode, listed(fix(fixer)));
 
 function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {
   const { fix, suggest } = diagnostic;
