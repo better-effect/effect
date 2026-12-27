@@ -23,7 +23,16 @@ import { decideFirst } from './choose-decide.ts';
 import { startedOrder } from './choose-started.ts';
 import type { StartedOrder } from './choose-started.ts';
 import { vendorOf } from './vendors.ts';
-import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
+import type {
+  Blocker,
+  Board,
+  Candidate,
+  Details,
+  HeldLimits,
+  Pick,
+  PickTrace,
+  Worker,
+} from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import {
   AUTHOR_MARKERS,
@@ -169,12 +178,41 @@ export function blockedFor(candidate: Candidate, details: Details): Op<string | 
     if (candidate.issue.blockedBy === 0) return undefined;
     const found = await ctx.use(details.blockers(candidate.issue.number));
     if (found.length === 0) return 'Dependency details unavailable';
-    const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
-    if (!AUTHOR_STATES.includes(candidate.state))
-      return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
-    return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
-      ? 'Open dependency other than a decision'
-      : undefined;
+    return blockReason(candidate, found);
+  });
+}
+
+function blockReason(candidate: Candidate, found: readonly Blocker[]): string | undefined {
+  const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
+  if (!AUTHOR_STATES.includes(candidate.state)) {
+    return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
+  }
+  return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
+    ? 'Open dependency other than a decision'
+    : undefined;
+}
+
+function blockedNow(candidate: Candidate, details: Details): Op<string | undefined> {
+  return op('blocked-now')(async (ctx) => {
+    if (details.confirmBlockers === undefined) return undefined;
+    const found = await ctx.use(details.confirmBlockers(candidate.issue.number));
+    return found === undefined ? undefined : blockReason(candidate, found);
+  });
+}
+
+function confirmedPicks(
+  candidate: Candidate,
+  picks: readonly Pick[],
+  details: Details,
+  trace?: PickTrace,
+): Op<readonly Pick[]> {
+  return op('confirmed-picks')(async (ctx) => {
+    const own = picks.filter((pick) => pick.hint === OWN_HINT);
+    if (own.length === picks.length) return picks;
+    const blocked = await ctx.use(blockedNow(candidate, details));
+    if (blocked === undefined) return picks;
+    if (own.length === 0) trace?.skip(candidate.issue.number, blocked);
+    return own;
   });
 }
 
@@ -496,7 +534,8 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
     }
     for (const candidate of listed) {
       if (own.length + others.length >= limit) break;
-      for (const pick of await picksFor(candidate)) add(pick);
+      const picks = await picksFor(candidate);
+      for (const pick of await ctx.use(confirmedPicks(candidate, picks, warmed, trace))) add(pick);
     }
     return [...own, ...others].slice(0, limit);
   });
