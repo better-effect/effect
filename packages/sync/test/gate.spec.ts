@@ -2,7 +2,7 @@ import { getEventListeners } from 'node:events';
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { flush } from '../../kernel/test/support/ops.ts';
+import { flush, onAbort } from '../../kernel/test/support/ops.ts';
 import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { gate } from '../src/index.ts';
@@ -131,7 +131,7 @@ describe('sync/gate', () => {
     const controller = abortController();
     const reason = new Error('stop');
     const order: number[] = [];
-    controller.signal.addEventListener('abort', latch.pulse, { once: true });
+    onAbort(controller.signal, latch.pulse);
     const cancelled = note(order, 1, latch.wait({ signal: controller.signal }));
     const plain = note(order, 2, latch.wait());
     controller.abort(reason);

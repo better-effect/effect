@@ -356,10 +356,7 @@ describe('tested-reuse runner', () => {
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
       expect(report.recipes).toBe(16);
-      expect([...report.problems].toSorted()).toEqual(
-        // `sync` has its spec, so only recipes of the CLI are left.
-        UNTESTED_RECIPES.map(noTitleFor).toSorted(),
-      );
+      expect([...report.problems].toSorted()).toEqual(UNTESTED_RECIPES.map(noTitleFor).toSorted());
     },
   );
 });
