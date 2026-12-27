@@ -9,6 +9,8 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const OXLINT_PRESETS = ['recommended', 'migrate-from-effect'] as const;
 const TYPE_CHECKED_ONLY = ['recommended-type-checked', 'strict-type-checked'];
 const PROMISE_ROWS = ['no-floating-promises', 'no-misused-promises'];
+const ID_PREFIXES = ['', '@typescript-eslint/', 'unicorn/', 'promise/'];
+const ESLINT_PLUGIN_ROWS = ['no-thenable', 'no-multiple-resolved'];
 
 const builtBorrowed = CATALOGUE.filter((row) => row.kind === 'borrowed' && row.status === 'built');
 
@@ -33,19 +35,21 @@ describe('borrowed rows agree with the generated presets', () => {
     expect(builtBorrowed.length).toBeGreaterThan(0);
   });
 
-  it('[BPA-01] every preset that a built borrowed row lists carries the third-party rule', () => {
+  it('[BPA-01][regression] every preset that a built borrowed row lists carries the third-party rule', () => {
     for (const row of builtBorrowed) {
       for (const preset of row.presets) {
         expect(isPreset(preset), `${row.id} lists the unknown preset ${preset}`).toBe(true);
         const ids = configRuleIds(preset);
-        const held = ids.includes(row.id) || ids.includes(`@typescript-eslint/${row.id}`);
+        const held = ID_PREFIXES.some((prefix) => ids.includes(`${prefix}${row.id}`));
         expect(held, `${row.id} in ${preset}`).toBe(true);
       }
     }
   });
 
-  it('[BPA-02] every untyped built borrowed row that lists an oxlint preset is in its shipped file', () => {
-    const untyped = builtBorrowed.filter((row) => row.needs !== 'types');
+  it('[BPA-02][regression] every untyped built borrowed row that lists an oxlint preset is in its shipped file, except the two rules of an ESLint plugin', () => {
+    const untyped = builtBorrowed.filter(
+      (row) => row.needs !== 'types' && !ESLINT_PLUGIN_ROWS.includes(row.id),
+    );
     expect(untyped.length).toBeGreaterThan(0);
     for (const name of OXLINT_PRESETS) {
       const ids = oxlintRuleIds(name);

@@ -62,14 +62,14 @@ describe('borrowed unicorn rules', () => {
     expect(() => linter.verify('', { rules: LEVELS })).toThrow(/Could not find plugin "unicorn"/);
   });
 
-  it('[UL-05][regression] no preset holds a unicorn rule, so a host without the plugin runs every preset', () => {
+  it('[UL-05] no-thenable is the only unicorn rule that a preset holds', () => {
     for (const tier of PRESET_NAMES) {
       const ids = configs[tier].flatMap((entry) => Object.keys(entry.rules));
       expect(ids.length, tier).toBeGreaterThan(0);
       expect(
         ids.filter((id) => id.startsWith('unicorn/')),
         tier,
-      ).toStrictEqual([]);
+      ).toStrictEqual(['unicorn/no-thenable']);
     }
   });
 });

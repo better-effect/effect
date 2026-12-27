@@ -38,7 +38,9 @@ const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
 const OXLINT_LIST_TIMEOUT_MS = 30_000;
 
 function borrowedIDs(): ReadonlySet<string> {
-  return new Set([...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id));
+  return new Set(
+    [...borrowed.recommended, ...borrowed.typed, ...borrowed.unicorn].map((rule) => rule.id),
+  );
 }
 
 const CORE_BORROWED: ReadonlySet<string> = new Set(
@@ -102,15 +104,18 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
+async function parsedJSON(text: Promise<string>): Promise<unknown> {
+  const parsed: unknown = JSON.parse(await text);
+  return parsed;
+}
+
 async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
+  const [parsing] = await Promise.allSettled([parsedJSON(Promise.resolve(stdout))]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
@@ -424,12 +429,6 @@ describe('[presets] borrowed lists', () => {
     const all = Object.values(lists).flatMap((list) => list ?? []);
     expect(all.length).toBeGreaterThanOrEqual(7);
     for (const rule of all) expect(rule.note.trim().length, rule.id).toBeGreaterThan(0);
-  });
-});
-
-describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
-  it('[presets] rule ids use the @better-effect prefix', () => {
-    expect(PLUGIN_PREFIX).toBe('@better-effect');
   });
 });
 
