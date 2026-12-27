@@ -301,6 +301,15 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/policies.ts": [
+            "DEFAULT_EXPONENTIAL_FACTOR",
+            "DEFAULT_EXPONENTIAL_MAX_DELAY",
+            "ExponentialOptions",
+            "JitterRange",
+            "exponential",
+            "jitter",
+            "maxElapsed"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
@@ -419,6 +428,7 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
+    "@better-effect/no-ok-flag-union": "warn",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -483,6 +493,7 @@
     {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
+        "local/no-literal-expect": "error",
         "local/no-constant-restatement": [
           "warn",
           {
@@ -722,6 +733,15 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",

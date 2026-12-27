@@ -80,6 +80,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
   'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
+  'no-ok-flag-union': [ROOT_WARN, CHANGED_ON],
   'kernel-boundary': [
     ROOT_WARN_ALL,
     rootOff(KERNEL, 'the kernel is the one folder that may use raw primitives (DL-191)'),

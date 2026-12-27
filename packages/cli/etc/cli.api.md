@@ -389,10 +389,17 @@ export interface EntryPoint {
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run: (command: string, args: readonly string[], cwd: string, options?: {
-        readonly maxBuffer?: number;
-        readonly signal?: AbortSignal;
-    }) => Promise<ExecResult>;
+    run: (command: string, args: readonly string[], cwd: string, options?: ExecOptions) => Promise<ExecResult>;
+}
+
+// @public (undocumented)
+export interface ExecOptions {
+    // (undocumented)
+    readonly maxBuffer?: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
+    // (undocumented)
+    readonly timeout?: number;
 }
 
 // @public (undocumented)
@@ -406,6 +413,8 @@ export interface ExecResult {
     readonly stderr: string;
     // (undocumented)
     readonly stdout: string;
+    // (undocumented)
+    readonly stopped?: 'timeout';
 }
 
 // @public (undocumented)

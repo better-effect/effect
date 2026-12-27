@@ -213,7 +213,10 @@
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true
+    "shareReads": true,
+    "startNeedsJob": true,
+    "cancelLostRuns": true,
+    "backOffMinutes": 30
   },
   "sessionChecks": {
     "enabled": false,
@@ -269,7 +272,7 @@
       "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations(?:-part2)?\\.md$)",
       "writes": [
         "docs/migration/effect-to-better-effect.md",
         "docs/agent-guide/llms-migration.txt"
