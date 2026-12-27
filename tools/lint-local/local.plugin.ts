@@ -4,6 +4,7 @@ import { noConstantRestatement } from './no-constant-restatement.ts';
 import { noFileWideDisable } from './no-file-wide-disable.ts';
 import { noGuardCopy } from './no-guard-copy.ts';
 import { noModuleState } from './no-module-state.ts';
+import { noReflectGet } from './no-reflect-get.ts';
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
@@ -13,5 +14,6 @@ export default eslintCompatPlugin({
     'no-file-wide-disable': noFileWideDisable,
     'no-guard-copy': noGuardCopy,
     'no-module-state': noModuleState,
+    'no-reflect-get': noReflectGet,
   },
 });

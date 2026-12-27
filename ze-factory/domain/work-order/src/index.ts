@@ -31,8 +31,9 @@ export {
   questionOf,
   quorumRewriteOf,
 } from './question-to-quorum.ts';
-export { questionNumbersOf, withQuestionId } from './next-question.ts';
+export { withQuestionId } from './next-question.ts';
 export type { QuestionNumbers } from './next-question.ts';
+export { reservedNumbersOf } from './question-reserve.ts';
 export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './question-to-quorum.ts';
 export { EVIDENCE_EFFECTS, exampleBodiesOf, exampleResultOf } from './result-example.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
