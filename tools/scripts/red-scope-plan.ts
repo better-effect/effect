@@ -5,6 +5,8 @@ import {
   GITHUB_API_ORIGIN,
   REPOSITORY_PATTERN,
 } from '@better-effect/tools-queue-verdict/queue-verdict';
+import { Parser } from 'commonmark';
+import type { NodeType } from 'commonmark';
 import { parseJson } from '@better-effect/tools-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
@@ -14,8 +16,13 @@ export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
 const NO_RED_FILES = /(?:^|[.!?][ \t]+)RED files: none(?:\.(?=\s|$)|[ \t]*$)/mu;
-const BACKTICK_FENCE =
-  /^[ \t]*(?<fence>`{3,})[^`\n]*\n(?<content>(?:[^\n]*\n)*?)[ \t]*\k<fence>`*[ \t]*$/gmu;
+const MASKED_BLOCKS: ReadonlySet<NodeType> = new Set([
+  'block_quote',
+  'code_block',
+  'heading',
+  'html_block',
+  'paragraph',
+]);
 const BLOCK_QUOTE = /^[ \t]*>[^\n]*(?:\n(?![ \t]*$)[^\n]*)*/u;
 const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/u;
 const DOUBLE_QUOTED = /"(?:(?!\n[ \t]*\n)[^"])*"|“(?:(?!\n[ \t]*\n)[^”])*”/u;
@@ -80,13 +87,31 @@ export function redFilesOf(text: string): readonly string[] {
   return lines.map((line) => line.trim()).filter((line) => line !== '');
 }
 
+function ownWordsOf(markdown: string): string {
+  const lines = markdown.split('\n');
+  const walker = new Parser().parse(markdown).walker();
+  for (let step = walker.next(); step !== null; step = walker.next()) {
+    const { node, entering } = step;
+    if (!entering || !MASKED_BLOCKS.has(node.type)) continue;
+    const [[start, column], [end]] = node.sourcepos;
+    const [head = '', ...tail] = lines.slice(start - 1, end);
+    let words = QUOTE_MARK;
+    if (node.type === 'block_quote') {
+      walker.resumeAt(node, false);
+    } else if (node.type !== 'code_block') {
+      words = [head.slice(column - 1), ...tail].join('\n').replaceAll(QUOTED_TEXT, QUOTE_MARK);
+    } else if (node.info !== null) {
+      words = [QUOTE_MARK, ownWordsOf(node.literal ?? ''), QUOTE_MARK].join('\n');
+    }
+    lines.fill('', start - 1, end);
+    lines[start - 1] = `${head.slice(0, column - 1)}${words}`;
+  }
+  return lines.join('\n');
+}
+
 function statesNoRedFiles(text: string): boolean {
   if (redFilesOf(text).length > 0) return false;
-  const unfenced = text
-    .replaceAll('\r\n', '\n')
-    .replaceAll(BACKTICK_FENCE, `${QUOTE_MARK}\n$<content>${QUOTE_MARK}`);
-  const ownWords = unfenced.replaceAll(QUOTED_TEXT, QUOTE_MARK);
-  return NO_RED_FILES.test(ownWords);
+  return NO_RED_FILES.test(ownWordsOf(text.replaceAll(/\r\n?/gu, '\n')));
 }
 
 function issueNumbersOf(body: string): readonly number[] {
