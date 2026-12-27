@@ -1,0 +1,61 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T07:24:56.989Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-4642/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 12,
+    "failedTests": 0,
+    "passedTests": 12,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 4915,
+    "build": 664,
+    "tests": 4251
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [RC-09] the generated oxlint config is the checked-in .oxlintrc.json
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [RC-10] the generated oxlint config is valid JSON and keeps the static parts of the checked-in file
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [CDR-22] the generated oxlint config lists the plugin rules sorted by id and keeps the order of the other rules, in rules and in each override
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-07] the generated oxlint config gives no-comments the public exports of the repository, once
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-01] no-io-outside-op: package and tool package sources on, the kernel off
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-02] no-repo-paths covers the src of every workspace package under packages but repo-checks, published or private, and the top-level folders
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-03] the top-level folders are the tracked folders and the workspace folders, sorted, with no dot-folder
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-06] repo-checks is the one workspace package whose src may name repository paths
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-07] the top-level folders hold ze-factory, and the discovery reads the packages folder and the ze-factory folder (valid)
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-08] each ze-factory package folder with a manifest has its src glob in package-src, and no ze-factory glob there lacks a manifest (valid, invalid)
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-09] each module of the airlock-modules scope is a file of the repository
+- test/lint-config/repo-scopes.spec.ts :: [lint-config] the repository lint config joins the rows with the repository scopes > [LC-04] no-duplicate-error-name gets the source globs and the named-error modules
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

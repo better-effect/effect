@@ -1,0 +1,100 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T07:24:36.856Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-4642/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 19,
+    "failedTests": 1,
+    "passedTests": 18,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2026,
+    "build": 145,
+    "tests": 1881
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/catalogue-define-row.spec.ts :: [catalogue-define-row][DL-427] a rule folder holds a typed row and the catalogue index is generated from those rows > [CDR-20][regression] each moved row keeps every field and the order of its messages
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-define-row.spec.ts' --testNamePattern '\[catalogue-define-row\]\[DL-427\] a rule folder holds a typed row and the catalogue index is generated from those rows > \[CDR-20\]\[regression\] each moved row keeps every field and the order of its messages'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-define-row.spec.ts",
+  "project": "rstest",
+  "fullName": "[catalogue-define-row][DL-427] a rule folder holds a typed row and the catalogue index is generated from those rows > [CDR-20][regression] each moved row keeps every field and the order of its messages",
+  "status": "fail",
+  "duration": 138,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "kernel-boundary: expected '13a327d30be9509d2eedb920e5ff939e138af…' to be 'e0f83f7fcee0f52c56aa88fdfad345a669302…' // Object.is equality",
+      "topFrame": {
+        "file": "test/catalogue-define-row.spec.ts",
+        "line": 301,
+        "column": 85,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-define-row.spec.ts",
+      "line": 301
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- e0f83f7fcee0f52c56aa88fdfad345a669302ad3915369792d5dcd254fd5bfd7
++ 13a327d30be9509d2eedb920e5ff939e138afefbf5f6e8797ad40d5007715e01
+```
+
+codeFrame (error 1):
+
+```text
+299 |         left < right ? -1 : 1,
+300 |       );
+301 |       expect(createHash('sha256').update(JSON.stringify(fields)).digest('hex'), id).toBe(digest);
+    |                                                                                     ^
+302 |     }
+303 |   });
+```
+

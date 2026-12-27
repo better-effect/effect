@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261227T070601Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "Disputes [CDR-20] in catalogue-define-row.spec.ts: it pins the kernel-boundary digest from before main changed that row's goal and messages. Back to red; nothing pushed.",
+  "verification": "Read inputs/test-report-r1.md and its log for catalogue-define-row.spec.ts at c9f8fe6f4c: 19 tests, 18 passed, 1 failed ([CDR-20], kernel-boundary digest). The case stops there, so later rows were not compared in that run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute",
+      "bodyFile": "bodies/dispute.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "red",
+      "row": "green-dispute"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/pipeline/5w1h.md"],
+    "offPath": []
+  }
+}
