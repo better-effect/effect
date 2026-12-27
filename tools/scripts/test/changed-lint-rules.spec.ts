@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
@@ -150,14 +151,12 @@ async function effective(
     overrideConfig: [HOST, ...set],
   });
   const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const found: unknown = Reflect.get(Object(config), 'rules');
-  return typeof found === 'object' && found !== null
-    ? Object.fromEntries(Object.entries(found))
-    : {};
+  const found = propertyOf(config, 'rules', isRecord);
+  return found === undefined ? {} : Object.fromEntries(Object.entries(found));
 }
 
 function severity(entry: unknown): unknown {
-  return Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+  return Array.isArray(entry) ? entry.at(0) : entry;
 }
 
 function options(entry: unknown): readonly unknown[] {
