@@ -186,7 +186,7 @@ export function aliasOf(reading: FileReading, node: unknown): NodeRecord | undef
 
 const INDEX = Object.freeze(/^-?(?:0|[1-9]\d*)$/u);
 
-export function isIndex(key: unknown): key is string {
+export function isIndex(key: unknown): key is `${number}` {
   return typeof key === 'string' && INDEX.test(key);
 }
 
