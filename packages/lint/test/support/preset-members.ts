@@ -135,6 +135,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-io-outside-op',
   'no-ok-flag-union',
   'no-repo-paths',
+  'airlock-needs-library-call',
 ];
 
 export const TYPES_ROWS: readonly string[] = [
