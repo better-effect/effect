@@ -185,8 +185,8 @@ function outerName(binding: Binding, { file, aliases }: Reader): string {
   if (definition === undefined) return `global:${binding.name}`;
   const imported =
     definition.type === 'ImportBinding' ? importedNameOf(definition, file) : undefined;
-  const found = imported ?? `${MODULE_ALIASES.get(file) ?? file}#${binding.name}`;
-  return `module:${aliases.get(found) ?? found}`;
+  if (imported !== undefined) return `module:${aliases.get(imported) ?? imported}`;
+  return `module:${MODULE_ALIASES.get(file) ?? file}#${binding.name}`;
 }
 
 function identifierShape(node: UnknownRecord, reader: Reader): string {
@@ -215,9 +215,16 @@ function templateShape({ value }: UnknownRecord): string {
   return `text:${JSON.stringify(isRecord(value) ? value['cooked'] : null)}`;
 }
 
+function runtimeParams(node: UnknownRecord): readonly unknown[] {
+  const params = isArray(node['params']) ? node['params'] : [];
+  const [first] = params;
+  const isReceiver = isRecord(first) && typeOf(first) === 'Identifier' && nameOf(first) === 'this';
+  return isReceiver ? params.slice(1) : params;
+}
+
 function functionText(node: UnknownRecord, kind: string, reader: Reader): string {
   const mode = `${node['async'] === true ? 'async ' : ''}${node['generator'] === true ? '*' : ''}`;
-  const params = shapeOf(node['params'], reader);
+  const params = shapeOf(runtimeParams(node), reader);
   return `${mode}${kind}(${params})=>${shapeOf(resultOf(node), reader)}`;
 }
 
@@ -346,7 +353,7 @@ export function isTypeGuard(node: UnknownRecord): boolean {
 }
 
 export function takesUnknown(node: UnknownRecord): boolean {
-  const [first] = isArray(node['params']) ? node['params'] : [];
+  const [first] = runtimeParams(node);
   const param = isRecord(first) && typeOf(first) === 'AssignmentPattern' ? first['left'] : first;
   const written = isRecord(param) ? param['typeAnnotation'] : undefined;
   const type = isRecord(written) ? written['typeAnnotation'] : undefined;

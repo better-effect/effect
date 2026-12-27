@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import { STATIC_SCOPES } from '../config/lint/scopes.ts';
 import {
   isTypeGuard,
+  MODULE_ALIASES,
   moduleExports,
   moduleFunctions,
   shapeReader,
@@ -74,12 +75,15 @@ function aliasesOf(
 ): NameAliases {
   const exported = new Map(modules.map(({ file, program }) => [file, moduleExports(program)]));
   return new Map(
-    entries.flatMap(({ home, importPath }) =>
-      Array.from(exported.get(home) ?? [], ([name, local]): [string, string] => [
-        `${importPath}#${name}`,
-        `${home}#${local}`,
-      ]),
-    ),
+    entries.flatMap(({ home, importPath }) => {
+      const declared = MODULE_ALIASES.get(home) ?? home;
+      return [...(exported.get(home) ?? [])].flatMap(([name, local]) =>
+        [importPath, declared].map((from): [string, string] => [
+          `${from}#${name}`,
+          `${declared}#${local}`,
+        ]),
+      );
+    }),
   );
 }
 
