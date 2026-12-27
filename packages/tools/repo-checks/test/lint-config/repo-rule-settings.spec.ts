@@ -192,7 +192,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and make it a warning at the root', () => {
+  it('[IOO-20] the no-io-outside-op settings make it an error at both gates on the sources without the kernel', () => {
     const settings = settingsOfID('no-io-outside-op');
     expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
@@ -202,9 +202,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       files: ['src', 'tool-package-src'],
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    expect(settings).toContainEqual(
-      expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
-    );
+    expect(settings).toContainEqual({
+      gate: 'root',
+      level: 'error',
+      files: ['src', 'tool-package-src'],
+    });
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
     );
