@@ -37,6 +37,7 @@ const TEXT_NODES: ReadonlySet<string> = new Set(['Literal', 'TemplateElement']);
 const TEMPLATE_NODE = 'TemplateLiteral';
 const MARKUP_NODES: ReadonlySet<string> = new Set(['JSXElement', 'JSXFragment', 'JSXText']);
 const CODE_CONTAINER = 'JSXExpressionContainer';
+const CALL_MARK = Object.freeze(/[@#]__(?:PURE|INLINE|NOINLINE)__/u);
 const NOTHING_READ: ReadComments = Object.freeze({ comments: Object.freeze([]), complete: false });
 
 type TypedNode = NodeRecord & { readonly type: string };
@@ -277,12 +278,15 @@ function withInsertions(fixes: readonly Fix[], placed: ReadonlyMap<number, strin
   return result.toSorted(byRange);
 }
 
+const isCallMark = ({ value }: Remark): boolean => CALL_MARK.test(value);
+
 function keptFixes(file: File, fixes: Fix[]): Fix[] | null {
   const replaced = file.remarks.flatMap((remark): readonly Replaced[] => {
     const owner = fixes.find(({ range }) => covers(range, remark.span));
     return owner === undefined ? [] : [{ remark, from: owner.range[0] }];
   });
   if (replaced.length === 0) return fixes;
+  if (replaced.some(({ remark }) => isCallMark(remark))) return null;
   const edits = fixes.map((fix) => editOf(file, fix));
   if (isUnsettled(file, edits)) return null;
   const missing = missingFrom(file, replaced, edits);
