@@ -60,13 +60,26 @@ function isAbsentPart(checker: TypeChecker, part: Type): boolean {
     : isNoneKind(checker, part);
 }
 
-function isNarrowedToAbsent(scan: Scan, subject: NodeRecord): boolean {
+function typeAtCall(scan: Scan, subject: NodeRecord): Type | undefined {
   const services = scan.typed;
-  if (services === undefined) return false;
-  const { checker } = services;
-  const type = checker.getTypeAtLocation(services.toTsNode(asNode(subject)));
+  return services?.checker.getTypeAtLocation(services.toTsNode(asNode(subject)));
+}
+
+function isNarrowedToAbsent(scan: Scan, subject: NodeRecord): boolean {
+  const checker = scan.typed?.checker;
+  const type = typeAtCall(scan, subject);
+  if (checker === undefined || type === undefined) return false;
   const parts = type.isUnion() ? type.types : [type];
   return parts.every((part) => isAbsentPart(checker, part));
+}
+
+// For a subject with no representation, such as an inferred copy of a `None`.
+// `never` names no absent value, so it proves nothing here.
+export function isProvenAbsent(scan: Scan, subject: NodeRecord): boolean {
+  const checker = scan.typed?.checker;
+  const type = typeAtCall(scan, subject);
+  if (checker === undefined || type === undefined) return false;
+  return typeTestOf(checker, 'getNeverType')?.(type) !== true && isNarrowedToAbsent(scan, subject);
 }
 
 export function isKnownAbsent(scan: Scan, subject: NodeRecord): boolean {
