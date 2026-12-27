@@ -17,7 +17,8 @@ import {
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { PUBLIC_EXPORTS_OPTIONS } from './rule-settings.ts';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
 import { testOff } from './settings.ts';
 
@@ -174,6 +175,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/prefer-module', ESLINT),
     plain('unicorn/prefer-structured-clone', ESLINT),
     plain('unicorn/prefer-node-protocol', ESLINT),
+    plain('unicorn/throw-new-error', ESLINT),
     plain('promise/no-nesting', ESLINT),
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
@@ -243,6 +245,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-constant-restatement',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, options: PUBLIC_EXPORTS_OPTIONS },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
