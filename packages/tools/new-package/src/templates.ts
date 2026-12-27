@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { propertyOf } from '@better-effect/kernel/guards';
 import type { WorkspaceLayout } from './package-options.ts';
 
 const MAX_WIDTH = 100;
@@ -120,6 +121,10 @@ const PEER_SECTIONS: readonly string[] = Object.freeze([
   'peerDependenciesMeta',
 ]);
 
+function isPresent(value: unknown): value is unknown {
+  return value !== undefined;
+}
+
 export function schemaOptionalPeer(): Readonly<Record<string, unknown>> {
   const manifest: unknown = createRequire(import.meta.url)(SCHEMA_MANIFEST);
   const sections = new Map(
@@ -127,9 +132,7 @@ export function schemaOptionalPeer(): Readonly<Record<string, unknown>> {
   );
   return Object.fromEntries(
     PEER_SECTIONS.map((section) => {
-      const table: unknown = sections.get(section);
-      const entry: unknown =
-        typeof table === 'object' && table !== null ? Reflect.get(table, OPTIONAL_PEER) : undefined;
+      const entry: unknown = propertyOf(sections.get(section), OPTIONAL_PEER, isPresent);
       return [section, { [OPTIONAL_PEER]: entry }];
     }),
   );
