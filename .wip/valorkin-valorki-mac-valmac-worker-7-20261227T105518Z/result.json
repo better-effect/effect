@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T105518Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 6 plan: answers the seven code review findings and closes the plan gap. zipWith is rewritten only when the combiner accepts two arguments, and a plain result that a promise can adopt gets a report. New criteria OP-60, OP-61, OP-62 and COM-04. RED changes six specs, GREEN five src files and two generated pages.",
+  "verification": "Read: the issue body, the PLAN GAP, the code review verdict and its inline comments, the branch diff. inputs/plan-base-check.txt: exit 1, four files changed by #4872; the planned text still fits in the three code files, the guide is generated. The plan has a table with user scenario, expected result and evidence for each criterion. Reports, all on 8361d869c7 with the draft: test-report-r1.md: Combine 77, Shapes 84, Declared 68, Joins 62, Parameters 40, Codemod 4, migrate-option 298, catalogue 16, catalogue-contracts 24, fix-format 6 tests, 0 failed. test-report-r4-2.md, tests only: 8, 5, 7, 12, 12, 1 failed, 43 on assertions and the two OP-62 cases on the RangeError of the finding; seven new cases pass and get [regression]. r2-1 lint:typecheck: exit 0. r3-1 changed-lint: 1 finding, a shadowed helper name; r4-1 after the rename: 20 files, 0 findings. Examples: a developer passes a one-parameter callback to zipWith and gets a report, not a broken call (OP-43, COM-04); Promise.resolve of an Option that holds a promise stays (OP-61, COM-04). Not run: specs and typecheck after the rename, specs after the [regression] tags, type check of the new cases, the draft on the newest main, whole lint:test and cli:test, pnpm check. The plan says so.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/src-patch.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/test-patch.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
