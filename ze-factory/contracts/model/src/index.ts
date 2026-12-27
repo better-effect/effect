@@ -225,6 +225,13 @@ export {
 export type { RequestExecutorConfig, RequestExecutorKind } from './request-executor-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
+export {
+  DEFAULT_WIP_PUSH,
+  issueOfWipRef,
+  WIP_BRANCHES,
+  WIP_BRANCH_WORDS,
+  wipBranchOf,
+} from './wip-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -519,6 +526,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';
