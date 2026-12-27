@@ -2,12 +2,13 @@ import type { Type, TypeChecker } from 'typescript';
 import { asNode, identifierName, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
-import { typeTestOf } from '../../kit/type-flags.ts';
+import { typeArgumentsOf, typeTestOf } from '../../kit/type-flags.ts';
 import {
   isEffectOption,
   isOptionConstituent,
   isStableSubject,
   representationOf,
+  representationOfValues,
   typeOfNode,
   variableAtName,
 } from './representation.ts';
@@ -30,19 +31,21 @@ function declaratorOf(scan: Scan, node: NodeRecord): NodeRecord | undefined {
   if (!isStableSubject(scan, node)) return undefined;
   const [definition] = variableAtName(scan, node, identifierName(node) ?? '')?.defs ?? [];
   const declarator: unknown = definition?.node;
-  if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return undefined;
-  return identifierName(declarator['id']) === undefined ? undefined : declarator;
+  return isRecord(declarator) && declarator['type'] === 'VariableDeclarator'
+    ? declarator
+    : undefined;
 }
 
 function initialValueOf(scan: Scan, node: NodeRecord): NodeRecord | undefined {
-  return unwrapped(declaratorOf(scan, node)?.['init']);
+  const declarator = declaratorOf(scan, node);
+  return identifierName(declarator?.['id']) === undefined
+    ? undefined
+    : unwrapped(declarator?.['init']);
 }
 
-function copiedValueOf(scan: Scan, node: NodeRecord): NodeRecord | undefined {
-  const declarator = declaratorOf(scan, node);
-  const id = declarator?.['id'];
-  if (!isRecord(id) || isRecord(id['typeAnnotation'])) return undefined;
-  return unwrapped(declarator?.['init']);
+function isAnnotated(declarator: NodeRecord): boolean {
+  const id = declarator['id'];
+  return isRecord(id) && isRecord(id['typeAnnotation']);
 }
 
 function isNoneCall(scan: Scan, node: NodeRecord): boolean {
@@ -91,7 +94,7 @@ function isNarrowedToAbsent(scan: Scan, subject: NodeRecord): boolean {
   return parts.every((part) => isAbsentPart(checker, part));
 }
 
-function isProvenPresent(scan: Scan, subject: NodeRecord): boolean {
+export function isProvenPresent(scan: Scan, subject: NodeRecord): boolean {
   const checker = scan.typed?.checker;
   const type = typeAtCall(scan, subject);
   if (checker === undefined || type === undefined) return false;
@@ -108,20 +111,72 @@ function declaredRepresentation(scan: Scan, node: NodeRecord): 'plain' | 'union'
   return decided === 'undecided' ? undefined : decided;
 }
 
+function payloadTypes(scan: Scan, subject: NodeRecord): readonly Type[] {
+  const checker = scan.typed?.checker;
+  const type = typeAtCall(scan, subject);
+  if (checker === undefined || type === undefined) return [];
+  const parts = type.isUnion() ? type.types : [type];
+  return parts
+    .filter((part) => isOptionConstituent(checker, part))
+    .flatMap((part) => typeArgumentsOf(checker, part));
+}
+
+function payloadRepresentation(scan: Scan, subject: NodeRecord): 'plain' | 'union' | undefined {
+  const checker = scan.typed?.checker;
+  if (checker === undefined) return undefined;
+  const decided = representationOfValues(checker, payloadTypes(scan, subject), scan.strict);
+  return decided === 'undecided' ? undefined : decided;
+}
+
 export function copiedRepresentation(
   scan: Scan,
   subject: NodeRecord,
 ): 'plain' | 'union' | undefined {
   if (!isProvenPresent(scan, subject)) return undefined;
   const seen = new Set<NodeRecord>();
-  let value = copiedValueOf(scan, subject);
-  while (value?.['type'] === 'Identifier' && !seen.has(value)) {
+  let current = subject;
+  while (!seen.has(current)) {
+    seen.add(current);
+    const declarator = declaratorOf(scan, current);
+    const value = unwrapped(declarator?.['init']);
+    if (declarator === undefined || value === undefined || isAnnotated(declarator)) break;
+    const copied = identifierName(declarator['id']) !== undefined && value['type'] === 'Identifier';
+    if (!copied) return payloadRepresentation(scan, subject);
     const decided = declaredRepresentation(scan, value);
     if (decided !== undefined) return decided;
-    seen.add(value);
-    value = copiedValueOf(scan, value);
+    current = value;
   }
   return undefined;
+}
+
+function takesAnnotatedValue(scan: Scan, subject: NodeRecord): boolean {
+  const seen = new Set<NodeRecord>();
+  let current: NodeRecord | undefined = subject;
+  while (current !== undefined && !seen.has(current)) {
+    seen.add(current);
+    const declarator = declaratorOf(scan, current);
+    const value = unwrapped(declarator?.['init']);
+    if (declarator !== undefined && value !== undefined && isAnnotated(declarator)) return true;
+    current = value;
+  }
+  return false;
+}
+
+function isWidenedByCall(scan: Scan, call: NodeRecord, subject: NodeRecord): boolean {
+  if (!isRecord(call['typeArguments'] ?? call['typeParameters'])) return false;
+  const result = typeOfNode(scan, call);
+  return result === undefined || !payloadTypes(scan, subject).includes(result);
+}
+
+export function isNarrowedByRewrite(
+  scan: Scan,
+  call: NodeRecord,
+  subject: NodeRecord,
+  decided: 'plain' | 'union',
+): boolean {
+  if (isWidenedByCall(scan, call, subject)) return true;
+  const isUnionPayload = payloadTypes(scan, subject).some((type) => type.isUnion());
+  return decided === 'plain' && isUnionPayload && takesAnnotatedValue(scan, subject);
 }
 
 export function isProvenAbsent(scan: Scan, subject: NodeRecord): boolean {

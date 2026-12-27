@@ -1,6 +1,12 @@
 import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { copiedRepresentation, isKnownAbsent, isProvenAbsent } from './absence.ts';
+import {
+  copiedRepresentation,
+  isKnownAbsent,
+  isNarrowedByRewrite,
+  isProvenAbsent,
+  isProvenPresent,
+} from './absence.ts';
 import { editOf, isStableSubject, textOf, variableAtName } from './representation.ts';
 import type { Edit, Finding, Representation, Scan } from './representation.ts';
 import {
@@ -131,11 +137,24 @@ function decidedSubject(
   scan: Scan,
   call: NodeRecord,
   subject: NodeRecord,
-): Representation | Finding {
+): 'plain' | 'union' | Finding {
   const decided = decidedOperand(scan, call, subject);
   if (typeof decided === 'string' || decided.messageId !== 'fallbackRepresentation') return decided;
   if (isProvenAbsent(scan, subject)) return heldFinding(call);
-  return copiedRepresentation(scan, subject) ?? decided;
+  const copied = copiedRepresentation(scan, subject);
+  if (copied !== undefined) return copied;
+  return isProvenPresent(scan, subject) ? { ...decided, holdsEdits: true } : decided;
+}
+
+function isHeld(
+  scan: Scan,
+  call: NodeRecord,
+  parts: ThrowParts,
+  decided: 'plain' | 'union',
+): boolean {
+  const declares = parts.statement['type'] === 'VariableDeclaration';
+  if (declares && isNarrowedByRewrite(scan, call, parts.subject, decided)) return true;
+  return isKnownAbsent(scan, parts.subject);
 }
 
 export function throwFinding(scan: Scan, call: NodeRecord, member: ThrowMember): Finding {
@@ -143,7 +162,7 @@ export function throwFinding(scan: Scan, call: NodeRecord, member: ThrowMember):
   if (parts === undefined) return shape(call);
   const decided = decidedSubject(scan, call, parts.subject);
   if (typeof decided !== 'string') return decided;
-  if (isKnownAbsent(scan, parts.subject)) return heldFinding(call);
+  if (isHeld(scan, call, parts, decided)) return heldFinding(call);
   const edit = editFor(scan, call, parts, decided);
   return { node: call, messageId: 'autoGetOrThrow', edit };
 }
