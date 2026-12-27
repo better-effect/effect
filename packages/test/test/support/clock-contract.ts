@@ -142,7 +142,7 @@ export function clockContract(driver: ClockDriver): void {
       },
     );
 
-    it(title(6, 'a zero sleep aborted before its timer turn rejects with the reason'), async () => {
+    it(title(6, 'a zero sleep aborted before its host turn rejects with the reason'), async () => {
       const clock = await clockSeenBy(driver.context());
       const controller = abortController();
       const reason = new Error('stopped before the timer turn');

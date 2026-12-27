@@ -257,4 +257,18 @@ describe('kernel/fake-clock', () => {
     await expect(sleeping).rejects.toThrow('stop');
     expect(clock.pending()).toEqual([]);
   });
+
+  it('[FCK-06] [regression] a virtual sleep below 0 or NaN still waits on one host timer @DL-250', async () => {
+    const clock = fakeClock();
+    for (const ms of [-1, Number.NaN]) {
+      const timers = trackTimers();
+      try {
+        const sleeping = early(clock.sleep(ms));
+        expect(timers.created()).toBe(1);
+        await sleeping;
+      } finally {
+        timers.restore();
+      }
+    }
+  });
 });

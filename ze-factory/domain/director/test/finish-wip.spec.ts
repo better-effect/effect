@@ -534,7 +534,7 @@ async function hungMs(rig: Rig, request: Partial<FinishRequest>): Promise<number
   const work = run(finishRun(deps, ask), {}, { clock }).finally(() => {
     ended.done = true;
   });
-  while (!ended.done) await clock.advance(Math.max(0, (clock.pending[0] ?? from) - clock.now()));
+  while (!ended.done) await clock.advance(Math.max(0, (clock.pending()[0] ?? from) - clock.now()));
   expect((await work).kind).toBe('ok');
   return clock.now() - from;
 }
