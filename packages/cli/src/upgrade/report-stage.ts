@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op, ValueOf } from '@better-effect/core';
+import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
@@ -33,6 +34,7 @@ export interface ReportInputs {
   readonly hashAfter: ReadonlyMap<string, string>;
   readonly codemod: CodemodResult;
   readonly codemodTexts: ReadonlyMap<string, string>;
+  readonly placement: AirlockPlacement | undefined;
   readonly used: readonly UsedImport[];
   readonly plan: Plan;
   readonly outcome: Applied;
@@ -43,8 +45,10 @@ export interface ReportInputs {
 
 type ReportOf = Parameters<typeof buildReport>[0];
 
+type Sites = Pick<CodemodResult, 'applied' | 'residual'>;
+
 function sitesOf(
-  codemod: CodemodResult,
+  codemod: Sites,
   table: MappingTable,
   generatedNames: ValueOf<ReturnType<typeof loadGeneratedNames>>,
 ): { readonly sites: SiteInput[]; readonly rows: Record<string, MappingRow> } {
@@ -110,11 +114,17 @@ function addedDependencies(
     }));
 }
 
-function generatedPaths(generated: Generated): ReportOf['generated'] {
+function generatedPaths({ generated, placement }: ReportInputs): ReportOf['generated'] {
+  const recipes = generated.filter((file) => file.module.startsWith('airlocks/'));
   return {
-    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
+    airlocks: [...(placement?.written ?? []), ...recipes.map((file) => file.path)],
     helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
   };
+}
+
+function clashesOf({ placement }: ReportInputs): Pick<ReportOf, 'airlockClashes'> {
+  const clashes = placement?.clashes ?? [];
+  return clashes.length === 0 ? {} : { airlockClashes: clashes };
 }
 
 function dependenciesOf(
@@ -149,12 +159,11 @@ const spansNoteOf = (run: Run, inputs: ReportInputs): Op<string | undefined> =>
     return undefined;
   });
 
-const sitesAtReport = (run: Run, inputs: ReportInputs): Op<CodemodResult> =>
-  op('sitesAtReport')(async (ctx): Promise<CodemodResult> => {
+const sitesAtReport = (run: Run, inputs: ReportInputs): Op<Sites> =>
+  op('sitesAtReport')(async (ctx): Promise<Sites> => {
     const { codemod, codemodTexts } = inputs;
     const texts = await ctx.use(textsOf(run.cwd, [...codemodTexts.keys()], run.ports));
     return {
-      ...codemod,
       applied: followSites(codemod.applied ?? [], codemodTexts, texts),
       residual: followSites(codemod.residual, codemodTexts, texts),
     };
@@ -196,7 +205,8 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
       sites,
       mapping: rows,
       dependencies: dependenciesOf(inputs.outcome, split, inputs.plan, added),
-      generated: generatedPaths(inputs.generated),
+      generated: generatedPaths(inputs),
+      ...clashesOf(inputs),
       repairRounds: inputs.repaired.rounds,
       ...(repairNote === undefined ? {} : { repairNote }),
       ...(spansNote === undefined ? {} : { spansNote }),

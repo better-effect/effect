@@ -56,11 +56,11 @@ export function eslintConfigOf(
   rules: Readonly<Record<string, unknown>> = {},
 ): string {
   return textOf(
-    `import { configs } from '@better-effect/lint';`,
+    `import lint from '@better-effect/lint';`,
     `import tseslint from 'typescript-eslint';`,
     `export default [`,
     `  { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins: { '@typescript-eslint': tseslint.plugin } },`,
-    `  ...configs['${preset}'],`,
+    `  ...lint.configs['${preset}'],`,
     `  { files: ['**/*.ts'], rules: ${JSON.stringify(rules)} },`,
     `];`,
   );
