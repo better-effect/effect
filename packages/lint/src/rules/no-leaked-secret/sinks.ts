@@ -1,7 +1,7 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { beCallee } from '../../kit/better-effect-imports.ts';
+import { visibleBeCallee } from '../../kit/better-effect-imports.ts';
 import { isNamedErrorCall } from '../../kit/failure-tag.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
@@ -16,6 +16,7 @@ export const LOGGER_METHODS: readonly string[] = Object.freeze([
 ]);
 
 export interface SinkContext {
+  readonly host: Context;
   readonly names: ReadonlyMap<string, BeName>;
   readonly namespaces: ReadonlyMap<string, string>;
   readonly taggedClassNames: ReadonlySet<string>;
@@ -56,7 +57,7 @@ function inSpanAttributes(
   trail: readonly NodeRecord[],
   context: SinkContext,
 ): boolean {
-  const callee = beCallee(call['callee'], context.names, context.namespaces);
+  const callee = visibleBeCallee(context.host, call['callee'], context.names, context.namespaces);
   if (callee?.pkg !== 'opentelemetry' || callee.name !== 'withSpan') return false;
   const object = trail.at(-1);
   const property = trail.at(-2);

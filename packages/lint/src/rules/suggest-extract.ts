@@ -8,6 +8,7 @@ import { isTestFile } from '../kit/test-file.ts';
 import { createProgramRegistries } from '../kit/program-registries.ts';
 import { programOf } from '../kit/program-of.ts';
 import { importSources } from '../kit/imports.ts';
+import { wrapperChain } from '../kit/wrappers.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -81,11 +82,12 @@ export const createSuggestExtractRule = (): YagniRule =>
             registry.replaceFile(REGISTRY_KEY, file, []);
             return;
           }
+          const names = betterEffectNames(program);
+          const namespaces = betterEffectNamespaces(program);
           const occurrences = collectOccurrences(
             asRecord(program),
             context.sourceCode.text,
-            betterEffectNames(program),
-            betterEffectNamespaces(program),
+            (call) => wrapperChain(call, names, namespaces, context),
             importSources(program),
             {
               judged: !isEdgeFile(file, context.cwd, DEFAULT_EDGE_DIRS),

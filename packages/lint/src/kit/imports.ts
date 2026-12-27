@@ -1,7 +1,7 @@
 import type { Context, Node, Scope, Variable } from '@oxlint/plugins';
 import { asRecord, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { listOf, scopeAt } from './node-guards.ts';
+import { listOf, referenceTo, scopeAt } from './node-guards.ts';
 
 export interface ImportedName {
   readonly source: string;
@@ -42,20 +42,16 @@ function importedOf(specifier: NodeRecord, local: string): string | undefined {
   return type === 'ImportSpecifier' ? (nameOrValueOf(specifier['imported']) ?? local) : undefined;
 }
 
-const TYPE_DEFINITION = 'Type';
-
 function isImportBinding(variable: Variable): boolean {
   const first = variable.defs.at(0);
   return first?.type === 'ImportBinding';
 }
 
-function definitionKind(definition: { readonly type: string }): string {
-  return definition.type;
-}
-
-function bindsValue(variable: Variable): boolean {
-  if (variable.defs.length === 0) return true;
-  return variable.defs.some((definition) => definitionKind(definition) !== TYPE_DEFINITION);
+function isModuleImport(variable: Variable): boolean {
+  return variable.defs.some(
+    (definition) =>
+      definition.type === 'ImportBinding' && definition.parent?.type === 'ImportDeclaration',
+  );
 }
 
 export function resolvesToImport(scope: Scope | null, name: string): boolean {
@@ -104,8 +100,8 @@ export function isImportedFromBetterEffect(
 export function isImportedCallee(context: Context, callee: NodeRecord): boolean {
   const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
   if (!isRecord(root) || root['type'] !== 'Identifier') return false;
-  const variable = variableNamed(scopeOf(context, callee), String(root['name']), bindsValue);
-  return variable !== undefined && isImportBinding(variable);
+  const variable = referenceTo(root, scopeOf(context, root))?.resolved;
+  return variable != null && isModuleImport(variable);
 }
 
 export function importedLocalNames(statement: unknown): readonly string[] {
