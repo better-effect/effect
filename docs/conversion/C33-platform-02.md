@@ -813,7 +813,7 @@ Package fate: see package summary (`packages/platform/cloudflare/index`): out of
 
 Upstream purpose: A tracer that records the library's spans into the trace Cloudflare already collects for each Worker invocation, using the runtime's custom-span API. Runtime-created spans for `fetch` and binding calls then nest under the application span that made them, and Cloudflare exports the trace, so there is no exporter or flush. It needs `AsyncLocalStorage`, cannot honour explicit parents or root spans, drops span events, and stops recording spans that outlive their invocation.
 
-Module disposition: open → Q-C24-02 (existing). Today: `traced('handleRequest', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
+Module disposition: open → Q-C24-02 (existing). Today: `withSpan('handleRequest', op)` from `@better-effect/opentelemetry` over `@opentelemetry/api`, with Workers' built-in tracing switched on in `wrangler.jsonc`; which provider is registered on Workers is the open part Verified 29 Nov: `tracing` from `cloudflare:workers` and `ctx.tracing` exist (beta); see Q-API-adapter-workers-05.
 
 Package fate: see package summary (`packages/platform/cloudflare/index`): out of scope; Cloudflare's own primitives are the durable platform
 

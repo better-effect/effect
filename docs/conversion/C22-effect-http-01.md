@@ -492,7 +492,7 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 
 Upstream purpose: Upstream's outgoing HTTP client: a service with `execute` and one shortcut per method, plus combinators that return a modified client (map the request, transform or filter the response, handle errors, retry including a transient-error preset, timeout, rate limit, circuit breaker, cookie jar, redirects) and tracing switches.
 
-Module disposition: platform → `fetch` (taken from `deps`), lifted once into an op that fails with `NetworkError | HttpStatusError`; resilience comes from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout` and `@better-effect/opentelemetry` `traced`
+Module disposition: platform → `fetch` (taken from `deps`), lifted once into an op that fails with `NetworkError | HttpStatusError`; resilience comes from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout` and `@better-effect/opentelemetry` `withSpan`
 
 Package fate: see package summary (`http/index`): no `@better-effect/http`. Client side is `fetch` plus `@better-effect/core`/`@better-effect/schedule`; server side is the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (DL-05)
 
@@ -2208,7 +2208,7 @@ A substring search, promoted to a public module.
 
 Upstream purpose: Barrel of upstream's HTTP toolkit (`effect/unstable/http`): a full HTTP client, a server with router, middleware and static files, the request/response/body/header/cookie models both share, multipart parsing, MIME and status tables, trace-header propagation, and (in batch C23) URL, URL-parameter, HTML-template and problem-details helpers.
 
-Module disposition: platform → no `@better-effect/http`. Client side: `fetch` + `@better-effect/core` (`airlock`, `timeout`, `recover`) + `@better-effect/schedule` `retry` + `@better-effect/opentelemetry` `traced`. Server side: the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (or the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`)), whose handlers call `run`
+Module disposition: platform → no `@better-effect/http`. Client side: `fetch` + `@better-effect/core` (`airlock`, `timeout`, `recover`) + `@better-effect/schedule` `retry` + `@better-effect/opentelemetry` `withSpan`. Server side: the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (or the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`)), whose handlers call `run`
 
 Package fate: not needed as a package: there is no `@better-effect/http` (DL-05, G1 parity row 'HTTP … out of core'). The client half is the platform (`fetch`, `Request`, `Response`, `Headers`, `URL`) plus existing `@better-effect/*` combinators; the server half is a recipe concern (the Hono recipe (`airlocks/hono.ts`), the Fastify recipe (`airlocks/fastify.ts`), the Workers recipe (`airlocks/workers.ts`), the Lambda recipe (`airlocks/lambda.ts`) in G2); cookies, MIME, multipart and trace headers go to verified npm packages. Two things are open: whether to ship a small `fetch` lifter (Q-C22-01) and what the server recipes export (Q-C22-04)
 
@@ -2222,7 +2222,7 @@ Package fate: not needed as a package: there is no `@better-effect/http` (DL-05,
 | `FindMyWay` | namespace-re-export | `out-of-scope` | `new Hono()` / `fastify()`; standalone `findMyWay()` | See `http/FindMyWay`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `Headers` | namespace-re-export | `platform` | `new Headers(init)` | See `http/Headers` |
 | `HttpBody` | namespace-re-export | `platform` | `body: JSON.stringify(value)` and the other `BodyInit` kinds | See `http/HttpBody` |
-| `HttpClient` | namespace-re-export | `open` | Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` | Should better-effect ship the lifter (`send`, `NetworkError`, `HttpStatusError`, a `Retry-After`-aware policy), and if so where: a new the HTTP client recipe (`airlocks/http.ts`), or `@better-effect/core` (it has zero dependencies but HTTP is 'out of core' in G1)? Or recipe only, as these files assume? For: every team writes the same lines and the failure classes will differ per repo. Against: G2's recipe list has no fetch entry and `airlock` already does the lifting |
+| `HttpClient` | namespace-re-export | `open` | Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `withSpan('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` | Should better-effect ship the lifter (`send`, `NetworkError`, `HttpStatusError`, a `Retry-After`-aware policy), and if so where: a new the HTTP client recipe (`airlocks/http.ts`), or `@better-effect/core` (it has zero dependencies but HTTP is 'out of core' in G1)? Or recipe only, as these files assume? For: every team writes the same lines and the failure classes will differ per repo. Against: G2's recipe list has no fetch entry and `airlock` already does the lifting |
 | `HttpClientError` | namespace-re-export | `core` | `type HttpFailure = NetworkError \| HttpStatusError \| BadBody \| EmptyBodyError \| ParseError` (`NamedError` classes) | See `http/HttpClientError` |
 | `HttpClientRequest` | namespace-re-export | `platform` | `new Request(url, { method: 'POST', headers, body })` | See `http/HttpClientRequest` |
 | `HttpClientResponse` | namespace-re-export | `platform` | `Response`; `await use(decode(User)(await res.json()))` | See `http/HttpClientResponse` |
@@ -2297,7 +2297,7 @@ Thirty-one modules reimplementing the half of the web platform that was already 
 
 **Provided or proposed by better-effect, or still open** (3)
 
-- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `traced('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
+- `index.HttpClient` → Q-C22-01. Today: `const user = await use(decode(User)(await (await use(send(url))).json()))` with the 15-line app-owned `send` lifter over `deps.fetch` (recipe in `http/HttpClient`), wrapped as needed: `withSpan('getUser', retry(timeout(getUser(id), 5_000), { times: 3 }))` (`open`)
 - `index.HttpClientError` → `type HttpFailure = NetworkError | HttpStatusError | BadBody | EmptyBodyError | ParseError` (`NamedError` classes) (`core`)
 - `index.HttpEffect` → Q-C22-04. Today: `app.get('/users/:id', async (c) => { const r = await run(loadUser(c.req.param('id')), deps, { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : toResponse(r.error) })` (`open`)
 

@@ -8,7 +8,7 @@
 
 Upstream purpose: Three layers that switch on upstream's devtools integration: they replace the current tracer with one that mirrors every span to a devtools server over a socket, either an existing socket, a WebSocket to a given URL, or a WebSocket built from the global constructor (default `ws://localhost:34437`).
 
-Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `traced('loadUser', op)` from `@better-effect/opentelemetry` produces the spans
+Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `withSpan('loadUser', op)` from `@better-effect/opentelemetry` produces the spans
 
 Package fate: see package summary (`devtools/index`)
 

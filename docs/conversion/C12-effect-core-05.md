@@ -797,7 +797,7 @@ For UI state the framework's own reactive primitive is the right tool; these are
 
 Upstream purpose: A hook object that is told when fibers start, suspend, resume and end inside a region, a context reference holding the active supervisor, a way to stack two of them, and a layer that installs one.
 
-Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `traced` are the lifecycle record
+Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `withSpan` are the lifecycle record
 
 Package fate: see package summary
 
@@ -1106,7 +1106,7 @@ Diffing is a solved, standalone problem; pick by output format.
 
 Upstream purpose: The tracing abstraction of the runtime: the tracer and span interfaces (identity, parent, attributes, events, links, status, kind), span options, references that hold the active tracer, the parent span, propagation and trace-level settings, and a built-in in-memory tracer used when no exporter is installed.
 
-Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("loadUser", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `withSpan("loadUser", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
 
 Package fate: see package summary
 

@@ -620,7 +620,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 Upstream purpose: Three interchangeable implementations of upstream's HTTP client for Node: one on `fetch` (re-exported from core), one on Undici with a scoped or process-global dispatcher and default request options held in a fiber reference, and one on `node:http` / `node:https` with a scoped pair of agents. Each comes as constructor, service tag and several layer combinations; the non-fetch clients also handle protocol upgrades.
 
-Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `traced` (C22 `http/HttpClient`)
+Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `withSpan` (C22 `http/HttpClient`)
 
 Package fate: see package summary (`packages/platform/node/index`): not needed; only `runMain` survives, in the process-main recipe (`airlocks/main.ts`)
 
