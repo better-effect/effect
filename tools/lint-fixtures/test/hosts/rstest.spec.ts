@@ -422,8 +422,10 @@ const BODY_PARAMETER_FILE: readonly string[] = [
   'export function register(options: object, body: () => void): void {',
   "  it.skipIf(false)('takes its body as a parameter', body);",
   "  it.runIf(true)('takes its options and its body as parameters', options, body);",
+  "  it.runIf(true)('takes its body after literal options', { timeout: 1 }, body);",
   '  expect(1).toBe(1);',
   '  expect(2).toBe(2);',
+  '  expect(3).toBe(3);',
   '}',
 ];
 
