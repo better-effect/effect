@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isArray, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -283,10 +284,9 @@ const ruleFileExists = (id: string): boolean =>
   existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`));
 
 describe('[editor-tooling] the mapping of the Effect editor tooling and the editor setup', () => {
-  it('[ET-01] the repository recommends the ESLint and oxlint extensions and no others', () => {
+  it('[ET-01] [regression] the repository recommends the ESLint and oxlint extensions and no others', () => {
     const parsed: unknown = JSON.parse(read('.vscode/extensions.json'));
-    const recommendations: unknown =
-      typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'recommendations') : [];
+    const recommendations = propertyOf(parsed, 'recommendations', isArray);
     expect(recommendations).toEqual(['dbaeumer.vscode-eslint', 'oxc.oxc-vscode']);
   });
 
