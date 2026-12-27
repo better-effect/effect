@@ -15,6 +15,7 @@ interface Asked {
 interface Given {
   readonly board: Board;
   readonly live: string | undefined;
+  readonly second?: string;
   readonly comments?: string;
   readonly worker?: Worker;
   readonly limit?: number;
@@ -33,9 +34,14 @@ function row(label: string): string {
 const DECISION = row('kind:decision');
 const FEATURE = row('kind:feature');
 const NOW_KEY = 'o/r/blockers-now-1';
+const SECOND_NOW_KEY = 'o/r/blockers-now-2';
 const CATEGORIES: readonly string[] = ['facts', 'criteria', 'standards', 'design'].map(
   (category) => `plan-review:${category}`,
 );
+
+function blockerRow(number: number, state: string, labels: readonly string[] = []): string {
+  return JSON.stringify({ number, state, labels });
+}
 
 function line(number: number, state: string, blockedBy = 0): Issue {
   return { ...issue(number, [`stage:${state}`]), blockedBy };
@@ -52,6 +58,7 @@ function claimRow(stage: string): string {
 function cacheOf(given: Given, asked: Asked[]): Cache {
   const answer = (key: string): string | undefined => {
     if (key.includes('/comments-')) return given.comments ?? '';
+    if (key === SECOND_NOW_KEY && given.second !== undefined) return given.second;
     return key.includes('/blockers-now-') ? given.live : DECISION;
   };
   return {
@@ -185,5 +192,32 @@ describe('pick command: the blockers are read again before a line is listed', ()
       given.push(read === undefined ? 'no read' : valueOf(await runOp(read)));
     }
     expect(given).toStrictEqual([[], undefined]);
+  });
+
+  it('[PKCB-11] an open blocker that is no decision takes the line off the list at any place in the answer (valid)', async () => {
+    const closedFirst = blockerRow(944, 'closed');
+    const closedSecond = blockerRow(753, 'closed');
+    const decision = blockerRow(9, 'open', ['kind:decision']);
+    const feature = blockerRow(2227, 'open', ['stage:plan-review', 'priority:P2']);
+    const answers: readonly (readonly string[])[] = [
+      [closedFirst, closedSecond, feature],
+      [decision, feature],
+      [feature],
+      [feature, closedFirst],
+    ];
+    const given: (readonly number[])[] = [];
+    for (const rows of answers) {
+      const lines = board([line(1, 'plan', 1)]);
+      const found = await listed({ board: lines, live: rows.join('\n') }, PICK_DETAILS);
+      given.push(numbersOf(found));
+    }
+    expect(given).toStrictEqual([[], [], [], []]);
+  });
+
+  it('[PKCB-12] a line that the new read refuses takes no room in the list (valid)', async () => {
+    const lines = board([line(1, 'plan'), line(2, 'plan'), line(3, 'plan')]);
+    const found = await listed({ board: lines, live: FEATURE, second: '', limit: 1 }, PICK_DETAILS);
+    expect(numbersOf(found)).toStrictEqual([2]);
+    expect(found.asked.map(({ key }) => key)).toStrictEqual([NOW_KEY, SECOND_NOW_KEY]);
   });
 });
