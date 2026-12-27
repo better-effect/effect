@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T142406Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 6 requests changes for one AC 7 correctness gap. LVR-07 passes a default-first packed manifest that resolves to the off module under development. The round 5 MS-04 finding is fixed. Return #466 to RED.",
+  "verification": "Reviewed all five files, approved issue, history, diff, PR checks and CI 52121646598. inputs/test-report.md at 6e093ff59af5def43b556022a476bfae967e3655 and merged main shows 13/13 kernel AssertionErrors (12 ERR_PACKAGE_IMPORT_NOT_DEFINED, one absent packed entry), 4/4 core Errors (ERR_MODULE_NOT_FOUND) and 1/4 tools AssertionErrors (missing tracker), three passes each run.\nAC 1-12 map to kernel LVR-01..12. 1 held child runs under waiting root with finite starts (also 08). 2 all five endings clear records. 3 concurrent names get distinct ids. 4 abort keeps settling/stop until release. 5 two spawns link to outer. 6 default selects off, empty records, same result. 7 pack must preserve exports and select development before default. In inputs/test-report-r2.md and -r2-2.md LVR-07 passed both orders, but the development resolution control selected off with default first (F07), blocking freeze. 8 snapshots stay distinct, frozen and stable. 9 hook re-entry records each call once. 10 pre-abort leaves no record. 11 throwing getters read once preserve states and result. 12 changing reasons are copied once per snapshot.\n13 existing suites and API must remain compatible after GREEN build. 14 inputs/test-report-r1.md through -r1-4.md show MS-04 accepts the approved directive and rejects block, same-line and multi-rule disables. Lint and op inspection remain. 15 GREEN checks built selection, bundles, negative control and dist scan. 16 full preflight and CI pending implementation. 17 owner-only merge, no agent queue. 18 LVR-13 retains parent identity until sink completion. 19 core LVR-14..17 require all/race/any/timeout children under outer, removal on release and final success with no records.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
