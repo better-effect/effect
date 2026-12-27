@@ -81,11 +81,19 @@ function mustBeRead(options: CompilerOptions, variable: Variable): boolean {
   });
 }
 
-function dropsLastRead({ context, services, options, call, result }: Rewrite): boolean {
-  const kept = rootVariableOf(context, result);
+function isKeptImport(variable: Variable, kept: ReadonlySet<string | undefined>): boolean {
+  return kept.has(variable.name) && variable.defs.some(({ type }) => type === 'ImportBinding');
+}
+
+function dropsLastRead(
+  { context, services, options, call, result }: Rewrite,
+  imports: ReadonlySet<string | undefined>,
+): boolean {
+  const root = rootVariableOf(context, result);
   const dropsVariable = variablesUsedIn(context, nodesOf(call['arguments'])).some(
     ({ variable }) =>
-      variable !== kept &&
+      variable !== root &&
+      !isKeptImport(variable, imports) &&
       mustBeRead(options, variable) &&
       variable.defs.some((definition) => !isInside(asRecord(definition.name), call)) &&
       !isReadOutside(variable, call),
@@ -95,6 +103,8 @@ function dropsLastRead({ context, services, options, call, result }: Rewrite): b
 }
 
 const CONTINUATION: Readonly<RegExp> = Object.freeze(/^[(+\-/<[`]/u);
+
+const KEYWORD_END: Readonly<RegExp> = Object.freeze(/[a-z]$/u);
 
 function separatorFor({ sourceCode }: Context, declaration: NodeRecord): string {
   const statements = nodesOf(asRecord(sourceCode.ast)['body']);
@@ -143,21 +153,29 @@ function importFixes(
   return added === '' ? [] : [{ range: [end, end], text: `, ${added}` }];
 }
 
-function namespaceFixes(call: NodeRecord, callee: NodeRecord, text: string): readonly Fix[] {
-  const prefix = `${String(identifierName(callee['object']))}.`;
-  return [{ range: span(call), text: `${prefix}panic(${prefix}causeOf(${text}))` }];
+function callFix({ sourceCode }: Context, call: NodeRecord, text: string): Fix {
+  const [start, end] = span(call);
+  const joins = KEYWORD_END.test(sourceCode.text.slice(Math.max(0, start - 1), start));
+  return { range: [start, end], text: joins ? ` ${text}` : text };
 }
 
 export function rewriteFixes(rewrite: Rewrite): readonly Fix[] {
   const { context, call, result } = rewrite;
   const callee = call['callee'];
-  if (!isRecord(callee) || dropsLastRead(rewrite)) return [];
+  if (!isRecord(callee)) return [];
+  const isNamespace = callee['type'] === 'MemberExpression';
+  const root = identifierName(rootIdentifier(callee));
+  const helpers = isNamespace
+    ? []
+    : ['panic', 'causeOf'].map((imported) => writtenName(rewrite, imported));
+  const imports = new Set([root, ...helpers.map(({ local }) => local)]);
+  if (dropsLastRead(rewrite, imports)) return [];
+  const [panic, causeOf] = isNamespace
+    ? [`${String(root)}.panic`, `${String(root)}.causeOf`]
+    : helpers.map(({ local }) => local);
   const text = context.sourceCode.getText(asNode(result));
-  if (callee['type'] === 'MemberExpression') return namespaceFixes(call, callee, text);
-  const panic = writtenName(rewrite, 'panic');
-  const causeOf = writtenName(rewrite, 'causeOf');
   return [
-    ...importFixes(rewrite, callee, [panic, causeOf]),
-    { range: span(call), text: `${panic.local}(${causeOf.local}(${text}))` },
+    ...(isNamespace ? [] : importFixes(rewrite, callee, helpers)),
+    callFix(context, call, `${String(panic)}(${String(causeOf)}(${text}))`),
   ];
 }
