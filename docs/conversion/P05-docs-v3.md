@@ -423,7 +423,7 @@ Target: new better-effect page "AI: models, tools and structured output" (recipe
 | `Generating text` | new-in-be | `await use(generate({ prompt }))` | N-C07-02 helper over `generateText` |
 | `Generating embeddings` | new-in-be | `await use(embed(values))` | N-C07-02 |
 | `Streaming` | new-in-be | `for await (const part of await use(stream({ prompt }))) …` | N-C07-05; failure typing needs Q-C08-10 |
-| `Tool calling` | new-in-be | `opTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
+| `Tool calling` | new-in-be | `toTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
 
 ## Use these instead
 
@@ -515,7 +515,7 @@ const resilient = fallback(primary, [secondary]);
 
 Upstream page: content/docs/v3/ai/tool-use.mdx
 
-v4 equivalent: none (Tool / Toolkit mapped in API batches: Tool.make -> `opTool`, N-C07-04)
+v4 equivalent: none (Tool / Toolkit mapped in API batches: Tool.make -> `toTool`, N-C07-04)
 
 What it teaches:
 - Tool use lets the model call application functions; the app runs them and returns results
@@ -525,11 +525,11 @@ What it teaches:
 
 Page disposition: merge: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01)
 
-Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01). Reason: Tools are an object of AI SDK tool definitions; `opTool` (N-C07-04) exposes an Op as a tool, with typed failures rendered by an exhaustive record. A toolkit is an object literal and a handler layer is the deps already in the op
+Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" in better-effect page "AI: models, tools and structured output" (recipes over the AI SDK, proposed the AI recipe (`airlocks/ai.ts`), N-C07-01). Reason: Tools are an object of AI SDK tool definitions; `toTool` (N-C07-04) exposes an Op as a tool, with typed failures rendered by an exhaustive record. A toolkit is an object literal and a handler layer is the deps already in the op
 
 ## better-effect page outline
 
-- Define: `opTool({ description, inputSchema: z.object({ searchTerm: z.string() }), op: searchJokes }, { deps, failures })`
+- Define: `toTool({ description, inputSchema: z.object({ searchTerm: z.string() }), op: searchJokes }, { deps, failures })`
 - Toolkit: an object `{ getDadJoke }`
 - Handlers read deps like any op; tests pass fake deps
 - Give tools to the model: `generate({ prompt, tools })`
@@ -538,7 +538,7 @@ Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" i
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-const getDadJoke = opTool({
+const getDadJoke = toTool({
   description: "Search for a dad joke",
   inputSchema: z.object({ searchTerm: z.string() }),
   op: ({ searchTerm }) => searchJokes(searchTerm),
@@ -551,9 +551,9 @@ const r = await use(generate({ prompt: "Tell me a joke about cats", tools }));
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `Tool.make` | new-in-be | `opTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
+| `Tool.make` | new-in-be | `toTool({ description, inputSchema, op }, { deps, failures })` | N-C07-04 |
 | `Toolkit.make` | platform | `{ getDadJoke, other }` object literal; the key is the tool name |  |
-| `Toolkit.toLayer / .handle("GetDadJoke", ...)` | not-needed | the `op` passed to `opTool`; deps captured by the `deps` argument |  |
+| `Toolkit.toLayer / .handle("GetDadJoke", ...)` | not-needed | the `op` passed to `toTool`; deps captured by the `deps` argument |  |
 | `tool parameters / success / failure schemas` | standard | Standard Schema validator with JSON Schema (valibot `z.object`, zod) | Q-C11-08 jsonSchema() |
 | `Tool failure mode (return vs error)` | open | `failures` record by `name`; defect handling is Q-C07-04 |  |
 | `Layer for handlers in tests` | platform | `fakeDeps({ jokes: stubJokes })` from `@better-effect/test` |  |
@@ -563,7 +563,7 @@ const r = await use(generate({ prompt: "Tell me a joke about cats", tools }));
 
 
 
-- [`ai`](https://www.npmjs.com/package/ai) (7.0.184): tool() helper and tool loop. the tool format `opTool` produces; Apache-2.0
+- [`ai`](https://www.npmjs.com/package/ai) (7.0.184): tool() helper and tool loop. the tool format `toTool` produces; Apache-2.0
 - [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelcontextprotocol/sdk) (1.32.2): expose the same ops as MCP tools. one Op, two protocols; MIT
 - [`valibot`](https://www.npmjs.com/package/valibot) (1.5.0): input schemas that carry JSON Schema via `@valibot/to-json-schema`. Standard Schema, tiny; MIT
 
