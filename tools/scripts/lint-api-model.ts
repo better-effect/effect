@@ -1,10 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { err, NamedError } from '@better-effect/core';
+import { err, NamedError, panic, settleSync } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { builtinImports } from '@better-effect/tools-io/typescript-source';
 import type ts from 'typescript';
-import type { ApiRule } from './lint-api-types.ts';
+import type { ApiFinding, ApiRule, PublicApi } from './lint-api-types.ts';
+import { relativeFile } from './lint-api-symbols.ts';
 import { noBareUnknown } from './lint-api-no-bare-unknown.ts';
 import { noEnum } from './lint-api-no-enum.ts';
 import { booleanIsPrefix } from './lint-api/boolean-is-prefix.ts';
@@ -37,9 +40,41 @@ export const NO_NODE_BUILTINS_IN_ROOT_RULE = 'no-node-builtins-in-root';
 export const NODE_BUILTIN_MESSAGE =
   'is a Node builtin that the root entry reaches: move the code that needs it to a subpath entry, so the root entry runs in every runtime (PC-047)';
 
+const ROOT_SUBPATH = '.';
+
+const LIBRARY_TAG = 'scope:lib';
+
+function isLibrary(root: string, file: string): boolean {
+  const packages = path.join(root, 'packages');
+  const [folder = ''] = path.relative(packages, file).split(path.sep, 1);
+  const project = path.join(packages, folder, 'project.json');
+  if (!existsSync(project)) return false;
+  const read = settleSync((): unknown => JSON.parse(readFileSync(project, 'utf8')));
+  if (read.kind !== 'ok') return panic(read.defect);
+  const tags = isRecord(read.value) ? read.value['tags'] : undefined;
+  return isArray(tags) && tags.includes(LIBRARY_TAG);
+}
+
+function rootBuiltins(api: PublicApi): readonly ApiFinding[] {
+  return api.entries
+    .filter(({ subpath, file }) => subpath === ROOT_SUBPATH && isLibrary(api.root, file))
+    .flatMap(({ packageName, subpath, file }) =>
+      builtinImports(api.program, file).map((found) => ({
+        rule: NO_NODE_BUILTINS_IN_ROOT_RULE,
+        packageName,
+        subpath,
+        exportName: '',
+        file: relativeFile(api.root, found.file),
+        line: found.line,
+        name: found.specifier,
+        message: NODE_BUILTIN_MESSAGE,
+      })),
+    );
+}
+
 export const noNodeBuiltinsInRoot: ApiRule = {
   id: NO_NODE_BUILTINS_IN_ROOT_RULE,
-  check: notImplemented,
+  check: rootBuiltins,
 };
 
 export const API_RULES: readonly ApiRule[] = [
@@ -56,6 +91,7 @@ export const API_RULES: readonly ApiRule[] = [
   noBareUnknown,
   noEnum,
   noDuplicateConcept,
+  noNodeBuiltinsInRoot,
 ];
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}

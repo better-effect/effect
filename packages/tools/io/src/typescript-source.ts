@@ -1,5 +1,5 @@
-import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 
@@ -31,5 +31,56 @@ export interface BuiltinImport {
   readonly line: number;
 }
 
-export const builtinImports: (program: ts.Program, entryFile: string) => readonly BuiltinImport[] =
-  notImplemented;
+function specifierOf(node: ts.Node): ts.Node | undefined {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (ts.isExternalModuleReference(node)) return node.expression;
+  if (ts.isImportTypeNode(node)) {
+    return ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
+  }
+  const loads = ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+  return loads ? node.arguments[0] : undefined;
+}
+
+function moduleSpecifiers(source: ts.SourceFile): readonly ts.StringLiteralLike[] {
+  const nodes: ts.Node[] = [source];
+  const found: ts.StringLiteralLike[] = [];
+  for (const node of nodes) {
+    const specifier = specifierOf(node);
+    if (specifier !== undefined && ts.isStringLiteralLike(specifier)) found.push(specifier);
+    ts.forEachChild(node, (child) => {
+      nodes.push(child);
+    });
+  }
+  return found;
+}
+
+function isNodeBuiltin(specifier: string): boolean {
+  return specifier.startsWith('node:') || isBuiltin(specifier);
+}
+
+function relativeSource(
+  checker: ts.TypeChecker,
+  specifier: ts.StringLiteralLike,
+): ts.SourceFile | undefined {
+  const relative = specifier.text.startsWith('.');
+  const symbol = relative ? checker.getSymbolAtLocation(specifier) : undefined;
+  return symbol?.declarations?.find((node) => ts.isSourceFile(node));
+}
+
+export function builtinImports(program: ts.Program, entryFile: string): readonly BuiltinImport[] {
+  const checker = program.getTypeChecker();
+  const entry = program.getSourceFile(entryFile);
+  const sources = new Set(entry === undefined ? [] : [entry]);
+  const found: BuiltinImport[] = [];
+  for (const source of sources) {
+    for (const specifier of moduleSpecifiers(source)) {
+      if (isNodeBuiltin(specifier.text)) {
+        const { line } = source.getLineAndCharacterOfPosition(specifier.getStart(source));
+        found.push({ specifier: specifier.text, file: source.fileName, line: line + 1 });
+      }
+      const next = relativeSource(checker, specifier);
+      if (next !== undefined) sources.add(next);
+    }
+  }
+  return found;
+}
