@@ -48,6 +48,10 @@ function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
+function keysOf(value: unknown): readonly string[] {
+  return isRecord(value) ? Object.keys(value) : [];
+}
+
 function recordsOf(value: unknown): readonly unknown[] {
   const records = field(value, 'records');
   return Array.isArray(records) ? records : [];
@@ -164,7 +168,9 @@ describe('the development live registry', () => {
       expect(manifestProcess.status, manifestProcess.stderr).toBe(0);
       const manifest: unknown = JSON.parse(manifestProcess.stdout);
       const imports = field(manifest, 'imports');
-      expect(field(imports, '#live-registry')).toStrictEqual(PACKED_REGISTRY_IMPORT);
+      const registryImport = field(imports, '#live-registry');
+      expect(registryImport).toStrictEqual(PACKED_REGISTRY_IMPORT);
+      expect(keysOf(registryImport)).toStrictEqual(['development', 'default']);
       expect(field(manifest, 'exports')).toStrictEqual(PUBLISHED_EXPORTS);
     } finally {
       rmSync(directory, { recursive: true, force: true });
