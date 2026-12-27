@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T031851Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "Request merge queue entry for PR #5145 at approved head eb0dbd93877e6ef08018fe04819d3f6572d26f4d and record QUEUED on #589. All 13 checks passed and no review requests remain open.",
+  "verification": "inputs/pr.json, pull.json and branch.md agree on eb0dbd93877e6ef08018fe04819d3f6572d26f4d. PR #5145 is open, ready and clean. In inputs/pr-comments.json, valorkin approved that exact head in code review #8110395418. The earlier red review #8109451004 resolved both rounds of findings and matches the PR's RED-SHA. No unanswered requests remain. pr-reviews.json and pr-review-comments.json are empty. pr-threads.json reports zero threads with no error or truncation. inputs/pr-checks.json reports 13/13 successes, including review/verdict, Verdict, Gates, all four Tools shards and aggregate CI (run 52043403536). DL-460 identifies the shared valorkin account as an organization member. That same account authored the plan approval in issue-comments.json and the RED scope gate passed. inputs/diff.patch matches #589's approved scope. Both timeout docs and the abort table name TimeoutLimitError, ParseError declares its own members without ParseErrorBase, and the regression cases guard both private brands. The issue dropped the removed api-map generator. None of the four changed files requires an owner merge. inputs/queue-state.json shows this head with no entry or events and markers.txt shows no previous QUEUED marker. This is the first queue request.",
+  "effects": [
+    { "kind": "queue-pr" },
+    { "kind": "comment", "on": "issue", "marker": "queued", "bodyFile": "bodies/queued.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/commands/queue-a-pr.md",
+      "ai-sdlc/common-knowledge/review/queue-state.md",
+      "ai-sdlc/common-knowledge/gates/in-the-merge-queue.md",
+      "ai-sdlc/setup/tracker.md",
+      "ai-sdlc/repository/config/repository.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/review/merge-ready.md",
+        "missing": "The input comments expose trusted but omit author association. Checked DL-460 in docs/architecture/arc42/D1.md and the RED scope membership check for the shared valorkin account."
+      }
+    ]
+  }
+}
