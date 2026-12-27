@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { MAX_REPAIR_ROUNDS, parseTscOutput, repairLoop } from '../src/repair.ts';
+import { parseTscOutput, repairLoop } from '../src/repair.ts';
 import type { Exec } from '../src/ports.ts';
 import {
+  PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
+  linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
@@ -30,12 +32,45 @@ const CLASSIFY_SOURCE = [
   '',
 ].join('\n');
 
+const DEEP_CHAIN_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  "class NotFound extends Error { override readonly name = 'NotFound' as const; }",
+  'export const load = (id: string) =>',
+  "  op<{ errors: NotFound }>('load')(async ({ fail }) => fail(new NotFound(id)));",
+  "export const level1 = op<{ errors: never }>('level1')(async ({ use }) => use(load('x')));",
+  "export const level2 = op<{ errors: never }>('level2')(async ({ use }) => use(level1));",
+  "export const level3 = op<{ errors: never }>('level3')(async ({ use }) => use(level2));",
+  "export const level4 = op<{ errors: never }>('level4')(async ({ use }) => use(level3));",
+  "export const level5 = op<{ errors: never }>('level5')(async ({ use }) => use(level4));",
+  "export const level6 = op<{ errors: never }>('level6')(async ({ use }) => use(level5));",
+  '',
+].join('\n');
+
 afterAll(cleanupProjects);
 
 describe('repair', () => {
-  it('[repair] the default round limit is 5', () => {
-    expect(MAX_REPAIR_ROUNDS).toBe(5);
-  });
+  it(
+    '[repair] the default round limit is 5',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': DEEP_CHAIN_SOURCE,
+        'package.json': '{"type":"module"}',
+      });
+      await linkWorkspace(dir, ['core']);
+      const at = locate(DEEP_CHAIN_SOURCE, "load('x')));");
+      const { ports, calls } = scriptedTsc([
+        diagnostic('src/a.ts', at, 2345, 'scripted type error'),
+      ]);
+      const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
+      const text = await readFileText(dir, 'src/a.ts');
+      expect(result.rounds).toBe(5);
+      expect(calls).toHaveLength(6);
+      expect(text).not.toContain("op<{ errors: never }>('level5')");
+      expect(text).toContain("op<{ errors: never }>('level6')");
+      expect(result.exitCode).toBe(3);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[repair] a clean project needs no round', async () => {
     const dir = await makeProject({ 'src/a.ts': NOT_FOUND_SOURCE });
