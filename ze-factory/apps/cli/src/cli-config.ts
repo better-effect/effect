@@ -392,5 +392,5 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
   for (const problem of unknownKeysIn(root)) problems.push(problem);
   return problems.length === 0
     ? ok(harnesses === undefined ? config : { ...config, harnesses })
-    : err(new UsageError({ message: `the config file has no valid ${shownList(problems)}` }));
+    : err(new UsageError({ message: `the config file has no valid ${shownList(problems, root)}` }));
 }

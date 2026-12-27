@@ -34,17 +34,55 @@ export function unknownKeysIn(root: unknown): readonly string[] {
 
 const LIST_CHARS_SAFE_TO_ESCAPE = 2 ** 26;
 
-export function shownList(problems: readonly string[]): string {
-  const shown: string[] = [];
+interface Named {
+  readonly prefix: string;
+  readonly names: string[];
+}
+
+function gatePrefixes(root: unknown): readonly string[] {
+  const gates = isRecord(root) ? root['gates'] : undefined;
+  if (!isRecord(gates)) return [];
+  return Object.keys(gates)
+    .map((name) => `gates.${name}.`)
+    .toSorted((left, right) => right.length - left.length);
+}
+
+function textOf({ prefix, names }: Named): string {
+  const joined = names.join(', ');
+  return names.length === 1 ? `${prefix}${joined}` : `${prefix}{${joined}}`;
+}
+
+function compactList(problems: readonly string[], prefixes: readonly string[]): string {
+  const entries: Named[] = [];
+  const shared = new Map<string, Named>();
   let room = LIST_CHARS_SAFE_TO_ESCAPE;
+  let more = 0;
   for (const problem of problems) {
-    if (problem.length > room) break;
-    shown.push(problem);
-    room -= problem.length + 2;
+    const prefix = prefixes.find((each) => problem.startsWith(each)) ?? '';
+    const name = problem.slice(prefix.length);
+    const open = shared.get(prefix);
+    const cost = open === undefined ? problem.length + 4 : name.length + 2;
+    if (cost > room) {
+      more += 1;
+      continue;
+    }
+    room -= cost;
+    if (open !== undefined) {
+      open.names.push(name);
+      continue;
+    }
+    const entry = { prefix, names: [name] };
+    entries.push(entry);
+    if (prefix !== '') shared.set(prefix, entry);
   }
-  const more = problems.length - shown.length;
-  if (more === 0) return shown.join(', ');
-  return shown.length === 0
-    ? `${String(more)} names too long to show`
-    : `${shown.join(', ')}, and ${String(more)} more`;
+  if (entries.length === 0) return `${String(more)} names too long to show`;
+  const shown = entries.map((entry) => textOf(entry)).join(', ');
+  return more === 0 ? shown : `${shown}, and ${String(more)} more`;
+}
+
+export function shownList(problems: readonly string[], root: unknown): string {
+  const length = problems.reduce((sum, problem) => sum + problem.length + 2, -2);
+  return length <= LIST_CHARS_SAFE_TO_ESCAPE
+    ? problems.join(', ')
+    : compactList(problems, gatePrefixes(root));
 }
