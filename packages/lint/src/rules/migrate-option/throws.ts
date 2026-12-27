@@ -1,6 +1,7 @@
-import { identifierName, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { editOf, isStableSubject, variableAtName } from './representation.ts';
+import { isKnownAbsent } from './absence.ts';
+import { editOf, isStableSubject, textOf, variableAtName } from './representation.ts';
 import type { Edit, Finding, Representation, Scan } from './representation.ts';
 import {
   argumentsOf,
@@ -64,21 +65,27 @@ function subjectOf(scan: Scan, call: NodeRecord, member: ThrowMember): NodeRecor
   return isStableSubject(scan, subject) ? subject : undefined;
 }
 
-function isErrorHidden(scan: Scan, call: NodeRecord): boolean {
-  return (variableAtName(scan, call, 'Error')?.defs.length ?? 0) > 0;
+function isNameHidden(scan: Scan, call: NodeRecord, name: string): boolean {
+  return (variableAtName(scan, call, name)?.defs.length ?? 0) > 0;
 }
 
 function defaultThrown(scan: Scan, call: NodeRecord, name: string): Thrown | undefined {
-  if (isErrorHidden(scan, call)) return undefined;
+  if (isNameHidden(scan, call, 'Error')) return undefined;
   return { text: `new Error('${name} is missing')`, sources: [] };
+}
+
+function isTypedArrow(handler: NodeRecord): boolean {
+  return isRecord(handler['typeParameters']) || isRecord(handler['returnType']);
 }
 
 function thrownOf(scan: Scan, call: NodeRecord, name: string): Thrown | undefined {
   const [, handler] = argumentsOf(call);
   if (handler === undefined) return defaultThrown(scan, call, name);
   const source = handler['type'] === 'Identifier' ? handler : plainArrowBody(handler, 0);
+  if (source === undefined) return undefined;
+  if (isTypedArrow(handler)) return { text: `(${textOf(scan, handler)})()`, sources: [handler] };
   const text = noneText(handler, scan);
-  return source === undefined || text === undefined ? undefined : { text, sources: [source] };
+  return text === undefined ? undefined : { text, sources: [source] };
 }
 
 function throwParts(scan: Scan, call: NodeRecord, member: ThrowMember): ThrowParts | undefined {
@@ -99,11 +106,15 @@ function separatorAt(scan: Scan, start: number): string {
   return lead.trim() === '' ? `\n${lead}` : ' ';
 }
 
+function testText(scan: Scan, call: NodeRecord, name: string, plain: boolean): string {
+  if (!plain) return `${name}.kind !== 'some'`;
+  return `${name} === ${isNameHidden(scan, call, 'undefined') ? 'void 0' : 'undefined'}`;
+}
+
 function editFor(scan: Scan, call: NodeRecord, parts: ThrowParts, decided: Representation): Edit {
   const { name, statement, thrown } = parts;
   const plain = decided === 'plain';
-  const test = plain ? `${name} === undefined` : `${name}.kind !== 'some'`;
-  const guard = `if (${test}) throw ${thrown};`;
+  const guard = `if (${testText(scan, call, name, plain)}) throw ${thrown};`;
   if (statement['type'] === 'ExpressionStatement') return editOf(statement, guard);
   const [start] = rangeOf(statement);
   const [callStart, end] = rangeOf(call);
@@ -117,6 +128,7 @@ export function throwFinding(scan: Scan, call: NodeRecord, member: ThrowMember):
   if (parts === undefined) return shape(call);
   const decided = decidedOperand(scan, call, parts.subject);
   if (typeof decided !== 'string') return decided;
+  if (isKnownAbsent(scan, parts.subject)) return { ...shape(call), holdsEdits: true };
   const edit = editFor(scan, call, parts, decided);
   return { node: call, messageId: 'autoGetOrThrow', edit };
 }

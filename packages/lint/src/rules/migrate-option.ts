@@ -127,7 +127,7 @@ function truthinessFinding(scan: Scan, node: NodeRecord): Finding | undefined {
       : typedOptionOperand(scan, checker, node);
   return operand === undefined
     ? undefined
-    : { node: operand, messageId: 'fallbackTruthiness', truthiness: true };
+    : { node: operand, messageId: 'fallbackTruthiness', holdsEdits: true };
 }
 
 function callFinding(scan: Scan, node: NodeRecord): Finding | undefined {
@@ -168,12 +168,9 @@ function collectFindings(context: Context, program: Node): readonly Finding[] {
   const scan =
     base.typed === undefined ? { ...base, optionNames: optionNamesOf(base, nodes) } : base;
   const found = nodes.flatMap((node) => findingsForNode(scan, node));
-  if (!found.some((finding) => finding.truthiness === true)) return found;
-  return found.map((finding) =>
-    finding.truthiness === true
-      ? { node: finding.node, messageId: finding.messageId, truthiness: true }
-      : { node: finding.node, messageId: finding.messageId },
-  );
+  return found.some((finding) => finding.holdsEdits === true)
+    ? found.map(({ node, messageId }) => ({ node, messageId }))
+    : found;
 }
 
 export const migrateOptionRule: YagniRule = Object.freeze(

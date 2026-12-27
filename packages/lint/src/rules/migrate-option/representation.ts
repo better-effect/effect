@@ -22,7 +22,7 @@ export interface Finding {
   readonly node: NodeRecord;
   readonly messageId: string;
   readonly edit?: Edit;
-  readonly truthiness?: true;
+  readonly holdsEdits?: true;
 }
 
 export interface Scan {
