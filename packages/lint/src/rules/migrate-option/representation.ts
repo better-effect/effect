@@ -257,7 +257,7 @@ export function optionNamesOf(scan: Scan, nodes: readonly NodeRecord[]): Readonl
   return new Set(nodes.flatMap((node) => annotatedOptionName(scan, node) ?? []));
 }
 
-function declaredByEffect(checker: TypeChecker, symbol: TsSymbol): boolean {
+export function declaredByEffect(checker: TypeChecker, symbol: TsSymbol): boolean {
   return checker.getFullyQualifiedName(symbol).includes('effect');
 }
 
