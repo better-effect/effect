@@ -147,7 +147,7 @@ async function resumed(parts: TestDeps, driven: Driven): Promise<void> {
   await flushed(parts);
 }
 
-describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before; When a stronger word comes during the resume stop, Then now runs the stop now (RSM-75), drain goes to the next start (RSM-76), and resume changes nothing (RSM-77); When the stop aborts a slot task, Then no new task of that slot starts (RSM-84), and the event log holds one stop-ended (RSM-85); When the pool makes a room, Then the resume stop aborts it and removes no room (RSM-88)', () => {
+describe('loop resume stop', () => {
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
     const state = sampleState({ slots: [slotOf('w-1', 7, FRESH), slotOf('w-2', 8, LATE)] });
     const { parts, driven, seen } = worldOf(state);

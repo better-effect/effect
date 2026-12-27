@@ -38,7 +38,7 @@ function cooldown(patch: Partial<Cooldown> = {}): Cooldown {
   };
 }
 
-describe('director-fault: unit tests generated from this BDD description: Given the cause of a failed run and the cooldown record of an item, When the runner classifies the cause and counts the failures, Then the model failures and the failures of the agent-director or the machine count apart, either count at 2 skips the item, and the skip line names who failed', () => {
+describe('director-fault', () => {
   it('[ADDF-01] every cause that the director or the machine makes is director-side (valid)', () => {
     const causes = [
       'prepare-failed: pnpm nx run website:sync',
@@ -341,7 +341,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
   });
 });
 
-describe('transient causes: unit tests generated from this BDD description: Given the cause of a failed run, When the runner asks whether the cause is transient, Then the causes of an outage, a lost session or a provider wait and the prefixes ownership-unknown and continue-refused are transient, a tool fault of a gate and a model cause are not, and the new causes are director-side', () => {
+describe('transient causes', () => {
   it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale, provider-wait and agent-error, and the prefixes ownership-unknown and continue-refused (valid)', () => {
     expect(TRANSIENT_CAUSES).toEqual([
       'outage',
@@ -398,7 +398,7 @@ describe('transient causes: unit tests generated from this BDD description: Give
   });
 });
 
-describe('director record time: unit tests generated from this BDD description: Given a director count with or without a time and a stage, When the runner reads the skip line or the state schema, Then a count with no time or an old time reads as 0, and the schema accepts the time and the stage as text only', () => {
+describe('director record time', () => {
   it('[ADDF-40] the state schema accepts a director record with at and stage, and refuses an at that is not a string (invalid)', () => {
     const state = (director: unknown) => ({
       version: 4,
@@ -440,7 +440,7 @@ describe('director record time: unit tests generated from this BDD description: 
   });
 });
 
-describe('clamp of the cooldowns: unit tests generated from this BDD description: Given cooldown records with times in the future, or with every cooldown and count ended, When the runner clamps the list at a time, Then a future time is set to the time now or to now plus the cooldown, and a record with nothing left is dropped', () => {
+describe('clamp of the cooldowns', () => {
   const TIMES = { cooldownMs: 1_800_000, failureWindowMs: ITEM_FAILURE_WINDOW_MS };
 
   it('[ADDF-32] clampCooldowns sets a future failedAt and director.at to now and caps until at now plus the cooldown (exceptional)', () => {

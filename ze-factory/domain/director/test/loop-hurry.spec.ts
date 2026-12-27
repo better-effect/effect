@@ -10,7 +10,7 @@ import { done } from './support/quiet-steps.ts';
 
 const CLAIM = { issue: 7, ref: 'claim/red-7', leaseUntil: '2026-12-18T11:00:00Z' };
 
-describe('loop hurry: unit tests generated from this BDD description: Given a stop now that a third signal cut short, When the end of the runner hangs, Then the runner ends within 20 seconds with 130 and names each unreleased claim, and the end step is told to hurry', () => {
+describe('loop hurry', () => {
   it('[ADLP-39] a third signal during a stop now ends the runner within 20 seconds with 130 and names each unreleased claim, with no new release try (exceptional)', async () => {
     const hurried: (boolean | undefined)[] = [];
     let stoppedAt = 0;

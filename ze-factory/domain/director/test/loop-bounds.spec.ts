@@ -12,7 +12,7 @@ const ordered = (): SlotRecord => sampleSlot({ phase: 'ordered', run: sampleRun(
 
 const END_WAIT_MS = KILL_GRACE_MS + 600;
 
-describe('loop bounds: unit tests generated from this BDD description: Given tasks of slots that never end, When the runner ends, Then it waits for them at most 30 seconds, aborts the rest, waits the kill grace and logs the keys that are left, and it stops the start beat before the end line', () => {
+describe('loop bounds', () => {
   it('[ADLP-24] the end waits for the live tasks at most 30 seconds, then aborts them, waits for the grace and logs tasks-left with their keys (exceptional)', async () => {
     const endedAt: number[] = [];
     let stoppedAt = 0;

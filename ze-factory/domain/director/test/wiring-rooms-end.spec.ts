@@ -63,13 +63,13 @@ async function keep(
   input: ReturnType<typeof contextOf>,
   path: string,
   instance: string,
-  runID = ENDED_RUN,
+  runId = ENDED_RUN,
 ): Promise<void> {
   await valueOf(input.base.git.addWorktree({ kind: 'detached', path, commitish: 'origin/main' }));
-  await valueOf(input.base.git.markWorktree(path, runID, instance));
+  await valueOf(input.base.git.markWorktree(path, runId, instance));
 }
 
-describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room whose owner cannot be read is kept, logged and counted, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report and is logged as a failed retire with its reason, and one event tells the start with the number of rooms and the time limit and one event tells the end with the counts and the time (ADRE-01 to ADRE-09), and a room that a restarted runner of the same home marked and the room of an order that is not released are kept', () => {
+describe('wiring rooms at the end', () => {
   it('[ADRE-01] an idle slot room of this runner is removed with the plain remove and logged as retired, and the report is the same (valid)', async () => {
     const t = contextOf();
     await keep(t, t.room, instanceOf(t.c));
