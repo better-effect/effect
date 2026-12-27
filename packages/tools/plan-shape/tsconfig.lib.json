@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../plan-base-check/tsconfig.lib.json" },
+    { "path": "../../kernel/tsconfig.lib.json" },
+    { "path": "../test-support/tsconfig.lib.json" }
+  ]
+}

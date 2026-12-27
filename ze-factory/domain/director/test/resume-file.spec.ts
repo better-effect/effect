@@ -8,7 +8,9 @@ const DATA: ResumeData = {
   startId: 'start-1',
   at: 1000,
   pausedUntil: { all: 5000, search: 7000 },
-  queue: [{ slot: 'a', since: 10 }],
+  queue: [
+    { slot: 'a', issue: 7, kind: 'request', label: 'spec', since: 10, passed: 2, leftAt: 1000 },
+  ],
 };
 
 function depsOf(): Parameters<typeof writeResume>[0] {
@@ -47,6 +49,16 @@ describe('resume file: unit tests generated from this BDD description: Given the
         '{"startId":"a","at":1,"pausedUntil":{"all":-4,"core":"soon","search":9},"queue":[{"slot":"x"},3],"stop":"now","new":true}',
       ),
     ).toStrictEqual({ startId: 'a', at: 1, pausedUntil: { search: 9 }, queue: [] });
+    const [place] = DATA.queue;
+    const queue = [place, { slot: 'a', since: 10 }, { ...place, kind: 'check' }];
+    const broken = [
+      { ...place, passed: -1 },
+      { ...place, label: 7 },
+      { ...place, leftAt: 'x' },
+    ];
+    expect(
+      parseResume(JSON.stringify({ ...DATA, queue: [...queue, ...broken] }))?.queue,
+    ).toStrictEqual([place]);
     expect(parseResume('{"startId":"a","at":1,"pausedUntil":7}')?.pausedUntil).toStrictEqual({});
   });
 });

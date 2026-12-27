@@ -80,13 +80,19 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
   it('[CI-11] the release check is a root script outside pnpm check', () => {
     const manifest: unknown = JSON.parse(readRepoFile('package.json'));
-    expect(manifest).toHaveProperty(['scripts', 'release:check'], 'nx run tools:tested-reuse');
+    expect(manifest).toHaveProperty(
+      ['scripts', 'release:check'],
+      'nx run-many -t tested-reuse,release-record --output-style=static',
+    );
     const project: unknown = JSON.parse(readRepoFile('tools/project.json'));
     expect(project).toHaveProperty(['targets', 'tested-reuse', 'cache'], false);
     expect(project).toHaveProperty(
       ['targets', 'tested-reuse', 'options', 'command'],
       'node tools/scripts/tested-reuse.ts',
     );
+    const tool: unknown = JSON.parse(readRepoFile('packages/tools/release-version/project.json'));
+    expect(tool).toHaveProperty(['targets', 'release-record', 'cache'], false);
     expect(checkScript()).not.toContain('tested-reuse');
+    expect(checkScript()).not.toContain('release-record');
   });
 });

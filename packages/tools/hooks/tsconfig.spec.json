@@ -11,6 +11,9 @@
   "include": ["test/**/*.ts", "rstest.config.ts"],
   "references": [
     {
+      "path": "../changed-files/tsconfig.lib.json"
+    },
+    {
       "path": "./tsconfig.lib.json"
     },
     {

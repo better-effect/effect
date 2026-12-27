@@ -39,7 +39,6 @@ export {
   countsOf,
   directorExpired,
   directorFailuresAfter,
-  GATE_FAULT_LIMIT,
   isDirectorSideCause,
   isGateFaultCause,
   isRunnerFaultCause,
@@ -97,8 +96,10 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  UpkeepLane,
   ShortByCoresConfig,
   PermissionPromptsConfig,
+  RedCaseJudgeConfig,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
@@ -106,6 +107,8 @@ export type {
 } from './director-config.ts';
 export { CAP_STOP_CAUSE, SELF_UPDATE_CUT_CAUSE, stopCauseOf } from './stop-cause.ts';
 export type { StopSource } from './stop-cause.ts';
+export { DEFAULT_STATE_FILE } from './state-file-config.ts';
+export type { StateFileConfig } from './state-file-config.ts';
 export { FAULTS_OFF } from './faults-config.ts';
 export type { FaultsConfig } from './faults-config.ts';
 export {
@@ -141,7 +144,7 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
-export { DEFAULT_FLOW } from './flow-config.ts';
+export { DEFAULT_FLOW, DEFAULT_READY_PLANS } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
 export type { GaugesConfig, OtelConfig } from './otel-config.ts';
@@ -177,6 +180,8 @@ export { DEFAULT_EARLY_GATES } from './early-gates-config.ts';
 export type { EarlyGatesConfig } from './early-gates-config.ts';
 export { gateLanesProblem } from './gate-lanes-config.ts';
 export type { GateLanesConfig } from './gate-lanes-config.ts';
+export { DEFAULT_CODE_REVIEW } from './code-review-config.ts';
+export type { CodeReviewConfig } from './code-review-config.ts';
 export { DEFAULT_GATE_JUDGE } from './gate-judge-config.ts';
 export { DEFAULT_LINT_PARTS } from './lint-parts-config.ts';
 export type { LintPartsConfig } from './lint-parts-config.ts';
@@ -197,6 +202,7 @@ export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-re
 export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
 export {
   CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   GATE_EXECUTOR_KINDS,
   GATE_READ_PRIORITIES,
@@ -221,6 +227,13 @@ export {
 export type { RequestExecutorConfig, RequestExecutorKind } from './request-executor-config.ts';
 export { DEFAULT_CLEANUP } from './cleanup-config.ts';
 export type { CleanupConfig } from './cleanup-config.ts';
+export {
+  DEFAULT_WIP_PUSH,
+  issueOfWipRef,
+  WIP_BRANCHES,
+  WIP_BRANCH_WORDS,
+  wipBranchOf,
+} from './wip-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -231,7 +244,6 @@ export {
   VENDOR_HOLD_CAUSES,
   boundedEvidence,
   dueHolds,
-  escalationDue,
   holdLifted,
   holdWaitMs,
   probeFailed,
@@ -391,6 +403,8 @@ export {
   withWait,
 } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
+export { spansLength, withSpan } from './wait-spans.ts';
+export type { WaitSpan } from './wait-spans.ts';
 export type { BodyEdit, BodyHistory, ReviewThread, ThreadComment } from './review-thread.ts';
 export { PR_CAP_CAUSE, TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { CauseSource, TraceClass } from './trace-class.ts';
@@ -513,6 +527,7 @@ export { insideBy, opMeter, opTimesOf, STEP_SPANS_MAX, timedBy } from './op-time
 export type { OpMeter, OpTimes, TimedSpan } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { Attempt, SerialLock } from './serial-lock.ts';
+export { oldestFirst } from './oldest-first.ts';
 export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';
@@ -537,3 +552,6 @@ export { causeNoted, causesCleared } from './failed-causes.ts';
 export type { FailedCauses } from './failed-causes.ts';
 export { environmentCountOf } from './environment-limit.ts';
 export { afterSent, isUnsent, partSentOf, postedSince } from './unsent.ts';
+export { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from './time-units.ts';
+export { PUSH_CONTENT_REFUSED, PUSH_TRACKING_FAILED } from './push-words.ts';
+export { RUN_ID_TIME_PATTERN } from './run-id-time.ts';

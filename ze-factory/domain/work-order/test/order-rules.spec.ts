@@ -55,8 +55,8 @@ describe('the rules of a work order by kind: unit tests generated from this BDD 
   it('[ORK-06] the test rule of a review and of a read order says that the director runs every command, names the reports and the two requests, and tells no run (valid, invalid)', () => {
     for (const rule of [REVIEW_TEST_RULE, READ_TEST_RULE]) {
       expect(rule).toContain('The director runs every command');
-      expect(rule).toContain('`inputs/test-report.md`');
-      expect(rule).toContain('`inputs/gate-logs/`');
+      expect(rule).toContain('Read the reports that your inputs list.');
+      expect(rule).not.toContain('`inputs/test-report.md`');
       expect(rule).toContain('`run-tests`');
       expect(rule).toContain('`run-target`');
       expect(rule).not.toMatch(/^Run /u);
