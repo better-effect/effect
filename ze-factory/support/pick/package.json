@@ -16,6 +16,7 @@
     "./acting-login": "./src/acting-login.ts",
     "./workflows": "./src/workflows.ts",
     "./model": "./src/model.ts",
+    "./lease": "./src/lease.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
