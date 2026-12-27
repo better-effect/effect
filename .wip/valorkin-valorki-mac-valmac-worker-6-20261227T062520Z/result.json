@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261227T062520Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 5 requests changes on #2410 with two findings. Main added an entry-points conflict and three duplicate test IDs. SX-04 uses a single-letter callback parameter contrary to DL-138. The scope import conflict is already covered.",
+  "verification": "Read the plan, prior reviews, #252 ANSWER Q302, DL-388, DL-138, G8, kernel scope and fake-clock sources, entries and tests, doc pages, PR diff, and proof patch. With the RED declarations and old logic, run the fake-clock and scope-validation specs. CI 51995727932 at 5937e6c3a2 shows 7 kernel and 3 core failures. Invalid sleep with NaN raised the time RangeError, object/getter sleep did not throw, and invalid onExit raised RangeError without the received value. Expected synchronous TypeError naming option, modes and value. inputs/plan-proof.md on a66b362e1 reports 127/127 passing after the proposed fix in nine specs, including 20 fake-clock and 10 scope-validation cases. inputs/plan-base-check.txt exited 1 (#4992), also flagging DSC-01 through DSC-03 taken by #4987. inputs/changed-lint.txt exited 0 for 7 existing files with 0 findings. The director's merge in work-order-2.md stopped in packages/kernel/test/entry-points.spec.ts and packages/kernel/test/scope-validation.spec.ts. Inspected both conflicts. No merged run or stale-patch rerun.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
