@@ -108,6 +108,48 @@ describe('[lint-config] the repository lint config builder', () => {
     expect(text.endsWith('}\n')).toBe(true);
   });
 
+  it('[LCP-15] the oxlint config lists the plugin rules first and sorted by id over all top-level blocks, and keeps the order of the other rules', () => {
+    const text = renderOxlintrc(
+      [
+        {
+          rules: {
+            '@better-effect/b': 'error',
+            'unicorn/no-abusive-eslint-disable': 'error',
+            'no-var': 'error',
+            '@better-effect/a': 'warn',
+          },
+        },
+        {
+          files: ['**/*.ts'],
+          rules: {
+            '@better-effect/aa': 'error',
+            'import/no-cycle': 'warn',
+            'no-eval': 'warn',
+            '@better-effect/b': 'off',
+          },
+        },
+        {
+          files: ['**/test/**'],
+          rules: {
+            'unicorn/example': 'off',
+            '@better-effect-x/a': 'off',
+            '@better-effect/d': 'off',
+            '@better-effect/c': 'off',
+          },
+        },
+      ],
+      STATICS,
+      ['**/*.ts'],
+    );
+    const rules =
+      '{"@better-effect/a":"warn","@better-effect/aa":"error","@better-effect/b":"off","unicorn/no-abusive-eslint-disable":"error","no-var":"error","import/no-cycle":"warn","no-eval":"warn"}';
+    const override =
+      '{"@better-effect/c":"off","@better-effect/d":"off","unicorn/example":"off","@better-effect-x/a":"off"}';
+    const compact = JSON.stringify(JSON.parse(text));
+    expect(compact).toContain(`"rules":${rules},"overrides"`);
+    expect(compact).toContain(`"rules":${override}}]`);
+  });
+
   it('[LCP-04] the command takes the root, the config module and the output file, and nothing else', () => {
     expect(argsOf(['--root', '.', '--config', 'c.ts', '--out', 'o.json'])).toStrictEqual({
       root: '.',
@@ -205,7 +247,7 @@ const DEEP_TREE = {
   'apps/one/package.json': '{}',
 };
 
-describe('lint discovery: unit tests generated from this BDD description: Given a workspace file that lists globs with a star at any depth and several package folders, When the packages and the scopes are discovered, Then each folder with a manifest is found once and sorted, a missing folder is skipped, and the sources scope and the folders scope hold the new folder (LCP-11, LCP-12, LCP-13, LCP-14)', () => {
+describe('Workspace discovery with nested globs', () => {
   it('[LCP-11] a glob with two stars finds each folder that holds a manifest, sorted, and several packages folders combine without duplicates (valid)', () => {
     const root = makeTree(DEEP_TREE);
     expect(workspacePackages(root, WORKSPACE, ['zf'])).toStrictEqual(['zf/a/x', 'zf/b/y']);

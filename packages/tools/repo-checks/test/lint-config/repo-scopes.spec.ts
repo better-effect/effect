@@ -6,7 +6,7 @@ import { rootFiles, topLevelFolders, workspacePackages } from '@better-effect/to
 import { PACKAGE_SRC } from '../../../../../tools/config/lint/scope-names.ts';
 import { DISCOVERY } from '../../../../../tools/config/lint/scopes.ts';
 import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
-import { REPO_ROOT, REPO_SCOPES, renderOxlintrc } from './repo-scopes.ts';
+import { REPO_ROOT, REPO_SCOPES, renderOxlintrc, repoRootBlocks } from './repo-scopes.ts';
 
 const OXLINTRC = '.oxlintrc.json';
 const REPO_CHECKS = 'packages/tools/repo-checks';
@@ -34,6 +34,21 @@ const firstDifference = (generated: string, checkedIn: string): string => {
 
 const checkedInText = (): string => readFileSync(path.join(REPO_ROOT, OXLINTRC), 'utf8');
 
+const keysOf = (rules: unknown): readonly string[] => (isRecord(rules) ? Object.keys(rules) : []);
+
+const isPluginId = (id: string): boolean => id.startsWith('@better-effect/');
+
+const inputRuleKeys = (): readonly (readonly string[])[] => {
+  const blocks = repoRootBlocks('oxlint');
+  const isTopLevel = ({ files }: (typeof blocks)[number]): boolean =>
+    files === undefined || JSON.stringify(files) === JSON.stringify(REPO_SCOPES.ts);
+  const joined = Object.fromEntries(
+    blocks.filter(isTopLevel).flatMap((block) => Object.entries(block.rules)),
+  );
+  const others = blocks.filter((block) => !isTopLevel(block)).map((block) => block.rules);
+  return [joined, ...others].map(keysOf);
+};
+
 describe('[lint-config] the repository lint config joins the rows with the repository scopes', () => {
   it('[RC-09] the generated oxlint config is the checked-in .oxlintrc.json', () => {
     const generated = renderOxlintrc();
@@ -50,6 +65,23 @@ describe('[lint-config] the repository lint config joins the rows with the repos
         expect({ key, value: generated[key] }).toStrictEqual({ key, value: checkedIn[key] });
       }
     }
+  });
+
+  it('[CDR-22] the generated oxlint config lists the plugin rules sorted by id and keeps the order of the other rules, in rules and in each override', () => {
+    const generated: unknown = JSON.parse(renderOxlintrc());
+    const config = isRecord(generated) ? generated : {};
+    const overrides: readonly unknown[] = Array.isArray(config['overrides'])
+      ? config['overrides']
+      : [];
+    const written = [config, ...overrides].map((entry) =>
+      keysOf(isRecord(entry) ? entry['rules'] : undefined),
+    );
+    const lists = written.map((ids) => ids.filter(isPluginId));
+    expect(lists[0]?.length).toBeGreaterThan(0);
+    expect(lists).toStrictEqual(lists.map((ids) => [...ids].toSorted()));
+    const otherKeys = (entries: readonly (readonly string[])[]): readonly (readonly string[])[] =>
+      entries.map((ids) => ids.filter((id) => !isPluginId(id)));
+    expect(otherKeys(written)).toStrictEqual(otherKeys(inputRuleKeys()));
   });
 
   it('[LC-07] the generated oxlint config gives no-comments the public exports of the repository, once', () => {

@@ -20,8 +20,6 @@ const ESLINT_HOST: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 
 const TYPE_READERS: ReadonlySet<string> = Object.freeze(
   new Set([
-    'explicit-return-type',
-    'forward-signal',
     'migrate-concurrency',
     'migrate-gen',
     'migrate-option',
