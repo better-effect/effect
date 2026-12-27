@@ -6,7 +6,7 @@ import { REPOSITORY_ROOT } from '../src/index.ts';
 
 const BUNDLE_FOLDER = 'docs/conversion/';
 const EXPORT_FOLDER = 'docs/migration/exports/';
-const PLACEHOLDER = /\b(?:op(?:<[^()]*>)?|traced|startActiveSpan)\(\s*(['"`])name\1/u;
+const PLACEHOLDER = /\b(?:op(?:<[^()]*>)?|withSpan|startActiveSpan)\(\s*(['"`])name\1/u;
 
 function pagesOf(pattern: string): readonly string[] {
   return globSync(pattern, { cwd: REPOSITORY_ROOT })
