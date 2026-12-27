@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T015454Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 4 adds packages/kit/rslib.config.ts (the plan gap) and answers the four findings of red review round 1. RED has four edits left: the quoted kit entry, the RB-941-1 fixture, the TCH-08 error value, and the API report with three doc pages, whose generator text the plan holds because the director skips generators for a new package.",
+  "verification": "Read: issue, verdicts, CI logs, branch diff, reports r1 and r2. Runs on issue-941 merged with 16e05faf (d0edd461), stub / planned logic. plan-base-check exit 1 on the old Base: only rule-settings.ts (#5024), edit still fits; Base is new.\n1 Logger subscribes, op ends ok: four events in order. TCH-01 fails on NotImplemented / passes.\n2 Op fails or throws: one error event, same result. TCH-02, 03, 09, 10: same.\n3 Abort: outcome aborted with the reason. TCH-04, 11: same.\n4 No subscriber: result back, context not read. TCH-06: same; that nothing is published has no direct proof.\n5 Sub-op: own events, ends first. TCH-05: same.\n6 Secret in deps: never in events. TCH-07: same.\n7 Subscriber of error alone gets the failure value: TCH-08 with the new assertion: same.\n8 Library tagged runtime:node is left out, one with the same other tags stays: RB-941-1 fails on its assertion / passes, 17 of 17.\n9 Unchanged callers: the other 16 runtime-entries cases pass; catalogue-tool-packages 6 of 6; other specs ran on earlier bases.\n10 Every gate: open until GREEN. kit:build, kit:size, tools:built-globals, tracing-channel:api-report exit 0 on the repaired backbone; tracing-channel:typecheck exit 0 with the logic. changed-lint: 3 findings without the pages, all for missing pages; with pages, 5 findings, all in the throwaway spec. Not proven: AR-09, repo-scopes with the new scope, doc samples, the logic on Node 24.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
