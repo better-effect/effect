@@ -24,10 +24,11 @@ export function turnTable(): (key: MemoKey) => Turn {
   const last = new Map<MemoKey, { readonly own: Promise<void>; readonly done: Promise<void> }>();
   return (key) => {
     const before = last.get(key)?.done ?? Promise.resolve();
-    let end: () => void = () => undefined;
-    const own = new Promise<void>((resolve) => {
-      end = resolve;
-    });
+    const ended = Promise.withResolvers<undefined>();
+    const own = ended.promise;
+    const end = (): void => {
+      ended.resolve(undefined);
+    };
     const done = (async (): Promise<void> => {
       await own;
       await before;

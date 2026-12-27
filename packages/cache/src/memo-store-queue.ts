@@ -92,9 +92,11 @@ export function storeQueue<A, E>(
   };
 
   const written = async (entry: StoreWrite<A, E>): Promise<void> => {
-    await new Promise<void>((resolve) => {
-      writeThen(entry, resolve);
+    const stored = Promise.withResolvers<undefined>();
+    writeThen(entry, () => {
+      stored.resolve(undefined);
     });
+    await stored.promise;
   };
 
   const remove = (keys: readonly MemoKey[]): void => {

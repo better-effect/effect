@@ -1,4 +1,4 @@
-import { err, ok, panic, settle } from '@better-effect/core';
+import { DEFAULT_CLOCK, err, ok, op, panic, scope, settle } from '@better-effect/core';
 import type { Err, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
 
@@ -168,23 +168,27 @@ export async function deleteStored<A, E>(
   return deleted === true ? 'done' : 'failed';
 }
 
+export async function settledOrAborted(work: Promise<unknown>, signal: AbortSignal): Promise<void> {
+  const finished = Promise.allSettled([work]);
+  if (signal.aborted) return;
+  const waiting = scope(
+    async (s) => {
+      const sleep = op('memo-abort-wait')(async (ctx) => {
+        await DEFAULT_CLOCK.sleep(Number.POSITIVE_INFINITY, { signal: ctx.signal });
+      });
+      const sleeper = s.spawn(settle(sleep));
+      await Promise.race([finished, sleeper.done]);
+    },
+    { onExit: 'abort' },
+  );
+  await settle(waiting)({}, { signal });
+}
+
 export async function waitOrAbort<T>(
   work: Promise<T>,
   signal: AbortSignal | undefined,
 ): Promise<T> {
   if (signal === undefined) return await work;
-  let onAbort = (): void => undefined;
-  const gone = new Promise<void>((resolve) => {
-    onAbort = (): void => {
-      resolve();
-    };
-    if (signal.aborted) resolve();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    await Promise.race([work, gone]);
-    return signal.aborted ? panic(signal.reason) : await work;
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-  }
+  await settledOrAborted(work, signal);
+  return signal.aborted ? panic(signal.reason) : await work;
 }

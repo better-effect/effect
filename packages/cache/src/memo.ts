@@ -5,14 +5,7 @@ import { withHandle } from './memo-handle.ts';
 import { sharesInFlight, usableCapacity } from './memo-options.ts';
 import { persistAtCall, readStored, waitOrAbort } from './memo-persist.ts';
 import type { MemoPersistOptions } from './memo-persist.ts';
-import {
-  committing,
-  consulting,
-  isCancelled,
-  newLoad,
-  readClock,
-  slotTable,
-} from './memo-slots.ts';
+import { committing, consulting, newLoad, readClock, slotTable } from './memo-slots.ts';
 import type { Done, Load, PendingSlot } from './memo-slots.ts';
 import { storeQueue } from './memo-store-queue.ts';
 import type { StoreQueue } from './memo-store-queue.ts';
@@ -176,7 +169,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     load: Load<A, E>,
     ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
-    if (isCancelled(load)) return outcome;
+    if (table.isCancelled(load)) return outcome;
     const consulted = await consult(outcome, load.key);
     if (!table.isCurrent(load)) return consulted.settled;
     const written = commit(load, consulted);
@@ -240,7 +233,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     load.reading = true;
     const found = await waitOrAbort(readStored(stored, key, wall), callerSignal(load, ctx));
     load.reading = false;
-    if (isCancelled(load)) return panic(load.reason);
+    if (table.isCancelled(load)) return panic(load.reason);
     if (found === undefined) return undefined;
     const stays = found.expiresAt === null ? Number.POSITIVE_INFINITY : found.expiresAt - wall;
     table.putRead(load, { kind: 'stored', result: found.result, expiresAt: reading + stays });
@@ -253,14 +246,14 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
-    if (isCancelled(load)) return panic(load.reason);
+    if (table.isCancelled(load)) return panic(load.reason);
     const loading = scope<Result<A, E>, never, R>(
       async (s) => {
         const task = s.spawn(settle(delayed(args)));
         load.stop = (reason): void => {
           task.abort(reason);
         };
-        if (isCancelled(load)) task.abort(load.reason);
+        if (table.isCancelled(load)) task.abort(load.reason);
         const done = await task.done;
         return done.kind === 'ok' ? done.value : done;
       },
@@ -284,7 +277,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const settled = (async (): Promise<Done<A, E>> => {
       await Promise.resolve();
       try {
-        if (isCancelled(load)) return panic(load.reason);
+        if (table.isCancelled(load)) return panic(load.reason);
         if (persist !== undefined && load.kind === 'shared') {
           const hit = await recall(persist, load, ctx);
           if (hit !== undefined) return hit;

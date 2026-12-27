@@ -1,6 +1,7 @@
 import { ok, panic, settle, settleSync } from '@better-effect/core';
 import type { Clock, Err, Ok, Result } from '@better-effect/core';
 import { deliver } from './memo-call.ts';
+import { settledOrAborted } from './memo-persist.ts';
 import type { MemoPersistOptions } from './memo-persist.ts';
 import type { StoreQueue } from './memo-store-queue.ts';
 import type { BaseMemoOptions, MemoKey } from './memo.ts';
@@ -11,7 +12,7 @@ export interface Load<A, E> {
   readonly key: MemoKey;
   readonly kind: 'shared' | 'separate' | 'refresh';
   stop: (reason: unknown) => void;
-  waiters: number;
+  readonly waiting: (AbortSignal | undefined)[];
   cancelled: boolean;
   reason?: unknown;
   outdated: boolean;
@@ -34,11 +35,6 @@ export interface StoredSlot<A, E> {
 
 export type Slot<A, E> = PendingSlot<A, E> | StoredSlot<A, E>;
 
-interface Abandoned {
-  readonly kind: 'aborted';
-  readonly reason: unknown;
-}
-
 const IGNORE_STOP = (): void => undefined;
 
 export function newLoad<A, E>(key: MemoKey, kind: Load<A, E>['kind']): Load<A, E> {
@@ -46,16 +42,12 @@ export function newLoad<A, E>(key: MemoKey, kind: Load<A, E>['kind']): Load<A, E
     key,
     kind,
     stop: IGNORE_STOP,
-    waiters: 0,
+    waiting: [],
     cancelled: false,
     outdated: false,
     reading: false,
     staleRead: false,
   };
-}
-
-export function isCancelled<A, E>(load: Load<A, E>): boolean {
-  return load.cancelled;
 }
 
 export function readClock(clock: Clock): number {
@@ -70,6 +62,7 @@ export interface SlotTable<A, E> {
   readonly track: (load: Load<A, E>) => void;
   readonly untrack: (load: Load<A, E>) => void;
   readonly isCurrent: (load: Load<A, E>) => boolean;
+  readonly isCancelled: (load: Load<A, E>) => boolean;
   readonly outdate: (key: MemoKey) => void;
   readonly remove: (key: MemoKey) => void;
   readonly removeAll: () => readonly MemoKey[];
@@ -108,11 +101,30 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     if (loads?.size === 0) open.delete(load.key);
   };
 
+  const abandonIfAllLeft = (load: Load<A, E>, reason: unknown): void => {
+    if (load.cancelled || !load.waiting.every((signal) => signal?.aborted === true)) return;
+    load.cancelled = true;
+    load.reason = reason;
+    if (load.kind !== 'shared') load.outdated = true;
+    if (load.slot !== undefined) {
+      if (slots.get(load.key) === load.slot) slots.delete(load.key);
+      if (refreshing.get(load.key) === load.slot) refreshing.delete(load.key);
+    }
+    load.stop(reason);
+  };
+
+  const isCancelled = (load: Load<A, E>): boolean => {
+    const last = load.waiting.at(-1);
+    if (last !== undefined) abandonIfAllLeft(load, last.reason);
+    return load.cancelled;
+  };
+
   const isCurrent = (load: Load<A, E>): boolean => {
+    const cancelled = isCancelled(load);
     if (load.outdated) return false;
     if (load.kind !== 'shared') return true;
     const held = slots.get(load.key);
-    return held === load.slot || (load.cancelled && held === undefined);
+    return held === load.slot || (cancelled && held === undefined);
   };
 
   const putRead = (load: Load<A, E>, slot: StoredSlot<A, E>): void => {
@@ -149,45 +161,22 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     else put(key, slot);
   };
 
-  const abandon = (load: Load<A, E>, signal: AbortSignal): void => {
-    load.waiters -= 1;
-    if (load.waiters > 0) return;
-    load.cancelled = true;
-    load.reason = signal.reason;
-    if (load.kind !== 'shared') load.outdated = true;
-    if (load.slot !== undefined) {
-      if (slots.get(load.key) === load.slot) slots.delete(load.key);
-      if (refreshing.get(load.key) === load.slot) refreshing.delete(load.key);
-    }
-    load.stop(signal.reason);
-  };
-
   const waitFor = async (
     { load, settled }: PendingSlot<A, E>,
     signal: AbortSignal,
   ): Promise<Done<A, E>> => {
-    let onAbort: () => void = () => undefined;
-    const gone = new Promise<Abandoned>((resolve) => {
-      onAbort = (): void => {
-        abandon(load, signal);
-        resolve({ kind: 'aborted', reason: signal.reason });
-      };
-      if (signal.aborted) onAbort();
-      else signal.addEventListener('abort', onAbort, { once: true });
-    });
-    try {
-      const winner = await Promise.race([settled, gone]);
-      return winner.kind === 'aborted' ? panic(winner.reason) : winner;
-    } finally {
-      signal.removeEventListener('abort', onAbort);
-    }
+    const over = settledOrAborted(settled, signal);
+    if (!signal.aborted) await over;
+    if (!signal.aborted) return await settled;
+    abandonIfAllLeft(load, signal.reason);
+    return panic(signal.reason);
   };
 
   const join = async (
     pending: PendingSlot<A, E>,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> => {
-    pending.load.waiters += 1;
+    pending.load.waiting.push(signal);
     return signal === undefined ? await pending.settled : await waitFor(pending, signal);
   };
 
@@ -199,6 +188,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     track,
     untrack,
     isCurrent,
+    isCancelled,
     outdate,
     remove,
     removeAll,
