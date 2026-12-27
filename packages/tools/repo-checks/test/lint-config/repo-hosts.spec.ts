@@ -13,7 +13,6 @@ import {
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
 import { PLUGIN_PREFIX } from '@better-effect/lint';
-import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
@@ -38,7 +37,6 @@ const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
-  'local/no-shared-copy',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
 ]);
@@ -63,6 +61,9 @@ const entries = [
   ...CATALOGUE.map((row) => ({ ...row, internal: settingsOf(row) })),
   ...BORROWED_ROWS,
 ];
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const hostNames = (value: unknown): readonly string[] => {
   if (typeof value === 'string') return [value];
