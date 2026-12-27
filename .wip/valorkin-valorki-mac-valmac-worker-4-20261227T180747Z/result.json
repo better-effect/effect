@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261227T180747Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "return-a-pr-with-a-conflict",
+  "summary": "PR #5065 is dirty against origin/main and 1 commit behind. Hand off to green with MERGE CONFLICT on issue #2699. No verdict.",
+  "verification": "Read inputs/pr.json: PR #5065 mergeable is false, mergeState is dirty, head c867d65e957ada97a27917d552ae870a8ce9a838, branch issue-2699. Read inputs/branch.md: the branch is 26 commits ahead of origin/main 4094b3269549fb00bedbdf277999b501362dbbf8 and 1 commit behind. Read inputs/transitions.md row code-conflict: code-review to green on MERGE CONFLICT on the issue, with no verdict. The conflict step ends this review before acceptance criteria, so this result attaches no user scenario and no test evidence. The failed Verdict and CI checks are the unapproved-head pair named in the work order and are not a code finding.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "conflict",
+      "bodyFile": "bodies/merge-conflict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-conflict"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
