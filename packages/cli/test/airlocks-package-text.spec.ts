@@ -21,7 +21,7 @@ async function importerWithPackage(): Promise<string> {
 afterAll(cleanupProjects);
 
 describe('cli/airlocks/package-text', () => {
-  it('[PTX-01] a file of an installed package is read as UTF-8 text', async () => {
+  it('[PTX-01] [regression] a file of an installed package is read as UTF-8 text', async () => {
     const from = await importerWithPackage();
     expect(readPackageText(PACKAGE_NAME, TEXT_PATH, from)).toStrictEqual({
       kind: 'ok',
@@ -29,7 +29,7 @@ describe('cli/airlocks/package-text', () => {
     });
   });
 
-  it('[PTX-02] a package that is not installed gives a PackageTextMissing with the package and the path', async () => {
+  it('[PTX-02] [regression] a package that is not installed gives a PackageTextMissing with the package and the path', async () => {
     const from = await importerWithPackage();
     const read = readPackageText('@example/absent', TEXT_PATH, from);
     const error = read.kind === 'failure' ? read.error : undefined;
@@ -39,7 +39,7 @@ describe('cli/airlocks/package-text', () => {
     expect(error?.cause).toBeDefined();
   });
 
-  it('[PTX-03] a file that the package does not hold gives a PackageTextMissing with the package and the path', async () => {
+  it('[PTX-03] [regression] a file that the package does not hold gives a PackageTextMissing with the package and the path', async () => {
     const from = await importerWithPackage();
     const read = readPackageText(PACKAGE_NAME, 'src/airlock/absent.ts', from);
     const error = read.kind === 'failure' ? read.error : undefined;

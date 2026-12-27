@@ -209,7 +209,7 @@ function expectRow(row: Row): void {
 }
 
 describe('sql-pg/classify', () => {
-  it('[SQK-01] a pg 23505 error is a UniqueViolation with its code, constraint, cause and message', () => {
+  it('[SQK-01] [regression] a pg 23505 error is a UniqueViolation with its code, constraint, cause and message', () => {
     const thrown = { code: '23505', constraint: 'users_email_key', message: 'duplicate key value' };
     const failure = toDatabaseFailure(thrown);
     expect(failure).toBeInstanceOf(UniqueViolation);
@@ -223,35 +223,35 @@ describe('sql-pg/classify', () => {
   });
 
   for (const row of PG_TABLE) {
-    it(`[SQK-02] the listed SQLSTATE ${row.label} gives ${row.expected.name}`, () => {
+    it(`[SQK-02] [regression] the listed SQLSTATE ${row.label} gives ${row.expected.name}`, () => {
       expectRow(row);
     });
   }
 
   for (const row of PG_FALLBACKS) {
-    it(`[SQK-03] the unlisted SQLSTATE ${row.label} gives ${row.expected.name} by its class`, () => {
+    it(`[SQK-03] [regression] the unlisted SQLSTATE ${row.label} gives ${row.expected.name} by its class`, () => {
       expectRow(row);
     });
   }
 
   for (const row of MYSQL_ROWS) {
-    it(`[SQK-04] the MySQL code ${row.label} gives ${row.expected.name}`, () => {
+    it(`[SQK-04] [regression] the MySQL code ${row.label} gives ${row.expected.name}`, () => {
       expectRow(row);
     });
   }
 
-  it('[SQK-05] an unlisted MySQL number with SQLSTATE 40001 is a SerializationFailure', () => {
+  it('[SQK-05] [regression] an unlisted MySQL number with SQLSTATE 40001 is a SerializationFailure', () => {
     const failure = toDatabaseFailure({ errno: 1180, sqlState: '40001', message: 'commit failed' });
     expect(describedOf(failure)).toEqual({ name: 'SerializationFailure', code: '40001' });
   });
 
   for (const row of SQLITE_ROWS) {
-    it(`[SQK-06] the SQLite code ${row.label} gives ${row.expected.name}`, () => {
+    it(`[SQK-06] [regression] the SQLite code ${row.label} gives ${row.expected.name}`, () => {
       expectRow(row);
     });
   }
 
-  it('[SQK-07] the constraint field wins over the name in the message and is trimmed', () => {
+  it('[SQK-07] [regression] the constraint field wins over the name in the message and is trimmed', () => {
     const failure = toDatabaseFailure({
       code: 'ERR_SQLITE_ERROR',
       errcode: 2067,
@@ -266,12 +266,12 @@ describe('sql-pg/classify', () => {
   });
 
   for (const row of SOCKET_ROWS) {
-    it(`[SQK-08] the socket code ${row.label} gives ${row.expected.name}`, () => {
+    it(`[SQK-08] [regression] the socket code ${row.label} gives ${row.expected.name}`, () => {
       expectRow(row);
     });
   }
 
-  it('[SQK-09] an Error instance is read in the same way as a plain object', () => {
+  it('[SQK-09] [regression] an Error instance is read in the same way as a plain object', () => {
     const thrown = new DriverError({ code: 'ECONNRESET', message: 'read ECONNRESET' });
     const failure = toDatabaseFailure(thrown);
     expect(describedOf(failure)).toEqual({ name: CONNECTION, code: 'ECONNRESET' });
@@ -280,7 +280,7 @@ describe('sql-pg/classify', () => {
   });
 
   for (const row of MESSAGE_ROWS) {
-    it(`[SQK-10] with no code, the message "${row.label}" gives ${row.expected.name}`, () => {
+    it(`[SQK-10] [regression] with no code, the message "${row.label}" gives ${row.expected.name}`, () => {
       expectRow(row);
     });
   }
@@ -288,26 +288,26 @@ describe('sql-pg/classify', () => {
 
 describe('sql-pg/classify/inputs', () => {
   for (const row of LOST_ROWS) {
-    it(`[SQK-11] ${row.label} after COMMIT was sent gives CommitOutcomeUnknown`, () => {
+    it(`[SQK-11] [regression] ${row.label} after COMMIT was sent gives CommitOutcomeUnknown`, () => {
       const failure = toDatabaseFailure(row.thrown, { commitSent: true });
       expect(describedOf(failure)).toEqual({ ...row.expected, name: 'CommitOutcomeUnknown' });
       expect(failure.cause).toBe(row.thrown);
     });
 
-    it(`[SQK-12] ${row.label} with commitSent false stays ConnectionFailed`, () => {
+    it(`[SQK-12] [regression] ${row.label} with commitSent false stays ConnectionFailed`, () => {
       const failure = toDatabaseFailure(row.thrown, { commitSent: false });
       expect(describedOf(failure)).toEqual(row.expected);
     });
   }
 
   for (const row of KEPT_ROWS) {
-    it(`[SQK-13] commitSent does not change ${row.label}, which is no lost connection`, () => {
+    it(`[SQK-13] [regression] commitSent does not change ${row.label}, which is no lost connection`, () => {
       const failure = toDatabaseFailure(row.thrown, { commitSent: true });
       expect(describedOf(failure)).toEqual(row.expected);
     });
   }
 
-  it('[SQK-14] commitSent is read once', () => {
+  it('[SQK-14] [regression] commitSent is read once', () => {
     let reads = 0;
     const options = {
       get commitSent(): boolean {
@@ -319,7 +319,7 @@ describe('sql-pg/classify/inputs', () => {
     expect(reads).toBe(1);
   });
 
-  it('[SQK-15] a DrizzleQueryError is unwrapped: the cause is the inner driver error', () => {
+  it('[SQK-15] [regression] a DrizzleQueryError is unwrapped: the cause is the inner driver error', () => {
     const cause = { code: '23505', constraint: 'users_email_key', message: 'duplicate key value' };
     const failure = toDatabaseFailure({ name: 'DrizzleQueryError', message: 'failed', cause });
     expect(describedOf(failure)).toEqual({
@@ -331,14 +331,14 @@ describe('sql-pg/classify/inputs', () => {
     expect(failure.message).toBe('duplicate key value');
   });
 
-  it('[SQK-16] a wrapper with a query and params is unwrapped by its shape', () => {
+  it('[SQK-16] [regression] a wrapper with a query and params is unwrapped by its shape', () => {
     const cause = { code: '40P01', message: 'deadlock detected' };
     const failure = toDatabaseFailure({ query: 'update users', params: [], cause });
     expect(failure.name).toBe('Deadlock');
     expect(failure.cause).toBe(cause);
   });
 
-  it('[SQK-17] any other error with a cause is not unwrapped', () => {
+  it('[SQK-17] [regression] any other error with a cause is not unwrapped', () => {
     const thrown = { message: 'request failed', cause: { code: '23505' } };
     const failure = toDatabaseFailure(thrown);
     expect(failure.name).toBe('DatabaseError');
@@ -346,7 +346,7 @@ describe('sql-pg/classify/inputs', () => {
   });
 
   for (const thrown of [null, undefined, '23505', 23_505]) {
-    it(`[SQK-18] the thrown ${typeof thrown} ${String(thrown)} is a DatabaseError that keeps it`, () => {
+    it(`[SQK-18] [regression] the thrown ${typeof thrown} ${String(thrown)} is a DatabaseError that keeps it`, () => {
       const failure = toDatabaseFailure(thrown);
       expect(describedOf(failure)).toEqual({ name: 'DatabaseError' });
       expect(failure.cause).toBe(thrown);
@@ -354,7 +354,7 @@ describe('sql-pg/classify/inputs', () => {
     });
   }
 
-  it('[SQK-19] a throwing getter is never called and gives a DatabaseError', () => {
+  it('[SQK-19] [regression] a throwing getter is never called and gives a DatabaseError', () => {
     let calls = 0;
     const thrown = {
       get code(): string {
@@ -368,7 +368,7 @@ describe('sql-pg/classify/inputs', () => {
     expect(calls).toBe(0);
   });
 
-  it('[SQK-20] a Proxy whose traps throw gives a DatabaseError', () => {
+  it('[SQK-20] [regression] a Proxy whose traps throw gives a DatabaseError', () => {
     const thrown = new Proxy(
       {},
       {
@@ -381,7 +381,7 @@ describe('sql-pg/classify/inputs', () => {
     expect(Object.is(failure.cause, thrown)).toBe(true);
   });
 
-  it('[SQK-21] a frozen object is classified and kept as the cause', () => {
+  it('[SQK-21] [regression] a frozen object is classified and kept as the cause', () => {
     const plain = Object.freeze({ detail: 'nothing known' });
     const known = Object.freeze({ code: '23505', message: 'duplicate key value' });
     expect(toDatabaseFailure(plain).name).toBe('DatabaseError');
@@ -391,7 +391,7 @@ describe('sql-pg/classify/inputs', () => {
   });
 
   for (const message of ['', 42]) {
-    it(`[SQK-22] the unusable message ${JSON.stringify(message)} is replaced by the class name`, () => {
+    it(`[SQK-22] [regression] the unusable message ${JSON.stringify(message)} is replaced by the class name`, () => {
       const failure = toDatabaseFailure({ code: '42601', message });
       expect(describedOf(failure)).toEqual({ name: 'DatabaseError', code: '42601' });
       expect(failure.message).toBe('DatabaseError');

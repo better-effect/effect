@@ -45,12 +45,12 @@ describe('sql-pg/failures', () => {
       expect(failure.name).toBe(name);
     });
 
-    it(`[SFC-02] ${name} serialises to its name and message, with no cause and no stack`, () => {
+    it(`[SFC-02] [regression] ${name} serialises to its name and message, with no cause and no stack`, () => {
       expect(wireOf(failure)).toStrictEqual({ name, message: name });
     });
   }
 
-  it('[SFC-03] the code and the constraint are serialised when they are known', () => {
+  it('[SFC-03] [regression] the code and the constraint are serialised when they are known', () => {
     const failure = new UniqueViolation({
       cause: 0,
       message: 'duplicate key value',
@@ -65,7 +65,7 @@ describe('sql-pg/failures', () => {
     });
   });
 
-  it('[SFC-04] the kind of a ConstraintViolation stays on the instance and is not serialised', () => {
+  it('[SFC-04] [regression] the kind of a ConstraintViolation stays on the instance and is not serialised', () => {
     const failure = new ConstraintViolation({ cause: 0, code: '23503', kind: 'foreign-key' });
     expect(failure.kind).toBe('foreign-key');
     expect(wireOf(failure)).toStrictEqual({
@@ -76,7 +76,7 @@ describe('sql-pg/failures', () => {
   });
 
   for (const { name, failure } of TRANSIENT_ROWS) {
-    it(`[SFC-05] ${name} is transient`, () => {
+    it(`[SFC-05] [regression] ${name} is transient`, () => {
       expect(isTransient(failure)).toBe(true);
     });
   }
