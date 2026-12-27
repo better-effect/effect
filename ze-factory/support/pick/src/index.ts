@@ -141,6 +141,7 @@ export type {
   Worker,
 } from './model.ts';
 export { choose, chooseWhole } from './choose.ts';
+export { startedOrder } from './choose-started.ts';
 export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,

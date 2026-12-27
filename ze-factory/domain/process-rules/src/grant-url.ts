@@ -1,5 +1,5 @@
 import type { ItemSnapshot } from '@better-effect/zf-model';
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, oldestFirst, wordsOf } from '@better-effect/zf-model';
 
 const GRANT_HEAD = 'REVIEW GRANT ';
 
@@ -18,9 +18,6 @@ export function grantLinkOf(
         (input.stage === 'plan-review' || head === input.head)
       );
     })
-    .toSorted((a, b) => {
-      const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-      return gap === 0 ? a.id - b.id : gap;
-    });
+    .toSorted(oldestFirst);
   return found.at(-1)?.url;
 }

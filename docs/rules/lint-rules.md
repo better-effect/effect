@@ -18,14 +18,13 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                               |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                      |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
-| `no-comments`            | warn for the repository; enforced on touched files                               |
-| `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
-| `suggest-extract`        | warn for the repository; enforced on touched files                               |
+| Rule                     | Reason                                                      |
+| ------------------------ | ----------------------------------------------------------- |
+| `kernel-boundary`        | warn for the repository; enforced on touched files          |
+| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts` |
+| `naming-convention`      | warn for the repository; enforced on touched files; in `ts` |
+| `no-comments`            | warn for the repository; enforced on touched files          |
+| `suggest-extract`        | warn for the repository; enforced on touched files          |
 
 ## airlock-at-edges
 
@@ -160,6 +159,14 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
+- `{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain
+- `{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)
+  - Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
 
 ## max-depth
 
@@ -513,8 +520,16 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `formatIssues(error.issues, { includeInput: true })` and check that the input is not secret; see `#rule-migrate-schema`
 - This formatter is used as a value
   - Fix: Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`
-- A transformation, class, brand or tagged struct has no automatic rewrite
+- A transformation, class or brand has no automatic rewrite
   - Fix: Write a `z.codec` by hand and read the report entry; see `#rule-migrate-schema`
+- A tagged struct schema is an object schema with a `kind` literal
+  - Fix: Write `z.object({ kind: z.literal('Circle'), ... })` from `zod/mini`; see `#rule-migrate-schema`
+- A tagged union schema is a discriminated union on `kind`
+  - Fix: Write `z.discriminatedUnion('kind', [Circle, Square])` from `zod/mini`; see `#rule-migrate-schema`
+- This tagged schema has no automatic rewrite: it needs a different literal tag for each member, and plain fields with no `kind` and no `_tag`
+  - Fix: Write `z.object({ kind: z.literal('Circle'), ... })` by hand, and `z.discriminatedUnion('kind', [...])` for a union; see `#rule-migrate-schema`
+- This tagged schema keeps `_tag`, because `kind` is not safe here: it, or a schema of the same union, is exported, decoded, encoded, used as a value or not mapped, or a comment or another `z` is in the way
+  - Fix: Write the `kind` schema by hand, with a `z.codec` that maps `_tag` to `kind` where the other side still sends `_tag`; see `#rule-migrate-schema`
 - A `Model.Class` has no automatic rewrite yet
   - Fix: Write the sibling schemas by hand: `User = z.object({ ... })`, `UserInsert = z.omit(User, { id: true })`, `UserUpdate = z.partial(UserInsert)`, `UserJson = z.omit(User, { passwordHash: true })`, from `zod/mini`; see `#rule-migrate-schema`
 
