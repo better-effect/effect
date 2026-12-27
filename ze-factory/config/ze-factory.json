@@ -146,6 +146,8 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "sharedLook": true,
+    "upkeepLane": "prepare",
     "prepareStepsApart": true,
     "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
@@ -272,7 +274,7 @@
       "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations(?:-part2)?\\.md$)",
       "writes": [
         "docs/migration/effect-to-better-effect.md",
         "docs/agent-guide/llms-migration.txt"
@@ -394,7 +396,8 @@
     "mergeMainInRun": true,
     "testsAfterMain": true
   },
-  "cleanup": { "removeMerged": true },
+  "cleanup": { "removeMerged": true, "passSeconds": 120 },
+  "stateFile": { "offLoop": true },
   "start": {
     "claimFirst": true,
     "claimOnReady": true,

@@ -708,6 +708,25 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/new-package:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/schema':
+        specifier: workspace:*
+        version: link:../../schema
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/package-check:
     dependencies:
       '@better-effect/kernel':
@@ -842,6 +861,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-new-package':
+        specifier: workspace:*
+        version: link:../new-package
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:../pr-size
