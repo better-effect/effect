@@ -43,6 +43,7 @@ import {
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
+import { leaseEndOf } from './lease.ts';
 import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -57,8 +58,6 @@ interface Read {
   readonly claim: string;
 }
 
-const LEASE_CAP_FACTOR = 2;
-
 function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
@@ -69,11 +68,12 @@ function isLive(
   now: number,
   worker: Worker | undefined,
 ): boolean {
-  const lease = Date.parse(claim.fields.get('lease-until') ?? '');
-  const cap = Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * (worker?.leaseMs ?? DEFAULT_LEASE_MS);
-  return (
-    (released === undefined || claim.createdAt > released.createdAt) && Math.min(lease, cap) > now
-  );
+  const end = leaseEndOf({
+    leaseUntil: claim.fields.get('lease-until') ?? '',
+    editedAt: claim.editedAt,
+    leaseMs: worker?.leaseMs ?? DEFAULT_LEASE_MS,
+  });
+  return (released === undefined || claim.createdAt > released.createdAt) && end > now;
 }
 
 function claimState(

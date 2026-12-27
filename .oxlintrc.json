@@ -857,6 +857,7 @@
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/build-info-check/src/**/*.ts",
         "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
