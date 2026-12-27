@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T023638Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now targets packages/kernel/test/scope-validation.spec.ts, where main runs the scope suite, and answers the three red-review findings: SX-04 checks the scope signal, FK-04 covers an explicit virtual clock, and the new FK-06 pins that now is not read. Base is a66b362e1. The merge has one conflict, an import block, and the plan gives its text.",
+  "verification": "Reproduced on origin/main a66b362e1 with the planned RED edits (inputs/test-report-r1-2.md): 11 of 51 cases fail, all new. Expected: a TypeError that shows the received value. Actual: a bad sleep object or getter does not throw, sleep 'fast' with now NaN gives the error of now, and a bad onExit gives no TypeError. With the planned GREEN edits (inputs/test-report-r1-5.md) 9 spec files, 127 cases, 0 failed, so the same cases pass after the fix. A wrong implementation (inputs/test-report-r1.md) fails exactly SX-04 and FK-04, the two gaps of the red review. inputs/target-runs/r1-3-tools-changed-lint.log: exit 0, 10 files, 0 findings. inputs/target-runs/r1-4-kernel-typecheck.log: exit 0. inputs/plan-base-check.txt had exit code 1 on the old body: three core scope specs gone from main in #4959; the new body names the kernel paths and the new Base. The merge of main into the branch stops only in packages/kernel/test/scope-validation.spec.ts; I read the conflict, and it is the import block. Not run: the merged branch, vocabulary, jscpd, clean-room, the API report on this Base and the doc samples on their pages. The plan says so.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
