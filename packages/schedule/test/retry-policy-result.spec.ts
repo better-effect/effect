@@ -33,10 +33,12 @@ function start(target: Target, options: Options) {
   const clock = fakeClock();
   const host = abortable(retry(target.op, options), clock);
   let done = false;
-  const outcome = host.start().then((result) => {
+  async function settle() {
+    const result = await host.start();
     done = true;
     return result;
-  });
+  }
+  const outcome = settle();
   return {
     clock,
     outcome,
