@@ -14,17 +14,15 @@ export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
 const NO_RED_FILES = /(?:^|[.!?][ \t]+)RED files: none(?:\.(?=\s|$)|[ \t]*$)/mu;
-const FENCED_BLOCK =
-  /^[ \t]*(?<fence>`{3,}|~{3,})[^\n]*(?:\n(?![ \t]*\k<fence>)[^\n]*)*(?:\n[^\n]*)?/u;
+const BACKTICK_FENCE =
+  /^[ \t]*(?<fence>`{3,})[^`\n]*\n(?<content>(?:[^\n]*\n)*?)[ \t]*\k<fence>`*[ \t]*$/gmu;
 const BLOCK_QUOTE = /^[ \t]*>[^\n]*(?:\n(?![ \t]*$)[^\n]*)*/u;
 const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/u;
 const DOUBLE_QUOTED = /"(?:(?!\n[ \t]*\n)[^"])*"|“(?:(?!\n[ \t]*\n)[^”])*”/u;
 const SINGLE_QUOTED =
   /(?<![\p{L}\p{N}])['‘](?=\S)(?:(?!\n[ \t]*\n)[\s\S])*?(?<=\S)['’](?![\p{L}\p{N}])/u;
 const QUOTED_TEXT = new RegExp(
-  [FENCED_BLOCK, BLOCK_QUOTE, CODE_SPAN, DOUBLE_QUOTED, SINGLE_QUOTED]
-    .map((pattern) => pattern.source)
-    .join('|'),
+  [BLOCK_QUOTE, CODE_SPAN, DOUBLE_QUOTED, SINGLE_QUOTED].map((pattern) => pattern.source).join('|'),
   'gmu',
 );
 const QUOTE_MARK = '_';
@@ -84,7 +82,10 @@ export function redFilesOf(text: string): readonly string[] {
 
 function statesNoRedFiles(text: string): boolean {
   if (redFilesOf(text).length > 0) return false;
-  const ownWords = text.replaceAll('\r\n', '\n').replaceAll(QUOTED_TEXT, QUOTE_MARK);
+  const unfenced = text
+    .replaceAll('\r\n', '\n')
+    .replaceAll(BACKTICK_FENCE, `${QUOTE_MARK}\n$<content>${QUOTE_MARK}`);
+  const ownWords = unfenced.replaceAll(QUOTED_TEXT, QUOTE_MARK);
   return NO_RED_FILES.test(ownWords);
 }
 
