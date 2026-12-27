@@ -31,9 +31,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the nine strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the ten strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(69);
+    expect(Object.keys(presets.strict)).toHaveLength(70);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -71,6 +71,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('no-untyped-failure'));
+    }
+  });
+
+  it('[NUR-17] no-unbounded-retry is registered, in strict at error, in adopt at warn, and in no other preset', () => {
+    expect(Object.keys(rules)).toContain('no-unbounded-retry');
+    expect(presets.strict[fullId('no-unbounded-retry')]).toBe('error');
+    expect(presets.adopt[fullId('no-unbounded-retry')]).toBe('warn');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict' && tier !== 'adopt')) {
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-unbounded-retry'));
     }
   });
 

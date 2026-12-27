@@ -99,6 +99,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
+  'no-unbounded-retry': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['strict'],
+    goal: 'Retries are bounded outside deprecated code (CC-06, DL-463)',
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',

@@ -53,6 +53,7 @@
     "@better-effect/no-handle-in-op-body": "warn",
     "@better-effect/no-unfiltered-retry": "warn",
     "@better-effect/no-unbounded-repeat": "warn",
+    "@better-effect/no-unbounded-retry": "warn",
     "@better-effect/no-unbounded-capacity": "warn",
     "@better-effect/no-use-in-stream-callback": "warn",
     "@better-effect/no-throwing-parse": "warn",

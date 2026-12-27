@@ -82,6 +82,7 @@
     "@better-effect/no-unannotated-factory": "ed69d1d594309d2d",
     "@better-effect/no-unbounded-capacity": "ed69d1d594309d2d",
     "@better-effect/no-unbounded-repeat": "ed69d1d594309d2d",
+    "@better-effect/no-unbounded-retry": "ed69d1d594309d2d",
     "@better-effect/no-undeclared-use": "ed69d1d594309d2d",
     "@better-effect/no-underscore-tag": "ed69d1d594309d2d",
     "@better-effect/no-undisposed-handle": "ed69d1d594309d2d",

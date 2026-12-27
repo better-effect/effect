@@ -610,6 +610,25 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-unbounded-retry',
+      docRow: 'D1 DL-463',
+      goal: 'Retries are bounded outside deprecated code (CC-06, DL-463)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'S',
+      messages: {
+        unboundedRetry: [
+          '`times: Infinity` retries without end',
+          // oxlint-disable-next-line @better-effect/no-repo-paths -- the docs site does not publish this page yet, so the public link points at the file on GitHub
+          'Replace `times: Infinity` with a finite count, for example `times: 5`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-unbounded-retry',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-unbounded-capacity',
       goal: 'Capacities are finite (G5)',
       severity: 'warn',

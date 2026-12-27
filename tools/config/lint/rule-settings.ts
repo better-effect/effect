@@ -65,6 +65,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   ],
   'no-tag-on-data': [ROOT_WARN, CHANGED_ON],
   'no-unbounded-capacity': [ROOT_WARN, CHANGED_ON],
+  'no-unbounded-retry': [ROOT_WARN, CHANGED_ON],
   'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
   'no-dynamic-span-name': [ROOT_WARN, CHANGED_ON],
   'no-untyped-failure': [ROOT_ERROR],

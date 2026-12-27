@@ -157,6 +157,12 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Add `times` to the repeat options',
     ],
   },
+  'no-unbounded-retry': {
+    unboundedRetry: [
+      '`times: Infinity` retries without end',
+      'Replace `times: Infinity` with a finite count, for example `times: 5`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-unbounded-retry',
+    ],
+  },
   'no-underscore-tag': {
     underscoreTag: [
       'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
