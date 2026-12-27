@@ -94,7 +94,8 @@ export function runDocSamples({
 }
 
 function isKnown(args: readonly string[]): boolean {
-  if (args.includes(CONFIG_OPTION)) return false;
+  const repeated = args.some((arg) => arg === CONFIG_OPTION || arg.startsWith(`${CONFIG_OPTION}=`));
+  if (repeated) return false;
   return args.length === 0 || (args.length === 2 && args[0] === PAGES_OPTION);
 }
 
