@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261227T061606Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 13 answers plan review round 10. migrate-gen also takes op from @better-effect/kit as the core builder, through a new resolver that only its renderer uses, so no other lint rule changes (AC 12, five new cases). Both notes are taken in, and Base is a891d0bc.",
+  "verification": "Read: the issue body, the round 10 verdict, the branch diff, and core-callee.ts, core-ops.ts, better-effect-imports.ts, body-renderer.ts and repair-estree.ts on origin/main a891d0bc. inputs/plan-base-check.txt: exit 0, no listed file changed since 52aaa2db. Reproduction, on the PR branch merged with main (f7fdc997), spec migrate-combinators-call-spec.spec.ts: with the tests only 7 of 37 fail, all on assertions (inputs/test-report-r1.md): T-494-21 once, T-494-24 to T-494-26 on each host. Expected is the nested text of the real return type, actual is Unrelated and Other. With the binding check and no kit builder 4 of 37 fail (inputs/test-report-r1-2.md): T-494-22 and T-494-23 on each host, which is the gap that the verdict names. After, with every lint edit: lint:test 15526 passed, 0 failed (inputs/target-runs/r1-3-lint-test.log); lint:typecheck exit 0 (r2-1-lint-typecheck.log); changed-lint 22 files, 0 findings (r2-2-tools-changed-lint.log). With the lint source edits without the joined clean-up: cli:test 2323 passed, 0 failed (r2-3-cli-test.log). The writer cases UF-21 to UF-28 and T-494-18 to T-494-20 rest on the reports of rounds 11 and 12 and were not run again. Not run: pnpm check, the changeset sentence, and one run with the kit builder and the cli writer together.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/trial.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
