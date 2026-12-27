@@ -15,7 +15,7 @@ const ASK: GateAsk = {
 };
 const BOUND_S = 300;
 
-function rigOf(waitS: number, alwaysCi: readonly string[] = []) {
+function rigOf(waitS: number, alwaysCi: readonly string[] = [], backedOff = false) {
   const calls: string[] = [];
   const log = fakeLog();
   const ci: GateExecutor = {
@@ -36,12 +36,13 @@ function rigOf(waitS: number, alwaysCi: readonly string[] = []) {
     alwaysCi,
     maxLocalWaitSeconds: BOUND_S,
     expectedWaitMs: () => waitS * 1000,
+    backedOff: () => backedOff,
     log,
   });
   return { calls, log, executor };
 }
 
-describe('the overflow executor: unit tests generated from this BDD description: Given a bound for the local wait, When a gate asks where it runs, Then it stays on this machine up to the bound (OVF-01), it goes to CI over the bound (OVF-02), a listed gate always goes to CI (OVF-03), a gate that CI cannot judge is never asked about (OVF-04), each choice is an event with the wait and the bound, and only an item that went to CI is closed there, once (OVF-05)', () => {
+describe('the overflow executor: unit tests generated from this BDD description: Given a bound for the local wait, When a gate asks where it runs, Then it stays on this machine up to the bound (OVF-01), it goes to CI over the bound (OVF-02), a listed gate always goes to CI (OVF-03), a gate that CI cannot judge is never asked about (OVF-04), each choice is an event with the wait and the bound, and only an item that went to CI is closed there, once (OVF-05), and while CI is backed off each gate stays here, also a listed one (OVF-06)', () => {
   it('[OVF-01] a wait up to the bound keeps the gate on this machine (valid)', async () => {
     const { calls, executor, log } = rigOf(BOUND_S);
     expect(await run(executor.run(ASK))).toMatchObject({ value: { kind: 'not-asked' } });
@@ -84,5 +85,20 @@ describe('the overflow executor: unit tests generated from this BDD description:
     await run(away.executor.close(ASK));
     await run(away.executor.close(ASK));
     expect(away.calls).toStrictEqual(['run api-report', 'close 7']);
+  });
+
+  it('[OVF-06] while CI is backed off a listed gate and a gate over the bound stay on this machine, and nothing is closed (exceptional)', async () => {
+    const { calls, executor, log } = rigOf(BOUND_S + 1, ['api-report'], true);
+    expect(await run(executor.run(ASK))).toMatchObject({ value: { kind: 'not-asked' } });
+    await run(executor.run({ ...ASK, gate: 'vocabulary' }));
+    await run(executor.close(ASK));
+    expect(calls).toStrictEqual([]);
+    expect(log.events.map(({ detail }) => [detail?.['where'], detail?.['why']])).toStrictEqual([
+      ['local', 'backed-off'],
+      ['local', 'backed-off'],
+    ]);
+    const idle = rigOf(0, [], true);
+    await run(idle.executor.run(ASK));
+    expect(idle.log.events[0]?.detail).toMatchObject({ where: 'local', why: 'wait' });
   });
 });
