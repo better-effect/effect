@@ -1,7 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ResultEffect, TrackerComment, TrackerReview } from '@better-effect/zf-model';
+import type {
+  PullCheck,
+  ResultEffect,
+  TrackerComment,
+  TrackerReview,
+} from '@better-effect/zf-model';
 import { repairDependencyGap } from '@better-effect/zf-claims';
 import { readBack } from '../src/effect-back.ts';
 import { bodySigOf } from '../src/effect-normalize.ts';
@@ -15,7 +20,13 @@ import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_SHA, sampleIssue } from '@better-effec
 const HEAD = 'd'.repeat(40);
 const PICK_BODY = `PICK option=a vendor=claude model=m run=${SAMPLE_RUN} order=1 confidence=high: because`;
 
-function pullOf(checks: readonly { name: string; status: string }[], headSha = HEAD) {
+type GivenCheck = Pick<PullCheck, 'name' | 'status' | 'source'>;
+
+function verdictStatus(state: string): GivenCheck {
+  return { name: 'review/verdict', status: state, source: 'status' };
+}
+
+function pullOf(checks: readonly GivenCheck[], headSha = HEAD) {
   return {
     number: 7,
     title: 't',
@@ -105,7 +116,7 @@ const PICK: ResultEffect = { kind: 'comment', on: 'issue', marker: 'pick', bodyF
 describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle; a review is found by the login, the body, the commit and the time after the claim, and a comment that an earlier effect of the run wrote is never taken as the read-back of a later equal comment', () => {
   it('[ADBK-01] a verdict status of the same state on the same head is found (valid)', async () => {
     const job = jobOf(
-      { state: 'code-review', pulls: [pullOf([{ name: 'review/verdict', status: 'success' }])] },
+      { state: 'code-review', pulls: [pullOf([verdictStatus('success')])] },
       status('success'),
     );
     expect(await back(job)).toStrictEqual({ pull: 7 });
@@ -113,14 +124,14 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
 
   it('[ADBK-02] a verdict status of another state, on another head, or absent is not found (invalid)', async () => {
     const other = jobOf(
-      { state: 'code-review', pulls: [pullOf([{ name: 'review/verdict', status: 'pending' }])] },
+      { state: 'code-review', pulls: [pullOf([verdictStatus('pending')])] },
       status('success'),
     );
     expect(await back(other)).toBeUndefined();
     const moved = jobOf(
       {
         state: 'code-review',
-        pulls: [pullOf([{ name: 'review/verdict', status: 'success' }], SAMPLE_SHA)],
+        pulls: [pullOf([verdictStatus('success')], SAMPLE_SHA)],
       },
       status('success'),
     );
@@ -134,6 +145,14 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
       pull: undefined,
     });
     expect(await back(job)).toBeUndefined();
+  });
+
+  it('[ADBK-08] a check named review/verdict with no source, or from a job, is not a written verdict status (invalid)', async () => {
+    const bare = { name: 'review/verdict', status: 'success' };
+    for (const check of [bare, { ...bare, source: 'job' as const }]) {
+      const job = jobOf({ state: 'code-review', pulls: [pullOf([check])] }, status('success'));
+      expect(await back(job)).toBeUndefined();
+    }
   });
 
   it('[ADBK-04] an own pick comment of this run is found although the stored body differs from the written one (valid)', async () => {

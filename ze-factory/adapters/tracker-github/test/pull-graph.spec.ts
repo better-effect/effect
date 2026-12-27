@@ -413,4 +413,31 @@ describe('the pull read in one GraphQL query: unit tests generated from this BDD
     expect(pullQuery(9)).toContain('detailsUrl url startedAt');
     expect(pullQuery(9)).toContain('targetUrl createdAt');
   });
+
+  it('[GQP-12] a check run and a commit status keep their source, the same through GraphQL and REST, also when each has the name of the other (valid)', async () => {
+    const nodes = [
+      {
+        __typename: 'CheckRun',
+        name: 'review/verdict',
+        conclusion: 'SUCCESS',
+        status: 'COMPLETED',
+      },
+      { __typename: 'StatusContext', context: 'Verdict', state: 'FAILURE' },
+    ];
+    const rest = {
+      ...REST,
+      checks: JSON.stringify({ name: 'review/verdict', conclusion: 'success' }),
+      statuses: JSON.stringify({ context: 'Verdict', state: 'failure' }),
+    };
+    const wanted = [
+      ['review/verdict', 'job'],
+      ['Verdict', 'status'],
+    ];
+    const graph = graphPullOf(graphAnswer(graphRow(contextsOf(nodes))), NO_TRUSTED_LOGINS);
+    const pull = await settled(restPull(context(runOf(undefined, rest).run))(9));
+    expect(graph?.checks.map((check) => [check.name, check.source])).toStrictEqual(wanted);
+    expect(
+      typeof pull === 'string' ? pull : pull.checks.map((check) => [check.name, check.source]),
+    ).toStrictEqual(wanted);
+  });
 });
