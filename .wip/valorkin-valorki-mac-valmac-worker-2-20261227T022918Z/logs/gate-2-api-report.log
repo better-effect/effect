@@ -1,0 +1,99 @@
+
+ NX   Running target api-report for project cli and 8 tasks it depends on:
+
+- cli
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.23s
+ready   declaration files generated in 0.71 s (esm)
+
+32 files generated in dist, total: 53.7 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run lint:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.12s
+ready   declaration files generated in 0.50 s (esm)
+
+12 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run lint:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.75s
+ready   declaration files generated in 2.70 s (esm)
+
+400 files generated in dist, total: 1755.9 kB (esm)
+
+
+> nx run cli:typecheck  [local cache]
+
+> node node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+
+> nx run cli:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.18s
+ready   declaration files generated in 2.74 s (esm)
+
+136 files generated in dist, total: 651.9 kB (esm)
+
+
+> nx run cli:api-report
+
+> node --conditions=@better-effect/source tools/scripts/api-report.ts cli
+
+packages/cli/etc/cli.api.md: unchanged
+
+
+
+ NX   Successfully ran target api-report for project cli and 8 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 8 out of 9 tasks.
+
+  Run duration:      2.3s
+  Cache:             8/9 hit (89%)
+  Critical path:     2.3s (5 tasks)
+  Recoverable time:  <1ms
