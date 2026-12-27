@@ -1,7 +1,7 @@
 import type { Fixer } from '@oxlint/plugins';
 import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
+import { calleeOfCall, effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { reportExitRewrite } from '../../kit/exit-report.ts';
 import { quoteString } from '../../kit/text.ts';
 import { declaratorOfAwaitedRun, exitUsage } from './exit-usage.ts';
@@ -128,6 +128,18 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     operand['type'] === 'CallExpression' &&
     isMember(effectMemberOf(operand['callee'], state.bindings), 'Effect', 'match');
 
+  const endsInMatchStep = (operand: NodeRecord): boolean => {
+    const callee = calleeOfCall(operand);
+    const lastStep = argumentsOf(operand).at(-1);
+    return (
+      callee?.['type'] === 'MemberExpression' &&
+      callee['computed'] !== true &&
+      identifierName(callee['property']) === 'pipe' &&
+      lastStep !== undefined &&
+      isMatchCall(lastStep)
+    );
+  };
+
   const checkMatchRun = (call: NodeRecord, operand: NodeRecord): void => {
     const rewrite = matchEdgeRewrite(call, operand, {
       sourceCode: context.sourceCode,
@@ -149,7 +161,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
       return;
     }
     const node = asNode(awaited ?? call);
-    if (pendingIn(call)) {
+    if (pendingIn(call) || endsInMatchStep(operand)) {
       context.report({ node, messageId: 'autoRun' });
       return;
     }
