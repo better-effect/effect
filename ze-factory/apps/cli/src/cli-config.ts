@@ -88,7 +88,7 @@ import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
 import { githubIn } from './cli-config-github.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
-import { unknownKeysIn } from './cli-config-known-keys.ts';
+import { shownList, unknownKeysIn } from './cli-config-known-keys.ts';
 
 function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
   const found = namesIn(root, 'roomPrepareStages', DEFAULT_ROOM_PREPARE_STAGES);
@@ -392,5 +392,5 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
   for (const problem of unknownKeysIn(root)) problems.push(problem);
   return problems.length === 0
     ? ok(harnesses === undefined ? config : { ...config, harnesses })
-    : err(new UsageError({ message: `the config file has no valid ${problems.join(', ')}` }));
+    : err(new UsageError({ message: `the config file has no valid ${shownList(problems)}` }));
 }

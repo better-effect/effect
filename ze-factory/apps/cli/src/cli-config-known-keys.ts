@@ -31,3 +31,20 @@ function unknownIn(source: unknown, table: KeyTable, path: string): readonly str
 export function unknownKeysIn(root: unknown): readonly string[] {
   return unknownIn(root, knownKeys(), '');
 }
+
+const LIST_CHARS_SAFE_TO_ESCAPE = 2 ** 26;
+
+export function shownList(problems: readonly string[]): string {
+  const shown: string[] = [];
+  let room = LIST_CHARS_SAFE_TO_ESCAPE;
+  for (const problem of problems) {
+    if (problem.length > room) break;
+    shown.push(problem);
+    room -= problem.length + 2;
+  }
+  const more = problems.length - shown.length;
+  if (more === 0) return shown.join(', ');
+  return shown.length === 0
+    ? `${String(more)} names too long to show`
+    : `${shown.join(', ')}, and ${String(more)} more`;
+}
