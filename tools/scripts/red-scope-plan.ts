@@ -23,15 +23,28 @@ const MASKED_BLOCKS: ReadonlySet<NodeType> = new Set([
   'html_block',
   'paragraph',
 ]);
-const BLOCK_QUOTE = /^[ \t]*>[^\n]*(?:\n(?![ \t]*$)[^\n]*)*/u;
-const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/u;
-const DOUBLE_QUOTED = /"(?:(?!\n[ \t]*\n)[^"])*"|“(?:(?!\n[ \t]*\n)[^”])*”/u;
-const SINGLE_QUOTED =
-  /(?<![\p{L}\p{N}])['‘](?=\S)(?:(?!\n[ \t]*\n)[\s\S])*?(?<=\S)['’](?![\p{L}\p{N}])/u;
-const QUOTED_TEXT = new RegExp(
-  [BLOCK_QUOTE, CODE_SPAN, DOUBLE_QUOTED, SINGLE_QUOTED].map((pattern) => pattern.source).join('|'),
+const ESCAPE = /\\[!-/:-@[-`{-~]/u;
+const HTML_COMMENT = /(?<comment><!--[\s\S]*?-->)/u;
+const HTML_TAG =
+  /<(?<closing>\/?)(?<element>[A-Za-z][A-Za-z0-9-]*)(?:\s+[^\s"'=<>`/]+(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>/u;
+const CODE_SPAN = /(?<span>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|`+/u;
+const QUOTE_LINE = /(?<quoteLine>^[ \t]*>)/u;
+const QUOTE_CHARACTER = /(?<mark>["'“”‘’])/u;
+const INLINE_TOKEN = new RegExp(
+  [ESCAPE, HTML_COMMENT, HTML_TAG, CODE_SPAN, QUOTE_LINE, QUOTE_CHARACTER]
+    .map((pattern) => pattern.source)
+    .join('|'),
   'gmu',
 );
+const QUOTATION_ELEMENTS: ReadonlySet<string> = new Set(['blockquote', 'code', 'pre', 'q']);
+const OPENING_MARKS: ReadonlySet<string> = new Set(['"', "'", '“', '‘']);
+const OPENER_OF: ReadonlyMap<string, string> = new Map([
+  ['"', '"'],
+  ["'", "'"],
+  ['”', '“'],
+  ['’', '‘'],
+]);
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 const QUOTE_MARK = '_';
 const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
 const BRANCH_PATTERN = /^issue-(\d+)$/u;
@@ -87,8 +100,91 @@ export function redFilesOf(text: string): readonly string[] {
   return lines.map((line) => line.trim()).filter((line) => line !== '');
 }
 
+interface OpenQuote {
+  readonly mark: string;
+  readonly at: number;
+}
+
+interface BlockScan {
+  readonly words: string[];
+  readonly quotes: OpenQuote[];
+  readonly open: string[];
+  quoted: boolean;
+}
+
+const shows = (scan: BlockScan): boolean => !scan.quoted && scan.open.length === 0;
+
+function keep(scan: BlockScan, text: string): void {
+  if (shows(scan)) scan.words.push(text);
+}
+
+function takeMark({ words, quotes }: BlockScan, match: RegExpExecArray): void {
+  const [mark] = match;
+  const { input, index } = match;
+  const opener = OPENER_OF.get(mark);
+  const depth = quotes.findLastIndex((quote) => quote.mark === opener);
+  const beforeWord = WORD_CHARACTER.test(input.charAt(index + 1));
+  if (depth >= 0 && !((mark === "'" || mark === '’') && beforeWord)) {
+    words.splice(quotes[depth]?.at ?? 0);
+    words.push(QUOTE_MARK);
+    quotes.splice(depth);
+    return;
+  }
+  const afterWord = WORD_CHARACTER.test(input.charAt(index - 1));
+  if (OPENING_MARKS.has(mark) && !(mark === "'" && afterWord)) {
+    quotes.push({ mark, at: words.length });
+  }
+  words.push(mark);
+}
+
+function takeTag(scan: BlockScan, match: RegExpExecArray): void {
+  const element = match.groups?.['element']?.toLowerCase() ?? '';
+  if (!QUOTATION_ELEMENTS.has(element)) {
+    keep(scan, match[0]);
+    return;
+  }
+  const opened = scan.open.lastIndexOf(element);
+  if (match.groups?.['closing'] === '') {
+    keep(scan, QUOTE_MARK);
+    scan.open.push(element);
+  } else if (opened === -1) {
+    keep(scan, QUOTE_MARK);
+  } else {
+    scan.open.splice(opened);
+  }
+}
+
+function takeToken(scan: BlockScan, match: RegExpExecArray): void {
+  const groups = match.groups ?? {};
+  if (groups['quoteLine'] !== undefined) {
+    keep(scan, QUOTE_MARK);
+    scan.quoted = true;
+  } else if (groups['element'] !== undefined) {
+    takeTag(scan, match);
+  } else if (groups['comment'] !== undefined || groups['span'] !== undefined) {
+    keep(scan, QUOTE_MARK);
+  } else if (groups['mark'] !== undefined && shows(scan)) {
+    takeMark(scan, match);
+  } else {
+    keep(scan, match[0]);
+  }
+}
+
+function ownInlineWordsOf(source: string, open: string[]): string {
+  const scan: BlockScan = { words: [], quotes: [], open, quoted: false };
+  let end = 0;
+  for (const match of source.matchAll(INLINE_TOKEN)) {
+    keep(scan, source.slice(end, match.index));
+    takeToken(scan, match);
+    end = match.index + match[0].length;
+  }
+  keep(scan, source.slice(end));
+  return scan.words.join('');
+}
+
 function ownWordsOf(markdown: string): string {
   const lines = markdown.split('\n');
+  const open: string[] = [];
   const walker = new Parser().parse(markdown).walker();
   for (let step = walker.next(); step !== null; step = walker.next()) {
     const { node, entering } = step;
@@ -99,8 +195,8 @@ function ownWordsOf(markdown: string): string {
     if (node.type === 'block_quote') {
       walker.resumeAt(node, false);
     } else if (node.type !== 'code_block') {
-      words = [head.slice(column - 1), ...tail].join('\n').replaceAll(QUOTED_TEXT, QUOTE_MARK);
-    } else if (node.info !== null) {
+      words = ownInlineWordsOf([head.slice(column - 1), ...tail].join('\n'), open);
+    } else if (node.info !== null && open.length === 0) {
       words = [QUOTE_MARK, ownWordsOf(node.literal ?? ''), QUOTE_MARK].join('\n');
     }
     lines.fill('', start - 1, end);
