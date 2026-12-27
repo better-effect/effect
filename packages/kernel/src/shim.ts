@@ -11,6 +11,16 @@ type AbortListener = AbortHandler | { readonly handleEvent: (event: AbortNotice)
 
 type Abort = (reason?: unknown) => void;
 
+interface Registration {
+  readonly listener: AbortListener;
+  readonly owner: AbortSignal | undefined;
+  readonly expire: () => void;
+}
+
+function isLive(registration: Registration): boolean {
+  return registration.owner?.aborted !== true;
+}
+
 function reasonNamed(name: string, message: string): unknown {
   if (typeof DOMException === 'function') return new DOMException(message, name);
   const error = new TypeError(message);
@@ -31,7 +41,17 @@ class ShimAbortSignal {
   onabort: AbortHandler | null = null;
   #aborted = false;
   #reason: unknown;
-  #listeners: readonly AbortListener[] = [];
+  #listeners: readonly Registration[] = [];
+  #sources: readonly ShimAbortSignal[] = [];
+  #dependents: readonly ShimAbortSignal[] = [];
+
+  // Links two own signals without an event, so no listener can run between the two aborts.
+  static follow(source: AbortSignal, joined: AbortSignal): boolean {
+    if (!(source instanceof ShimAbortSignal && joined instanceof ShimAbortSignal)) return false;
+    source.#dependents = [...source.#dependents, joined];
+    joined.#sources = [...joined.#sources, source];
+    return true;
+  }
 
   constructor(start: (abort: Abort) => void) {
     start((reason) => {
@@ -53,36 +73,66 @@ class ShimAbortSignal {
     options?: boolean | AddEventListenerOptions | null,
   ): void {
     if (type !== 'abort' || listener == null || this.#aborted) return;
-    if (this.#listeners.includes(listener)) return;
     this.#listen(listener, typeof options === 'object' ? options?.signal : undefined);
   }
 
   removeEventListener(type: string, listener: AbortListener | null | undefined): void {
     if (type !== 'abort') return;
-    this.#listeners = this.#listeners.filter((known) => known !== listener);
+    const known = this.#find(listener);
+    if (known !== undefined) this.#drop(known);
+  }
+
+  #find(listener: AbortListener | null | undefined): Registration | undefined {
+    return this.#listeners.find((known) => known.listener === listener);
   }
 
   #listen(listener: AbortListener, owner: AbortSignal | undefined): void {
     if (owner?.aborted === true) return;
-    this.#listeners = [...this.#listeners, listener];
-    owner?.addEventListener(
-      'abort',
-      () => {
-        this.removeEventListener('abort', listener);
+    const known = this.#find(listener);
+    if (known !== undefined && isLive(known)) return;
+    if (known !== undefined) this.#drop(known);
+    const registration: Registration = {
+      listener,
+      owner,
+      expire: () => {
+        this.#drop(registration);
       },
-      { once: true },
-    );
+    };
+    this.#listeners = [...this.#listeners, registration];
+    owner?.addEventListener('abort', registration.expire, { once: true });
+  }
+
+  #drop(registration: Registration): void {
+    this.#listeners = this.#listeners.filter((known) => known !== registration);
+    registration.owner?.removeEventListener('abort', registration.expire);
   }
 
   #abort(reason: unknown = reasonNamed('AbortError', 'the operation was aborted')): void {
-    if (this.#aborted) return;
+    for (const signal of this.#commit(reason)) signal.#fire();
+  }
+
+  // Every dependent has its reason before the first listener runs.
+  #commit(reason: unknown): readonly ShimAbortSignal[] {
+    if (this.#aborted) return [];
     this.#aborted = true;
     this.#reason = reason;
-    const event: AbortNotice = { type: 'abort', target: this };
-    for (const listener of this.#listeners) {
-      if (this.#listeners.includes(listener)) notify(listener, event);
+    for (const source of this.#sources) {
+      source.#dependents = source.#dependents.filter((known) => known !== this);
     }
-    this.#listeners = [];
+    this.#sources = [];
+    const dependents = this.#dependents;
+    this.#dependents = [];
+    return [this, ...dependents.flatMap((dependent) => dependent.#commit(reason))];
+  }
+
+  #fire(): void {
+    const event: AbortNotice = { type: 'abort', target: this };
+    for (const registration of this.#listeners) {
+      if (this.#listeners.includes(registration) && isLive(registration)) {
+        notify(registration.listener, event);
+      }
+    }
+    for (const registration of this.#listeners) this.#drop(registration);
     if (typeof this.onabort === 'function') notify(this.onabort, event);
   }
 }
@@ -116,17 +166,24 @@ function abortedSignal(reason?: unknown): AbortSignal {
 
 function anySignal(signals: Iterable<AbortSignal>): AbortSignal {
   const controller = new AbortController();
+  const sources: AbortSignal[] = [];
   for (const source of signals) {
     if (source.aborted) {
       controller.abort(source.reason);
       break;
     }
+    sources.push(source);
+    if (ShimAbortSignal.follow(source, controller.signal)) continue;
     source.addEventListener(
       'abort',
       () => {
-        controller.abort(source.reason);
+        // A host lets a script dispatch `abort` on a live signal.
+        if (!source.aborted) return;
+        // An aborted peer that has not reported yet aborted first: its listeners aborted this one.
+        const first = sources.find((peer) => peer !== source && peer.aborted) ?? source;
+        controller.abort(first.reason);
       },
-      { once: true, signal: controller.signal },
+      { signal: controller.signal },
     );
   }
   return controller.signal;

@@ -118,7 +118,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/shim.ts`                  | `notify`           | `try`                   | 1     | e      | catches a throw of a foreign listener so the other listeners still run                                    |
 | `src/shim.ts`                  | `notify`           | `queueMicrotask`        | 1     | c      | rethrows that error on the host scheduler, so it surfaces as uncaught                                     |
 | `src/shim.ts`                  | `ShimAbortSignal`  | `.addEventListener`     | 1     | b      | removes a listener when its owner signal aborts                                                           |
-| `src/shim.ts`                  | `ShimAbortSignal`  | `.removeEventListener`  | 1     | b      | the removal that the owner signal of a listener triggers                                                  |
+| `src/shim.ts`                  | `ShimAbortSignal`  | `.removeEventListener`  | 1     | b      | unlinks a listener from its owner signal once the listener is removed or done                             |
 | `src/shim.ts`                  | `abortedSignal`    | `new AbortController`   | 1     | b      | the platform `AbortSignal.abort` that is missing can only be built from a controller                      |
 | `src/shim.ts`                  | `anySignal`        | `new AbortController`   | 1     | b      | the controller behind the joined signal of the missing `AbortSignal.any`                                  |
 | `src/shim.ts`                  | `anySignal`        | `.addEventListener`     | 1     | b      | forwards the abort of each source to the joined signal                                                    |
