@@ -40,6 +40,8 @@
     "../../../tools/scripts/lint-api-symbols.ts",
     "../../../tools/scripts/lint-api-types.ts",
     "../../../tools/scripts/lint-api/**/*.ts",
+    "../../../tools/lint-local/**/*.ts",
+    "../../../tools/scripts/test/support/local-rule-lint.ts",
     "../../../tools/scripts/test/support/lint-api-entries.ts",
     "../../../tools/scripts/test/support/lint-api-sources.ts"
   ],
@@ -52,6 +54,9 @@
     },
     {
       "path": "../changed-files/tsconfig.lib.json"
+    },
+    {
+      "path": "../pr-size/tsconfig.lib.json"
     },
     {
       "path": "../test-support/tsconfig.lib.json"
