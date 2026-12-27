@@ -11,6 +11,7 @@ import {
   StateError,
   freshTiming,
   homeOf,
+  isoOf,
   privateRootOf,
   serialLock,
   valueOp,
@@ -46,7 +47,6 @@ const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
 const ANY_NUMBER: unknown = expect.any(Number);
 const ANY_TEXT: unknown = expect.any(String);
-const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
 function heavyOf(base: TestDeps, lanes: HeavyLanes, width = 1) {
@@ -123,6 +123,36 @@ function prepareExec(c: WiringContext, slot: string, issue: number, signal = { a
     base: BASE,
     signal,
   }).exec;
+}
+
+const INSTALL: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
+
+async function waitedContext(
+  times: readonly { readonly waitMs: number; readonly runMs: number }[],
+): Promise<WiringContext> {
+  const { c } = contextOf();
+  const left = [...times];
+  const heavy: HeavyQueue = {
+    waitingSince: () => undefined,
+    run: <A, E>(
+      _request: HeavyRequest,
+      _cancelled: () => boolean,
+      work: Op<A, E>,
+    ): Op<Queued<A>, E> =>
+      op<{ errors: E }>('timed-queue')(async (ctx): Promise<Queued<A>> => {
+        const time = left.shift() ?? { waitMs: 0, runMs: 0 };
+        return { kind: 'ran', value: await ctx.use(work), ...time };
+      }),
+  };
+  const claimed = isoOf(c.deps.clock.now() - 60_000);
+  await run(
+    patchSlot(c.cell, SAMPLE_SLOT, (record) =>
+      record.run === null
+        ? record
+        : { ...record, run: { ...record.run, timing: freshTiming('claim-an-item', claimed) } },
+    ),
+  );
+  return { ...c, heavy };
 }
 
 describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, a lane that cannot be used lets the command run, and the request context keeps the marks of the inputs in the run', () => {
@@ -303,31 +333,27 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
   });
 
   it('[ADWH-07] a heavy command of the prepare context and of the request context adds its queue wait to the timing of the slot (valid)', async () => {
-    const { c } = contextOf();
-    const waiting: HeavyQueue = {
-      waitingSince: () => undefined,
-      run: <A, E>(
-        _request: HeavyRequest,
-        _cancelled: () => boolean,
-        work: Op<A, E>,
-      ): Op<Queued<A>, E> =>
-        op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
-          const value = await ctx.use(work);
-          return { kind: 'ran', value, waitMs: 4200, runMs: 0 };
-        }),
-    };
-    const wired = { ...c, heavy: waiting };
-    await run(
-      patchSlot(wired.cell, SAMPLE_SLOT, (record) =>
-        record.run === null
-          ? record
-          : { ...record, run: { ...record.run, timing: freshTiming('claim-an-item', ISO) } },
-      ),
-    );
-    const input: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
-    await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
-    await run(requestContextOf(wired, SAMPLE_SLOT, { aborted: false }).exec(input));
+    const wired = await waitedContext([
+      { waitMs: 4200, runMs: 5000 },
+      { waitMs: 4200, runMs: 0 },
+    ]);
+    await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(INSTALL));
+    await run(requestContextOf(wired, SAMPLE_SLOT, { aborted: false }).exec(INSTALL));
     expect(wired.cell.get().slots[0]?.run?.timing?.heavyWaitMs).toBe(8400);
+  });
+
+  it('[ADWH-19] prepare jobs and requests of one run that wait at the same time count that time once in the timing of the slot (valid)', async () => {
+    const wired = await waitedContext([
+      { waitMs: 10_000, runMs: 5000 },
+      { waitMs: 10_000, runMs: 5000 },
+      { waitMs: 10_000, runMs: 0 },
+    ]);
+    await Promise.all([
+      run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(INSTALL)),
+      run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(INSTALL)),
+    ]);
+    await run(requestContextOf(wired, SAMPLE_SLOT, { aborted: false }).exec(INSTALL));
+    expect(wired.cell.get().slots[0]?.run?.timing?.heavyWaitMs).toBe(15_000);
   });
 
   it('[ADWH-08] a wait of a slot whose run has no timing, or of a slot with no run, changes nothing and does not fail the command (exceptional)', async () => {
