@@ -10,6 +10,7 @@
 
 - Look for behaviour that is wrong for valid, invalid and exceptional input.
 - Give each finding the input that shows the bug.
+- Before you leave a function with a bug, check its sibling forms in this round, as `ai-sdlc/common-knowledge/review/findings.md` says. The next reviewer must find no second form of the same bug.
 - Mark each finding critical or not critical.
 
 </do>

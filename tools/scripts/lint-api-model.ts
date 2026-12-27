@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type ts from 'typescript';
 import type { ApiRule } from './lint-api-types.ts';
 import { noBareUnknown } from './lint-api-no-bare-unknown.ts';
@@ -30,6 +31,16 @@ export const AMBIENT_TYPES: readonly string[] = ['node'];
 export const AMBIENT_TYPE_ROOT: string = path.dirname(
   path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
 );
+
+export const NO_NODE_BUILTINS_IN_ROOT_RULE = 'no-node-builtins-in-root';
+
+export const NODE_BUILTIN_MESSAGE =
+  'is a Node builtin that the root entry reaches: move the code that needs it to a subpath entry, so the root entry runs in every runtime (PC-047)';
+
+export const noNodeBuiltinsInRoot: ApiRule = {
+  id: NO_NODE_BUILTINS_IN_ROOT_RULE,
+  check: notImplemented,
+};
 
 export const API_RULES: readonly ApiRule[] = [
   casing,

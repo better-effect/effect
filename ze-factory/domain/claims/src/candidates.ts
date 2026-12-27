@@ -1,12 +1,12 @@
 import { restoreMissingStages } from './restore-stage.ts';
 import { sendOwedNotes } from './escalation.ts';
-import { all, timeout } from '@better-effect/core';
+import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError } from '@better-effect/tools-pick';
 import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
-import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
+import { markTerminalGone, probeFreeSlots } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { seatRoomOf } from './seat-room.ts';
 import { flowStateOf } from './flow-cap.ts';
@@ -19,6 +19,7 @@ import type { Shared } from './candidate-walk.ts';
 import type { DirectorState, OpMeter, SlotRecord, StateError } from '@better-effect/zf-model';
 import { DEFAULT_STAGE_VIEWS, clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
+import { claimTurns } from './claim-turn.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
@@ -35,9 +36,8 @@ export { readSnapshot } from './candidate-snapshot.ts';
 export type { SnapshotRead } from './candidate-snapshot.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
+export { PROBE_WIDTH } from './free-slot.ts';
 export { PICK_STATES } from './pick-states.ts';
-
-export const PROBE_WIDTH = 8;
 
 function freeSlots(
   ports: CandidatePorts,
@@ -54,14 +54,9 @@ function freeSlots(
       slotHeld(state, slot) ||
       !seats.has(slot.slot);
     const ready = state.slots.filter((slot) => !skipped(slot));
-    const probes = await ctx.use(
-      all(
-        ready.map((slot) => probeFreeSlot(ports, slot.slot)),
-        { concurrency: PROBE_WIDTH },
-      ),
-    );
-    for (const [at, slot] of ready.entries()) {
-      const probe = probes[at];
+    const probes = await ctx.use(probeFreeSlots(ports, ready));
+    for (const slot of ready) {
+      const probe = probes.get(slot.slot);
       if (probe === undefined || skipped(slot)) continue;
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
       if (probe.kind !== 'seen') continue;
@@ -306,6 +301,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       reads: tickReads(),
+      turns: claimTurns(ports.writeWidth ?? 0),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };

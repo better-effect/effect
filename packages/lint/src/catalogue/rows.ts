@@ -397,7 +397,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-ambient-clock',
-      goal: 'Time and randomness come from the op context (G2)',
+      goal: 'Time and randomness come from the op context, and IDs from the `ids` dep (G2)',
       severity: 'warn',
       needs: 'syntax',
       fix: 'suggestion',
@@ -406,6 +406,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ambientClock: [
           '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
           'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+        ],
+        ambientUUID: [
+          '`crypto.randomUUID` inside an op makes an ID that tests cannot predict',
+          'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+        ],
+        ambientRandomBytes: [
+          '`crypto.getRandomValues` inside an op makes random bytes that tests cannot predict',
+          'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
         ],
         useNow: [
           'The op context has a clock that tests can control',
@@ -1597,6 +1605,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         unwrapInOp: [
           '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
           'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+        ],
+        unwrapInAirlock: [
+          '`unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost',
+          'check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it',
         ],
         unwrapOutsideEdge: [
           '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',

@@ -235,6 +235,14 @@ function problemsOf(items: readonly string[], rows: readonly Row[]): readonly st
   ];
 }
 
+function reasonProblemsOf(rows: readonly Row[]): readonly string[] {
+  return rows.filter((row) => row.reason === '').map((row) => `${row.item}: no reason`);
+}
+
+function nativeProblemsOf(rows: readonly Row[]): readonly string[] {
+  return [...problemsOf(NATIVE_ITEMS, rows), ...reasonProblemsOf(rows)];
+}
+
 function ruleProblems(rows: readonly Row[], hasRule: (id: string) => boolean): readonly string[] {
   return rows
     .filter((row) => row.disposition === 'covered by')
@@ -326,10 +334,10 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(check).toContain('[--fix');
   });
 
-  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition', () => {
+  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition and a reason', () => {
     const rows = rowsOf(read(PAGE), NATIVE_HEADING);
     expect(NATIVE_ITEMS).toHaveLength(29);
-    expect(problemsOf(NATIVE_ITEMS, rows)).toEqual([]);
+    expect(nativeProblemsOf(rows)).toEqual([]);
   });
 
   it('[ET-07] every covered row of the platform-native table names rules that have a rule file', () => {
@@ -443,7 +451,7 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(REFACTOR_ITEMS).toHaveLength(28);
     const rows = rowsOf(read(PAGE), REFACTOR_HEADING);
     expect(problemsOf(REFACTOR_ITEMS, rows)).toEqual([]);
-    expect(rows.filter((row) => row.reason === '').map((row) => row.item)).toEqual([]);
+    expect(reasonProblemsOf(rows)).toEqual([]);
   });
 
   it('[ET-15] the refactor table has one "covered by" row, and each rule id that it names has its rule file', () => {
@@ -478,5 +486,24 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     const sample = `${table(STYLE_HEADING, '`alpha`')}\n${table(REFACTOR_HEADING, '`beta`')}`;
     expect(rowsOf(sample, REFACTOR_HEADING).map((row) => row.item)).toEqual(['`beta`']);
     expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`alpha`']);
+  });
+
+  it('[ET-17] a platform-native row with a blank reason is reported with its item', () => {
+    const [target = ''] = NATIVE_ITEMS;
+    const table = (reason: string): string =>
+      [
+        `## ${NATIVE_HEADING}`,
+        '',
+        '| Upstream item | Disposition | Our rule or reason | Follow-up |',
+        '| --- | --- | --- | --- |',
+        ...NATIVE_ITEMS.map(
+          (item) => `| ${item} | not needed | ${item === target ? reason : 'a reason'} | |`,
+        ),
+      ].join('\n');
+    const problems = (reason: string): readonly string[] =>
+      nativeProblemsOf(rowsOf(table(reason), NATIVE_HEADING));
+    expect(problems('a reason')).toEqual([]);
+    expect(problems('')).toEqual([`${target}: no reason`]);
+    expect(problems('   ')).toEqual([`${target}: no reason`]);
   });
 });

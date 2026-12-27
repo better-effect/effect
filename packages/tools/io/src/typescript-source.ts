@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import path from 'node:path';
 import ts from 'typescript';
@@ -23,3 +24,12 @@ export function programOf(
 ): ts.Program {
   return ts.createProgram([...files], options, host);
 }
+
+export interface BuiltinImport {
+  readonly specifier: string;
+  readonly file: string;
+  readonly line: number;
+}
+
+export const builtinImports: (program: ts.Program, entryFile: string) => readonly BuiltinImport[] =
+  notImplemented;

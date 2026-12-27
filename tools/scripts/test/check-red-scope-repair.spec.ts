@@ -1,7 +1,12 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { tempDirs, commit, makeRepo, mergeMain, expectEnding } from './support/pr-frozen.ts';
-import type { Repo } from './support/pr-frozen.ts';
+import {
+  commit,
+  makeRepo,
+  mergeMain,
+  expectEnding,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
+import type { Repo } from '@better-effect/tools-test-support/pr-frozen';
 import {
   headOf,
   headerLine,
@@ -53,11 +58,7 @@ function projectRepo(change: (text: string) => string): Repo {
   return repo;
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope after GREEN commits', () => {
   it('[RG-01] a test repair after two GREEN commits passes, and the output counts the GREEN commits (valid)', () => {

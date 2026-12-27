@@ -10,7 +10,8 @@ const HEADING: Readonly<RegExp> = Object.freeze(/^(#{1,6})\s+(.*)$/);
 const FENCE: Readonly<RegExp> = Object.freeze(/^\s*(?:```|~~~)/);
 const HOW_TITLE: Readonly<RegExp> = Object.freeze(/\bHow\b/);
 const TITLE_PREFIX: Readonly<RegExp> = Object.freeze(/^[^\p{L}]+/u);
-const READERS_TITLE = 'Readers';
+const READERS_TITLE: Readonly<RegExp> = Object.freeze(/^Readers\b/);
+const ITEM_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+[.)]\s+/);
 const SECTION_LEVEL = 2;
 const BLOCK_LEVEL = 3;
 const GROUP_LIMIT = 4;
@@ -31,7 +32,7 @@ interface Title {
 }
 
 interface Sections {
-  readonly headings: string[];
+  readonly headings: Title[];
   readonly fileLines: string[];
   readonly readerLines: string[];
 }
@@ -64,9 +65,9 @@ function unfenced(text: string): readonly string[] {
 
 function enter(title: Title, position: Position, sections: Sections): void {
   if (title.level <= SECTION_LEVEL) position.inHow = HOW_TITLE.test(title.text);
-  position.inReaders = title.text.replace(TITLE_PREFIX, '') === READERS_TITLE;
-  if (position.inHow && !position.inReaders && title.level === BLOCK_LEVEL) {
-    sections.headings.push(title.text);
+  position.inReaders = READERS_TITLE.test(title.text.replace(TITLE_PREFIX, ''));
+  if (position.inHow && !position.inReaders && title.level >= BLOCK_LEVEL) {
+    sections.headings.push(title);
   }
 }
 
@@ -135,13 +136,17 @@ function matched(entry: string, tracked: ReadonlySet<string>): readonly string[]
   return found.length === 0 ? [entry] : found.toSorted();
 }
 
-function readHeading(text: string, tracked: ReadonlySet<string>): Heading {
-  const plain = text.replaceAll('`', '').trim().replace(LABEL, '');
+function isNamedFile(part: string, level: number): boolean {
+  return level === BLOCK_LEVEL || EXTENSION.test(part);
+}
+
+function readHeading({ level, text }: Title, tracked: ReadonlySet<string>): Heading {
+  const plain = text.replaceAll('`', '').trim().replace(ITEM_NUMBER, '').replace(LABEL, '');
   const value = expandGroups(withoutNotes(plain));
   const parts = value
     .split(SEPARATOR)
     .map((part) => withoutLine(part.trim()))
-    .filter((part) => isPathShaped(part));
+    .filter((part) => isPathShaped(part) && isNamedFile(part, level));
   if (BRACE.test(value)) return { paths: [], unparsed: parts.length > 0 };
   const paths = parts.flatMap((_part, position) =>
     matched(fullPath(parts, position, tracked), tracked),
@@ -174,7 +179,7 @@ export function parsePlan(text: string, tracked: ReadonlySet<string>): Plan {
   for (const heading of sections.headings) {
     const read = readHeading(heading, tracked);
     listed.push(...read.paths);
-    if (read.unparsed) unparsed.push(heading);
+    if (read.unparsed) unparsed.push(heading.text);
   }
   listed.push(...sections.fileLines.flatMap((line) => codePaths(line)));
   const staysGreen = sections.readerLines
