@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T080931Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED tests for #3435: the new cases for OP-38 to OP-59, COM-01 and COM-02 fail by assertion on the code of main; the OP-49 silent cases and COM-03 pass and are tagged regression. BMU-02, FM-08 and site-key-guard fail until GREEN.",
+  "verification": "Evidence: inputs/test-report-r1-6.md. Each failure is an AssertionError. Failed/total: combine 46/63, shapes 56/77, declared 37/59, joins 38/48, parameters 20/22, codemod 2/3. Scenario: a developer runs --fix on a combining Option call; expected a direct conditional or `??`, or a report with no fix (OP-38 to OP-59, COM-01 to 03); on main no combining report appears and the codemod leaves the calls. OP-50: BMU-02 (14 of 18), FM-08 (old hash), site-key-guard (autoCombine). hostile-variants 0 failed. The shim edit after the run was not rerun.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "751bf150e90be0f319d34dc2d4ffb0c8b8feb559",
+    "message": "test(lint): failing cases for migrate-option rewrites of all, product, zipWith and firstSomeOf (#3435)"
+  },
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/actualized.md" },
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": true, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/red/write-failing-tests.md",
+        "missing": "inputs/issue-comments.json cuts the round 3 test comment (8098850326). The rest of the shapes spec and the codemod spec came from bodies/tests-draft.md in the run folder of valmac-worker-1@20261226T162950Z. The part that the input shows matches that file."
+      }
+    ]
+  }
+}

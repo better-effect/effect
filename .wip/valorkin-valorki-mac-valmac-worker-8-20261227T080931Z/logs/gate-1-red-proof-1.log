@@ -1,0 +1,189 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T08:18:52.062Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-3435/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 3,
+    "failedTests": 2,
+    "passedTests": 1,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2110,
+    "build": 143,
+    "tests": 1967
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-option-combine.spec.ts :: full codemod rewrites the combining Option members > [COM-01] each call has its direct form and the text type-checks
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-option-combine.spec.ts' --testNamePattern 'full codemod rewrites the combining Option members > \[COM-01\] each call has its direct form and the text type-checks'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-option-combine.spec.ts",
+  "project": "rstest",
+  "fullName": "full codemod rewrites the combining Option members > [COM-01] each call has its direct form and the text type-checks",
+  "status": "fail",
+  "duration": 922,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Option } from \\'effect\\';\\n\\…' not to contain 'Option.'",
+      "topFrame": {
+        "file": "test/codemod-option-combine.spec.ts",
+        "line": 76,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-option-combine.spec.ts",
+      "line": 76
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Option.
++ import { Option } from 'effect';
++
++ export const pair = (a: string | undefined, b: number | undefined) => Option.product(a, b);
++ export const list = (a: string | undefined, b: number | undefined, c: string | undefined) => Option.all([a, b, c]);
++ export const first = (a: string | undefined, c: string | undefined) => Option.firstSomeOf([a, c]);
++ export const typed = (a: string | undefined, b: number | undefined): [string, number] | undefined => Option.product(a, b);
++ export const nullable = (a: string | undefined, c: string | undefined): string[] | null | undefined => Option.all([a, c]);
++ export const joined = (a: string | undefined, b: number | undefined, join: (x: string, y: number) => string) => Option.zipWith(a, b, join);
++ export const mixed = (a: string | undefined, u: { kind: 'some'; value: string | undefined } | { kind: 'none' }): { kind: 'some'; value: string | undefined } | { kind: 'none' } => Option.firstSomeOf([a, u]);
++ const unwrap = <T,>(o: { kind: 'some'; value: T } | { kind: 'none' }, other: T): T => { void o; return other; };
++ export const used = (a: string | undefined) => unwrap(Option.firstSomeOf([a]), '');
++ declare function find<T>(x: T): { kind: 'some'; value: T } | { kind: 'none' };
++ export const found = (b: number | undefined) => { const o = find('x'); return Option.product(o, b); };
++ export const later = (a: string | undefined, b: number | undefined): Promise<[string, number] | undefined> => Promise.resolve(Option.product(a, b));
++
+```
+
+codeFrame (error 1):
+
+```text
+74 |     async () => {
+75 |       const { first, diagnostics } = await migrate(SOURCE);
+76 |       expect(first).not.toContain('Option.');
+   |                         ^
+77 |       expect(first).toContain('=> a ?? c;');
+78 |       expect(first).toContain('? join(a, b) : undefined;');
+```
+
+### [F02] test/codemod-option-combine.spec.ts :: full codemod rewrites the combining Option members > [COM-02] a second run changes nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-option-combine.spec.ts' --testNamePattern 'full codemod rewrites the combining Option members > \[COM-02\] a second run changes nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-option-combine.spec.ts",
+  "project": "rstest",
+  "fullName": "full codemod rewrites the combining Option members > [COM-02] a second run changes nothing",
+  "status": "fail",
+  "duration": 405,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { Option } from \\'effect\\';\\n\\…' to contain '=> a ?? c;'",
+      "topFrame": {
+        "file": "test/codemod-option-combine.spec.ts",
+        "line": 90,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-option-combine.spec.ts",
+      "line": 90
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- => a ?? c;
++ import { Option } from 'effect';
++
++ export const pair = (a: string | undefined, b: number | undefined) => Option.product(a, b);
++ export const list = (a: string | undefined, b: number | undefined, c: string | undefined) => Option.all([a, b, c]);
++ export const first = (a: string | undefined, c: string | undefined) => Option.firstSomeOf([a, c]);
++ export const typed = (a: string | undefined, b: number | undefined): [string, number] | undefined => Option.product(a, b);
++ export const nullable = (a: string | undefined, c: string | undefined): string[] | null | undefined => Option.all([a, c]);
++ export const joined = (a: string | undefined, b: number | undefined, join: (x: string, y: number) => string) => Option.zipWith(a, b, join);
++ export const mixed = (a: string | undefined, u: { kind: 'some'; value: string | undefined } | { kind: 'none' }): { kind: 'some'; value: string | undefined } | { kind: 'none' } => Option.firstSomeOf([a, u]);
++ const unwrap = <T,>(o: { kind: 'some'; value: T } | { kind: 'none' }, other: T): T => { void o; return other; };
++ export const used = (a: string | undefined) => unwrap(Option.firstSomeOf([a]), '');
++ declare function find<T>(x: T): { kind: 'some'; value: T } | { kind: 'none' };
++ export const found = (b: number | undefined) => { const o = find('x'); return Option.product(o, b); };
++ export const later = (a: string | undefined, b: number | undefined): Promise<[string, number] | undefined> => Promise.resolve(Option.product(a, b));
++
+```
+
+codeFrame (error 1):
+
+```text
+88 |     async () => {
+89 |       const { first, second } = await migrate(SOURCE);
+90 |       expect(first).toContain('=> a ?? c;');
+   |                     ^
+91 |       expect(second).toBe(first);
+92 |     },
+```
+
