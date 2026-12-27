@@ -1,16 +1,20 @@
 import {
   BEAT_EVERY_MS,
   CAP_DRAIN_MS,
+  DAY_MS,
   FAILURE_CLASSES,
   HEAL_EVERY_MS,
+  HOUR_MS,
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
   MAX_GATE_ROUNDS,
   MAX_INPUT_ROUNDS,
+  MINUTE_MS,
   NO_LIMIT,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
+  SECOND_MS,
 } from '@better-effect/zf-model';
 import type { FailureClass, Limits, RetryBudget } from '@better-effect/zf-model';
 
@@ -44,10 +48,6 @@ export interface TimeKey {
   readonly fallback: number;
 }
 
-export const SECOND_MS = 1000;
-export const MINUTE_MS = 60_000;
-export const HOUR_MS = 3_600_000;
-export const DAY_MS = 86_400_000;
 const UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
   second: SECOND_MS,
   minute: MINUTE_MS,
