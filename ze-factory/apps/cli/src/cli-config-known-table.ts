@@ -133,6 +133,7 @@ export function knownKeys(): KeyTable {
         },
         backgroundAgeSeconds: 'value',
         keepPlacesMinutes: 'value',
+        prepareStepsApart: 'value',
       },
     },
     healMainClone: 'value',
@@ -264,10 +265,12 @@ export function knownKeys(): KeyTable {
         minFreeMemoryPercent: 'value',
         mendFirst: 'value',
         clone: 'value',
+        cloneOnAsk: 'value',
       },
     },
     leanPnpm: 'value',
     dropEmptyHooks: 'value',
+    skipMatchedInstall: 'value',
     readyBuffer: {
       keys: {
         size: 'value',
@@ -275,6 +278,7 @@ export function knownKeys(): KeyTable {
         trees: 'value',
         everySeconds: 'value',
         maxAgeMinutes: 'value',
+        keepForRun: 'value',
       },
     },
     orderSpeed: {
@@ -286,6 +290,7 @@ export function knownKeys(): KeyTable {
         prepareSteps: 'own-reader',
         parallelRuns: 'value',
         requestSteps: 'value',
+        keepUntouchedBuild: 'value',
       },
     },
     flow: {
