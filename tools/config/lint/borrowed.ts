@@ -20,7 +20,7 @@ import { PRESET_ROWS } from './borrowed-presets.ts';
 import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
 import { PUBLIC_EXPORTS_OPTIONS } from './rule-settings.ts';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { testOff } from './settings.ts';
+import { WARN_REASON, testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
@@ -239,6 +239,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-loop-only-expect',
+      host: ESLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     {
       id: 'local/no-constant-restatement',

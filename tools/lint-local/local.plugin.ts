@@ -3,6 +3,7 @@ import { exactMessageAssertion } from './exact-message-assertion.ts';
 import { noConstantRestatement } from './no-constant-restatement.ts';
 import { noFileWideDisable } from './no-file-wide-disable.ts';
 import { noGuardCopy } from './no-guard-copy.ts';
+import { noLoopOnlyExpect } from './no-loop-only-expect.ts';
 import { noModuleState } from './no-module-state.ts';
 
 export default eslintCompatPlugin({
@@ -12,6 +13,7 @@ export default eslintCompatPlugin({
     'no-constant-restatement': noConstantRestatement,
     'no-file-wide-disable': noFileWideDisable,
     'no-guard-copy': noGuardCopy,
+    'no-loop-only-expect': noLoopOnlyExpect,
     'no-module-state': noModuleState,
   },
 });
