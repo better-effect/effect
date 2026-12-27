@@ -32,6 +32,15 @@ describe('the form checks of the process files', () => {
       `${FILE}:3 names handbook/tasks/gone.ts`,
       `${FILE}:5 names handbook/old/`,
     ]);
+    expect(
+      pathsOf(
+        '- `handbook/gone.ts:12`\n- `handbook/tasks/gone.md:12`\n- `handbook/tasks/gone.md#part`\n',
+      ),
+    ).toStrictEqual([
+      `${FILE}:1 names handbook/gone.ts`,
+      `${FILE}:2 names handbook/tasks/gone.md`,
+      `${FILE}:3 names handbook/tasks/gone.md`,
+    ]);
   });
 
   it('[PFC-02] a folder, a file, a placeholder and a text that is no path of the folder pass, and a near miss does not (valid, invalid)', () => {

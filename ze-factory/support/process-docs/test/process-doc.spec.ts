@@ -540,15 +540,23 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
     ]);
   });
 
-  it('[PD-5272-1] a responsibility that only a knowledge section names is on no flow (invalid)', () => {
+  it('[PD-5272-1] a responsibility, a route or a task that only a knowledge section names is on no flow (invalid)', () => {
     const alone = 'handbook/responsibilities/work/alone.md';
 
     expect(failuresWith({ [WORK]: withKnowledge(alone), [alone]: WORK_TEXT })).toStrictEqual({
       'off-flow': [`${alone} is on no flow from ${ENTRY}`],
     });
+    for (const [file, text] of [
+      ['handbook/routes/alone.md', ROUTE_TEXT],
+      ['handbook/tasks/alone.md', SAMPLE[TASK] ?? ''],
+    ] as const) {
+      expect(failuresWith({ [WORK]: withKnowledge(file), [file]: text })['off-flow']).toStrictEqual(
+        [`${file} is on no flow from ${ENTRY}`],
+      );
+    }
   });
 
-  it('[PD-5272-2] a table, a flow tag and a gone folder path in a knowledge file are reported, and the inbox is not read (invalid, valid)', () => {
+  it('[PD-5272-2] a table, a flow tag, a gone path and a second title are reported in each kind of file they stand in, and the inbox is not read (invalid, valid)', () => {
     const faults = '\n| a | b |\n\n<do>\n\n- x\n\n</do>\n\n- See `handbook/gone`.\n';
 
     expect(failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}${faults}` })).toStrictEqual({
@@ -557,6 +565,17 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
       paths: [`${FACT}:19 names handbook/gone`],
     });
     expect(failuresWith({ 'handbook/inbox/Note_1.md': `# Note\n${faults}` })).toStrictEqual({});
+
+    const work = failuresWith({
+      [WORK]: WORK_TEXT.replace('- Work.', '- Work.\n- See `handbook/gone`.\n| a | b |\n# Again'),
+    });
+    expect(work['paths']).toStrictEqual([`${WORK}:12 names handbook/gone`]);
+    expect([...(work['form'] ?? [])].toSorted()).toStrictEqual(
+      [`${WORK}:13 is a table row`, `${WORK}:14 is a second title`].toSorted(),
+    );
+    expect(
+      failuresWith({ [WORK]: withKnowledge(RULES), [RULES]: '# Rules\n\n<do>\n\n- x\n\n</do>\n' }),
+    ).toStrictEqual({ knowledge: [`${RULES}: a knowledge file has do tags`] });
   });
 
   it('[PD-5272-3] the check reports a wrong route title, a wrong step number, an empty do section, a second title and a wrong file name (invalid)', () => {
