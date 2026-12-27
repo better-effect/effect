@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261227T041613Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Added 35 cases for OP-60 to OP-62. 29 fail on the branch code: the guard reads a local undefined, a typed thunk loses its types, and a known none is rewritten. 6 pass and are tagged [regression].",
+  "verification": "Read inputs/test-report-r1-6.md and the cli log. migrate-option.spec.ts: 430 tests, 22 failed, all new. OP-60 user: a parameter named undefined; expected `=== void 0`, got `=== undefined`. OP-61 user: a typed handler; expected the whole arrow called, got its body only, or fallbackShape for OP-3434-65. OP-62 user: a call on a known none; expected fallbackShape and no fix, got autoGetOrThrow. codemod-option-throws.spec.ts: 10 tests, 7 failed, all new, with the same wrong values in the diffs. OP-38 to OP-45 user scenarios are the earlier cases, which pass. After the run one cli title changed from [OP-62] to [OP-3434-85] to keep ids unique. Read the typecheck, lint and changed-lint logs of the edits before that rename: exit code 0, changed-lint 0 findings. Not run: the new codemod cases past their first comparison, and the new cases against a GREEN change.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "172fd81ff5b495e9a26bbde004b5da763d542966",
+    "message": "test(lint): migrate-option red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
