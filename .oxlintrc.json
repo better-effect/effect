@@ -123,6 +123,7 @@
             "fakeClock"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
           "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
@@ -547,6 +548,7 @@
                 "fakeClock"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
