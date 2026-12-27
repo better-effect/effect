@@ -73,21 +73,19 @@ const JITTER_STEPS = 4001;
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
-function withoutControls(text: string, kept: string): string {
+function withoutControls(text: string): string {
   return Array.from(text)
     .filter((char) => {
       const code = char.codePointAt(0) ?? 0;
-      return (code >= 32 && code !== 127) || kept.includes(char);
+      return code >= 32 && code !== 127;
     })
     .join('');
 }
 
 function printable(text: string): string {
-  const maskedWithLinesAndColourCodes = withoutTokens(
-    withoutControls(text, '\t\n\r\u001b'),
-    '[token]',
-  );
-  return withoutTokens(withoutControls(maskedWithLinesAndColourCodes, ''), '[token]');
+  const withNoControlThatEndsAValue = text.replaceAll('\v', '\u0001').replaceAll('\f', '\u0001');
+  const maskedWhileSeparated = withoutTokens(withNoControlThatEndsAValue, '[token]');
+  return withoutTokens(withoutControls(maskedWhileSeparated), '[token]');
 }
 
 export function boundedEvidence(text: string): string {
