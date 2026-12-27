@@ -154,6 +154,10 @@ function deviationsSection(guide: string): string {
   return guide.split('\n## deviations-touched\n')[1]?.split('\n## retired\n')[0] ?? '';
 }
 
+function ruleSection(guide: string, id: string): string {
+  return guide.split(`\n### rule-${id}\n`)[1]?.split('\n### ')[0] ?? '';
+}
+
 describe('migration guide', () => {
   it('[MG-01] the guide file exists', () => {
     expect(existsSync(guidePath)).toBe(true);
@@ -384,5 +388,20 @@ describe('migration guide', () => {
     expect(text).toContain('a timeout alone always compiles');
     expect(text).not.toContain('retryFailedBuild');
     expect(text).not.toMatch(/\bretry: false/);
+  });
+
+  it('[MG-3762-1] the no-raw-library-call section tells the reader to give allow to forward-signal too', () => {
+    const section = ruleSection(readOrEmpty(guidePath), 'no-raw-library-call');
+    expect(section).toContain('`allow`');
+    expect(section).toContain('give the same value to `forward-signal` as `noRawLibraryCall`');
+  });
+
+  it('[MG-3762-2][regression] the guide names noRawLibraryCall for forward-signal only while it names allow', () => {
+    const guide = readOrEmpty(guidePath);
+    const forwardSignal = ruleSection(guide, 'forward-signal');
+    const rawLibraryCall = ruleSection(guide, 'no-raw-library-call');
+    expect(forwardSignal).not.toBe('');
+    expect(rawLibraryCall).not.toBe('');
+    expect(forwardSignal.includes('`noRawLibraryCall`')).toBe(rawLibraryCall.includes('`allow`'));
   });
 });

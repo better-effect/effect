@@ -24,14 +24,22 @@ import {
 afterAll(cleanupProjects);
 
 describe('cli/templates-sql', () => {
-  eachCase('SQ-05', 'pg', PG_CASES);
-  eachCase('SQ-05', 'pg-pool', POOL_CASES);
-  eachCase('SQ-06', 'mysql', MYSQL_CASES);
-  eachCase('SQ-07', 'sqlite', SQLITE_CASES);
-  eachCase('SQ-08', 'sqlite constraint name', CONSTRAINT_NAME_CASES);
+  eachCase('SQ-05', '[regression] S-sql-25 pg', PG_CASES);
+  eachCase('SQ-05', '[regression] S-sql-25 pg-pool', POOL_CASES);
+  eachCase('SQ-06', '[regression] S-sql-26 mysql', MYSQL_CASES);
+  eachCase(
+    'SQ-07',
+    '[regression] [B-toDbFailure-misc02-04] [B-toDbFailure-misc02-07] S-sql-21 S-sql-24 sqlite',
+    SQLITE_CASES,
+  );
+  eachCase(
+    'SQ-08',
+    '[regression] [B-toDbFailure-misc02-05] S-sql-22 sqlite constraint name',
+    CONSTRAINT_NAME_CASES,
+  );
 
   it(
-    '[SQ-08] a unique violation without a constraint field or a named message has no constraint name (exceptional)',
+    '[SQ-08] [regression] [B-toDbFailure-misc02-06] S-sql-23 a unique violation without a constraint field or a named message has no constraint name (exceptional)',
     async () => {
       const found = await described('sqlite:1555');
       expect(found.name).toBe('UniqueViolation');
@@ -55,7 +63,7 @@ describe('cli/templates-sql', () => {
   eachCase('SQ-10', 'message', MESSAGE_CASES);
 
   it(
-    '[SQ-12] every classified error keeps the same cause, the deciding code as text (absent for a message match) and the driver message, or the class name when there is none (valid)',
+    '[SQ-12] [regression] [B-toDbFailure-misc02-02] S-sql-19 every classified error keeps the same cause, the deciding code as text (absent for a message match) and the driver message, or the class name when there is none (valid)',
     async () => {
       const { rows } = (await fixture()).probe;
       for (const entry of ALL_CASES) {
@@ -76,7 +84,7 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-12] a DrizzleQueryError is unwrapped once and the cause is the pg error (valid)',
+    '[SQ-12] [regression] S-sql-19 a DrizzleQueryError is unwrapped once and the cause is the pg error (valid)',
     async () => {
       const found = await described('fields:drizzle');
       expectDescribed(found, {
@@ -91,7 +99,7 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-13] null, undefined, text, a number, a throwing getter, a hostile Proxy and a frozen pg error never throw (invalid)',
+    '[SQ-13] [regression] S-sql-29 null, undefined, text, a number, a throwing getter, a hostile Proxy and a frozen pg error never throw (invalid)',
     async () => {
       const { specials, getterRuns } = (await fixture()).probe;
       const byId = new Map(specials.map((entry) => [entry.id, entry]));
@@ -114,7 +122,7 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-14] each of the eight classes is an Error named for its class and serialises to exactly its name, message and populated code and constraint (valid)',
+    '[SQ-14] [regression] [B-toDbFailure-misc02-08] S-sql-28 each of the eight classes is an Error named for its class and serialises to exactly its name, message and populated code and constraint (valid)',
     async () => {
       for (const [name, id] of Object.entries(CLASS_ROWS)) {
         const found = await described(id);
