@@ -1,0 +1,59 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-27T09:23:00.497Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/harnesses/claude"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 10,
+    "failedTests": 0,
+    "passedTests": 10,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 191,
+    "build": 32,
+    "tests": 159
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-01] the entry names the harness, its vendor, its service and its session key, and has no quirks and no trace reader (valid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-02] an api_request record gives a model-end event and a usage event whose input adds the cache creation tokens (valid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-03] a record of another event gives no usage, an unknown event gives an other event, and a rejected tool decision is not a tool start (invalid, exceptional)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-04] enable then check passes, a second enable writes nothing, and disable gives the seeded file back byte for byte (valid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-10] with CLAUDE_CONFIG_DIR the setup writes the settings file of that folder and not the one of the home (valid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-09] a blank CLAUDE_CONFIG_DIR and an unset one both use the settings file of the home (invalid, exceptional)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-05] a home without Claude prints the SKIP line and writes nothing, and a settings file that is not JSON gives a failure that names the file (invalid, exceptional)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-06] an api_request with 100 input, 20 cache creation, 300 cache read and 50 output tokens gives a model-end event with 120 in, 300 cached and 50 out, and the entry reports tokens (valid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-07] an api_request with no cache attributes gives 0 cached tokens and an event of another kind has none (invalid)
+- test/claude-otel.spec.ts :: claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09) > [CLO-08] keeps the cache creation count apart inside the model-end and the usage event while the input stays fresh input plus writes, and a request with no cache attribute has 0 writes (valid, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
