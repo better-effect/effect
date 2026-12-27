@@ -18,6 +18,7 @@
     "packages/*/docs/*.md",
     "docs/agent-guide/llms-migration.txt",
     "docs/site/nav/*.json",
+    "tools/gates/effect-deny.mjs",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",
