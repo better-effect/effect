@@ -35,7 +35,6 @@ const EARLIER_WARNINGS: readonly string[] = [
   `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
   `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
   `| \`no-comments\` | ${ENFORCED} |`,
-  `| \`no-io-outside-op\` | ${ENFORCED}; in \`src\`, \`tool-package-src\` |`,
   `| \`suggest-extract\` | ${ENFORCED} |`,
 ];
 
