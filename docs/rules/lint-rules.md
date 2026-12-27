@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 193 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -20,7 +20,6 @@ rslint --max-warnings 0 .
 
 | Rule                     | Reason                                                                           |
 | ------------------------ | -------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                               |
 | `kernel-boundary`        | warn for the repository; enforced on touched files                               |
 | `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                      |
 | `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
@@ -169,27 +168,6 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain
 - `{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)
   - Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
-
-## kernel-boundary
-
-Severity: error. Autofix: none. Presets: none.
-
-- a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: read the outcome with `settle`
-- a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
-- `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
-  - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
-- `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
-  - Fix: call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work
-- `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
-  - Fix: use `ctx.signal` from the op context
-- `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
-  - Fix: use `timeout` from `@better-effect/core` to bound the work
-- `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
-  - Fix: use `ctx.sleep` so that the clock can be replaced in tests
-- `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
-  - Fix: use `yieldNow` from `@better-effect/core`
 
 ## max-depth
 
@@ -1289,21 +1267,6 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - `this` is stored in a variable to reach it from a nested function
   - Fix: Use an arrow function, as in `() => this.value`
-
-## no-throw-in-op
-
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it
-  - Fix: Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`
-- The failure is thrown, not returned
-  - Fix: Return the failure with `return fail(...)`
-- The failure is thrown, not returned, and its class is not among the errors the op declares
-  - Fix: Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec
-- A thrown `Error` marks a branch that cannot happen
-  - Fix: Call `return unreachable(...)` to end it as a defect on purpose
-- A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it
-  - Fix: Return it with `return ctx.fail(new X(...))`
 
 ## no-throw-in-op
 
