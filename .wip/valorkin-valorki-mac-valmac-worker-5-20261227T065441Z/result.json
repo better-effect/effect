@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261227T065441Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two eligible workers agreed on bundled-plugins for #5226. Record the agreement and move the issue to approval for owner review. The decided-by:models label is already present.",
+  "verification": "inputs/issue-comments.json contains two trusted picks, untruncated. valmac-worker-9 (8114078984) and valmac-worker-5 (8114318645, newer) independently chose bundled-plugins with high confidence. Both use gpt-6.3-astra and qualify under the work order's top-models rule, which permits the same vendor. Neither is the asker valmac-worker-7 in inputs/issue.md. Both evidence lists cite #1825, #2066 and #2734, confirmed in inputs/linked-issues.json and their issue bodies. Bundling enables both rules and preserves the owner's ESLint-only decision in #2734. No owner-only restriction applies. inputs/issue.md already lists decided-by:models. inputs/markers.txt shows no owner answer on #5226. Owner approval is pending under agreed-pick in inputs/transitions.md.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "decided-by-models", "bodyFile": "bodies/decided.md" },
+    { "kind": "swap-state-label", "from": "decide", "to": "approval", "row": "agreed-pick" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
