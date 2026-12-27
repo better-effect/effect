@@ -31,6 +31,8 @@ export type Admission =
   | { readonly record: BreakerRecord; readonly ticket: Ticket; readonly retryAfter?: undefined }
   | { readonly record: BreakerRecord; readonly retryAfter: number; readonly ticket?: undefined };
 
+const HALF_GAP_AND_MORE = (Number.EPSILON / 2) * (1 + Number.EPSILON);
+
 export const FRESH_RECORD: BreakerRecord = Object.freeze({
   state: 'closed',
   period: 0,
@@ -74,12 +76,23 @@ function after(period: number): number {
   return period === Number.MAX_SAFE_INTEGER ? 0 : period + 1;
 }
 
+function deadline(now: number, wait: number): number {
+  const sum = now + wait;
+  const lost = Math.min(now, wait) - (sum - Math.max(now, wait));
+  if (lost <= 0) return sum;
+  return Math.min(sum + sum * HALF_GAP_AND_MORE, Number.MAX_VALUE);
+}
+
+export function waitLeft(record: BreakerRecord, limits: Limits, now: number): number {
+  return Math.ceil(Math.max(limits.open - (now - record.openedAt), 0));
+}
+
 function admitTrial(record: BreakerRecord, limits: Limits, now: number): Admission {
   const running = record.trials.filter((end) => end > now);
   if (running.length > 0 && record.successes + running.length >= limits.halfOpenTrials) {
     return { record, retryAfter: 0 };
   }
-  const slot = now + limits.trialLimit;
+  const slot = deadline(now, limits.trialLimit);
   return {
     record: { ...record, trials: [...running, slot] },
     ticket: { period: record.period, slot },
@@ -89,8 +102,8 @@ function admitTrial(record: BreakerRecord, limits: Limits, now: number): Admissi
 export function admit(record: BreakerRecord, limits: Limits, now: number): Admission {
   if (record.state === 'closed') return { record, ticket: { period: record.period } };
   if (record.state === 'half-open') return admitTrial(record, limits, now);
-  const left = record.openedAt + limits.open - now;
-  if (left > 0) return { record, retryAfter: Math.ceil(left) };
+  const left = waitLeft(record, limits, now);
+  if (left > 0) return { record, retryAfter: left };
   const period = after(record.period);
   return admitTrial(
     { ...record, state: 'half-open', period, successes: 0, trials: [] },

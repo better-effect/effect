@@ -1,7 +1,7 @@
 import { ok, panic, settle, timeout } from '@better-effect/core';
 import type { KeyValueStore, Op, RunContext } from '@better-effect/core';
 import { waitOrAbort } from '@better-effect/kernel/internal';
-import { FRESH_RECORD, admit, afterEnding, recordOf } from './breaker-record.ts';
+import { FRESH_RECORD, admit, afterEnding, recordOf, waitLeft } from './breaker-record.ts';
 import type { Admission, BreakerRecord, Ending, Limits, Ticket } from './breaker-record.ts';
 
 const STORE_ANSWER_LIMIT = 1000;
@@ -38,6 +38,12 @@ function entryOf(
   if (admission.ticket === undefined) return { retryAfter: admission.retryAfter };
   const { ticket } = admission;
   return { record: (ending): Promise<void> | void => end(ticket, ending) };
+}
+
+function timedNow(admission: Admission, limits: Limits, now: number): Admission {
+  const { record } = admission;
+  if (record.state !== 'open') return admission;
+  return { record, retryAfter: waitLeft(record, limits, now) };
 }
 
 export function memoryGate(limits: Limits, from: BreakerRecord = FRESH_RECORD): Memory {
@@ -159,7 +165,7 @@ export function storeGate(place: Place, limits: Limits): Gate {
     if (!(await save(place, admission.record, caller.ctx))) return memory.admit(caller);
     seen = admission.record;
     outage = undefined;
-    return stored(admission, caller);
+    return stored(timedNow(admission, limits, caller.now()), caller);
   };
 
   const inOutage = async (memory: Memory, caller: Caller): Promise<Entry> => {
