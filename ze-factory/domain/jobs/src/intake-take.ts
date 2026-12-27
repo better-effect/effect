@@ -49,6 +49,7 @@ export interface TakeInput {
   readonly room: number;
   readonly mayGoOn?: () => boolean;
   readonly batch?: number;
+  readonly isRead?: (issue: BoardIssue) => boolean;
 }
 
 export type Verdict =
@@ -225,7 +226,11 @@ function noteTried(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
 
 const NO_ITEMS: ReadonlyMap<number, HeldItem> = new Map();
 
-function itemsRead(ports: TakePorts, numbers: readonly number[]): Op<HeldItems> {
+export interface BatchPorts {
+  readonly tracker: Pick<TrackerPacing, 'heldItems' | 'budget'>;
+}
+
+export function itemsRead(ports: BatchPorts, numbers: readonly number[]): Op<HeldItems> {
   return op('intake-items-read')(async (ctx) => {
     const { heldItems, budget } = ports.tracker;
     const level = budget?.()?.level ?? 'ok';
@@ -280,7 +285,7 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
       if (!hasRoom(issue, walk, input)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
-        walk.deferred.push(deferredOf(issue, why));
+        if (input.isRead?.(issue) !== true) walk.deferred.push(deferredOf(issue, why));
         continue;
       }
       const verdict = await ctx.use(takeOne(ports, issue, await ctx.use(knownOf(issue))));
