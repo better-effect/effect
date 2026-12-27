@@ -119,7 +119,7 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 
 ## check: airlocks and their templates
 
-The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
+The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the id of the template, such as `airlocks/http.ts`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
 
 `better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from, the latest version, and a command that prints the difference. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
 
