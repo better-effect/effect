@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261227T082344Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 5 for #2697 requests changes. One critical AC 2 finding and one citation note. Of 24 additional cases, eight suggestions broke compilation and two surviving reads lost a suggestion. The plan addresses the five merge conflicts.",
+  "verification": "Read inputs/issue.md, earlier verdicts and answers, PR #5096 frozen specs in diff.patch, plan-proof.patch including guard.ts, result-kinds.ts, private-members.ts, rewrite.ts, result-lint.ts and the catalogue and preset lists. inputs/plan-base-check.txt exited 0, inputs/changed-lint.txt found 0 in 5 files. inputs/plan-proof.md at 751bf150 reports four rule suites passing 30/29/25/15 cases. AC1: kind after early return reports remaining kinds (NUR-37,64). AC2: strict edits should compile or be withheld. NUR-85–90 passed, but inputs/test-report-r1.md at dac3fa60 shows 14/24 passed, 10 failed. inputs/test-runs/r1-1-no-unreachable-rethrow-review.spec.ts.log shows seven TS6133, one TS6138 and two missing suggestions. AC3: exhaustive handling silent (NUR-63). AC4: untyped host silent (NUR-18). AC5: hidden results and incompatible payloads silent (NUR-42–47,81–82). AC6: maintainer gets a typed ESLint suggestion at root warn and changed error per row, registry and settings. Catalogue, contracts and exports passed 16/24/14 cases. AC7: existing presets unchanged, 28 cases passed, old messages retained. AC8: maintainers expect all gates green. Clone and baseline suites passed 7/6 cases. inputs/target-runs/r1-2-tools-changed-lint.log reports 22 files, 0 findings and r1-3-lint-typecheck.log exits 0 on the saved patch. Generators and full pnpm check unverified.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
