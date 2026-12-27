@@ -1,5 +1,6 @@
 import path from 'node:path';
-import type { CreateOnceRule, ESTree } from '@oxlint/plugins';
+import type { Context, CreateOnceRule, ESTree } from '@oxlint/plugins';
+import { globalNameOf } from './no-reflect-get.ts';
 import { SHARED_CONSTANTS } from './shared-constants.ts';
 import type { SharedConstant } from './shared-constants.ts';
 
@@ -26,21 +27,17 @@ function specifierOf(shared: SharedConstant, file: string): string {
   return relative.startsWith('.') ? relative : `./${relative}`;
 }
 
-function isNamed(node: ESTree.Node, name: string): boolean {
-  return node.type === 'Identifier' && node.name === name;
-}
-
-function isFreeze(callee: ESTree.Node): boolean {
+function isFreeze(callee: ESTree.Node, context: Context): boolean {
   return (
     callee.type === 'MemberExpression' &&
     !callee.computed &&
-    isNamed(callee.object, 'Object') &&
-    isNamed(callee.property, 'freeze')
+    callee.property.name === 'freeze' &&
+    globalNameOf(callee.object, context) === 'Object'
   );
 }
 
-function unfrozen(node: ESTree.Node): ESTree.Node {
-  if (node.type !== 'CallExpression' || !isFreeze(node.callee)) return node;
+function unfrozen(node: ESTree.Node, context: Context): ESTree.Node {
+  if (node.type !== 'CallExpression' || !isFreeze(node.callee, context)) return node;
   const [argument, ...rest] = node.arguments;
   return argument === undefined || rest.length > 0 ? node : argument;
 }
@@ -59,15 +56,25 @@ function valueOf(node: ESTree.Node): number | string | undefined {
   return typeof node.value === 'string' ? node.value : productOf(node);
 }
 
+function isPattern(node: ESTree.Node): boolean {
+  return node.type === 'Literal' && 'regex' in node;
+}
+
 function isModuleConst(node: ESTree.VariableDeclarator): boolean {
   const declaration = node.parent;
   if (declaration.type !== 'VariableDeclaration' || declaration.kind !== 'const') return false;
-  const holder = declaration.parent;
-  return holder.type === 'Program' || holder.type === 'ExportNamedDeclaration';
+  if (declaration.declare === true) return false;
+  const { parent } = declaration;
+  const holder = parent.type === 'ExportNamedDeclaration' ? parent.parent : parent;
+  return holder.type === 'Program';
 }
 
-function isCopy(shared: SharedConstant, name: string, value: number | string): boolean {
-  return shared.value === value && (shared.copyNames?.test(name) ?? true);
+function isCopy(shared: SharedConstant, name: string, copy: ESTree.Node): boolean {
+  return (
+    shared.value === valueOf(copy) &&
+    (shared.isPattern ?? false) === isPattern(copy) &&
+    (shared.copyNames?.test(name) ?? true)
+  );
 }
 
 export const noConstantCopy: CreateOnceRule = {
@@ -78,21 +85,24 @@ export const noConstantCopy: CreateOnceRule = {
     },
     schema: [],
     messages: {
-      copy: '"{{name}}" copies {{shared}}: delete it and write import { {{shared}} } from \'{{specifier}}\'',
+      copy: [
+        '"{{name}}" copies {{shared}}: delete it and write import { {{shared}} } from \'{{specifier}}\'',
+        'Guide: ai-sdlc/repository/knowledge/code.md',
+      ].join('\n'),
     },
   },
   createOnce(context) {
     return {
       before(): boolean {
-        return importableIn(repoPathOf(context.filename)).length > 0;
+        const file = repoPathOf(context.filename);
+        return !file.endsWith('.d.ts') && importableIn(file).length > 0;
       },
       VariableDeclarator(node): void {
         const { id, init } = node;
         if (id.type !== 'Identifier' || init === null || !isModuleConst(node)) return;
-        const value = valueOf(unfrozen(init));
-        if (value === undefined) return;
+        const copy = unfrozen(init, context);
         const file = repoPathOf(context.filename);
-        const shared = importableIn(file).find((entry) => isCopy(entry, id.name, value));
+        const shared = importableIn(file).find((entry) => isCopy(entry, id.name, copy));
         if (shared === undefined) return;
         context.report({
           node: id,

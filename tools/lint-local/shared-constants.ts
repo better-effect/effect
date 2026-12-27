@@ -5,6 +5,7 @@ export interface SharedConstant {
   readonly home: string;
   readonly folders: readonly string[];
   readonly copyNames?: Readonly<RegExp>;
+  readonly isPattern?: boolean;
 }
 
 type Home = Pick<SharedConstant, 'source' | 'home' | 'folders'>;
@@ -62,5 +63,6 @@ export const SHARED_CONSTANTS: readonly SharedConstant[] = Object.freeze([
     ...RUN_ID_TIME,
     name: 'RUN_ID_TIME_PATTERN',
     value: String.raw`/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u`,
+    isPattern: true,
   }),
 ]);
