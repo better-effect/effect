@@ -118,8 +118,12 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This tagged schema keeps `_tag`, because `kind` is not safe here: it, or a schema of the same union, is exported, decoded, encoded, used as a value or not mapped, or a comment or another `z` is in the way',
           `Write the \`kind\` schema by hand, with a \`z.codec\` that maps \`_tag\` to \`kind\` where the other side still sends \`_tag\`; ${SEE_RULE}`,
         ],
+        autoModelClass: [
+          'A `Model.Class` whose fields are all plain is four sibling schemas',
+          `Write \`User = z.object({ ... })\` from \`zod/mini\`, and give \`UserInsert\`, \`UserUpdate\` and \`UserJson\` the same schema; ${SEE_RULE}`,
+        ],
         fallbackModelClass: [
-          'A `Model.Class` has no automatic rewrite yet',
+          'This `Model.Class` has no automatic rewrite',
           `Write the sibling schemas by hand: \`User = z.object({ ... })\`, \`UserInsert = z.omit(User, { id: true })\`, \`UserUpdate = z.partial(UserInsert)\`, \`UserJson = z.omit(User, { passwordHash: true })\`, from \`zod/mini\`; ${SEE_RULE}`,
         ],
       },
