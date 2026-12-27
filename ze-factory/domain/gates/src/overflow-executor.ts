@@ -9,6 +9,7 @@ export interface OverflowInput {
   readonly alwaysCi: readonly string[];
   readonly maxLocalWaitSeconds: number;
   readonly expectedWaitMs: (gate: string) => number;
+  readonly backedOff: (now: number) => boolean;
   readonly log: Log;
 }
 
@@ -27,7 +28,10 @@ export function overflowExecutor(input: OverflowInput): GateExecutor {
         if (!ciGates.includes(ask.gate)) return { kind: 'not-asked' };
         const waitS = input.expectedWaitMs(ask.gate) / SECOND_MS;
         const listed = alwaysCi.includes(ask.gate);
-        const away = listed || waitS > maxLocalWaitSeconds;
+        const wanted = listed || waitS > maxLocalWaitSeconds;
+        const refused = wanted && input.backedOff(ctx.now());
+        const away = wanted && !refused;
+        const why = listed ? 'listed' : 'wait';
         log.event({
           event: 'gate-placed',
           detail: {
@@ -35,7 +39,7 @@ export function overflowExecutor(input: OverflowInput): GateExecutor {
             gate: ask.gate,
             step: ask.step,
             where: away ? 'ci' : 'local',
-            why: listed ? 'listed' : 'wait',
+            why: refused ? 'backed-off' : why,
             expectedWaitS: Math.round(waitS),
             maxLocalWaitS: maxLocalWaitSeconds,
           },

@@ -57,6 +57,63 @@ function glossary(table: string, cells: (line: string) => string): string {
 const spaced = (line: string): string => line.replaceAll(' | ', '   |   ');
 const changed = (line: string): string => line.replace('RunOptions', 'RunSettings');
 
+const HEADING = '### Vocabulary table';
+const TABLE_TEXT = renderTable(parseVocabulary(vocabularyOf(TWO)));
+const ROWS: readonly string[] = TABLE_TEXT.split('\n').filter((line) => line.startsWith('|'));
+const TICKS = '```';
+
+type Probe = readonly [string, G4State, readonly string[]];
+
+const SECTIONS: readonly Probe[] = [
+  ['a heading of the same level', 'differs', ['### Other']],
+  ['a heading of a higher level', 'differs', ['text', '', '## Other']],
+  ['a deeper subheading', 'same', ['#### Part']],
+  ['a heading indented by three spaces', 'differs', ['   ### Other']],
+  ['a heading text indented by four spaces', 'same', ['    ### Other']],
+  ['a fenced example with a heading', 'same', [TICKS, '### Example', TICKS]],
+  ['a fenced example with a pipe line', 'same', [TICKS, '| x |', TICKS]],
+];
+
+const RULES: readonly Probe[] = [
+  ['two thematic breaks', 'same', ['---', '---']],
+  ['a comment and a break', 'same', ['<!-- note -->', '---']],
+  ['a list continuation and a break', 'same', ['- item', 'text', '---']],
+  ['a quote continuation and a break', 'same', ['> quote', 'text', '---']],
+  ['a one-line setext heading with dashes', 'differs', ['Other', '---']],
+  ['a one-line setext heading with equals signs', 'differs', ['Other', '===']],
+  ['a two-line setext heading with dashes', 'differs', ['Other', 'part', '---']],
+  ['a two-line setext heading with equals signs', 'differs', ['Other', 'part', '===']],
+  ['a setext heading after a break', 'differs', ['***', 'Other', '---']],
+  ['a setext heading after a level-4 heading', 'differs', ['#### Part', 'Other', '===']],
+];
+
+const TABLES: readonly Probe[] = [
+  ['in a backtick fence', 'differs', [TICKS, ...ROWS, TICKS]],
+  ['in a tilde fence', 'differs', ['~~~', ...ROWS, '~~~']],
+  ['indented by four spaces', 'differs', ROWS.map((line) => `    ${line}`)],
+  ['indented by three spaces', 'same', ROWS.map((line) => `   ${line}`)],
+];
+
+const BEFORE: readonly Probe[] = [
+  ['an indented code block', 'same', ['    - example', '      <!-- literal']],
+  ['an unclosed fence in a list item', 'same', ['- item', `  ${TICKS}`, '  code']],
+  ['an unclosed comment in a list item', 'same', ['- item', '  <!-- open', '  hidden']],
+];
+
+const HIDDEN: readonly Probe[] = [
+  ['a comment under a list item', 'absent', ['- item', '  <!--', `  ${HEADING}`, '  -->']],
+  [
+    'a comment under a nested list item',
+    'absent',
+    ['- outer', '  - inner', '    <!--', `    ${HEADING}`, '    -->'],
+  ],
+  ['a fence', 'absent', [TICKS, HEADING, TICKS]],
+];
+
+function page(lines: readonly string[]): string {
+  return ['# Glossary', '', ...lines, ''].join('\n');
+}
+
 describe('table', () => {
   it('[V-20] the vocabulary renders as one table (valid)', () => {
     const none = entry('x', undefined, { banned: [] });
@@ -110,6 +167,36 @@ describe('table', () => {
       expect(done.code).toBe(code);
       expect(`${done.out}\n${done.err}`).toContain(message);
       if (code === 0 && message === '') expect(done.out).not.toContain('notice: G4');
+    });
+  }
+
+  for (const [title, expected, lines] of SECTIONS) {
+    it(`[V-1239-8] [regression] ${title} between the glossary heading and the table gives ${expected} (valid and invalid)`, () => {
+      expect(checkG4(page([HEADING, '', ...lines, '', ...ROWS]), TABLE_TEXT)).toBe(expected);
+    });
+  }
+
+  for (const [title, expected, lines] of RULES) {
+    it(`[V-1239-9] [regression] ${title} between the glossary heading and the table gives ${expected} (valid and invalid)`, () => {
+      expect(checkG4(page([HEADING, '', ...lines, '', ...ROWS]), TABLE_TEXT)).toBe(expected);
+    });
+  }
+
+  for (const [title, expected, lines] of TABLES) {
+    it(`[V-1239-10] [regression] a glossary table that stands only ${title} gives ${expected} (valid and invalid)`, () => {
+      expect(checkG4(page([HEADING, '', ...lines]), TABLE_TEXT)).toBe(expected);
+    });
+  }
+
+  for (const [title, expected, lines] of BEFORE) {
+    it(`[V-1239-11] [regression] a glossary heading after ${title} gives ${expected} (valid)`, () => {
+      expect(checkG4(page([...lines, '', HEADING, '', ...ROWS]), TABLE_TEXT)).toBe(expected);
+    });
+  }
+
+  for (const [title, expected, lines] of HIDDEN) {
+    it(`[V-1239-12] [regression] a glossary heading only inside ${title} gives ${expected} (invalid)`, () => {
+      expect(checkG4(page([...lines, '', ...ROWS]), TABLE_TEXT)).toBe(expected);
     });
   }
 });
