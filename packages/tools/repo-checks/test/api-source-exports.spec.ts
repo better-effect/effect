@@ -159,15 +159,15 @@ describe('the API specs list the shipped exports of the decision', () => {
 
   it('[ASE-958-3] the schedule surface counts DEFAULT_RETRY_AFTER and has no export limit @DL-356', () => {
     const section = partOf(SPEC_TEXT, '<!-- file: phase2/api/schedule.md -->', '<!-- file: ');
-    expect(section).toContain('\n### 2.1 Exports (13 runtime, 19 type-only)\n');
+    expect(section).toContain('\n### 2.1 Exports (15 runtime, 20 type-only)\n');
     const exportsPart = partOf(section, '\n### 2.1 ', '\n### ');
     expect(tableRows(exportsPart, '| Export |')).toContain('\n| `DEFAULT_RETRY_AFTER` | const |');
     const budgetPart = partOf(section, '\n### 2.2 Export budget\n', '\n## ');
     expect(tableRows(budgetPart, '| Measure |')).toContain(
-      '\n| Runtime exports | no limit (DL-356) | 13 |',
+      '\n| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 15 |',
     );
     expect(partOf(section, '\n## Self-check', '\n## ')).toContain(
-      '`schedule.d.ts`: **13** (no export limit',
+      '`schedule.d.ts`: **15** (no export limit',
     );
   });
 });
