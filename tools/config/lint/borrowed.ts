@@ -274,6 +274,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
+    specRule('jest/no-conditional-expect'),
+    specRule('jest/require-to-throw-message'),
     specRule('jest/no-disabled-tests'),
     specRule('jest/no-focused-tests'),
     specRule('jest/no-identical-title'),

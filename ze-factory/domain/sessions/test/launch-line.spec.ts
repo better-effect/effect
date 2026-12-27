@@ -67,7 +67,9 @@ describe('launch line: unit tests generated from this BDD description: Given a h
 
   it('[ADLN-05] a root that does not exist makes the launcher fail and run nothing (invalid)', () => {
     const missing = path.join(awkwardRoot(), 'nowhere');
-    expect(() => runInSh(launchLine(['/usr/bin/printf', 'ran'], missing, 'posix'))).toThrow();
+    expect(() => runInSh(launchLine(['/usr/bin/printf', 'ran'], missing, 'posix'))).toThrow(
+      'Command failed: /bin/sh -c',
+    );
   });
 });
 

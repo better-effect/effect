@@ -134,6 +134,32 @@ function notStarted(slot: string): SlotRecord {
   return { ...plain, session: { ...plain.session, state: 'not-started' } };
 }
 
+function claimAttempt(given: {
+  readonly start: StartConfig;
+  readonly state: DirectorState;
+  readonly ending?: boolean;
+  readonly resuming?: boolean;
+}): { readonly claim: () => void; readonly spawned: () => number } {
+  const { start, state, ending = false, resuming = false } = given;
+  const parts = world(newSeen(), {}, start, state);
+  const memory = newMemory();
+  Object.assign(memory, { ending, resuming });
+  let spawned = 0;
+  memory.spawn = () => {
+    spawned += 1;
+    return panic(new Error('spawned'));
+  };
+  const { plan, core, tracker, git, cell, steps, deps } = parts;
+  const knowledge = sampleKnowledge();
+  const context = { deps, plan, core, tracker, git, cell, steps, knowledge };
+  return {
+    claim: () => {
+      claimSoon(context, memory);
+    },
+    spawned: () => spawned,
+  };
+}
+
 function readyWorld(
   seen: Seen,
   start: StartConfig,
@@ -404,32 +430,19 @@ describe('claim first after a resume: unit tests generated from this BDD descrip
   });
 
   it('[CLF-11] an open seat lets a ready slot claim at once, and with no ready slot, with the key off or while the loop ends it starts no claim (valid, invalid)', () => {
-    const cases = [
-      { start: ON_READY, state: stateWith(), claims: 1 },
-      { start: { ...ON_READY, claimOnReady: false }, state: stateWith(), claims: 0 },
-      { start: ON_READY, state: stateWith({ slots: [notStarted(SECOND)] }), claims: 0 },
-      { start: ON_READY, state: stateWith(), claims: 0, ending: true },
-      { start: ON_READY, state: stateWith(), claims: 0, resuming: true },
+    const open = claimAttempt({ start: ON_READY, state: stateWith() });
+    expect(open.claim).toThrow('spawned');
+    expect(open.spawned()).toBe(1);
+    const closed = [
+      { start: { ...ON_READY, claimOnReady: false }, state: stateWith() },
+      { start: ON_READY, state: stateWith({ slots: [notStarted(SECOND)] }) },
+      { start: ON_READY, state: stateWith(), ending: true },
+      { start: ON_READY, state: stateWith(), resuming: true },
     ];
-    for (const { start, state, claims, ending = false, resuming = false } of cases) {
-      const parts = world(newSeen(), {}, start, state);
-      const memory = newMemory();
-      Object.assign(memory, { ending, resuming });
-      let spawned = 0;
-      memory.spawn = () => {
-        spawned += 1;
-        return panic(new Error('spawned'));
-      };
-      const { plan, core, tracker, git, cell, steps, deps } = parts;
-      const knowledge = sampleKnowledge();
-      const context = { deps, plan, core, tracker, git, cell, steps, knowledge };
-      if (claims === 0) claimSoon(context, memory);
-      else {
-        expect(() => {
-          claimSoon(context, memory);
-        }).toThrow('spawned');
-      }
-      expect(spawned).toBe(claims);
+    for (const given of closed) {
+      const attempt = claimAttempt(given);
+      attempt.claim();
+      expect(attempt.spawned()).toBe(0);
     }
   });
 });

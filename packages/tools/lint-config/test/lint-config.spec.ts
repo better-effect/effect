@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -132,7 +133,8 @@ describe('[lint-config] the repository lint config builder', () => {
     const lint = repoLint(makeTree(TREE), CONFIG);
     const row = rowOf('no-eval');
     expect(row).toBeDefined();
-    if (row !== undefined) expect(lint.settingsOf(row)).toStrictEqual([on(['ts'])]);
+    ok(row !== undefined);
+    expect(lint.settingsOf(row)).toStrictEqual([on(['ts'])]);
     expect(() =>
       repoLint(makeTree(TREE), { ...CONFIG, ruleSettings: { 'no-such-rule': [] } }),
     ).toThrow('no-such-rule');

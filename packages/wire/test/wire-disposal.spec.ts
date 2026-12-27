@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
@@ -12,8 +12,14 @@ describe('wire/build', () => {
     const log: string[] = [];
     const app = wire({
       s1: () => acquire(log, '1'),
-      s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
-      s3: (_deps: { readonly s2: unknown }) => acquire(log, '3'),
+      s2: (deps: { readonly s1: unknown }) => {
+        ok(deps.s1 !== undefined);
+        return acquire(log, '2');
+      },
+      s3: (deps: { readonly s2: unknown }) => {
+        ok(deps.s2 !== undefined);
+        return acquire(log, '3');
+      },
       plain: () => 7,
     });
     valueOf(await run(app));
@@ -89,8 +95,12 @@ describe('wire/build', () => {
     const failure = new Error('failed!');
     const app = wire({
       s1: () => acquire(log, '1'),
-      s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
-      s3: (_deps: { readonly s2: unknown }): string => {
+      s2: (deps: { readonly s1: unknown }) => {
+        ok(deps.s1 !== undefined);
+        return acquire(log, '2');
+      },
+      s3: (deps: { readonly s2: unknown }): string => {
+        ok(deps.s2 !== undefined);
         return panic(failure);
       },
     });
@@ -103,22 +113,28 @@ describe('wire/build', () => {
     const log: string[] = [];
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
-      s2: (_deps: { readonly s1: unknown }): string => {
+      s2: (deps: { readonly s1: unknown }): string => {
+        ok(deps.s1 !== undefined);
         return panic('build bad');
       },
     });
     const defect = defectOf(await run(app));
     expect(defect).toBeInstanceOf(SuppressedError);
-    if (defect instanceof SuppressedError) {
-      expect(defect.error).toBe('cleanup bad');
-      expect(defect.suppressed).toBe('build bad');
-    }
+    ok(defect instanceof SuppressedError);
+    expect(defect.error).toBe('cleanup bad');
+    expect(defect.suppressed).toBe('build bad');
 
     const order: string[] = [];
     const chained = wire({
       s1: () => failingRelease(order, 'd1', 'd1'),
-      s2: (_deps: { readonly s1: unknown }) => failingRelease(order, 'd2', 'd2'),
-      s3: (_deps: { readonly s2: unknown }) => failingRelease(order, 'd3', 'd3'),
+      s2: (deps: { readonly s1: unknown }) => {
+        ok(deps.s1 !== undefined);
+        return failingRelease(order, 'd2', 'd2');
+      },
+      s3: (deps: { readonly s2: unknown }) => {
+        ok(deps.s2 !== undefined);
+        return failingRelease(order, 'd3', 'd3');
+      },
     });
     valueOf(await run(chained));
     order.length = 0;
@@ -185,12 +201,15 @@ describe('wire/build', () => {
           await Promise.resolve();
         },
       }),
-      flush: (_deps: { readonly db: unknown }) => ({
-        [Symbol.asyncDispose]: async () => {
-          await slow.promise;
-          log.push('flush logs');
-        },
-      }),
+      flush: (deps: { readonly db: unknown }) => {
+        ok(deps.db !== undefined);
+        return {
+          [Symbol.asyncDispose]: async () => {
+            await slow.promise;
+            log.push('flush logs');
+          },
+        };
+      },
     });
     valueOf(await run(app));
     const controller = abortController();
@@ -209,7 +228,10 @@ describe('wire/build', () => {
     const log: string[] = [];
     const app = wire({
       x: () => acquire(log, 'x'),
-      y: (_deps: { readonly x: unknown }) => acquire(log, 'y'),
+      y: (deps: { readonly x: unknown }) => {
+        ok(deps.x !== undefined);
+        return acquire(log, 'y');
+      },
     });
     valueOf(await run(app));
     const testResource = acquire(log, 'test');
@@ -236,13 +258,12 @@ describe('wire/build', () => {
     valueOf(await run(app));
     await app[Symbol.asyncDispose]();
     const outcome = await run(app);
-    if (outcome.kind === 'defect') {
-      expect(
-        String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect),
-      ).toContain('disposed');
-    } else {
-      expect(outcome.kind).toBe('aborted');
-    }
+    const refused =
+      outcome.kind === 'defect' &&
+      String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect).includes(
+        'disposed',
+      );
+    expect(refused || outcome.kind === 'aborted').toBe(true);
     expect(factoryRuns).toBe(1);
   });
 
@@ -251,7 +272,8 @@ describe('wire/build', () => {
     const buildGate = gate();
     let sawAbort = false;
     const app = wire({
-      r: async (_deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
+      r: async (deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
+        ok(deps !== undefined);
         signal.addEventListener('abort', () => {
           sawAbort = true;
         });

@@ -1,5 +1,6 @@
 import { op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   amount,
@@ -227,8 +228,8 @@ describe('otel contract: unit tests generated from this BDD description: Given t
     const broken = setupOver({ [file]: '{ not json' }, []);
     const failed = await run(mergeFile(broken.setup, file, set, 'kit env'));
     expect(failed.kind).toBe('failure');
-    if (failed.kind === 'failure')
-      expect(failed.error.message).toBe(`${file}: the text is not JSON`);
+    ok(failed.kind === 'failure');
+    expect(failed.error.message).toBe(`${file}: the text is not JSON`);
   });
 
   it('[OTL-09] a target of a tool that is not installed prints the skip line for the check and the enable, and a tool on the search path is checked (valid, invalid)', async () => {

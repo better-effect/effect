@@ -66,7 +66,9 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     for (const row of CATALOGUE) {
       const settings = settingsOf(row);
       for (const setting of settings) expect(['root', 'changed'], row.id).toContain(setting.gate);
-      if (row.status === 'backlog') expect(settings, row.id).toStrictEqual([]);
+    }
+    for (const row of CATALOGUE.filter((found) => found.status === 'backlog')) {
+      expect(settingsOf(row), row.id).toStrictEqual([]);
     }
   });
 

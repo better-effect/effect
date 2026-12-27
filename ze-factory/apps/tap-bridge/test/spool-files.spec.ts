@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -110,7 +111,7 @@ describe('files of the spool: unit tests generated from this BDD description: Gi
   it('[SP-05] a new reply rings, also when it came before the wait, and a removed reply does not (valid, invalid)', async () => {
     const spool = folder();
     const opened = await spoolBell(spool)({});
-    if (opened.kind !== 'ok') return expect.unreachable('no bell');
+    ok(opened.kind === 'ok', 'no bell');
     const bell = opened.value;
     const waiting = rings(bell, LATE_MS);
     await DEFAULT_CLOCK.sleep(200);

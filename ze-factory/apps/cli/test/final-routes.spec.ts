@@ -211,10 +211,11 @@ describe('agent-director final review routes: unit tests generated from this BDD
       expect(bodies.join('\n')).not.toContain('work-order-missing');
       expect(bodies.join('\n')).toContain(made.routeLine);
       expect(bench.cell.get().slots[0]?.failedInRow).toBe(0);
-      for (const effect of made.effects) {
-        if (effect.kind === 'add-label') {
-          expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain(effect.label);
-        }
+      const added = made.effects.flatMap((effect) =>
+        effect.kind === 'add-label' ? [effect.label] : [],
+      );
+      for (const label of added) {
+        expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain(label);
       }
     });
   }

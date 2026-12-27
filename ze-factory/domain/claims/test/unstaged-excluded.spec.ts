@@ -28,6 +28,8 @@ describe('excluded labels of an issue with no stage: unit tests generated from t
 
   it('[ADUX-03] the list is frozen (exceptional)', () => {
     expect(Object.isFrozen(UNSTAGED_EXCLUDED_LABELS)).toBe(true);
-    expect(() => Reflect.apply(Array.prototype.push, UNSTAGED_EXCLUDED_LABELS, ['x'])).toThrow();
+    expect(() => Reflect.apply(Array.prototype.push, UNSTAGED_EXCLUDED_LABELS, ['x'])).toThrow(
+      'object is not extensible',
+    );
   });
 });

@@ -122,7 +122,7 @@ function wordsOf(calls: readonly ExecInput[]): readonly string[] {
   return calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, a start with no place builds the same command as before and codex keeps its bypass word (AD-HAR-14a), a start with a place confines writes for codex only, adds the folders for Claude Code, gives OpenCode its root and starts Grok in its root with no sandbox word and no folder word, with a path with a space kept as one word (AD-HAR-14b), a relative root or folder is left out (AD-HAR-14c), and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, a start with no place builds the same command as before and codex keeps its bypass word (AD-HAR-14a), a start with a place confines writes for codex only, adds the folders for Claude Code, gives OpenCode its root and starts Grok in its root with no sandbox word and no folder word, with a path with a space kept as one word (AD-HAR-14b), a relative root or folder is left out (AD-HAR-14c), and the two interrupts that end Claude Code, Codex and Grok go out in one key call', () => {
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
@@ -583,7 +583,9 @@ describe('harness: unit tests generated from this BDD description: Given the com
     }
     return undefined;
   });
+});
 
+describe('harness registry and login: unit tests generated from this BDD description: Given the registry of the harnesses, their key variables and the settings of Claude Code, When a harness is listed, checked or asked for its login, Then a harness with no status report or no model proof is left out with its reasons (AD-HAR-40, AD-HAR-42), the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
   it('[AD-HAR-15] the registry lists each harness once in the order of its factories; each harness with a status report has a model proof that takes any line, and one with no proof has no proof (valid)', async () => {
     const list = harnessRegistry(
       probeHost({ exec: fakeExec([]), listedModels: listed(['claude-opus-5-5']) }),
@@ -686,7 +688,8 @@ describe('harness: unit tests generated from this BDD description: Given the com
     for (const harness of list) {
       expect(await valueOf(harness.install.installed())).toBeUndefined();
       expect(await valueOf(harness.auth.loginKind())).toBe('unknown');
-      if (harness.id !== 'claude') expect(await valueOf(harness.models.list())).toStrictEqual([]);
+      const models = harness.id === 'claude' ? [] : await valueOf(harness.models.list());
+      expect(models).toStrictEqual([]);
     }
   });
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import { githubCiRuns, trackerPort } from '../src/index.ts';
@@ -144,7 +145,7 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
       error: { refused: 'budget-low' },
     });
     const { must } = slow.ciRuns;
-    if (must === undefined) expect.unreachable('the port has no must reads');
+    assert(must !== undefined, 'the port has no must reads');
     expect((await run(must.runsOf(SHA), {}, { clock: CLOCK })).kind).toBe('ok');
     expect(slow.count.calls).toBe(2);
     const last = lowPort(10);

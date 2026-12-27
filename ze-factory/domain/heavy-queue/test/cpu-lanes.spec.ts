@@ -27,21 +27,23 @@ describe('the lanes that follow the CPU: unit tests generated from this BDD desc
   });
 
   it('[HVQ-191] idle cores with a target run more jobs than the fixed width (valid)', async () => {
-    const withTarget = cpuRig({ cpuTarget: TARGET });
-    const fixed = cpuRig({});
-    for (const { ask, pass, log, started } of [withTarget, fixed]) {
+    const rows = [
+      {
+        rig: cpuRig({ cpuTarget: TARGET }),
+        running: 12,
+        firstTold: [{ detail: { target: 0.9, busy: [0.3] } }],
+      },
+      { rig: cpuRig({}), running: 2, firstTold: [] },
+    ];
+    for (const { rig, running, firstTold } of rows) {
+      const { ask, pass, log, started } = rig;
       const jobs = Array.from({ length: 12 }, async (_each, at) =>
         ask(requestOf(`w-${String(at)}`)),
       );
       await pass(30_000);
       const told = log.events.filter(({ event }) => event === 'heavy-cpu');
-      if (log === fixed.log) {
-        expect(started()).toHaveLength(2);
-        expect(told).toHaveLength(0);
-      } else {
-        expect(started()).toHaveLength(12);
-        expect(told[0]?.detail).toMatchObject({ target: 0.9, busy: [0.3] });
-      }
+      expect(started()).toHaveLength(running);
+      expect(told.slice(0, 1)).toMatchObject(firstTold);
       await pass(10 * JOB_MS, JOB_MS / 4);
       await Promise.all(jobs);
     }

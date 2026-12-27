@@ -190,7 +190,7 @@ describe('kit-reexports: the check and the writer', () => {
     const root = withImported(workspace({ alpha: alpha() }));
     expect(await main(['--rewrite'], root)).toBe(2);
     expect(capture.errors.join('\n')).toContain('--rewrite');
-    expect(() => fileOf(root, 'alpha')).toThrow();
+    expect(() => fileOf(root, 'alpha')).toThrow('ENOENT');
   });
 
   it(

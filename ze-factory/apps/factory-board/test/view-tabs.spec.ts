@@ -10,6 +10,7 @@ const limitAdvice = rendered(limitAdviceNode);
 const renderRunners = rendered(renderRunnersNode);
 const renderRuns = rendered(renderRunsNode);
 import { pressureOf, workRows, workflow } from '../src/model/workflow.ts';
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { pullViewOf, runViewOf } from '../src/index.ts';
 import type {
@@ -981,10 +982,9 @@ describe('shared picker forecast', () => {
     expect(html.indexOf('PR #1')).toBeLessThan(html.indexOf('PR #4'));
   });
   it('displays the picker result even when a separate PR snapshot looks different', () => {
-    if (!issues[0] || !issues[1]) {
-      expect(issues.length).toBeGreaterThan(1);
-      return;
-    }
+    expect(issues.length).toBeGreaterThan(1);
+    ok(issues[0]);
+    ok(issues[1]);
     const report = {
       ...catalog,
       issues: [
@@ -1024,10 +1024,8 @@ describe('shared picker forecast', () => {
 
 describe('factory board guide', () => {
   it('matches old timer evidence by start id and prefers the measured limit', () => {
-    if (!CARD_STOPPED.stop) {
-      expect(CARD_STOPPED.stop).toBeDefined();
-      return;
-    }
+    expect(CARD_STOPPED.stop).toBeDefined();
+    ok(CARD_STOPPED.stop);
     const card = { ...CARD_STOPPED, startID: 'abc' };
     const ws = {
       localTimer: { startId: 'abc', minutes: 60, startedAt: '2026-12-22T02:55:00Z' },
@@ -1055,9 +1053,11 @@ describe('factory board guide', () => {
     for (const [i, topic] of sequence.entries()) {
       const html = renderBoard(STATE, LIVE, NOW, boardViewOf(`#/how-it-works/${topic}`, ''));
       expect(html).not.toContain('item-number');
-      if (i + 1 < sequence.length)
-        expect(html).toContain(`rel="next" href="?#/how-it-works/${sequence[i + 1] ?? ''}"`);
-      else expect(html).toContain('Back to all guides');
+      const onward =
+        i + 1 < sequence.length
+          ? `rel="next" href="?#/how-it-works/${sequence[i + 1] ?? ''}"`
+          : 'Back to all guides';
+      expect(html).toContain(onward);
     }
     const tabs = renderTabs(STATE, { tab: 'how-it-works', card: '' });
     expect(tabs).toContain('href="#/how-it-works" aria-current="page">Guides');

@@ -577,15 +577,12 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
           standing: (runID) =>
             standing({}, note('standing') && change === 'live' ? 'live' : 'ended')(runID),
         });
-        if (mode === 'facts') {
-          const facts = await inputOf(git, { scope }).read();
-          expect(facts.pruned).toBeUndefined();
-        } else {
-          const pruned = valueOf(
-            await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })),
-          );
-          expect(pruned).toStrictEqual([]);
-        }
+        const pruned =
+          mode === 'facts'
+            ? (await inputOf(git, { scope }).read()).pruned
+            : valueOf(await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })));
+        const expected = mode === 'facts' ? undefined : [];
+        expect(pruned).toStrictEqual(expected);
         const names = ['status', 'processesIn', 'standing'];
         const inside = (name: string): number =>
           seen.filter((each) => each.name === name && each.held).length;

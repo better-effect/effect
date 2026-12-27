@@ -151,9 +151,9 @@ describe('core/any', () => {
     expect(state.afterRan).toBe(false);
     const ranButNotAborted = rec.bodies.includes('second') && !rec.aborted.includes('second');
     expect(ranButNotAborted).toBe(false);
-    if (rec.bodies.includes('second')) {
-      expect(rec.timeline.indexOf('ended second')).toBeLessThan(rec.timeline.indexOf('settled'));
-    }
+    const endedBeforeSettled =
+      rec.timeline.indexOf('ended second') < rec.timeline.indexOf('settled');
+    expect(!rec.bodies.includes('second') || endedBeforeSettled).toBe(true);
   });
 
   it('[B-Effect-coreconc01-33] any aborts a loser blocked in an abort-aware wait before it consumes an item', async () => {
