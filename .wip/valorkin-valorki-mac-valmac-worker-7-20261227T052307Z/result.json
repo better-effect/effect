@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T052307Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Answers plan review round 7: both algorithms take the elapsed time from one function that allows for the rounding error of a clock reading, and a rejection checks its own retryAfter. LMR-21 to LMR-23 are new, LMS-30 also starts at 1000.1. The test code moved to a linked comment, because the body was near the size limit.",
+  "verification": "Read: the issue, the round 7 verdict, the diff of PR #5080, fake-clock.ts and memo-persist.ts on main 323d95e696. inputs/plan-base-check.txt: exit 0, no listed file changed since the old base. User scenario: a caller starts at 1000.1, gets retryAfter 1000, waits 1000 ms and expects to run; LMR-21 shows it for both algorithms, in memory and on a Map. inputs/test-report-r1.md, all drafts, at 899b3df6cf: limiter specs 25+32+12+7 = 76 and cache specs 25+19+6+13 = 63 cases, 0 failed. inputs/test-report-r2-3.md, tests only: limiter.spec 7 of 25 failed (LMR-17 to LMR-23), limiter-store.spec 12 of 32 failed (LMS-20 to LMS-31), memo-persist.spec 25 passed with MPR-24. inputs/target-runs/r2-1-tools-changed-lint.log: exit 0, 18 files, 0 findings. r2-2-schedule-typecheck.log: exit 0, with the limiter.ts draft and LMR-21 to LMR-23 only. The table 'Scenario and evidence for each criterion' of the plan gives the scenario, the expected result and the cases for each of the 15 criteria. These are trials of the drafts, not results of the branch. Not run: pnpm check, a typecheck of the second start of LMS-30, and cache:typecheck again (its draft is unchanged since round 7).",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/tests.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
