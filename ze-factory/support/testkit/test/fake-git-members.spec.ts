@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { FAKE_SHA, FAKE_SNAPSHOT, FAKE_TREE, fakeGit } from '../src/index.ts';
+import { FAKE_KEPT, FAKE_SHA, FAKE_SNAPSHOT, FAKE_TREE, fakeGit } from '../src/index.ts';
 
-describe('members of the fake git port: unit tests generated from this BDD description: Given the fake git port, When the members are listed, Then the old push with a refspec and the abort of a merge are gone, and the push by sha, the merge check, the commit list and the config findings are present (ZGX-03, ZGX-04), a commit of a tree gives the seeded answer (ZGX-05), and a snapshot commit and the facts of a commit agree unless a seed says other facts (ZGX-06)', () => {
+describe('members of the fake git port: unit tests generated from this BDD description: Given the fake git port, When the members are listed, Then the old push with a refspec and the abort of a merge are gone, and the push by sha, the merge check, the commit list and the config findings are present (ZGX-03, ZGX-04), a commit of a tree gives the seeded answer (ZGX-05), a kept commit gives the seeded shas in turn (ZGX-07), and a snapshot commit and the facts of a commit agree unless a seed says other facts (ZGX-06)', () => {
   it('[ZGX-03] the fake git port has no abortMerge and no push with a refspec (invalid)', () => {
     const names = Object.keys(fakeGit({}));
     expect(names.filter((name) => name === 'abortMerge' || name === 'push')).toStrictEqual([]);
@@ -21,6 +21,15 @@ describe('members of the fake git port: unit tests generated from this BDD descr
     const git = fakeGit({ treeCommit });
     expect(await run(git.treeCommit(ask))).toMatchObject({ value: treeCommit });
     expect(git.calls).toMatchObject([{ method: 'treeCommit' }]);
+  });
+
+  it('[ZGX-07] a kept commit gives the default sha, and seeded shas come in turn with the last one repeated (valid)', async () => {
+    const ask = { tree: FAKE_SHA, parents: [FAKE_SHA], files: [], message: 'm' };
+    expect(await run(fakeGit({}).keptCommit(ask))).toMatchObject({ value: FAKE_KEPT });
+    const git = fakeGit({ kept: [FAKE_SHA, FAKE_TREE] });
+    for (const value of [FAKE_SHA, FAKE_TREE, FAKE_TREE]) {
+      expect(await run(git.keptCommit(ask))).toMatchObject({ value });
+    }
   });
 
   it('[ZGX-06] the facts of a later commit agree with the last snapshot, a seed gives other facts, and a failure is given once (valid, invalid, exceptional)', async () => {

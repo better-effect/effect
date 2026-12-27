@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -26,26 +25,9 @@ import type { CaughtUp, LeftoverScope, WorktreeFacts } from '@better-effect/zf-w
 import { serialLock } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
+import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
 
-const ENVIRONMENT = Object.freeze({
-  ...process.env,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.test',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.test',
-});
 const CASE_MS = 180_000;
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: ENVIRONMENT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-}
 
 function commitFile(cwd: string, file: string, text: string): string {
   writeFileSync(path.join(cwd, file), text);
@@ -76,7 +58,7 @@ function world(
 }
 
 async function caughtUp(w: World): Promise<CaughtUp> {
-  const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
+  const git = gitPort({ mainClone: w.main, exec: execOf(GIT_ENVIRONMENT) });
   const result = await run(catchUpOf(git, w.tree, 'origin/main'));
   return result.kind === 'ok' ? result.value : panic(new Error(`ended as ${result.kind}`));
 }
@@ -118,7 +100,7 @@ function asideFileOf(w: Diverged): string {
 function portOf(w: Diverged): GitPort {
   return gitPort({
     mainClone: w.main,
-    exec: execOf(ENVIRONMENT),
+    exec: execOf(GIT_ENVIRONMENT),
     network: { kind: 'url', url: w.origin },
     lsof: ['true'],
   });
@@ -208,7 +190,7 @@ describe('the clean merge of main on a real repository: unit tests generated fro
     async () => {
       const w = world(root, { file: 'b.ts', text: 'b\n' });
       await caughtUp(w);
-      const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
+      const git = gitPort({ mainClone: w.main, exec: execOf(GIT_ENVIRONMENT) });
       const only = async () => run(headIsOnlyMainMerge(git, { path: w.tree, branch: 'issue-1' }));
       expect(await only()).toMatchObject({ kind: 'ok', value: false });
       sh(w.main, 'update-ref', 'refs/remotes/origin/issue-1', w.own);
