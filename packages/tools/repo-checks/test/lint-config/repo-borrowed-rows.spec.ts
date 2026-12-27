@@ -51,6 +51,15 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
+const TEMPLATE_RULE = '@typescript-eslint/restrict-template-expressions';
+const TEMPLATE_OPTIONS = {
+  allowAny: false,
+  allowBoolean: false,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
+};
 const EVERY_TS: readonly string[] = ['**/*.ts'];
 const SPEC_FILES: readonly string[] = ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'];
 const OUTCOME_LOSS_RULES: readonly string[] = [
@@ -322,6 +331,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       expect(oxlint.has(id), id).toBe(false);
       expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
     }
+  });
+
+  it('[BR-4588-1] restrict-template-expressions is an eslint-only preset row with one root setting that accepts a number', () => {
+    const found = rowOf(TEMPLATE_RULE);
+    expect(found).toMatchObject({
+      host: ['eslint'],
+      enabledBy: 'typescript-eslint/strict-type-checked',
+    });
+    expect(found?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: EVERY_TS, options: [TEMPLATE_OPTIONS] },
+    ]);
   });
 
   it('[BR-1496-1] no-restricted-syntax is an ESLint row with one setting at error and no setting that is off', () => {
