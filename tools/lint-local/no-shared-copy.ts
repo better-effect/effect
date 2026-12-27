@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import { STATIC_SCOPES } from '../config/lint/scopes.ts';
 import {
   isTypeGuard,
+  moduleExports,
   moduleFunctions,
   shapeReader,
   takesUnknown,
@@ -67,9 +68,18 @@ function parsedHome(home: string, text: string): SourceModule {
   return { file: home, program: parsed.ast, scopeManager: parsed.scopeManager };
 }
 
-function aliasesOf(entries: readonly SharedHelperEntry[]): NameAliases {
+function aliasesOf(
+  entries: readonly SharedHelperEntry[],
+  modules: readonly SourceModule[],
+): NameAliases {
+  const exported = new Map(modules.map(({ file, program }) => [file, moduleExports(program)]));
   return new Map(
-    entries.map(({ home, name, importPath }) => [`${importPath}#${name}`, `${home}#${name}`]),
+    entries.flatMap(({ home, importPath }) =>
+      Array.from(exported.get(home) ?? [], ([name, local]): [string, string] => [
+        `${importPath}#${name}`,
+        `${home}#${local}`,
+      ]),
+    ),
   );
 }
 
@@ -80,8 +90,11 @@ function helpersOfHome(
 ): readonly SharedHelper[] {
   const shape = shapeReader(module, aliases);
   const functions = moduleFunctions(module.program);
-  return entries.flatMap((entry) => {
-    const found = functions.find(({ name }) => name['name'] === entry.name);
+  const exported = moduleExports(module.program);
+  const own = entries.filter((entry) => entry.home === module.file);
+  return own.flatMap((entry) => {
+    const local = exported.get(entry.name);
+    const found = functions.find(({ name }) => name['name'] === local);
     if (found === undefined || tokensOf(found.node, module.program) < MIN_HELPER_TOKENS) return [];
     const guardsUnknown = isTypeGuard(found.node) && takesUnknown(found.node);
     return [{ entry, shape: shape(found), guardsUnknown }];
@@ -92,15 +105,11 @@ export const sharedHelpersFrom = (
   entries: readonly SharedHelperEntry[],
   readHome: ReadHome,
 ): SharedHelpers => {
-  const aliases = aliasesOf(entries);
-  const homes = [...new Set(entries.map(({ home }) => home))];
-  const helpers = homes.flatMap((home) =>
-    helpersOfHome(
-      parsedHome(home, readHome(home)),
-      entries.filter((entry) => entry.home === home),
-      aliases,
-    ),
+  const modules = [...new Set(entries.map(({ home }) => home))].map((home) =>
+    parsedHome(home, readHome(home)),
   );
+  const aliases = aliasesOf(entries, modules);
+  const helpers = modules.flatMap((module) => helpersOfHome(module, entries, aliases));
   return { helpers, aliases };
 };
 

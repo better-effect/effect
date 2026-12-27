@@ -1,5 +1,7 @@
 import type { CreateOnceRule, ESTree } from '@oxlint/plugins';
-import { unwrap } from './module-state-syntax.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { resultOf as erasedResultOf } from './function-shape.ts';
+import { isNode } from './module-state-syntax.ts';
 
 export const SHARED_GUARDS_MODULE = '@better-effect/kernel/guards';
 
@@ -193,10 +195,9 @@ export function isGuardCopy(node: ESTree.Node): boolean {
   if (!isFunctionNode(node)) return false;
   const bound = boundName(node);
   if (bound !== undefined && copyMessageOf(node, bound) !== undefined) return true;
-  const result = resultOf(node);
-  if (result === undefined) return false;
-  const whole = unwrap(result);
+  const whole = isRecord(node) ? erasedResultOf(node) : undefined;
   return (
+    isNode(whole) &&
     whole.type === 'ConditionalExpression' &&
     isErrorMessageTernary(whole) &&
     !isSharedFunction(node)

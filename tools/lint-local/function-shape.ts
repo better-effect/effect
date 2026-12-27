@@ -95,7 +95,7 @@ function typeOf(node: UnknownRecord): string {
   return typeof node['type'] === 'string' ? node['type'] : '';
 }
 
-function unwrapped(value: unknown): unknown {
+export function unwrapped(value: unknown): unknown {
   let current = value;
   while (isRecord(current) && ERASED_WRAPPERS.has(typeOf(current))) current = current['expression'];
   return current;
@@ -113,8 +113,12 @@ function isWithin(inner: unknown, outer: unknown): boolean {
   return start >= outerStart && end <= outerEnd;
 }
 
+function isKept(item: unknown): boolean {
+  return !isRecord(item) || !TYPE_DECLARATIONS.has(typeOf(item));
+}
+
 function statementsOf(block: UnknownRecord): readonly unknown[] {
-  return isArray(block['body']) ? block['body'] : [];
+  return isArray(block['body']) ? block['body'].filter(isKept) : [];
 }
 
 export function resultOf(node: UnknownRecord): unknown {
@@ -189,7 +193,8 @@ function identifierShape(node: UnknownRecord, reader: Reader): string {
   const binding = reader.bindings.get(node);
   if (binding === undefined) return `name:${nameOf(node)}`;
   if (binding === null) return `global:${nameOf(node)}`;
-  if (binding.identifiers.includes(reader.self.name)) return 'self';
+  const { name, node: self } = reader.self;
+  if ([name, self['id']].some((own) => binding.identifiers.includes(own))) return 'self';
   if (!binding.identifiers.some((identifier) => isWithin(identifier, reader.self.node))) {
     return outerName(binding, reader);
   }
@@ -202,6 +207,7 @@ function literalShape(node: UnknownRecord): string {
   const { regex, bigint } = node;
   if (isRecord(regex)) return `regex:${String(regex['pattern'])}/${String(regex['flags'])}`;
   if (typeof bigint === 'string') return `bigint:${bigint}`;
+  if (typeof node['value'] === 'number') return `number:${String(node['value'])}`;
   return `literal:${JSON.stringify(node['value'])}`;
 }
 
@@ -243,9 +249,7 @@ function recordShape(node: UnknownRecord, reader: Reader): string {
 }
 
 function listShape(list: readonly unknown[], reader: Reader): string {
-  const items = list
-    .filter((item) => !isRecord(item) || !TYPE_DECLARATIONS.has(typeOf(item)))
-    .map((item) => shapeOf(item, reader));
+  const items = list.filter(isKept).map((item) => shapeOf(item, reader));
   return `[${items.join(',')}]`;
 }
 
@@ -307,6 +311,32 @@ function declaredFunctions(statement: unknown): readonly ModuleFunction[] {
 export function moduleFunctions(program: unknown): readonly ModuleFunction[] {
   const body = isRecord(program) ? program['body'] : undefined;
   return isArray(body) ? body.flatMap(declaredFunctions) : [];
+}
+
+function declaredNames(declaration: unknown): readonly string[] {
+  if (!isRecord(declaration)) return [];
+  const declarators = declaration['declarations'];
+  const declared = isArray(declarators) ? declarators : [declaration];
+  return declared
+    .map((item) => (isRecord(item) ? nameOf(item['id']) : ''))
+    .filter((name) => name !== '');
+}
+
+function valueExportsOf(statement: unknown): readonly (readonly [string, string])[] {
+  if (!isRecord(statement) || typeOf(statement) !== 'ExportNamedDeclaration') return [];
+  const { declaration, specifiers, source, exportKind } = statement;
+  if (exportKind === 'type') return [];
+  if (isRecord(declaration)) return declaredNames(declaration).map((name) => [name, name]);
+  if (isRecord(source) || !isArray(specifiers)) return [];
+  return specifiers
+    .filter(isRecord)
+    .filter((specifier) => specifier['exportKind'] !== 'type')
+    .map((specifier) => [nameOf(specifier['exported']), nameOf(specifier['local'])]);
+}
+
+export function moduleExports(program: unknown): ReadonlyMap<string, string> {
+  const body = isRecord(program) ? program['body'] : undefined;
+  return new Map(isArray(body) ? body.flatMap(valueExportsOf) : []);
 }
 
 export function isTypeGuard(node: UnknownRecord): boolean {
