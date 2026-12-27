@@ -493,6 +493,7 @@
     {
       "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
       "rules": {
+        "local/no-literal-expect": "error",
         "local/no-constant-restatement": [
           "warn",
           {
