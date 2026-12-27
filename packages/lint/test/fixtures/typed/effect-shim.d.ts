@@ -5,6 +5,12 @@ declare module 'effect' {
     readonly _R: R;
   }
   export namespace Effect {
+    interface Effect<out A, out E = never, out R = never> {
+      readonly _A: A;
+      readonly _E: E;
+      readonly _R: R;
+      readonly [Symbol.iterator]: () => Iterator<Effect<A, E, R>, A>;
+    }
     function gen<A, E, R>(
       body: () => Generator<Effect<unknown, E, R>, A, unknown>,
     ): Effect<A, E, R>;
@@ -41,5 +47,11 @@ declare module 'effect' {
     function fromNullOr<A>(a: A): Option<Exclude<A, null>>;
     function getOrUndefined<A>(self: Option<A>): A | undefined;
     function getOrNull<A>(self: Option<A>): A | null;
+    function all<
+      const I extends readonly Option<unknown>[] | Readonly<Record<string, Option<unknown>>>,
+    >(input: I): Option<{ -readonly [K in keyof I]: I[K] extends Option<infer A> ? A : never }>;
+    function product<A, B>(self: Option<A>, that: Option<B>): Option<[A, B]>;
+    function zipWith<A, B, C>(self: Option<A>, that: Option<B>, f: (a: A, b: B) => C): Option<C>;
+    function firstSomeOf<A>(collection: Iterable<Option<A>>): Option<A>;
   }
 }
