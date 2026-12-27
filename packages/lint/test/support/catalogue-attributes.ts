@@ -37,6 +37,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A throw is written as `panic`, never as `unwrap` of a failed `Result` built in place (#2593)',
   },
+  'no-unreachable-rethrow': {
+    severity: 'error',
+    needs: 'types',
+    fix: 'suggestion',
+    engine: 'L2',
+    status: 'built',
+    presets: [],
+    goal: 'A result that is not ok is rethrown with its cause, not with `unreachable` (#2697)',
+  },
   'no-foreign-fail': {
     severity: 'error',
     needs: 'syntax',

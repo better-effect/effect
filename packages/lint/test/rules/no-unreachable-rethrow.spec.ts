@@ -1,107 +1,20 @@
-import path from 'node:path';
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
-import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
-import tseslint from 'typescript-eslint';
-import { noUnreachableRethrowRule } from '../../src/rules/no-unreachable-rethrow.ts';
-
-const RULE = 'no-unreachable-rethrow';
-const PLUGIN = 'spec';
-const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-result');
-const FIXTURE_FILE = path.join(FIXTURE_DIR, 'file.ts');
-
-const lines = (...rows: string[]): string => rows.join('\n');
-
-const IMPORT_CORE = "import { unreachable } from '@better-effect/core';";
-
-const DECLARATIONS = lines(
-  "import type { Result } from '@better-effect/core';",
-  'declare const r: Result<number, string>;',
-  'declare const fail: (error: string) => number;',
-);
-
-const moduleOf = (...body: string[]): string => lines(IMPORT_CORE, DECLARATIONS, ...body);
-
-const inRead = (...body: string[]): string => lines('export const read = () => {', ...body, '};');
+import {
+  ALL_KINDS,
+  DECLARATIONS,
+  LOST_KINDS,
+  NOT_OK_GUARD,
+  applied,
+  coreImports,
+  inRead,
+  lines,
+  lint,
+  moduleOf,
+  reportOf,
+  reportsOf,
+} from '../support/result-lint.ts';
 
 const inSwitch = (...clauses: string[]): string => inRead('switch (r.kind) {', ...clauses, '}');
-
-const NOT_OK_GUARD = inRead("if (r.kind !== 'ok') return unreachable(r.kind);", 'return r.value;');
-
-const isRule = (value: unknown): value is Rule.RuleModule =>
-  typeof value === 'object' &&
-  value !== null &&
-  'create' in value &&
-  typeof value.create === 'function';
-
-const rulesOf = (): Readonly<Record<string, Rule.RuleModule>> => {
-  const plugin = eslintCompatPlugin({
-    meta: { name: PLUGIN },
-    rules: { [RULE]: noUnreachableRethrowRule },
-  });
-  const rules: Record<string, Rule.RuleModule> = {};
-  for (const [name, found] of Object.entries<unknown>(plugin.rules)) {
-    if (isRule(found)) {
-      rules[name] = found;
-    }
-  }
-  return rules;
-};
-
-const lint = (code: string, typed = true): readonly Linter.LintMessage[] => {
-  const linter = new Linter({ configType: 'flat', cwd: FIXTURE_DIR });
-  return linter.verify(
-    code,
-    [
-      {
-        files: ['**/*.ts'],
-        plugins: { [PLUGIN]: { rules: rulesOf() } },
-        languageOptions: {
-          parser: tseslint.parser,
-          parserOptions: typed ? { projectService: true, tsconfigRootDir: FIXTURE_DIR } : {},
-        },
-        rules: { [`${PLUGIN}/${RULE}`]: 'error' },
-      },
-    ],
-    { filename: FIXTURE_FILE },
-  );
-};
-
-const textAt = (code: string, { line, column, endColumn }: Linter.LintMessage): string =>
-  code.split('\n')[line - 1]?.slice(column - 1, (endColumn ?? column) - 1) ?? '';
-
-const reportsOf = (code: string) =>
-  lint(code).map((found) => ({
-    messageId: found.messageId,
-    message: found.message,
-    at: textAt(code, found),
-  }));
-
-const messageOf = (kinds: string, result: string): string =>
-  `\`unreachable(...)\` runs here for a result of kind ${kinds}, so the real cause is replaced by an \`UnreachableError\`. Fix: call \`panic(causeOf(${result}))\` to throw the original value`;
-
-const reportOf = (at: string, kinds: string, result = 'r') => ({
-  messageId: 'unreachableRethrow',
-  message: messageOf(kinds, result),
-  at,
-});
-
-const applied = (code: string): string => {
-  const fix = lint(code)[0]?.suggestions?.[0]?.fix;
-  if (fix === undefined) return code;
-  return `${code.slice(0, fix.range[0])}${fix.text}${code.slice(fix.range[1])}`;
-};
-
-const coreImports = (code: string): readonly string[] =>
-  [...code.matchAll(/import \{([^}]*)\} from '@better-effect\/core';/g)]
-    .flatMap((found) => (found[1] ?? '').split(','))
-    .map((name) => name.trim())
-    .filter((name) => name !== '')
-    .toSorted();
-
-const ALL_KINDS = 'failure, defect, aborted';
-const LOST_KINDS = 'defect, aborted';
 
 describe('[no-unreachable-rethrow] the rule reports unreachable that rethrows a result', () => {
   it('[NUR-01] the false branch of a failure test is reported with the kinds defect and aborted', () => {
