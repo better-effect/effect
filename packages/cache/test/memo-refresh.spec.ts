@@ -2,6 +2,7 @@ import { op } from '@better-effect/core';
 import type { Op, OpContext, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
+import { addAbortListener } from 'node:events';
 import { memo } from '../src/index.ts';
 import { MINUTE, failure, id } from './support/memo-fixtures.ts';
 import type { Failure } from './support/memo-fixtures.ts';
@@ -23,13 +24,9 @@ function held() {
       loads.push(key);
       const gate = deferred<Step<string, Failure>>();
       gates.push(gate);
-      ctx.signal.addEventListener(
-        'abort',
-        () => {
-          gate.reject(ctx.signal.reason);
-        },
-        { once: true },
-      );
+      addAbortListener(ctx.signal, () => {
+        gate.reject(ctx.signal.reason);
+      });
       const step = await gate.promise;
       if (step.kind === 'throw') return throwNow(step.thrown);
       if (step.kind === 'fail') return ctx.fail(step.error);
@@ -165,14 +162,9 @@ describe('cache/memo refresh', () => {
     const m = memo(source.factory, { key: id });
     m.set('a', 'old');
     const settled: unknown[] = [];
-    const callers: Promise<void>[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      callers.push(
-        call(m.refresh('a')).then((outcome) => {
-          settled.push(outcome);
-        }),
-      );
-    }
+    const callers = [1, 2, 3].map(async () => {
+      settled.push(await call(m.refresh('a')));
+    });
     await flush();
     expect(source.loads).toStrictEqual(['a', 'a', 'a']);
     await source.release(2, succeed('3'));

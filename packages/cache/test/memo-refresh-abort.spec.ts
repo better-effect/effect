@@ -1,6 +1,7 @@
 import { op } from '@better-effect/core';
 import type { Op, OpContext } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { addAbortListener } from 'node:events';
 import { memo } from '../src/index.ts';
 import { MINUTE, id } from './support/memo-fixtures.ts';
 import { always, blow, call, deferred, flush, loader, succeed, throwNow } from './support/ops.ts';
@@ -35,7 +36,7 @@ function stubborn(onAbort: 'slow cleanup' | 'ignores the signal'): Stubborn {
       const gate = deferred<Step<string, never>>();
       gates.push(gate);
       if (onAbort === 'slow cleanup') {
-        ctx.signal.addEventListener('abort', () => {
+        addAbortListener(ctx.signal, () => {
           gate.resolve(succeed('aborted'));
         });
       }
