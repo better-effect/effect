@@ -33,19 +33,22 @@ const skipped = (reason: string): WorkersBundle => ({
   note: `The Workers bundle is not measured: ${reason}`,
 });
 
-async function hasConfig(side: Worktree, ports: Ports): Promise<boolean> {
-  for (const name of CONFIG_NAMES) {
-    if (await ports.fs.exists(join(side.path, name))) return true;
-  }
-  return false;
-}
-
-const moduleBytes = (path: string, ports: Ports): Op<Uint8Array | undefined> =>
-  op('moduleBytes')(async (): Promise<Uint8Array | undefined> => {
+const fileBytes = (path: string, ports: Ports): Op<Uint8Array | undefined> =>
+  op('fileBytes')(async (): Promise<Uint8Array | undefined> => {
     const read = await attempt(async () => ports.fs.readText(path));
     if (read.kind === 'ok') return new TextEncoder().encode(read.value);
     const listed = await attempt(async () => ports.fs.list(path));
     return listed.kind === 'ok' ? undefined : panic(causeOf(read));
+  });
+
+const hasConfig = (side: Worktree, ports: Ports): Op<boolean> =>
+  op('hasConfig')(async (ctx): Promise<boolean> => {
+    for (const name of CONFIG_NAMES) {
+      const path = join(side.path, name);
+      if (!(await ports.fs.exists(path))) continue;
+      if ((await ctx.use(fileBytes(path, ports))) !== undefined) return true;
+    }
+    return false;
   });
 
 const readModules = (folder: string, ports: Ports): Op<Modules> =>
@@ -54,7 +57,7 @@ const readModules = (folder: string, ports: Ports): Op<Modules> =>
     const modules = new Map<string, Uint8Array>();
     for (const name of names.toSorted(compare)) {
       if (!MODULE_EXTENSIONS.includes(extname(name))) continue;
-      const bytes = await ctx.use(moduleBytes(join(folder, name), ports));
+      const bytes = await ctx.use(fileBytes(join(folder, name), ports));
       if (bytes !== undefined) modules.set(name, bytes);
     }
     return modules;
@@ -118,7 +121,7 @@ export const measureWorkersBundle = (
   ids: IdSource = cryptoIds,
 ): Op<WorkersBundle> =>
   op('measureWorkersBundle')(async (ctx): Promise<WorkersBundle> => {
-    if (!(await hasConfig(side, ports))) return { kind: 'absent' };
+    if (!(await ctx.use(hasConfig(side, ports)))) return { kind: 'absent' };
     const version = await ports.exec.run('pnpm', ['exec', 'wrangler', '--version'], side.path, {
       signal: ctx.signal,
     });
