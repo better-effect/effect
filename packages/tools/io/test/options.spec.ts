@@ -33,6 +33,8 @@ describe('takeFlags', () => {
 
   it('[TKF-05] a listed flag that is given twice gives undefined', () => {
     expect(takeFlags([FOLDER, 'docs', FOLDER, 'docs'], FLAGS)).toBeUndefined();
+    expect(takeFlags([FOLDER, 'docs', FOLDER, 'other'], FLAGS)).toBeUndefined();
+    expect(takeFlags([ENTRY, 'a', FOLDER, 'docs', ENTRY, 'b'], FLAGS)).toBeUndefined();
   });
 
   it('[TKF-06] the argument after a listed flag is its value, also when it is a listed flag', () => {
