@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261227T040844Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers the finding of plan review round 4. The shared isImportedCallee reads the reference that the host resolved and accepts only a binding of an import declaration. Cases SPW-46 to SPW-66 and two kit sources are added, and criterion 9 is new. The Base is refreshed.",
+  "verification": "Read: the issue, the round 4 verdict and the reports of its 32 checks, packages/lint/src/kit/imports.ts, better-effect-imports.ts and node-guards.ts at 7632169e, and the scope manager of the host. inputs/plan-base-check.txt: exit code 0, only the generated docs/migration/exports/README.md changed. Before, on the PR head e3e8653e with only the tests of this round (inputs/test-report-r2.md): 210 tests, 10 failed: SPW-46, SPW-47, SPW-62 and SPW-63 in both hosts, SPW-64 and SPW-65. The [regression] cases pass. After, with all tests and sources of groups A and B (inputs/target-runs/r2-2-lint-test.log): exit code 0, 15,274 tests, 0 failed. lint:typecheck passed in two parts (r1-3, r2-3). tools:changed-lint: 35 files and 32 files, 0 findings (r1-4, r2-4). Public interfaces: this round changes no rule id, message, option, preset or public type. The rename of the rule id stays the only public break, and the section 'Behaviour before and after' has two new rows for the shared lookup. Not measured: the tree merged with main, because the merge has a conflict; cli:test with group B; the full pnpm check. The first request for the tests was refused for a wrong hunk header, and the corrected patch ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
