@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { JOB_NAMES } from '@better-effect/zf-model';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 import { USAGE } from '../src/cli-usage.ts';
@@ -37,19 +37,19 @@ describe('triage job in the cli: unit tests generated from this BDD description:
       const found = parseFlags(['--jobs', text]);
       expect(found.kind).toBe('failure');
       expect(found.kind === 'failure' ? found.error.message : '').toBe(
-        '--jobs needs names from sweep, watch, polish, heal, triage, each once',
+        `--jobs needs names from ${JOB_NAMES.join(', ')}, each once`,
       );
     }
   });
 
-  it('[TRJ-03] the usage text of --jobs names triage and the job list of the model has it last (valid)', () => {
-    expect(USAGE).toContain('sweep, watch, polish, heal, triage');
-    expect(JOB_NAMES.at(-1)).toBe('triage');
+  it('[TRJ-03] the usage text of --jobs names triage and each other job, and the list of the jobs holds it (valid)', () => {
+    expect(USAGE).toContain(JOB_NAMES.join(', '));
+    expect(JOB_NAMES).toContain('triage');
   });
 
   it('[TRJ-04] the sample config decodes with the task of the triage, and a config with no jobTasks.triage is refused and names the key (valid, invalid)', () => {
     const kept = decodeConfig(JSON.stringify(sampleConfig()));
-    expect(kept.kind === 'ok' ? kept.value.jobTasks.triage : undefined).toBe(
+    expect(kept.kind === 'ok' ? kept.value.jobTasks['triage'] : undefined).toBe(
       'process/tasks/triage.md',
     );
     const found = decodeConfig(withoutTriage());
@@ -74,9 +74,9 @@ describe('triage job in the cli: unit tests generated from this BDD description:
     const found = decodeConfig(readFileSync(CONFIG_FILE, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    expect(found.value.jobTasks.triage).toBe('ai-sdlc/tasks/triage-the-backlog.md');
+    expect(found.value.jobTasks['triage']).toBe('ai-sdlc/tasks/triage-the-backlog.md');
     for (const job of JOB_NAMES) {
-      expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job]))).toBe(true);
+      expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job] ?? ''))).toBe(true);
     }
   });
 });

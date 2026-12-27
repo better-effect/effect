@@ -4,6 +4,7 @@ import { run } from '@better-effect/kernel';
 import type { Answer, JobLine } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
+import { mergeJobLines } from '../src/choose-jobs.ts';
 import { JOB_KEY_OFF, JOB_NOT_OFFERED } from '../src/jobs-to-start.ts';
 import { CONFIG_FILE, filesOf, REPLIES, started, STUB_RUN } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
@@ -85,5 +86,17 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
     const found = await started(args, [], { files, restart: 1 });
     expect(planOf(found).jobs).toStrictEqual([]);
     expect(leftOutOf(files)).toHaveLength(1);
+  });
+
+  it('[AD-SVJ-06] a new choice replaces the line of its job, the known jobs stand in the order of the registry, and a line of a job that the registry does not hold stays at the end as it was (valid, exceptional)', () => {
+    const later: JobLine = { ...TRIAGE, job: 'later-job', model: 'none' };
+    const sweep = { ...TRIAGE, job: 'sweep' };
+    const chosen = { ...sweep, everyMinutes: 7, vendor: 'openai' };
+    expect(mergeJobLines([later, TRIAGE, sweep], [chosen])).toStrictEqual([
+      { ...sweep, everyMinutes: 7 },
+      TRIAGE,
+      later,
+    ]);
+    expect(mergeJobLines([later], [])).toStrictEqual([later]);
   });
 });

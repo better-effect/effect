@@ -3,12 +3,11 @@ import { err, fakeClock, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { StateError, JOB_NAMES } from '@better-effect/zf-model';
+import { StateError } from '@better-effect/zf-model';
 import type { IssueSnapshot } from '@better-effect/zf-model';
 import { TEST_REQUEST, jobSessionEnv, jobUnset, sessionEnv } from '@better-effect/zf-sessions';
 import {
   EVENTS_TAIL,
-  JOB_PHRASE,
   eventsTail,
   jobLine,
   jobOrderText,
@@ -33,7 +32,7 @@ import {
 } from '@better-effect/zf-testkit';
 import { fakeHarness, fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { boardIssue, boardKit, kitPorts } from '../src/testkit/index.ts';
+import { SAMPLE_JOBS, boardIssue, boardKit, kitPorts } from '../src/testkit/index.ts';
 import type { IntakePorts } from '../src/job-intake.ts';
 
 const RUN = 'octo/mbp/mbp-sweep@20261218T100000Z';
@@ -215,7 +214,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
       ...INPUT,
       job: 'triage' as const,
       agentId: 'octo/mbp/mbp-triage',
-      taskFile: CONFIG.jobTasks.triage,
+      taskFile: CONFIG.jobTasks['triage'] ?? '',
     };
     const text = jobOrderText(input, CONFIG.hostRules);
     expect(text).toContain('You are triage octo/mbp/mbp-triage, model claude-sonnet-5-5.');
@@ -224,8 +223,6 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).toContain('3. You may use the tracker actions that your task names.');
     expect(text).toContain('5. Do not claim, beat or release an item.');
     expect(text).not.toContain('sweep.md');
-    expect(JOB_PHRASE.triage).toBe('triage the backlog');
-    expect(JOB_PHRASE.triage).not.toBe(JOB_PHRASE.sweep);
   });
 
   it('[JOR-41] the order of the triage names the intake input in one line and the sweep order names none, and a missing input says to take nothing (valid, invalid)', () => {
@@ -408,12 +405,14 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
       'heal the process',
       'triage the backlog',
     ];
-    for (const [at, job] of JOB_NAMES.entries()) {
-      const line = jobLine({ ...INPUT, job, orderFile: `${RUN_DIR}/job-order.md` });
+    for (const [at, plugin] of SAMPLE_JOBS.entries()) {
+      const job = plugin.name;
+      const phrase = plugin.model?.phrase ?? '';
+      const line = jobLine({ ...INPUT, job, phrase, orderFile: `${RUN_DIR}/job-order.md` });
       if ('unsafe' in line) return panic(new Error('the line is unsafe'));
       expect(line.line).toContain(`You are ${job} octo/mbp/mbp-sweep`);
       expect(line.line).toContain(phrases[at] ?? 'missing');
-      expect(line.line).toContain(JOB_PHRASE[job]);
+      expect(line.line).toContain(`, ${phrase}: read the file`);
       expect(line.line.endsWith(TEST_REQUEST)).toBe(true);
       expect(line.proof).toBe(`Job order ${RUN}`);
     }
@@ -522,7 +521,11 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
   });
 
   it('[JOR-09] a line with a quote in a path gives unsafe and no line (invalid)', () => {
-    const line = jobLine({ ...INPUT, orderFile: `${RUN_DIR}/it's/job-order.md` });
+    const line = jobLine({
+      ...INPUT,
+      phrase: 'run a sweep',
+      orderFile: `${RUN_DIR}/it's/job-order.md`,
+    });
     expect('unsafe' in line).toBe(true);
   });
 

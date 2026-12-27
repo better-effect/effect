@@ -4,7 +4,7 @@ import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { UsableHarness } from '../src/checks.ts';
 import {
-  JOB_VENDOR_SAY,
+  vendorSay,
   answerProblem,
   askJobs,
   decodeAnswer,
@@ -16,7 +16,7 @@ import {
   stagesParser,
 } from '../src/choose.ts';
 import { jobChoiceOf } from '../src/choose-jobs.ts';
-import { VENDOR_LINE } from '@better-effect/zf-jobs';
+import { vendorLineOf } from '@better-effect/zf-job-contract';
 import { CheckFailed, MACHINE_PATTERN } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobName } from '@better-effect/zf-model';
 import { fakeFiles, fakePrompter, sampleAnswer, SAMPLE_TIME } from '@better-effect/zf-testkit';
@@ -153,6 +153,7 @@ function jobFailure(found: JobsAsked): CheckFailed {
     : unreachable('expected a CheckFailed');
 }
 
+const PAIR = { job: 'watch', other: 'sweep' } as const;
 const SWEEP_LINE = {
   job: 'sweep',
   harness: 'claude',
@@ -642,7 +643,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
 
   it('[AD-CHO-18] sweep and watch on two Anthropic models: the vendor line is printed and the watch is asked again (invalid)', async () => {
     const found = await jobsAsked(['claude', '1', 'claude', '2', 'codex', '1'], ['sweep', 'watch']);
-    expect(found.prompter.said).toContain(JOB_VENDOR_SAY);
+    expect(found.prompter.said).toContain(vendorSay(PAIR));
     expect(jobsOf(found).choices.map((choice) => choice.model)).toStrictEqual([
       'claude-sonnet-5-5',
       'gpt-6-luna',
@@ -660,7 +661,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   it('[AD-CHO-20] three vendor clashes: CheckFailed with the vendor rule (invalid)', async () => {
     const replies = ['claude', '1', 'claude', '2', 'claude', '2', 'claude', '2'];
     const found = await jobsAsked(replies, ['sweep', 'watch']);
-    expect(jobFailure(found).message).toBe(VENDOR_LINE);
+    expect(jobFailure(found).message).toBe(vendorLineOf(PAIR));
     expect(jobFailure(found).check).toBe('jobs');
     expect(found.writes).toHaveLength(0);
   });
@@ -711,7 +712,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       'Harness for the triage job (claude, codex):',
       'Which model for the triage job? (number):',
     ]);
-    expect(found.prompter.said).not.toContain(JOB_VENDOR_SAY);
+    expect(found.prompter.said).not.toContain(vendorSay(PAIR));
     expect(choices.map((choice) => [choice.job, choice.vendor, choice.everyMinutes])).toStrictEqual(
       [
         ['sweep', 'Anthropic', 5],
