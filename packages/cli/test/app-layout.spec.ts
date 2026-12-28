@@ -291,6 +291,34 @@ describe('[app-layout] the stage alone', () => {
     expect(result.lines).toStrictEqual([...WROTE_LINES.slice(0, 2), STOPPED_LINE]);
     expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, 2));
   });
+
+  it('[AL-33] upgrade records an unusable ops listing after both writes', async () => {
+    const world = pipelineWorld({ 'src/Ops/keep.ts': OWN_CONFIG });
+    const { fs } = world.ports;
+    let faulted = false;
+    const list: Ports['fs']['list'] = async (folder) => {
+      if (folder === at(ROOT, 'src/Ops') && world.writes.length === 2) {
+        faulted = true;
+        return null as unknown as readonly string[];
+      }
+      return fs.list(folder);
+    };
+    const ports: Ports = { ...world.ports, fs: { ...fs, list } };
+    const failed = await valueOfOp(upgrade(pipelineOptions({ stages: REAL_DEPENDENCIES }), ports));
+    const { notes } = record(world);
+    expect(faulted).toBe(true);
+    expect(failed).toBe(ExitCode.INTERNAL);
+    expect(notes).toStrictEqual(
+      expect.arrayContaining([
+        ...WROTE_LINES.slice(0, 2),
+        STOPPED_LINE,
+        expect.stringMatching(/could not read|invalid/u),
+      ]),
+    );
+    expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, 2));
+    expect(world.files.get(at(ROOT, 'src/Ops/keep.ts'))).toBe(OWN_CONFIG);
+    expect(world.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
+  });
 });
 
 describe('[app-layout] inside upgrade', () => {

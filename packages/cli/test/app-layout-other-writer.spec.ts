@@ -202,6 +202,57 @@ describe('[app-layout] unusable input', () => {
     }
   });
 
+  it('[AL-32] an unusable ops listing after two writes stops with the files kept', async () => {
+    const unusable: ReadonlyArray<readonly [string, () => unknown]> = [
+      ['a rejected read', () => Promise.reject(new RangeError('permission denied'))],
+      ['a null result', () => null],
+      [
+        'an unreadable name',
+        () => {
+          const names = ['keep.ts'];
+          Object.defineProperty(names, 0, { get: () => panic(new RangeError('unreadable name')) });
+          return names;
+        },
+      ],
+    ];
+    for (const opsName of ['ops', 'Ops']) {
+      for (const [title, failList] of unusable) {
+        const world = appWorld([`src/${opsName}/keep.ts`]);
+        const { fs } = world.ports;
+        const ops = at(ROOT, `src/${opsName}`);
+        let faulted = false;
+        let writesAtFault: readonly string[] = [];
+        const list: Fs['list'] = async (folder) => {
+          if (folder === ops && world.writes.length === 2) {
+            faulted = true;
+            writesAtFault = [...world.writes];
+            return failList() as readonly string[];
+          }
+          return fs.list(folder);
+        };
+        const result = await layoutAt(ROOT, { ...fs, list });
+        const label = `${opsName}: ${title}`;
+        expect(faulted, label).toBe(true);
+        expect(writesAtFault, label).toStrictEqual([
+          at(ROOT, 'src/deps.ts'),
+          at(ROOT, 'src/config.ts'),
+        ]);
+        expect(result.written, label).toStrictEqual(['src/deps.ts', 'src/config.ts']);
+        expect(errorMessage(result.stopped?.cause), label).toMatch(
+          /permission denied|unreadable|could not read/u,
+        );
+        expect(result.lines, label).toStrictEqual([
+          'init: wrote src/deps.ts',
+          'init: wrote src/config.ts',
+          'init: the app layout is not complete: the files above stay, and the next run adds the rest',
+        ]);
+        expect(world.files.get(at(ROOT, 'src/deps.ts')), label).toBeDefined();
+        expect(world.files.get(at(ROOT, 'src/config.ts')), label).toBeDefined();
+        expect(world.files.get(at(ROOT, `src/${opsName}/keep.ts`)), label).toBe(OWN_MODULE);
+      }
+    }
+  });
+
   it('[AL-28] a port that cannot create without replacing gets one line and no file', async () => {
     for (const missing of ['createText', 'createDir']) {
       const world = appWorld();
