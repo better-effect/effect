@@ -27,7 +27,6 @@ import {
   conversationOf,
 } from './fake-tracker-parts.ts';
 
-export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 export const FIRST_COMMENT_ID = 1000;
 
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {

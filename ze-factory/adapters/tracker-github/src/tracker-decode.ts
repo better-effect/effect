@@ -22,8 +22,6 @@ import type { Row } from './row-fields.ts';
 
 export { numberField, textField };
 export type { Row };
-export { toListedPull } from './listed-pull-decode.ts';
-export type { ListedPull } from './listed-pull-decode.ts';
 
 export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments'>;
 

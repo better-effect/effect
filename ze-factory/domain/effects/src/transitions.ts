@@ -10,32 +10,6 @@ import type { ResultProblem } from '@better-effect/zf-work-order';
 import { swapEvidenceProblem, notWorkerRows } from '@better-effect/zf-process-rules';
 import { outcomeProblems } from './outcome-rules.ts';
 
-export {
-  allowedEffectsOf,
-  eventMarkersOf,
-  notWorkerRows,
-  rowRules,
-  tableOf,
-  checkMirror,
-  factKeysOf,
-  parseTable,
-  parseTransitions,
-  problemText,
-  readTable,
-  stagesOf,
-  TRANSITION_CHECK,
-} from '@better-effect/zf-process-rules';
-export type {
-  Events,
-  RowRule,
-  Stage,
-  Target,
-  TransitionTable,
-  DocRow,
-  MirrorProblem,
-  TransitionsParsed,
-} from '@better-effect/zf-process-rules';
-
 export interface SwapFacts {
   readonly label: Stage | undefined;
   readonly newestStageMarker: MarkerKey | undefined;

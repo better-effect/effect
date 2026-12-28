@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { isoOf } from '@better-effect/zf-model';
+import { isoOf, RUN_ID_TIME_PATTERN } from '@better-effect/zf-model';
 import type { PullCheck, TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
@@ -31,15 +31,13 @@ function signedAs(job: WriteJob, body: string): boolean {
   return job.signed?.includes(bodySigOf(body)) ?? false;
 }
 
-const RUN_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
-
 function claimTimeOf(job: WriteJob): number {
   return claimMsOf(job.i.run.runId, job.claimAt);
 }
 
 export function claimMsOf(runID: string, claimAt: string | undefined): number {
   if (claimAt !== undefined) return Date.parse(claimAt);
-  const m = RUN_STAMP.exec(runID);
+  const m = RUN_ID_TIME_PATTERN.exec(runID);
   if (m === null) return 0;
   const [year = 0, month = 1, day = 0, hour = 0, minute = 0, second = 0] = m.slice(1).map(Number);
   return Date.UTC(year, month - 1, day, hour, minute, second);

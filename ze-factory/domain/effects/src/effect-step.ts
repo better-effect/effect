@@ -25,7 +25,7 @@ import { detailOf } from './effect-detail.ts';
 import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { isFinalStale, lookResumed } from './effect-look-back.ts';
+import { isFinalStale, lookBack } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
@@ -283,7 +283,7 @@ function usedUp(
   });
 }
 
-function unreadEnd(s: Step, read: Unread): EffectEnd {
+export function unreadEnd(s: Step, read: Unread): EffectEnd {
   if (isFinalStale(s.effect, read.unreadable)) {
     return { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) };
   }
@@ -386,7 +386,7 @@ function writeStep(
   });
 }
 
-function jobOf(
+export function jobOf(
   s: Step,
   g: Gathered,
   body: string,
@@ -427,19 +427,21 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
-function afterIntent(
-  s: Step,
-  job: WriteJob,
-  g: Gathered,
-  wrote: boolean,
-): Op<Stop | 'open', StateError> {
+export function changedIntent(s: Step): Op<EffectEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('effect-changed-intent')(async (ctx) => {
+    const signed = intentSignOf(s.ledger, s.index);
+    if (signed === undefined) return undefined;
+    const same = signed === (await ctx.use(signatureOf(s.d, s.i, givenOf(s))));
+    return same ? undefined : keptEnd(s.index);
+  });
+}
+
+function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!wrote) return 'open';
-    const signed = intentSignOf(s.ledger, s.index);
-    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
-      return { end: keptEnd(s.index) };
-    }
-    const looked = await ctx.use(lookResumed(job, g.snapshot.pull));
+    const changed = await ctx.use(changedIntent(s));
+    if (changed !== undefined) return { end: changed };
+    const looked = await ctx.use(lookBack(job));
     if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
     if (looked.receipt === undefined) return 'open';
     const receipt = withParent(s.effect, looked.receipt);
@@ -455,7 +457,7 @@ function swapUnswept(s: Step, g: Gathered, wrote: boolean): boolean {
   return swapLanded(g.facts.labels, effect);
 }
 
-function pairEnd(s: Step, g: Gathered): EffectEnd | undefined {
+export function pairEnd(s: Step, g: Gathered): EffectEnd | undefined {
   const why = pairProblem(g, s.i.result.effects.slice(0, s.index), s.ledger);
   return why === undefined ? undefined : { ...failedEnd(s.index, 'stale'), ...detailed(why) };
 }
@@ -525,7 +527,7 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
     const t: Step = { ...s, effect: prepared.effect };
     const signed = [bodySigOf(raw), bodySigOf(body), ...bodySigsIn(s.ledger, s.index)];
     const job = jobOf(t, g, body, refs, signed);
-    const resumed = await ctx.use(afterIntent(s, job, g, mine.intent));
+    const resumed = await ctx.use(afterIntent(s, job, mine.intent));
     if (resumed !== 'open') return resumed;
     if (prepared.notes.length > 0) {
       s.d.log.event({

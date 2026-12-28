@@ -109,11 +109,18 @@ function stopOf(job: WriteJob, first: boolean): Op<Written | undefined> {
   });
 }
 
-function ambiguousEnd(job: WriteJob, count: number): Op<Written | undefined> {
-  return op('write-ambiguous-end')(async (ctx) => {
+function lookedOr<A>(job: WriteJob, open: Op<A>): Op<A | Written> {
+  return op('write-looked-or')(async (ctx) => {
     const looked = await ctx.use(lookBack(job));
     if (looked.kind === 'unread') return looked;
-    if (looked.receipt !== undefined) return { kind: 'ok', receipt: looked.receipt };
+    return looked.receipt === undefined
+      ? await ctx.use(open)
+      : { kind: 'ok', receipt: looked.receipt };
+  });
+}
+
+function unlandedEnd(job: WriteJob, count: number): Op<Written | undefined> {
+  return op('write-unlanded-end')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(job.d, job.i.run));
     if (gate.kind === 'lost') return { kind: 'lost', holderState: gate.holderState };
     return gate.kind === 'unknown-used-up'
@@ -188,18 +195,10 @@ function swapMoved(job: WriteJob, sent: number): Op<SwapState> {
   });
 }
 
-function rerunMoved(job: WriteJob): Op<SwapState> {
-  return op('retry-rerun-look')(async (ctx) => {
-    const looked = await ctx.use(lookBack(job));
-    if (looked.kind === 'unread') return looked;
-    return looked.receipt === undefined
-      ? await ctx.use(stopOf(job, false))
-      : { kind: 'ok', receipt: looked.receipt };
-  });
-}
-
 function beforeRetry(job: WriteJob, sent: number): Op<SwapState> {
-  return job.effect.kind === 'rerun-verdict' ? rerunMoved(job) : swapMoved(job, sent);
+  return job.effect.kind === 'rerun-verdict'
+    ? lookedOr(job, stopOf(job, false))
+    : swapMoved(job, sent);
 }
 
 function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
@@ -238,7 +237,9 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =
-        cls === 'ambiguous-write' ? await ctx.use(ambiguousEnd(job, sent)) : undefined;
+        cls === 'ambiguous-write'
+          ? await ctx.use(lookedOr(job, unlandedEnd(job, sent)))
+          : undefined;
       if (settled !== undefined) return settled;
       if (isSpent(job, tried.error, sent)) {
         return {

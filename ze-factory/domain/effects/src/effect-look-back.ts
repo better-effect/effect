@@ -2,10 +2,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { FailureClass, PullSnapshot, ResultEffect } from '@better-effect/zf-model';
+import { itemMarkersOf } from '@better-effect/zf-process-rules';
 import type { Receipt } from '@better-effect/zf-state';
 import { readBack } from './effect-back.ts';
 import { detailOf } from './effect-detail.ts';
-import { rerunSeen } from './effect-failed-check.ts';
+import { rerunSeen, resendProblem } from './effect-failed-check.ts';
+import type { Gathered } from './effect-gather.ts';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
 
 export interface Unread {
@@ -37,7 +39,7 @@ function unsureOf(unreadable: FailureClass, detail: string): Unread {
   };
 }
 
-function rerunLooked(job: WriteJob, pull: PullSnapshot): Looked {
+export function rerunLooked(job: WriteJob, pull: PullSnapshot): Looked {
   const { rerunHead = 'head of the success' } = job;
   const name = `PR #${String(pull.number)}`;
   if (pull.headSha !== rerunHead) {
@@ -56,12 +58,30 @@ function rerunLooked(job: WriteJob, pull: PullSnapshot): Looked {
   return { kind: 'read', receipt: seen === 'landed' ? { pull: pull.number } : undefined };
 }
 
+export function markersLooked(job: WriteJob, markers: Gathered['markers']): Looked {
+  const { i, index, rerunHead = 'head of the success' } = job;
+  const why = resendProblem(markers, i.result.effects.slice(0, index), rerunHead);
+  return why === undefined ? { kind: 'read', receipt: undefined } : unsureOf('stale', why);
+}
+
+function approvalLooked(job: WriteJob, pull: number): Op<Looked, TrackerError> {
+  return op<{ errors: TrackerError }>('look-at-approval')(async (ctx) => {
+    const { tracker } = job.d;
+    const issueComments = await ctx.use(tracker.comments(job.i.order.issue.number));
+    const pullComments = await ctx.use(tracker.comments(pull));
+    return markersLooked(job, itemMarkersOf({ issueComments, pullComments }));
+  });
+}
+
 function lookOnce(job: WriteJob): Op<Looked, WriteFailure> {
   return op<{ errors: WriteFailure }>('look-once')(async (ctx) => {
     const { d, effect, pull } = job;
-    return effect.kind === 'rerun-verdict' && pull !== undefined
-      ? rerunLooked(job, await ctx.use(d.tracker.pull(pull)))
-      : { kind: 'read', receipt: await ctx.use(readBack(job)) };
+    if (effect.kind !== 'rerun-verdict' || pull === undefined) {
+      return { kind: 'read', receipt: await ctx.use(readBack(job)) };
+    }
+    const looked = rerunLooked(job, await ctx.use(d.tracker.pull(pull)));
+    const open = looked.kind === 'read' && looked.receipt === undefined;
+    return open ? await ctx.use(approvalLooked(job, pull)) : looked;
   });
 }
 
@@ -85,14 +105,5 @@ export function lookBack(job: WriteJob): Op<Looked> {
       }
       await ctx.sleep(job.d.wait(error, count));
     }
-  });
-}
-
-export function lookResumed(job: WriteJob, known: PullSnapshot | undefined): Op<Looked> {
-  return op('look-resumed')(async (ctx) => {
-    if (job.effect.kind !== 'rerun-verdict' || known === undefined) return ctx.use(lookBack(job));
-    const looked = rerunLooked(job, known);
-    const open = looked.kind === 'read' && looked.receipt === undefined;
-    return open ? await ctx.use(lookBack(job)) : looked;
   });
 }

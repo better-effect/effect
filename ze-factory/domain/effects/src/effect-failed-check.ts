@@ -12,6 +12,7 @@ const LATEST = Number.POSITIVE_INFINITY;
 const EARLIEST = Number.NEGATIVE_INFINITY;
 const UNPROVEN_WHY =
   'no proof that Verdict started before the success of review/verdict, so a re-run could repeat: read its log';
+const QUEUED_WHY = 'a QUEUED marker names this head: read the log of Verdict';
 
 export const REVIEW_ONLY_WHY =
   'no job of the PR failed: `Verdict` fails until this review approves the head, and `CI` fails with it. GREEN cannot repair that. Send no failed-check marker and no move to green for it: go on with the review (`ai-sdlc/responsibilities/code-review/review-code.md`), and approve or request changes';
@@ -105,6 +106,20 @@ export function pairProblem(
   return `the success was written for ${written ?? 'no recorded head'}, the head is ${head} and the approval names ${approved}: nothing was re-run`;
 }
 
+function isQueued(markers: Gathered['markers'], head: string): boolean {
+  return markers.some((marker) => marker.key === 'queued' && marker.fields.get('sha') === head);
+}
+
+export function resendProblem(
+  markers: Gathered['markers'],
+  before: readonly ResultEffect[],
+  head: string,
+): string | undefined {
+  const approved = approvedHeadOf(markers) ?? 'no head';
+  if (approved !== head) return `the newest approval names ${approved}, not the checked ${head}`;
+  return !followsSuccess(before) && isQueued(markers, head) ? QUEUED_WHY : undefined;
+}
+
 export function verdictRerunProblem(
   gathered: Pick<Gathered, 'snapshot' | 'markers'>,
 ): string | undefined {
@@ -114,10 +129,5 @@ export function verdictRerunProblem(
   if (approved !== pull.headSha) {
     return 'rerun-verdict follows a success status, or needs an approved head';
   }
-  const queued = gathered.markers.some(
-    (marker) => marker.key === 'queued' && marker.fields.get('sha') === pull.headSha,
-  );
-  return queued
-    ? 'a QUEUED marker names this head: read the log of Verdict'
-    : checksProblem(pull.checks);
+  return isQueued(gathered.markers, pull.headSha) ? QUEUED_WHY : checksProblem(pull.checks);
 }
