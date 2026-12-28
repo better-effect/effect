@@ -1,13 +1,20 @@
 import ts from 'typescript';
-import type { ApiEntry, PublicApi } from './lint-api-types.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from './lint-api-types.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
+  MAX_RECURSIVE_TYPES,
   addSite,
+  addStop,
+  boundArgumentsOf,
   compareText,
   isOurs,
   isSignal,
   isSkipped,
+  isTypeReference,
+  passedWithin,
   shapeOf,
+  startsOpen,
+  suppliedArgumentsOf,
   thenBy,
   withoutImplementations,
 } from './lint-api-signals-sites.ts';
@@ -20,10 +27,8 @@ import type {
   SignatureSite,
   SiteShape,
   Walk,
+  WalkStop,
 } from './lint-api-signals-sites.ts';
-
-export { MAX_RECURSIVE_EXPANSIONS } from './lint-api-signals-sites.ts';
-export type { SignalParameter, SignatureSite, SiteShape } from './lint-api-signals-sites.ts';
 
 function visitSignature(
   walk: Walk,
@@ -68,23 +73,13 @@ function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly
   return addTypeSignatures(walk, place, declared.getCallSignatures(), 'callable');
 }
 
-function isTypeReference(type: ts.Type): type is ts.TypeReference {
-  if (!('objectFlags' in type) || typeof type.objectFlags !== 'number') return false;
-  return (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
-}
-
 type Inner = readonly [name: string, type: ts.Type];
 
-function typeArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  if (type.aliasTypeArguments !== undefined) return type.aliasTypeArguments;
-  return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
-}
-
 function bindsNothing(walk: Walk, type: ts.Type): boolean {
-  const passed = typeArgumentsOf(walk, type);
+  const passed = boundArgumentsOf(walk, type);
   return (
     passed.length > 0 &&
-    passed.every(
+    [...passed, ...suppliedArgumentsOf(walk, type)].every(
       (argument) =>
         (argument.flags & ts.TypeFlags.TypeParameter) !== 0 && !isSignal(walk, argument),
     )
@@ -126,16 +121,12 @@ function innerShown(walk: Walk, { place, type, lineage }: Shown, at: ts.Node): r
   return inner.map(([name, found]) => ({ place: { ...place, name }, type: found, lineage }));
 }
 
-function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
-  const parts = new Set(typeArgumentsOf(walk, whole));
-  for (const part of parts) {
-    for (const inner of typeArgumentsOf(walk, part)) parts.add(inner);
-  }
-  return parts;
+function expansionsOf(open: boolean): Map<ts.Type, number> | undefined {
+  return open ? undefined : new Map();
 }
 
-function spend(spent: Map<ts.Type, number>, origin: ts.Type | undefined): boolean {
-  if (origin === undefined) return true;
+function spend(spent: Map<ts.Type, number> | undefined, origin: ts.Type | undefined): boolean {
+  if (spent === undefined || origin === undefined) return true;
   const used = spent.get(origin) ?? 0;
   if (used >= MAX_RECURSIVE_EXPANSIONS) return false;
   spent.set(origin, used + 1);
@@ -144,7 +135,7 @@ function spend(spent: Map<ts.Type, number>, origin: ts.Type | undefined): boolea
 
 function descend(
   walk: Walk,
-  spent: Map<ts.Type, number>,
+  spent: Map<ts.Type, number> | undefined,
   lineage: Lineage,
   type: ts.Type,
 ): Lineage | undefined {
@@ -157,11 +148,22 @@ function descend(
   return { origin, firsts: new Map([...lineage.firsts, [declared, type]]) };
 }
 
+function isOverBudget(walk: Walk, binding: Binding, { origin }: Lineage): boolean {
+  return origin !== undefined && (walk.queued.get(binding) ?? 0) >= MAX_RECURSIVE_TYPES;
+}
+
+function charge(walk: Walk, binding: Binding, { origin }: Lineage, count: number): void {
+  if (origin === undefined) return;
+  walk.queued.set(binding, (walk.queued.get(binding) ?? 0) + count);
+}
+
 function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts.Node[] {
   const seen = new Set<ts.Type>();
-  const spent = new Map<ts.Type, number>();
   const root: Lineage = { firsts: new Map(), origin: undefined };
-  const queue: Shown[] = [{ place, type: walk.checker.getTypeFromTypeNode(at), lineage: root }];
+  const first = walk.checker.getTypeFromTypeNode(at);
+  const open = startsOpen(walk, first);
+  const spent = expansionsOf(open);
+  const queue: Shown[] = [{ place, type: first, lineage: root }];
   const calls: ts.Node[] = [];
   for (const next of queue) {
     const type = walk.checker.getNonNullableType(next.type);
@@ -172,9 +174,15 @@ function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts
       );
     }
     const lineage = descend(walk, spent, next.lineage, type);
-    if (lineage === undefined) continue;
+    if (open && lineage?.origin !== undefined) continue;
+    if (lineage === undefined || isOverBudget(walk, place.binding, lineage)) {
+      addStop(walk, place.binding, at);
+      continue;
+    }
     seen.add(type);
-    queue.push(...innerShown(walk, { place: next.place, type, lineage }, at));
+    const inner = innerShown(walk, { place: next.place, type, lineage }, at);
+    charge(walk, place.binding, lineage, inner.length);
+    queue.push(...inner);
   }
   return calls;
 }
@@ -288,7 +296,12 @@ function exportsOf(program: ts.Program, entry: ApiEntry): readonly Exported[] {
   }));
 }
 
-export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
+interface Walked {
+  readonly sites: readonly SignatureSite[];
+  readonly stops: readonly WalkStop[];
+}
+
+function walkSignatures(api: PublicApi): Walked {
   const { root, program } = api;
   const exports = api.entries.flatMap((entry) => exportsOf(program, entry));
   const walk: Walk = {
@@ -299,15 +312,44 @@ export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
     visited: new Map(),
     sites: [],
     seen: new Set(),
+    queued: new Map(),
+    stops: new Map(),
   };
   for (const { binding, declarations } of exports) {
     const place: Place = { binding, name: binding.exportName, claimed: new Set() };
     const ours = declarations.filter((node) => isOurs(root, node));
     for (const declaration of withoutImplementations(ours)) visit(walk, place, declaration);
   }
-  return walk.sites.toSorted((left, right) =>
+  const sites = walk.sites.toSorted((left, right) =>
     thenBy(compareText(left.file, right.file), () =>
       thenBy(left.line - right.line, () => compareText(left.name, right.name)),
     ),
   );
+  return { sites, stops: [...walk.stops.values()] };
+}
+
+export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
+  return walkSignatures(api).sites;
+}
+
+export const SIGNAL_WALK_STOPPED =
+  'exposes a type that grows each time it refers to itself, so the signal check stopped before it read every member: make its type arguments stop growing (PC-102)';
+
+export function signalRule(
+  id: string,
+  findingsOf: (site: SignatureSite) => readonly ApiFinding[],
+): ApiRule {
+  const stopped = (stop: WalkStop): ApiFinding => ({
+    rule: id,
+    name: stop.exportName,
+    message: SIGNAL_WALK_STOPPED,
+    ...stop,
+  });
+  return {
+    id,
+    check: (api) => {
+      const { sites, stops } = walkSignatures(api);
+      return [...sites.flatMap(findingsOf), ...stops.map(stopped)];
+    },
+  };
 }

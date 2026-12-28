@@ -22,13 +22,25 @@ export interface SignatureSite {
 }
 
 export const MAX_RECURSIVE_EXPANSIONS = 2000;
+export const MAX_RECURSIVE_TYPES = 20_000;
+export const MAX_RESOLVED_ALIASES = 100;
 
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
 const DEPENDENCY_FOLDER = 'node_modules';
 const RECEIVER_PARAMETER = 'this';
+const PLAIN_TYPE =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BigIntLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.ESSymbolLike |
+  ts.TypeFlags.VoidLike |
+  ts.TypeFlags.Null;
 
 export type Binding = Pick<SignatureSite, 'packageName' | 'subpath' | 'exportName'>;
+
+export type WalkStop = Binding & Pick<SignatureSite, 'file' | 'line'>;
 
 export interface Exported {
   readonly binding: Binding;
@@ -43,6 +55,8 @@ export interface Walk {
   readonly visited: Map<ts.Declaration, Set<string>>;
   readonly sites: SignatureSite[];
   readonly seen: Set<string>;
+  readonly queued: Map<Binding, number>;
+  readonly stops: Map<Binding, WalkStop>;
 }
 
 export interface Place {
@@ -120,6 +134,140 @@ export function isSignal(walk: Walk, type: ts.Type, seen: Set<ts.Type> = new Set
   return constraint !== undefined && isSignal(walk, constraint, seen);
 }
 
+function isUnbound(walk: Walk, type: ts.Type): boolean {
+  if ((type.flags & ts.TypeFlags.Instantiable) === 0) return false;
+  const constraint = walk.checker.getBaseConstraintOfType(type);
+  return constraint === undefined || !isSignal(walk, constraint);
+}
+
+function holdsNoSignal(walk: Walk, type: ts.Type): boolean {
+  if (isUnbound(walk, type) || (type.flags & PLAIN_TYPE) !== 0) return true;
+  return walk.checker.isTupleType(type) || walk.checker.isArrayType(type);
+}
+
+export function isTypeReference(type: ts.Type): type is ts.TypeReference {
+  if (!('objectFlags' in type) || typeof type.objectFlags !== 'number') return false;
+  return (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
+export function typeArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  if (type.aliasTypeArguments !== undefined) return type.aliasTypeArguments;
+  return isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
+}
+
+export function boundArgumentsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  const own = isTypeReference(type) ? walk.checker.getTypeArguments(type) : [];
+  return [...typeArgumentsOf(walk, type), ...own];
+}
+
+export function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
+  const parts = new Set(typeArgumentsOf(walk, whole));
+  for (const part of parts) {
+    for (const inner of typeArgumentsOf(walk, part)) parts.add(inner);
+  }
+  return parts;
+}
+
+function aliasedElementsOf(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  if (type.aliasTypeArguments === undefined || !isTypeReference(type)) return [];
+  const { checker } = walk;
+  const listed = checker.isTupleType(type) || checker.isArrayType(type);
+  return listed ? checker.getTypeArguments(type) : [];
+}
+
+function isNewGrowth(
+  walk: Walk,
+  first: ts.Type | undefined,
+  part: ts.Type,
+  elements: readonly ts.Type[],
+): boolean {
+  return elements.length > 0 && first !== undefined && !passedWithin(walk, first).has(part);
+}
+
+type NamedTypeNode = ts.TypeReferenceNode | ts.ImportTypeNode;
+
+function namedTypesIn(node: ts.TypeNode): readonly NamedTypeNode[] {
+  if (ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node)) return [node];
+  if (ts.isParenthesizedTypeNode(node)) return namedTypesIn(node.type);
+  if (!ts.isUnionTypeNode(node) && !ts.isIntersectionTypeNode(node)) return [];
+  return node.types.flatMap(namedTypesIn);
+}
+
+type GenericDeclaration = ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.ClassDeclaration;
+
+function genericDeclarationOf(
+  walk: Walk,
+  symbol: ts.Symbol | undefined,
+): GenericDeclaration | undefined {
+  if (symbol === undefined) return undefined;
+  const imported = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
+  const target = imported ? walk.checker.getAliasedSymbol(symbol) : symbol;
+  return target.declarations?.find(
+    (declaration): declaration is GenericDeclaration =>
+      ts.isTypeAliasDeclaration(declaration) ||
+      ts.isInterfaceDeclaration(declaration) ||
+      ts.isClassDeclaration(declaration),
+  );
+}
+
+function aliasDeclarationOf(
+  walk: Walk,
+  symbol: ts.Symbol | undefined,
+): ts.TypeAliasDeclaration | undefined {
+  const declaration = genericDeclarationOf(walk, symbol);
+  return declaration !== undefined && ts.isTypeAliasDeclaration(declaration)
+    ? declaration
+    : undefined;
+}
+
+function targetOf(walk: Walk, node: NamedTypeNode): GenericDeclaration | undefined {
+  const name = ts.isTypeReferenceNode(node) ? node.typeName : node.qualifier;
+  if (name === undefined) return undefined;
+  return genericDeclarationOf(walk, walk.checker.getSymbolAtLocation(name));
+}
+
+export function suppliedArgumentsOf(walk: Walk, whole: ts.Type): readonly ts.Type[] {
+  const own = aliasDeclarationOf(walk, whole.aliasSymbol);
+  const followed = new Set(own === undefined ? [] : [own]);
+  const supplied: ts.TypeNode[] = [];
+  for (const declaration of followed) {
+    for (const node of namedTypesIn(declaration.type)) {
+      const written = node.typeArguments ?? [];
+      const target = targetOf(walk, node);
+      const omitted = target?.typeParameters?.slice(written.length) ?? [];
+      supplied.push(...written, ...omitted.flatMap((parameter) => parameter.default ?? []));
+      if (target !== undefined && ts.isTypeAliasDeclaration(target)) followed.add(target);
+    }
+  }
+  return supplied.map((node) => walk.checker.getTypeFromTypeNode(node));
+}
+
+function referencedBy(walk: Walk, roots: readonly ts.Type[]): readonly ts.Type[] {
+  const found = new Map<ts.Type, Lineage['firsts']>(roots.map((root) => [root, new Map()]));
+  let grown = 0;
+  for (const [part, firsts] of found) {
+    const alias = part.aliasSymbol;
+    const first = alias === undefined ? undefined : firsts.get(alias);
+    const elements = aliasedElementsOf(walk, part);
+    const grows = isNewGrowth(walk, first, part, elements);
+    grown += grows ? 1 : 0;
+    const followed = grows && grown > MAX_RESOLVED_ALIASES ? [] : elements;
+    const below =
+      alias === undefined || first !== undefined ? firsts : new Map([...firsts, [alias, part]]);
+    for (const inner of [...typeArgumentsOf(walk, part), ...followed]) {
+      if (!found.has(inner)) found.set(inner, below);
+    }
+  }
+  return [...found.keys()];
+}
+
+export function startsOpen(walk: Walk, whole: ts.Type): boolean {
+  const bound = boundArgumentsOf(walk, whole);
+  if (!referencedBy(walk, bound).some((part) => isUnbound(walk, part))) return false;
+  const parts = referencedBy(walk, [...bound, ...suppliedArgumentsOf(walk, whole)]);
+  return parts.every((part) => holdsNoSignal(walk, part));
+}
+
 function parameterType(
   walk: Walk,
   parameter: ts.ParameterDeclaration,
@@ -147,6 +295,17 @@ function signalsOf(
   });
 }
 
+function positionOf(root: string, node: ts.Node): Pick<SignatureSite, 'file' | 'line'> {
+  const source = node.getSourceFile();
+  const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+  return { file: relativeFile(root, source.fileName), line: line + 1 };
+}
+
+export function addStop(walk: Walk, binding: Binding, at: ts.Node): void {
+  if (walk.stops.has(binding)) return;
+  walk.stops.set(binding, { ...binding, ...positionOf(walk.root, at) });
+}
+
 export function addSite(
   walk: Walk,
   place: Place,
@@ -154,14 +313,13 @@ export function addSite(
   shape: SiteShape,
   signature?: ts.Signature,
 ): void {
-  const source = node.getSourceFile();
   const signals = signalsOf(walk, node, signature);
   const key = [
     place.binding.packageName,
     place.binding.subpath,
     place.binding.exportName,
     String(node.pos),
-    source.fileName,
+    node.getSourceFile().fileName,
     JSON.stringify(signals),
   ].join(' ');
   if (walk.seen.has(key)) return;
@@ -170,8 +328,7 @@ export function addSite(
     ...place.binding,
     name: place.name,
     shape,
-    file: relativeFile(walk.root, source.fileName),
-    line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+    ...positionOf(walk.root, node),
     signals,
   });
 }
