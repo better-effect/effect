@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T185155Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "The private recipes package from #384 is available. Requested a maintainer to land exact SDK and Zod dev pins and the refreshed lockfile for #513 so the real callback and client cancellation can be tested.",
+  "cause": "DL-129 requires @modelcontextprotocol/sdk. It is absent from pnpm-lock.yaml at e80397f1ff931d148180f97fb75bb7fd55ca671e. The director cannot install new external dependencies. The repository planning rules require a person to add the missing dependency.",
+  "verification": "Read #513, DL-129, DL-444, DL-584, the tracker searches and #431, #434, #435, #445 and #721. packages/recipes/package.json has no dev dependencies and pnpm-lock.yaml has an empty recipes importer. The draft MCP types refer to split packages. inputs/plan-base-check.txt exited 1 for the missing Base on the original issue. inputs/changed-lint.txt reports no run. No SDK tests ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 513,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}
