@@ -1,0 +1,5 @@
+TRACE worker=valorkin/win-valorkin/walorkin-worker-11 model=claude-sonnet-5-6 run=valorkin/win-valorkin/walorkin-worker-11@20261228T214136Z outcome=handed-off off-path=0 tokens=782162 tokens-in=71370 tokens-cached=699097 tokens-out=11695 cost=0.3653 price=2026-12-24 usage=reported issue=1150 stage=green round=1 harness=claude stage-since=2026-12-28T21:38:44Z claimed=2026-12-28T21:41:44Z ended=2026-12-28T21:47:25Z agent-s=72 gates-s=23 heavy-wait-s=1 class=none gate=none
+read: repository/knowledge/sources.md responsibilities/improve/sync-the-spec-mirror.md responsibilities/improve/open-the-sync-pr.md responsibilities/improve/repair-a-returned-sync-pr.md common-knowledge/review/sync-pr.md responsibilities/code-review/check-a-sync-pr.md common-knowledge/scope/one-process-pr-at-a-time.md common-knowledge/tracker/pr-body-lines.md
+steps: claim-an-item:83,in-green:257
+self-check: clean
+summary: Sync PRs now index new decisions when docs/decisions exists: author, repair and review steps, the sync PR scope rule and the source definitions, in the six files of Q499 A.

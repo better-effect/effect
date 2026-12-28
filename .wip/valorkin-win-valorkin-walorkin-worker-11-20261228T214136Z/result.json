@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261228T214136Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Sync PRs now index new decisions when docs/decisions exists: author, repair and review steps, the sync PR scope rule and the source definitions, in the six files of Q499 A.",
+  "verification": "Read the approved plan in inputs/issue.md, the answer Q499 A and the approving plan verdict in inputs/issue-comments.json, and the six edited files. The plan has no RED files. inputs/test-report-r1-2.md, run on the worktree with the edits: process-doc 49 tests, repo-tool-targets 4, process-commands 6, agent-director-docs 22, route-docs 5, transition-docs 3, no-red-files-docs 1, 0 failed in each. inputs/target-runs/r1-1-tools-changed-lint.log: exit 0, 0 files, 0 findings. AC-5 walked on paper. pnpm check (AC-6) was not run.",
+  "change": {
+    "base": "df7613bf1ff2cc4d38a92a22d55067a9fcb5bfe4",
+    "message": "chore(process): index new decisions in sync PRs"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": false, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/improve/sync-the-spec-mirror.md",
+      "ai-sdlc/responsibilities/improve/open-the-sync-pr.md",
+      "ai-sdlc/responsibilities/improve/repair-a-returned-sync-pr.md",
+      "ai-sdlc/common-knowledge/review/sync-pr.md",
+      "ai-sdlc/responsibilities/code-review/check-a-sync-pr.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
