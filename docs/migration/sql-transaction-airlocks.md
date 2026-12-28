@@ -4,7 +4,7 @@
 
 ## The Kysely module
 
-```ts
+```ts reference
 import {
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
@@ -333,7 +333,7 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
 
 ## The Drizzle module
 
-```ts
+```ts reference
 import {
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
@@ -612,7 +612,7 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
 
 A `transaction` inside the body of another one is a savepoint on the same connection. When the nested body ends badly, only its own work is undone. The outer body can recover from that and still commit. Here the audit entry is refused, and the account stays:
 
-```ts
+```ts reference
 import { idempotent, op, settle } from '@better-effect/core';
 import { transaction } from '../airlocks/kysely.ts';
 import type { KyselyDatabase } from '../airlocks/kysely.ts';
@@ -695,7 +695,7 @@ Drizzle on D1 or Neon HTTP has no interactive transaction. `transaction` is a de
 
 When the connection fails after COMMIT was sent, the result is `CommitOutcomeUnknown`. Check whether the commit landed before a retry. Use an idempotency key, or read the row back.
 
-```ts
+```ts reference
 import { idempotent, op, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { pg } from '../airlocks/pg.ts';
