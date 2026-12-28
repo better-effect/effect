@@ -1,14 +1,23 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
+import { jobOf, vendorPairOf } from '@better-effect/zf-job-contract';
 import { beatLease } from './job-beat.ts';
-import { nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
+import { minutesOf, nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
 import { NO_NOTE, jobLine, writeJobOrder } from './job-order.ts';
 import { endPass, failPass } from './job-pass.ts';
-import { freshTiming, isoOf, runIDOf, tried } from '@better-effect/zf-model';
+import { freshTiming, isoOf, ownValue, runIDOf, tried } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
+
+function phraseOf(ports: JobPorts, job: JobName): string {
+  return jobOf(ports.plugins, job)?.model?.phrase ?? '';
+}
+
+function taskFileOf(ports: JobPorts, job: JobName): string {
+  return ownValue(ports.config.jobTasks, job) ?? '';
+}
 
 export function sendPass(
   ports: JobPorts,
@@ -16,11 +25,14 @@ export function sendPass(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('job-send-pass')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
-    const run = record?.run;
-    if (self === undefined || run === null || run === undefined) return;
+    if (record === undefined) return;
+    const { run } = record;
+    if (run === null) return;
+    const self = leaseSelfOf(record);
+    if (self === undefined) return;
     const file = orderFileOf(run.runDir);
     const line = jobLine({
+      phrase: phraseOf(ports, self.job),
       job: self.job,
       agentId: self.agentId,
       model: self.model,
@@ -54,7 +66,7 @@ function begin(
       patchSlot(ports.state, record.slot, (held) => ({
         ...held,
         phase: 'ordered',
-        nextPickAt: nextPickAfter(input.now, ports.intervals.minutes[job]),
+        nextPickAt: nextPickAfter(input.now, minutesOf(ports.intervals, job)),
         run:
           held.run === null
             ? null
@@ -62,7 +74,7 @@ function begin(
                 ...held.run,
                 runId: input.runId,
                 runDir: input.runDir,
-                entry: ports.config.jobTasks[job],
+                entry: taskFileOf(ports, job),
                 promptAttempts: 0,
                 nudges: 0,
                 outcome: null,
@@ -86,8 +98,9 @@ export function runJob(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('job-run')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
-    if (record === undefined || self === undefined) return;
+    if (record === undefined) return;
+    const self = leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
+    if (self === undefined) return;
     const now = ports.clock.now();
     const runID = runIDOf(self.agentId, now);
     const held = await ctx.use(
@@ -110,8 +123,8 @@ export function runJob(
         runId: runID,
         runDir,
         mainClone: ports.config.mainClone,
-        taskFile: ports.config.jobTasks[self.job],
-        passEndsAt: isoOf(now + passLimitMs(ports.intervals.minutes[self.job])),
+        taskFile: taskFileOf(ports, self.job),
+        passEndsAt: isoOf(now + passLimitMs(minutesOf(ports.intervals, self.job))),
         logIssue: issue,
       }),
     );
