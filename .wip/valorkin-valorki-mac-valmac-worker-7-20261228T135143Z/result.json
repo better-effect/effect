@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T135143Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 7 requests changes on #2090. Four criterion 2 defects affect mixed imports, returned runners, blocked pipes and wrapped or qualified calls. The director reproduced 40 rule failures and 6 CLI failures. Return to planning, then RED and red review.",
+  "verification": "Read inputs/issue.md, earlier issue and PR verdicts, Q522, DL-325, the 16 frozen paths in inputs/diff.patch at 54b61a4777, generate.ts, types.ts, run-main.ts, provide-calls.ts, run-env.ts, imports.ts, edits.ts, mapping and report readers. inputs/plan-base-check.txt exited 0. I compared inputs/plan-proof.patch with the handler and both new specs and used inputs/plan-proof.md (852 passed in 10 specs). AC1 upgrade an old main import writes no file or key, NM-01/02 and TR-13 passed with 15 recipes. AC2 migrate a provided program to core runMain with deps, RMC-11/30/34 passed. Unsafe calls should get one report without edits. On 5ff8d68124 inputs/test-report-r1.md and inputs/test-runs/r1-{1,2}-review-2090.spec.ts.log show 40/70 rule failures (20 per host) and 6/8 CLI failures, both exit 1. AC3 report a NodeRuntime.runMain entry, RMC-32, MS-05 and FM-08 passed. AC4 preserve the versioned unknown file and unrelated calls, NM-03 and RMC-01–04,80–83 passed. AC5 all gates after regeneration remain unverified. inputs/changed-lint.txt did not run. inputs/target-runs/r1-2-tools-changed-lint.log on the proof patch exited 0 with 21 files and 0 findings. No full pnpm check ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
