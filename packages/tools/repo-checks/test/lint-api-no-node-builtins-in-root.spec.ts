@@ -57,7 +57,7 @@ function aliasRoot(declaration: string): string {
 afterEach(removeFixtureRoots);
 
 describe('lint:api/no-node-builtins-in-root', () => {
-  it('[NBR-01] a builtin that the root entry imports is one finding with its line (invalid)', () => {
+  it('[NBR-01] [regression] a builtin that the root entry imports is one finding with its line (invalid)', () => {
     const root = demoRoot({ 'src/index.ts': lines('export const one = 1;', "import 'node:fs';") });
     expect(check(root).map(formatFinding)).toStrictEqual([
       'packages/demo/src/index.ts:2: lint:api/no-node-builtins-in-root node:fs: is a Node builtin that the root entry reaches: move the code that needs it to a subpath entry, so the root entry runs in every runtime (PC-047)',
@@ -69,15 +69,18 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ['last', ['type:core', 'scope:lib']],
     ['between other tags', ['type:core', 'scope:lib', 'layer:base']],
     ['repeated', ['scope:lib', 'scope:lib']],
-  ])('[NBR-1214-1] a library with its tag %s gives one finding (invalid)', (_place, tags) => {
-    const root = demoRoot({
-      'project.json': JSON.stringify({ tags }),
-      'src/index.ts': READS_FILES,
-    });
-    expect(places(root)).toStrictEqual(['packages/demo/src/index.ts:1 node:fs']);
-  });
+  ])(
+    '[NBR-1214-1] [regression] a library with its tag %s gives one finding (invalid)',
+    (_place, tags) => {
+      const root = demoRoot({
+        'project.json': JSON.stringify({ tags }),
+        'src/index.ts': READS_FILES,
+      });
+      expect(places(root)).toStrictEqual(['packages/demo/src/index.ts:1 node:fs']);
+    },
+  );
 
-  it('[NBR-02] a builtin two relative modules deep is reported in its own file (invalid)', () => {
+  it('[NBR-02] [regression] a builtin two relative modules deep is reported in its own file (invalid)', () => {
     const root = demoRoot({
       'src/index.ts': lines("export { inner } from './inner.ts';"),
       'src/inner.ts': lines("export { deep as inner } from './deep.ts';"),
@@ -89,7 +92,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(root)).toStrictEqual(['packages/demo/src/deep.ts:1 node:crypto']);
   });
 
-  it('[NBR-03] a bare builtin name is the same finding (invalid)', () => {
+  it('[NBR-03] [regression] a bare builtin name is the same finding (invalid)', () => {
     const root = demoRoot({ 'src/index.ts': lines("import 'path';", "import 'fs/promises';") });
     expect(places(root)).toStrictEqual([
       'packages/demo/src/index.ts:1 path',
@@ -97,7 +100,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ]);
   });
 
-  it('[NBR-04] each form of an import counts, a type-only one too (invalid)', () => {
+  it('[NBR-04] [regression] each form of an import counts, a type-only one too (invalid)', () => {
     const root = demoRoot({
       'src/index.ts': lines(
         "import type { Readable } from 'node:stream';",
@@ -134,20 +137,26 @@ describe('lint:api/no-node-builtins-in-root', () => {
       'an import with require',
       lines("import inner = require('./inner.ts');", 'export type Use = inner.Shape;'),
     ],
-  ])('[NBR-1214-2] a relative module behind %s is followed (invalid)', (_form, index) => {
-    const root = demoRoot({
-      'src/index.ts': index,
-      'src/inner.ts': lines("import 'node:fs';", 'export interface Shape { readonly ok: boolean }'),
-    });
-    expect(places(root)).toStrictEqual(['packages/demo/src/inner.ts:1 node:fs']);
-  });
+  ])(
+    '[NBR-1214-2] [regression] a relative module behind %s is followed (invalid)',
+    (_form, index) => {
+      const root = demoRoot({
+        'src/index.ts': index,
+        'src/inner.ts': lines(
+          "import 'node:fs';",
+          'export interface Shape { readonly ok: boolean }',
+        ),
+      });
+      expect(places(root)).toStrictEqual(['packages/demo/src/inner.ts:1 node:fs']);
+    },
+  );
 
-  it('[NBR-05] a builtin that only a subpath entry reaches is no finding (valid)', () => {
+  it('[NBR-05] [regression] a builtin that only a subpath entry reaches is no finding (valid)', () => {
     const files = { 'src/index.ts': lines('export const one = 1;'), 'src/fs.ts': READS_FILES };
     expect(places(demoRoot(files, { exports: TWO_ENTRIES }))).toStrictEqual([]);
   });
 
-  it('[NBR-06] a module that the root and a subpath share is reported once (invalid)', () => {
+  it('[NBR-06] [regression] a module that the root and a subpath share is reported once (invalid)', () => {
     const files = {
       'src/index.ts': lines("import './shared.ts';"),
       'src/fs.ts': lines("import './shared.ts';"),
@@ -158,7 +167,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ]);
   });
 
-  it('[NBR-07] a package without the library tag is not checked (valid)', () => {
+  it('[NBR-07] [regression] a package without the library tag is not checked (valid)', () => {
     const root = createFixtureRoot({
       tool: {
         files: { 'project.json': '{ "tags": ["scope:tooling"] }', 'src/index.ts': READS_FILES },
@@ -170,7 +179,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(root)).toStrictEqual([]);
   });
 
-  it('[NBR-1214-3] each library of a mixed repository is checked, and no other package (invalid)', () => {
+  it('[NBR-1214-3] [regression] each library of a mixed repository is checked, and no other package (invalid)', () => {
     const library = { 'project.json': LIBRARY, 'src/index.ts': READS_FILES };
     const root = createFixtureRoot({
       alpha: { files: library },
@@ -185,7 +194,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     ]);
   });
 
-  it('[NBR-08] own modules, imports maps, packages and plain text are no finding (valid)', () => {
+  it('[NBR-08] [regression] own modules, imports maps, packages and plain text are no finding (valid)', () => {
     const files = {
       'node_modules/fake-host/package.json': '{"name":"fake-host","types":"./index.d.ts"}',
       'node_modules/fake-host/index.d.ts': 'export interface Host { ok: boolean }\n',
@@ -203,7 +212,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(demoRoot(files, { fields: { imports } }))).toStrictEqual([]);
   });
 
-  it('[NBR-09] modules that import each other end with one finding (exceptional)', () => {
+  it('[NBR-09] [regression] modules that import each other end with one finding (exceptional)', () => {
     const root = demoRoot({
       'src/index.ts': lines("export { left } from './left.ts';"),
       'src/left.ts': lines("import './right.ts';", 'export const left = 1;'),
@@ -212,7 +221,7 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(root)).toStrictEqual(['packages/demo/src/right.ts:2 node:os']);
   });
 
-  it('[NBR-10] a mirrored export named like the builtin hides no finding (exceptional)', () => {
+  it('[NBR-10] [regression] a mirrored export named like the builtin hides no finding (exceptional)', () => {
     const root = demoRoot({
       'src/index.ts': lines(
         "import 'path';",
@@ -259,16 +268,16 @@ describe('lint:api/no-node-builtins-in-root', () => {
     expect(places(aliasRoot(source))).toStrictEqual(BUILTIN_PLACES);
   });
 
-  it('[NBR-11] a project file that is not JSON stops the check (exceptional)', () => {
+  it('[NBR-11] [regression] a project file that is not JSON stops the check (exceptional)', () => {
     const root = demoRoot({ 'project.json': '{ "tags": [', 'src/index.ts': READS_FILES });
     expect(() => check(root)).toThrow(SyntaxError);
   });
 
-  it('[NBR-12] the root entries of this repository reach no builtin (valid)', () => {
+  it('[NBR-12] [regression] the root entries of this repository reach no builtin (valid)', () => {
     expect(check(REPO_ROOT).map(formatFinding)).toStrictEqual([]);
   });
 
-  it('[NBR-13] the rule is registered once under its id (valid)', () => {
+  it('[NBR-13] [regression] the rule is registered once under its id (valid)', () => {
     const registered = API_RULES.filter(({ id }) => id === 'no-node-builtins-in-root');
     expect(registered).toStrictEqual([noNodeBuiltinsInRoot]);
   });
