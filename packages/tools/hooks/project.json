@@ -8,6 +8,16 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["lint"], "target": "build" }],
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "lintConfig",
+        "{workspaceRoot}/tools/config/hooks/hooks.json",
+        { "input": "production", "projects": ["lint", "kernel"] }
+      ],
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"

@@ -15,7 +15,7 @@ function messageOf(github: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key github: unit tests generated from this BDD description: Given the text of a config file with or without the key github, When the start decodes the config, Then a missing key gives no github field, a variable name, a user and a host are kept, and an odd value, two sources at once, an unknown key or a token in place of a name is refused by the name of its key alone', () => {
+describe('config key github', () => {
   it('[AD-CGH-01] a config with no github key gives no github field (valid)', () => {
     const found = decodeConfig(JSON.stringify(sampleConfig()));
     expect(found.kind === 'ok' ? 'github' in found.value : undefined).toBe(false);
@@ -47,7 +47,7 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ user: '-octo' }, 'github.user'],
       [{ tokenEnv: 7 }, 'github.tokenEnv'],
       [{ tokenEnv: 'A', user: 'octo' }, 'github.tokenEnv'],
-      [{ token: 'x' }, 'github'],
+      [{ token: 'x' }, 'github.token (an unknown key)'],
       [{ client: 'curl' }, 'github.client'],
       [{ writes: true }, 'github.writes'],
       [{ itemReads: 'soap' }, 'github.itemReads'],
@@ -58,12 +58,17 @@ describe('config key github: unit tests generated from this BDD description: Giv
     }
   });
 
-  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process and names the login that the bot acts for (exceptional)', () => {
+  it('[AD-CGH-09] the repository config sends the reads and the claim writes from the process, names the App with a key file under the home folder and names the login that the bot acts for (exceptional)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.github : undefined).toStrictEqual({
       client: 'http',
       writes: 'http',
+      app: {
+        appId: 6_398_597,
+        installationId: 197_541_533,
+        privateKeyFile: '~/.config/ze-factory/app.pem',
+      },
       itemReads: 'graphql',
       questionScan: 'created',
       actsFor: { 'ze-factory[bot]': 'valorkin' },
@@ -111,11 +116,17 @@ describe('config key github: unit tests generated from this BDD description: Giv
       [{ app: noKey, actsFor }, 'github.app.privateKeyFile'],
       [{ app: { ...app, privateKeyEnv: 'APP_KEY' }, actsFor }, 'github.app.privateKeyFile'],
       [{ app: { ...app, privateKeyFile: 'app.pem' }, actsFor }, 'github.app.privateKeyFile'],
-      [{ app: { ...app, key: 'x' }, actsFor }, 'github.app'],
+      [{ app: { ...app, key: 'x' }, actsFor }, 'github.app.key (an unknown key)'],
       [{ app: 5, actsFor }, 'github.app'],
       [{ app }, 'github.actsFor'],
       [{ app, actsFor: {} }, 'github.actsFor'],
-      [{ actsFor: { 'runner-app': 'octo' } }, 'github.actsFor'],
+      [{ actsFor: { 'runner-app': 'octo' } }, 'github.actsFor.runner-app (an unknown key)'],
+      [{ app, actsFor: { 'runner-app': 'octo' } }, 'github.actsFor.runner-app (an unknown key)'],
+      [{ app, actsFor: 5 }, 'github.actsFor'],
+      [
+        { actsFor: { 'runner-app': 'octo', 'other[bot]': 7 } },
+        'github.actsFor.runner-app (an unknown key), github.actsFor',
+      ],
       [{ actsFor: { 'runner-app[bot]': 7 } }, 'github.actsFor'],
     ];
     expect(privateKeyFile).toBe('/keys/app.pem');

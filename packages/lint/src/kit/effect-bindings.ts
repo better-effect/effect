@@ -10,6 +10,7 @@ import {
   parentOf,
 } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { declarationNames, patternNames } from './declared-names.ts';
 import { isTypeOnlyNamespace } from './namespace-visibility.ts';
 
 type Program = ESTree.Program;
@@ -78,47 +79,6 @@ export function collectEffectBindings(program: Program): ReadonlyMap<string, Eff
     for (const binding of importBindings(statement)) bindings.set(binding.local, binding);
   }
   return bindings;
-}
-
-const WRAPPED_PATTERN_KEY: ReadonlyMap<string, string> = new Map([
-  ['AssignmentPattern', 'left'],
-  ['RestElement', 'argument'],
-  ['TSParameterProperty', 'parameter'],
-]);
-
-function patternNames(pattern: unknown, into: Set<string>): void {
-  if (!isRecord(pattern)) return;
-  const type = String(pattern['type']);
-  if (type === 'Identifier') {
-    if (typeof pattern['name'] === 'string') into.add(pattern['name']);
-  } else if (type === 'ObjectPattern') {
-    for (const property of nodesOf(pattern['properties'])) {
-      patternNames(property['type'] === 'Property' ? property['value'] : property, into);
-    }
-  } else if (type === 'ArrayPattern') {
-    for (const element of nodesOf(pattern['elements'])) patternNames(element, into);
-  } else {
-    const key = WRAPPED_PATTERN_KEY.get(type);
-    if (key !== undefined) patternNames(pattern[key], into);
-  }
-}
-
-function declarationNames(statement: NodeRecord, into: Set<string>): void {
-  if (statement['type'] === 'VariableDeclaration') {
-    for (const declarator of nodesOf(statement['declarations'])) {
-      patternNames(declarator['id'], into);
-    }
-  } else if (
-    statement['type'] === 'FunctionDeclaration' ||
-    statement['type'] === 'ClassDeclaration'
-  ) {
-    patternNames(statement['id'], into);
-  } else if (
-    statement['type'] === 'ExportNamedDeclaration' ||
-    statement['type'] === 'ExportDefaultDeclaration'
-  ) {
-    if (isRecord(statement['declaration'])) declarationNames(statement['declaration'], into);
-  }
 }
 
 function isFunctionScope(type: string): boolean {
@@ -199,6 +159,20 @@ function rootNameOf(id: unknown): string | undefined {
     : identifierName(id);
 }
 
+const TS_NAMESPACE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSEnumDeclaration',
+  'TSImportEqualsDeclaration',
+  'TSModuleDeclaration',
+]);
+
+function declaresTsNamespace(statement: NodeRecord, name: string): boolean {
+  const { declaration } = statement;
+  if (isRecord(declaration)) return declaresTsNamespace(declaration, name);
+  return (
+    TS_NAMESPACE_DECLARATIONS.has(String(statement['type'])) && rootNameOf(statement['id']) === name
+  );
+}
+
 function declaresTsValue(statement: NodeRecord, name: string): boolean {
   const { declaration } = statement;
   if (isRecord(declaration)) return declaresTsValue(declaration, name);
@@ -220,15 +194,39 @@ function bindsFor(scopeNode: NodeRecord, child: NodeRecord, name: string): boole
   return isVarBoundary(scopeNode) && !isOutsideBody && hoistsVar(scopeNode, name);
 }
 
-function isShadowed(from: NodeRecord, name: string): boolean {
+function bindsNamespaceFor(scopeNode: NodeRecord, name: string): boolean {
+  return statementsOf(scopeNode).some((item) => declaresTsNamespace(item, name));
+}
+
+function isTypeQualifier(identifier: NodeRecord): boolean {
+  let child = identifier;
+  let current = parentOf(identifier);
+  while (current?.['type'] === 'TSQualifiedName') {
+    child = current;
+    current = parentOf(current);
+  }
+  return child !== identifier && current?.['type'] !== 'TSTypeQuery';
+}
+
+function hiddenUpTo(from: NodeRecord, name: string, end: NodeRecord | undefined): boolean {
+  const isQualifier = isTypeQualifier(from);
   let child = from;
   let current = parentOf(from);
-  while (current !== undefined) {
-    if (bindsFor(current, child, name)) return true;
+  while (current !== undefined && current !== end) {
+    const binds = isQualifier ? bindsNamespaceFor(current, name) : bindsFor(current, child, name);
+    if (binds) return true;
     child = current;
     current = parentOf(current);
   }
   return false;
+}
+
+function isShadowed(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, undefined);
+}
+
+export function isHiddenInModule(from: NodeRecord, name: string): boolean {
+  return hiddenUpTo(from, name, rootProgram(from));
 }
 
 function rootProgram(node: NodeRecord): NodeRecord | undefined {
@@ -253,6 +251,10 @@ function importedName(identifier: NodeRecord, local: string): string {
 
 function isModuleBinding(binding: EffectBinding): boolean {
   return binding.shape !== 'named' || binding.source === ROOT_SOURCE;
+}
+
+export function isEffectBinding(binding: EffectBinding): boolean {
+  return binding.source === ROOT_SOURCE || binding.source.startsWith(SUBPATH_PREFIX);
 }
 
 function resolveRoot(

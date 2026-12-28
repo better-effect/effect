@@ -1,7 +1,7 @@
 import { all, timeout } from '@better-effect/core';
 import { op, settle, panic, causeOf } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { issueOfPull, SKIPPED_KINDS } from '@better-effect/tools-pick';
+import { issueOfPull, PERSON_BUILT_LABEL, SKIPPED_KINDS } from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/tools-pick';
 import { isUnsent } from '@better-effect/zf-model';
 import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
@@ -22,6 +22,7 @@ export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   'kind:question-queue',
   'kind:sweep-log',
   'kind:release',
+  PERSON_BUILT_LABEL,
   'release',
   'wait:owner',
   'blocked',

@@ -23,6 +23,7 @@
 <do-not>
 
 - Do not take an epic, a decision, a tracking issue, or release work.
+- Do not take an issue that only records a choice and asks for no change (sample: `Revisit when: never`). Name it in the report of the pass, so that a person closes it.
 - Do not take an issue that a person builds himself.
 - No limit holds back an issue. Do not leave a ready issue out because plan holds many issues.
 

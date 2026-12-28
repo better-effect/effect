@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { publicMembers } from '../lint-api-members.ts';
 import { publicEntryExports } from '../lint-api-symbols.ts';
 import { apiOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
@@ -75,6 +78,31 @@ describe('lint-api-members', () => {
       ];
       expect(membersOf(rows, 'Vault')).toStrictEqual(['openSync']);
       expect(membersOf(rows, 'Broken')).toStrictEqual(['code']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LM-06] a class with a namespace lists the members of both (invalid)',
+    () => {
+      const rows = [
+        'export declare class Box { static make(): Box; openAll(): void }',
+        'export declare namespace Box { function nsSync(): number }',
+      ];
+      expect(membersOf(rows, 'Box')).toStrictEqual(['make', 'nsSync', 'openAll']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LM-07] [regression] a class with a namespace that is exported as a type only lists no namespace member (edge)',
+    () => {
+      const rows = [
+        'declare class Box { openAll(): void }',
+        'declare namespace Box { function nsSync(): number }',
+        'export type { Box };',
+      ];
+      expect(membersOf(rows, 'Box')).toStrictEqual(['openAll']);
     },
     CHECK_TIMEOUT_MS,
   );
