@@ -183,7 +183,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache, whose src imports the kernel, lists it only as a library dependency, and cli, whose src imports it, as a runtime dependency', async () => {
+  it('[BK-08] [regression] cache and cli, whose src imports the kernel, list it only as a runtime dependency @DL-293', async () => {
     expect({
       cache: await kernelEntries('packages/cache/package.json'),
       cli: await kernelEntries('packages/cli/package.json'),
