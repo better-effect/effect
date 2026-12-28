@@ -11,7 +11,7 @@ import { NONE, NotFound } from './support/op-fixtures.ts';
 import { asOp, callWith } from './support/call.ts';
 
 describe('core/op', () => {
-  it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
+  it('[B-Effect-coreconc02-01] [regression] building an op and calling a factory runs nothing', () => {
     let counter = 0;
     const factory = (x: number) =>
       op('factory')(async () => {

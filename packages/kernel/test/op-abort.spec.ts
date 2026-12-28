@@ -153,7 +153,7 @@ describe('core/op', () => {
     await flushAll(TURNS);
   };
 
-  it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
+  it('[new] [regression] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
     await withGate(async (gate) => {
       let finished = false;
       const main = op('main')(async () => {
@@ -174,7 +174,7 @@ describe('core/op', () => {
     });
   }, 5000);
 
-  it('[new] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
+  it('[new] [regression] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
     await withGate(async (gate) => {
       const lateFailure = new Error('late failure');
       const callController = abortable();
@@ -312,7 +312,7 @@ describe('core/op', () => {
     expect(Reflect.get(Object(options), 'signal')).toBe(controller.signal);
   });
 
-  it('[new] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
+  it('[new] [regression] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
     const timeouts = (): number =>
       process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
     const timers = trackTimers();
@@ -333,14 +333,14 @@ describe('core/op', () => {
     }
   }, 5000);
 
-  it('[new] an op whose body never touches its signal pays no abort bookkeeping', async () => {
+  it('[new] [regression] an op whose body never touches its signal pays no abort bookkeeping', async () => {
     const controller = abortable();
     const main = op('main')(async () => Promise.resolve(5));
     expect(await callWith(main, { signal: controller.signal })).toEqual(ok(5));
     expect(abortListenerCount(controller.signal)).toBe(0);
   });
 
-  it('[S-core-09] ten thousand sequential waits leave no abort listeners', async () => {
+  it('[S-core-09] [regression] ten thousand sequential waits leave no abort listeners', async () => {
     const warnings: unknown[] = [];
     const onWarning = (warning: unknown): void => {
       warnings.push(warning);

@@ -216,7 +216,7 @@ describe('core/op', () => {
       Promise.resolve((deps.log ?? fallbackLog).name),
     );
 
-  it('[B-Context-coreother02-03] an optional dep given as undefined is absent', async () => {
+  it('[B-Context-coreother02-03] [regression] an optional dep given as undefined is absent', async () => {
     expect(await callWith(readLog(), { deps: { log: undefined } })).toEqual(ok('fallback'));
     expect(await callWith(readLog(), { deps: {} })).toEqual(ok('fallback'));
   });
@@ -225,7 +225,7 @@ describe('core/op', () => {
     expect(await callWith(readLog(), { deps: { log: { name: 'custom' } } })).toEqual(ok('custom'));
   });
 
-  it('[B-Context-coreother02-03] a required dep that is undefined at run time is a defect where it is first used', async () => {
+  it('[B-Context-coreother02-03] [regression] a required dep that is undefined at run time is a defect where it is first used', async () => {
     interface Db {
       query: (text: string) => string;
     }

@@ -5,6 +5,7 @@ import type { Op, Result } from '@better-effect/core';
 import { onAborted } from '@better-effect/kernel/internal';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { asOp, callWith } from '../../kernel/test/support/call.ts';
 import { batch, memo } from '../src/index.ts';
 import { MISSING, answerOf, okFor, recording, textOf } from './support/batch.ts';
 import { HOUR } from './support/memo-fixtures.ts';
@@ -270,13 +271,13 @@ describe('cache/batch aborts', () => {
     const { seen, load } = recording();
     const get = wrap(batch(load, { window: WINDOW_MS }));
     const retries: Promise<Result<string, Error>>[] = [];
-    const retrying: Op<string, Error> = async (deps, ctx) => {
-      const pending = get(1)(deps, ctx);
-      onAborted(ctx?.signal, () => {
+    const retrying: Op<string, Error> = asOp(async (options) => {
+      const pending = callWith(get(1), options);
+      onAborted(options?.signal, () => {
         retries.push(call(get(1), { clock }));
       });
       return await pending;
-    };
+    });
     const leaver = start(retrying, { clock });
     await flush();
     leaver.abort('left');

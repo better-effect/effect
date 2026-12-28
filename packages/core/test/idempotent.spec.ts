@@ -44,7 +44,7 @@ describe('core/idempotent', () => {
     });
   });
 
-  it('[DL-48] deps and run context reach the original unchanged', async () => {
+  it('[DL-48] [regression] deps and run context reach the original unchanged', async () => {
     const seen: { deps?: unknown; ctx?: RunContext | undefined } = {};
     const probe: Op<number, never, { id: number }> = asOp(async (options) => {
       seen.deps = options?.deps;
@@ -105,7 +105,7 @@ describe('core/idempotent', () => {
     expectAssignable<Op<number, TimeoutLimitError>, typeof wrapped>();
   });
 
-  it('[DL-48] a marked op under timeout still times out as before', async () => {
+  it('[DL-48] [regression] a marked op under timeout still times out as before', async () => {
     const clock = manualClock();
     const slow = idempotent(
       op('slow')(async (ctx) => {

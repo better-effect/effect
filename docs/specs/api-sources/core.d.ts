@@ -138,7 +138,7 @@ export interface Clock {
 }
 
 /**
- * Second argument of an op call and third argument of `run`. Every field has a default:
+ * The context fields of `CallOptions` and the third argument of `run`. Every field has a default:
  * `signal` = a signal that never aborts, `clock` = the real clock (`Date.now`, timers,
  * `performance.now`), `random` = `Math.random`.
  *
