@@ -17,8 +17,7 @@ export function encodedSpecifier(specifier: string, delimiter: string): string {
 function unwrapped(node: ts.Expression): ts.Expression {
   if (
     ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isTypeAssertionExpression(node) ||
+    ts.isAssertionExpression(node) ||
     ts.isNonNullExpression(node) ||
     ts.isSatisfiesExpression(node)
   ) {

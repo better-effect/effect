@@ -1,9 +1,10 @@
-import { relative, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { toRelative } from '../codemod-rules.ts';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
@@ -39,10 +40,6 @@ export interface LintOutcome {
   readonly warnings: readonly CheckFinding[];
   readonly files: number;
   readonly filesWithEffect: number;
-}
-
-function toRelative(cwd: string, absolute: string): string {
-  return relative(cwd, absolute).split(sep).join('/');
 }
 
 function sourceRules(

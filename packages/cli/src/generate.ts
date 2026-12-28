@@ -1,5 +1,5 @@
 import { join, posix } from 'node:path';
-import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, unwrap } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { encodedSpecifier, importSites } from './airlock-imports.ts';
@@ -296,6 +296,5 @@ async function rewriteMigratedImports(
 }
 
 export async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
-  const result = await run(operation);
-  return result.kind === 'ok' ? result.value : panic(causeOf(result));
+  return unwrap(await run(operation));
 }
