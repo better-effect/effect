@@ -27,7 +27,6 @@ import type { StateCell } from '@better-effect/zf-state';
 import type { Claimed, MainHeadMemory } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
-export const CLAIM_WAIT_MS = 2000;
 const REF_PREFIX = 'refs/heads/';
 
 export interface ClaimPorts {

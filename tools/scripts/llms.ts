@@ -6,12 +6,14 @@ import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
-import { isTypeOnly } from './lint-api-symbols.ts';
+import { entryExports } from './lint-api-symbols.ts';
+import type { EntryExport } from './lint-api-symbols.ts';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
 export const LLMS_FILE = 'llms.txt';
+export const NAME_TABLE_FILE = 'anti-hallucination-table.md';
 export const DEFAULT_OUT_DIR = 'dist/llms';
 export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
@@ -257,11 +259,11 @@ function constantValue(context: Context, symbol: ts.Symbol): string | undefined 
   return value === NOT_STATIC ? undefined : JSON.stringify(value);
 }
 
-function kindOf(symbol: ts.Symbol, typeOnly: boolean): ExportKind {
-  const has = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
-  if (!typeOnly && has(ts.SymbolFlags.Class)) return 'class';
-  if (!typeOnly && has(ts.SymbolFlags.Function)) return 'function';
-  if (!typeOnly && has(ts.SymbolFlags.Value)) return 'constant';
+function kindOf({ target, value }: EntryExport): ExportKind {
+  const has = (flags: ts.SymbolFlags): boolean => (target.flags & flags) !== 0;
+  if (value && has(ts.SymbolFlags.Class)) return 'class';
+  if (value && has(ts.SymbolFlags.Function)) return 'function';
+  if (value && has(ts.SymbolFlags.Value)) return 'constant';
   return has(ts.SymbolFlags.Interface) ? 'interface' : 'type';
 }
 
@@ -273,28 +275,20 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
-function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
-  const symbol =
-    (exported.flags & ts.SymbolFlags.Alias) === 0
-      ? exported
-      : context.checker.getAliasedSymbol(exported);
-  const kind = kindOf(symbol, isTypeOnly(context.checker, exported));
-  const base = { name: exported.name, kind, summary: summaryOf(context, symbol) };
+function exportOf(context: Context, exported: EntryExport): ManifestExport {
+  const { name, target } = exported;
+  const kind = kindOf(exported);
+  const base = { name, kind, summary: summaryOf(context, target) };
   if (kind !== 'constant') return base;
-  const value = constantValue(context, symbol);
+  const value = constantValue(context, target);
   return value === undefined ? { ...base, computed: true } : { ...base, value };
 }
 
 function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
-  const source = context.program.getSourceFile(entry.file);
-  const moduleSymbol =
-    source === undefined ? undefined : context.checker.getSymbolAtLocation(source);
-  const exported =
-    moduleSymbol === undefined ? [] : context.checker.getExportsOfModule(moduleSymbol);
   return {
     subpath: entry.subpath,
-    exports: exported
-      .map((symbol) => exportOf(context, symbol))
+    exports: entryExports(context.program, entry)
+      .map((exported) => exportOf(context, exported))
       .toSorted((left, right) => compareText(left.name, right.name)),
   };
 }
@@ -407,6 +401,31 @@ export function renderLlms(manifest: ApiManifest): string {
   return `${blocks.join('\n\n')}\n`;
 }
 
+function tableRows(manifest: ApiManifest): readonly string[] {
+  return manifest.packages
+    .flatMap((found) =>
+      found.entries.flatMap((entry) =>
+        entry.exports.map((item) => ({
+          name: item.name,
+          kind: item.kind,
+          from: importPath(found.name, entry.subpath),
+        })),
+      ),
+    )
+    .toSorted((left, right) => compareText(left.from, right.from))
+    .toSorted((left, right) => compareText(left.name, right.name))
+    .map((row) => `| \`${row.name}\` | ${row.kind} | \`${row.from}\` |`);
+}
+
+export function renderNameTable(manifest: ApiManifest): string {
+  const blocks = [
+    '# Anti-hallucination table',
+    `Every public name of release ${manifest.release}, generated from \`${MANIFEST_FILE}\`. A name that is not in this table is not an export of this release: do not import it.`,
+    ['| Name | Kind | Import from |', '| --- | --- | --- |', ...tableRows(manifest)].join('\n'),
+  ];
+  return `${blocks.join('\n\n')}\n`;
+}
+
 function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
   if (flag === undefined) return undefined;
@@ -453,6 +472,7 @@ function generate(args: readonly string[], root: string): void {
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
     [LLMS_FILE, renderLlms(manifest)],
+    [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];
   for (const [file, content] of files) {

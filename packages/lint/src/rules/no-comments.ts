@@ -9,7 +9,7 @@ import {
   isWorkaround,
   startsWorkaround,
 } from './no-comments/directives.ts';
-import { docShapeProblem, isDocBlock } from './no-comments/doc-shape.ts';
+import { docShapeFinding, isDocBlock } from './no-comments/doc-shape.ts';
 import { DEFAULT_NO_COMMENTS_OPTIONS } from './no-comments/options.ts';
 import type { NoCommentsOptions } from './no-comments/options.ts';
 import { attachedDocStarts, publicNamesOf } from './no-comments/public-names.ts';
@@ -21,8 +21,10 @@ interface Finding {
 
 function judgeDoc(comment: Comment, attached: boolean): Finding | undefined {
   if (!attached) return { messageId: 'docNotPublic' };
-  const problem = docShapeProblem(comment.value);
-  return problem === undefined ? undefined : { messageId: 'docShape', data: { problem } };
+  const found = docShapeFinding(comment.value);
+  return found === undefined
+    ? undefined
+    : { messageId: found.messageId, data: { problem: found.problem } };
 }
 
 function judgeDirective(text: string): Finding | undefined {

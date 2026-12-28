@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,13 +18,17 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                      |
-| ------------------------ | ----------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files          |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts` |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts` |
-| `no-comments`            | warn for the repository; enforced on touched files          |
-| `suggest-extract`        | warn for the repository; enforced on touched files          |
+| Rule                           | Reason                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                               |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                               |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                 |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts` |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`        |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                      |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                      |
+| `no-comments`                  | warn for the repository; enforced on touched files                                               |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                               |
 
 ## airlock-at-edges
 
@@ -34,6 +38,13 @@ Severity: error. Autofix: none. Presets: strict.
   - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
 - `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
+
+## airlock-needs-library-call
+
+Severity: error. Autofix: none. Presets: none.
+
+- This file is in a border folder (`{{borders}}`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder
+  - Fix: move the code out of `{{borders}}` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
 
 ## await-thenable
 
@@ -316,6 +327,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove `{{name}}` from the import
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
+- `{{api}}` is used as a value, and only a call of it migrates automatically
+  - Fix: Write an arrow function that calls `{{api}}` with all its arguments, then run `better-effect check --fix` again; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
@@ -615,7 +628,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
 
 - An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is
-  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span
+  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
@@ -697,8 +710,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 
@@ -1119,6 +1134,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently
   - Fix: add `default: return x satisfies never;`
 
+## no-ok-flag-union
+
+Severity: warn. Autofix: none. Presets: none.
+
+- The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`
+  - Fix: use `Result` from `@better-effect/core`
+
 ## no-orphan-promise
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
@@ -1169,13 +1191,6 @@ Severity: error. Autofix: none. Presets: none.
 
 - a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find
   - Fix: return the failure with `fail` in an op
-
-## no-redundant-span
-
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
-  - Fix: remove `withSpan`; the op name already gives you a span
 
 ## no-redundant-type-constituents
 
@@ -1312,6 +1327,13 @@ Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
+
+## no-traced-single-op
+
+Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
+  - Fix: remove `withSpan`; the op name already gives you a span
 
 ## no-unannotated-factory
 
@@ -1569,6 +1591,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A variable, an import or a parameter is never used
   - Fix: Remove the unused name, as in `import { used }` instead of `import { used, unused }`
+
+## no-unwrap-as-throw
+
+Severity: error. Autofix: applied by `--fix`. Presets: none.
+
+- `unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see
+  - Fix: call `panic(<error>)` with the value itself
+- `unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is
+  - Fix: replace the call with `panic(<value>)`
 
 ## no-use-in-stream-callback
 

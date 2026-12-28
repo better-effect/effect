@@ -295,7 +295,7 @@ describe('catalogue message contracts', () => {
 });
 
 describe('no-comments row', () => {
-  it('[NC-16] is one built enforce row with the five message ids of the DL-216 rule, in the rules record', () => {
+  it('[NC-16] is one built enforce row with the six message ids of the DL-216 rule, in the rules record', () => {
     const found = rowOf('no-comments');
     expect(found?.kind).toBe('enforce');
     expect(Object.keys(found?.messages ?? {})).toStrictEqual([
@@ -304,6 +304,7 @@ describe('no-comments row', () => {
       'directiveReason',
       'docNotPublic',
       'docShape',
+      'mirrorsShape',
     ]);
     expect(CATALOGUE.filter((row) => row.id === 'no-comments')).toHaveLength(1);
     expect(Object.keys(rules)).toContain('no-comments');
