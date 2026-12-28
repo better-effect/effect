@@ -1,18 +1,22 @@
 import { all, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { QueuePlace } from '@better-effect/zf-heavy-queue';
 import { EXIT } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { abortPool } from './pool-state.ts';
 import { quietSlots } from './loop-results.ts';
 import { writeResume } from './resume-file.ts';
 import type { LiveClaim, StopSignal } from './steps.ts';
+import { detachedOf, placesAtStop } from './loop-jobs.ts';
 import { keepJobs } from './stop-seams.ts';
 
 export const RESUME_DEADLINE_MS = 10_000;
 export const RESUME_WRITE_MS = 1_500;
 export const RESUME_WIDTH = 6;
 export const LEASE_FLOOR_MS = 900_000;
+export const UPDATE_LEASE_FLOOR_MS = 1_200_000;
 
 interface Stoppable {
   readonly done: Promise<unknown>;
@@ -35,6 +39,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
     memory.telemetryTask,
     memory.startBeat.task,
     memory.ahead.task,
+    memory.pool.task,
   ];
   return [
     ...memory.tasks.values(),
@@ -45,6 +50,7 @@ function stoppables(memory: LoopMemory): readonly Stoppable[] {
 function abortAll(memory: LoopMemory): readonly Stoppable[] {
   const tasks = stoppables(memory);
   for (const entry of memory.ahead.entries.values()) entry.flag.aborted = true;
+  abortPool(memory.pool);
   for (const task of tasks) task.abort('stop resume');
   return tasks;
 }
@@ -67,9 +73,13 @@ function claimsOf(state: DirectorState): readonly SlotRecord[] {
   );
 }
 
+function floorOf(signal: StopSignal): number {
+  return signal.reason === 'self-update' ? UPDATE_LEASE_FLOOR_MS : LEASE_FLOOR_MS;
+}
+
 function extended(context: LoopContext, memory: LoopMemory): Op<number> {
   return op('resume-stop-extend')(async (task) => {
-    const floor = context.deps.clock.now() + LEASE_FLOOR_MS;
+    const floor = context.deps.clock.now() + floorOf(memory.signal);
     const due = claimsOf(context.cell.get())
       .filter((slot) => leaseEnd(slot) < floor)
       .toSorted((a, b) => leaseEnd(a) - leaseEnd(b));
@@ -97,19 +107,21 @@ function halted(context: LoopContext, memory: LoopMemory): Op<number | undefined
   });
 }
 
-function saved(context: LoopContext): Op<void> {
+function placesLeft(context: LoopContext): readonly QueuePlace[] {
+  const { deps, heavy } = context;
+  if (heavy === undefined) return [];
+  return placesAtStop(heavy, detachedOf(context.plan.config, deps));
+}
+
+function saved(context: LoopContext, queue: readonly QueuePlace[]): Op<void> {
   return op('resume-stop-saved')(async (task) => {
-    const { cell, deps, heavy, tracker } = context;
+    const { cell, deps, tracker } = context;
     const state = cell.get();
-    const queue = state.slots.flatMap(({ slot }) => {
-      const since = heavy?.waitingSince(slot);
-      return since === undefined ? [] : [{ slot, since }];
-    });
     const data = {
       startId: state.startId,
       at: deps.clock.now(),
       pausedUntil: tracker.pausedUntil?.() ?? {},
-      queue: queue.toSorted((a, b) => a.since - b.since),
+      queue,
     };
     const unheld = (next: DirectorState): DirectorState =>
       next.hold?.by === 'sweep-log' ? next : { ...next, hold: null };
@@ -153,9 +165,10 @@ export function resumeStop(
       'contribute',
       `stopping for a resume (${signal.why}). The runs stay in their sessions.`,
     );
+    const places = placesLeft(context);
     const beaten = await task.use(halted(context, memory));
     for (const beat of memory.beats.values()) beat.stop();
-    await task.use(saved(context));
+    await task.use(saved(context, places));
     const lines = linesOf(context.cell.get());
     log.event({
       event: 'resume-stopped',
@@ -166,6 +179,14 @@ export function resumeStop(
         cut: beaten === undefined,
       },
     });
-    return { exit: EXIT.resume, reason: 'resume', lines };
+    const { moveTo } = memory.selfUpdate;
+    return signal.reason === 'self-update'
+      ? {
+          exit: EXIT.resume,
+          reason: 'self-update',
+          lines,
+          ...(moveTo === undefined ? {} : { moveTo }),
+        }
+      : { exit: EXIT.resume, reason: 'resume', lines };
   });
 }

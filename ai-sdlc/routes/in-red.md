@@ -2,19 +2,17 @@
 
 Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
 
-Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer than the newest "tests ready" marker (`RED READY`), as `ai-sdlc/common-knowledge/tracker/markers.md` says. Route by the marker before it. Claim, released and trace markers between them are skipped too, so a `CI RED` after a `RED READY` usually routes to the "tests ready" line.
+Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer than the newest "tests ready" marker (`RED READY`), and route by the marker before it.
 
 A verdict on the PR, as a review or as a comment, that is newer than the newest "tests ready" marker is the newest marker: route to the verdict line. The times of the labels do not count.
 
-The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. When the approved plan does not say whether RED starts again, the tests of the earlier RED READY carry: prove them against the plan, and change only the cases that the plan changed, for example a renamed name.
+The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, write the tests again from the plan. When it does not say so, the tests of the earlier RED READY carry: prove them against the plan, and change only the cases that the plan changed.
 
-A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. When the approved plan tells RED to merge main, do that merge first as `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md` says, then go on at the step of the verdict line.
+A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. Do no merge of main, also when the plan asks for one: the runner merges it. When the order holds `inputs/main-conflicts.md`, clear the conflict first.
 
-A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off.
+A red review verdict that requests changes and is newer than the newest RED READY stays open when a plan verdict approves after it and the earlier tests carry. Route to the line of a verdict that requests changes, and answer its findings on the approved plan. Then prove the tests and hand off.
 
-A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `add-the-stubs.md`. Then prove the tests fail and hand off.
-
-A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work.
+A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, follow the RED files as usual, and do that step when you reach its file.
 
 <switch>
 

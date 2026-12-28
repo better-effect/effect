@@ -8,7 +8,12 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
-      "inputs": ["production", "^production", "{workspaceRoot}/docs/rules/lint-rules.md"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/docs/rules/lint-rules.md",
+        "{workspaceRoot}/packages/*/docs/*.md"
+      ],
       "options": {
         "command": "astro build",
         "cwd": "{projectRoot}"
@@ -37,7 +42,8 @@
         "^production",
         { "env": "FORCE_COLOR" },
         { "env": "NO_COLOR" },
-        "{workspaceRoot}/docs/rules/lint-rules.md"
+        "{workspaceRoot}/docs/rules/lint-rules.md",
+        "{workspaceRoot}/packages/*/docs/*.md"
       ],
       "options": {
         "command": "rstest run",
@@ -46,7 +52,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^typecheck", "sync"],
+      "dependsOn": ["sync"],
       "options": {
         "commands": [
           "oxlint {projectRoot}",

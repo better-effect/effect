@@ -47,7 +47,7 @@ function threeRed(patch: Parameters<typeof candidateRig>[0] = {}): CandidateRig 
   });
 }
 
-describe('ahead pick: unit tests generated from this BDD description: Given a candidate rig with a board of red and green items, free and busy slots and a fake tracker, When the ahead pass asks for the items to prepare, Then the list holds the first lines of the same pick as the claim in claim order with the first list honoured, an item that a slot runs, a claim ref holds, a cooldown, the only list, the max PRs or a work in progress limit holds back is left out, plan and review states and states outside the config are left out, a pull request of an untrusted author is left out, the branch of a fork is never used, the branch comes from the pull or from the item number, two workers of two vendors give one merged list with no duplicate, a pick that fails gives an empty list and an event and never throws, and the tracker records no write', () => {
+describe('ahead pick: unit tests generated from this BDD description: Given a candidate rig with a board of red and green items, free and busy slots and a fake tracker, When the ahead pass asks for the items to prepare, Then the list holds the first lines of the same pick as the claim in claim order with the first list honoured, an item that a slot runs, a claim ref holds, a cooldown, the only list, the max PRs or a work in progress limit holds back is left out, plan and review states and states outside the config are left out, a pull request of an untrusted author is left out, the branch of a fork is never used, the branch comes from the pull or from the item number, two workers of two vendors give one merged list with no duplicate, a pick that fails gives an empty list and an event and never throws, the sort uses the WIP limits of the limits file, and the tracker records no write', () => {
   it('[ADAK-01] the top lines come in claim order with the first list honoured, and the want cuts the list (valid)', async () => {
     const r = threeRed();
     expect(await numbersOf(r)).toStrictEqual([7, 8, 9]);
@@ -190,5 +190,22 @@ describe('ahead pick: unit tests generated from this BDD description: Given a ca
       ],
     });
     expect(await numbersOf(r)).toStrictEqual([7]);
+  });
+
+  it('[ADAK-09] with no WIP line in the file a red of a higher priority is not sorted behind a page of greens by the copy of the limits in the pick tool (valid, invalid)', async () => {
+    const greens = Array.from({ length: 25 }, (_, index) => 100 + index);
+    const board = {
+      numbers: [...greens, 7],
+      issues: [
+        ...greens.map((number) => redIssue(number, ['stage:green', 'priority:P2'])),
+        redIssue(7, ['stage:red', 'priority:P1']),
+      ],
+    };
+    const off = candidateRig({
+      ...board,
+      limitsText: '- `claim-parallel`: 1. x\n',
+    });
+    expect((await numbersOf(off))[0]).toBe(7);
+    expect(await numbersOf(candidateRig(board))).not.toContain(7);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
 import { GitError, serialLock, startedHold } from '@better-effect/zf-model';
-import type { DirectorState } from '@better-effect/zf-model';
+import type { DirectorConfig, DirectorState } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
 import {
   sampleConfig,
@@ -23,6 +23,10 @@ import { testDeps, testHeavy } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 
 const SHA = 'a'.repeat(40);
+const DRAINS: DirectorConfig = {
+  ...sampleConfig(),
+  base: { ...sampleConfig().base, selfUpdateStop: 'drain' },
+};
 const PENDING: BaseStand = {
   mainSha: SHA,
   dirty: [],
@@ -34,7 +38,10 @@ const PENDING: BaseStand = {
 const QUIET: BaseStand = { mainSha: SHA, dirty: [], newerSelf: false, behind: false };
 
 function rig(stand: BaseStand, pinned = false): TestDeps {
-  const plan = samplePlan({ flags: sampleFlags(pinned ? { pinnedBase: true } : {}) });
+  const plan = samplePlan({
+    config: DRAINS,
+    flags: sampleFlags(pinned ? { pinnedBase: true } : {}),
+  });
   const parts: TestDeps = testDeps({
     steps: {
       ...quietSteps(),
@@ -83,7 +90,7 @@ function withHold(state: DirectorState): DirectorState {
   return { ...state, holds };
 }
 
-describe('self update: unit tests generated from this BDD description: Given a loop in a run without --base-ref and a base step that reports a newer agent-director or newer process files on main, When the loop ticks, Then the runner hold self-update starts with the changed paths, the loop drains with the reason self-update that ends with code 75, a change outside the watched paths or a dirty clone or a pinned run does nothing, and a base step that fails starts no hold (ADSU-08)', () => {
+describe('self update: unit tests generated from this BDD description: Given a loop in a run without --base-ref, the setting base.selfUpdateStop on drain and a base step that reports a newer agent-director or newer process files on main, When the loop ticks, Then the runner hold self-update starts with the changed paths, the loop drains with the reason self-update that ends with code 75, a change outside the watched paths or a dirty clone or a pinned run does nothing, and a base step that fails starts no hold (ADSU-08)', () => {
   it('[ADSU-01] a change under ze-factory holds, says self-update-drain once with the paths, and drains with the reason self-update (valid)', async () => {
     const parts = rig(PENDING);
     const driven = drive(parts);
@@ -142,7 +149,7 @@ describe('self update: unit tests generated from this BDD description: Given a l
 
   it('[ADSU-05] selfUpdateDue gives a drain with the reason self-update and no person while the record lives, and nothing without it (valid)', async () => {
     expect(await dueOf(rig(QUIET))).toBeUndefined();
-    const held = testDeps({ state: withHold(sampleState()) });
+    const held = testDeps({ state: withHold(sampleState()), plan: { config: DRAINS } });
     expect(await dueOf(held)).toStrictEqual({
       kind: 'drain',
       by: undefined,

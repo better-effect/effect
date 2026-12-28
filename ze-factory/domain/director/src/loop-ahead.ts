@@ -1,6 +1,7 @@
 import { op, settle } from '@better-effect/kernel';
 import { messageOf, runnerHeld } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
+import { aheadPlanOf } from './ahead-state.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 const MS_PER_SECOND = 1000;
@@ -12,16 +13,18 @@ function stopAbort(memory: LoopMemory): void {
   }
 }
 
-function quiet(context: LoopContext, memory: LoopMemory, now: number): boolean {
-  const { prepareAhead } = context.plan.config;
-  if (prepareAhead === undefined || prepareAhead.count <= 0) return true;
-  if (memory.ahead.task !== undefined || context.plan.flags.dryRun) return true;
+export function backgroundBarred(context: LoopContext, memory: LoopMemory): boolean {
+  if (context.plan.flags.dryRun) return true;
   const state = context.cell.get();
-  if (state.hold !== null || runnerHeld(holdsOf(state)) || memory.candidates.own.untrusted) {
-    return true;
-  }
+  return state.hold !== null || runnerHeld(holdsOf(state)) || memory.candidates.own.untrusted;
+}
+
+function quiet(context: LoopContext, memory: LoopMemory, now: number): boolean {
+  const { config } = aheadPlanOf(context.plan.config);
+  if (config.count <= 0) return true;
+  if (memory.ahead.task !== undefined || backgroundBarred(context, memory)) return true;
   const last = memory.ahead.lastPassAt;
-  return last !== undefined && now - last < prepareAhead.everySeconds * MS_PER_SECOND;
+  return last !== undefined && now - last < config.everySeconds * MS_PER_SECOND;
 }
 
 export function launchAhead(context: LoopContext, memory: LoopMemory): void {

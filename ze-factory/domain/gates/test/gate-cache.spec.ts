@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
-import { StateError } from '@better-effect/zf-model';
+import { GitError, StateError } from '@better-effect/zf-model';
 import { FAKE_SHA, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { FakeGit } from '@better-effect/zf-testkit';
@@ -69,13 +69,15 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     });
     expect(heavyCalls(first)).toHaveLength(heavyFirst);
     expect(first.log.events.filter((event) => event.event === 'gate-pass-reused')).toHaveLength(4);
-    expect(first.log.events.find((event) => event.detail?.['gate'] === 'vocabulary')).toStrictEqual(
-      {
-        slot: 'mbp-worker-1',
-        event: 'gate-pass-reused',
-        detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
-      },
-    );
+    expect(
+      first.log.events.find(
+        (event) => event.event === 'gate-pass-reused' && event.detail?.['gate'] === 'vocabulary',
+      ),
+    ).toStrictEqual({
+      slot: 'mbp-worker-1',
+      event: 'gate-pass-reused',
+      detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
+    });
   });
 
   it('[GPS-02] a pass is reused only for the same head, the same base, the same runner and the same preflight config: any other value misses (valid, invalid)', async () => {
@@ -172,6 +174,9 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       'api-report',
       'clean-room',
       'red-repository',
+      'red-coverage',
+      'green-repository',
+      'repo-checks',
       'vocabulary',
       'preflight',
       'red-proof',
@@ -284,5 +289,34 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     unread.git.failNext('mergeBase', 'fatal: no merge base');
     expect((await again(unread)).kind).toBe('pass');
     expect(await storedGatesOf(unread)).toStrictEqual([]);
+  });
+
+  it('[GPS-24] a pass of the clean room counts only for the same commit of the reference clone that its command names, and a reference that cannot be read keeps no pass (valid, invalid, exceptional)', async () => {
+    const passes = memoryPassStore();
+    const reference = `${SAMPLE_MAIN_CLONE}/upstream/reference`;
+    const cleanRoom = ['node', 'clean-room', '--upstream', '{mainClone}/upstream/reference'];
+    const { commands } = setup({}).input;
+    const input = { localGates: ['clean-room'], commands: { ...commands, cleanRoom } } as const;
+    const ranAt = async (sha: string): Promise<readonly string[]> =>
+      gateNamesOf(
+        (await gate({ runner: RUNNER, passes, input, git: { heads: { [reference]: sha } } })).s,
+      );
+    expect(await ranAt(MAIN_SHA)).toStrictEqual(['clean-room']);
+    expect(await ranAt(MAIN_SHA)).toStrictEqual([]);
+    expect(await ranAt(OTHER_SHA)).toStrictEqual(['clean-room']);
+    const lost = setup({
+      runner: RUNNER,
+      input,
+      tweak: (git) => ({
+        ...git,
+        head: (cwd) =>
+          cwd === reference
+            ? async () =>
+                Promise.resolve(err(new GitError({ message: 'no clone', args: [], stderr: '' })))
+            : git.head(cwd),
+      }),
+    });
+    expect((await again(lost)).kind).toBe('pass');
+    expect(await storedGatesOf(lost)).toStrictEqual([]);
   });
 });

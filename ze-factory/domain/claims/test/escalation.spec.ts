@@ -1,18 +1,20 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { err, op, panic } from '@better-effect/kernel';
 import { SAMPLE_TIME, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { isoOf, traceClassOf } from '@better-effect/zf-model';
+import { isoOf, traceClassOf, TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { itemMarkersOf } from '@better-effect/zf-process-rules';
 import { sampleSnapshot } from '@better-effect/zf-testkit';
 import {
+  CAUSE_ESCALATION,
   DEFAULT_ESCALATION,
   DEFAULT_LIMITS,
   escalationCheck,
   escalationLimitsOf,
   escalationRuleOf,
 } from '../src/escalation.ts';
+import { sendOwedNotes } from '../src/escalation.ts';
 import { comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig, CandidateSeed } from '../src/testkit/candidate-rig.ts';
@@ -45,6 +47,14 @@ function eventsOf(r: CandidateRig, name: string): readonly unknown[] {
   return r.log.events.filter((event) => event.event === name).map((event) => event.detail);
 }
 
+async function oldNoteRig(): Promise<{ r: CandidateRig; body: string }> {
+  const first = rigOf({ comments: traces(THREE) });
+  await tick(first);
+  const [body = ''] = posted(first);
+  const old = comment(50, isoOf(SAMPLE_TIME - 8 * DAY), body);
+  return { r: rigOf({ comments: { 7: [...(traces(THREE)[7] ?? []), old] } }), body };
+}
+
 function posted(r: CandidateRig): readonly string[] {
   return r.tracker
     .commentsOf(7)
@@ -56,13 +66,30 @@ function rigOf(seed: CandidateSeed): CandidateRig {
   return candidateRig({ state: sampleState({ slots: [sampleSlot()] }), ...seed });
 }
 
+function refusingNote(r: CandidateRig, first: 'sent' | 'unsent'): CandidateRig {
+  const { tracker } = r.ports;
+  const error = new TrackerError({
+    message: 'lane',
+    class: 'rate-limited',
+    status: undefined,
+    write: true,
+    refused: 'lane',
+  });
+  const postComment = (n: number, body: string) =>
+    op<{ errors: TrackerError }>('refused-note')(async (ctx) => {
+      if (first === 'sent') await ctx.use(tracker.postComment(n, body));
+      return ctx.fail(error);
+    });
+  return { ...r, ports: { ...r.ports, tracker: { ...tracker, postComment } } };
+}
+
 const THREE = [
   ['r1', 1, 'red', 'failed', 'model-result-invalid'],
   ['r2', 2, 'red', 'failed', 'gate-refused'],
   ['r3', 3, 'red', 'failed', 'session-stuck'],
 ] as const;
 
-describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label', () => {
+describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23); an older note with the same text is no proof of delivery, for an owed note (ADES-24) or a failed write (ADES-26), and an unread comment list keeps the note owed (ADES-25); a note that landed before the last refusal is not posted again (ADES-27)', () => {
   it('[ADES-01] 3 failed traces of red within 7 days add wait:owner and post one NEEDS-HUMAN escalation with the causes (valid)', async () => {
     const r = rigOf({ comments: traces(THREE) });
     await tick(r);
@@ -235,11 +262,57 @@ describe('item escalation: unit tests generated from this BDD description: Given
       invalid: [],
     });
     expect(escalationRuleOf('- `item-escalation`: often.')).toBeUndefined();
-    expect(escalationLimitsOf('')).toStrictEqual({
+    expect(escalationLimitsOf('- `item-escalation`: often.')).toStrictEqual({
       rule: DEFAULT_ESCALATION,
       rounds: 5,
       invalid: ['item-escalation', 'review-rounds'],
     });
+    expect(escalationLimitsOf('')).toStrictEqual({
+      rule: CAUSE_ESCALATION,
+      rounds: 5,
+      invalid: ['review-rounds'],
+    });
+  });
+
+  const BY_CAUSE = '- `review-rounds`: 5. text\n- `claim-parallel`: 1. x\n';
+  const byCause = (rows: Parameters<typeof traces>[0]): CandidateRig =>
+    rigOf({ comments: traces(rows), limitsText: BY_CAUSE });
+
+  it('[ADES-28] with no item-escalation line the second failure of the same cause sends the item to a person, and three failures of three causes do not (valid, invalid)', async () => {
+    const same = byCause([
+      ['r1', 3, 'red', 'failed', 'gate-refused'],
+      ['r2', 2, 'red', 'failed', 'session-stuck'],
+      ['r3', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(same);
+    expect(same.tracker.labelsOf(7)).toContain('wait:owner');
+    expect(posted(same)[0]?.split('\n')).toStrictEqual([
+      'NEEDS-HUMAN escalation stage=red runs=2 cause=gate-refused',
+      `- ${isoOf(SAMPLE_TIME - 3 * DAY)} run=r1 failed class=gate-refused`,
+      `- ${isoOf(SAMPLE_TIME - DAY)} run=r3 failed class=gate-refused`,
+      'Remove the label wait:owner when the item may run again.',
+    ]);
+    const other = byCause(THREE);
+    await tick(other);
+    expect(posted(other)).toStrictEqual([]);
+  });
+
+  it('[ADES-29] a run that ended well between two failures of one cause is progress, and a transient cause or another stage never counts (exceptional)', async () => {
+    const between = byCause([
+      ['r1', 3, 'red', 'failed', 'gate-refused'],
+      ['r2', 2, 'red', 'handed-off'],
+      ['r3', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(between);
+    expect(posted(between)).toStrictEqual([]);
+    const outside = byCause([
+      ['r1', 4, 'red', 'failed', 'outage'],
+      ['r2', 3, 'red', 'failed', 'outage'],
+      ['r3', 2, 'plan', 'failed', 'gate-refused'],
+      ['r4', 1, 'red', 'failed', 'gate-refused'],
+    ]);
+    await tick(outside);
+    expect(posted(outside)).toStrictEqual([]);
   });
 
   const verdict = (id: number, stage: string, age: number) =>
@@ -395,5 +468,82 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(check(DEFAULT_LIMITS.rounds)).toBeUndefined();
     expect(check(4)).toBeUndefined();
     expect(check(3)).toMatchObject({ kind: 'escalate', count: 3 });
+  });
+
+  it('[ADES-22] a note that the lane refuses is posted by a later pass, once (exceptional)', async () => {
+    const r = rigOf({ comments: traces(THREE) });
+    await tick(refusingNote(r, 'unsent'));
+    expect(posted(r)).toStrictEqual([]);
+    expect(r.tracker.labelsOf(7)).toContain('wait:owner');
+    await tick(r);
+    await tick(r);
+    expect(posted(r)).toHaveLength(1);
+  });
+
+  it('[ADES-23] a refused try after one that was sent posts no second note, and another failure owes nothing (valid, invalid)', async () => {
+    const sent = rigOf({ comments: traces(THREE) });
+    await tick(refusingNote(sent, 'sent'));
+    await tick(sent);
+    expect(posted(sent)).toHaveLength(1);
+    const lost = rigOf({ comments: traces(THREE) });
+    for (let index = 0; index < 60; index += 1) lost.tracker.failNext('postComment', 'outage');
+    await tick(lost);
+    expect(lost.ports.memory.owedNotes.size).toBe(0);
+  });
+
+  it('[ADES-24] an older note with the same text does not count as the owed one (valid)', async () => {
+    const { r } = await oldNoteRig();
+    await tick(refusingNote(r, 'unsent'));
+    await tick(r);
+    expect(posted(r)).toHaveLength(2);
+  });
+
+  it('[ADES-25] an owed note stays owed while the comment list cannot be read (exceptional)', async () => {
+    const r = rigOf({});
+    const down500 = new TrackerError({
+      message: 'down',
+      class: 'outage',
+      status: undefined,
+      write: false,
+    });
+    const comments = () => async () => Promise.resolve(err(down500));
+    const owed = new Map([[7, { body: 'NEEDS-HUMAN x', at: SAMPLE_TIME }]]);
+    const down = { ...r.ports, tracker: { ...r.ports.tracker, comments } };
+    await sendOwedNotes(down, owed)({});
+    expect(owed.size).toBe(1);
+    expect(posted(r)).toStrictEqual([]);
+    await sendOwedNotes(r.ports, owed)({});
+    expect(owed.size).toBe(0);
+    expect(posted(r)).toHaveLength(1);
+  });
+
+  it('[ADES-26] a failed note write is not proven by an older note with the same text (invalid)', async () => {
+    const { r } = await oldNoteRig();
+    for (let index = 0; index < 60; index += 1)
+      r.tracker.failNext('postComment', 'ambiguous-write');
+    await tick(r);
+    expect(eventsOf(r, 'escalation-note-failed')).toHaveLength(1);
+  });
+
+  it('[ADES-27] a note created between the start and the refusal counts as delivered (valid)', async () => {
+    const r = rigOf({ comments: traces(THREE) });
+    const { tracker } = r.ports;
+    const error = new TrackerError({
+      message: 'lane',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'lane',
+    });
+    const postComment = (n: number, body: string) =>
+      op<{ errors: TrackerError }>('landed-then-refused')(async (ctx) => {
+        await ctx.use(tracker.postComment(n, body));
+        await r.clock.advance(10_000);
+        return ctx.fail(error);
+      });
+    await tick({ ...r, ports: { ...r.ports, tracker: { ...tracker, postComment } } });
+    await tick(r);
+    expect(posted(r)).toHaveLength(1);
+    expect(r.ports.memory.owedNotes.size).toBe(0);
   });
 });

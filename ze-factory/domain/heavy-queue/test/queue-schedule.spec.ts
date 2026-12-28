@@ -14,6 +14,9 @@ import type { HeavyGroup, QueueState } from '../src/queue-state.ts';
 import { searchSchedule } from './support/schedule.ts';
 
 const SEEDS_EACH = 100;
+const SHARED_LOOK_SEEDS = [
+  54, 389, 747, 1328, 2869, 6475, 8072, 9937, 9937, 13_804, 13_969, 15_367, 15_813, 23_094,
+] as const;
 const SLOW_MS = 60_000;
 
 function added(state: QueueState, slot: string, group: HeavyGroup, follows = false) {
@@ -22,7 +25,7 @@ function added(state: QueueState, slot: string, group: HeavyGroup, follows = fal
   return { state: entered.state, job: entered.job };
 }
 
-describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long and short jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, a job asks for a lane that a window reserves only when it follows a job of that slot or is overdue, also when the slot of the window queues a fresh job, a job asks for a lane only when it is one of the first jobs in the order that the free lanes and the windows allow, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start, and a fresh job of the slot of a window gets no more from it than another slot (HVQ-114 to HVQ-117 and HVQ-119), and a fresh job releases the reservation of its slot only when it starts (HVQ-125)', () => {
+describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long, short and prepare jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, a job asks for a lane that a window reserves only when it follows a job of that slot or is overdue, also when the slot of the window queues a fresh job, a job asks for a lane only when it is one of the first jobs in the order that the free lanes and the windows allow, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start, and a fresh job of the slot of a window gets no more from it than another slot (HVQ-114 to HVQ-117 and HVQ-119), and a fresh job releases the reservation of its slot only when it starts (HVQ-125)', () => {
   it.each([1, 101, 201, 301])(
     '[HVQ-114] 100 random schedules from seed %i keep every rule of the queue (valid, invalid, exceptional)',
     async (first) => {
@@ -37,6 +40,25 @@ describe('schedules of the heavy queue: unit tests generated from this BDD descr
       expect(facts.some((one) => one.refused > 0)).toBe(true);
       expect(facts.some((one) => one.mostPassed > 1)).toBe(true);
       expect(facts.some((one) => one.freshInWindow > 0)).toBe(true);
+    },
+    SLOW_MS,
+  );
+
+  it(
+    '[HVQ-199] with sharedLook the same random schedules keep every rule of the queue, and so do the schedules in which a decision and a refusal met (valid, invalid, exceptional)',
+    async () => {
+      const seeds = [
+        ...Array.from({ length: SEEDS_EACH }, (_, at) => at + 1),
+        ...SHARED_LOOK_SEEDS,
+      ];
+      const facts = [];
+      for (const seed of seeds) facts.push(await searchSchedule(seed, true));
+      expect(facts.flatMap((one) => (one.fault === undefined ? [] : [one.fault]))).toStrictEqual(
+        [],
+      );
+      expect(facts.some((one) => one.dropped > 0)).toBe(true);
+      expect(facts.some((one) => one.refused > 0)).toBe(true);
+      expect(facts.some((one) => one.mostPassed > 1)).toBe(true);
     },
     SLOW_MS,
   );

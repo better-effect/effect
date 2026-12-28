@@ -33,6 +33,11 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       etagSaveMs: 800_000_000,
       writeGapMs: 700_000_000,
       createsPerHour: 600_000_000,
+      claimPercent: 300,
+      firstPercent: 200,
+      claimCreates: 3,
+      batchMs: 900_000,
+      beatGridMs: 1,
     };
     expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
     expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
@@ -58,6 +63,11 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ writeGapMs: -1 }, 'ghBudget.writeGapMs'],
       [{ createsPerHour: 1.5 }, 'ghBudget.createsPerHour'],
       [{ createsPerHour: 'all' }, 'ghBudget.createsPerHour'],
+      [{ claimPercent: -1 }, 'ghBudget.claimPercent'],
+      [{ firstPercent: 0.5 }, 'ghBudget.firstPercent'],
+      [{ claimCreates: -1 }, 'ghBudget.claimCreates'],
+      [{ batchMs: -1 }, 'ghBudget.batchMs'],
+      [{ beatGridMs: '30' }, 'ghBudget.beatGridMs'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
@@ -93,6 +103,11 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       etagSaveMs: 60_000,
       writeGapMs: 1000,
       createsPerHour: 400,
+      claimPercent: 10,
+      firstPercent: 4,
+      claimCreates: 3,
+      batchMs: 500,
+      beatGridMs: 30_000,
     });
   });
 });

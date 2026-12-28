@@ -40,6 +40,7 @@ import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
+import { MainContext } from '@better-effect/kernel';
 import { MainOptions } from '@better-effect/kernel';
 import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
@@ -90,6 +91,7 @@ import { unwrap } from '@better-effect/kernel';
 import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
+import { Work } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
 
 export { AbandonedWork }
@@ -139,6 +141,9 @@ export { asResult }
 export { causeOf }
 
 export { Clock }
+
+// @public
+export const cryptoIds: IdSource;
 
 export { DEFAULT_ABANDON_AFTER }
 
@@ -191,11 +196,21 @@ export interface Idempotent {
 // @public
 export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent;
 
+// @public
+export interface IdSource {
+    // (undocumented)
+    readonly randomBytes: (length: number) => Uint8Array;
+    // (undocumented)
+    readonly randomUUID: () => string;
+}
+
 export { Intersect }
 
 export { isTransient }
 
 export { MainArgs }
+
+export { MainContext }
 
 export { MainOptions }
 
@@ -242,10 +257,16 @@ export { PolicyInfo }
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
 
 // @public
-export function race<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+export function race<const T extends readonly AnyOp[]>(ops: T, options?: RaceOptions): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 
 // @public
-export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
+export function race<A, E, R>(ops: Iterable<Op<A, E, R>>, options?: RaceOptions): NoInfer<Op<A, E, R>>;
+
+// @public
+export interface RaceOptions {
+    // (undocumented)
+    readonly startLazily?: boolean;
+}
 
 // @public
 export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H & ValueHandlers<H>, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
@@ -333,6 +354,8 @@ export { unwrap }
 export { ValueOf }
 
 export { ValuesOf }
+
+export { Work }
 
 export { yieldNow }
 

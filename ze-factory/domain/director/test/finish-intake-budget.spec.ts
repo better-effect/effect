@@ -1,7 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
-import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, NO_LIMIT } from '@better-effect/zf-model';
 import type { RunRecord } from '@better-effect/zf-model';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
@@ -131,5 +131,41 @@ describe('the intake round budget: unit tests generated from this BDD descriptio
       ),
     );
     expect(await runFinish(outside)).toMatchObject({ kind: 'follow-up' });
+  });
+
+  async function unlimited(seed: FinishSeed, rounds: number) {
+    const made = finishBench(seed);
+    const none = { inputRounds: NO_LIMIT, gateRounds: NO_LIMIT };
+    const bench = { ...made, deps: { ...made.deps, rounds: none } };
+    const kinds: string[] = [];
+    for (let round = 0; round < rounds; round += 1) {
+      await prepareFiles(bench, seed);
+      kinds.push((await runFinish(bench)).kind);
+    }
+    return { bench, kinds };
+  }
+
+  it('[INB-08] with no limit the same refusal on the same tree ends the run at its second time, and the event says so (valid)', async () => {
+    const { bench, kinds } = await unlimited(
+      { state: 'red', effects: [], resultText: badResult },
+      2,
+    );
+    expect(kinds).toStrictEqual(['follow-up', 'finished']);
+    expect(bench.log.events.map((event) => event.event)).toContain('run-no-progress');
+  });
+
+  it('[INB-09] with no limit a refusal after any count of rounds gets its follow-up when it is new (exceptional)', async () => {
+    const { bench, kinds } = await unlimited(
+      {
+        state: 'red',
+        effects: [],
+        resultText: badResult,
+        run: { intakeRounds: 90, progressMarks: ['an older round'] },
+      },
+      1,
+    );
+    expect(kinds).toStrictEqual(['follow-up']);
+    expect(runOf(bench)?.intakeRounds).toBe(91);
+    expect(runOf(bench)?.progressMarks).toHaveLength(2);
   });
 });

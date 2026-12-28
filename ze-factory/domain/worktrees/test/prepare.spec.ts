@@ -106,6 +106,42 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     });
   });
 
+  it('[ADPR-50] a list of steps runs only those steps in their usual order, keeps their log numbers and asks for no hook file (valid)', async () => {
+    const exec = scriptedExec();
+    const steps = ['build-lint', 'install'];
+    const input = { ...ALL, signal: stopper().signal, steps };
+    const out = valueOf(await run(prepareWorktree(exec, memoryFolder(), input)));
+    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual(
+      FOUR.slice(0, 2),
+    );
+    expect(out).toStrictEqual({
+      kind: 'ready',
+      logs: [`${RUN_DIR}/logs/prepare-1.log`, `${RUN_DIR}/logs/prepare-2.log`],
+    });
+  });
+
+  it('[ADPR-51] an empty list runs nothing and reads no git status (valid)', async () => {
+    const exec = scriptedExec();
+    const git = statusReads([]);
+    const input = { ...ALL, signal: stopper().signal, steps: [], git };
+    expect(valueOf(await run(prepareWorktree(exec, memoryFolder(), input)))).toStrictEqual({
+      kind: 'ready',
+      logs: [],
+    });
+    expect(exec.calls).toStrictEqual([]);
+    expect(git.reads).toStrictEqual([]);
+  });
+
+  it('[ADPR-52] a list with the hooks step still fails with no hook file, and a listed step that fails stops the prepare (invalid, exceptional)', async () => {
+    const input = { ...ALL, signal: stopper().signal, steps: ['install', 'hooks'] };
+    const hookless = valueOf(await run(prepareWorktree(scriptedExec(), memoryFolder(), input)));
+    expect(hookless.kind === 'failed' ? hookless.cause : '').toContain('no .husky/_/pre-push');
+    const exec = scriptedExec({ [INSTALL]: [1, 1] });
+    const failed = valueOf(await run(prepareWorktree(exec, memoryFolder(HOOKED), input)));
+    expect(failed.kind).toBe('failed');
+    expect(exec.calls.map((call) => call.args[0])).not.toContain('run');
+  });
+
   it('[ADPR-02] install fails once with a transient text: five calls and the log holds both attempts', async () => {
     const exec = scriptedExec({ [INSTALL]: [1, 0] }, { stdout: { [INSTALL]: 'read ECONNRESET' } });
     const files = memoryFolder(HOOKED);

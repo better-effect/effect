@@ -8,11 +8,13 @@ import {
   constants,
   copyFileSync,
   fstatSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
   readSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -74,6 +76,10 @@ export function readText(file: string): Answer<string> {
   return attempt(() => readFileSync(file, 'utf8'));
 }
 
+export function realPath(target: string): Answer<string> {
+  return attempt(() => realpathSync(target));
+}
+
 export function makeFolder(folder: string, mode?: number): Answer<void> {
   return attempt(() => {
     mkdirSync(folder, { recursive: true });
@@ -81,14 +87,25 @@ export function makeFolder(folder: string, mode?: number): Answer<void> {
   });
 }
 
-export function writeText(file: string, content: string, mode?: number): Answer<void> {
+export function replaceText(file: string, content: string, mode?: number): Answer<void> {
   return attempt(() => {
+    const found = statSync(file, { throwIfNoEntry: false });
+    const kept = mode ?? (found === undefined ? undefined : found.mode & 0o7777);
     mkdirSync(path.dirname(file), { recursive: true });
     const next = `${file}.tmp-otel`;
-    writeFileSync(next, content, mode === undefined ? {} : { mode });
-    if (mode !== undefined) chmodSync(next, mode);
+    writeFileSync(next, content, kept === undefined ? {} : { mode: kept });
+    if (kept !== undefined) chmodSync(next, kept);
     renameSync(next, file);
   });
+}
+
+export function writeText(file: string, content: string, mode?: number): Answer<void> {
+  const target = attempt(() =>
+    lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true
+      ? realpathSync(file)
+      : file,
+  );
+  return target.kind === 'ok' ? replaceText(target.value, content, mode) : target;
 }
 
 export function rotateLog(file: string, limit: number): Answer<boolean> {
@@ -175,7 +192,13 @@ export const SETUP_SYSTEM: SetupSystem = Object.freeze({
   fileState,
   executableState,
   readText,
+  realPath,
   writeText,
   removePath,
   parseSettings,
+});
+
+export const PROFILE_SYSTEM: SetupSystem = Object.freeze({
+  ...SETUP_SYSTEM,
+  writeText: replaceText,
 });

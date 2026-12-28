@@ -17,6 +17,7 @@ export interface MadeTree {
   readonly behindMain?: number;
   readonly mergedMain?: string;
   readonly mainConflicts?: readonly string[];
+  readonly steps?: readonly string[];
 }
 
 interface MadeFacts {

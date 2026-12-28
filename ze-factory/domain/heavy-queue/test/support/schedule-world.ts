@@ -7,7 +7,7 @@ export const TICK = 100;
 const LIMIT = 0.75;
 const WINDOW = 6000;
 const MODULUS = 2_147_483_647;
-export const GROUPS: readonly HeavyGroup[] = ['long', 'short'];
+export const GROUPS: readonly HeavyGroup[] = ['long', 'short', 'prepare'];
 
 export interface Job {
   readonly at: number;
@@ -73,7 +73,11 @@ export function worldOf(seed: number): World {
     windows: [],
     foreign: [],
   });
-  const sides: Record<HeavyGroup, Side> = { long: sideOf(), short: sideOf() };
+  const sides: Record<HeavyGroup, Side> = {
+    long: sideOf(),
+    short: sideOf(),
+    prepare: sideOf(),
+  };
   const rules = {
     slots: 2 + next(3),
     maxPassed: next(4),

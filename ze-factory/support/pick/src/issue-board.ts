@@ -3,6 +3,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Cache } from './cache.ts';
 import type { GhOptions } from './airlocks/gh.ts';
+import { accessOf } from './gh-access.ts';
+import type { GhAccess } from './gh-access.ts';
 import { ghCallWithRetry } from './gh-retry.ts';
 import type { GhFailure } from './gh-support.ts';
 import {
@@ -53,7 +55,7 @@ function previousRows(output: string | undefined): readonly Row[] {
 export function issueBoardRead(
   repository: string,
   cache: Cache,
-  token: string,
+  access: GhAccess,
   key: string,
   gh: GhOptions = {},
 ): Op<string, GhFailure> {
@@ -68,7 +70,7 @@ export function issueBoardRead(
           '--jq',
           ISSUE_FIELDS,
         ],
-        { token, timeoutMs: FULL_READ_LIMIT, ...gh },
+        { ...accessOf(access), timeoutMs: FULL_READ_LIMIT, ...gh },
       ),
     );
     await ctx.use(
@@ -94,7 +96,7 @@ export function issueBoardRead(
               '--jq',
               ISSUE_CHANGE_FIELDS,
             ],
-            { token, ...gh },
+            { ...accessOf(access), ...gh },
           ),
         ),
       );

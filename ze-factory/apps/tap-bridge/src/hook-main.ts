@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { argv, pid } from 'node:process';
+import { argv } from 'node:process';
 import { DEFAULT_CLOCK, op, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { writeAtomicFile } from '@better-effect/zf-host-node';
+import { writeSpoolFile } from './airlocks/files.ts';
 import { standardInput } from './airlocks/http.ts';
 import { hookEventOf, slimEvent, spoolName } from './model/hook.ts';
 
@@ -14,7 +14,7 @@ function entryOf(folder: string): Op<void> {
     const event = hookEventOf(text.value, parseJson);
     if (event.kind !== 'ok') return;
     const file = path.join(folder, spoolName(DEFAULT_CLOCK.now(), event.value.session));
-    await writeAtomicFile(file, slimEvent(event.value), pid)({});
+    await writeSpoolFile(file, slimEvent(event.value))({});
   });
 }
 

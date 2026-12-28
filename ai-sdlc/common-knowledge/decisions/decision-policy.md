@@ -60,11 +60,11 @@ These rules say which decisions models may take, how a picker sees the options, 
 ## Blind picks
 
 - The section on hidden picks of the decision quorum file says what a picker may read before its post. These lines name each place where a pick could leak.
-- Before the post, no input of the picker holds the option or the reason of a pick of another vendor. The inputs are the prompt, the work order, the body, the labels, the dependency list, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
+- Before the post, no input of the picker holds the option or the reason of a pick of another worker. The inputs are the prompt, the work order, the body, the labels, the dependency list, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
 - A retry is a new attempt of the same post, or a new run of the same slot. It reads no more than the first attempt could read.
 - The post is done when the runner has done the effect `comment` of your pick. Only then does the runner give the comments to the picker.
 - A failed post unlocks nothing. The class and the budget of the failure are in `ai-sdlc/common-knowledge/failures/failure-classes.md`. For a pick, the runner verifies a post with a read that finds only your own pick, and it reads nothing of any other comment.
-- When the budget is used up, add no label of your vendor and read no comment. The outcome is the one that the class says. The summary names the failed post and no option. A later run of your vendor may pick. When the failed post took effect after all, the older pick of your vendor counts and the later one is void, as the quorum file says.
+- When the budget is used up, add no label of your vendor and read no comment. The outcome is the one that the class says. The summary names the failed post and no option. A later run of your slot may pick. When the failed post took effect after all, the older pick of your worker id counts and the later one is void, as the quorum file says.
 - A leak test: a person puts a unique word, the sentinel, into the reason of one pick. Before the post of the next picker, search its inputs, its logs and its retries for the sentinel. A hit is a leak. A picker with a leak posts no pick, as the quorum file says.
 
 ## What a pick holds
@@ -88,7 +88,7 @@ Assumptions:
 - A pick with no `confidence=` field is not void. Its confidence reads as `missing`. `missing` is no value of the scale, and no reader takes it for one.
 - The confidence never weighs a pick. Each counted pick counts once. A `high` pick and a `low` pick with the same id agree.
 - An assumption is one sentence that the pick depends on and did not check. A pick with no assumption says `- none`. A pick with no assumption list is not void. Its assumptions read as `missing`.
-- Each picker checks its own pick before its post. Each agent that counts the picks checks each pick first: the picker after its post, the worker that resolves and the sweep. A pick that fails a check is void, as each void pick of the quorum file. Its vendor stays represented.
+- Each picker checks its own pick before its post. Each agent that counts the picks checks each pick first: the picker after its post, the worker that resolves and the sweep. A pick that fails a check is void, as each void pick of the quorum file. Its worker id still holds a pick and gets no further line.
 - Sample: the pick of vendor B cites `packages/kernel/src/scope.spec.ts@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39 test "closes in reverse order"`. The file holds that test at that commit. The pick counts. The pick of vendor C has an `Evidence:` line and no item: it is void. A pick that cites `packages/kernel/src/nope.ts@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39` is void, because the file does not exist at that commit.
 - Sample: vendor B picks `weak-map` with `confidence=high`. Vendor C picks `weak-map` with `confidence=low`. Two counted picks agree. A pick with `confidence=0.9` is void. A pick with no `confidence=` field counts, and its confidence is `missing`.
 
@@ -110,8 +110,8 @@ Assumptions:
 ## Waiting, a missing quorum and a disagreement
 
 - The decision quorum file settles these three cases. The names below map to its rules.
-- Waiting: fewer than two counted picks, and an eligible vendor has a slot on the roster, also a busy slot. The decision waits for that slot.
-- A missing quorum: diversity is short. For example, one counted pick and no other eligible vendor. The sweep posts the `short` quorum marker. At the limit of short passes, the quorum is unreachable, and one question goes to a person. No disagreement marker is posted.
+- Waiting: fewer than two counted picks, and the roster has enough eligible slots, also busy slots. The decision waits for those slots.
+- A missing quorum: the eligible slots are short. For example, one counted pick and no other slot on a top model. The sweep posts the `short` quorum marker. When two passes in a row find the same shortage, the quorum is unreachable, and one question goes to a person. No disagreement marker is posted.
 - A disagreement: two counted picks name two different ids. No other case of picks is a disagreement. The disagreement marker also carries a question that models never decide, and it then names the line of that list.
 - A pick that this file makes void counts as no pick. It makes no disagreement, and it ends no wait.
 

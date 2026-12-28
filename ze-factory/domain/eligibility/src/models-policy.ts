@@ -1,12 +1,13 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model';
-import type { VendorPolicy } from '@better-effect/zf-model';
+import { CheckFailed, DEFAULT_DECIDE_QUORUM } from '@better-effect/zf-model';
+import type { DecideQuorumName, VendorPolicy } from '@better-effect/zf-model';
 import {
   MODEL_FAMILIES,
   idOfModel,
   sameModelOrFamily,
   sameVendorReviewersOf,
+  topModelsOf,
 } from '@better-effect/tools-pick';
 
 export interface VendorPrefix {
@@ -24,6 +25,7 @@ export interface ModelsPolicy {
   readonly listedIDs: readonly string[];
   readonly sameVendorReviewers: readonly string[];
   readonly planReviews: readonly PlanReview[];
+  readonly topModels?: readonly string[];
 }
 export type Choice =
   | { readonly ok: true; readonly vendor: string }
@@ -110,6 +112,7 @@ export function policyOf(text: string): OpResult<ModelsPolicy, CheckFailed> {
   if (vendors.length === 0) return err(missing('vendor'));
   const reviewModel = REVIEW_MODEL.exec(text)?.[1];
   if (reviewModel === undefined) return err(missing('review model'));
+  const topModels = topModelsOf(text);
   return ok({
     vendors,
     reviewModel,
@@ -117,6 +120,7 @@ export function policyOf(text: string): OpResult<ModelsPolicy, CheckFailed> {
     listedIDs: unique(present(groupsOf(text, LISTED_ID, 1))),
     sameVendorReviewers: sameVendorReviewersOf(text),
     planReviews: plansOf(text, vendors),
+    ...(topModels.length === 0 ? {} : { topModels }),
   });
 }
 
@@ -177,7 +181,12 @@ export function offerOf(
   return { kept, dropped };
 }
 
-export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): VendorPolicy {
+export function vendorPolicyOf(
+  policy: ModelsPolicy,
+  anyReviewer = false,
+  quorum: DecideQuorumName = DEFAULT_DECIDE_QUORUM,
+): VendorPolicy {
+  const top = quorum === 'top-models' ? policy.topModels : undefined;
   const vendorOfModel = (model: string): string | undefined => {
     const slash = model.indexOf('/');
     return vendorByPrefix(policy, slash === -1 ? model : model.slice(slash + 1));
@@ -189,5 +198,6 @@ export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): Vendo
     planReviewerOf: (authorVendor) =>
       policy.planReviews.find((review) => review.author === authorVendor)?.reviewer,
     ...(anyReviewer ? { unknownAuthorsAllowed: true } : {}),
+    ...(top === undefined ? {} : { topModels: top }),
   };
 }

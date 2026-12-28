@@ -8,6 +8,7 @@ import {
   gateNamesOf,
   setup,
   again,
+  taskGraphText,
   whyOf,
 } from './support/gate-bench.ts';
 import type { Made, Setup } from './support/gate-bench.ts';
@@ -57,6 +58,12 @@ function rstestCalls(made: Made): readonly ExecInput[] {
   return made.exec.calls.filter((call) => call.args[0] === RSTEST_BIN);
 }
 
+function graphOrBuildCalls(made: Made): readonly ExecInput[] {
+  return made.exec.calls.filter((call) =>
+    call.args.some((arg) => arg === 'test,e2e' || arg === 'build' || arg.startsWith('--graph')),
+  );
+}
+
 function preflightRan(made: Made): boolean {
   return made.exec.calls.some((call) => call.command === 'pnpm' && call.args[0] === 'preflight');
 }
@@ -82,6 +89,7 @@ describe('the gate red-proof: unit tests generated from this BDD description: Gi
       'red-scope',
       'clean-room',
       'vocabulary',
+      'red-proof-graph',
       'red-proof-1',
       'red-lint-types',
     ]);
@@ -164,7 +172,11 @@ describe('the gate red-proof: unit tests generated from this BDD description: Gi
   });
 
   it('[GRO-10] with no localGates key a red run runs the gates of today: the preflight, and the proof inside it on the long lane (exceptional)', async () => {
-    const own = redOwn([rerunRule([INSIDE], 'fail')]);
+    const graph = taskGraphText({ test: 'rstest run' }, { 'tools:test': ['core:build'] });
+    const own = redOwn([
+      { match: ['pnpm', 'nx', 'run-many', '-t', 'test,e2e'], output: { stdout: graph } },
+      rerunRule([INSIDE], 'fail'),
+    ]);
     const made = await gate({
       ...own,
       input: { state: 'red', expectedRedFailures: true },
@@ -177,6 +189,7 @@ describe('the gate red-proof: unit tests generated from this BDD description: Gi
     const calls = rstestCalls(made.s);
     expect(calls).toHaveLength(1);
     expect(calls.every((call) => call.gate === 'preflight' && call.follows === true)).toBe(true);
+    expect(graphOrBuildCalls(made.s)).toStrictEqual([]);
     expect(GOOD_PREFLIGHT).toContain('affected');
   });
 

@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key finishTail: unit tests generated from this BDD description: Given the text of a config file with or without the key finishTail, When the start decodes the config, Then a missing key leaves the field out so the code default keeps the tail inside the slot, an empty section gives the default that is off, the flag detach is kept as written (CFTL-01, CFTL-02); a section that is no object names finishTail and a flag that is no boolean names finishTail.detach (CFTL-03, CFTL-04); and the file of the repository turns the detached tail on (CFTL-05)', () => {
+describe('config key finishTail: unit tests generated from this BDD description: Given the text of a config file with or without the key finishTail, When the start decodes the config, Then a missing key leaves the field out so the code default keeps the tail inside the slot, an empty section gives the default that is off, the flags detach and scratches are kept as written (CFTL-01, CFTL-02); a section that is no object names finishTail and a flag that is no boolean names finishTail.detach (CFTL-03, CFTL-04); and the file of the repository turns the detached tail on (CFTL-05)', () => {
   it('[CFTL-01] a config with no finishTail key has no field, and an empty section gives detach false (valid)', () => {
     expect(tailOf({})).toBeUndefined();
     expect(tailOf({ finishTail: {} })).toStrictEqual({ detach: false });
@@ -25,6 +25,11 @@ describe('config key finishTail: unit tests generated from this BDD description:
   it('[CFTL-02] the flag detach is kept as written (valid)', () => {
     expect(tailOf({ finishTail: { detach: true } })).toStrictEqual({ detach: true });
     expect(tailOf({ finishTail: { detach: false } })).toStrictEqual({ detach: false });
+    const both = { detach: true, scratches: true };
+    expect(tailOf({ finishTail: both })).toStrictEqual(both);
+    expect(tailOf({ finishTail: { detach: true, scratches: false } })).toStrictEqual({
+      detach: true,
+    });
   });
 
   it('[CFTL-03] a section that is no object is refused with finishTail named (invalid)', () => {
@@ -39,6 +44,9 @@ describe('config key finishTail: unit tests generated from this BDD description:
         'the config file has no valid finishTail.detach',
       );
     }
+    expect(messageOf({ finishTail: { scratches: 'yes' } })).toBe(
+      'the config file has no valid finishTail.scratches',
+    );
     const problems: string[] = [];
     expect(finishTailIn({ finishTail: { detach: 'yes' } }, problems)).toStrictEqual({});
     expect(problems).toStrictEqual(['finishTail.detach']);
@@ -49,6 +57,7 @@ describe('config key finishTail: unit tests generated from this BDD description:
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.finishTail : undefined).toStrictEqual({
       detach: true,
+      scratches: true,
     });
   });
 });

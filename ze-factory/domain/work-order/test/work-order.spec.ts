@@ -2,12 +2,24 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES, serialLock, valueOp } from '@better-effect/zf-model';
+import {
+  WORK_STATE_NAMES,
+  attemptGit,
+  opMeter,
+  serialLock,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
-import type { AdoptAsk, AheadTaken, RunStanding } from '@better-effect/zf-worktrees';
+import type {
+  AdoptAsk,
+  AheadTaken,
+  PoolNote,
+  RunStanding,
+  TakeRoom,
+} from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import {
@@ -16,6 +28,7 @@ import {
 } from '@better-effect/zf-process-rules';
 import type { Claimed } from '@better-effect/zf-claims';
 import { PACK_PROBLEM } from '../src/order-pack.ts';
+import { newQuestionRows } from '../src/question-rows.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -251,6 +264,36 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
         line: 'by-state: When the issue is in red',
       },
     ]);
+  });
+
+  it('[ADWO-118] [regression] prepareOrder for every state never copies content from an earlier run folder', async () => {
+    const secret = 'fixture-secret-from-an-earlier-run';
+    const earlierRunDir = `${SAMPLE_RUN_DIR}-earlier`;
+    const states: readonly WorkState[] = ['plan', 'red', 'red-review', 'green', 'code-review'];
+
+    for (const state of states) {
+      const b = bed({ state, remote: true });
+      for (const name of ['result.json', 'work-order.md', 'trace.md', 'inputs/issue.md']) {
+        b.files.texts.set(`${earlierRunDir}/${name}`, secret);
+      }
+
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      if (out.kind !== 'ordered') return unreachable('not ordered');
+
+      expect(b.files.calls.filter((call) => call.includes(earlierRunDir))).toStrictEqual([]);
+      expect(
+        [...b.files.texts]
+          .filter(([path]) => path.startsWith(`${SAMPLE_RUN_DIR}/`))
+          .some(([, text]) => text.includes(secret)),
+      ).toBe(false);
+      expect(b.files.calls.filter((call) => call.startsWith('writeText ')).length).toBeGreaterThan(
+        5,
+      );
+      expect(out.order.inputs.every((input) => input.path.startsWith(`${SAMPLE_RUN_DIR}/`))).toBe(
+        true,
+      );
+    }
   });
 
   it('[ADWO-02] code review with green checks and no verdict: detached at the pull head after a fetch of the pull ref, the review file, the diff listed', async () => {
@@ -1241,6 +1284,35 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect('adopt' in b.context).toBe(false);
     expect(b.exec.calls).toHaveLength(4);
   });
+
+  it('[ADWO-121] a claim with a ready room of the pool runs no install and no build, a room over a changed source file runs only the build, and a room over a changed manifest runs every step (valid, invalid)', async () => {
+    const room: PoolNote = {
+      sha: 'e'.repeat(40),
+      at: '2026-12-24T10:00:00.000Z',
+      modules: 'm',
+      projects: ['packages/core', 'packages/schema'],
+      steps: { 'build-lint': ['packages/core'], 'sync-website': [] },
+    };
+    for (const [changed, count] of [
+      [['packages/schema/src/a.ts'], 0],
+      [['packages/core/src/a.ts'], 1],
+      [['package.json'], 4],
+    ] as const) {
+      const b = bed({ state: 'red' });
+      const git = { ...b.context.git, changedFiles: () => valueOp(changed) };
+      const takeRoom: TakeRoom = ({ add }) =>
+        op('room-given')(async (ctx) => {
+          await ctx.use(attemptGit(b.context.git.addWorktree(add)));
+          b.files.texts.set(`${add.path}/${HOOK_FILE}`, 'hook');
+          return room;
+        });
+      const context: PrepareContext = { ...b.context, git, takeRoom };
+      const out = valueOf(await run(prepareOrder(context, b.claimed)));
+      expect(out.kind).toBe('ordered');
+      expect(METHODS(b).filter((name) => name === 'addWorktree')).toHaveLength(1);
+      expect(b.exec.calls).toHaveLength(count);
+    }
+  });
 });
 
 const POLL_LIMIT = 200;
@@ -1348,13 +1420,105 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
   });
 
-  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
+  it('[ADWO-119] with orderSpeed.prepareSteps a code review runs no prepare step, and the order and its text say that the worktree is not built (valid)', async () => {
+    const b = bed({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+    });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(0);
+    expect(out.kind).toBe('ordered');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe('[]\n');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      'It is not installed and not built.',
+    );
+  });
+
+  it('[ADWO-120] with orderSpeed.prepareSteps a red review installs and builds its two worktrees and skips the website files and the hooks (valid)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'red-review': ['install', 'build-lint'] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    const ran = b.exec.calls.map((call) => call.args.join(' '));
+    expect(ran.filter((args) => args.startsWith('install'))).toHaveLength(2);
+    expect(ran).not.toContain('nx run website:sync');
+    expect(ran).not.toContain('run prepare');
+  });
+
+  it('[ADWO-124] a code review that takes a room of the pool runs no step, and its order names the steps that the room has, so a room over a changed manifest is the only one that installs later (valid, invalid)', async () => {
+    const room: PoolNote = {
+      sha: 'e'.repeat(40),
+      at: '2026-12-24T10:00:00.000Z',
+      modules: 'm',
+      projects: ['packages/core', 'packages/schema'],
+      steps: { 'build-lint': ['packages/core'], 'sync-website': [] },
+    };
+    for (const [changed, steps, text] of [
+      [
+        ['packages/schema/src/a.ts'],
+        ['install', 'build-lint', 'sync-website', 'hooks'],
+        'It is installed and built, and its hooks are installed.',
+      ],
+      [
+        ['packages/core/src/a.ts'],
+        ['install', 'sync-website', 'hooks'],
+        'It is not installed and not built.',
+      ],
+      [['package.json'], [], 'It is not installed and not built.'],
+    ] as const) {
+      const b = bed({
+        state: 'code-review',
+        remote: true,
+        pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+      });
+      const git = { ...b.context.git, changedFiles: () => valueOp(changed) };
+      const takeRoom: TakeRoom = ({ add }) =>
+        op('room-given')(async (ctx) => {
+          await ctx.use(attemptGit(b.context.git.addWorktree(add)));
+          return room;
+        });
+      const orderSpeed = {
+        nextQuestionCacheMs: 0,
+        upfrontScratch: true,
+        prepareSteps: { 'code-review': [] },
+      };
+      const context: PrepareContext = { ...b.context, git, takeRoom, orderSpeed };
+      const out = valueOf(await run(prepareOrder(context, b.claimed)));
+      expect(b.exec.calls).toHaveLength(0);
+      expect(out.kind).toBe('ordered');
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe(
+        `${JSON.stringify(steps)}\n`,
+      );
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(text);
+    }
+  });
+
+  it('[ADWO-123] a state that orderSpeed.prepareSteps does not name runs all four steps (invalid)', async () => {
+    const b = bed({ state: 'red' });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(4);
+    expect(out.kind === 'ordered' ? out.order.worktree : null).not.toHaveProperty('steps');
+  });
+
+  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same loop reads no question number and gets the next free one (valid)', async () => {
     const first = bed({ state: 'plan' });
     const second = bed({ state: 'plan' });
     const speed = { nextQuestionCacheMs: 60_000, upfrontScratch: true };
+    const questionRows = newQuestionRows();
     const numbers: unknown[] = [];
     for (const one of [first, second]) {
-      const context: PrepareContext = { ...one.context, tracker: first.tracker, orderSpeed: speed };
+      const context: PrepareContext = {
+        ...one.context,
+        tracker: first.tracker,
+        orderSpeed: speed,
+        questionRows,
+      };
       await run(prepareOrder(context, one.claimed));
       const text = one.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/next-question.json`) ?? '{}';
       numbers.push(JSON.parse(text));
@@ -1364,5 +1528,39 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       { newest: 0, next: 1 },
       { newest: 0, next: 2 },
     ]);
+  });
+
+  it('[ADWO-119] with wip on and a branch wip/<issue> on the remote the order lists the input that names the fetched branch, and with wip off it reads nothing of it (valid, invalid)', async () => {
+    const git = { remote: { 'origin/main': HEAD, [`wip/${String(ISSUE)}`]: SAMPLE_SHA } };
+    for (const wip of [true, false]) {
+      const b = bed({ state: 'red', comments: PLAN_OK, git });
+      const out = valueOf(await run(prepareOrder({ ...b.context, wip }, b.claimed)));
+      const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+      expect(names.includes('wip-branch.md')).toBe(wip);
+      const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/wip-branch.md`) ?? '';
+      expect(text.includes(`origin/wip/${String(ISSUE)}`)).toBe(wip);
+      const fetched = b.git.calls.filter((call) => call.args.includes(`wip/${String(ISSUE)}`));
+      expect(fetched.map((call) => call.method)).toStrictEqual(wip ? ['remoteHead', 'fetch'] : []);
+    }
+  });
+
+  it('[ORDT-01] an order with a meter has the place of its snapshot, its steps, its tree, its inputs and its write, and one that stops early has only the first (valid, exceptional)', async () => {
+    const meter = opMeter(() => SAMPLE_TIME);
+    const b = bed({ state: 'red', comments: PLAN_OK });
+    const made = valueOf(await run(prepareOrder({ ...b.context, meter }, b.claimed)));
+    expect(made.kind).toBe('ordered');
+    expect(meter.spans().map(([name]) => name)).toStrictEqual([
+      'order:snapshot',
+      'order:steps',
+      'order:tree',
+      'order:inputs',
+      'order:write',
+    ]);
+    expect(meter.steps()).toStrictEqual({});
+    const early = opMeter(() => SAMPLE_TIME);
+    const stopped = bed({ state: 'red', comments: PLAN_OK });
+    stopped.controller.abort();
+    valueOf(await run(prepareOrder({ ...stopped.context, meter: early }, stopped.claimed)));
+    expect(early.spans().map(([name]) => name)).toStrictEqual(['order:snapshot']);
   });
 });

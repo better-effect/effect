@@ -12,9 +12,8 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
@@ -79,7 +78,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       schema: [],
       docs: {
         description: 'Replace Effect error handling combinators with recover, orElse and settle.',
-        url: guideUrl('error-handling'),
+        url: guideURL('error-handling'),
       },
       messages: messagesOf('migrate-error-handling'),
     },
@@ -294,6 +293,4 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
     },
   });
 
-export const migrateErrorHandlingRule: YagniRule = Object.freeze(
-  withEslintCreate('migrate-error-handling', createMigrateErrorHandlingRule()),
-);
+export const migrateErrorHandlingRule: YagniRule = Object.freeze(createMigrateErrorHandlingRule());

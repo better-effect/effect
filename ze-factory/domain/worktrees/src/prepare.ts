@@ -2,7 +2,7 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ranOf } from '@better-effect/zf-ports';
-import type { Ran, Exec, GitPort } from '@better-effect/zf-ports';
+import type { Ran, Exec } from '@better-effect/zf-ports';
 import { GH_EMPTY_FOLDER, attemptGit, guardVariables } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -23,8 +23,12 @@ import {
   waitOf,
 } from './prepare-ran.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
+import { clearInstall, installMatches, stampInstall } from './install-match.ts';
+import type { PrepareGit } from './install-match.ts';
 import { branchFaultOf } from './prepare-branch-fault.ts';
+import { dropEmptyStubs } from './hook-stubs.ts';
 import { doneStepsOf } from './prepare-done.ts';
+import type { DoneSteps } from './prepare-done.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -47,23 +51,29 @@ export interface PrepareInput {
   readonly privateDir?: string | undefined;
   readonly head?: string | undefined;
   readonly signal: StopSignal;
-  readonly git?: Pick<GitPort, 'status'>;
+  readonly git?: PrepareGit;
   readonly times?: PrepareTimes | undefined;
   readonly changed?: readonly string[] | undefined;
+  readonly skip?: readonly string[] | undefined;
+  readonly steps?: readonly string[] | undefined;
 }
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
   readonly attempts: number;
   readonly waitsMs?: readonly number[];
+  readonly dropEmptyHooks?: boolean | undefined;
+  readonly skipMatchedInstall?: boolean | undefined;
 }
 
 const MINUTE_MS = 60_000;
 const INSTALL_KEY = 'install';
 const REPAIR_KEY = 'lockfile-only';
 const SYNC_KEY = 'nx-sync';
+const HOOKS_KEY = 'hooks';
 const NX_PROGRAM = 'nx';
 const UNTRACKED_MARK = '??';
 const PATHS_NAMED = 5;
+const MATCHED_WHY = 'the installed modules match the lockfile';
 
 function prepareSteps(): readonly PrepareStep[] {
   return [
@@ -83,7 +93,7 @@ function prepareSteps(): readonly PrepareStep[] {
       project: 'website',
       limitMs: 10 * MINUTE_MS,
     },
-    { key: 'hooks', args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
+    { key: HOOKS_KEY, args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
   ];
 }
 
@@ -121,6 +131,10 @@ function stepsOf(times: PrepareTimes | undefined): readonly PrepareStep[] {
   }));
 }
 
+function wantsStep(input: PrepareInput, key: string): boolean {
+  return input.steps?.includes(key) !== false;
+}
+
 function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
   return ranOf(
     exec({
@@ -130,6 +144,7 @@ function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
       env: prepareEnv(input.mainClone, input.nxCacheFolder),
       timeout: step.limitMs,
       abort: input.signal,
+      prepares: true,
     }),
   );
 }
@@ -264,7 +279,7 @@ type Tracked =
   | { readonly ok: true; readonly paths: readonly string[] }
   | { readonly ok: false; readonly detail: string };
 
-function trackedOf(git: Pick<GitPort, 'status'>, worktree: string): Op<Tracked> {
+function trackedOf(git: PrepareGit, worktree: string): Op<Tracked> {
   return op('prepare-tracked-paths')(async (ctx) => {
     const read = await ctx.use(attemptGit(git.status(worktree)));
     if (!read.ok) return { ok: false, detail: read.detail };
@@ -317,6 +332,48 @@ function noteRepair(repairs: Repairs, end: StepEnd): void {
 
 const STOPPED: PrepareOutcome = Object.freeze({ kind: 'stopped' });
 
+function sparedWhy(input: PrepareInput, done: DoneSteps, step: PrepareStep): string | undefined {
+  if (done.has(step.args)) return 'done before the restart';
+  return input.skip?.includes(step.key) === true ? 'ready in the room pool' : undefined;
+}
+
+function matchesInstall(input: PrepareInput, step: PrepareStep): boolean {
+  return step.key === INSTALL_KEY && input.times?.skipMatchedInstall === true;
+}
+
+function sparedInstall(
+  files: RunFiles,
+  input: PrepareInput,
+  step: PrepareStep,
+): Op<string | undefined> {
+  const place = { git: input.git, files, worktree: input.worktree };
+  return op('prepare-spared-install')(async (ctx) => {
+    if (!matchesInstall(input, step)) return undefined;
+    if (await ctx.use(installMatches(place))) return MATCHED_WHY;
+    await ctx.use(clearInstall(place));
+    return undefined;
+  });
+}
+
+function sparedStep(
+  files: RunFiles,
+  input: PrepareInput,
+  done: DoneSteps,
+  step: PrepareStep,
+): Op<string | undefined> {
+  return op('prepare-spared-step')(
+    async (ctx) =>
+      sparedWhy(input, done, step) ?? (await ctx.use(sparedInstall(files, input, step))),
+  );
+}
+
+function noteInstall(files: RunFiles, input: PrepareInput, step: PrepareStep): Op<void> {
+  return op('prepare-note-install')(async (ctx) => {
+    if (!matchesInstall(input, step)) return;
+    await ctx.use(stampInstall({ git: input.git, files, worktree: input.worktree }));
+  });
+}
+
 function runSteps(
   exec: Exec,
   files: RunFiles,
@@ -329,11 +386,17 @@ function runSteps(
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
     const waitsMs = input.times?.waitsMs ?? PREPARE_WAITS_MS;
     const done = await ctx.use(doneStepsOf(files, input));
-    for (const [at, step] of stepsOf(input.times).entries()) {
+    const wanted = [...stepsOf(input.times).entries()].filter(([, step]) =>
+      wantsStep(input, step.key),
+    );
+    for (const [at, step] of wanted) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
-      if (done.has(step.args)) {
-        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: done before the restart\n`));
+      const spared = await ctx.use(sparedStep(files, input, done, step));
+      if (spared !== undefined) {
+        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: ${spared}\n`));
+        await ctx.use(noteInstall(files, input, step));
+        await ctx.use(done.add(step.args));
         continue;
       }
       const syncOpen = !repairs.sync;
@@ -342,10 +405,16 @@ function runSteps(
       const cut = end === 'stopped' ? STOPPED : failureOf(step, end, log);
       if (cut !== undefined) return cut;
       noteRepair(repairs, end);
-      if (end !== 'branch-fault') await ctx.use(done.add(step.args));
+      if (end === 'branch-fault') continue;
+      await ctx.use(noteInstall(files, input, step));
+      await ctx.use(done.add(step.args));
     }
     return { kind: 'done', logs, repairs };
   });
+}
+
+function dropsStubs(input: PrepareInput): boolean {
+  return wantsStep(input, HOOKS_KEY) && input.times?.dropEmptyHooks === true;
 }
 
 function afterSteps(
@@ -360,14 +429,15 @@ function afterSteps(
   const { before, logs, repairs } = done;
   return op('prepare-after-steps')(async (ctx) => {
     const last = logs.at(-1) ?? '';
-    const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
-    if (!hook) {
+    const wanted = wantsStep(input, HOOKS_KEY);
+    if (wanted && !(await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`)))) {
       return {
         kind: 'failed',
         cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
         log: last,
       };
     }
+    if (dropsStubs(input)) await ctx.use(dropEmptyStubs(files, input.worktree));
     if (input.git === undefined || before?.ok !== true) return { kind: 'ready', logs };
     const cause = dirtyCause(
       before.paths,
@@ -384,6 +454,7 @@ export function prepareWorktree(
   input: PrepareInput,
 ): Op<PrepareOutcome> {
   return op('prepare-worktree')(async (ctx) => {
+    if (input.steps?.length === 0) return { kind: 'ready', logs: [] };
     const before =
       input.git === undefined ? undefined : await ctx.use(trackedOf(input.git, input.worktree));
     if (before?.ok === false) {

@@ -1,14 +1,14 @@
-import { localNameOf } from '../../kit/core-ops.ts';
+import { enclosingFunction, isFunctionNode, localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
-  childNodes,
   isHostNode,
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -33,22 +33,6 @@ export interface ForkEnv {
 export interface ForkEdit {
   readonly range: readonly [number, number];
   readonly text: string;
-}
-
-const FUNCTION_TYPES: ReadonlySet<string> = new Set([
-  'ArrowFunctionExpression',
-  'FunctionExpression',
-  'FunctionDeclaration',
-]);
-
-function isFunction(node: NodeRecord | undefined): node is NodeRecord {
-  return node !== undefined && FUNCTION_TYPES.has(String(node['type']));
-}
-
-function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(from);
-  while (current !== undefined && !isFunction(current)) current = parentOf(current);
-  return current;
 }
 
 function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
@@ -120,7 +104,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunction(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) pushChildNodes(stack, current);
   }
   return false;
 }
@@ -161,6 +145,11 @@ function soleOperand(call: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
+function functionOfBlock(block: NodeRecord | undefined): NodeRecord | undefined {
+  const fn = block?.['type'] === 'BlockStatement' ? parentOf(block) : undefined;
+  return fn !== undefined && isFunctionNode(fn) ? fn : undefined;
+}
+
 function forkSite(call: NodeRecord): ForkSite | undefined {
   const operand = soleOperand(call);
   const awaited = awaitedUse(call);
@@ -169,8 +158,8 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
     return undefined;
   }
   const block = parentOf(holder.statement);
-  const fn = block === undefined ? undefined : parentOf(block);
-  if (block?.['type'] !== 'BlockStatement' || !isFunction(fn)) return undefined;
+  const fn = functionOfBlock(block);
+  if (block === undefined || fn === undefined) return undefined;
   const statements = nodesOf(block['body']);
   return statements.includes(holder.statement) ? { operand, holder, statements, fn } : undefined;
 }
@@ -192,7 +181,7 @@ function referenceEdits(
     : fiberEdits(env, fiberCall, identifier, member, fn);
 }
 
-function fiberIdOf(holder: Holder): NodeRecord | undefined {
+function fiberIDOf(holder: Holder): NodeRecord | undefined {
   const id = holder.declarator?.['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
     ? id
@@ -209,7 +198,7 @@ function declaredEdits(
   spawn: string,
 ): readonly ForkEdit[] | undefined {
   const { holder, fn } = site;
-  const id = fiberIdOf(holder);
+  const id = fiberIDOf(holder);
   if (id === undefined) return undefined;
   const fiberName = String(id['name']);
   const edits: ForkEdit[] = [
@@ -292,6 +281,20 @@ function isSupportedFiberUse(
   return callArgs.length === 1 && callArgs[0] === identifier && enclosingFunction(fiberCall) === fn;
 }
 
+function isInStatementList(statement: NodeRecord): boolean {
+  const holderType = parentOf(statement)?.['type'];
+  return holderType === 'BlockStatement' || holderType === 'SwitchCase';
+}
+
+function abortText(sourceCode: SourceCode, statement: NodeRecord, name: string): string {
+  const indent = indentBefore(sourceCode, statement);
+  if (isInStatementList(statement)) return `${name}.abort();\n${indent}await ${name}.done;`;
+  const [start] = rangeOf(statement);
+  const gap = /[a-z]/u.test(sourceCode.text.charAt(start - 1)) ? ' ' : '';
+  const inner = `${indent}  `;
+  return `${gap}{\n${inner}${name}.abort();\n${inner}await ${name}.done;\n${indent}}`;
+}
+
 function fiberEdits(
   env: ForkEnv,
   fiberCall: NodeRecord,
@@ -305,15 +308,9 @@ function fiberEdits(
   const holder = awaited === undefined ? undefined : holderOf(awaited);
   if (holder === undefined) return undefined;
   const name = String(identifier['name']);
-  const indent = indentBefore(sourceCode, holder.statement);
   if (member === 'Fiber.interrupt') {
     return holder.kind === 'bare'
-      ? [
-          {
-            range: rangeOf(holder.statement),
-            text: `${name}.abort();\n${indent}await ${name}.done;`,
-          },
-        ]
+      ? [{ range: rangeOf(holder.statement), text: abortText(sourceCode, holder.statement, name) }]
       : undefined;
   }
   return [

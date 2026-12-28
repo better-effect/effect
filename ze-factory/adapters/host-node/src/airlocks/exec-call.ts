@@ -7,7 +7,8 @@ import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-
 import { cpuTimeFor } from '../cpu-time.ts';
 import type { StatSource } from '../cpu-time.ts';
 import { failureOf } from '../exec-failures.ts';
-import { environmentOf } from '../exec-environment.ts';
+import { environmentOf, tracedEnvironment } from '../exec-environment.ts';
+import type { TraceParent } from '../exec-environment.ts';
 import { liveGroups, runChild } from '../exec-run.ts';
 import type { ExecHost, LiveGroups } from '../exec-run.ts';
 import { PS_COLUMNS } from '../process-tree.ts';
@@ -74,6 +75,7 @@ export function execCall(
   denied: DeniedVariables = NO_DENIED,
   host: ExecHost = HOST,
   onClean?: (output: ExecOutput) => void,
+  traceParent?: TraceParent,
 ): Op<ExecOutput, ExecError> {
   return airlock<ExecError>({
     classify: (thrown) => failureOf(input, thrown),
@@ -82,7 +84,7 @@ export function execCall(
     const output = await runChild(
       host,
       input,
-      environmentOf(base, input.env, denied),
+      tracedEnvironment(environmentOf(base, input.env, denied), input, traceParent),
       grace,
       signal,
       onClean,

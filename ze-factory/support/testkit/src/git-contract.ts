@@ -298,6 +298,47 @@ function remoteCases(): readonly GitContractCase[] {
           [FAILED, FAILED, FAILED],
         ),
     },
+    {
+      id: 'GCT-21',
+      title:
+        'createRemoteRef makes a claim ref once and answers exists the second time, and deleteRemoteRef drops it only at the expected sha',
+      kind: 'valid',
+      run: async ({ git, world }) => {
+        const ref = 'refs/heads/claim/green-9';
+        return outcome(
+          [
+            await settled(git.createRemoteRef({ ref, sha: world.base })),
+            await settled(git.createRemoteRef({ ref, sha: world.base })),
+            await settled(git.createRemoteRef({ ref, sha: world.own })),
+            await settled(git.deleteRemoteRef({ ref, sha: world.own })),
+            await settled(git.deleteRemoteRef({ ref, sha: world.base })),
+            await settled(git.deleteRemoteRef({ ref, sha: undefined })),
+          ],
+          [
+            { ok: 'created' },
+            { ok: 'exists' },
+            { ok: 'exists' },
+            { ok: 'moved' },
+            { ok: 'deleted' },
+            { ok: 'gone' },
+          ],
+        );
+      },
+    },
+    {
+      id: 'GCT-22',
+      title: 'createRemoteRef and deleteRemoteRef refuse a ref that is no claim ref and a bad sha',
+      kind: 'invalid',
+      run: async ({ git, world }) =>
+        outcome(
+          [
+            await settled(git.createRemoteRef({ ref: 'refs/heads/main', sha: world.base })),
+            await settled(git.createRemoteRef({ ref: 'refs/heads/claim/red-9', sha: 'abc' })),
+            await settled(git.deleteRemoteRef({ ref: 'refs/heads/issue-1', sha: undefined })),
+          ],
+          [FAILED, FAILED, FAILED],
+        ),
+    },
   ];
 }
 

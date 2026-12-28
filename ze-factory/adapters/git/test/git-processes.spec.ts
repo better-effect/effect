@@ -71,7 +71,7 @@ function psOf(pid: string): ExecOutput {
   return pid === '52' ? NO_PROCESS : { code: 2, stdout: '', stderr: 'ps: broken' };
 }
 
-describe('git processes: unit tests generated from this BDD description: Given many slots that ask which processes hold a worktree as their working folder, When the port lists the processes, Then callers that arrive together share one lsof listing and each filters its own folder (ZGO-01), a caller that arrives with nothing running gets a fresh listing and never an old one (ZGO-02), the command lines are read side by side in the order of the listing (ZGO-03), a failing lsof fails the call and the next call works again (ZGO-04), a process that ps no longer knows is dropped and one that ps cannot read is kept (ZGO-05), a folder without a process costs no ps (ZGO-06), a panic leaves no stuck flight (ZGO-07) and the listing keeps its program, arguments and folder (ZGO-08)', () => {
+describe('git processes: unit tests generated from this BDD description: Given many slots that ask which processes hold a worktree as their working folder, When the port lists the processes, Then callers that arrive together share one lsof listing and each filters its own folder (ZGO-01), a caller that arrives with nothing running gets a fresh listing and never an old one (ZGO-02), the command lines are read side by side in the order of the listing (ZGO-03), a failing lsof fails the call and the next call works again (ZGO-04), a process that ps no longer knows is dropped and one that ps cannot read is kept (ZGO-05), a folder without a process costs no ps (ZGO-06), a panic leaves no stuck flight (ZGO-07) and the listing keeps its program, arguments and folder (ZGO-08), and one listing answers for every folder of a pass, or fails the pass call (ZGO-09, ZGO-10)', () => {
   it('[ZGO-01] four callers for two folders cost at most two lsof runs, and each gets the processes of its folder (valid)', async () => {
     const probe = probeOf();
     const port = portOf(
@@ -180,5 +180,23 @@ describe('git processes: unit tests generated from this BDD description: Given m
     expect(probe.lsof.map((call) => [call.command, ...call.args, call.cwd])).toStrictEqual([
       ['lsof', '-d', 'cwd', ROOT],
     ]);
+  });
+
+  it('[ZGO-09] one listing answers for each folder whether a process works in it, with no ps (valid)', async () => {
+    const probe = probeOf();
+    const port = portOf(execOf(probe, { lsof: () => good(SNAPSHOT) }));
+    const scan = await run(port.workedFolders());
+    const answers = [FOLDER_A, FOLDER_B, '/work/wt', '/work/none'].map((folder) =>
+      scan.kind === 'ok' ? scan.value(folder) : undefined,
+    );
+    expect(answers).toStrictEqual([true, true, false, false]);
+    expect(probe.lsof).toHaveLength(1);
+    expect(probe.ps).toStrictEqual([]);
+  });
+
+  it('[ZGO-10] a listing that fails gives no answer for any folder (exceptional)', async () => {
+    const broken = { code: 2, stdout: '', stderr: 'lsof: unsupported' };
+    const port = portOf(execOf(probeOf(), { lsof: () => broken }));
+    expect(valueOf(await run(port.workedFolders()))).toBe('git -d cwd: lsof: unsupported');
   });
 });

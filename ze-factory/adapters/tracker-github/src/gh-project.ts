@@ -7,6 +7,10 @@ const PATH: Readonly<RegExp> = Object.freeze(/^(?:\.[A-Za-z_]+)+$/u);
 const ROWS: Readonly<RegExp> = Object.freeze(/^(\.[A-Za-z_]+)?(?:\.\[\]|\[\])$/u);
 export const DEPENDENCY_ROWS = '.[] | {number, state, labels: [.labels[].name]}';
 
+export const COMMENT_ROW = '{id, url: .html_url}';
+
+export const EVENT_ROWS = '.[] | {id, event, number: .issue.number}';
+
 function lineOf(value: unknown): string {
   if (value === null || value === undefined) return '';
   return typeof value === 'string' ? value : JSON.stringify(value);
@@ -51,6 +55,17 @@ function rowsProject(path: string): Project {
   };
 }
 
+function eventRow(row: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (!isRecord(row)) return undefined;
+  const issue = isRecord(row['issue']) ? row['issue'] : {};
+  return { event: row['event'], id: row['id'], number: issue['number'] ?? null };
+}
+
+function commentRow(body: string): string | undefined {
+  const row = parsedOf(body)?.value;
+  return isRecord(row) ? linesOf([{ id: row['id'], url: row['html_url'] }]) : undefined;
+}
+
 function dependencyRow(row: unknown): Readonly<Record<string, unknown>> | undefined {
   if (!isRecord(row) || !isArray(row['labels'])) return undefined;
   const labels = row['labels'].map((label) => (isRecord(label) ? label['name'] : undefined));
@@ -58,16 +73,27 @@ function dependencyRow(row: unknown): Readonly<Record<string, unknown>> | undefi
   return { labels, number: row['number'], state: row['state'] };
 }
 
-const dependencyProject: Project = Object.freeze((body: string) => {
-  const parsed = parsedOf(body);
-  if (!isArray(parsed?.value)) return undefined;
-  const rows = parsed.value.map(dependencyRow);
-  return rows.includes(undefined) ? undefined : linesOf(rows);
-});
+function shapedRows(
+  shape: (row: unknown) => Readonly<Record<string, unknown>> | undefined,
+): Project {
+  return (body) => {
+    const parsed = parsedOf(body);
+    if (!isArray(parsed?.value)) return undefined;
+    const rows = parsed.value.map(shape);
+    return rows.includes(undefined) ? undefined : linesOf(rows);
+  };
+}
+
+const SHAPED: ReadonlyMap<string, Project> = new Map([
+  [COMMENT_ROW, commentRow],
+  [DEPENDENCY_ROWS, shapedRows(dependencyRow)],
+  [EVENT_ROWS, shapedRows(eventRow)],
+]);
 
 export function projectOf(filter: string | undefined): Project | undefined {
   if (filter === undefined) return (body) => body;
-  if (filter === DEPENDENCY_ROWS) return dependencyProject;
+  const shaped = SHAPED.get(filter);
+  if (shaped !== undefined) return shaped;
   if (PATH.test(filter)) return pathProject(filter);
   const rows = ROWS.exec(filter);
   return rows === null ? undefined : rowsProject(rows[1] ?? '');

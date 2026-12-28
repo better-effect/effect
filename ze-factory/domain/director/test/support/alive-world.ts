@@ -71,7 +71,7 @@ export function aliveWorld(schedule: Schedule): World {
   };
   const steps: Partial<Steps> = {
     ...aliveSteps(env),
-    endAll: (input) => done({ exit: exitCodeOf(input.reason), endPosted: true, lines: [] }),
+    endAll: (input) => done({ exit: exitCodeOf(input.reason), lines: [] }),
     selfUpdateDue: () => done(selfUpdateSignal(parted().plan, parted().cell.get())),
     checkBreakers: (input) => {
       const { cell, log, core, clock } = parted();
@@ -200,7 +200,7 @@ export function aliveWorld(schedule: Schedule): World {
     const { end } = running;
     if (end === undefined) return true;
     world.ends.push(end);
-    if (end.reason !== 'self-update' || end.exit !== 75) return false;
+    if (end.reason !== 'self-update' || end.exit !== 76) return false;
     env.armed.selfUpdate = false;
     launch(true);
     return true;

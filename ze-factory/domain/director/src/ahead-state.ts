@@ -1,5 +1,7 @@
 import type { Task } from '@better-effect/kernel';
-import type { AheadState } from '@better-effect/zf-model';
+import { DEFAULT_PREPARE_AHEAD, DEFAULT_READY_BUFFER } from '@better-effect/zf-model';
+import type { AheadState, DirectorConfig, PrepareAheadConfig } from '@better-effect/zf-model';
+import type { PoolNote } from '@better-effect/zf-worktrees';
 
 export type AheadStatus = 'making' | 'ready' | 'adopting';
 
@@ -12,6 +14,7 @@ export interface AheadEntry {
   status: AheadStatus;
   path: string | undefined;
   sha: string | undefined;
+  room?: PoolNote | undefined;
   urgent: boolean;
   readonly flag: { aborted: boolean };
 }
@@ -40,6 +43,26 @@ export function newAheadMemory(): AheadMemory {
     heldWhy: undefined,
     task: undefined,
   };
+}
+
+export interface AheadPlan {
+  readonly config: PrepareAheadConfig;
+  readonly parallel: number;
+  readonly fromPool: boolean;
+}
+
+export function aheadPlanOf(
+  config: Pick<DirectorConfig, 'prepareAhead' | 'readyBuffer'>,
+): AheadPlan {
+  const { prepareAhead = DEFAULT_PREPARE_AHEAD, readyBuffer = DEFAULT_READY_BUFFER } = config;
+  const trees = readyBuffer.size > 0 ? readyBuffer.trees : 0;
+  return trees > prepareAhead.count
+    ? {
+        config: { ...prepareAhead, count: trees },
+        parallel: readyBuffer.parallel,
+        fromPool: true,
+      }
+    : { config: prepareAhead, parallel: 1, fromPool: false };
 }
 
 export function aheadPaths(memory: AheadMemory): ReadonlySet<string> {

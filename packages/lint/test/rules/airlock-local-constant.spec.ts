@@ -34,7 +34,7 @@ runRuleCases(
           '};',
         ),
         filename: 'src/clients/payments.ts',
-        errors: [reportAt('unwrapInOp', 6, 20)],
+        errors: [reportAt('unwrapInAirlock', 6, 20, { door: 'airlock' })],
         output: null,
       },
     ],

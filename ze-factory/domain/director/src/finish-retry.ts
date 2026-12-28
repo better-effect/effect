@@ -16,7 +16,7 @@ export function noteFinishWait(
   const grown = until === undefined ? 2 : 1;
   const wait =
     before === undefined ? FIRST_WAIT_MS : Math.min(before.wait * grown, LONGEST_WAIT_MS);
-  memory.finishRetry.set(slot, { at: Math.max(now + wait, until ?? 0), wait });
+  memory.finishRetry.set(slot, { at: until ?? now + wait, wait });
 }
 
 export function clearFinishWait(memory: LoopMemory, slot: string): void {

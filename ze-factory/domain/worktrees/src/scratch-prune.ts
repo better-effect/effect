@@ -8,6 +8,7 @@ import type { Candidate, LeftoverScope, PruneInput } from './leftover.ts';
 import { operationReason } from './operation.ts';
 import { saveThenRemoveScratch } from './scratch-save.ts';
 import type { PatchSink } from './scratch-save.ts';
+import { boundedTidy } from './tidy-bound.ts';
 import { noteTidy } from './tidy-note.ts';
 import type { TidyOutcome } from './tidy-note.ts';
 import { SCRATCH_SUBFOLDER } from './worktree-plan.ts';
@@ -17,6 +18,7 @@ export const LEGACY_SCRATCH_FOLDER = 'scratch-worktrees';
 export interface ScratchPruneInput extends PruneInput {
   readonly legacyRoot: string;
   readonly sinkOf: (runID: string) => PatchSink;
+  readonly keepChanges?: ReadonlySet<string> | undefined;
 }
 export type ScratchPruneEnd =
   | {
@@ -26,6 +28,7 @@ export type ScratchPruneEnd =
       readonly why: string;
       readonly patch: string | undefined;
       readonly base: string | undefined;
+      readonly merged?: boolean;
     }
   | {
       readonly kind: 'kept';
@@ -35,7 +38,7 @@ export type ScratchPruneEnd =
       readonly outcome: TidyOutcome;
     };
 
-const NO_CHANGE = 'it holds no commit and no change of its own';
+const YOUNG_CHANGES = 'it holds changes: they are saved as a patch and it goes when it is older';
 
 function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
@@ -110,16 +113,21 @@ function endOf(
   return op('prune-scratch-end')(async (ctx) => {
     if (work.ignored.length > 0) return kept(entry, `${String(work.ignored.length)} ignored files`);
     if (work.own > 0) return kept(entry, 'commits are not pushed', 'kept-unpushed');
-    if ((await ctx.use(idleOf(git, scope, entry, found.mark))) === undefined) return undefined;
-    if (work.dirty.length > 0) return ctx.use(dirtyEnd(git, scope, input, found));
+    const dirty = work.dirty.length > 0;
+    if (dirty && input.keepChanges?.has(entry.path) === true) {
+      return kept(entry, YOUNG_CHANGES, 'kept-changes');
+    }
+    const worked = dirty ? undefined : input.worked;
+    if ((await ctx.use(idleOf(git, scope, entry, found.mark, worked))) === undefined) {
+      return undefined;
+    }
+    if (dirty) return ctx.use(dirtyEnd(git, scope, input, found));
     const gone = await ctx.use(removeEmpty(git, scope, found));
     return gone === undefined
       ? undefined
       : {
+          ...gone,
           kind: 'removed',
-          path: gone.path,
-          name: gone.name,
-          why: NO_CHANGE,
           patch: undefined,
           base: undefined,
         };
@@ -142,7 +150,14 @@ function pruneScratch(
     if (remote === undefined)
       return kept(entry, 'the remote branch could not be read', 'kept-unread');
     const found = await ctx.use(
-      inspectedCandidate(git, { entry, branch, remote, mark, quick: 'commits' }),
+      inspectedCandidate(git, {
+        entry,
+        branch,
+        remote,
+        mark,
+        quick: 'commits',
+        merged: scope.merged,
+      }),
     );
     if (found === undefined) return kept(entry, 'it could not be inspected', 'kept-unread');
     return ctx.use(endOf(git, scope, input, found));
@@ -161,7 +176,8 @@ export function pruneScratches(
       if (entry.branch !== undefined || input.keep.has(entry.path)) continue;
       if (issueOfScratch(nameOf(entry.path)) === undefined || !inScratchPlace(input, entry.path))
         continue;
-      const end = await ctx.use(pruneScratch(git, scope, input, entry));
+      const one = pruneScratch(git, scope, input, entry);
+      const end = await ctx.use(boundedTidy(scope, entry.path, input.bound, one));
       if (end?.kind === 'kept') {
         noteTidy(scope, { path: end.path, outcome: end.outcome, why: end.reason });
       }

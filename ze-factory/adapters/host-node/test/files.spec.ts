@@ -112,10 +112,10 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(failure.message).toContain(fix);
   });
 
-  it('[AD-HRC-90] a state of version 3 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
+  it('[AD-HRC-90] a state of version 4 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
     const files = filesOf();
     const state = sampleState();
-    expect(state.version).toBe(3);
+    expect(state.version).toBe(4);
     valueOf(await runOp(files.state.write(state)));
     const read = valueOf(await runOp(files.state.read()));
     expect(read?.coreId).toBe('server-1');
@@ -134,19 +134,21 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     }
   });
 
-  it('[ADF-03B] a state of version 2 is read as version 3 and the next write stores version 3 (valid)', async () => {
+  it('[ADF-03B] a state of version 2 or 3 is read as version 4 and the next write stores version 4 (valid)', async () => {
     const files = filesOf();
     mkdirSync(home, { recursive: true });
     const state = sampleState();
-    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version: 2 }));
-    const read = valueOf(await runOp(files.state.read()));
-    expect(read).toStrictEqual(state);
-    valueOf(await runOp(files.state.write(read ?? state)));
-    const stored: unknown = JSON.parse(readFileSync(path.join(home, HOME_FILES.state), 'utf8'));
-    expect(stored).toMatchObject({ version: 3 });
+    for (const version of [2, 3]) {
+      writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version }));
+      const read = valueOf(await runOp(files.state.read()));
+      expect(read).toStrictEqual(state);
+      valueOf(await runOp(files.state.write(read ?? state)));
+      const stored: unknown = JSON.parse(readFileSync(path.join(home, HOME_FILES.state), 'utf8'));
+      expect(stored).toMatchObject({ version: 4 });
+    }
   });
 
-  it('[ADF-03C] a state of version 2 that the version 3 schema refuses is refused with the message of the schema (invalid)', async () => {
+  it('[ADF-03C] a state of version 2 that the version 4 schema refuses is refused with the message of the schema (invalid)', async () => {
     const files = filesOf();
     mkdirSync(home, { recursive: true });
     const bad = { ...sampleState(), version: 2, slots: [{ ...sampleSlot(), slot: 'Bad' }] };
@@ -157,16 +159,16 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(failure.problems.join(' ')).not.toContain('older runner');
   });
 
-  it('[ADF-03D] a state of a version above 3 is refused with a message that names the newer runner (invalid)', async () => {
+  it('[ADF-03D] a state of a version above 4 is refused with a message that names the newer runner (invalid)', async () => {
     const files = filesOf();
     mkdirSync(home, { recursive: true });
     writeFileSync(
       path.join(home, HOME_FILES.state),
-      JSON.stringify({ ...sampleState(), version: 4 }),
+      JSON.stringify({ ...sampleState(), version: 5 }),
     );
     const failure = errorOf(await runOp(files.state.read()));
     expect(failure.problems).toStrictEqual([
-      'this state was written by a newer runner (state version 4); start that runner, or remove the file once no runner runs',
+      'this state was written by a newer runner (state version 5); start that runner, or remove the file once no runner runs',
     ]);
   });
 

@@ -24,6 +24,7 @@ export interface UsageFiles {
     name: string,
     since: number,
   ) => SyncResult<readonly NestedFile[], OtelReportError>;
+  readonly realPath: (target: string) => SyncResult<string, OtelReportError>;
   readonly readLines: (
     file: string,
     onLine: (line: string) => void,

@@ -3,13 +3,17 @@ import type { SlotWorker } from '@better-effect/zf-eligibility';
 import type { SlotRecord, VendorPolicy } from '@better-effect/zf-model';
 import { statesOf } from './pick-states.ts';
 
+function topPart(policy: VendorPolicy | undefined): Pick<Worker, 'topModels'> {
+  return policy?.topModels === undefined ? {} : { topModels: policy.topModels };
+}
+
 export function workerOf(
   slot: SlotRecord,
   policy?: VendorPolicy,
   noDecision?: readonly string[],
   allowed?: readonly string[],
 ): Worker {
-  const own = statesOf(slot.model, noDecision);
+  const own = statesOf(slot.model, noDecision, policy?.topModels);
   const vendor = policy?.vendorOf(slot.model) ?? slot.vendor;
   return {
     id: slot.agentId,
@@ -19,6 +23,7 @@ export function workerOf(
     sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
     sameVendorReviewer: policy?.sameVendorReviewers.includes(vendor) === true,
     vendorRules: policy?.vendors ?? [],
+    ...topPart(policy),
   };
 }
 

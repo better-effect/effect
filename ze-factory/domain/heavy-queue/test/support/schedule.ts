@@ -70,8 +70,12 @@ function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: Heav
   return { raw, take };
 }
 
-function rigOf(w: World) {
-  const lanes = { long: lanesOf(w, 'long'), short: lanesOf(w, 'short') };
+function rigOf(w: World, sharedLook: boolean) {
+  const lanes = {
+    long: lanesOf(w, 'long'),
+    short: lanesOf(w, 'short'),
+    prepare: lanesOf(w, 'prepare'),
+  };
   const { rules, clock, sides } = w;
   const queue = heavyQueue(
     {
@@ -79,6 +83,7 @@ function rigOf(w: World) {
       log: fakeLog(),
       lanes: lanes.long,
       shortLanes: lanes.short,
+      prepareLanes: lanes.prepare,
       pid: 10,
       home: '/h',
       load: () => w.host.load,
@@ -86,6 +91,7 @@ function rigOf(w: World) {
     {
       width: sides.long.width,
       shortWidth: sides.short.width,
+      prepareWidth: sides.prepare.width,
       slowWaitMs: DRAIN * 10,
       pollMs: POLL,
       beatMs: DRAIN * 10,
@@ -93,6 +99,7 @@ function rigOf(w: World) {
       loadLimit: rules.loadLimit,
       staggerMs: rules.staggerMs,
       followWindowMs: rules.windowMs,
+      sharedLook,
     },
   );
   return { queue, lanes };
@@ -100,7 +107,7 @@ function rigOf(w: World) {
 
 function drawJob(w: World): Job {
   const owner = w.next(3) === 0 ? liveWindows(w, 'long')[0]?.slot : undefined;
-  const group = owner === undefined ? (GROUPS[w.next(2)] ?? 'long') : 'long';
+  const group = owner === undefined ? (GROUPS[w.next(GROUPS.length)] ?? 'long') : 'long';
   const slot = owner ?? `s${String(w.next(w.rules.slots))}`;
   const follows = w.next(3) === 0;
   return {
@@ -124,7 +131,7 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
   const job = drawJob(w);
   w.jobs.push(job);
   const request: HeavyRequest = {
-    kind: 'gate',
+    kind: job.group === 'prepare' ? 'prepare' : 'gate',
     slot: job.slot,
     issue: 1,
     label: String(job.at),
@@ -144,7 +151,7 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
 }
 
 async function foreignTurn(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
-  const group = GROUPS[w.next(2)] ?? 'long';
+  const group = GROUPS[w.next(GROUPS.length)] ?? 'long';
   const { foreign } = w.sides[group];
   const last = w.next(2) === 0 ? foreign.pop() : undefined;
   if (last !== undefined) {
@@ -206,9 +213,9 @@ async function takeTurn(
   else await foreignTurn(w, rig);
 }
 
-export async function searchSchedule(seed: number): Promise<ScheduleFacts> {
+export async function searchSchedule(seed: number, sharedLook = false): Promise<ScheduleFacts> {
   const w = worldOf(seed);
-  const rig = rigOf(w);
+  const rig = rigOf(w, sharedLook);
   const runs: Promise<void>[] = [];
   for (let step = 0; step < (w.rules.brisk ? 3 * STEPS : STEPS); step += 1) {
     await takeTurn(w, rig, runs);

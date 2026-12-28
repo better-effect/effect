@@ -8,6 +8,7 @@ import type {
   RunOutcome,
   WorkState,
 } from '@better-effect/zf-model';
+import { pickFieldsOf, sameWorkerID } from '@better-effect/tools-pick';
 import { WORK_STATE_NAMES, sameSha } from '@better-effect/zf-model';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
@@ -50,12 +51,14 @@ export interface RouteInput {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly vendor: string;
+  readonly topWorker?: string | undefined;
   readonly now: number;
   readonly mergedOpenGraceMs: number | undefined;
 }
 
 export interface RouteContext {
-  readonly slot: { readonly vendor: string };
+  readonly slot: { readonly vendor: string; readonly agentId?: string };
+  readonly topModels?: readonly string[] | undefined;
   readonly now: () => number;
   readonly mergedOpenGraceMs?: number | undefined;
 }
@@ -69,6 +72,7 @@ export function routeInputOf(context: RouteContext, facts: RouteFacts): RouteInp
   return {
     ...facts,
     vendor: context.slot.vendor,
+    topWorker: context.topModels === undefined ? undefined : context.slot.agentId,
     now: context.now(),
     mergedOpenGraceMs: context.mergedOpenGraceMs,
   };
@@ -167,14 +171,24 @@ export function missingInputOf(
   return frozenProblem(snapshot, markers);
 }
 
+function ownPickStands(input: RouteInput): boolean {
+  const { issue, issueComments } = input.snapshot;
+  const { topWorker } = input;
+  if (topWorker === undefined) return issue.labels.includes(`picked-by:${input.vendor}`);
+  return issueComments.some((comment) => {
+    const run = comment.trusted ? pickFieldsOf(comment.body)?.get('run') : undefined;
+    return run !== undefined && sameWorkerID(run.replace(/@[^@]*$/u, ''), topWorker);
+  });
+}
+
 function decideRoute(input: RouteInput): RouteResult {
   const decision = newestDecisionOf(input.snapshot.issueComments);
   if (decision === 'QUESTION' || decision === 'MODELS DISAGREE') {
     return noModel('blocked', PICK.open, WAIT_LABEL);
   }
   if (decision === 'DECIDED BY MODELS') return noModel('blocked', PICK.agreed);
-  if (input.snapshot.issue.labels.includes(`picked-by:${input.vendor}`)) {
-    return noModel('stopped', PICK.own);
+  if (ownPickStands(input)) {
+    return noModel('stopped', input.topWorker === undefined ? PICK.own : PICK.ownWorker);
   }
   return entryOf('responsibility', 'responsibilities/decide/pick-an-option.md', L.decide);
 }
@@ -202,11 +216,7 @@ function planReviewRoute(markers: readonly Marker[], newest: Marker | undefined)
 
 function approvedHeadOf(input: RouteInput): boolean {
   const { pull } = input.snapshot;
-  const verdict = input.markers.findLast(
-    (marker, at) =>
-      verdictFieldsOf(marker) !== undefined &&
-      verdictStageOf(marker, input.markers.slice(0, at)) === 'code-review',
-  );
+  const verdict = codeVerdictOf(input.markers);
   const fields = verdict === undefined ? undefined : verdictFieldsOf(verdict);
   const status = (pull?.checks ?? []).find((check) => check.name === VERDICT_CHECK);
   return (
@@ -251,10 +261,20 @@ function queuedOf(queue: QueueState | undefined): boolean {
   return queue !== undefined && queue.entry !== null;
 }
 
-function ejectedOf(queue: QueueState | undefined): boolean {
+function codeVerdictOf(markers: readonly Marker[]): Marker | undefined {
+  return markers.findLast(
+    (marker, at) =>
+      verdictFieldsOf(marker) !== undefined &&
+      verdictStageOf(marker, markers.slice(0, at)) === 'code-review',
+  );
+}
+
+function ejectedOf(queue: QueueState | undefined, markers: readonly Marker[]): boolean {
   if (queue?.entry !== null) return false;
   const newest = queue.events.toSorted((a, b) => a.at.localeCompare(b.at)).at(-1);
-  return newest?.kind === 'removed';
+  if (newest?.kind !== 'removed') return false;
+  const approvedAt = Date.parse(codeVerdictOf(markers)?.createdAt ?? '');
+  return !(Date.parse(newest.at) < approvedAt);
 }
 
 function notReadyOf(pull: PullSnapshot | undefined): boolean {
@@ -289,7 +309,8 @@ function mergeRoute(input: RouteInput): RouteResult {
     );
   }
   if (queuedOf(queue)) return noModel('waiting', L.queued);
-  if (ejectedOf(queue)) return entryOf('route', 'routes/in-merge-after-an-ejection.md', L.ejected);
+  if (ejectedOf(queue, input.markers))
+    return entryOf('route', 'routes/in-merge-after-an-ejection.md', L.ejected);
   if (notReadyOf(snapshot.pull)) {
     return entryOf(
       'responsibility',

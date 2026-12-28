@@ -8,7 +8,7 @@
 
 <do>
 
-- Read `inputs/plan-changes.md` of the run folder. The runner compared the files of the plan with `origin/main` from the `Base:` line of the plan before your order. The file names the new sha.
+- Read `inputs/plan-changes.md`. The runner compared the files of the plan with `origin/main` from the `Base:` line of the plan. The file names the new sha.
 - When the file says that no file changed: go on.
 - For each path that it lists, read the file in your worktree, or in a scratch worktree at `origin/main` when the branch does not hold the change. Compare it with the block of the file in the plan.
 - When the file says that it did not compare, do the same for each file of the plan.

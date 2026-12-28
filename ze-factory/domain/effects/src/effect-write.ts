@@ -13,6 +13,7 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { labelsOfNewIssue } from './effect-event.ts';
 import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
@@ -59,15 +60,43 @@ function withPull(job: WriteJob, make: (pr: number) => Out): Out {
     : make(pull);
 }
 
+export function swapLanded(labels: readonly string[], e: EffectOf<'swap-state-label'>): boolean {
+  return labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`);
+}
+
+const LEFT_STAGE = 'no stage label was written';
+
+export function isLeftStage(error: unknown): boolean {
+  return error instanceof TrackerError && error.message.startsWith(LEFT_STAGE);
+}
+
+function leftStage(to: string): TrackerError {
+  return new TrackerError({
+    message: `${LEFT_STAGE}: the item left ${to}`,
+    class: 'stale',
+    status: undefined,
+    write: false,
+  });
+}
+
 function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   const n = job.i.order.issue.number;
+  const from = `${STAGE}${e.from}`;
+  const to = `${STAGE}${e.to}`;
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
-    await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
-    const issue = await ctx.use(afterSent(tracker.issue(n)));
+    const before = await ctx.use(tracker.issue(n));
+    const swaps = job.swept !== true && before.labels.includes(from);
+    if (!swaps && !before.labels.includes(to)) return ctx.fail(leftStage(to));
+    if (swaps) await ctx.use(tracker.swapLabel(n, from, to));
+    let wrote = swaps;
+    const then = <A>(work: Op<A, TrackerError>) => (wrote ? afterSent(work) : work);
+    const issue = swaps ? await ctx.use(then(tracker.issue(n))) : before;
+    if (!issue.labels.includes(to)) return ctx.fail(leftStage(to));
     for (const label of issue.labels) {
-      if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
-        await ctx.use(afterSent(tracker.removeLabel(n, label)));
+      if (label.startsWith(STAGE) && label !== to) {
+        await ctx.use(then(tracker.removeLabel(n, label)));
+        wrote = true;
       }
     }
     return {};
@@ -105,7 +134,7 @@ function issueA(job: WriteJob, e: IssueA): Out {
 
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
-    const input = { title: e.title, body: job.body, labels: e.labels };
+    const input = { title: e.title, body: job.body, labels: labelsOfNewIssue(e) };
     const made = await ctx.use(
       job.d.tracker.fileIssue(e.parent === undefined ? input : { ...input, linkFollows: true }),
     );
@@ -195,7 +224,7 @@ function pullB(job: WriteJob, e: PullB): Out {
   const { tracker } = job.d;
   switch (e.kind) {
     case 'rerun-verdict':
-      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr)));
+      return withPull(job, (pr) => unit(tracker.rerunVerdict(pr, job.rerunHead ?? '')));
     case 'rerun-failed-jobs':
       return unit(tracker.rerunFailedJobs(e.run));
     case 'dismiss-review':

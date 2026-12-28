@@ -236,7 +236,7 @@ const unavailable = (reason: string): Observed => ({ kind: 'unavailable', reason
 const readPage = (file: string): string => readFileSync(file, 'utf8');
 
 const tsFences = (page: string): readonly string[] =>
-  [...page.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+  [...page.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
 
 function runNode(cwd: string, args: readonly string[]) {
   return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
@@ -547,5 +547,25 @@ describe('the rendered DNS pages', () => {
         name,
       ).toBe(false);
     }
+  });
+
+  it('[DN-07] the NodeDns page says after the sample that queryDns needs one Resolver per op', () => {
+    const page = readPage(CANONICAL_PAGE);
+    const afterSample = page.slice(page.lastIndexOf('\n```\n'));
+    expect(afterSample).toContain('`queryDns` needs one `Resolver` per op');
+    expect(afterSample).toContain('`resolver.cancel()` drops every pending query on that resolver');
+  });
+
+  it('[DN-08] the Bun page wires a function that makes a resolver, not one shared resolver', () => {
+    const page = pageOf('platform/bun/BunDns');
+    expect(page).not.toMatch(/\bresolver: \(/);
+    expect(page).toContain('newResolver: () => () => new Resolver()');
+    expect(page).toContain('newResolver: ({ settings }: { settings: Settings }) => () =>');
+  });
+
+  it('[DN-09] the Node page makes the resolver inside the op that passes it to queryDns', () => {
+    expect(pageOf('platform/node/NodeDns')).toContain(
+      'const r = new Resolver(); return queryDns(r, signal, () => r.resolve4(name));',
+    );
   });
 });

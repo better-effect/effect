@@ -1,22 +1,24 @@
 import path from 'node:path';
-import { op, yieldNow } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   hasTool,
   installedTarget,
-  parseToml,
+  checkToml,
+  markedProblem,
+  markerProblem,
   rewriteRefusal,
   rememberAbsent,
   rememberBlock,
   removeBlocks,
   savedBlocks,
-  valueOf,
   wholeText,
   wholeTexts,
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
 import {
+  GROK_BLOCK_NAME,
   grokTelemetryKept,
   hasGrokBlock,
   hasTelemetryTable,
@@ -46,23 +48,23 @@ function detect(setup: OtelSetup): Op<boolean> {
   return hasTool(setup, GROK_BINARY, configFolder(setup));
 }
 
-function check(setup: OtelSetup): Op<void, SetupError> {
-  return op<{ errors: SetupError }>('setup-otel-check-grok')(async () => {
-    const { report } = setup;
-    const file = configFile(setup);
-    await yieldNow();
-    const text = valueOf(setup.system.readText(file)) ?? '';
-    const parsed = parseToml(text);
-    if (parsed.kind === 'failure') report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (grokTelemetryKept(text)) {
-      const where = hasGrokBlock(text)
-        ? 'otel block in the config'
-        : 'otel keys in its own [telemetry] table';
-      report.pass(`${NAME} (${file}, ${where})`);
-    } else if (hasTelemetryTable(text))
-      report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
-    else report.fail(`${NAME} (${file}: our otel block is missing or damaged)`);
-  });
+function blockProblem(file: string, text: string): string | undefined {
+  const rewrite = { file, before: text, after: withoutGrokBlock(text), owned: TELEMETRY_OWNED };
+  return markedProblem(NAME, rewrite, GROK_BLOCK_NAME);
+}
+
+function judge(report: OtelSetup['report'], file: string, text: string): void {
+  const marked = markerProblem(text) === undefined;
+  const problem = marked && hasGrokBlock(text) ? blockProblem(file, text) : undefined;
+  if (problem !== undefined) report.fail(problem);
+  else if (marked && grokTelemetryKept(text)) {
+    const where = hasGrokBlock(text)
+      ? 'otel block in the config'
+      : 'otel keys in its own [telemetry] table';
+    report.pass(`${NAME} (${file}, ${where})`);
+  } else if (marked && hasTelemetryTable(text))
+    report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
+  else report.fail(`${NAME} (${file}: our otel block is missing or damaged)`);
 }
 
 function enable(setup: OtelSetup): Op<void, SetupError> {
@@ -105,6 +107,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         what: `removed ${NAME} otel keys`,
         section: BLOCKS,
         owned: TELEMETRY_OWNED,
+        marker: GROK_BLOCK_NAME,
         texts,
         hasBlock: hasGrokBlock,
         without: withoutGrokBlock,
@@ -118,7 +121,7 @@ export const grokTarget: OtelTarget = Object.freeze(
     id: 'grok',
     displayName: NAME,
     detect,
-    check,
+    check: (setup) => checkToml(setup, NAME, configFile(setup), judge),
     enable,
     disable,
   }),

@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import type { ApiFinding } from '../lint-api.ts';
 import { casing } from '../lint-api/casing.ts';
 import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import {
   CHECK_TIMEOUT_MS,
   PACKAGE,

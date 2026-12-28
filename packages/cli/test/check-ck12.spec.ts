@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { batchOf } from '../src/polish.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
@@ -16,10 +16,8 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
+import { isRecord } from './support/json-read.ts';
 import { valueOfOp } from './support/op-value.ts';
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
 
 const isFinding = (value: unknown): value is CheckFinding =>
   isRecord(value) &&

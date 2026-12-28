@@ -7,7 +7,7 @@ import {
 } from '@better-effect/zf-harness-contract/otel';
 import type { OwnedKeys } from '@better-effect/zf-harness-contract/otel';
 
-const BLOCK_NAME = 'better-effect otel';
+export const CODEX_BLOCK_NAME = 'better-effect otel';
 export const CODEX_BLOCK = `# >>> better-effect otel (pnpm setup-otel)
 [otel]
 environment = "better-effect"
@@ -26,7 +26,8 @@ function otelSplit(text: string): {
   const rest: string[] = [];
   const otel: string[] = [];
   let inOtel = false;
-  for (const line of splitBlock(text, BLOCK_NAME, (table) => isOwned(table, OTEL_OWNED)).outside) {
+  for (const line of splitBlock(text, CODEX_BLOCK_NAME, (table) => isOwned(table, OTEL_OWNED))
+    .outside) {
     if (isTableHead(line)) inOtel = isOwned([line], OTEL_OWNED);
     (inOtel ? otel : rest).push(line);
   }
@@ -49,7 +50,7 @@ export function otelOnly(text: string): string {
 }
 
 export function hasBlock(text: string): boolean {
-  return hasBlockStart(text, BLOCK_NAME);
+  return hasBlockStart(text, CODEX_BLOCK_NAME);
 }
 
 export function codexTelemetryKept(text: string): boolean {

@@ -19,7 +19,10 @@ export interface QueuedOwner {
   readonly cancelled: () => boolean;
   readonly claimedAt?: string | undefined;
   readonly background?: () => boolean;
-  readonly noteWait?: (waitMs: number) => Op<void, StateError>;
+  readonly beside?: boolean;
+  readonly stepsApart?: boolean;
+  readonly endsWithRunner?: boolean;
+  readonly noteWait?: (waitMs: number, runMs: number) => Op<void, StateError>;
 }
 
 function claimedAtOf(owner: QueuedOwner): { readonly claimedAt?: number } {
@@ -39,12 +42,16 @@ export function labelOf(input: ExecInput): string {
   return [input.command, ...input.args].slice(0, LABEL_WORDS).join(' ');
 }
 
+function kindOf(owner: QueuedOwner, input: ExecInput): HeavyKind {
+  return owner.stepsApart === true && input.prepares === true ? 'prepare' : owner.kind;
+}
+
 export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): Exec {
   const sequence = {};
   return (input) => {
     if (!heavyOf(input)) return exec(input);
     const request = {
-      kind: owner.kind,
+      kind: kindOf(owner, input),
       slot: owner.slot,
       issue: owner.issue,
       label: labelOf(input),
@@ -53,12 +60,16 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       ...(input.gate === undefined ? {} : { gate: input.gate }),
       ...(input.follows === true ? { follows: true } : {}),
       ...(owner.background?.() === true ? { background: true } : {}),
+      ...(owner.beside === true ? { beside: true } : {}),
+      ...(owner.endsWithRunner === true ? { endsWithRunner: true } : {}),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {
       const queued = await ctx.use(queue.run(request, cancelled, exec(input)));
       if (queued.kind === 'ran') {
-        if (owner.noteWait !== undefined) await ctx.use(settle(owner.noteWait(queued.waitMs)));
+        if (owner.noteWait !== undefined) {
+          await ctx.use(settle(owner.noteWait(queued.waitMs, queued.runMs)));
+        }
         return queued.value;
       }
       return ctx.fail(

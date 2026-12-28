@@ -8,6 +8,7 @@ import {
   exclusion,
   repairRank,
   claimRef,
+  DECIDE_STATE,
   DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
@@ -15,10 +16,23 @@ import {
   OWN_HINT,
   STALE_HINT,
   takesStage,
+  topRefusal,
   wholePicks,
 } from './model.ts';
+import { decideFirst } from './choose-decide.ts';
+import { startedOrder } from './choose-started.ts';
+import type { StartedOrder } from './choose-started.ts';
 import { vendorOf } from './vendors.ts';
-import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
+import type {
+  Blocker,
+  Board,
+  Candidate,
+  Details,
+  HeldLimits,
+  Pick,
+  PickTrace,
+  Worker,
+} from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import {
   AUTHOR_MARKERS,
@@ -29,7 +43,8 @@ import {
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { markersOf, newest } from './pick-markers.ts';
+import { leaseEndOf } from './lease.ts';
+import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
 const VERDICT_STATES: readonly string[] = Object.freeze([
@@ -43,8 +58,6 @@ interface Read {
   readonly claim: string;
 }
 
-const LEASE_CAP_FACTOR = 2;
-
 function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
@@ -55,11 +68,12 @@ function isLive(
   now: number,
   worker: Worker | undefined,
 ): boolean {
-  const lease = Date.parse(claim.fields.get('lease-until') ?? '');
-  const cap = Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * (worker?.leaseMs ?? DEFAULT_LEASE_MS);
-  return (
-    (released === undefined || claim.createdAt > released.createdAt) && Math.min(lease, cap) > now
-  );
+  const end = leaseEndOf({
+    leaseUntil: claim.fields.get('lease-until') ?? '',
+    editedAt: claim.editedAt,
+    leaseMs: worker?.leaseMs ?? DEFAULT_LEASE_MS,
+  });
+  return (released === undefined || claim.createdAt > released.createdAt) && end > now;
 }
 
 function claimState(
@@ -164,12 +178,41 @@ export function blockedFor(candidate: Candidate, details: Details): Op<string | 
     if (candidate.issue.blockedBy === 0) return undefined;
     const found = await ctx.use(details.blockers(candidate.issue.number));
     if (found.length === 0) return 'Dependency details unavailable';
-    const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
-    if (!AUTHOR_STATES.includes(candidate.state))
-      return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
-    return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
-      ? 'Open dependency other than a decision'
-      : undefined;
+    return blockReason(candidate, found);
+  });
+}
+
+function blockReason(candidate: Candidate, found: readonly Blocker[]): string | undefined {
+  const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
+  if (!AUTHOR_STATES.includes(candidate.state)) {
+    return open.length > 0 ? 'Open dependencies prevent review or decision' : undefined;
+  }
+  return open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
+    ? 'Open dependency other than a decision'
+    : undefined;
+}
+
+function blockedNow(candidate: Candidate, details: Details): Op<string | undefined> {
+  return op('blocked-now')(async (ctx) => {
+    if (details.confirmBlockers === undefined) return undefined;
+    const found = await ctx.use(details.confirmBlockers(candidate.issue.number));
+    return found === undefined ? undefined : blockReason(candidate, found);
+  });
+}
+
+function confirmedPicks(
+  candidate: Candidate,
+  picks: readonly Pick[],
+  details: Details,
+  trace?: PickTrace,
+): Op<readonly Pick[]> {
+  return op('confirmed-picks')(async (ctx) => {
+    const own = picks.filter((pick) => pick.hint === OWN_HINT);
+    if (own.length === picks.length) return picks;
+    const blocked = await ctx.use(blockedNow(candidate, details));
+    if (blocked === undefined) return picks;
+    if (own.length === 0) trace?.skip(candidate.issue.number, blocked);
+    return own;
   });
 }
 
@@ -244,6 +287,10 @@ function markerReason(
 ): string | undefined {
   const reason = worker ? reviewReason(candidate, markers, worker) : undefined;
   if (reason !== undefined) return reason;
+  if (worker && candidate.state === DECIDE_STATE) {
+    const refusal = topRefusal(candidate.issue, worker, pickMarkersOf(markers));
+    return refusal === undefined ? undefined : `Decision: ${refusal}`;
+  }
   if (worker && testsRefused(candidate, markers, worker)) return 'Worker wrote the failing tests';
   if (reviewDone(candidate, markers, worker))
     return 'Verdict already recorded after the latest handoff';
@@ -400,6 +447,8 @@ interface ChooseInput {
   readonly trace?: PickTrace;
   readonly pool?: PickPool;
   readonly wip: HeldLimits;
+  readonly warmWidth: number | undefined;
+  readonly startedFirst: boolean;
 }
 
 type ChooseArgs = readonly [
@@ -410,11 +459,15 @@ type ChooseArgs = readonly [
   trace?: PickTrace,
   pool?: PickPool,
   wip?: HeldLimits,
+  warmWidth?: number,
+  startedFirst?: boolean,
 ];
 
 function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
-  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}] = args;
-  return chooseBy(inputOf({ board, worker, details, limit, whole, wip }, trace, pool));
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}, ...more] = args;
+  const [warmWidth, startedFirst = false] = more;
+  const input = { board, worker, details, limit, whole, wip, warmWidth, startedFirst };
+  return chooseBy(inputOf(input, trace, pool));
 }
 
 export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
@@ -433,19 +486,30 @@ function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): Choose
   };
 }
 
+function orderOf(ranked: readonly Candidate[], input: ChooseInput): Op<StartedOrder> {
+  return op('order-of')(async (ctx) => {
+    const listed = await ctx.use(decideFirst(ranked, input.worker, input.details));
+    if (!input.startedFirst) return { listed, progress: new Map() };
+    const order = await ctx.use(startedOrder(listed, input.details, input.warmWidth));
+    for (const [issue, progress] of order.progress) input.trace?.progress?.(issue, progress);
+    return order;
+  });
+}
+
 function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
   const { board, worker, details, limit, trace, wip } = input;
   return op('choose')(async (ctx) => {
-    const listed = await ctx.use(
+    const ranked = await ctx.use(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
+    const { listed, progress } = await ctx.use(orderOf(ranked, input));
     trace?.ranked?.(listed);
     const claimed = listed.filter((candidate) =>
       stagesOf(candidate.state).some((stage) =>
         board.claimRefs.has(claimRef(stage, candidate.issue.number)),
       ),
     );
-    const warmed = await ctx.use(warmDetails(claimed, listed, details));
+    const warmed = await ctx.use(warmDetails(claimed, listed, details, input.warmWidth));
     const found = new Map<number, readonly Pick[]>();
     const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
       const known = found.get(candidate.issue.number);
@@ -461,14 +525,17 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
       const key = `${String(pick.number)}:${pick.state}`;
       if (seen.has(key)) return;
       seen.add(key);
-      (pick.hint === OWN_HINT ? own : others).push(pick);
+      const known = progress.get(pick.number);
+      const told = known === undefined ? pick : { ...pick, progress: known };
+      (pick.hint === OWN_HINT ? own : others).push(told);
     };
     for (const candidate of claimed) {
       for (const pick of await picksFor(candidate)) if (pick.hint === OWN_HINT) add(pick);
     }
     for (const candidate of listed) {
       if (own.length + others.length >= limit) break;
-      for (const pick of await picksFor(candidate)) add(pick);
+      const picks = await picksFor(candidate);
+      for (const pick of await ctx.use(confirmedPicks(candidate, picks, warmed, trace))) add(pick);
     }
     return [...own, ...others].slice(0, limit);
   });

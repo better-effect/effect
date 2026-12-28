@@ -1,13 +1,14 @@
 import path from 'node:path';
-import { op, yieldNow } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   harnessHomeOf,
   hasTool,
   installedTarget,
+  checkToml,
   lostMarkers,
+  markedProblem,
   markerProblem,
-  parseToml,
   rewriteRefusal,
   rememberAbsent,
   rememberBlock,
@@ -16,7 +17,6 @@ import {
   savedBlocks,
   step,
   trimmed,
-  valueOf,
   wholeText,
   wholeTexts,
   writeIfChanged,
@@ -29,6 +29,7 @@ import type {
 } from '@better-effect/zf-harness-contract/otel';
 import {
   CODEX_BLOCK,
+  CODEX_BLOCK_NAME,
   codexTelemetryKept,
   hasBlock,
   OTEL_OWNED,
@@ -57,17 +58,13 @@ function detect(setup: OtelSetup): Op<boolean> {
   return hasTool(setup, CODEX_BINARY, path.dirname(configFile(setup)));
 }
 
-function check(setup: OtelSetup): Op<void, SetupError> {
-  return op<{ errors: SetupError }>('setup-otel-check-codex')(async () => {
-    const file = configFile(setup);
-    await yieldNow();
-    const text = valueOf(setup.system.readText(file)) ?? '';
-    const parsed = parseToml(text);
-    if (parsed.kind === 'failure') setup.report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (hasBlock(text) && markerProblem(text) === undefined && codexTelemetryKept(text))
-      setup.report.pass(`${NAME} (${file}, one [otel] table)`);
-    else setup.report.fail(`${NAME} (${file}: our block is missing or damaged)`);
-  });
+function judge(report: OtelSetup['report'], file: string, text: string): void {
+  const marked = hasBlock(text) && markerProblem(text) === undefined;
+  const rewrite = { file, before: text, after: withoutOtel(text), owned: OTEL_OWNED };
+  const problem = marked ? markedProblem(NAME, rewrite, CODEX_BLOCK_NAME) : undefined;
+  if (problem !== undefined) report.fail(problem);
+  else if (marked && codexTelemetryKept(text)) report.pass(`${NAME} (${file}, one [otel] table)`);
+  else report.fail(`${NAME} (${file}: our block is missing or damaged)`);
 }
 
 function enable(setup: OtelSetup): Op<void, SetupError> {
@@ -132,6 +129,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         what: `removed ${NAME} [otel]`,
         section: BLOCKS,
         owned: OTEL_OWNED,
+        marker: CODEX_BLOCK_NAME,
         texts,
         hasBlock,
         without: (text, before) => {
@@ -148,7 +146,7 @@ export const codexTarget: OtelTarget = Object.freeze(
     id: 'codex',
     displayName: NAME,
     detect,
-    check,
+    check: (setup) => checkToml(setup, NAME, configFile(setup), judge),
     enable,
     disable,
   }),

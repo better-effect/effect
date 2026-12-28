@@ -15,7 +15,7 @@ async function value<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(result);
 }
 
-describe('director fakes: unit tests generated from this BDD description: Given the test dependencies and the fake steps of the director, When they are used, Then the cell keeps two parallel slot updates and an unset hook of fakeSteps fails with its name', () => {
+describe('director fakes', () => {
   it('[ADFK-14] the cell of testDeps keeps two parallel slot updates', async () => {
     const state = sampleState({
       slots: [sampleSlot(), sampleSlot({ slot: 'mbp-worker-2', agentId: 'octo/mbp/mbp-worker-2' })],
@@ -30,7 +30,7 @@ describe('director fakes: unit tests generated from this BDD description: Given 
     expect(parts.deps.core(['hc'])).toBe(parts.core);
   });
 
-  it('[ADFK-17] an unset hook of fakeSteps fails with its name and a set hook is recorded', () => {
+  it('[ADFK-17] [regression] an unset hook of fakeSteps fails with its name and a set hook is recorded', () => {
     const steps = fakeSteps({ mayLiftHold: () => true });
     expect(steps.mayLiftHold({ hold: null, teamStop: undefined })).toBe(true);
     expect(() => steps.tickJobs({ retiring: [] })).toThrow('fake step tickJobs is not set');

@@ -1,7 +1,15 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
+import { withOwnLogin } from '@better-effect/tools-pick';
 import type { Op } from '@better-effect/kernel';
-import { cleanupRun, instanceHomeOf, sinkFactoryOf } from '@better-effect/zf-director';
+import {
+  cleanupRun,
+  earlierRuleOf,
+  instanceHomeOf,
+  mergedPartOf,
+  runRootsOf,
+  sinkFactoryOf,
+} from '@better-effect/zf-director';
 import type { StartPruneInput } from '@better-effect/zf-director';
 import {
   gitExtrasOf,
@@ -84,12 +92,17 @@ export function cleanupMode(
     const commonDir = common.ok ? common.value : path.join(mainClone, '.git');
     const files = runFilesOf(deps.files.runs);
     const log = logOf(flags, deps);
+    const merged = mergedPartOf(settings, () =>
+      deps.tracker(state.repository, withOwnLogin(settings, state.login).trustedLogins),
+    );
     const base: StartPruneInput = {
+      ...merged,
       git,
       lock: serialLock(),
       log,
       state,
       instance: instanceIDOf(instanceHomeOf(homeOf(deps.env, deps.userHome))),
+      earlier: earlierRuleOf({ files, roots: runRootsOf(commonDir, settings), now: deps.now }),
       standing: runStandingOf({
         state: () => state,
         files,

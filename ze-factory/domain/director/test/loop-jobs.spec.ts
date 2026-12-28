@@ -25,7 +25,13 @@ import {
 import { runDirector } from '../src/loop.ts';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
-import { adoptAtStart, detachedOf, lanesBeside, runExecOf } from '../src/loop-jobs.ts';
+import {
+  adoptAtStart,
+  detachedOf,
+  lanesBeside,
+  placesAtStop,
+  runExecOf,
+} from '../src/loop-jobs.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';
@@ -175,6 +181,19 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     expect(await run(long.take(HOLDER))).toMatchObject({ kind: 'ok', value: { lane: 0 } });
   });
 
+  it('[LPJ-09] an adopted job with no gate takes a prepare lane when the prepares are apart, and a short lane when they are not (valid, invalid)', async () => {
+    const { jobs } = fakeJobs({ running: () => [{ slot: 'w-2' }] });
+    const input = { jobs, width: 1, longGates: ['preflight'] };
+    const taken = async (group: 'short' | 'prepare', preparesApart: boolean): Promise<boolean> => {
+      const lanes = lanesBeside(memoryLanes(1), { ...input, group, preparesApart });
+      const found = await run(lanes.take(HOLDER));
+      return found.kind === 'ok' && found.value !== undefined;
+    };
+    expect(await taken('prepare', true)).toBe(false);
+    expect(await taken('short', true)).toBe(true);
+    expect(await taken('short', false)).toBe(false);
+  });
+
   it('[LPJ-04] lanes that fail pass their failure on and hold no place, and with no jobs the lanes stay the same object (exceptional)', async () => {
     const broken = new StateError({ message: 'no folder', file: '/lanes', problems: [] });
     let fails = true;
@@ -254,6 +273,21 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     }
     await finished;
     expect(order).toStrictEqual(['adopt', 'recover']);
+  });
+
+  it('[LPJ-10] the places at a stop ask for the kinds that end with the runner, and a queue with no places gives none (valid, invalid, exceptional)', () => {
+    const kinds = ['gate', 'prepare', 'request', 'upkeep'] as const;
+    const asked: string[] = [];
+    const queue: Pick<HeavyQueue, 'places'> = {
+      places: (isLost) => {
+        asked.push(kinds.filter((kind) => isLost(kind)).join(' '));
+        return [];
+      },
+    };
+    expect(placesAtStop(queue, fakeJobs().jobs)).toStrictEqual([]);
+    expect(placesAtStop(queue, undefined)).toStrictEqual([]);
+    expect(asked).toStrictEqual(['request upkeep', 'gate prepare request upkeep']);
+    expect(placesAtStop(queueOf([]), undefined)).toStrictEqual([]);
   });
 
   it.each(['check', 'request', 'upkeep'] as const)(

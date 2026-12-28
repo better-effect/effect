@@ -6,9 +6,11 @@ export function mcpConfigOf(url: string, token: string): string {
   return `${JSON.stringify({ mcpServers: { github } }, null, 2)}\n`;
 }
 
-export function hookSettingsOf(command: string): string {
-  const run = [{ hooks: [{ type: 'command', command }] }];
-  return `${JSON.stringify({ hooks: { Stop: run, PostToolUse: run } }, null, 2)}\n`;
+export function hookSettingsOf(command: string, asyncTool: boolean): string {
+  const hook = { type: 'command', command };
+  const Stop = [{ hooks: [hook] }];
+  const PostToolUse = [{ hooks: [asyncTool ? { ...hook, async: true } : hook] }];
+  return `${JSON.stringify({ hooks: { Stop, PostToolUse } }, null, 2)}\n`;
 }
 
 export function firstPromptOf(repository: string): string {

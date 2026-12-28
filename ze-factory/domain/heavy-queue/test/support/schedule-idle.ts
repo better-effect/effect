@@ -25,7 +25,7 @@ const FREE_LANES: View = { lanes: openLanes, phases: ['waiting', 'asking'], know
 const NEXT_ASK: View = { lanes: openLocal, phases: ['waiting'], knowsHost: false };
 
 function guardIsOpen(w: World, job: Job, view: View): boolean {
-  if (job.group === 'short' || job.follows) return true;
+  if (job.group !== 'long' || job.follows) return true;
   if (view.knowsHost && hostRefuses(w, job.group, job.follows)) return false;
   const { loadLimit, staggerMs } = w.rules;
   if (busyIn(w, 'long').length === 0) return true;

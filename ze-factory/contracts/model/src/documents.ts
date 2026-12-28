@@ -36,6 +36,8 @@ export interface PullCheck {
   readonly status: string;
   readonly link: string;
   readonly runId: number | null;
+  readonly at?: string;
+  readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
   readonly number: number;
@@ -210,6 +212,7 @@ export interface WorkOrder {
   readonly markerRows?: readonly OrderMarkerRow[];
   readonly pack?: readonly OrderPackSource[];
   readonly pointers?: readonly OrderPointer[];
+  readonly attributesPlanned?: boolean;
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;

@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
+import { attempt, isoOf, PUSH_CONTENT_REFUSED, timedBy, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
@@ -22,13 +22,15 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
+import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { readBack } from './effect-back.ts';
+import { isFinalStale, lookBack, staleOnce } from './effect-look-back.ts';
+import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
-import { CONTENT_REFUSED_WORD } from './git-words.ts';
+import { swapLanded } from './effect-write.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -76,6 +78,12 @@ function record(
           counters: { ...state.counters, prsOpened: state.counters.prsOpened + 1 },
         })),
       );
+      d.log.event({
+        slot: i.slot,
+        runId: i.run.runId,
+        event: 'pr-opened',
+        detail: { pull: receipt.pull ?? null },
+      });
     }
   });
 }
@@ -147,6 +155,7 @@ export interface Step {
   readonly threads?: ThreadRead | undefined;
   readonly known?: Gathered | undefined;
   readonly backed?: Backed | undefined;
+  readonly swept?: boolean;
 }
 
 export interface Prechecked {
@@ -274,13 +283,34 @@ function usedUp(
   });
 }
 
+export function unreadEnd(s: Step, read: Unread): EffectEnd {
+  if (isFinalStale(s.effect, read.unreadable)) {
+    return { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) };
+  }
+  const end = unreadableEnd(s.d, s.index, read, true);
+  if (end.kind !== 'kept') return end;
+  const budget = s.d.budgets[read.unreadable];
+  const retry = retryLine(read.unreadable, 'read-back', budget, budget);
+  return { ...end, cause: read.unreadable, retry };
+}
+
+function gatheredFor(s: Step): Op<Gathered | Unreadable> {
+  return gathered(s.effect.kind === 'rerun-verdict' ? staleOnce(s.d) : s.d, s.i);
+}
+
+function unreadStep(s: Step, read: Unreadable): EffectEnd {
+  return isFinalStale(s.effect, read.unreadable)
+    ? { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) }
+    : unreadableEnd(s.d, s.index, read, true);
+}
+
 function contentBlocked(s: Step, why: string): Op<EffectEnd> {
   return op('effect-content-blocked')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(s.d, s.run));
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index: s.index, holderState: gate.holderState };
     }
-    const cause = why === '' ? CONTENT_REFUSED_WORD : `${CONTENT_REFUSED_WORD}: ${why}`;
+    const cause = why === '' ? PUSH_CONTENT_REFUSED : `${PUSH_CONTENT_REFUSED}: ${why}`;
     if (gate.kind !== 'verified') {
       return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
     }
@@ -296,7 +326,8 @@ function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
 
-function intentReceiptOf(s: Step): Receipt {
+function intentReceiptOf(s: Step, prHead: string | undefined): Receipt {
+  if (s.effect.kind === 'verdict-status') return prHead === undefined ? {} : { head: prHead };
   const plan = s.i.push;
   return s.effect.kind === 'push' && plan?.kind === 'gated' ? { head: plan.sha } : {};
 }
@@ -320,7 +351,7 @@ function writeStep(
         phase: 'intent',
         kind: effect.kind,
         at,
-        receipt: intentReceiptOf(s),
+        receipt: intentReceiptOf(s, job.prHead),
         sig,
         ...(bodySig === undefined ? {} : { bodySig }),
       }),
@@ -345,6 +376,7 @@ function writeStep(
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
+    if (done.kind === 'unread') return unreadEnd(s, done);
     const receipt = withParent(effect, done.receipt);
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
@@ -357,14 +389,14 @@ function writeStep(
     );
     await ctx.use(record(d, i, index, receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
-    await ctx.use(followOn(job, receipt));
-    if (effect.kind === 'push') await ctx.use(d.beatNow());
+    await ctx.use(timedBy(d.meter, 'effects:follow', followOn(job, receipt)));
+    if (effect.kind === 'push') await ctx.use(timedBy(d.meter, 'effects:beat', d.beatNow()));
     first.landed = { body, receipt, author: d.login, at: d.clock.now() };
     return undefined;
   });
 }
 
-function jobOf(
+export function jobOf(
   s: Step,
   g: Gathered,
   body: string,
@@ -380,9 +412,11 @@ function jobOf(
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
+    rerunHead: rerunHeadOf(g.markers, s.i.result.effects.slice(0, s.index), s.ledger),
     claimAt: claimAtOf(g, s.run),
     signed,
     backed: s.backed,
+    swept: s.swept === true,
   };
 }
 
@@ -403,23 +437,43 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
+export function changedIntent(s: Step): Op<EffectEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('effect-changed-intent')(async (ctx) => {
+    const signed = intentSignOf(s.ledger, s.index);
+    if (signed === undefined) return undefined;
+    const same = signed === (await ctx.use(signatureOf(s.d, s.i, givenOf(s))));
+    return same ? undefined : keptEnd(s.index);
+  });
+}
+
 function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!wrote) return 'open';
-    const signed = intentSignOf(s.ledger, s.index);
-    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
-      return { end: keptEnd(s.index) };
-    }
-    const back = await ctx.use(attempt(readBack(job)));
-    if (back.kind !== 'ok' || back.value === undefined) return 'open';
-    const receipt = withParent(s.effect, back.value);
+    const changed = await ctx.use(changedIntent(s));
+    if (changed !== undefined) return { end: changed };
+    const looked = await ctx.use(lookBack(job));
+    if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
+    if (looked.receipt === undefined) return 'open';
+    const receipt = withParent(s.effect, looked.receipt);
     await ctx.use(landedEntry(s, receipt, true));
     await ctx.use(followOn(job, receipt));
     return undefined;
   });
 }
 
+function swapUnswept(s: Step, g: Gathered, wrote: boolean): boolean {
+  const { effect } = s;
+  if (!wrote || effect.kind !== 'swap-state-label') return false;
+  return swapLanded(g.facts.labels, effect);
+}
+
+export function pairEnd(s: Step, g: Gathered): EffectEnd | undefined {
+  const why = pairProblem(g, s.i.result.effects.slice(0, s.index), s.ledger);
+  return why === undefined ? undefined : { ...failedEnd(s.index, 'stale'), ...detailed(why) };
+}
+
 function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
+  if (s.effect.kind === 'rerun-verdict') return pairEnd(s, g);
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
   const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
@@ -452,6 +506,17 @@ function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly str
   );
 }
 
+function checkUnlessSwept(
+  s: Step,
+  g: Gathered,
+  body: string,
+  hadIntent: boolean,
+): Op<EffectEnd | undefined> {
+  return s.swept === true
+    ? op('effect-check-swept')(async () => Promise.resolve(undefined))
+    : checkStep(s, g, body, hadIntent);
+}
+
 export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
   return op<{ errors: StateError }>('effect-one')(async (ctx) => {
     const refs = refsOf(s.ledger);
@@ -462,8 +527,8 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
     }
     const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
-    const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
-    if (isUnreadable(g)) return { end: unreadableEnd(s.d, s.index, g, true) };
+    const g = s.known ?? (await ctx.use(gatheredFor(s)));
+    if (isUnreadable(g)) return { end: unreadStep(s, g) };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
     const before = s.i.result.effects.slice(0, s.index);
@@ -481,9 +546,11 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
         detail: { index: s.index, replaced: [...prepared.notes] },
       });
     }
+    const swept = swapUnswept(t, g, mine.intent);
+    const checked = await ctx.use(checkUnlessSwept({ ...t, swept }, g, body, mine.intent));
     const ended =
-      (await ctx.use(checkStep(t, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig, first)));
+      checked ??
+      (await ctx.use(writeStep({ ...t, swept }, g, body, refs, prepared.bodySig, first)));
     return ended === undefined ? undefined : { end: ended };
   });
 }
