@@ -60,16 +60,15 @@ function sectionOf(heading: string): string {
 }
 
 function cellsOf(line: string): readonly string[] {
-  if (!line.startsWith('|') || !line.endsWith('|')) return [line];
   return line
-    .slice(1, -1)
+    .replace(/^\s*\|/u, '')
+    .replace(/\|\s*$/u, '')
     .split('|')
     .map((cell) => cell.trim());
 }
 
 function isTableStart(line: string, next: string): boolean {
-  if (!line.startsWith('|') || !line.endsWith('|')) return false;
-  if (!next.startsWith('|') || !next.endsWith('|')) return false;
+  if (!line.includes('|') || !next.includes('|')) return false;
   return cellsOf(next).every((cell) => DIVIDER_CELL.test(cell));
 }
 
@@ -92,7 +91,7 @@ function tableStartsIn(section: string): readonly number[] {
 function tableLinesAt(lines: readonly string[], start: number): readonly string[] {
   const found: string[] = [];
   for (const line of lines.slice(start)) {
-    if (!line.startsWith('|') || !line.endsWith('|')) break;
+    if (line.trim() === '') break;
     found.push(line);
   }
   return found;
@@ -262,23 +261,6 @@ function hasAirlockOptions(source: ts.SourceFile): boolean {
   );
 }
 
-function airlockSampleIsTyped(sample: string): boolean {
-  const source = ts.createSourceFile(
-    'agent-guide-airlocks.ts',
-    sample,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  return (
-    !hasParseErrors(source) &&
-    hasNamedErrorClass(source, 'UniqueViolation') &&
-    hasNamedErrorClass(source, 'DatabaseError') &&
-    hasExportedFailureUnion(source) &&
-    hasClassifierSignature(source) &&
-    hasAirlockOptions(source)
-  );
-}
-
 function samplesOf(text: string): readonly string[] {
   return fencedBlocks(text)
     .filter(({ info }) => info === 'ts')
@@ -387,15 +369,25 @@ describe('the agent guide', () => {
     const recipe = sectionOf('Airlocks');
     const samples = samplesOf(recipe);
     expect(samples).toHaveLength(1);
-    expect(airlockSampleIsTyped(samples[0] ?? '')).toBe(true);
-    for (const text of [
-      /^### Outbound calls\s*$/mu,
-      /^### Inbound calls\s*$/mu,
-      '`toDatabaseFailure`',
-      '`run(page, { db }, { signal: request.signal })`',
-    ]) {
-      expect(typeof text === 'string' ? recipe : text.test(recipe)).toBe(true);
-    }
+    const sample = samples[0] ?? '';
+    const source = ts.createSourceFile(
+      'agent-guide-airlocks.ts',
+      sample,
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    expect(hasParseErrors(source), 'Airlocks sample parses as TypeScript').toBe(false);
+    expect(hasNamedErrorClass(source, 'UniqueViolation'), 'exports UniqueViolation').toBe(true);
+    expect(hasNamedErrorClass(source, 'DatabaseError'), 'exports DatabaseError').toBe(true);
+    expect(hasExportedFailureUnion(source), 'exports the complete PostgresFailure union').toBe(
+      true,
+    );
+    expect(hasClassifierSignature(source), 'declares the typed classifier').toBe(true);
+    expect(hasAirlockOptions(source), 'configures the classifier and retryOnError').toBe(true);
+    expect(recipe).toMatch(/^### Outbound calls\s*$/mu);
+    expect(recipe).toMatch(/^### Inbound calls\s*$/mu);
+    expect(recipe).toContain('`toDatabaseFailure`');
+    expect(recipe).toContain('`run(page, { db }, { signal: request.signal })`');
     const wording = sectionOf('Wording rules');
     for (const text of ['outbound airlock', 'inbound airlock', 'bare noun', 'Unix epoch']) {
       expect(wording).toContain(text);
