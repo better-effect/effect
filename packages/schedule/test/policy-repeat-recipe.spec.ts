@@ -53,7 +53,7 @@ describe('schedule/policy repeat recipe', () => {
     });
   });
 
-  it('[B-Stream-coreconc04-58] [regression] a consumer that stops after two values starts no third run', async () => {
+  it('[PRR-01] [regression] B-Stream-coreconc04-58: a consumer that stops after two values starts no third run', async () => {
     const clock = fakeClock();
     let runs = 0;
     const counted: Source = () => {
@@ -73,7 +73,7 @@ describe('schedule/policy repeat recipe', () => {
     expect(runs).toBe(2);
   });
 
-  it('[B-Stream-coreconc04-58] [regression] a failure of the fourth run ends the op with that failure', async () => {
+  it('[PRR-02] [regression] B-Stream-coreconc04-58: a failure of the fourth run ends the op with that failure', async () => {
     const clock = fakeClock();
     const failing: Source = async function* source(ctx, runNumber) {
       if (runNumber === 4) ctx.fail('boom');
