@@ -36,6 +36,8 @@ export interface PullCheck {
   readonly status: string;
   readonly link: string;
   readonly runId: number | null;
+  readonly at?: string;
+  readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
   readonly number: number;
