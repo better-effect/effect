@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T094752Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Commit a0f604ddf2bd211dfa3c45643777f13169e536a7 preserves inferred return types for both throwing Option helpers by withholding edits for explicitly widened returns. All 509 existing tests and five scratch cases passed. Hand PR #5088 back to code review.",
+  "verification": "work-order-4.md identifies a0f604ddf2bd211dfa3c45643777f13169e536a7. Read absence.ts, throws.ts and migrate-option.ts. Widened returns trigger fallbackShape and hold file edits. inputs/test-report-r2.md and its CLI log show 5 scratch tests, 0 failures with these edits. For OP-39/45, plain and tagged returns of both helpers kept values.push(1) type-correct and the file unchanged. A standalone widened call became a guard. All five checked diagnostics and a second run. inputs/test-report-r1-4.md shows 509 existing tests, 0 failures. migrate-option (430) covers OP-38 guards before declarations, OP-39 ordinary returns and standalone guards, OP-40 unsupported calls reported without fixes, OP-41 retained comments, OP-42 needsTypes without a checker, and OP-44 unchanged earlier cases. OP-43 automatic rows and single bare reports are covered by mapping-table (10), mapping-frozen (8), migrate-bare-member (51), the autoGetOrThrow site case and migrate-imports/scan.ts. inputs/issue.md records 86 earlier generated-doc tests. codemod-option-throws (10) checks OP-45 type-correct repeatable migration and retained array calls. Both rule and CLI specs cover OP-60 shadowed undefined using void 0, OP-61 typed thunks retaining their types, and OP-62 known none leaving the file intact. inputs/target-runs/r1-1-lint-typecheck.log, r1-2-lint-lint.log and r1-3-tools-changed-lint.log show exit 0. Warnings were in unrelated files and changed-lint reported 0 findings in 14 files.",
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "reply-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JXYHo",
+      "bodyFile": "bodies/reply.md"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5088,
+      "thread": "PRRT_kwDOV_i25c7JXYHo"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/green/hand-off-an-implementation.md"
+    ],
+    "offPath": []
+  }
+}

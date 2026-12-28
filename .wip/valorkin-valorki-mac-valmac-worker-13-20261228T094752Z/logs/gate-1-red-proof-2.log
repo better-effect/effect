@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T09:59:55.123Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-3434/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 0,
+    "tests": 499,
+    "failedTests": 0,
+    "passedTests": 499,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2467,
+    "build": 175,
+    "tests": 2292
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-01] SEED_ENTRIES is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-02] MAPPING is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-03][regression] RETIRED_NAMES is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-04][regression] GENERATED_NAMES is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-05][regression] EFFECT_ROWS is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-06][regression] MODULE_FATES_TABLE is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-07][regression] MESSAGE_KEYS is deeply frozen and a write throws a TypeError
+- test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+- test/mapping-table.spec.ts :: mapping table > [mapping] covers every PR #55 Effect API
+- test/mapping-table.spec.ts :: mapping table > [OP-19] Option.Option and its six members have a MAPPING row for migrate-option
+- test/mapping-table.spec.ts :: mapping table > [OP-33] the five Option bridge and extractor members have an automatic MAPPING row for migrate-option
+- test/mapping-table.spec.ts :: mapping table > [OP-43] the two throwing Option members have an automatic MAPPING row for migrate-option
+- test/mapping-table.spec.ts :: mapping table > [mapping] keys are unique and equal module.member
+- test/mapping-table.spec.ts :: mapping table > [mapping] every entry's rule is a RuleId and fix kind valid; auto entries have a non-empty replacement
+- test/mapping-table.spec.ts :: mapping table > [mapping] every introduced name is a known name or a context member
+- test/mapping-table.spec.ts :: mapping table > [mapping] guideUrl builds GUIDE_URL_BASE#anchor; lookup returns undefined for unknown members
+- test/mapping-table.spec.ts :: mapping table > [mapping] dual is true only for allow-listed functions
+- test/mapping-table.spec.ts :: mapping table > [mapping] lookup('Effect', '__proto__') returns undefined
+- test/rules/migrate-bare-member.spec.ts :: [BMU-01] [regression] a bare member that its owner leaves alone gets one fallbackMember with no fix
+- test/rules/migrate-bare-member.spec.ts :: [BMU-02] [regression] a bare member that its owner rewrites keeps its one owner report
+- test/rules/migrate-bare-member.spec.ts :: [BMU-03] [regression] Data.Error and Data.Class as a superclass keep the report of migrate-tagged-error
+- test/rules/migrate-bare-member.spec.ts :: [BMU-04] [regression] Data.Error as a constant and Data.TaggedError as a superclass get one fallbackMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-05] [regression] a called or piped member gets no fallbackMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-08] a member passed to an Effect call is reported at that member
+- test/rules/migrate-bare-member.spec.ts :: [BMU-09] a value export of a named import gets one fallbackBareMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-10] [regression] yield* of a member that its owner leaves alone gets one fallbackMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-11] [regression] yield* of a member that its owner rewrites keeps the owner report
+- test/rules/migrate-bare-member.spec.ts :: [BMU-12] [regression] every bare member as a named import gets one fallbackMember with no fix
+- test/rules/migrate-bare-member.spec.ts :: [BMU-13] [regression] yield* of the clock in an Effect generator gets no fallbackMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-14] [regression] the clock as a plain value in an Effect generator gets a fallbackMember
+- test/rules/migrate-bare-member.spec.ts :: [BMU-30] a member is told to be called exactly when its owner rewrites a call that passes its arguments on
+- test/rules/migrate-bare-member.spec.ts :: [BMU-31] a named import is told to be called exactly when its owner rewrites such a call
+- test/rules/migrate-bare-member.spec.ts :: [BMU-32] the report says that only a call migrates and how to write it
+- test/rules/migrate-bare-member.spec.ts :: [BMU-33] [regression] a member whose call does not migrate keeps the hand rewrite
+- test/rules/migrate-bare-member.spec.ts :: [BMU-34] [regression] a position that takes no function keeps the hand rewrite
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-07] [regression] typeof of a member
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-15] [regression] typeof of a named import
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-16] [regression] named type reference
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-17] [regression] interface extends
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-18] [regression] class implements
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-19] [regression] export type
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-20] [regression] export with an inline type
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-24] [regression] nested type reference
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-25] [regression] typeof of a nested name
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-26] [regression] interface extends a nested name
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-27] [regression] interface extends a nested member
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > valid > [BMU-28] [regression] class implements a nested member
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > invalid > [BMU-06] named import
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > invalid > [BMU-21] renamed import
+- test/rules/migrate-bare-member.spec.ts :: migrate-imports (eslint) > invalid > [BMU-22] namespace import
+
+Note: list truncated (showing 50 of 499).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
