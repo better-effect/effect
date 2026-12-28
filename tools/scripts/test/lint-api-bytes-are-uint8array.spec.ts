@@ -484,40 +484,6 @@ describe('lint:api/bytes-are-uint8array', () => {
   );
 
   it(
-    '[BA-30] [regression] a number signature takes a numeric key before a template signature (valid, invalid)',
-    () => {
-      const root = demoRoot(
-        'export declare function counted<T extends { [index: number]: never; [name: `1${string}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function ranked<T extends { [index: number]: never; [name: `1${bigint}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-        'export declare function uncounted<T extends { [name: `1${string}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(['uncounted@3 gives out ArrayBuffer (return)']);
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[BA-31] a broad template key reaches a signature that takes one of its keys alone (invalid, valid)',
-    () => {
-      const root = demoRoot(
-        'export declare function opened<T extends { [name: string]: unknown; [name: `prefix-a${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
-        'export declare function fallback<T extends { [name: string]: ArrayBuffer; [name: `prefix-a${string}`]: never }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
-        'export declare function split<T extends { [name: `prefix-a${string}`]: string; [name: `prefix-b${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
-        'export declare function masked<T extends { [name: `prefix-${string}`]: never } & { [name: `prefix-a${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
-        'export declare function hidden<T extends { [name: string]: unknown; [name: `prefix-a${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
-      );
-      expect(headlinesOf(root)).toStrictEqual(
-        sorted(
-          'opened@1 gives out ArrayBuffer (return)',
-          'fallback@2 gives out ArrayBuffer (return)',
-          'split@3 gives out ArrayBuffer (return)',
-        ),
-      );
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
     '[BA-20] binary types that a library base carries are findings at our declaration (invalid)',
     () => {
       const root = demoRoot(
@@ -788,6 +754,40 @@ describe('lint:api/bytes-are-uint8array, the overlap of template keys', () => {
           'crowded@1 gives out ArrayBuffer (return)',
           'spaced@2 gives out ArrayBuffer (return)',
           'crossed@3 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-4127-1] [regression] a number signature takes a numeric key before a template signature (valid, invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function counted<T extends { [index: number]: never; [name: `1${string}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function ranked<T extends { [index: number]: never; [name: `1${bigint}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function uncounted<T extends { [name: `1${string}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['uncounted@3 gives out ArrayBuffer (return)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-4127-2] a broad template key reaches a signature that takes one of its keys alone (invalid, valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function opened<T extends { [name: string]: unknown; [name: `prefix-a${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function fallback<T extends { [name: string]: ArrayBuffer; [name: `prefix-a${string}`]: never }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function split<T extends { [name: `prefix-a${string}`]: string; [name: `prefix-b${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function masked<T extends { [name: `prefix-${string}`]: never } & { [name: `prefix-a${string}`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function hidden<T extends { [name: string]: unknown; [name: `prefix-a${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'opened@1 gives out ArrayBuffer (return)',
+          'fallback@2 gives out ArrayBuffer (return)',
+          'split@3 gives out ArrayBuffer (return)',
         ),
       );
     },
