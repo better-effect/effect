@@ -34,6 +34,7 @@ import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
 import { mergedPartOf } from './merged-pulls.ts';
 import { fingerprintOf } from './cleanup-fingerprint.ts';
+import { keepingPlace } from './cleanup-place.ts';
 import { instanceOf, liveBranchesOf, liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
 import { poolPaths } from './pool-state.ts';
@@ -250,12 +251,27 @@ function wipSweepPart(c: WiringContext): Pick<HousekeepingPorts, 'wipSweep'> {
   return { wipSweep: wipSweepOf(ports, wipSweepMemoryFor(c.memory)) };
 }
 
+function cleanupOf(c: WiringContext, files: RunFiles): HousekeepingPorts['cleanup'] {
+  const home = homeOf(c.deps.env, c.deps.host.userHome);
+  const { runs } = c.deps.files;
+  const memory = cleanupMemoryFor(c.memory);
+  return keepingPlace(
+    {
+      log: c.deps.log,
+      read: () => runs.read(home, HOME_FILES.cleanupPlace),
+      write: (text) => runs.write(home, HOME_FILES.cleanupPlace, text),
+    },
+    memory,
+    worktreeCleanupOf(cleanupPortsOf(c, files), memory),
+  );
+}
+
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
   return {
     log: c.deps.log,
     now: () => c.deps.clock.now(),
     runFolders: (now) => runFoldersOf(c, now),
-    cleanup: worktreeCleanupOf(cleanupPortsOf(c, files), cleanupMemoryFor(c.memory)),
+    cleanup: cleanupOf(c, files),
     branches: () => c.git.branchCount('*', c.plan.flags.baseRef),
     ...(c.plan.config.cloneCare === undefined
       ? {}
