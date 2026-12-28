@@ -1494,6 +1494,7 @@ Each other `Model.Class` is reported and keeps its text. Write its sibling schem
 - the file already declares, imports or exports `UserInsert`, `UserUpdate` or `UserJson`;
 - `z` in the file is something other than a value import of `z` from `zod/mini`;
 - the file uses the class as more than a type or an argument of `Schema.decodeUnknownEffect`, for example in `new User(...)`, `User.insert`, `instanceof User` or `export { User }`;
+- a `Schema.decodeUnknownEffect` call of the class stays as it is, for example under a comment that disables the rule;
 - another `Model.Class`, or a tagged schema that keeps `_tag`, decodes it in one of its fields.
 
 The rule reads one file at a time, so it does not see uses in other files. After the rewrite, `new User(...)` and `User.insert` in another file fail the type check. Decoding gives a plain object, so `instanceof User` no longer works there either.
