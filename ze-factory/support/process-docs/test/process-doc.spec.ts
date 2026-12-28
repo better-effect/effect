@@ -66,6 +66,21 @@ const SAMPLE: Readonly<Record<string, string>> = {
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
 
+const JOBS = 'work/jobs';
+const JOB = `${JOBS}/heal`;
+const JOB_TASK = `${JOB}/docs/task.md`;
+const JOB_STEP = `${JOB}/docs/find.md`;
+const JOB_SIGNS = `${JOB}/docs/knowledge/signs.md`;
+const JOB_LAYOUT = Object.freeze({ ...LAYOUT, jobs: JOBS });
+const JOB_PLACES = placesOf(JOB_LAYOUT);
+const JOB_TREE: Readonly<Record<string, string>> = {
+  [ENTRY]: `# ${ENTRY}\n\n${SWITCH.replace('- Otherwise', `- When the prompt asks to heal: read \`${JOB_TASK}\`.\n- Otherwise`)}`,
+  [JOB_TASK]: `# Task: heal\n\n<steps>\n\n1. \`${JOB_STEP}\`\n\n</steps>\n`,
+  [JOB_STEP]: WORK_TEXT.replace(FACT, JOB_SIGNS),
+  [JOB_SIGNS]: '# Signs\n\n- A sign.\n',
+};
+const LINK_LINE = WORK_TEXT.split('\n').findIndex((line) => line.includes(FACT)) + 1;
+
 const withKnowledge = (file: string): string =>
   WORK_TEXT.replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
 
@@ -595,5 +610,67 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
     expect([...(failures['form'] ?? [])].toSorted()).toStrictEqual(
       [`${name} is not in lower case with hyphens`, `${FACT}:11 is a second title`].toSorted(),
     );
+  });
+
+  it('[PD-5295-1] a tree with a job package reads its docs folder: the task, the step and the knowledge pass, and no other file of the package is read (valid)', () => {
+    const root = sampleTree();
+    const extra = { [`${JOB}/README.md`]: '# x', [`${JOBS}/README.md`]: '# x' };
+    for (const [file, text] of Object.entries({ ...JOB_TREE, ...extra })) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    mkdirSync(path.join(root, JOBS, 'code-only', 'src'), { recursive: true });
+    const docs = readProcessDocs(root, JOB_LAYOUT);
+    expect(docs.kind).toBe('ok');
+    const found = docs.kind === 'ok' ? docs.value : new Map<string, string>();
+    expect([...found.keys()].filter((file) => file.startsWith(JOBS))).toStrictEqual([
+      JOB_STEP,
+      JOB_SIGNS,
+      JOB_TASK,
+    ]);
+    expect(problemsOf(checkProcessDocs(found, JOB_PLACES))).toStrictEqual({});
+    expect(run([...LAYOUT_ARGS, '--jobs', JOBS], root).code).toBe(EXIT_PASS);
+    expect(run([...LAYOUT_ARGS, '--jobs', 'gone'], sampleTree()).code).toBe(EXIT_PASS);
+  });
+
+  it('[PD-5295-2] a job page is held to the rules of its kind: a dead step, a gone link, a wrong form, a product name and a wrong folder are each named (invalid)', () => {
+    const lost = `${JOB}/docs/lost.md`;
+    const gone = 'handbook/repository/knowledge/gone.md';
+    const loose = `${JOB}/docs/steps/x.md`;
+    const found = problemsOf(
+      checkProcessDocs(
+        sampleWith({
+          ...JOB_TREE,
+          [lost]: WORK_TEXT,
+          [loose]: '# X\n',
+          [JOB_STEP]: WORK_TEXT.replace('- Work.', '- Work with Codex.').replace(FACT, gone),
+          [JOB_TASK]: `# Heal\n\n<steps>\n\n1. \`${JOB_STEP}\`\n\n</steps>\n`,
+        }),
+        JOB_PLACES,
+      ),
+    );
+    expect(found).toStrictEqual({
+      links: [`${JOB_STEP}:${String(LINK_LINE)} names ${gone}`],
+      tasks: [`${JOB_TASK}: no task title`],
+      folders: [`${loose} is no task, responsibility or knowledge file of a job`],
+      'off-flow': [`${lost} is on no flow from ${ENTRY}`],
+      'dead-files': [`${lost} is dead`, `${JOB_SIGNS} is dead`],
+      'setup-words': [`${JOB_STEP} names a product or a model`],
+      'extension-points': [`${JOB_STEP} names ${gone}, which is no extension point`],
+    });
+  });
+
+  it('[PD-5295-3] a line of the entry may name the task of a job, and not a step of it (valid, invalid)', () => {
+    const line = (file: string) => `- When the prompt asks to heal: read \`${file}\`.\n- Otherwise`;
+    const entryWith = (file: string) =>
+      `# ${ENTRY}\n\n${SWITCH.replace('- Otherwise', line(file))}`;
+    const agentsOf = (file: string) =>
+      problemsOf(
+        checkProcessDocs(sampleWith({ ...JOB_TREE, [ENTRY]: entryWith(file) }), JOB_PLACES),
+      )['agents'];
+    expect(agentsOf(JOB_TASK)).toBeUndefined();
+    expect(agentsOf(JOB_STEP)).toStrictEqual([
+      `${ENTRY}: no task: - When the prompt asks to heal: read \`${JOB_STEP}\`.`,
+    ]);
   });
 });
