@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { NAMING_OPTIONS } from '@better-effect/lint/internal';
+import { compatTable, NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
 import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
@@ -58,6 +58,7 @@ const LINE_LIMIT_OPTIONS = Object.freeze([
 ]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
+  ...Object.fromEntries(compatTable().map(({ ruleId }) => [ruleId, [ROOT_ERROR]])),
   'explicit-return-type': [on(SRC)],
   'no-duplicate-error-name': [
     on(SRC, [{ platformNames: 'all', namedErrorModules: ref('named-error-modules') }]),
@@ -146,7 +147,6 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
 
 export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
   'no-conflicting-dep-names': [],
-  'no-unchecked-path': [ROOT_ERROR, CHANGED_ON],
   'no-io-outside-op': [
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
