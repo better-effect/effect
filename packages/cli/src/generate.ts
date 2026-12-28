@@ -135,7 +135,7 @@ export function importSites(
   text: string,
 ): readonly { readonly specifier: string; readonly start: number; readonly end: number }[] {
   return preProcessFile(text, true, true).importedFiles.map((item) => ({
-    specifier: String(item.fileName),
+    specifier: item.fileName,
     start: item.pos,
     end: item.end,
   }));

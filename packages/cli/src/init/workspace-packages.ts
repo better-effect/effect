@@ -51,7 +51,7 @@ function textPatterns(text: string): readonly string[] {
   if (inline.startsWith('[')) return inlinePatterns(inline);
   const direct =
     inline === '' || inline.startsWith('#') ? [] : [unquote(inline.split('#', 1)[0]?.trim() ?? '')];
-  const start = (section.index ?? 0) + section[0].length;
+  const start = section.index + section[0].length;
   return [...direct, ...blockPatterns(text, start)];
 }
 
@@ -72,7 +72,10 @@ export const workspacePatterns = (
   workspaceText === undefined ? manifestPatterns(manifest) : textPatterns(workspaceText);
 
 function fixedPart(pattern: string): string {
-  const index = [...pattern].findIndex((character) => '*!?{['.includes(character));
+  const index = ['*', '!', '?', '{', '['].reduce((found, token) => {
+    const next = pattern.indexOf(token);
+    return next >= 0 && (found < 0 || next < found) ? next : found;
+  }, -1);
   return index < 0 ? pattern : pattern.slice(0, index).replace(/\/$/u, '');
 }
 
@@ -112,39 +115,45 @@ function isSkipped(name: string): boolean {
   return name.startsWith('.') || SKIPPED_DIRECTORIES.has(name);
 }
 
+const walkWorkspace = (
+  cwd: string,
+  patterns: readonly string[],
+  folders: Set<string>,
+  absolute: string,
+  relative: string,
+  ports: Ports,
+): Op<void> =>
+  op('walkWorkspace')(async (ctx): Promise<void> => {
+    const listed = await attempt(async () => await ports.fs.list(absolute));
+    if (listed.kind !== 'ok') return;
+    for (const name of [...listed.value].toSorted()) {
+      if (isSkipped(name)) continue;
+      const folder = relative === '' ? name : posix.join(relative, name);
+      const path = directoryPath(cwd, folder);
+      if (matchesPattern(folder, patterns) && (await ports.fs.exists(join(path, 'package.json')))) {
+        folders.add(folder);
+      }
+      await ctx.use(walkWorkspace(cwd, patterns, folders, path, folder, ports));
+    }
+  });
+
 export const readWorkspacePackages = (
   cwd: string,
   patterns: readonly string[],
   ports: Ports,
 ): Op<readonly WorkspacePackage[]> =>
-  op('readWorkspacePackages')(async (): Promise<readonly WorkspacePackage[]> => {
+  op('readWorkspacePackages')(async (ctx): Promise<readonly WorkspacePackage[]> => {
     const folders = new Set<string>();
-    const walk = async (absolute: string, relative: string): Promise<void> => {
-      const listed = await attempt(() => ports.fs.list(absolute));
-      if (listed.kind !== 'ok') return;
-      for (const name of [...listed.value].toSorted()) {
-        if (isSkipped(name)) continue;
-        const folder = relative === '' ? name : posix.join(relative, name);
-        const path = directoryPath(cwd, folder);
-        if (
-          matchesPattern(folder, patterns) &&
-          (await ports.fs.exists(join(path, 'package.json')))
-        ) {
-          folders.add(folder);
-        }
-        await walk(path, folder);
-      }
-    };
     for (const pattern of patterns) {
       if (pattern.startsWith('!') || !safePattern(pattern)) continue;
       const root = fixedPart(pattern);
       const first = root.split('/')[0] ?? '';
       if (root === '' || first.startsWith('.') || SKIPPED_DIRECTORIES.has(first)) continue;
-      await walk(directoryPath(cwd, root), root);
+      await ctx.use(walkWorkspace(cwd, patterns, folders, directoryPath(cwd, root), root, ports));
     }
     const result: WorkspacePackage[] = [];
     for (const folder of [...folders].toSorted()) {
-      const parsed = await attempt(async () =>
+      const parsed = await attempt(async (): Promise<unknown> =>
         JSON.parse(await ports.fs.readText(join(directoryPath(cwd, folder), 'package.json'))),
       );
       const name =

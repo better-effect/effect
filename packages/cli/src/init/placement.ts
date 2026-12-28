@@ -202,7 +202,7 @@ export const readAirlockPlacement = (
 ): Op<AirlockPlacement> =>
   op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
     const base = await ctx.use(snapshotOf(cwd, manifest, ports));
-    const airlocks = await attempt(() => ports.fs.list(`${cwd}/airlocks`));
+    const airlocks = await attempt(async () => await ports.fs.list(`${cwd}/airlocks`));
     const snapshot = {
       ...base,
       files: [
@@ -213,7 +213,7 @@ export const readAirlockPlacement = (
       ],
     };
     const workspaceText = snapshot.files.includes(PNPM_WORKSPACE_FILE)
-      ? await attempt(() => ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
+      ? await attempt(async () => await ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
       : undefined;
     const patterns = workspacePatterns(
       manifest,
