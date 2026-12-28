@@ -66,6 +66,7 @@
     "@better-effect/no-pipe-chains": "ed69d1d594309d2d",
     "@better-effect/no-platform-duplicate": "ed69d1d594309d2d",
     "@better-effect/no-promise-all-in-op": "ed69d1d594309d2d",
+    "@better-effect/no-race-with-sleep": "ed69d1d594309d2d",
     "@better-effect/no-raw-library-call": "ed69d1d594309d2d",
     "@better-effect/no-raw-throw": "ed69d1d594309d2d",
     "@better-effect/no-renamed-api": "ed69d1d594309d2d",
