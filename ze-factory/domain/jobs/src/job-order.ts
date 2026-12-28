@@ -35,7 +35,6 @@ import { prepareIntake } from './intake-pass.ts';
 import type { IntakeOutcome, IntakePolicy } from './intake-types.ts';
 import {
   EVENTS_TAIL,
-  JOB_PHRASE,
   NO_NOTE,
   SUMMARY_MAX,
   TEAM_STATE_FILE,
@@ -45,16 +44,7 @@ import {
 } from './job-order-text.ts';
 import type { JobOrderInput } from './job-order-text.ts';
 
-export {
-  EVENTS_TAIL,
-  JOB_PHRASE,
-  NO_NOTE,
-  SUMMARY_MAX,
-  TEAM_STATE_FILE,
-  intakeLine,
-  jobLine,
-  jobOrderText,
-};
+export { EVENTS_TAIL, NO_NOTE, SUMMARY_MAX, TEAM_STATE_FILE, intakeLine, jobLine, jobOrderText };
 export type { JobOrderInput };
 
 export const TEAM_WINDOW_MS = 86_400_000;
