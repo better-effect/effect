@@ -560,7 +560,9 @@ describe('airlock library', () => {
       dependencies: { '@team/doors': '*' },
     });
   });
+});
 
+describe('airlock library edge cases', () => {
   it('[ALB-18] unrelated spellings, computed expressions and local loaders are inert', async () => {
     const literal = "'../../../airlocks/unknown.ts'";
     const call = `require(${literal})`;
