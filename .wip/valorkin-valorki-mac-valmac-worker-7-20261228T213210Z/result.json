@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T213210Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Request changes to #449 in plan review round 5. Four bugs reproduced on both hosts involving nested transactions, unrelated use calls, type-only drivers and mixed airlock imports. A fifth finding covers the retry compatibility requirements of DL-121 and DL-236. The prior four findings were answered.",
+  "verification": "Read the original request, issue, previous verdicts and answers, Q482, D1, migration and recipe plans, API specs, CLI templates, generator, report-stage and lint mapping and compatibility tables. inputs/plan-base-check.txt exited 1. Both #5167 edits still fit at 733a826b. inputs/changed-lint.txt exited 1 with eight findings in 32 files, all covered. inputs/plan-proof.md said none. Reconstructed the draft and requested a director run. inputs/test-report-r1.md sections 1–7 passed 8 mapping, 6 baseline, 16 catalogue, 6 format, 67 rule, 78 shapes and 3 CLI tests. Section 8 failed 40 of 44 checks in migrate-sql-review.spec.ts, with the same four issues on both hosts. AC1 pg without Drizzle should write and import Kysely with retry off. CLI probe passed. AC2 unsupported drivers should stay with a replacement row. Mixed ClickHouse value case passed, type-only cases failed. AC3 pnpm check should pass. FM-08 and CLB-1 passed, full check not run. AC4 Drizzle projects should get Drizzle. Both CLI report directions passed, same-file conflict cases failed. AC5 no driver should be quiet. Rule probe passed. AC6 rerun should be stable with no retries. Basic output cases passed, CLI rerun planned. AC7 nested pg should use savepoints and unconfirmed libSQL pairs should stay. Plain cases passed the focused probes, wrapped pairs failed. AC8 side effects should run once with opt-in explained. Option observed, transaction.ts and TX-30–33 read, no runtime test or live database run. Compatibility marking is missing. Details and fixes in bodies/verdict.md.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
