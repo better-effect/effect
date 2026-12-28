@@ -15,19 +15,36 @@ export interface KindTarget {
 const FENCE = Object.freeze(/^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/u);
 const FENCE_END = Object.freeze(/^ {0,3}(`{3,}|~{3,}) *$/u);
 const FENCE_MARK = Object.freeze(/^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*(?:```|~~~)/u);
-const RAW_HTML = Object.freeze(/<(?:pre|code|script|style|textarea)\b|<\?|<!(?!--)/iu);
-const NEW_BLOCK = Object.freeze(/^ {0,3}(?:> ?)*(?:[-+*] +\S|#{1,6} )/u);
-const EMPTY = Object.freeze(/^[ >]*$/u);
-const SKIPPED = Object.freeze(/^[ \t]*(?:#|$)/u);
-const UNSURE = Object.freeze(/[`<"“«\t]|\]\(/u);
-const PERSON = Object.freeze(
-  /^ {0,3}(?:> {0,4})*(?:(?:[-+*]|\d{1,9}[.)]) {1,4}){0,2}(?:[A-Za-z0-9][A-Za-z0-9 ,]*[.!?] {1,4})*(?:\*\*|__|[*_])?(?:A person|The owner) builds this(?: issue\b|(?=[.!*_]|$))/u,
+const HTML_THAT_HIDES = Object.freeze(
+  /<(?:pre|code|script|style|textarea|samp|kbd|tt|xmp|del|strike|s|template)\b|<\?|<!(?!--)/iu,
 );
+const CAN_HOLD_MARKUP = Object.freeze(/[<>`~]/u);
+const ONE_WHOLE_COMMENT = Object.freeze(/^ {0,3}<!--(?:(?!-->).)*--> *$/u);
+const INTERRUPTS_PARAGRAPH = Object.freeze(/^ {0,3}(?:> ?)*(?:[-+*] +\S|#{1,6} )/u);
+const BLANK_IN_QUOTE = Object.freeze(/^[ >]*$/u);
+const SKIPPED_IN_SHELL = Object.freeze(/^[ \t]*(?:#|$)/u);
+const OPENS_HIDDEN_TEXT = Object.freeze(/[`<"“”„‟«»‘‚‛‹›~$\t[]|&#?\w+;|(?<![\p{L}\p{N}])'/u);
+const NO_CODE_INDENT = Object.freeze(/^(?!.* {5}\S)/u);
+const QUOTES_AND_LISTS = Object.freeze(/ {0,3}(?:> {0,4})*(?:(?:[-+*]|\d{1,9}[.)]) {1,4}){0,2}/u);
+const PLAIN_TEXT_BEFORE = Object.freeze(
+  /(?:[*_]{0,3}[\p{L}\p{N}(](?:[^`<>"“”„‟«»‘’‚‛‹›~$|&\\[\]\t']|(?<=\p{L})['’](?=\p{L}))*[.!?][*_]{0,3} {1,4})?/u,
+);
+const EXACT_SENTENCE = Object.freeze(
+  /(?:\*\*|__|[*_])?(?:A person|The owner) builds this(?: issue\b(?![-'’]| *\?)|(?=[.!*_]|$))/u,
+);
+const PERSON_LINE = Object.freeze(
+  new RegExp(
+    [NO_CODE_INDENT, QUOTES_AND_LISTS, PLAIN_TEXT_BEFORE, EXACT_SENTENCE]
+      .map((part) => part.source)
+      .join(''),
+    'u',
+  ),
+);
+const LONGEST_COMMAND = 1000;
 const START = Object.freeze(
   /^gh (?:api|pr view|pr checks|pr list|run view|run list|issue view|issue list)(?:\s|$)/u,
 );
 const PLAIN_COMMAND = Object.freeze(/^(?:[^'"\\;&|<>`$]|'[^']*'|"(?:[^"\\`$]|\\.)*")*$/u);
-const EXPANDS = Object.freeze(/\{\S*(?:,|\.\.)\S*\}/u);
 const words = (): RegExp => /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"])+/gu;
 const quoted = (): RegExp => /'([^']*)'|"((?:[^"\\]|\\.)*)"/gu;
 const substitutions = (): RegExp => /\$\(([^()`$]*)\)/gu;
@@ -56,6 +73,13 @@ function leavesCommentOpen(line: string, open: boolean): boolean {
   return from === to ? open : from > to;
 }
 
+function withoutComments(line: string): string {
+  return line
+    .split('-->')
+    .map((part) => part.split('<!--', 1)[0] ?? '')
+    .join('');
+}
+
 function fencedLine(scan: Scan, fence: Fence, line: string): boolean {
   if (line.trim() !== '' && line.length - line.replace(/^ +/u, '').length < fence.indent) {
     return false;
@@ -75,17 +99,24 @@ function commentLine(scan: Scan, line: string): boolean {
   return !FENCE_MARK.test(line);
 }
 
+function plainLine(scan: Scan, line: string): boolean {
+  scan.html &&= line.trim() !== '';
+  scan.prose.push(line);
+  return true;
+}
+
 function openLine(scan: Scan, line: string): boolean {
+  if (!CAN_HOLD_MARKUP.test(line)) return plainLine(scan, line);
   const [, indent, mark] = FENCE.exec(line) ?? [];
   if (indent !== undefined && mark !== undefined) {
     scan.fence = { indent: indent.length, mark, lines: [] };
     scan.prose.push('');
     return !scan.html;
   }
-  const bare = line.replaceAll(/<!--.*?-->/gu, '');
+  const bare = withoutComments(line);
   scan.html = line.trim() !== '' && (scan.html || bare.includes('<'));
   scan.comment = leavesCommentOpen(line, false);
-  scan.prose.push(line);
+  scan.prose.push(!scan.html && ONE_WHOLE_COMMENT.test(line) ? '' : line);
   return !FENCE_MARK.test(line);
 }
 
@@ -96,20 +127,23 @@ function takes(scan: Scan, line: string): boolean {
 
 function scanOf(body: string): Scan {
   const scan: Scan = { fence: undefined, comment: false, html: false, prose: [], blocks: [] };
-  if (!RAW_HTML.test(body)) body.split(/\r\n?|\n/u).every((line) => takes(scan, line));
+  if (!HTML_THAT_HIDES.test(body)) body.split(/\r\n?|\n/u).every((line) => takes(scan, line));
   return scan;
 }
 
 export function saysPersonBuilds(body: string): boolean {
-  let before = '';
+  let doubt = false;
+  let html = false;
   return scanOf(body).prose.some((line) => {
-    if (EMPTY.test(line)) {
-      before = '';
+    if (line.trim() === '' || (!html && BLANK_IN_QUOTE.test(line))) {
+      doubt = false;
+      html = false;
       return false;
     }
-    if (NEW_BLOCK.test(line)) before = '';
-    const said = PERSON.test(line) && !UNSURE.test(before);
-    before += `${line}\n`;
+    if (!html && INTERRUPTS_PARAGRAPH.test(line)) doubt = false;
+    const said = !doubt && PERSON_LINE.test(line);
+    doubt ||= OPENS_HIDDEN_TEXT.test(line);
+    html ||= line.includes('<');
     return said;
   });
 }
@@ -124,17 +158,25 @@ function readsFolded(command: string): string {
   );
 }
 
+function expandsBraces(command: string): boolean {
+  return command
+    .replaceAll(quoted(), '_')
+    .split(/\s/u)
+    .some((word) => word.includes('{') && (word.includes(',') || word.includes('..')));
+}
+
 function onlyReads(written: string): boolean {
+  if (written.length > LONGEST_COMMAND) return false;
   const command = readsFolded(written);
   if (!START.test(command) || !PLAIN_COMMAND.test(command)) return false;
-  if (EXPANDS.test(command.replaceAll(quoted(), '_'))) return false;
+  if (expandsBraces(command)) return false;
   const parts = command.match(words()) ?? [];
   return !parts.some((word) => WRITE_FLAG.test(word.replaceAll(quoted(), '$1$2')));
 }
 
 export function holdsCheckCommand(body: string): boolean {
   return scanOf(body).blocks.some((lines) => {
-    const commands = lines.filter((line) => !SKIPPED.test(line));
+    const commands = lines.filter((line) => !SKIPPED_IN_SHELL.test(line));
     const [command] = commands;
     return command !== undefined && commands.length === 1 && onlyReads(command);
   });
