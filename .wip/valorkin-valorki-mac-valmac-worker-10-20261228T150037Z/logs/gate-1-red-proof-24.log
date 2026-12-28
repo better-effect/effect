@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T15:15:00.263Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/domain/worktrees"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 0,
+    "tests": 94,
+    "failedTests": 0,
+    "passedTests": 94,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 165,
+    "build": 51,
+    "tests": 114
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-01] the ahead mark passes the run id, owner and ahead checks, and a slot run id is not an ahead mark (valid, invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-02] the note keeps sha, state, issue, branch and time, and a note that is short, unknown or negative is not read (valid, invalid, exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-03] row 3 with no local branch and no remote branch adds a new branch, marks it with the ahead mark and the instance, prepares it and writes the note with the head sha (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-04] row 8 with a local branch of no own commit and a remote branch fast-forwards to it, catches up to origin/main, finds no manifest change and is ready (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-22] a diverged branch gets no merge commit ahead of the claim; the adoption makes and names it, and an adoption that holds the head does not (valid, invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-05] a taken red-12 or red-12-2 gives skipped with no add and no exec call, and a name of another issue does not block it (invalid, valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-06] rows 5, 6 and 7 (the branch is checked out elsewhere or has own commits) give skipped with no add (invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-07] a branch that changes a manifest file, and a manifest comparison that fails, give skipped with no add and no exec call (invalid, exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-08] a failed prepare removes the tree once with no force and gives failed with removed true (exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-09] a stop flag during the prepare gives stopped with no removal (exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-10] a failed add gives failed with no exec call and no removal (exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-11] a plan that needs no worktree, and a facts read that fails, give skipped (invalid, exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-12] adopting a tree whose head is the note sha marks it with the claim run id, records it once as made by this run and is fresh (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-13] adopting after the head moved to a newer origin/main gives a tree that is not fresh (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-14] adopting gives none and writes no mark when the mark changed, the instance differs, a process works inside, an operation runs, the status is dirty or the branch differs (invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-15] a build daemon of the tree does not stop the adoption (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-16] an adoption whose fast-forward to the remote branch conflicts after the mark gives failed with the record, and a failed git read gives none (exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-17] dropping a clean ahead tree removes it with no force, and the git log holds no branch delete, reset, clean, stash or prune (valid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-18] dropping keeps the tree and names a reason for another mark, a moved head, a dirty status or a busy tree (invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-19] a removal that git refuses keeps the tree with the reason (exceptional)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-20] a scan returns the ahead trees of this owner and instance with their note, with no note as undefined, and skips slot marks, other instances and other folders (valid, invalid)
+- test/ahead.spec.ts :: ahead worktrees > [ADAH-21] a scan where the mark cannot be read skips the tree and does not throw, and a scan with no worktree list gives none (exceptional)
+- test/leftover.spec.ts :: leftover > [ADWT-50] an owned leftover with two commits and a clean tree is reused: the plan reuses it, with the head, the commits and the catch-up with origin/main in the input file (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-51] an owned leftover with no commit and a dirty tree is reused, and the input file lists the changed files; with a remote branch it fast-forwards to it (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-52] an owned leftover that holds nothing is removed with the plain remove, and the fresh worktree takes the base name, never a longer suffix (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-53] an empty owned leftover with a suffix is removed, and a look-alike that holds the base name stays: the fresh worktree takes the freed suffix (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-53B] an empty owned leftover with a two-digit suffix is found and removed, and a name past -99 is no leftover of the issue (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-54] a commit that the remote branch holds is no work: a leftover whose head is behind the remote branch and holds nothing else is removed (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-55] makeWorktree of a resume plan marks the worktree with the new run, catches up by fast-forward only, adds and removes nothing, and hands the input text on (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-95] the input text and the note of a resumed worktree give the head and the commits as they are after the catch-up, not before it (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-95B] when the worktree cannot be inspected again after the catch-up, the text of the first inspection is handed on (exceptional)
+- test/leftover.spec.ts :: leftover > [ADWT-56] two owned leftovers with work: the one of the newest run is reused and the other stays untouched (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-57] a leftover whose branch has diverged from the remote with no conflict is reused, the read merges nothing, and the plan holds a new worktree at the remote branch for a merge that git refuses (valid)
+- test/leftover.spec.ts :: leftover > [ADWT-58] a worktree that the runner did not make is left alone: no mark, a mark of another login or machine, a mark that is no run id, a look-alike name, another item, another state, a path outside the folder (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-59] the same look-alikes are left alone by the start prune (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-60] an owned leftover with a process of its own working in it is neither reused nor removed; a daemon of the build tool is no process of a run, found by the full command line that names the nx daemon server script under the node_modules of this worktree, never by the program name node (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-83] an empty owned leftover with a live nx daemon in it is pruned by the plain remove alone: the prune signals nothing, runs no command and reads no pid from a file (valid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-84] a leftover of the same login and machine but of another runner instance is untouched: no reuse, no removal, and the name stays taken, for the prune of the item and for the start prune (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-85] a leftover whose run is still live in the director state is untouched, also when the instance is this one, and an ended run of the same instance is pruned beside it (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-86] a mark in the old format, with no instance, is not owned: the leftover stays for a person, whether it holds work or nothing (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-87] a run that is not known to have ended, an unreadable director state and a runner with no instance leave the leftover alone (exceptional)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, .astro, a tsbuildinfo file and the generated .husky/_ are no work, also deeper in the tree (valid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-89] a leftover that holds ignored files outside the build and cache folders is kept, never pruned, and is resumed with the files named in the input file, also when it has no commit and no change (invalid, valid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-89B] a git error while the ignored files are listed leaves the leftover alone (exceptional)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-94] the inspection is made again while the lock is held, right before the remove: a leftover that became dirty only after the first look is not removed, in the read of the item and in the start prune (exceptional)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-94] the inspection is made again while the lock is held, right before the remove: a leftover that became busy only after the first look is not removed, in the read of the item and in the start prune (exceptional)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-94] the inspection is made again while the lock is held, right before the remove: a leftover that became live only after the first look is not removed, in the read of the item and in the start prune (exceptional)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-62] a run that continues a paused claim keeps its own continuation, and an empty owner or no leftover option reads no leftover (invalid)
+- test/leftover.spec.ts :: leftover ownership and start prune > [ADWT-63] a git error in head while the leftover is inspected leaves it alone: no removal, no reuse, the name stays taken so the next suffix is used (exceptional)
+
+Note: list truncated (showing 50 of 94).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

@@ -1,0 +1,3 @@
+RED scope (DL-423): allowed by the approved red-files list of #2125:
+tools/config/lint/borrowed.ts
+RED scope (Q42, Q43): all files changed since 5f0dd51 are in scope

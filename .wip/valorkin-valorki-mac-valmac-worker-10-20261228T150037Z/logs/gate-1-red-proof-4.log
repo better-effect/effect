@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T15:13:29.615Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/kernel"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 0,
+    "tests": 66,
+    "failedTests": 0,
+    "passedTests": 66,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 309,
+    "build": 30,
+    "tests": 279
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-13] the call receives the run's own signal
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-13] no AbortController is allocated per call
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-13] aborting the run flips the signal while the call is pending
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] after an abort the airlock waits for the call to settle, then ends aborted with the reason
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] a call that honours the signal ends the op aborted as soon as it rejects with the reason
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] a late non-abort rejection after the abort is classified, the failure wins and the reason is errors
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] an already aborted signal never invokes the call
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] the abort listener is removed after settlement
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] the abort listener is removed after an abort as well
+- test/airlock-signal.spec.ts :: core/airlock > [B-Effect-coreconc01-61] an abort that is observed before the airlock continues wins over a value already queued
+- test/airlock-signal.spec.ts :: core/airlock > [B-Config-coreother01-19] a pending source read that is aborted ends aborted, not as a failure
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] the call may return a plain value or a thenable: the number 7
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] the call may return a plain value or a thenable: the undefined value
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] the call may return a plain value or a thenable: a hand-made object with only a then method resolving 8
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] a rejection goes through classify and the op fails with exactly what classify returned
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] a synchronous throw inside the call is classified the same way
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: the string "text"
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: undefined
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: null
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: 0
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: a NamedError error instance
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: a plain object { code: 1 }
+- test/airlock.spec.ts :: core/airlock > [B-Effect-coreconc01-12] the call and classify are each called with exactly one argument and no this
+- test/airlock.spec.ts :: core/airlock > [new] the failure of an airlocked call fails the enclosing op through use
+- test/airlock.spec.ts :: core/airlock > [new] a classify that throws ends the op as a defect with the thrown value
+- test/airlock.spec.ts :: core/airlock > [new] a classify that throws for a synchronous throw of the call is a defect too
+- test/airlock.spec.ts :: core/airlock > [new] building the op calls nothing
+- test/airlock.spec.ts :: core/airlock > [new] running the same op twice calls the call twice
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-01] a failure gives its error, the very same object
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-01] a failure whose error is undefined gives undefined
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect gives the defect even when it is not an Error: undefined
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect gives the defect even when it is not an Error: null
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect gives the defect even when it is not an Error: a string
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect gives the defect even when it is not an Error: the number 0
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect gives the defect even when it is not an Error: a symbol
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-02] a defect that is an Error gives that same Error
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-03] an aborted result gives the reason
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-03] an aborted result with an undefined reason gives undefined
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-04] the errors list is ignored for every kind
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-05] it accepts the narrowed shapes of err, airlockSync and settleSync with no type argument
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-07] panic of the cause of an aborted result throws the reason itself
+- test/cause-of.spec.ts :: kernel/cause-of > [ACL-07] panic of the cause of a defect keeps a non-Error value as it is
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] run resolves the value as an ok outcome
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] run drives the op call and reshapes its result
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] run without deps when none are required
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] extra keys in deps are accepted
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] a hand-written function is run like any op
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object
+- test/run.spec.ts :: core/run > [B-Effect-coreconc01-06] any value can be the failure: "text"
+
+Note: list truncated (showing 50 of 66).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

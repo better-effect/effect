@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20261228T150037Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Repaired [SP-05] to check later notifications on the same bell while retaining the fresh-bell controls. The spec passes 8 of 8 tests and changed-lint reports 0 findings across 74 files.",
+  "verification": "Read the edited [SP-05] in ze-factory/apps/tap-bridge/test/spool-files.spec.ts. inputs/test-report-r2.md reports that this spec ran at 5b4e19383aa142c1eb77378a3e95760f3734337e with 8 tests and 0 failures. inputs/target-runs/r2-2-tools-changed-lint.log reports changed-lint: 74 files, 0 findings. The pre-edit reports inputs/target-runs/r1-1-zf-tap-bridge-typecheck.log, r1-2-zf-tap-bridge-lint.log, and r1-3-tools-changed-lint.log also show exit code 0; lint contains existing warnings. These are run reports, not claims about the red handoff gates.",
+  "change": {
+    "base": "5b4e19383aa142c1eb77378a3e95760f3734337e",
+    "message": "test(tools): restore reused bell coverage in spool files"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/dispute-accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "dispute-accept"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-red.md",
+      "ai-sdlc/routes/in-red-after-a-dispute.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md"
+    ],
+    "offPath": []
+  }
+}
