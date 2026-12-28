@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T181406Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan stands on e46db1bc. KEX-01 goes from 26 to 27 names, and NO_OPTION_PACKAGES becomes schema and tracing-channel, as plan review 6 asked. GREEN commits the regenerated kernel API report, and the tracing page names the frozen-context limit. The design did not change. Changed-lint of the whole change on the new Base stays open.",
+  "verification": "Scenario: a Node service subscribes to the diagnostics channels and runs ops that end ok, fail, throw, abort, nest or are forwarded. inputs/test-report-r1.md, on e46db1bc with the planned logic and both corrected hunks: tracing-channel 17/17 and observer 5/5 (AC 1-7, 11), resolved-fields 7/7 (AC 11), runtime-tags 3/3 (AC 8), entry-points 17/17, options-read-once 6/6, raw-sites 68/68, comment-sites 21/21, core run-hook 8/8 and run-hook-edges 7/7 (AC 9, 10). That patch left out the kit, docs and generator files. RB-941-1 and CGN-05 were not repeated: their passes are from 6b4aaf60. inputs/target-runs/r1-2-tools-changed-lint.log: exit 0, 4 files, 0 findings, only the RED kernel stub, its export and the two corrected specs. The lint of the whole proof is from 6b4aaf60. inputs/plan-base-check.txt exited 1 with four files. I read the planned places of all four on e46db1bc: two blocks changed, and the edits of kernel internal/index.ts and ze-factory.json still fit. AC 10 stays open until the full CI of the integrated branch.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/worktree.md",
+        "missing": "whether the patch of a request can name a file of the run folder other than inputs/plan-proof.patch"
+      }
+    ]
+  }
+}
