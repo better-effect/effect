@@ -11,8 +11,9 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
-import { declaredNames } from '../../kit/emitted-names.ts';
+import { declaredNames, emittedName } from '../../kit/emitted-names.ts';
 import { importDeclarations } from '../../kit/imports.ts';
+import { keepsFix } from '../../kit/keep-comments.ts';
 import {
   childOf,
   declaredVariablesAt,
@@ -132,6 +133,63 @@ function isTypeUse(parent: NodeRecord | undefined): boolean {
   return parent['exportKind'] === 'type' || parentOf(parent)?.['exportKind'] === 'type';
 }
 
+const LINT_DIRECTIVE = Object.freeze(
+  /^\s*(?:eslint|oxlint|rslint)-(disable-next-line|disable-line|disable|enable)(?:\s+([^]*))?$/u,
+);
+
+function directiveRules(text: string | undefined): readonly string[] {
+  const reason = text?.split(/\s--\s/u, 1)[0]?.trim();
+  return reason === undefined || reason === '' ? [] : reason.split(/\s*,\s*|\s+/u);
+}
+
+function targetsRule(rules: readonly string[], rule: string): boolean {
+  return rules.length === 0 || rules.includes(rule);
+}
+
+function isDisabledAt(sourceCode: SourceCode, offset: number, rule: string): boolean {
+  const line = sourceCode.getLocFromIndex(offset).line;
+  const comments = sourceCode.getAllComments().map((comment) => ({
+    line: sourceCode.getLocFromIndex(rangeOf(comment)[0]).line,
+    end: rangeOf(comment)[1],
+    directive: LINT_DIRECTIVE.exec(comment.value),
+  }));
+  let allDisabled = false;
+  let ruleDisabled = false;
+  for (const comment of comments) {
+    const [, kind, rawRules] = comment.directive ?? [];
+    if (kind === undefined) continue;
+    const rules = directiveRules(rawRules);
+    if (kind === 'disable-next-line' && comment.line + 1 === line && targetsRule(rules, rule)) {
+      return true;
+    }
+    if (kind === 'disable-line' && comment.line === line && targetsRule(rules, rule)) return true;
+    if (comment.end > offset) continue;
+    if (kind === 'disable') {
+      if (rules.length === 0) allDisabled = true;
+      else if (rules.includes(rule)) ruleDisabled = true;
+    } else if (kind === 'enable') {
+      if (rules.length === 0) {
+        allDisabled = false;
+        ruleDisabled = false;
+      } else if (rules.includes(rule)) ruleDisabled = false;
+    }
+  }
+  return allDisabled || ruleDisabled;
+}
+
+function decoderIsMigrated(call: NodeRecord, file: SchemaFile): boolean {
+  const callee = childOf(call, 'callee');
+  if (callee === undefined) return false;
+  const [start] = rangeOf(call);
+  return (
+    !isDisabledAt(file.sourceCode, start, 'migrate-schema') &&
+    keepsFix(file.sourceCode, {
+      range: rangeOf(callee),
+      text: emittedName(file.sourceCode, 'decode'),
+    })
+  );
+}
+
 function isKeptUse(identifier: unknown, file: SchemaFile): boolean {
   const parent = isRecord(identifier) ? parentOf(identifier) : undefined;
   if (isTypeUse(parent)) return true;
@@ -139,6 +197,7 @@ function isKeptUse(identifier: unknown, file: SchemaFile): boolean {
     parent?.['type'] === 'CallExpression' &&
     parent['callee'] !== identifier &&
     schemaMember(parent['callee'], file.bindings, 'Schema') === 'decodeUnknownEffect' &&
+    decoderIsMigrated(parent, file) &&
     !isInsideModelClass(parent, file.bindings) &&
     !isInsideKept(file, parent)
   );
