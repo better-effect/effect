@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T202815Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 4 for the round 20 plan: 107 cases fail on assertions, now including the two batch retry cases. Main's boundaries spec is kept, the API spec call wording is corrected and 11 touched passing cases are marked [regression].",
+  "verification": "Read test-report-r1-4 to r1-8 (merged head 01fef562 plus the batch and API spec edits): 107 failed cases, all AssertionError, from the old two-argument call; batch B-Request-coreother04-14 and BCW-36 get ok('v1') for aborted 'left'; boundaries 11/11 and SPCO copies 5/5 pass. Public interfaces compared by the branch diff: core.d.ts, recipe-node.d.ts, api-spec-all.md; no src change. cache typecheck, lint and changed-lint logs exit 0. Later edits change only case titles, not run since.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "01fef562466879158157d647a2c3da664470a1af",
+    "message": "test(cache): move the batch retry case to one call object, mark passing cases and fix the call wording (#454)"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
