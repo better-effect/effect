@@ -187,7 +187,16 @@ export function knownKeys(): KeyTable {
     },
     cleanup: { keys: { removeMerged: 'value', passSeconds: 'value' } },
     detachedJobs: { keys: { enabled: 'value' } },
-    intake: { keys: { runnerTakes: 'value', skipIdlePass: 'value', batch: 'value' } },
+    intake: {
+      keys: {
+        runnerTakes: 'value',
+        skipIdlePass: 'value',
+        batch: 'value',
+        setsKinds: 'value',
+        readsOnce: 'value',
+        clearsEvents: 'value',
+      },
+    },
     jobs: { keys: { fromAnswer: 'value' } },
     cloneCare: {
       keys: { everyHours: 'value', mergedBranches: 'value', mergedBranchDays: 'value' },

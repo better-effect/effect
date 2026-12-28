@@ -395,4 +395,11 @@ describe('render-rules-page command', () => {
     );
     expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
   });
+
+  it('[RP-21] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
+    const tableRow = tableLinesOf(committedPage()).find((line) =>
+      line.startsWith('| `local/no-pass-through-module` '),
+    );
+    expect(tableRow ?? '').toContain('in `src`, `tool-package-src`, `tool-scripts`');
+  });
 });
