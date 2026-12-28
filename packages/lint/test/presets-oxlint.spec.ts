@@ -2,19 +2,13 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
-import {
-  MIGRATE_EXTRA,
-  RECOMMENDED_IDS,
-  RECOMMENDED_NOT_MIGRATE,
-  TYPES_ROWS,
-  sorted,
-} from './support/preset-members.ts';
-import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson } from './support/preset-rows.ts';
+import { MIGRATE_EXTRA, RECOMMENDED_IDS, TYPES_ROWS, sorted } from './support/preset-members.ts';
+import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON } from './support/preset-rows.ts';
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
@@ -84,7 +78,7 @@ describe('[presets] generated presets', () => {
     const builtins = await oxlintBuiltinIds();
     const ours = new Set(Object.keys(rules).map(fullId));
     for (const name of ['recommended', 'migrate-from-effect']) {
-      const json = oxlintJson(name);
+      const json = oxlintJSON(name);
       expect(Array.isArray(json.jsPlugins), `${name} jsPlugins`).toBe(true);
       const ruleIds = Object.keys(json.rules);
       expect(ruleIds.length, name).toBeGreaterThan(0);
@@ -153,19 +147,13 @@ describe('[presets] generated presets', () => {
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       const generated: PresetRules = presets[name];
-      const json = oxlintJson(name).rules;
+      const json = oxlintJSON(name).rules;
       const typed = new Set(
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
       for (const [id, level] of Object.entries(generated)) {
-        let expected: unknown = level;
-        if (id === fullId('prefer-zod-mini')) expected = [level, { validator: 'zod/mini' }];
-        else if (typed.has(id)) expected = undefined;
-        expect(json[id], `${name}: ${id}`).toStrictEqual(expected);
+        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
       }
-      expect(json[fullId('prefer-zod-mini')], `${name}: prefer-zod-mini`).toStrictEqual(
-        name === 'recommended' ? ['warn', { validator: 'zod/mini' }] : undefined,
-      );
     }
   });
 });
@@ -174,17 +162,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
     const cases: readonly (readonly [PresetName, readonly string[]])[] = [
       ['recommended', RECOMMENDED_IDS],
-      [
-        'migrate-from-effect',
-        [
-          ...RECOMMENDED_IDS.filter((id) => !RECOMMENDED_NOT_MIGRATE.includes(id)),
-          ...MIGRATE_EXTRA,
-        ],
-      ],
+      ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
     ];
     for (const [name, ids] of cases) {
       const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
-      const json = oxlintJson(name).rules;
+      const json = oxlintJSON(name).rules;
       expect(
         sorted(
           Object.keys(json)
@@ -194,29 +176,20 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         name,
       ).toStrictEqual(expected);
       expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
-      for (const id of expected) {
-        const entry = json[fullId(id)];
-        if (id === 'prefer-zod-mini') {
-          expect(entry, `${name}: ${id}`).toStrictEqual([
-            presets[name][fullId(id)],
-            { validator: 'zod/mini' },
-          ]);
-        } else {
-          expect(entry, `${name}: ${id}`).toBe(presets[name][fullId(id)]);
-        }
-      }
+      for (const id of expected)
+        expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(63);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(75);
+    expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(66);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(78);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
+      expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ]);
     }
     for (const id of ['no-eval', 'no-new-func']) {
-      expect(oxlintJson('recommended').rules[id], id).toBe('error');
-      expect(oxlintJson('migrate-from-effect').rules[id], id).toBeUndefined();
+      expect(oxlintJSON('recommended').rules[id], id).toBe('error');
+      expect(oxlintJSON('migrate-from-effect').rules[id], id).toBeUndefined();
     }
   });
 
@@ -226,7 +199,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-comments'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+      expect(Object.keys(oxlintJSON(name).rules), name).not.toContain(fullId('no-comments'));
     }
   });
 
@@ -235,7 +208,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('see-link-resolves'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('see-link-resolves'));
+      expect(Object.keys(oxlintJSON(name).rules), name).not.toContain(fullId('see-link-resolves'));
     }
   });
 });
