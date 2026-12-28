@@ -443,13 +443,12 @@ function callRows(
 }
 
 function setRows(
-  node: ESTree.NewExpression,
+  { callee, arguments: [input] }: ESTree.NewExpression,
   seen: ReadonlySet<Variable>,
   sourceCode: SourceCode,
 ): readonly Value[] | undefined {
-  const [input] = node.arguments;
   if (input === undefined || input.type === 'SpreadElement') return undefined;
-  if (builtInName(node.callee, sourceCode) !== 'Set') return undefined;
+  if (builtInName(callee, sourceCode) !== 'Set') return undefined;
   return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) => rowsOf(owner, sourceCode));
 }
 
