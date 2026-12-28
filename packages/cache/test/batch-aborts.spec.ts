@@ -91,7 +91,7 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[2]]);
   });
 
-  it('[B-Request-coreother04-05] a key stays in the window while another caller waits for it', async () => {
+  it('[BATCH478-06] ledger B-Request-coreother04-05: a key stays in the window while another caller waits for it', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
@@ -105,7 +105,7 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[1]]);
   });
 
-  it('[B-Request-coreother04-05] an empty window calls no loader, holds no timer and leaves nothing behind', async () => {
+  it('[BATCH478-07] ledger B-Request-coreother04-05: an empty window calls no loader, holds no timer and leaves nothing behind', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
@@ -144,7 +144,7 @@ describe('cache/batch aborts', () => {
     expect(signal.reason).toBe('second');
   });
 
-  it('[BCW-01] callers that stay get their value after another caller left the started loader', async () => {
+  it('[BCW-478-02] BCW-01: callers that stay get their value after another caller left the started loader', async () => {
     const started = deferred<undefined>();
     const gate = deferred<undefined>();
     const get = batch<number, string, Error>(async (keys) => {
@@ -161,7 +161,7 @@ describe('cache/batch aborts', () => {
     expect(await stayer.done).toEqual(okFor(2));
   });
 
-  it('[BCW-01] a caller whose signal is already aborted opens no window', async () => {
+  it('[BCW-478-03] BCW-01: a caller whose signal is already aborted opens no window', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
@@ -212,7 +212,7 @@ describe('cache/batch aborts', () => {
     ['first', 0, 1],
     ['second', 1, 0],
   ] as const)(
-    '[B-Request-coreother04-08] memo over batch keeps a shared load when the %s caller leaves',
+    '[BATCH478-08] ledger B-Request-coreother04-08: memo over batch keeps a shared load when the %s caller leaves',
     async (_label, leaving, staying) => {
       const clock = fakeClock();
       const { seen, load } = recording();

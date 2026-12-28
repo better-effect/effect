@@ -73,7 +73,7 @@ describe('cache/batch', () => {
     expect(seen).toEqual([[3, 1, 2]]);
   });
 
-  it('[B-Request-coreother04-22] a call made after awaited microtasks joins the open window', async () => {
+  it('[BATCH478-01] ledger B-Request-coreother04-22: a call made after awaited microtasks joins the open window', async () => {
     const { seen, load } = recording();
     const get = batch(load);
     const first = call(get(1));
@@ -92,19 +92,19 @@ describe('cache/batch', () => {
     }
   });
 
-  it('[B-Request-coreother04-03] a failure of the whole call reaches every caller', async () => {
+  it('[BATCH478-02] ledger B-Request-coreother04-03: a failure of the whole call reaches every caller', async () => {
     const get = batch<number, string, Error>(async () => await Promise.resolve(err(MISSING)));
     for (const outcome of await callAll(get, [1, 2])) {
       expect(outcome.kind === 'failure' && outcome.error).toBe(MISSING);
     }
   });
 
-  it('[B-Request-coreother04-03] a loader that throws gives every caller the same defect', async () => {
+  it('[BATCH478-03] ledger B-Request-coreother04-03: a loader that throws gives every caller the same defect', async () => {
     const get = batch<number, string, Error>(() => throwNow(BOOM));
     expectSameDefect(await callAll(get, [1, 2]), BOOM);
   });
 
-  it('[B-Request-coreother04-03] a loader that rejects gives every caller the same defect', async () => {
+  it('[BATCH478-04] ledger B-Request-coreother04-03: a loader that rejects gives every caller the same defect', async () => {
     const get = batch<number, string, Error>(async () => await Promise.reject(BOOM));
     expectSameDefect(await callAll(get, [1, 2]), BOOM);
   });
@@ -121,7 +121,7 @@ describe('cache/batch', () => {
     ['short', 2],
     ['long', 4],
   ] as const)(
-    '[B-Request-coreother04-04] an array that is too %s is a RangeError with both lengths for every caller',
+    '[BATCH478-05] ledger B-Request-coreother04-04: an array that is too %s is a RangeError with both lengths for every caller',
     async (_label, count) => {
       const rows = Array.from({ length: count }, () => ok('row'));
       const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
@@ -327,7 +327,7 @@ describe('cache/batch', () => {
   }
 
   for (const [name, bad] of BAD_WINDOWS) {
-    it(`[BCW-06] batch refuses window ${name} at the call`, () => {
+    it(`[BCW-478-01] BCW-06: batch refuses window ${name} at the call`, () => {
       const { seen, load } = recording();
       const create = (): unknown => batch(load, { window: asCount(bad) });
       expect(create).toThrow(RangeError);
