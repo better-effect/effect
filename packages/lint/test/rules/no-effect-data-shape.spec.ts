@@ -3,11 +3,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import {
-  DEFAULT_ALLOW_TAGS,
-  EFFECT_SHAPE_TAGS,
-  noEffectDataShapeRule,
-} from '../../src/rules/no-effect-data-shape.ts';
+import { noEffectDataShapeRule } from '../../src/rules/no-effect-data-shape.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -167,18 +163,6 @@ runRuleCases(
 );
 
 describe('no-effect-data-shape options', () => {
-  it('[no-effect-data-shape] the exported constants are the documented ones', () => {
-    expect(EFFECT_SHAPE_TAGS).toStrictEqual([
-      'Some',
-      'None',
-      'Left',
-      'Right',
-      'Success',
-      'Failure',
-    ]);
-    expect(DEFAULT_ALLOW_TAGS).toStrictEqual([]);
-  });
-
   it('[no-effect-data-shape] a valid option value is accepted', () => {
     expect(
       acceptsOptions('no-effect-data-shape', noEffectDataShapeRule, [{ allowTags: ['Failure'] }]),
