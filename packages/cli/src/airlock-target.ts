@@ -5,6 +5,7 @@ import ts, {
   findConfigFile,
   flattenDiagnosticMessageText,
   isImportDeclaration,
+  parseConfigFileTextToJson,
   parseJsonConfigFileContent,
   readConfigFile,
   resolveModuleName,
@@ -140,24 +141,25 @@ function selectedCandidate({ path }: FoundConfig, file: string): boolean {
 
 function nodeNextUsesEsm(folder: string): boolean {
   let directory = resolve(folder);
-  while (true) {
+  while (directory !== dirname(directory)) {
     const manifest = join(directory, 'package.json');
     if (hasFile(manifest)) {
       const text = readText(manifest);
       if (text === undefined) return false;
-      try {
-        const parsed: unknown = JSON.parse(text);
-        return (
-          typeof parsed === 'object' && parsed !== null && Reflect.get(parsed, 'type') === 'module'
-        );
-      } catch {
-        return false;
-      }
+      const parsed = parseConfigFileTextToJson(manifest, text);
+      const config: unknown = parsed.config;
+      return (
+        parsed.error === undefined &&
+        typeof config === 'object' &&
+        config !== null &&
+        'type' in config &&
+        config.type === 'module'
+      );
     }
     const parent = dirname(directory);
-    if (parent === directory) return false;
     directory = parent;
   }
+  return false;
 }
 
 function moduleAcceptsHelper(config: FoundConfig, folder: string): boolean {
