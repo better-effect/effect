@@ -22,6 +22,7 @@ const native = new DatabaseSync(':memory:');
 native.exec('create table users (id integer primary key, email text unique, name text)');
 const calls = [];
 let returned;
+let thrown;
 const driver = {
   native,
   close() { this.native.close(); },
@@ -29,7 +30,8 @@ const driver = {
     const statement = this.native.prepare(sql);
     const record = (method, parameters) => {
       calls.push([method, parameters]);
-      returned = statement[method](...parameters);
+      try { returned = statement[method](...parameters); }
+      catch (error) { thrown = error; throw error; }
       return returned;
     };
     return {
@@ -137,6 +139,8 @@ const iterator = select.iterate(['ann@example.test', 'Ann']);
 const sameIterate = iterator === returned;
 const iterated = [...iterator];
 const count = database.prepare('select count(*) as total from users').all([]);
+database.prepare('delete from users where 0').run([]);
+database.prepare('select 1 as one').iterate([]);
 const result = { ran, rows, iterated, count, same: [sameRun, sameAll, sameIterate], calls };`,
     );
     const row = { email: 'ann@example.test', name: 'Ann' };
@@ -153,6 +157,8 @@ const result = { ran, rows, iterated, count, same: [sameRun, sameAll, sameIterat
         ['all', parameters],
         ['iterate', parameters],
         ['all', []],
+        ['run', []],
+        ['iterate', []],
       ],
     });
   });
@@ -188,13 +194,17 @@ const passed = {
 const insert = database.prepare('insert into users (email) values (?)');
 insert.run(['ann@example.test']);
 let code;
+let duplicate = false;
 try { insert.run(['ann@example.test']); }
-catch (error) { code = error.errcode; }
+catch (error) {
+  duplicate = error === thrown;
+  code = error.errcode;
+}
 database.close();
 let closed = false;
 try { native.prepare('select 1'); }
 catch { closed = true; }
-const result = { passed, code, closed };`,
+const result = { passed, duplicate, code, closed };`,
     );
     expect(result.status).toBe(0);
     expect(JSON.parse(String(result.stdout))).toStrictEqual({
@@ -206,6 +216,7 @@ const result = { passed, code, closed };`,
         columnNames: true,
         close: true,
       },
+      duplicate: true,
       code: 2067,
       closed: true,
     });

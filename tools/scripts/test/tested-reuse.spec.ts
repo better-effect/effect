@@ -343,7 +343,7 @@ describe('tested-reuse runner', () => {
   });
 
   it(
-    '[TR-13] [regression] the repository state of the cli and sync packages is reported as it is',
+    '[TR-13] the repository state of the cli and sync packages is reported as it is',
     { timeout: REPOSITORY_TIMEOUT_MS },
     async () => {
       const disk = diskReader(REPO_ROOT);
