@@ -425,6 +425,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../lint
+      '@better-effect/sql-pg':
+        specifier: workspace:*
+        version: link:../sql-pg
       '@rslib/core':
         specifier: 'catalog:'
         version: 1.0.7(@microsoft/api-extractor@7.60.2(@types/node@24.19.4))(typescript@5.9.3)
@@ -460,6 +463,9 @@ importers:
       '@better-effect/schema':
         specifier: workspace:^
         version: link:../schema
+      '@better-effect/sql-pg':
+        specifier: workspace:^
+        version: link:../sql-pg
       '@better-effect/sync':
         specifier: workspace:^
         version: link:../sync
@@ -526,6 +532,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/sql-pg:
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/sync:
     dependencies:
       '@better-effect/kernel':
@@ -575,6 +587,15 @@ importers:
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:../test-support
+
+  packages/tools/build-info-check:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/changed-files:
     dependencies:
@@ -708,6 +729,25 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+
+  packages/tools/new-package:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/schema':
+        specifier: workspace:*
+        version: link:../../schema
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/package-check:
     dependencies:
@@ -843,6 +883,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-new-package':
+        specifier: workspace:*
+        version: link:../new-package
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:../pr-size
@@ -936,6 +979,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
 
   ze-factory/adapters/session-host-herdr:
     dependencies:
@@ -1059,6 +1105,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
@@ -1254,6 +1303,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
       '@better-effect/zf-host-node':
         specifier: workspace:*
         version: link:../../adapters/host-node
@@ -1308,6 +1360,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
       '@better-effect/tools-otel-report':
         specifier: workspace:*
         version: link:../../adapters/telemetry
@@ -1428,6 +1483,9 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../support/pick
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
@@ -1863,6 +1921,9 @@ importers:
       '@better-effect/schedule':
         specifier: workspace:*
         version: link:../../../packages/schedule
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../../../packages/tools/entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io

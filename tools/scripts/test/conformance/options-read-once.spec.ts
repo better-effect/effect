@@ -62,6 +62,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
   },
   {
+    packageName: 'sql-pg',
+    exportName: 'toDatabaseFailure',
+    field: 'commitSent',
+    provedIn: 'packages/sql-pg/test/classify.spec.ts',
+  },
+  {
     packageName: 'test',
     exportName: 'fakeClock',
     field: 'now',
@@ -72,6 +78,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     exportName: 'fakeIds',
     field: 'seed',
     provedIn: 'packages/test/test/fake-ids.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeRandom',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-random.spec.ts',
   },
   {
     packageName: 'wire',

@@ -105,24 +105,6 @@ export const PASS_KEYS: readonly string[] = Object.freeze([
   'groupRuns',
 ]);
 
-export const PACING_KEYS: readonly string[] = Object.freeze([
-  'may',
-  'first',
-  'shared',
-  'watched',
-  'held',
-  'heldAt',
-  'budget',
-  'laneReport',
-  'heldItems',
-  'ghRead',
-  'pausedUntil',
-  'pauseUntil',
-  'ciRuns',
-  'ciTexts',
-  'changes',
-]);
-
 const COMMENT_KEYS: readonly string[] = Object.freeze(['editComment', 'deleteComment']);
 const REF_KEYS: readonly string[] = Object.freeze(['createRef', 'deleteRef']);
 const REF_ITEM: Readonly<RegExp> = Object.freeze(/-(\d+)$/u);
