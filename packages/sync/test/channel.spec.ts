@@ -1,9 +1,10 @@
 import { getEventListeners } from 'node:events';
 import { promiseHooks } from 'node:v8';
-import { panic } from '@better-effect/kernel';
+import { panic, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush } from '../../kernel/test/support/ops.ts';
+import { rejectionOf, thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Channel, ReceiveOptions } from '../src/index.ts';
 import { channel } from '../src/index.ts';
@@ -38,15 +39,6 @@ const UNDEFINED_ITEM = new TypeError('channel: cannot send undefined; use null')
 
 function callUnknown(target: unknown, thisArg: unknown, args: readonly unknown[]): unknown {
   return typeof target === 'function' ? Reflect.apply(target, thisArg, args) : undefined;
-}
-
-async function rejectionOf(value: unknown): Promise<unknown> {
-  try {
-    await value;
-    return undefined;
-  } catch (error) {
-    return error;
-  }
 }
 
 interface OpenWait<T> {
@@ -94,7 +86,7 @@ async function takeBetween(
     maximum < 0 ||
     minimum > maximum
   ) {
-    throw minimumError(minimum);
+    panic(minimumError(minimum));
   }
   if (minimum === 0) return queue.tryReceiveAll({ max: maximum });
   const taken: number[] = [];
@@ -111,18 +103,13 @@ async function takeBetween(
 async function refusedUndefined(queue: Channel<number>): Promise<void> {
   const trySend = Reflect.get(queue, 'trySend');
   expect(typeof trySend).toBe('function');
-  let thrown: unknown;
-  try {
-    callUnknown(trySend, queue, [undefined]);
-  } catch (error) {
-    thrown = error;
-  }
-  expect(thrown).toStrictEqual(UNDEFINED_ITEM);
+  const refused = await thrownBy(() => callUnknown(trySend, queue, [undefined]));
+  expect(refused).toStrictEqual(UNDEFINED_ITEM);
   const send = Reflect.get(queue, 'send');
   expect(typeof send).toBe('function');
-  const pending: unknown = callUnknown(send, queue, [undefined]);
+  const pending = callUnknown(send, queue, [undefined]);
   expect(pending).toBeInstanceOf(Promise);
-  expect(await rejectionOf(pending)).toStrictEqual(UNDEFINED_ITEM);
+  expect(await rejectionOf(Promise.resolve(pending))).toStrictEqual(UNDEFINED_ITEM);
 }
 
 describe('sync/channel', () => {
@@ -288,17 +275,15 @@ describe('sync/channel', () => {
     expect(reentered.closeReason).toBe(inner);
 
     const boom = new Error('overflow read');
-    let thrown: unknown;
-    try {
-      channel<number>(1, {
-        get overflow(): 'wait' {
-          return panic(boom);
-        },
-      });
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBe(boom);
+    expect(
+      await thrownBy(() =>
+        channel<number>(1, {
+          get overflow(): 'wait' {
+            return panic(boom);
+          },
+        }),
+      ),
+    ).toBe(boom);
 
     const signalBoom = new Error('signal read');
     const empty = channel<number>(1);
@@ -366,15 +351,7 @@ describe('sync/channel', () => {
   it('[B-Cause-coreconc01-07] a full non-waiting send returns false and throws nothing', () => {
     const queue = channel<number>(1);
     expect(queue.trySend(7)).toBe(true);
-    let thrown: unknown;
-    let accepted = true;
-    try {
-      accepted = queue.trySend(8);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeUndefined();
-    expect(accepted).toBe(false);
+    expect(settleSync(() => queue.trySend(8))).toStrictEqual({ kind: 'ok', value: false });
     expect(queue.tryReceiveAll()).toStrictEqual([7]);
   });
 
@@ -578,7 +555,9 @@ describe('sync/channel', () => {
     await expect(takeBetween(pairs, 2, 2)).resolves.toStrictEqual([3, 4]);
     await producer;
   });
+});
 
+describe('sync/channel', () => {
   it('[B-TxQueue-coreconc05-06] a batch takes the buffer and a zero max takes nothing', () => {
     const five = channel<number>(5);
     for (const value of [1, 2, 3, 4, 5]) expect(five.trySend(value)).toBe(true);
@@ -624,12 +603,8 @@ describe('sync/channel', () => {
       expect(() => queue.tryReceiveAll({ max: value })).toThrow(maxError(value));
       expect(queue.size).toBe(3);
     }
-    expect(() => {
-      void takeBetween(queue, -1, 2);
-    }).toThrow(minimumError(-1));
-    expect(() => {
-      void takeBetween(queue, 3, 1);
-    }).toThrow(minimumError(3));
+    await expect(takeBetween(queue, -1, 2)).rejects.toThrow(minimumError(-1));
+    await expect(takeBetween(queue, 3, 1)).rejects.toThrow(minimumError(3));
     expect(queue.tryReceiveAll()).toStrictEqual([7, 8, 9]);
 
     const open = channel<number>(3);
@@ -894,10 +869,10 @@ describe('sync/channel', () => {
     const received = abortController();
     const queue = channel<number>(1);
     const pending = queue.receive({ signal: received.signal });
-    expect(getEventListeners(received.signal, 'abort').length).toBe(1);
+    expect(getEventListeners(received.signal, 'abort')).toHaveLength(1);
     expect(queue.trySend(7)).toBe(true);
     await expect(pending).resolves.toBe(7);
-    expect(getEventListeners(received.signal, 'abort').length).toBe(0);
+    expect(getEventListeners(received.signal, 'abort')).toHaveLength(0);
     received.abort(Symbol('later'));
     expect(queue.size).toBe(0);
 
@@ -911,14 +886,14 @@ describe('sync/channel', () => {
     const live = channel<number>(1);
     const waiting = live.receive({ signal: synthetic.signal });
     const probe = settledProbe(waiting);
-    expect(getEventListeners(synthetic.signal, 'abort').length).toBe(1);
+    expect(getEventListeners(synthetic.signal, 'abort')).toHaveLength(1);
     synthetic.signal.dispatchEvent(new Event('abort'));
     await flush();
     expect(probe.isDone()).toBe(false);
     const reason = Symbol('R');
     synthetic.abort(reason);
     await expect(waiting).rejects.toBe(reason);
-    expect(getEventListeners(synthetic.signal, 'abort').length).toBe(0);
+    expect(getEventListeners(synthetic.signal, 'abort')).toHaveLength(0);
     expect(live.trySend(9)).toBe(true);
     expect(live.tryReceive()).toBe(9);
 

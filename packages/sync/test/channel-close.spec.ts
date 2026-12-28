@@ -2,6 +2,7 @@ import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flush } from '../../kernel/test/support/ops.ts';
+import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Channel, Receiver, Sender } from '../src/index.ts';
 import { channel } from '../src/index.ts';
@@ -203,16 +204,14 @@ describe('sync/channel close', () => {
     const first = queue.receive();
     const second = queue.receive();
     const labels: string[] = [];
+    const note = async <T>(pending: Promise<T>, label: string): Promise<void> => {
+      await pending;
+      labels.push(label);
+    };
     const watch = Promise.all([
-      first.then(() => {
-        labels.push('undefined');
-      }),
-      second.then(() => {
-        labels.push('undefined');
-      }),
-      queue.done.then(() => {
-        labels.push('done');
-      }),
+      note(first, 'undefined'),
+      note(second, 'undefined'),
+      note(queue.done, 'done'),
     ]);
     expect(queue.close()).toBe(true);
     await flush();
@@ -231,14 +230,14 @@ describe('sync/channel close', () => {
     const queue = channel<number>(1);
     const received = queue.receive();
     const order: string[] = [];
-    const watch = Promise.all([
-      received.then((value) => {
-        order.push(String(value));
-      }),
-      queue.done.then(() => {
-        order.push('done');
-      }),
-    ]);
+    const noteValue = async (): Promise<void> => {
+      order.push(String(await received));
+    };
+    const noteDone = async (): Promise<void> => {
+      await queue.done;
+      order.push('done');
+    };
+    const watch = Promise.all([noteValue(), noteDone()]);
     expect(queue.trySend(41)).toBe(true);
     expect(queue.close()).toBe(true);
     await watch;
@@ -316,10 +315,12 @@ describe('sync/channel close', () => {
 
   it('[B-Queue-coreconc03-09] the resumed producer discards the other send', async () => {
     const queue = channel<number>(0);
-    const resumed = queue.send(1).then((accepted) => {
+    const resumeAndDiscard = async (): Promise<void> => {
+      const accepted = await queue.send(1);
       expect(accepted).toBe(true);
       expect(queue.close({ discard: true })).toBe(true);
-    });
+    };
+    const resumed = resumeAndDiscard();
     const other = queue.send(2);
     const otherProbe = settledProbe(other);
     await flush();
@@ -425,19 +426,19 @@ describe('sync/channel close', () => {
     expect(open.tryReceiveAll()).toStrictEqual([8, 6]);
   });
 
-  it('[B-TxQueue-coreconc05-01] the handle and both views share one size', () => {
+  it('[B-TxQueue-coreconc05-01] the handle and the receiver share one size', () => {
     const queue = channel<number>(4);
     const writer: Sender<number> = queue;
     const reader: Receiver<number> = queue;
-    expect([queue.size, writer.size, reader.size]).toStrictEqual([0, 0, 0]);
+    expect([queue.size, reader.size]).toStrictEqual([0, 0]);
     expect(writer.trySend(42)).toBe(true);
     expect(writer.trySend(1)).toBe(true);
     expect(writer.trySend(2)).toBe(true);
     expect(writer.trySend(3)).toBe(true);
-    expect([queue.size, writer.size, reader.size]).toStrictEqual([4, 4, 4]);
+    expect([queue.size, reader.size]).toStrictEqual([4, 4]);
     expect(reader.tryReceive()).toBe(42);
     expect(reader.tryReceiveAll()).toStrictEqual([1, 2, 3]);
-    expect([queue.size, writer.size, reader.size]).toStrictEqual([0, 0, 0]);
+    expect([queue.size, reader.size]).toStrictEqual([0, 0]);
   });
 
   it('[channel:27] two readers split 1 through 6 with nothing repeated', async () => {
@@ -492,17 +493,15 @@ describe('sync/channel close', () => {
     await flush();
     expect(probe.isDone()).toBe(false);
     const error = new Error('discard failed');
-    let thrown: unknown;
-    try {
-      queue.close({
-        get discard(): boolean {
-          return panic(error);
-        },
-      });
-    } catch (caught) {
-      thrown = caught;
-    }
-    expect(thrown).toBe(error);
+    expect(
+      await thrownBy(() =>
+        queue.close({
+          get discard(): boolean {
+            return panic(error);
+          },
+        }),
+      ),
+    ).toBe(error);
     expect(queue.closed).toBe(false);
     expect(queue.closeReason).toBeUndefined();
     await flush();

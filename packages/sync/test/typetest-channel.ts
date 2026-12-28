@@ -14,10 +14,10 @@ export const literalSender = (queue: Sender<number>): Sender<1> => queue;
 export const nullable = (): Channel<string | null> =>
   channel<string | null>(0, { overflow: 'slide' });
 
-export const acceptedReceive = (queue: Channel<number>): void => {
-  expectEqual<Awaited<ReturnType<typeof queue.receive>>, number | undefined>();
-  expectEqual<ReturnType<typeof queue.tryReceiveAll>, number[]>();
-  expectEqual<typeof queue.closeReason, unknown>();
+export const acceptedReceive = (): void => {
+  expectEqual<Awaited<ReturnType<Channel<number>['receive']>>, number | undefined>();
+  expectEqual<ReturnType<Channel<number>['tryReceiveAll']>, number[]>();
+  expectEqual<Channel<number>['closeReason'], unknown>();
 };
 
 export const missingCapacity = (): void => {
@@ -55,17 +55,13 @@ export const suspendOverflow = (): void => {
   void channel<number>(1, { overflow: 'suspend' });
 };
 
-export const bareSignal = (): void => {
+export const bareSignal = async (): Promise<void> => {
   // @ts-expect-error -- [channel:15] [regression] send takes options, not a bare signal
-  void made.send(1, signal);
+  await made.send(1, signal);
 };
 
-export const readFail = (): void => {
-  // @ts-expect-error -- [channel:15] [regression] a channel has no fail
-  void made.fail;
-};
+// @ts-expect-error -- [channel:15] [regression] a channel has no fail
+export const readFail = (): unknown => made.fail;
 
-export const readPeek = (): void => {
-  // @ts-expect-error -- [channel:15] [regression] a channel has no peek
-  void made.peek;
-};
+// @ts-expect-error -- [channel:15] [regression] a channel has no peek
+export const readPeek = (): unknown => made.peek;
