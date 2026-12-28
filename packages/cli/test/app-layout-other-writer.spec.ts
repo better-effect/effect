@@ -204,12 +204,7 @@ describe('[app-layout] unusable input', () => {
 
   it('[AL-32] an unusable ops listing after two writes stops with the files kept', async () => {
     const unusable: readonly (readonly [string, () => unknown])[] = [
-      [
-        'a rejected read',
-        async () => {
-          throw new RangeError('permission denied');
-        },
-      ],
+      ['a rejected read', () => panic(new RangeError('permission denied'))],
       ['a null result', () => null],
       [
         'an unreadable name',
