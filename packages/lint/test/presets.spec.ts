@@ -324,7 +324,9 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
-    for (const name of PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined)) {
+    const plainTiers = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
+    expect(plainTiers).not.toHaveLength(0);
+    for (const name of plainTiers) {
       const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
@@ -385,6 +387,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
         'borrowed',
       ),
     ]);
+    expect(Object.keys(result)).not.toHaveLength(0);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
@@ -392,6 +395,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
+    expect(Object.keys(result)).not.toHaveLength(0);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }

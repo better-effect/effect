@@ -288,7 +288,9 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
   });
 
   it('[RCV-09] each compat rule is in the root oxlint blocks at the top level as an error', () => {
-    for (const piece of compatTable()) {
+    const pieces = compatTable();
+    expect(pieces).not.toHaveLength(0);
+    for (const piece of pieces) {
       expect(topEntryAt('oxlint', piece.ruleId), piece.ruleId).toBe('error');
     }
   });
