@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T175846Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Request the separate RED-first kernel page filter required by #3180 and DL-608, and make it a prerequisite of #2330. The source issue stays in plan until the filter lands.",
+  "cause": "The owner requires a separate generator change first. The current generator would duplicate core and test pages when #2330 creates the six kernel-only pages.",
+  "verification": "Read #2330 and its trusted comments, the owner ANSWER marker and option A of #3180, and DL-608. At e46db1bc61c1d3095bd16daaf2d5bc65ed57171f, tools/scripts/doc-pages.ts passes all entry specs to buildPages for generation and checking. Compared packages/kernel/src/index.ts with core and test entries, packages/core/docs/op.md and packages/test/docs/fake-clock.md. tools/scripts/api-report-docs.ts uses docVerdict and has no pending list. inputs/plan-base-check.txt exited 1 because the original issue lacks Base. inputs/changed-lint.txt reports no run because the issue has no How file list. No tests or builds were run by the worker.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "kernel-page-filter",
+      "title": "fix(tools): generate kernel API pages only for names no other package documents",
+      "bodyFile": "bodies/kernel-page-filter.md",
+      "labels": ["scope:kernel", "priority:P2"],
+      "parent": 2330
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/prerequisite.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {"fromEffect": "kernel-page-filter"}
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/templates.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
