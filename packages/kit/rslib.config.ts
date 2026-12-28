@@ -12,6 +12,7 @@ export default defineConfig({
       schema: ['./src/schema.ts'],
       sync: ['./src/sync.ts'],
       test: ['./src/test.ts'],
+      'tracing-channel': ['./src/tracing-channel.ts'],
       wire: ['./src/wire.ts'],
     },
     tsconfigPath: './tsconfig.dts.json',

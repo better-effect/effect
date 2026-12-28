@@ -223,6 +223,7 @@ describe('tracing-channel', () => {
     });
     await run(target, {}, tracingChannel());
     expect(timeline(seen)).toStrictEqual(['error:loadUser:failure']);
+    expect(seen[0]?.context.error).toBe(failure);
   });
 
   it('[TCH-09] an op that ends after an abort has the same result with the hook', async () => {
