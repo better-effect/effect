@@ -16,9 +16,9 @@ export const DEFAULT_BATCH_WINDOW = 0;
 
 /**
  * What a batch loader gets next to its keys: the shared signal, and the clock and random source of the first caller.
- * @see https://better-effect.dev/api/cache/LoaderContext
+ * @see https://better-effect.dev/api/cache/BatchLoaderContext
  */
-export interface LoaderContext {
+export interface BatchLoaderContext {
   readonly signal: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
@@ -26,9 +26,9 @@ export interface LoaderContext {
 
 /**
  * What a batch loader returns: one result for each key in key order, or one result that wraps that array.
- * @see https://better-effect.dev/api/cache/BatchResult
+ * @see https://better-effect.dev/api/cache/BatchLoaderResult
  */
-export type BatchResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
+export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
 
 /**
  * The function that loads the values of many keys in one call.
@@ -36,8 +36,8 @@ export type BatchResult<V, E> = readonly Result<V, E>[] | Result<readonly Result
  */
 export type BatchLoader<K, V, E> = (
   keys: readonly K[],
-  context: LoaderContext,
-) => PromiseLike<BatchResult<V, E>>;
+  context: BatchLoaderContext,
+) => PromiseLike<BatchLoaderResult<V, E>>;
 
 /**
  * The options of `batch`: how keys are compared, how many go into one call, and how long a window stays open.

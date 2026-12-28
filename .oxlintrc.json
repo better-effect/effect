@@ -72,11 +72,11 @@
         "publicExports": {
           "packages/cache/src/batch.ts": [
             "BatchLoader",
+            "BatchLoaderContext",
+            "BatchLoaderResult",
             "BatchOptions",
-            "BatchResult",
             "DEFAULT_BATCH_WINDOW",
             "DEFAULT_MAX_BATCH",
-            "LoaderContext",
             "batch"
           ],
           "packages/cache/src/memo-persist.ts": [
@@ -565,11 +565,11 @@
             "publicExports": {
               "packages/cache/src/batch.ts": [
                 "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
                 "BatchOptions",
-                "BatchResult",
                 "DEFAULT_BATCH_WINDOW",
                 "DEFAULT_MAX_BATCH",
-                "LoaderContext",
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [
@@ -998,11 +998,11 @@
             "publicExports": {
               "packages/cache/src/batch.ts": [
                 "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
                 "BatchOptions",
-                "BatchResult",
                 "DEFAULT_BATCH_WINDOW",
                 "DEFAULT_MAX_BATCH",
-                "LoaderContext",
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [

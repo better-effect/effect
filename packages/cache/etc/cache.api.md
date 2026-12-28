@@ -26,7 +26,20 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
 export function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, options?: BatchOptions<K>): (key: K) => Op<V, E>;
 
 // @public
-export type BatchLoader<K, V, E> = (keys: readonly K[], context: LoaderContext) => PromiseLike<BatchResult<V, E>>;
+export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
+
+// @public
+export interface BatchLoaderContext {
+    // (undocumented)
+    readonly clock?: Clock;
+    // (undocumented)
+    readonly random?: () => number;
+    // (undocumented)
+    readonly signal: AbortSignal;
+}
+
+// @public
+export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
 
 // @public
 export interface BatchOptions<K> {
@@ -37,9 +50,6 @@ export interface BatchOptions<K> {
     // (undocumented)
     readonly window?: number;
 }
-
-// @public
-export type BatchResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
 
 // @public
 export const DEFAULT_BATCH_WINDOW = 0;
@@ -67,16 +77,6 @@ export interface KeyValueStore<V = unknown> {
     readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
     // (undocumented)
     readonly set: (key: string, value: V, ttl?: number) => unknown;
-}
-
-// @public
-export interface LoaderContext {
-    // (undocumented)
-    readonly clock?: Clock;
-    // (undocumented)
-    readonly random?: () => number;
-    // (undocumented)
-    readonly signal: AbortSignal;
 }
 
 // @public

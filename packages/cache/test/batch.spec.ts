@@ -3,7 +3,7 @@ import type { Clock, Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { batch } from '../src/index.ts';
-import type { BatchLoader, BatchResult, LoaderContext } from '../src/index.ts';
+import type { BatchLoader, BatchLoaderContext, BatchLoaderResult } from '../src/index.ts';
 import { call, deferred, flush, throwNow, untilAborted } from './support/ops.ts';
 
 const MISSING = new Error('missing');
@@ -162,7 +162,7 @@ describe('cache/batch', () => {
   ] as const)(
     '[BCW-09] one %s result for the whole call ends every caller as a defect',
     async (_label, whole, expected) => {
-      const returned: BatchResult<string, Error> = whole;
+      const returned: BatchLoaderResult<string, Error> = whole;
       const get = batch<number, string, Error>(async () => await Promise.resolve(returned));
       expectSameDefect(await callAll(get, [1, 2]), expected);
     },
@@ -251,7 +251,7 @@ describe('cache/batch', () => {
   });
 
   it('[BCW-04] the loader gets a signal and the clock and random source of the first caller', async () => {
-    const contexts: LoaderContext[] = [];
+    const contexts: BatchLoaderContext[] = [];
     const get = batch<number, string, Error>(async (keys, context) => {
       contexts.push(context);
       return await Promise.resolve(keys.map((key) => answerOf(key)));

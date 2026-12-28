@@ -1,12 +1,12 @@
 import type { Op, Result } from '@better-effect/core';
 import { batch, memo } from '../src/index.ts';
-import type { BatchLoader, BatchResult, LoaderContext } from '../src/index.ts';
+import type { BatchLoader, BatchLoaderContext, BatchLoaderResult } from '../src/index.ts';
 import type { Equal } from './support/expect-type.ts';
 
 declare const rows: (keys: readonly number[]) => Promise<readonly Result<string, RangeError>[]>;
 declare const wrapped: (
   keys: readonly number[],
-  context: LoaderContext,
+  context: BatchLoaderContext,
 ) => Promise<Result<readonly Result<string, RangeError>[], RangeError>>;
 declare const bare: (keys: readonly number[]) => Promise<readonly string[]>;
 
@@ -18,7 +18,7 @@ export const wholeTypes: Equal<typeof byWhole, (key: number) => Op<string, Range
 export const loader: BatchLoader<number, string, RangeError> = wrapped;
 export const wrappedResult = (
   result: Result<readonly Result<string, RangeError>[], RangeError>,
-): BatchResult<string, RangeError> => result;
+): BatchLoaderResult<string, RangeError> => result;
 export const cached: (key: number) => Op<string, RangeError> = memo(byRow);
 export const cachedWhole: (key: number) => Op<string, RangeError> = memo(byWhole);
 
