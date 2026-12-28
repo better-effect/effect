@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T133152Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #1906 for both red review findings on #5183. RED pins the missing local factory report and CLI advice. GREEN preserves holder diagnostics and corrects three bare module keys while keeping the automatic mappings. The plan links the measured patch and retires completed steps.",
+  "verification": "Read #1906, PR #5183 head 4b829271, red review 2, PLAN GAP, CI 52273845877, DL-294 and both rule paths. inputs/plan-base-check.txt exited 0 on saved plan. Base 96e1116a. inputs/test-report-r1.md reproduced 136 runtime failures plus BMU-30 in 348 tests. inputs/test-report-r1-2.md showed 111 failures in 223 with RED only, including RTC-09 and 172–176. inputs/test-report-r1-3.md passed 355/355 with the patch. On merge 017ca127 inputs/target-runs/r1-4-lint-test.log and r1-5-cli-test.log passed 16127 and 2497. r2-2-lint-typecheck.log and r2-3-cli-typecheck.log exited 0. Baseline had two site-keys links. Standalone main patch failed to apply. r2-1-tools-changed-lint.log on the patched merge against main recorded 28 files, 0 findings. Full CI pending.\nAC evidence for upgrade users in the plan: 1 stable working runners/disposal RTC-01–05,20–21,50–73. 2 documented rejection RTC-21–22. 3 auto mappings RTC-30/FM-08. 4 one finding per unsupported call RTC-06–09,172,174. 5 keep unsupported exits RTC-10,173,175. 6 typed failures RTC-12,20,25,37–38. 7 unaffected inputs/cache RTC-14–15,19 and both cache specs, accurate module advice BMU-30/31, RTC-176. 8 project results above, full check required. 9 unsafe operands stay RTC-13,42–45. 10 factory and consumers stay with all reports RTC-09,74–82,172–175. 11 operand runs first RTC-03–04,110,150–154. 12 unrelated clients stay RTC-84–89,118. 13 shadowed names compile RTC-100–102,111–112,119. 14 later assignment kept and reported RTC-132,160.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
