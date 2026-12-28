@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T135832Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding [fix:latest-change]. #4377 set jest/prefer-strict-equal for packages/cli/test: repair-estree.spec.ts conflicts with main and holds nine toEqual calls with no open edit in the plan, and the planned [T-494-19] and [T-494-20] fail changed-lint. Round 11 is resolved.",
+  "verification": "Read the plan, both trial-edit comments, the verdicts of rounds 8 to 11, the branch diff and the planned source files on origin/main c3c99157. inputs/plan-base-check.txt: exit 1, repair-estree-resolution.spec.ts and repair-estree.spec.ts changed in #4377. The merge of main into issue-494 stopped with a conflict in packages/cli/test/repair-estree.spec.ts only; I read its two conflict places and counted nine toEqual calls on the side of the branch. inputs/target-runs/r1-1-tools-changed-lint.log: the planned text of [T-494-19] and [T-494-20] on origin/main gives exit 1 with 2 findings of jest/prefer-strict-equal. The bug itself: inputs/plan-proof.md (run of the planner on 8673183b) shows the expected and the actual text, with 13 of 49 cases failing on assertions before the fix. The pass after the fix is only in the measurements of the plan, from older merges; no spec ran for this review, and the planner measures again on the resolved merge.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
