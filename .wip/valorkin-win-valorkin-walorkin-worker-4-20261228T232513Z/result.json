@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T232513Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 4 for plan round 6: 130 lint and 28 CLI tests fail on the current source (captured operand, disposal key, factory proof, wrapped callees, returned runtimes, cache operands, overload errors).",
+  "verification": "Read inputs/test-report-r1-6.md and r1-7.md: 130 lint and 28 CLI failures, the counts that the plan measured, each an assertion with today's value. AC1 upgrade both runs: new form, [RTC-20],[RTC-50] fail on the old wrapper. AC4 unmapped member behind a wrapper or returned variable: one finding, [RTC-193]-[RTC-203],[RTC-205] get too few or the wrong report. AC6 overloads: no type error, [RTC-211],[RTC-217] get TS2345. AC7 captured form: existing specs and [RTC-218] fail. AC9 global use: finding, [RTC-188]-[RTC-191],[RTC-215] rewrite today. AC10 unproved factory: kept, [RTC-185],[RTC-186],[RTC-212] rewrite today. AC11 read once: [RTC-178],[RTC-95] old text. AC13 ReturnType: [RTC-102],[RTC-119] old query. AC15 throwing operand: 'before', [RTC-207],[RTC-208] print 'lost', [RTC-177] old text. AC16 hidden Symbol: closes, [RTC-180]-[RTC-183],[RTC-209],[RTC-210] fail. AC2,3,5,8,12,14 keep their earlier cases; this round changes nothing there except [RTC-204]. After the runs I removed one unused import that typecheck, lint and changed-lint reported; no run followed, and cli:typecheck did not run.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "90ad82f98274ed13971e61e2533fb71199b47ae4",
+    "message": "test(lint): evaluate the operand at the call site and prove a runtime before its rewrite"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/plan-actualized.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/write-failing-tests.md",
+        "missing": "inputs/issue-comments.json cuts the measured patch (comment 8167221537), so the expected values of the lint specs past the cut come from the plan text and the source"
+      }
+    ]
+  }
+}
