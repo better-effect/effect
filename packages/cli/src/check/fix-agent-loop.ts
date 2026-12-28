@@ -6,7 +6,7 @@ import { attempt } from '../airlocks/attempt.ts';
 import { batchOf, fenceCheck } from '../polish.ts';
 import type { PolishHarness } from '../polish.ts';
 import type { Ports } from '../ports.ts';
-import { REPORT_DIR } from '../report.ts';
+import { REPORT_DIR } from '../report-model.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../types.ts';
 import { companionLine, companionsOf, neededBy } from './fix-agent-companions.ts';
 import type { CompanionRules } from './fix-agent-companions.ts';
