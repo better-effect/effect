@@ -223,7 +223,7 @@ const members: readonly InvalidCase[] = [
       'const rt = make();',
       'const out = rt.runFork(p);',
     ),
-    errors: [memberAt('runFork', 4, 13)],
+    errors: [reportAt('fallbackLayer', 2, 20), memberAt('runFork', 4, 13)],
     output: null,
   },
   {

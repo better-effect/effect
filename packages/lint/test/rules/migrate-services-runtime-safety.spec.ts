@@ -49,6 +49,16 @@ const untouched = (name: string, ...source: readonly string[]): ValidCase => ({
 });
 
 const consumers: readonly InvalidCase[] = [
+  kept(
+    '[RTC-172] two unmapped calls keep the factory and both member findings @DL-294',
+    [FACTORY, HOLDER, 'rt.runSync(p);', 'rt.runFork(p);'],
+    [AT_FACTORY, memberAt('runSync', 4, 1), memberAt('runFork', 5, 1)],
+  ),
+  kept(
+    '[RTC-173] an unsupported exit use keeps the factory and the exit finding @DL-294',
+    [FACTORY, HOLDER, 'const exit = await rt.runPromiseExit(p);', 'log(exit);'],
+    [AT_FACTORY, reportAt('fallbackExitUsage', 5, 1)],
+  ),
   kept('[RTC-74] a second name of the handle keeps the factory and both runs @DL-294', [
     FACTORY,
     HOLDER,

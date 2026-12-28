@@ -27,6 +27,34 @@ async function expectKept({ rows, findings = [LAYER_FINDING] }: Kept): Promise<v
 
 const KEPT: readonly Kept[] = [
   {
+    name: '[RTC-174] two unmapped calls keep both reports and the factory report @DL-294',
+    rows: [FACTORY, HOLDER, "rt.runSync(load('a'));", "rt.runFork(load('b'));"],
+    findings: [LAYER_FINDING, MEMBER_FINDING, MEMBER_FINDING],
+  },
+  {
+    name: '[RTC-175] passing the exit to a function keeps its report and the factory report @DL-294',
+    rows: [
+      FACTORY,
+      HOLDER,
+      "const exit = await rt.runPromiseExit(load('a'));",
+      'console.log(exit);',
+    ],
+    findings: [LAYER_FINDING, 'migrate-services/fallbackExitUsage'],
+  },
+  {
+    name: '[RTC-176] bare module members get manual advice for all three instance methods @DL-294',
+    rows: [
+      'export const start = ManagedRuntime.runPromise;',
+      'export const finish = ManagedRuntime.runPromiseExit;',
+      'export const close = ManagedRuntime.dispose;',
+    ],
+    findings: [
+      'migrate-imports/fallbackMember',
+      'migrate-imports/fallbackMember',
+      'migrate-imports/fallbackMember',
+    ],
+  },
+  {
     name: '[RTC-113] a second name of a handle keeps the factory and its runs @DL-294',
     rows: [FACTORY, ...ALIASED],
   },
