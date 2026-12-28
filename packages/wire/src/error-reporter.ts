@@ -1,4 +1,5 @@
 import { settleSync } from '@better-effect/core';
+import { writeConsoleError } from '@better-effect/kernel/internal';
 
 /**
  * Receives an error that no run receives.
@@ -10,8 +11,7 @@ function reportByDefault(error: unknown): void {
   settleSync(() => {
     const host: unknown = Reflect.get(globalThis, 'reportError');
     if (typeof host === 'function') Reflect.apply(host, globalThis, [error]);
-    // eslint-disable-next-line no-console -- console.error is the last reporter of an error that no run receives
-    else console.error(error);
+    else writeConsoleError(error);
   });
 }
 

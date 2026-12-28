@@ -206,7 +206,8 @@
             "MainContext",
             "MainOptions",
             "MainSignal",
-            "runMain"
+            "runMain",
+            "writeConsoleError"
           ],
           "packages/kernel/src/run.ts": ["run"],
           "packages/kernel/src/scope.ts": [
@@ -696,7 +697,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -1121,7 +1123,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
