@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -36,7 +37,7 @@ describe('the process main is no generated module', () => {
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
     expect(result).toStrictEqual([{ module: UNKNOWN_ID, path: UNKNOWN_ID, status: 'written' }]);
     expect(await readFileText(dir, UNKNOWN_ID)).toBe(
-      TEMPLATES[UNKNOWN_ID].text({ importStyle: 'packages', extension: '.ts' }),
+      `// better-effect template ${UNKNOWN_ID} ${CLI_VERSION}\n${TEMPLATES[UNKNOWN_ID].text({ importStyle: 'packages', extension: '.ts' })}`,
     );
   });
 });
