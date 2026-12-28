@@ -202,3 +202,22 @@ A type error in the file, or in a project file that it imports, stops the edit, 
 ### Assertions on JSON.parse in tests
 
 The rule is `@typescript-eslint/consistent-type-assertions` for a type assertion directly on `JSON.parse(...)` in a test file. The tool never rewrites the site. It is left for the agent: declare the result as `unknown`, and check its shape with a type guard before use. A chain such as `as unknown as T` is one line, and a call on a local variable named `JSON` is not a site.
+
+## upgrade: project benches
+
+The benchmark step of `upgrade` also runs the project's own `*.bench.ts`, `*.bench.mts` and `*.bench.cts` files that use a tinybench `Bench`. It uses the tinybench of the project. This step runs your code, so a side effect of a bench happens in each round. `--no-bench` switches it off with the rest of the benchmark.
+
+Each file runs 5 rounds on the tree before the migration and 5 rounds on the migrated tree, in turns, each round in a new process. When the variation of a task is above 5 %, the file runs again at most twice, so one file can run up to 30 times. A task that still varies is marked `noisy`.
+
+The section `## Project benches` of `report.md` shows the median time, the variation and the ratio (after divided by before) of each task. `harness.json` holds the same data. The terminal prints one line with the counts. No gate and no exit code reads the result.
+
+A file or a folder that is `not measured` is named with the side and the reason. This is the result for a file that fails, for example a Vitest `bench` file or a project without tinybench, for a file whose task names change between runs, and for a folder or a path that cannot be read.
+
+Limits:
+
+- Bench files in a folder with a dot in its name, or in `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`, are left out with no message.
+- `*.bench.tsx` and `*.bench.js` files are left out.
+- A link that leads out of the tree, or into a folder that is left out, is left out with no message.
+- A folder that a link leads to is searched once, and its files are named by the path of the folder, not of the link.
+- Node runs each file with type stripping. A file with an import without an extension, or with syntax that needs a transform, is not measured.
+- There is no timeout. A bench that never ends blocks the step.
