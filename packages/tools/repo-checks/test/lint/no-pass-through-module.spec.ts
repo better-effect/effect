@@ -57,7 +57,7 @@ describe('local/no-pass-through-module', () => {
       'packages/kit/src/cache.ts',
       'ze-factory/domain/claims/src/testkit/index.ts',
     ]) {
-      expect(reportsIn(MIXED, file), file).toStrictEqual([]);
+      expect(reportsIn(MIXED, file)).toStrictEqual([]);
     }
   });
 
@@ -83,7 +83,7 @@ describe('local/no-pass-through-module', () => {
       }),
     });
     for (const file of ['src/main.ts', 'src/text.ts', 'src/nested.ts', 'src/list.ts']) {
-      expect(reportsIn(MIXED, file, root), file).toStrictEqual([]);
+      expect(reportsIn(MIXED, file, root)).toStrictEqual([]);
     }
     expect(findingsOf(MIXED, 'src/beside.ts', root)).toStrictEqual(reportedLine);
   });
