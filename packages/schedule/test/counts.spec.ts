@@ -70,13 +70,13 @@ describe('[schedule] retry times bounds', () => {
     await flush();
     for (const attempt of attempts) {
       expect(subject.runs()).toBe(attempt);
-      expect(clock.pending).toEqual([attempt * 10]);
+      expect(clock.pending()).toEqual([attempt * 10]);
       await clock.advance(10);
     }
     expect(await pending).toEqual({ kind: 'ok', value: 'done' });
     expect(subject.runs()).toBe(6);
     expect(clock.now()).toBe(50);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
   });
 
   it('[PC-042:13] retry with times Infinity stops at retryOnError, retryIf and policy @DL-463', async () => {
@@ -104,11 +104,11 @@ describe('[schedule] retry times bounds', () => {
     const host = abortable(retry(subject.op, { times: ENDLESS, delay: 1000 }), clock);
     const pending = host.start();
     await flush();
-    expect(clock.pending).toEqual([1000]);
+    expect(clock.pending()).toEqual([1000]);
     expect(subject.runs()).toBe(1);
     host.abort('halt');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     expect(subject.runs()).toBe(1);
   });
 });
