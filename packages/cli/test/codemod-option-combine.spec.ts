@@ -123,7 +123,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-05] a generic combiner whose result can change stays',
+    '[COM-3435-1] a generic combiner whose result can change stays',
     async () => {
       const calls = [
         'Option.zipWith<string | number, number, Cell<string | number>>(a, b, cell)',
