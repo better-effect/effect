@@ -601,6 +601,27 @@ const invalid: InvalidCase[] = [
     ),
     { call: 'readFile', source: 'req.params', argument: 'path.join(' },
   ),
+  reported(
+    'NUP-23',
+    '[regression] a selected request after a spread reaches fs',
+    lines(
+      READ_FILE,
+      'export const load = (req, more) => readFile([...more, req].slice(-1)[0].params.name);',
+    ),
+    { call: 'readFile', source: 'req.params', argument: '[...more, req]' },
+  ),
+  reported(
+    'NUP-25',
+    '[regression] a missing entry uses the request default',
+    lines(
+      READ_FILE,
+      'export function load(req) {',
+      '  const [file = req.params.name] = [];',
+      '  return readFile(file);',
+      '}',
+    ),
+    { call: 'readFile', source: 'req.params', argument: 'file' },
+  ),
 ];
 
 const valid: ValidCase[] = [
@@ -762,6 +783,22 @@ const valid: ValidCase[] = [
     'NUP-18',
     'two constants that name each other are clean and the rule ends',
     lines(READ_FILE, 'const a = b;', 'const b = a;', 'readFile(a);'),
+  ),
+  silent(
+    'NUP-22',
+    '[regression] a fixed suffix after a request spread stays clean',
+    lines(READ_FILE, "export const load = (req) => readFile([...req.body.files, 'safe'].at(-1));"),
+  ),
+  silent(
+    'NUP-24',
+    '[regression] a defined entry skips the request default',
+    lines(
+      READ_FILE,
+      'export function load(req, more) {',
+      "  const [file = req.params.name] = ['safe', ...more];",
+      '  return readFile(file);',
+      '}',
+    ),
   ),
 ];
 
