@@ -2,6 +2,16 @@
 
 Package: `ze-factory/domain/jobs`. It does the job lease, the team state and the sweep log.
 
+## The list of the jobs
+
+- A job is a plugin behind a contract, as a harness is. The contract is `JobPlugin` in `ze-factory/contracts/job`: the name, the fallback interval in minutes, the job that must run on another vendor, and the phrase of its job order.
+- The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The runtime, the director and the CLI read that list and name no job of it. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
+- A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name.
+- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine.
+- The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
+- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair.
+- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>`, and add its name to the list of the factory board.
+
 ## The start of a job
 
 - The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish`, `heal` and `triage`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the five jobs tell that person to start the job with the flag, and stop.
@@ -30,7 +40,7 @@ The runner reads the team state before it writes a job order, and it writes it t
 
 ## The triage job
 
-- The triage takes issues into plan. Its task is the file that the config key `jobTasks.triage` names. It runs every 5 minutes (`limits:triage`, read by `ze-factory/domain/process-rules/src/limits.ts`). It has the lease `claim/job-triage`, the same park rules as every job, and no vendor rule: only the sweep and the watch are a pair (`counterpartOf` in `ze-factory/domain/jobs/src/job-lease.ts`).
+- The triage takes issues into plan. Its task is the file that the config key `jobTasks.triage` names. It runs every 5 minutes (`limits:triage`, read by `ze-factory/domain/process-rules/src/limits.ts`). It has the lease `claim/job-triage`, the same park rules as every job, and no vendor rule: the vendor pair of the list does not name it (see "The list of the jobs").
 - The task gives an issue a priority, then takes issues into plan. The sweep does the same in its steps 11 and 12. The two jobs hold separate leases, so a sweep and a triage can run at the same time. Each counts the pickable issues in plan right before it takes, and each obeys the intake line of the limits file, when it has one. The count can pass the limit by one pass: 20 issues of the triage, 5 of the sweep.
 - The runner gives the triage a prepared input, the file `inputs/intake.json` beside `inputs/team-state.json` (`INTAKE_FILE` in `ze-factory/domain/jobs/src/job-intake.ts`). The model counted the open issues of `stage:plan` (99) and took none, because the limit counts only the pickable ones. So the runner counts and the model does not. Only the triage gets the file, and the job order names it in one line. The sweep gets no file and counts itself, as its process files say.
 - The runner reads the board through the job port `intake` (`ze-factory/domain/director/src/wiring-jobs.ts`), the same board read that the pick uses. The pass reads it once, under a limit of 5 minutes.

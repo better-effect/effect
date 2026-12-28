@@ -1416,9 +1416,6 @@ importers:
 
   ze-factory/contracts/job:
     dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../../packages/kernel
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../model

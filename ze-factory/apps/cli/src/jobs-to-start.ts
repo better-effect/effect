@@ -1,6 +1,7 @@
 import type { JobsPlan, LeftOutJob } from '@better-effect/zf-director';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { JOB_NAMES } from '@better-effect/zf-model';
+import { partnerIn, vendorPairsOf } from '@better-effect/zf-job-contract';
+import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import type { Answer, JobLine, JobName } from '@better-effect/zf-model';
 import type { UsableHarness } from './checks.ts';
 
@@ -28,11 +29,14 @@ function vendorIn(usable: readonly UsableHarness[], line: JobLine): string | und
 function clashOf(kept: readonly Kept[], flagged: readonly JobName[]): LeftOutJob | undefined {
   const vendorOf = (job: JobName): string | undefined =>
     kept.find((each) => each.job === job)?.vendor;
-  const sweep = vendorOf('sweep');
-  if (sweep === undefined || sweep !== vendorOf('watch')) return undefined;
-  return flagged.includes('watch') && !flagged.includes('sweep')
-    ? { job: 'sweep', reason: 'it runs on the vendor of the watch' }
-    : { job: 'watch', reason: 'it runs on the vendor of the sweep' };
+  const pair = vendorPairsOf(JOBS).find(({ job, other }) => {
+    const vendor = vendorOf(other);
+    return vendor !== undefined && vendor === vendorOf(job);
+  });
+  if (pair === undefined) return undefined;
+  const onlyJob = flagged.includes(pair.job) && !flagged.includes(pair.other);
+  const job = onlyJob ? pair.other : pair.job;
+  return { job, reason: `it runs on the vendor of the ${partnerIn(pair, job)}` };
 }
 
 export function jobsToStart(input: JobsToStart): JobsPlan {

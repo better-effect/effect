@@ -1,17 +1,10 @@
-import { notImplemented } from '@better-effect/kernel';
 import { RUN_FILES } from '@better-effect/zf-model';
 import type { JobName } from '@better-effect/zf-model';
+import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
 import { INTAKE_FILE } from './job-intake.ts';
 import type { IntakeMention } from './intake-types.ts';
 
-export const JOB_PHRASE: Readonly<Record<JobName, string>> = Object.freeze({
-  sweep: 'run a sweep',
-  watch: 'watch the team',
-  polish: 'polish the process',
-  heal: 'heal the process',
-  triage: 'triage the backlog',
-});
 export const TEAM_STATE_FILE = 'inputs/team-state.json';
 export const EVENTS_TAIL = 50;
 export const SUMMARY_MAX = 500;
@@ -96,11 +89,15 @@ export function jobOrderText(
   ].join('\n');
 }
 
-export const jobLine: (input: {
+export function jobLine(input: {
   readonly job: JobName;
   readonly agentId: string;
   readonly model: string;
   readonly runId: string;
   readonly orderFile: string;
-  readonly phrase?: string;
-}) => Line = notImplemented;
+  readonly phrase: string;
+}): Line {
+  const line = `You are ${input.job} ${input.agentId}, model ${input.model}. Job order ${input.runId}, ${input.phrase}: read the file ${input.orderFile} and do exactly what it says. ${TEST_REQUEST}`;
+  const unsafe = unsafeOf(line);
+  return unsafe.length > 0 ? { unsafe } : { line, proof: `Job order ${input.runId}` };
+}

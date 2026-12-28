@@ -1,12 +1,8 @@
 export const HARNESS_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,31}$/u);
 
-export const JOB_NAMES: readonly string[] = Object.freeze([
-  'sweep',
-  'watch',
-  'polish',
-  'heal',
-  'triage',
-]);
+export const JOB_NAME_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(?!worker$)[a-z][a-z0-9-]{0,19}$/u,
+);
 
 export const WORK_STATE_NAMES = Object.freeze([
   'plan',

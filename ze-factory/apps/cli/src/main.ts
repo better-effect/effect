@@ -53,7 +53,7 @@ import {
   homeOf,
   MINUTE_MS,
 } from '@better-effect/zf-model';
-import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
+import { DEFAULT_SESSION_HOST, HARNESSES, JOBS } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import { makeLog } from '@better-effect/zf-state';
@@ -356,6 +356,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
                 },
                 env: base,
                 harnesses: end.harnesses,
+                jobPlugins: JOBS,
                 reload: end.reload,
                 steps: stepsOf,
                 tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },

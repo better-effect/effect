@@ -117,7 +117,7 @@ export interface LoopDeps {
   readonly host: HostInfo;
   readonly env: Environment;
   readonly harnesses: readonly HarnessPlugin[];
-  readonly jobPlugins?: readonly JobPlugin[];
+  readonly jobPlugins: readonly JobPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (

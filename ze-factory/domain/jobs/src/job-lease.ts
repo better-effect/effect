@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
+import { partnerIn } from '@better-effect/zf-job-contract';
 import type { VendorPair } from '@better-effect/zf-job-contract';
 import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
 import type {
@@ -24,7 +25,6 @@ export const REF_CHECK_MS = 900_000;
 export const UNKNOWN_BACKOFF_MS = 30_000;
 const MAX_UNKNOWN_COUNT = 10;
 export const LEASE_WINDOW_MS = 604_800_000;
-export const VENDOR_LINE = 'the watch runs on a model of another vendor than the sweep';
 export const NO_RUN = 'none';
 export const LEASE_STEP = 'job-lease';
 
@@ -149,12 +149,7 @@ export function jobRef(job: JobName): string {
   return `claim/job-${job}`;
 }
 
-export function counterpartOf(job: JobName): JobName | undefined {
-  if (job === 'sweep') return 'watch';
-  return job === 'watch' ? 'sweep' : undefined;
-}
-
-export function leaseSelfOf(slot: SlotRecord): LeaseSelf | undefined {
+export function leaseSelfOf(slot: SlotRecord, pair?: VendorPair): LeaseSelf | undefined {
   return slot.role === 'worker'
     ? undefined
     : {
@@ -163,6 +158,7 @@ export function leaseSelfOf(slot: SlotRecord): LeaseSelf | undefined {
         agentId: slot.agentId,
         model: slot.model,
         vendor: slot.vendor,
+        pair,
       };
 }
 
@@ -221,8 +217,8 @@ export function twinOf(
   self: LeaseSelf,
   now: number,
 ): JobLease | undefined {
-  const other = counterpartOf(self.job);
-  const twin = other === undefined ? undefined : newestLease(leases, other);
+  const { pair } = self;
+  const twin = pair === undefined ? undefined : newestLease(leases, partnerIn(pair, self.job));
   return twin !== undefined &&
     isLive(twin, now) &&
     twin.holder !== self.agentId &&

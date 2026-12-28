@@ -6,6 +6,7 @@ import {
   BLOCKED_PASS_MS,
   MAX_JOB_NUDGES,
   RESULT_PROBLEMS_FILE,
+  minutesOf,
   passLimitMs,
   passStartOf,
   recordOf,
@@ -131,7 +132,7 @@ function endTurn(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
   });
 }
 
-function overLimit(ports: JobPorts, run: RunRecord, minutes: number | undefined): boolean {
+function overLimit(ports: JobPorts, run: RunRecord, minutes: number): boolean {
   const start = passStartOf(run.runId);
   return start !== undefined && ports.clock.now() - start >= passLimitMs(minutes);
 }
@@ -168,7 +169,7 @@ function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
     const record = recordOf(ports, input.slot);
     const self = record === undefined ? undefined : leaseSelfOf(record);
     if (self === undefined) return;
-    if (overLimit(ports, run, ports.intervals.minutes[self.job])) {
+    if (overLimit(ports, run, minutesOf(ports.intervals, self.job))) {
       await ctx.use(escPass(ports, input.slot));
       await ctx.use(failPass(ports, { ...input, cause: 'pass-too-long' }));
       return;

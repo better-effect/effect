@@ -1,21 +1,31 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { JobName } from '@better-effect/zf-model';
 import type { JobPlugin } from './contract.ts';
+
+export const DEFAULT_JOB_MINUTES = 60;
 
 export interface VendorPair {
   readonly job: JobName;
   readonly other: JobName;
 }
 
-export const jobOf: (plugins: readonly JobPlugin[], name: string) => JobPlugin | undefined =
-  notImplemented;
+export function jobOf(plugins: readonly JobPlugin[], name: string): JobPlugin | undefined {
+  return plugins.find((plugin) => plugin.name === name);
+}
 
-export const vendorPairsOf: (plugins: readonly JobPlugin[]) => readonly VendorPair[] =
-  notImplemented;
+export function vendorPairsOf(plugins: readonly JobPlugin[]): readonly VendorPair[] {
+  return plugins.flatMap(({ name, otherVendorThan }) =>
+    otherVendorThan === undefined ? [] : [{ job: name, other: otherVendorThan }],
+  );
+}
 
-export const vendorPairOf: (plugins: readonly JobPlugin[], name: string) => VendorPair | undefined =
-  notImplemented;
+export function vendorPairOf(plugins: readonly JobPlugin[], name: string): VendorPair | undefined {
+  return vendorPairsOf(plugins).find(({ job, other }) => job === name || other === name);
+}
 
-export const partnerIn: (pair: VendorPair, name: string) => JobName = notImplemented;
+export function partnerIn(pair: VendorPair, name: string): JobName {
+  return pair.job === name ? pair.other : pair.job;
+}
 
-export const vendorLineOf: (pair: VendorPair) => string = notImplemented;
+export function vendorLineOf({ job, other }: VendorPair): string {
+  return `the ${job} runs on a model of another vendor than the ${other}`;
+}

@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf, JOB_NAMES } from '@better-effect/zf-model';
+import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf } from '@better-effect/zf-model';
 import type {
   Answer,
   AnswerLine,
@@ -104,9 +104,9 @@ export function jobSlotsOf(input: {
     return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
   }
   const plans: SlotPlan[] = [];
-  for (const job of JOB_NAMES) {
-    const choice = input.jobs.find((each) => each.job === job);
-    if (choice === undefined) continue;
+  for (const choice of input.jobs) {
+    const { job } = choice;
+    if (plans.some((plan) => plan.role === job)) continue;
     const slot = jobSlotName(input.prefix, job);
     if (!SLOT_NAME_PATTERN.test(slot)) {
       return err(failed('slot-name', `${slot} does not match ${SLOT_NAME_TEXT}`));

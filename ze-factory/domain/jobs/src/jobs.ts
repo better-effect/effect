@@ -1,9 +1,10 @@
 import { allSettled } from '@better-effect/core';
-import { notImplemented, op } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { MINUTE_MS, runnerHeld } from '@better-effect/zf-model';
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
+import { vendorPairOf } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease, releaseLease } from './job-beat.ts';
 import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot, recordOf } from './job-kit.ts';
@@ -57,8 +58,19 @@ export function jobIntervalOf(limitsText: string, job: JobName): number | undefi
     : undefined;
 }
 
-export const jobIntervals: (limitsText: string, plugins?: readonly JobPlugin[]) => JobIntervals =
-  notImplemented;
+export function jobIntervals(limitsText: string, plugins: readonly JobPlugin[]): JobIntervals {
+  const read = plugins.map(({ name, fallbackMinutes }) => ({
+    name,
+    fallbackMinutes,
+    minutes: jobIntervalOf(limitsText, name),
+  }));
+  return {
+    minutes: Object.fromEntries(
+      read.map(({ name, minutes, fallbackMinutes }) => [name, minutes ?? fallbackMinutes]),
+    ),
+    missing: read.filter(({ minutes }) => minutes === undefined).map(({ name }) => name),
+  };
+}
 
 function scheduled(slot: SlotRecord, now: number): boolean {
   return slot.nextPickAt === null || Date.parse(slot.nextPickAt) <= now;
@@ -240,7 +252,10 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
 export function tickJob(ports: JobPorts, input: TickInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-tick')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
+    const self =
+      record === undefined
+        ? undefined
+        : leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
     if (record === undefined || self === undefined) return;
     const mode = await ctx.use(
       guardOf(ports, { self, memory: input.memory, retiring: input.retiring, record }),

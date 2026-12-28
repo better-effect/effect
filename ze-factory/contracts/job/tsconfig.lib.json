@@ -10,9 +10,6 @@
   "references": [
     {
       "path": "../model/tsconfig.lib.json"
-    },
-    {
-      "path": "../../../packages/kernel/tsconfig.lib.json"
     }
   ]
 }
