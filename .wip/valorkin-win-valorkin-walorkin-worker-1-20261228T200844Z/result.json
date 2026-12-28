@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261228T200844Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 5 answers the four findings of plan review round 4 and moves Base to 6a062344. The two pinned values are measured. The rule uses real project paths, writes the import only with a proven rewrite, and reports each client read that it cannot follow. The report names the airlock that was written. The plan also names the other specs that a new migrate rule changes.",
+  "verification": "Read: issue, verdict 8114522743, code at 6a062344. plan-base-check.txt: exit 1 on the old body, Base refreshed. Scenario -> expected -> evidence, from a throwaway draft:\n1 pg call -> airlock call, Kysely import: rule probe 67 cases, 0 failed; upgrade probe 3, 0 failed (test-report-r1).\n2 ClickHouse beside pg -> fallbackDriver, no edit: rule probe; driver as report key: upgrade probe.\n3 pnpm check passes -> not run. CLB-1 and FM-08 values measured in r1; mapping-frozen 8, 0 failed with the new hash (test-report-r3). Unedited pins: lint 20 of 16203 failed, cli 0 of 2434, tools-repo-checks exit 1 with a cut log, changed-lint 10 findings (target-runs r2). tools specs: 6 pass, 3 fail on generated files and the missing guide section (test-report-r3-2).\n4 drizzle-orm in package.json -> Drizzle import: upgrade probe, both directions.\n5 no driver import -> nothing: rule probe.\n6 second run -> no change: the harness runs each output again, both hosts.\n7 nested pg -> first pass rewrites the inner call; nested libSQL -> both held: rule probe.\n8 one run, no mark -> each output has retryOnError false; the single run is read in the templates of #4759.\nSyntax shapes: 78 cases, 0 failed; hostile-variants 636, site-key-guard 8, migrate-bare-member 88, separates-words 50, keeps-comments 40, named-output 29, all 0 failed (test-report-r3).\nThe rule and upgrade probes ran before the last change of clients.ts. Not measured: type check of the draft and of codemod output, the root file and the global name through the CLI, other tools test groups.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/probes.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "criterion-reworded", "bodyFile": "bodies/ac-reword.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
