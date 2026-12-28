@@ -12,31 +12,31 @@ import {
 } from '../support/result-lint.ts';
 
 describe('[no-unreachable-rethrow] the proof holds without the discarded argument', () => {
-  it('[NUR-31] a computed comparison inside the argument is no proof', () => {
+  it('[NUR-31] [regression] a computed comparison inside the argument is no proof', () => {
     expectSilent(sample("return unreachable(r['kind'] !== 'ok' ? r.kind : 'ok');"));
   });
 
-  it('[NUR-32] a type predicate inside the argument is no proof', () => {
+  it('[NUR-32] [regression] a type predicate inside the argument is no proof', () => {
     expectSilent(sample("return unreachable(isLost(r) ? r.kind : 'ok');"));
   });
 
-  it('[NUR-33] a short circuit inside the argument is no proof', () => {
+  it('[NUR-33] [regression] a short circuit inside the argument is no proof', () => {
     expectSilent(sample("return unreachable((r['kind'] !== 'ok' && r.kind) || 'ok');"));
   });
 
-  it('[NUR-34] a test of a member chain inside the argument is no proof', () => {
+  it('[NUR-34] [regression] a test of a member chain inside the argument is no proof', () => {
     expectSilent(
       sample("return unreachable(outcome.result['kind'] !== 'ok' ? outcome.result.kind : 'ok');"),
     );
   });
 
-  it('[NUR-35] an assignment inside the argument is no proof', () => {
+  it('[NUR-35] [regression] an assignment inside the argument is no proof', () => {
     expectSilent(
       sample('let held = other;', 'return unreachable(String((held = lost)).concat(held.kind));'),
     );
   });
 
-  it('[NUR-36] a stored condition that the argument tests is no proof', () => {
+  it('[NUR-36] [regression] a stored condition that the argument tests is no proof', () => {
     expectSilent(
       sample("const bad = r.kind !== 'ok';", "return unreachable(bad ? r.kind : 'ok');"),
     );
@@ -73,7 +73,7 @@ describe('[no-unreachable-rethrow] the proof holds without the discarded argumen
 });
 
 describe('[no-unreachable-rethrow] the guarded result is visible at the call', () => {
-  it('[NUR-42] a block declaration before the call hides the result', () => {
+  it('[NUR-42] [regression] a block declaration before the call hides the result', () => {
     expectSilent(
       sample(
         "if (r.kind !== 'ok') {",
@@ -86,7 +86,7 @@ describe('[no-unreachable-rethrow] the guarded result is visible at the call', (
     );
   });
 
-  it('[NUR-43] a block declaration after the call hides the result', () => {
+  it('[NUR-43] [regression] a block declaration after the call hides the result', () => {
     expectSilent(
       sample(
         "if (r.kind !== 'ok') {",
@@ -99,7 +99,7 @@ describe('[no-unreachable-rethrow] the guarded result is visible at the call', (
     );
   });
 
-  it('[NUR-44] a catch parameter hides the result', () => {
+  it('[NUR-44] [regression] a catch parameter hides the result', () => {
     expectSilent(
       sample(
         "if (r.kind !== 'ok') {",
@@ -115,7 +115,7 @@ describe('[no-unreachable-rethrow] the guarded result is visible at the call', (
     );
   });
 
-  it('[NUR-45] a later declaration in a switch body hides the result of the switch', () => {
+  it('[NUR-45] [regression] a later declaration in a switch body hides the result of the switch', () => {
     expectSilent(
       sample(
         'switch (r.kind) {',
@@ -131,7 +131,7 @@ describe('[no-unreachable-rethrow] the guarded result is visible at the call', (
     );
   });
 
-  it('[NUR-46] a declaration in an else block hides the result', () => {
+  it('[NUR-46] [regression] a declaration in an else block hides the result', () => {
     expectSilent(
       sample(
         "if (r.kind === 'ok') {",
@@ -145,7 +145,7 @@ describe('[no-unreachable-rethrow] the guarded result is visible at the call', (
     );
   });
 
-  it('[NUR-47] a declaration that hides the root of a member chain hides the result', () => {
+  it('[NUR-47] [regression] a declaration that hides the root of a member chain hides the result', () => {
     expectSilent(
       sample(
         "if (outcome.result.kind !== 'ok') {",
@@ -179,7 +179,7 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
 
   const RESULT_TYPE = "import type { Result } from '@better-effect/core';";
 
-  it('[NUR-49] an inline type import of panic is kept and the value gets an alias', () => {
+  it('[NUR-49] [regression] an inline type import of panic is kept and the value gets an alias', () => {
     const output = expectRepaired(
       withImports("import { unreachable, type panic } from '@better-effect/core';"),
       'unreachable(r.kind)',
@@ -194,7 +194,7 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
     ]);
   });
 
-  it('[NUR-50] an inline type import of causeOf is kept and the value gets an alias', () => {
+  it('[NUR-50] [regression] an inline type import of causeOf is kept and the value gets an alias', () => {
     const output = expectRepaired(
       withImports("import { unreachable, type causeOf } from '@better-effect/core';"),
       'unreachable(r.kind)',
@@ -207,7 +207,7 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
     ]);
   });
 
-  it('[NUR-51] a separate type import of panic is kept and the value gets an alias', () => {
+  it('[NUR-51] [regression] a separate type import of panic is kept and the value gets an alias', () => {
     const output = expectRepaired(
       withImports(
         "import { unreachable } from '@better-effect/core';",
@@ -224,7 +224,7 @@ describe('[no-unreachable-rethrow] the suggestion imports helpers that hold a va
     ]);
   });
 
-  it('[NUR-52] a renamed type import of panic is not used as a value', () => {
+  it('[NUR-52] [regression] a renamed type import of panic is not used as a value', () => {
     const output = expectRepaired(
       withImports(
         "import { unreachable } from '@better-effect/core';",
@@ -270,19 +270,19 @@ describe('[no-unreachable-rethrow] an excluded inner branch ends the search for 
   const underGuard = (...body: string[]): string =>
     sample("if (r.kind !== 'ok') {", ...body, '}', 'return 0;');
 
-  it('[NUR-55] a default clause of another switch is not judged by the outer guard', () => {
+  it('[NUR-55] [regression] a default clause of another switch is not judged by the outer guard', () => {
     expectSilent(underGuard("  switch (flag) { default: return unreachable('x'); }"));
   });
 
-  it('[NUR-56] an inner test joined with and is not judged by the outer guard', () => {
+  it('[NUR-56] [regression] an inner test joined with and is not judged by the outer guard', () => {
     expectSilent(underGuard("  if (other.kind !== 'ok' && flag) return unreachable('x');"));
   });
 
-  it('[NUR-57] an inner test joined with or is not judged by the outer guard', () => {
+  it('[NUR-57] [regression] an inner test joined with or is not judged by the outer guard', () => {
     expectSilent(underGuard("  if (other.kind !== 'ok' || flag) return unreachable('x');"));
   });
 
-  it('[NUR-105] an inner test joined with a nullish fallback is not judged by the outer guard', () => {
+  it('[NUR-105] [regression] an inner test joined with a nullish fallback is not judged by the outer guard', () => {
     expectSilent(
       underGuard(
         '  const choice = flag ? true : undefined;',

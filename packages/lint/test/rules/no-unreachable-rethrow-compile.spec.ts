@@ -22,17 +22,17 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     expectSilent(underGuard(STORED, 'if (failed) return unreachable(flag ? r.kind : r.error);'));
   });
 
-  it('[NUR-61] a stored failure test before a plain message is not reported', () => {
+  it('[NUR-61] [regression] a stored failure test before a plain message is not reported', () => {
     expectSilent(underGuard(STORED, "if (failed) return unreachable('x');"));
   });
 
-  it('[NUR-62] a test of a destructured kind before a plain message is not reported', () => {
+  it('[NUR-62] [regression] a test of a destructured kind before a plain message is not reported', () => {
     expectSilent(
       underGuard('const { kind } = r;', "if (kind === 'failure') return unreachable('x');"),
     );
   });
 
-  it('[NUR-63] stored tests that handle every kind leave nothing to report', () => {
+  it('[NUR-63] [regression] stored tests that handle every kind leave nothing to report', () => {
     expectSilent(
       underGuard(
         lines(STORED, "const broken = r.kind === 'defect';", "const ended = r.kind === 'aborted';"),
@@ -51,11 +51,11 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     });
   });
 
-  it('[NUR-65] a return on a stored test before a plain message is not reported', () => {
+  it('[NUR-65] [regression] a return on a stored test before a plain message is not reported', () => {
     expectSilent(underGuard(STORED, 'if (failed) return 1;', "return unreachable('x');"));
   });
 
-  it('[NUR-66] a test that is stored in two steps is not reported', () => {
+  it('[NUR-66] [regression] a test that is stored in two steps is not reported', () => {
     expectSilent(
       underGuard(
         lines(STORED, 'const both = failed && flag;'),
@@ -64,7 +64,7 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     );
   });
 
-  it('[NUR-67] a name that is destructured beside the result is not reported', () => {
+  it('[NUR-67] [regression] a name that is destructured beside the result is not reported', () => {
     expectSilent(
       sample(
         "type Open = { readonly tag: 'open'; readonly held: Result<number, string> };",
@@ -88,7 +88,7 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     expectRepaired(sample(`if (r.kind !== 'ok') return ${call};`, 'return 0;'), call);
   });
 
-  it('[NUR-106] a read behind a test of another result does not use the guard', () => {
+  it('[NUR-106] [regression] a read behind a test of another result does not use the guard', () => {
     expectSilent(
       sample(
         "if (r.kind !== 'ok') return unreachable(isLost(other) ? other.kind : 'x');",
@@ -97,7 +97,7 @@ describe('[no-unreachable-rethrow] a name that holds a part of the result can na
     );
   });
 
-  it('[NUR-107] the first settled read counts, not the first or the last read', () => {
+  it('[NUR-107] [regression] the first settled read counts, not the first or the last read', () => {
     const call = "unreachable((isLost(other) ? other.kind : 'x') + r.kind + lost.kind)";
     expectRepaired(sample("if (r.kind !== 'aborted') return 0;", `return ${call};`), call, {
       kinds: 'aborted',
@@ -128,7 +128,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
   const guarded = (call: string): string =>
     inRead(`if (r.kind !== 'ok') return ${call};`, 'return r.value;');
 
-  it('[NUR-71] the last use of unreachable takes its import away', () => {
+  it('[NUR-71] [regression] the last use of unreachable takes its import away', () => {
     const output = expectRepaired(
       lines(IMPORT_CORE, RESULT, guarded('unreachable(r.kind)')),
       'unreachable(r.kind)',
@@ -137,7 +137,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     expect(output).toContain("import { panic, causeOf } from '@better-effect/core';");
   });
 
-  it('[NUR-72] the last use of a renamed kernel import takes its import away', () => {
+  it('[NUR-72] [regression] the last use of a renamed kernel import takes its import away', () => {
     const output = expectRepaired(
       lines(
         "import { unreachable as halt } from '@better-effect/kernel';",
@@ -150,7 +150,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     expect(output).toContain("import { panic, causeOf } from '@better-effect/kernel';");
   });
 
-  it('[NUR-73] a type import beside the removed import stays', () => {
+  it('[NUR-73] [regression] a type import beside the removed import stays', () => {
     const output = expectRepaired(
       lines(
         "import { unreachable, type panic } from '@better-effect/core';",
@@ -166,7 +166,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     );
   });
 
-  it('[NUR-74] the import goes away when both helpers are imported beside it', () => {
+  it('[NUR-74] [regression] the import goes away when both helpers are imported beside it', () => {
     for (const names of ['causeOf, panic, unreachable', 'causeOf, unreachable, panic']) {
       const output = expectRepaired(
         lines(
@@ -182,7 +182,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     }
   });
 
-  it('[NUR-75] an import statement that only gave unreachable goes away', () => {
+  it('[NUR-75] [regression] an import statement that only gave unreachable goes away', () => {
     const output = expectRepaired(
       lines(
         IMPORT_CORE,
@@ -229,7 +229,7 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     expect(output).toContain('return ns.panic(ns.causeOf(r));');
   });
 
-  it('[NUR-78] no suggestion when the message holds the only read of a parameter', () => {
+  it('[NUR-78] [regression] no suggestion when the message holds the only read of a parameter', () => {
     const call = 'unreachable(label + r.kind)';
     const code = lines(
       IMPORT_CORE,
@@ -242,13 +242,13 @@ describe('[no-unreachable-rethrow] the suggestion compiles where unused names ar
     expectNoSuggestion(code, call, STRICT_DIR);
   });
 
-  it('[NUR-79] no suggestion when the message holds the only read of a local', () => {
+  it('[NUR-79] [regression] no suggestion when the message holds the only read of a local', () => {
     const call = 'unreachable(label + r.kind)';
     const code = lines(IMPORT_CORE, RESULT, "const label = 'x';", guarded(call));
     expectNoSuggestion(code, call, STRICT_DIR);
   });
 
-  it('[NUR-80] a local of the message that is read elsewhere does not stop the suggestion', () => {
+  it('[NUR-80] [regression] a local of the message that is read elsewhere does not stop the suggestion', () => {
     const call = 'unreachable(label + r.kind)';
     const code = lines(
       IMPORT_CORE,
@@ -267,7 +267,7 @@ describe('[no-unreachable-rethrow] causeOf accepts every kind that is left', () 
 
   const DEFECT = "{ readonly kind: 'defect'; readonly defect: unknown }";
 
-  it('[NUR-81] a member that causeOf does not accept is not reported', () => {
+  it('[NUR-81] [regression] a member that causeOf does not accept is not reported', () => {
     const types = [
       `{ readonly kind: 'failure' } | ${DEFECT}`,
       `{ readonly kind: 'failure'; readonly error?: string } | ${DEFECT}`,
