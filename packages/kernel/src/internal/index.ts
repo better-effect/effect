@@ -1,5 +1,6 @@
 export { startAbandonable } from './abandon.ts';
 export type { Abandonable } from './abandon.ts';
+export { waitOrAbort } from './abort-wait.ts';
 export { FailSignal, isFailSignal } from './fail-signal.ts';
 export {
   checkMs,
