@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T162846Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan now names each exit that proves the kinds for a read in a class field or accessor of the message, and is silent for every other use of the result before the call. AC 1 and AC 5 say so, and NUR-134 to NUR-147 pin both sides. Base is refreshed to 53c0a9a2cc. The trial passes all 147 rule cases.",
+  "verification": "Read: the issue, the verdict of plan review round 7, the branch diff and inputs/plan-base-check.txt (exit 1: two files changed on main, #5316 and #5040; no planned step edits them). Scenario of AC 1 and 2: an author exits on ok, or on ok and failure, then builds a message with a class field that reads r.kind. Expected: one report for r with the exact kinds, and an edit that compiles. Evidence: inputs/test-report-r2.md, the new spec alone on the PR head: 40 tests, 18 failed, the cases without [regression]. inputs/test-report-r2-2.md, the trial on the branch merged with main: 40, 30, 27, 30 and 20 tests, 0 failed. AC 3 (NUR-119 and the older cases), AC 4 (NUR-18) and AC 5 (silence for a predicate, an assertion call, a mixed test, a write) pass in the same run. AC 6 and 7: inputs/test-report-r1-5.md, contracts 24, attributes 58, presets 28, baseline 6, rules page 20, hosts 10, 0 failed. inputs/target-runs/r3-1-tools-changed-lint.log: exit 0, 25 files, 0 findings. inputs/target-runs/r3-2-lint-typecheck.log: exit 0 for the source files of the trial; the new spec was not in that patch. AC 8 is open: the full pnpm check, lint:test and cli:test did not run with this trial. The table in the plan gives the scenario, the expected result and the evidence for each criterion.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/ac-reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/green.patch"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "the order does not say that the field patch takes the text of a diff and refuses the path of a file in the run folder"
+      }
+    ]
+  }
+}
