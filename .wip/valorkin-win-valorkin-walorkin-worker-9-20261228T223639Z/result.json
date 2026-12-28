@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261228T223639Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 5 of #793 is written again from a prototype that ran on main. The changed-lint finding of round 4 is answered: the blockers are closed, and GREEN deletes three doc blocks of mapping.ts that link to pages that do not exist. The new specs fail on main and pass with the change. The body names what was not measured.",
+  "verification": "Read: the issue, its comments, the round-4 verdict, #5324, #5325 and the listed files on main. inputs/plan-base-check.txt: exit 1 on the old body (no Base line); the new body has one. Reproduction: the codemod on the router of CEF-01, then tsc and node. Expected the built service and the typed BadConfig; on main the case fails. Before the change (test-report-r4-2.md, main with the RED files only): failed 84 of 148 migrate-services-effect-factory, 16 of 34 no-handle-in-op-body-context-use, 6 of 6 codemod-effect-factory, 4 of 96 migrate-services, 6 of 28 functions-returning-layers, 2 of 78 layer-merges, 2 of 30 typed-factory, 1 of 12 residual-complexity, 2 of 4 codemod-layer-factory, 1 of 15 lint-parity. After (test-report-r4.md): 10 specs, 0 failed, the three new ones included. test-report-r3-2.md: 10 cli, parity and mapping specs, 0 failed, before a refactor of effect-entry.ts. Full lint:test (r2-1): 16249 of 16251; the 2 failures were one probe case in two hosts, now CEF-06, which passes. changed-lint: r3-1 gave 3 findings, all in the first effect-entry.ts; r4-5 on the corrected file gave 0 in 6 files. lint:typecheck: exit 0 (r3-3, r4-4), in two parts. Not run: changed-lint on the three new specs and the fixtures, the complete cli:test, api-report, format-check.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
