@@ -1,0 +1,100 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T23:12:11.210Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-454/packages/schedule"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 8,
+    "failedTests": 1,
+    "passedTests": 7,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 115,
+    "build": 30,
+    "tests": 85
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/retry-attempt.spec.ts :: schedule/retry-attempt > [PC-053:11] both attempts of a retry see the deps of one getter read
+
+repro:
+
+```bash
+pnpm exec rstest 'test/retry-attempt.spec.ts' --testNamePattern 'schedule/retry-attempt > \[PC-053:11\] both attempts of a retry see the deps of one getter read'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/retry-attempt.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/retry-attempt > [PC-053:11] both attempts of a retry see the deps of one getter read",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected +0 to be 1 // Object.is equality",
+      "topFrame": {
+        "file": "test/retry-attempt.spec.ts",
+        "line": 98,
+        "column": 19,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/retry-attempt.spec.ts",
+      "line": 98
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+ 96 | 
+ 97 |     expect(result).toStrictEqual({ kind: 'ok', value: 'done' });
+ 98 |     expect(reads).toBe(1);
+    |                   ^
+ 99 |     expect(seen).toHaveLength(2);
+100 |     expect(seen[0]).toBe(deps);
+```
+

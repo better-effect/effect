@@ -1,0 +1,2651 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T23:11:25.027Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-454/packages/cache"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 3,
+    "tests": 76,
+    "failedTests": 19,
+    "passedTests": 57,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 311,
+    "build": 88,
+    "tests": 223
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/batch-aborts.spec.ts :: cache/batch aborts > [B-Request-coreother04-14] batch serves the retry inside the abort listener
+
+repro:
+
+```bash
+pnpm exec rstest 'test/batch-aborts.spec.ts' --testNamePattern 'cache/batch aborts > \[B-Request-coreother04-14\] batch serves the retry inside the abort listener'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/batch-aborts.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/batch aborts > [B-Request-coreother04-14] batch serves the retry inside the abort listener",
+  "status": "fail",
+  "duration": 48,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/batch-aborts.spec.ts",
+      "line": 285
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+codeFrame (error 2):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+codeFrame (error 3):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+### [F02] test/batch-aborts.spec.ts :: cache/batch aborts > [BCW-36] B-Request-coreother04-14 memo over batch serves the retry inside the abort listener
+
+repro:
+
+```bash
+pnpm exec rstest 'test/batch-aborts.spec.ts' --testNamePattern 'cache/batch aborts > \[BCW-36\] B-Request-coreother04-14 memo over batch serves the retry inside the abort listener'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/batch-aborts.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/batch aborts > [BCW-36] B-Request-coreother04-14 memo over batch serves the retry inside the abort listener",
+  "status": "fail",
+  "duration": 37,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 'v1' } to deeply equal { kind: 'aborted', reason: 'left' }",
+      "topFrame": {
+        "file": "test/batch-aborts.spec.ts",
+        "line": 285,
+        "column": 31,
+        "method": "fromListener"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/batch-aborts.spec.ts",
+      "line": 285
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+-   "kind": "aborted",
+-   "reason": "left",
++   "kind": "ok",
++   "value": "v1",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+codeFrame (error 2):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+codeFrame (error 3):
+
+```text
+283 |     leaver.abort('left');
+284 |     leaver.abort('left again');
+285 |     expect(await leaver.done).toEqual(LEFT);
+    |                               ^
+286 |     await flush();
+287 |     await clock.advance(WINDOW_MS);
+```
+
+### [F03] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-01] a shared load reads the deps of the call object once
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-01\] a shared load reads the deps of the call object once'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-01] a shared load reads the deps of the call object once",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 48
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+### [F04] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-01] a separate load reads the deps of the call object once
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-01\] a separate load reads the deps of the call object once'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-01] a separate load reads the deps of the call object once",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 48
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+### [F05] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-01] a refresh reads the deps of the call object once
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-01\] a refresh reads the deps of the call object once'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-01] a refresh reads the deps of the call object once",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { kind: 'ok', value: 'original' }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 48,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 48
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": "original",
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+46 |       options,
+47 |     );
+48 |     expect(outcome).toStrictEqual(ok('original'));
+   |                     ^
+49 |     expect(reads).toBe(1);
+50 |     expect(seen[0]).toBe(deps);
+```
+
+### [F06] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-02] a enumerable deps read can start the shared load
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-02\] a enumerable deps read can start the shared load'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-02] a enumerable deps read can start the shared load",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 76
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 2):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 3):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+### [F07] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-02] a hidden deps read can start the shared load
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-02\] a hidden deps read can start the shared load'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-02] a hidden deps read can start the shared load",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 76
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 2):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 3):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+### [F08] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-02] a proxy deps read can start the shared load
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-02\] a proxy deps read can start the shared load'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-02] a proxy deps read can start the shared load",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { kind: 'ok', value: 1 } ]",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 76,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 76
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "ok",
+-     "value": 1,
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 2):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+codeFrame (error 3):
+
+```text
+74 |             });
+75 |       const first = await callWith(cached(), options);
+76 |       expect(await Promise.all(others)).toStrictEqual([ok(1)]);
+   |                                         ^
+77 |       expect(first).toStrictEqual(ok(1));
+78 |       expect(count()).toBe(1);
+```
+
+### [F09] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-04] a plain signal cancels the last waiter before launch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-04\] a plain signal cancels the last waiter before launch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-04] a plain signal cancels the last waiter before launch",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 125
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 2):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 3):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+### [F10] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-04] a hidden signal cancels the last waiter before launch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-04\] a hidden signal cancels the last waiter before launch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-04] a hidden signal cancels the last waiter before launch",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 125
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 2):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 3):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+### [F11] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-04] a inherited signal cancels the last waiter before launch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-04\] a inherited signal cancels the last waiter before launch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-04] a inherited signal cancels the last waiter before launch",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 125
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 2):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 3):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+### [F12] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-04] a changing signal cancels the last waiter before launch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-04\] a changing signal cancels the last waiter before launch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-04] a changing signal cancels the last waiter before launch",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 125,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 125
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 2):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+codeFrame (error 3):
+
+```text
+123 |       const pending = callWith(cached(), options);
+124 |       caller.abort('left');
+125 |       await expect(pending).rejects.toBe('left');
+    |                    ^
+126 |       await caller.done;
+127 |       expect(reads).toBe(form === 'changing' ? 1 : 0);
+```
+
+### [F13] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-05] share takes the original deps with persistence true
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-05\] share takes the original deps with persistence true'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-05] share takes the original deps with persistence true",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 155
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+### [F14] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-05] share takes the original deps with persistence false
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-05\] share takes the original deps with persistence false'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-05] share takes the original deps with persistence false",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 155
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+### [F15] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-05] separate takes the original deps with persistence true
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-05\] separate takes the original deps with persistence true'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-05] separate takes the original deps with persistence true",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 155
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+### [F16] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-05] separate takes the original deps with persistence false
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-05\] separate takes the original deps with persistence false'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-05] separate takes the original deps with persistence false",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: undefined } to strictly equal { Object (kind, value) }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 155,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 155
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": {
+-     "id": "1",
+-     "name": "Ada",
+-   },
++   "value": undefined,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 2):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+codeFrame (error 3):
+
+```text
+153 |       const pending = callWith(cached(), options);
+154 |       options.deps = { user: GRACE };
+155 |       expect(await pending).toStrictEqual(ok(ADA));
+    |                             ^
+156 |       expect(seen).toHaveLength(1);
+157 |       expect(seen[0]).toBe(deps);
+```
+
+### [F17] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-06] a deps getter that fills the key wins before launch
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-06\] a deps getter that fills the key wins before launch'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-06] a deps getter that fills the key wins before launch",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 1 } to strictly equal { kind: 'ok', value: 7 }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 170,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 1 } to strictly equal { kind: 'ok', value: 7 }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 170,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'ok', value: 1 } to strictly equal { kind: 'ok', value: 7 }",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 170,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 170
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": 7,
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": 7,
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+  {
+    "kind": "ok",
+-   "value": 7,
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+168 |       },
+169 |     });
+170 |     expect(result).toStrictEqual(ok(7));
+    |                    ^
+171 |     expect(count()).toBe(0);
+172 |   });
+```
+
+codeFrame (error 2):
+
+```text
+168 |       },
+169 |     });
+170 |     expect(result).toStrictEqual(ok(7));
+    |                    ^
+171 |     expect(count()).toBe(0);
+172 |   });
+```
+
+codeFrame (error 3):
+
+```text
+168 |       },
+169 |     });
+170 |     expect(result).toStrictEqual(ok(7));
+    |                    ^
+171 |     expect(count()).toBe(0);
+172 |   });
+```
+
+### [F18] test/memo-call-object.spec.ts :: cache/memo-call-object > [MCO-07] a failed deps read leaves the next call free to load
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-call-object.spec.ts' --testNamePattern 'cache/memo-call-object > \[MCO-07\] a failed deps read leaves the next call free to load'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-call-object.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-call-object > [MCO-07] a failed deps read leaves the next call free to load",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 182,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 182,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "promise resolved \"{ kind: 'ok', value: 1 }\" instead of rejecting",
+      "topFrame": {
+        "file": "test/memo-call-object.spec.ts",
+        "line": 182,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-call-object.spec.ts",
+      "line": 182
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "ok",
++   "value": 1,
+  }
+```
+
+codeFrame (error 1):
+
+```text
+180 |       },
+181 |     });
+182 |     await expect(pending).rejects.toBe(error);
+    |                  ^
+183 |     expect(count()).toBe(0);
+184 |     expect(await callWith(cached())).toStrictEqual(ok(1));
+```
+
+codeFrame (error 2):
+
+```text
+180 |       },
+181 |     });
+182 |     await expect(pending).rejects.toBe(error);
+    |                  ^
+183 |     expect(count()).toBe(0);
+184 |     expect(await callWith(cached())).toStrictEqual(ok(1));
+```
+
+codeFrame (error 3):
+
+```text
+180 |       },
+181 |     });
+182 |     await expect(pending).rejects.toBe(error);
+    |                  ^
+183 |     expect(count()).toBe(0);
+184 |     expect(await callWith(cached())).toStrictEqual(ok(1));
+```
+
+### [F19] test/memo-refusals.spec.ts :: cache/memo-refusals > [s2-only] a finished call leaves no abort listener on its signal
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-refusals.spec.ts' --testNamePattern 'cache/memo-refusals > \[s2-only\] a finished call leaves no abort listener on its signal'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-refusals.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-refusals > [s2-only] a finished call leaves no abort listener on its signal",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-refusals.spec.ts",
+      "line": 225
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
+codeFrame (error 2):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
+codeFrame (error 3):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
