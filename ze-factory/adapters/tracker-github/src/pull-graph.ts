@@ -28,7 +28,7 @@ const AUTHOR = 'author{login __typename} authorAssociation';
 const REVIEW_COMMENTS = `comments(first:${String(PULL_PAGE)}){totalCount nodes{fullDatabaseId url ${AUTHOR} createdAt updatedAt body}}`;
 const REVIEWS = `reviews(first:${String(PULL_PAGE)}){totalCount nodes{fullDatabaseId ${AUTHOR} state commit{oid} body submittedAt url ${REVIEW_COMMENTS}}}`;
 const RECENT = `recent:commits(last:${String(PULL_PAGE)}){nodes{commit{message parents{totalCount}}}}`;
-const CONTEXTS = `contexts(first:${String(PULL_PAGE)}){totalCount nodes{__typename ... on CheckRun{name conclusion status detailsUrl url} ... on StatusContext{context state targetUrl}}}`;
+const CONTEXTS = `contexts(first:${String(PULL_PAGE)}){totalCount nodes{__typename ... on CheckRun{name conclusion status detailsUrl url startedAt} ... on StatusContext{context state targetUrl createdAt}}}`;
 const HEAD = `head:commits(last:1){nodes{commit{oid statusCheckRollup{${CONTEXTS}}}}}`;
 const PULL_FIELDS = `number title url body isDraft state mergeable mergeStateStatus headRefName headRefOid headRepository{nameWithOwner} ${AUTHOR} mergedAt closedAt ${REVIEWS} ${RECENT} ${HEAD}`;
 
@@ -127,11 +127,17 @@ function checkRow(node: Row): Row {
     status: lower(node, 'status'),
     html_url: node['url'],
     details_url: node['detailsUrl'],
+    started_at: node['startedAt'],
   };
 }
 
 function statusRow(node: Row): Row {
-  return { context: node['context'], state: lower(node, 'state'), target_url: node['targetUrl'] };
+  return {
+    context: node['context'],
+    state: lower(node, 'state'),
+    target_url: node['targetUrl'],
+    created_at: node['createdAt'],
+  };
 }
 
 function checksOf(row: Row, headSha: string): readonly PullCheck[] | undefined {
