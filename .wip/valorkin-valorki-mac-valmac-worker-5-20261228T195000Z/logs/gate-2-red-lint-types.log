@@ -1,0 +1,231 @@
+
+ NX   Running targets lint, typecheck, build for 79 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- recipes
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-ci-pins
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:lint  [existing outputs match the cache, left as is]
+✔  nx run core:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-test-support:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-io:lint  [existing outputs match the cache, left as is]
+✔  nx run test:lint  [existing outputs match the cache, left as is]
+✔  nx run core:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run sql-pg:build  [local cache]
+✔  nx run tools-changed-files:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run schedule:typecheck
+✔  nx run zf-model:typecheck  [local cache]
+✔  nx run zf-ports:typecheck  [local cache]
+✔  nx run zf-session-host-contract:typecheck  [local cache]
+✔  nx run cli:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run cache:typecheck
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run zf-testkit:typecheck  [local cache]
+✔  nx run zf-eligibility:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-plan-readers:typecheck  [local cache]
+✔  nx run tools-dependencies-migration:typecheck  [local cache]
+✔  nx run zf-process-rules:typecheck  [local cache]
+✔  nx run zf-state:typecheck  [local cache]
+✔  nx run zf-gates:typecheck  [local cache]
+✔  nx run tools-plan-base-check:typecheck  [local cache]
+✔  nx run zf-worktrees:typecheck  [local cache]
+✔  nx run zf-claims:typecheck  [local cache]
+✔  nx run zf-work-order:typecheck  [local cache]
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run website:sync
+✔  nx run website:typecheck  [existing outputs match the cache, left as is]
+✔  nx run tools-entry:lint
+✔  nx run schedule:lint
+✔  nx run cache:lint
+✔  nx run zf-model:lint
+✔  nx run zf-ports:lint
+✔  nx run zf-session-host-contract:lint
+✔  nx run tools-pick:lint
+✔  nx run zf-testkit:lint
+✔  nx run zf-state:lint
+✔  nx run zf-harness-contract:lint
+✔  nx run zf-eligibility:lint
+✔  nx run zf-process-rules:lint
+✔  nx run tools-process-docs:lint
+✔  nx run zf-worktrees:lint
+✔  nx run zf-gates:lint
+✔  nx run zf-claims:lint
+✔  nx run zf-work-order:lint
+✔  nx run tools-changed-files:lint
+✔  nx run schema:lint
+✔  nx run sql-pg:lint
+✔  nx run zf-session-host-herdr:lint
+✔  nx run zf-harness-opencode:lint
+✔  nx run zf-harness-claude:lint
+✔  nx run zf-harness-codex:lint
+✔  nx run zf-harness-grok:lint
+✔  nx run tools-check-boundaries:lint
+✔  nx run zf-sessions:lint
+✔  nx run tools-plan-readers:lint
+✔  nx run zf-host-node:lint
+✔  nx run tools-lint-config:lint
+✔  nx run tools-new-package:lint
+✔  nx run zf-pricing:lint
+✔  nx run tools-preflight:lint
+✔  nx run zf-registry:lint
+✔  nx run tools-pr-size:lint
+✔  nx run lint:lint
+✔  nx run tools-hooks:lint
+✔  nx run cli:build
+✔  nx run tools-plan-base-check:lint
+✔  nx run tools-otel-report:lint
+✔  nx run zf-tracker-github:lint
+✔  nx run zf-heavy-queue:lint
+✔  nx run zf-effects:lint
+✔  nx run zf-git:lint
+✔  nx run tools-repo-checks:lint
+✔  nx run cli:lint
+✔  nx run tools-dependencies-migration:lint
+✔  nx run tools-behaviour-coverage:lint
+✔  nx run tools-release-version:lint
+✔  nx run tools-global-changes:lint
+✔  nx run zf-otel-setup:lint
+✔  nx run zf-jobs:lint
+✔  nx run tools-package-check:lint
+✔  nx run tools-queue-verdict:lint
+✔  nx run tools-worker-report:lint
+✔  nx run tools-banned-words:lint
+✔  nx run zf-run-report:lint
+✔  nx run tools-lint-parity:lint
+✔  nx run zf-tracing:lint
+✔  nx run tools-clean-room:lint
+✔  nx run sync:lint
+✔  nx run tools-build-info-check:lint
+✔  nx run wire:lint
+✔  nx run tools-docs-ci-pins:lint
+✔  nx run zf-session-check:lint
+✔  nx run zf-factory-board:lint
+✔  nx run tools-plan-shape:lint
+✔  nx run zf-tap-bridge:lint
+✔  nx run tools-docs-nav:lint
+✔  nx run recipes:lint
+✔  nx run kit:lint
+✔  nx run tools:typecheck
+✔  nx run website:lint
+✔  nx run zf-director:lint
+✔  nx run website:build
+✔  nx run zf-cli:lint
+✔  nx run tools:lint
+
+
+
+ NX   Successfully ran targets lint, typecheck, build for 79 projects and 1 task they depend on
+
+Nx read the output from the cache instead of running the command for 37 out of 132 tasks.
+
+Output of 132 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      3m 12s
+  Cache:             37/132 hit (28%)
+  Critical path:     49.6s (1 task)
+  Recoverable time:  2m 22s (74% of the run)
+
+  Recommendation: Increase parallelism to recover up to 2m 22s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

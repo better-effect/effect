@@ -1,0 +1,2406 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T20:09:53.647Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1471/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 22,
+    "failedFiles": 8,
+    "tests": 239,
+    "failedTests": 40,
+    "passedTests": 199,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 11204,
+    "build": 547,
+    "tests": 10657
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [DL-166] the oxlint presets switch the rule on under oxlint's own id
+
+repro:
+
+```bash
+pnpm exec rstest 'test/borrowed-typescript-rules.spec.ts' --testNamePattern 'DL-166 generated presets > \[DL-166\] the oxlint presets switch the rule on under oxlint'\''s own id'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/borrowed-typescript-rules.spec.ts",
+  "project": "rstest",
+  "fullName": "DL-166 generated presets > [DL-166] the oxlint presets switch the rule on under oxlint's own id",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: expected [ '@better-effect/migrate-run', …(77) ] to have a length of 86 but got 78",
+      "topFrame": {
+        "file": "test/borrowed-typescript-rules.spec.ts",
+        "line": 437,
+        "column": 42,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/borrowed-typescript-rules.spec.ts",
+      "line": 437
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 86
++ 78
+```
+
+codeFrame (error 1):
+
+```text
+435 |         );
+436 |         expect(stray, name).toStrictEqual([]);
+437 |         expect(Object.keys(rules), name).toHaveLength(count);
+    |                                          ^
+438 |       }
+439 |     }
+```
+
+### [F02] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-01] the generated rows file is the generator output for the repository input, byte for byte
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-01\] the generated rows file is the generator output for the repository input, byte for byte'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-01] the generated rows file is the generator output for the repository input, byte for byte",
+  "status": "fail",
+  "duration": 30,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F03] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-02] the compat block of the migration guide is the generator output
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-02\] the compat block of the migration guide is the generator output'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-02] the compat block of the migration guide is the generator output",
+  "status": "fail",
+  "duration": 40,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F04] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-03] the repository files have no drift finding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-03\] the repository files have no drift finding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-03] the repository files have no drift finding",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatDrift"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 87
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F05] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-04] a hand edit inside the generated row of one piece is a finding of that rule only
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-04\] a hand edit inside the generated row of one piece is a finding of that rule only'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-04] a hand edit inside the generated row of one piece is a finding of that rule only",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F06] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-05] a row with no generated row is a finding that names it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-05\] a row with no generated row is a finding that names it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-05] a row with no generated row is a finding that names it",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F07] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-06] a row with no registered rule is a finding that names it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-06\] a row with no registered rule is a finding that names it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-06] a row with no registered rule is a finding that names it",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F08] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-07] a row with no preset entry, or an entry that is not a warning, is a finding that names it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-07\] a row with no preset entry, or an entry that is not a warning, is a finding that names it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-07] a row with no preset entry, or an entry that is not a warning, is a finding that names it",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F09] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-08] a row with no guide heading is a finding that names it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-08\] a row with no guide heading is a finding that names it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-08] a row with no guide heading is a finding that names it",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F10] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-09] .gitattributes ties the generated rows to their generator script and to this spec
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-09\] \.gitattributes ties the generated rows to their generator script and to this spec'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-09] .gitattributes ties the generated rows to their generator script and to this spec",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ Array(1) ]",
+      "topFrame": {
+        "file": "test/compat/drift.spec.ts",
+        "line": 141,
+        "column": 19,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 141
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "packages/lint/src/compat/generated.ts linguist-generated=true generator=script:packages/lint/package.json:gen:compat gate=spec:packages/lint/test/compat/drift.spec.ts",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+139 |       .split('\n')
+140 |       .filter((line) => line.startsWith(`${GENERATED} `));
+141 |     expect(lines).toStrictEqual([
+    |                   ^
+142 |       `${GENERATED} linguist-generated=true generator=script:packages/lint/package.json:gen:compat gate=spec:packages/lint/test/compat/drift.spec.ts`,
+143 |     ]);
+```
+
+### [F11] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-10] the lint test target runs again when the guide or .gitattributes changes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-10\] the lint test target runs again when the guide or \.gitattributes changes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-10] the lint test target runs again when the guide or .gitattributes changes",
+  "status": "fail",
+  "duration": 41,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'default', '^production', …(7) ] to include '{workspaceRoot}/docs/migration/effect…'",
+      "topFrame": {
+        "file": "test/compat/drift.spec.ts",
+        "line": 150,
+        "column": 28,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 150
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"{workspaceRoot}/docs/migration/effect-to-better-effect.md"
+
++ Received:
+[
+  "default",
+  "^production",
+  {
+    "env": "FORCE_COLOR",
+  },
+  {
+    "env": "NO_COLOR",
+  },
+  "lintConfig",
+  "{workspaceRoot}/.jscpd.json",
+  "{workspaceRoot}/packages/*/src/**/*.ts",
+  "{workspaceRoot}/ze-factory/*/src/**/*.ts",
+  "{workspaceRoot}/packages/*/etc/*.api.md",
+]
+```
+
+codeFrame (error 1):
+
+```text
+148 |     const targets = isRecord(project) && isRecord(project['targets']) ? project['targets'] : {};
+149 |     const test = isRecord(targets['test']) ? targets['test'] : {};
+150 |     expect(test['inputs']).toContain(`{workspaceRoot}/${GUIDE}`);
+    |                            ^
+151 |     expect(test['inputs']).toContain('{workspaceRoot}/.gitattributes');
+152 |   });
+```
+
+### [F12] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-11] a guide section with other decisions and the same heading and fix is a doc-page finding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-11\] a guide section with other decisions and the same heading and fix is a doc-page finding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-11] a guide section with other decisions and the same heading and fix is a doc-page finding",
+  "status": "fail",
+  "duration": 16,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F13] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-12] a changed or empty marker value with an untouched row is a marker finding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-12\] a changed or empty marker value with an untouched row is a marker finding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-12] a changed or empty marker value with an untouched row is a marker finding",
+  "status": "fail",
+  "duration": 71,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F14] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-13] a member taken out of the rule name union is a rule-name finding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-13\] a member taken out of the rule name union is a rule-name finding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-13] a member taken out of the rule name union is a rule-name finding",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F15] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-14] a change of the shared fields is one generated-row finding for each rule, in table order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-14\] a change of the shared fields is one generated-row finding for each rule, in table order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-14] a change of the shared fields is one generated-row finding for each rule, in table order",
+  "status": "fail",
+  "duration": 87,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 32
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F16] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-01] for the repository table the generated text holds one frozen catalogue row per piece, in table order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-01\] for the repository table the generated text holds one frozen catalogue row per piece, in table order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-01] for the repository table the generated text holds one frozen catalogue row per piece, in table order",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 77
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F17] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-02] a row message splits at the semicolon into what and fix, and the fix names the written code span in place of it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-02\] a row message splits at the semicolon into what and fix, and the fix names the written code span in place of it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-02] a row message splits at the semicolon into what and fix, and the fix names the written code span in place of it",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 51
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F18] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-03] the generated text exports the rule name union and the marker of each rule
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-03\] the generated text exports the rule name union and the marker of each rule'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-03] the generated text exports the rule name union and the marker of each rule",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 113
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F19] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-04] the guide block holds one section per row, in table order, with the decisions, the severity and the fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-04\] the guide block holds one section per row, in table order, with the decisions, the severity and the fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-04] the guide block holds one section per row, in table order, with the decisions, the severity and the fix",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 133
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F20] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-05] marker ids of known pieces change no output, and a marker id that names no row fails and the message names the id (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-05\] marker ids of known pieces change no output, and a marker id that names no row fails and the message names the id \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-05] marker ids of known pieces change no output, and a marker id that names no row fails and the message names the id (invalid)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 148
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F21] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-06] a row whose rule id a hand-written rule has fails and the message names the rule id and the piece, and the same rows pass without that hand-written id (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-06\] a row whose rule id a hand-written rule has fails and the message names the rule id and the piece, and the same rows pass without that hand-written id \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-06] a row whose rule id a hand-written rule has fails and the message names the rule id and the piece, and the same rows pass without that hand-written id (invalid)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "the rule id `no-legacy-fixed-window` of the compat piece `fixed-window` is the id of a hand-written rule: expected NotImplemented: not implemented (RED plac… to be an instance of CompatGenerateError",
+      "topFrame": {
+        "file": "test/compat/generate.spec.ts",
+        "line": 62,
+        "column": 28,
+        "method": "expectGenerateError"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 62
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+60 | function expectGenerateError(input: CompatGenerateInput, message: string): void {
+61 |   const failure = failureOf(input);
+62 |   expect(failure, message).toBeInstanceOf(CompatGenerateError);
+   |                            ^
+63 |   expect(failure).toHaveProperty('message', message);
+64 | }
+```
+
+### [F22] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-07] a row message with no semicolon fails and the message names the piece (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-07\] a row message with no semicolon fails and the message names the piece \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-07] a row message with no semicolon fails and the message names the piece (invalid)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "the message of the compat piece `sequential-concurrency` has no `; ` between its two parts: expected NotImplemented: not implemented (RED plac… to be an instance of CompatGenerateError",
+      "topFrame": {
+        "file": "test/compat/generate.spec.ts",
+        "line": 62,
+        "column": 28,
+        "method": "expectGenerateError"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 62
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+60 | function expectGenerateError(input: CompatGenerateInput, message: string): void {
+61 |   const failure = failureOf(input);
+62 |   expect(failure, message).toBeInstanceOf(CompatGenerateError);
+   |                            ^
+63 |   expect(failure).toHaveProperty('message', message);
+64 | }
+```
+
+### [F23] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-08] markerIDsIn finds the marker calls and literals in source order, and nothing in other text
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-08\] markerIDsIn finds the marker calls and literals in source order, and nothing in other text'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-08] markerIDsIn finds the marker calls and literals in source order, and nothing in other text",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "markerIDsIn"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 185
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F24] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-09] rows given as a proxy are read once per field
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-09\] rows given as a proxy are read once per field'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-09] rows given as a proxy are read once per field",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "generateCompat"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 193
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F25] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-1471-1] a row getter that throws makes the generator fail with that error (exceptional)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-1471-1\] a row getter that throws makes the generator fail with that error \(exceptional\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-1471-1] a row getter that throws makes the generator fail with that error (exceptional)",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected NotImplemented: not implemented (RED plac… to be Error: the message getter failed // Object.is equality",
+      "topFrame": {
+        "file": "test/compat/generate.spec.ts",
+        "line": 206,
+        "column": 68,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 206
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- Error {
+-   "message": "the message getter failed",
++ NotImplemented {
++   "message": "not implemented (RED placeholder)",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+204 |         : entry,
+205 |     );
+206 |     expect(failureOf({ ...repositoryTableInput(), rows: broken })).toBe(original);
+    |                                                                    ^
+207 |   });
+208 | 
+```
+
+### [F26] test/compat/generate.spec.ts :: [compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-10] the lint package declares the gen:compat script
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/generate.spec.ts' --testNamePattern '\[compat-generate\]\[DL-236\] the compat table generates one rule row and one guide section per piece > \[CPG-10\] the lint package declares the gen:compat script'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/generate.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-generate][DL-236] the compat table generates one rule row and one guide section per piece > [CPG-10] the lint package declares the gen:compat script",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be 'node scripts/compat/gen-compat.ts' // Object.is equality",
+      "topFrame": {
+        "file": "test/compat/generate.spec.ts",
+        "line": 214,
+        "column": 35,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/generate.spec.ts",
+      "line": 214
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"node scripts/compat/gen-compat.ts"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+212 |     );
+213 |     const scripts = isRecord(manifest) && isRecord(manifest['scripts']) ? manifest['scripts'] : {};
+214 |     expect(scripts['gen:compat']).toBe('node scripts/compat/gen-compat.ts');
+    |                                   ^
+215 |   });
+216 | });
+```
+
+### [F27] test/eval-ban-presets.spec.ts :: borrowed no-eval and no-new-func > [EV-04] only the recommended oxlint preset switches them on
+
+repro:
+
+```bash
+pnpm exec rstest 'test/eval-ban-presets.spec.ts' --testNamePattern 'borrowed no-eval and no-new-func > \[EV-04\] only the recommended oxlint preset switches them on'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/eval-ban-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "borrowed no-eval and no-new-func > [EV-04] only the recommended oxlint preset switches them on",
+  "status": "fail",
+  "duration": 62,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ '@better-effect/migrate-run', …(77) ] to have a length of 86 but got 78",
+      "topFrame": {
+        "file": "test/eval-ban-presets.spec.ts",
+        "line": 134,
+        "column": 78,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/eval-ban-presets.spec.ts",
+      "line": 134
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 86
++ 78
+```
+
+codeFrame (error 1):
+
+```text
+132 |     ])
+133 |       for (const id of EVAL_RULES) expect(Object.keys(oxlintRulesOf(text))).not.toContain(id);
+134 |     expect(Object.keys(oxlintRulesOf(shippedPreset('migrate-from-effect')))).toHaveLength(
+    |                                                                              ^
+135 |       MIGRATE_OXLINT_ENTRIES,
+136 |     );
+```
+
+### [F28] test/exports.spec.ts :: lint public entry > [names] RuleName is the union of the registered rule names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/exports.spec.ts' --testNamePattern 'lint public entry > \[names\] RuleName is the union of the registered rule names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/exports.spec.ts",
+  "project": "rstest",
+  "fullName": "lint public entry > [names] RuleName is the union of the registered rule names",
+  "status": "fail",
+  "duration": 34,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'airlock-at-edges', …(103) ] to strictly equal [ 'airlock-at-edges', …(111) ]",
+      "topFrame": {
+        "file": "test/exports.spec.ts",
+        "line": 253,
+        "column": 50,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/exports.spec.ts",
+      "line": 253
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -51,18 +51,10 @@
+    "no-instanceof-failure",
+    "no-instant-network-retry",
+    "no-io-outside-op",
+    "no-leaked-secret",
+    "no-leaky-failure-body",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+-   "no-legacy-wire-tag",
+    "no-magic-option-values",
+    "no-manual-release",
+    "no-mixed-breakers",
+    "no-mixed-rate-limiters",
+    "no-name-class-mismatch",
+```
+
+codeFrame (error 1):
+
+```text
+251 | 
+252 |   it('[names] RuleName is the union of the registered rule names', () => {
+253 |     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+    |                                                  ^
+254 |   });
+255 | 
+```
+
+### [F29] test/presets-members.spec.ts :: [presets] literal member lists (T-990 drift test) > [presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps, the 17 migrate rules and the compat rules at warn
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets-members.spec.ts' --testNamePattern '\[presets\] literal member lists \(T-990 drift test\) > \[presets\] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps, the 17 migrate rules and the compat rules at warn'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets-members.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] literal member lists (T-990 drift test) > [presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps, the 17 migrate rules and the compat rules at warn",
+  "status": "fail",
+  "duration": 67,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'bound-hard-deadlines', …(79) ] to strictly equal [ 'bound-hard-deadlines', …(87) ]",
+      "topFrame": {
+        "file": "test/presets-members.spec.ts",
+        "line": 43,
+        "column": 54,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets-members.spec.ts",
+      "line": 43
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -42,18 +42,10 @@
+    "no-handle-in-op-body",
+    "no-ignored-outcome",
+    "no-instanceof-failure",
+    "no-instant-network-retry",
+    "no-leaked-secret",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+-   "no-legacy-wire-tag",
+    "no-manual-release",
+    "no-mixed-breakers",
+    "no-mixed-rate-limiters",
+    "no-name-class-mismatch",
+    "no-nested-run",
+```
+
+codeFrame (error 1):
+
+```text
+41 |   it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps, the 17 migrate rules and the compat rules at warn', () => {
+42 |     expect(MIGRATE_EXTRA).toHaveLength(20);
+43 |     expect(plainIDs(presets['migrate-from-effect'])).toStrictEqual(
+   |                                                      ^
+44 |       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA, ...COMPAT_IDS]),
+45 |     );
+```
+
+### [F30] test/presets-oxlint.spec.ts :: [presets] literal member lists (T-990 drift test) > [presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets-oxlint.spec.ts' --testNamePattern '\[presets\] literal member lists \(T-990 drift test\) > \[presets\] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] literal member lists (T-990 drift test) > [presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: expected [ 'bound-hard-deadlines', …(75) ] to strictly equal [ 'bound-hard-deadlines', …(83) ]",
+      "topFrame": {
+        "file": "test/presets-oxlint.spec.ts",
+        "line": 186,
+        "column": 9,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets-oxlint.spec.ts",
+      "line": 186
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -42,18 +42,10 @@
+    "no-handle-in-op-body",
+    "no-ignored-outcome",
+    "no-instanceof-failure",
+    "no-instant-network-retry",
+    "no-leaked-secret",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+-   "no-legacy-wire-tag",
+    "no-manual-release",
+    "no-mixed-breakers",
+    "no-mixed-rate-limiters",
+    "no-name-class-mismatch",
+    "no-nested-run",
+```
+
+codeFrame (error 1):
+
+```text
+184 |         ),
+185 |         name,
+186 |       ).toStrictEqual(expected);
+    |         ^
+187 |       expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
+188 |       for (const id of expected)
+```
+
+### [F31] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-01] the rule of a piece reports a doc comment that holds its marker, at the marker
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-01\] the rule of a piece reports a doc comment that holds its marker, at the marker'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-01] the rule of a piece reports a doc comment that holds its marker, at the marker",
+  "status": "fail",
+  "duration": 19,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F32] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-02] two markers of the piece in one file give two reports in source order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-02\] two markers of the piece in one file give two reports in source order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-02] two markers of the piece in one file give two reports in source order",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F33] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-03] the marker of another piece is reported by the rule of that piece only
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-03\] the marker of another piece is reported by the rule of that piece only'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-03] the marker of another piece is reported by the rule of that piece only",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F34] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-04] a plain @deprecated, other deprecated text and a marker in a string are not reported
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-04\] a plain @deprecated, other deprecated text and a marker in a string are not reported'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-04] a plain @deprecated, other deprecated text and a marker in a string are not reported",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F35] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-05] each generated rule is registered under its rule id and reports the marker of its own piece with its own message
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-05\] each generated rule is registered under its rule id and reports the marker of its own piece with its own message'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-05] each generated rule is registered under its rule id and reports the marker of its own piece with its own message",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(8) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/rules/no-legacy.spec.ts",
+        "line": 77,
+        "column": 64,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 77
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "no-legacy-sequential-concurrency",
++   "no-legacy-airlock-no-retry",
++   "no-legacy-build-not-retried",
++   "no-legacy-fixed-window",
++   "no-legacy-wire-tag",
++   "no-legacy-tag-kind-codec",
++   "no-legacy-unbounded-capacity",
++   "no-legacy-unbounded-retry",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+75 | 
+76 |   it('[NLR-05] each generated rule is registered under its rule id and reports the marker of its own piece with its own message', () => {
+77 |     expect(COMPAT_IDS.filter((id) => rules[id] === undefined)).toStrictEqual([]);
+   |                                                                ^
+78 |     expect(COMPAT_IDS.filter((id) => plugin.rules[id] === undefined)).toStrictEqual([]);
+79 |     const registered = Object.fromEntries(
+```
+
+### [F36] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-06\] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-legacy-sequential-concurrency: expected undefined to be 'warn' // Object.is equality",
+      "topFrame": {
+        "file": "test/rules/no-legacy.spec.ts",
+        "line": 103,
+        "column": 62,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 103
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"warn"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+101 |     const oxlint = oxlintJSON('migrate-from-effect').rules;
+102 |     for (const id of COMPAT_IDS) {
+103 |       expect(presets['migrate-from-effect'][fullId(id)], id).toBe('warn');
+    |                                                              ^
+104 |       expect(flat[fullId(id)], id).toBe('warn');
+105 |       expect(oxlint[fullId(id)], id).toBe('warn');
+```
+
+### [F37] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-07] of all presets only migrate-from-effect holds the generated rules
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-07\] of all presets only migrate-from-effect holds the generated rules'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-07] of all presets only migrate-from-effect holds the generated rules",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(8) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/rules/no-legacy.spec.ts",
+        "line": 112,
+        "column": 55,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 112
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "@better-effect/no-legacy-sequential-concurrency",
++   "@better-effect/no-legacy-airlock-no-retry",
++   "@better-effect/no-legacy-build-not-retried",
++   "@better-effect/no-legacy-fixed-window",
++   "@better-effect/no-legacy-wire-tag",
++   "@better-effect/no-legacy-tag-kind-codec",
++   "@better-effect/no-legacy-unbounded-capacity",
++   "@better-effect/no-legacy-unbounded-retry",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+110 |     const ids = COMPAT_IDS.map(fullId);
+111 |     const migrate = Object.keys(presets['migrate-from-effect']);
+112 |     expect(ids.filter((id) => !migrate.includes(id))).toStrictEqual([]);
+    |                                                       ^
+113 |     for (const name of OTHER_PRESETS) {
+114 |       const held = [...Object.keys(presets[name]), ...Object.keys(flatRules(configs[name]))];
+```
+
+### [F38] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-09] two markers of the piece in one comment are reported each on its own line
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-09\] two markers of the piece in one comment are reported each on its own line'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-09] two markers of the piece in one comment are reported each on its own line",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F39] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-10] a compat row and a copy of it stay at warn, and a hand-written row is raised to error
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-10\] a compat row and a copy of it stay at warn, and a hand-written row is raised to error'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-10] a compat row and a copy of it stay at warn, and a hand-written row is raised to error",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ …(8) ]",
+      "topFrame": {
+        "file": "test/rules/no-legacy.spec.ts",
+        "line": 150,
+        "column": 49,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 150
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-wire-tag",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+148 |   it('[NLR-10] a compat row and a copy of it stay at warn, and a hand-written row is raised to error', () => {
+149 |     const compatRows = CATALOGUE.filter((entry) => COMPAT_IDS.includes(entry.id));
+150 |     expect(compatRows.map((entry) => entry.id)).toStrictEqual(COMPAT_IDS);
+    |                                                 ^
+151 |     for (const entry of compatRows) {
+152 |       for (const given of [entry, { ...entry }]) {
+```
+
+### [F40] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-11] a rule with an empty marker ends and reports nothing
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-11\] a rule with an empty marker ends and reports nothing'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-11] a rule with an empty marker ends and reports nothing",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "compatRule"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 28
+    },
+    {
+      "path": "<clone>/.worktrees/red-1471/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
