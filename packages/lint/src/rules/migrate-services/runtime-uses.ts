@@ -4,7 +4,9 @@ import { asNode, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '..
 import type { NodeRecord } from '../../kit/ast.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { runtimeExitReads } from './runtime-exit.ts';
-import { movesIntoWrapper } from './runtime-operand.ts';
+import { directMemberFindings, memberFinding } from './runtime-member.ts';
+import type { RuntimeFinding } from './runtime-member.ts';
+import { isSettledName, movesIntoWrapper } from './runtime-operand.ts';
 import { runWrapperErrors } from './run-wrapper-errors.ts';
 import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
@@ -60,12 +62,6 @@ export interface RuntimeFile {
   readonly bindings: Bindings;
 }
 
-export interface RuntimeFinding {
-  readonly node: NodeRecord;
-  readonly messageId: 'fallbackRuntimeMember' | 'fallbackExitUsage';
-  readonly data: Readonly<Record<string, string>>;
-}
-
 export interface RuntimeUses {
   readonly edits: readonly Edit[];
   readonly findings: readonly RuntimeFinding[];
@@ -109,6 +105,14 @@ function runOptionsText(
   return clockOptions === undefined ? `, ${own}` : `, { ...${own}, ...${clockOptions} }`;
 }
 
+function wrapperText(sourceCode: SourceCode, name: string, spec: string, effect: string): string {
+  const use = name === 'use' ? emittedName(sourceCode, 'use') : 'use';
+  const context = use === 'use' ? '{ use }' : `{ use: ${use} }`;
+  const opName = emittedName(sourceCode, 'op');
+  const provideName = emittedName(sourceCode, 'provide');
+  return `${opName}${spec}()(async (${context}) => ${use}(${provideName}(${effect}, await ${use}(${name}))))`;
+}
+
 function bareRunText(
   file: RuntimeFile,
   name: string,
@@ -120,12 +124,13 @@ function bareRunText(
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const cacheSpec = cacheReadSpec(file, operand);
   const spec = cacheSpec === '' ? runWrapperErrors(sourceCode, operand, name) : cacheSpec;
-  const wrapper = withOpName(
-    `${emittedName(sourceCode, 'op')}${spec}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
-    site,
-  );
+  const operandText = sourceCode.getText(asNode(operand));
+  const captured = run.options !== undefined && !isSettledName(sourceCode, operand);
+  const effect = captured ? emittedName(sourceCode, 'effect') : operandText;
+  const wrapper = withOpName(wrapperText(sourceCode, name, spec, effect), site);
+  const target = captured ? `((${effect}) => ${wrapper})(${operandText})` : wrapper;
   const options = runOptionsText(sourceCode, run.options, clockOptions);
-  return `${emittedName(sourceCode, 'run')}(${wrapper}, {}${options})`;
+  return `${emittedName(sourceCode, 'run')}(${target}, {}${options})`;
 }
 
 function unwrappedEdit(sourceCode: SourceCode, call: NodeRecord, runText: string): Edit {
@@ -147,12 +152,8 @@ function isCacheConstruction(operand: NodeRecord): boolean {
   return use?.module === 'Cache' && (use.member === 'make' || use.member === 'makeWith');
 }
 
-function memberFinding(member: NodeRecord, at: NodeRecord): RuntimeUses {
-  const api = `ManagedRuntime.${String(identifierName(member['property']))}`;
-  return {
-    ...NO_USES,
-    findings: [{ node: at, messageId: 'fallbackRuntimeMember', data: { api } }],
-  };
+function unmappedUse(member: NodeRecord, at: NodeRecord): RuntimeUses {
+  return { ...NO_USES, findings: [memberFinding(member, at)] };
 }
 
 function isRunCall(
@@ -207,7 +208,7 @@ function callUses(
   const method = identifierName(member['property']);
   if (method === 'dispose' && args.length === 0) return disposeUses(name, member);
   if (operand === undefined || !isRunCall(file.sourceCode, method, args)) {
-    return memberFinding(member, call);
+    return unmappedUse(member, call);
   }
   const run = { call, operand, options };
   if (method === 'runPromiseExit') return exitRunUses(file, name, run, clockOptions);
@@ -232,7 +233,7 @@ function memberUses(
   const call = parentOf(member);
   return call?.['type'] === 'CallExpression' && call['callee'] === member
     ? callUses(file, name, member, call, clockOptions)
-    : memberFinding(member, member);
+    : unmappedUse(member, member);
 }
 
 function referenceUses(
@@ -244,7 +245,8 @@ function referenceUses(
   const member = parentOf(node);
   if (member === undefined) return BLOCKED_USE;
   if (isNonReference(node, member)) return NO_USES;
-  return isPlainMemberOf(member, node) ? memberUses(file, name, member, clockOptions) : BLOCKED_USE;
+  if (isPlainMemberOf(member, node)) return memberUses(file, name, member, clockOptions);
+  return { ...BLOCKED_USE, findings: directMemberFindings(node) };
 }
 
 function variableAt(file: RuntimeFile, node: unknown, name: string): unknown {
