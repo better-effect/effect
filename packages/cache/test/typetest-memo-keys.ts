@@ -39,7 +39,8 @@ const computed: MemoOptions<[], number, never> = {
 export const withComputed = (): Memoized<[], number, never, never> => memo(noArguments, computed);
 
 const keyed: MemoOptions<[id: string], number, never> = { key: (id) => id };
-export const withKeyed = (): Memoized<[id: string], number, never, never> => memo(byString, keyed);
+export const withKeyed = (): Memoized<[id: string], number, never, never, MemoKey> =>
+  memo(byString, keyed);
 
 // @ts-expect-error -- [memo-keys-types:4] zero-argument options have no key function
 export const withKeyFunction: MemoOptions<[], number, never> = { key: () => 'x' };
@@ -50,8 +51,9 @@ export const keyless: MemoOptions<[id: string], number, never> = { ttl: 5 };
 // @ts-expect-error -- [memo-keys-types:5] annotated zero-argument options cannot hold a key
 export const annotated: MemoOptions<[], number, never> = { key: () => 'fixed' };
 
-export const inline = (): Memoized<[], number, never, never> =>
+export const inline = (): Memoized<[], number, never, never, string> =>
   memo(noArguments, { key: () => 'fixed' });
 
 const inferred = { key: (): string => 'fixed', ttl: 60_000 };
-export const withInferred = (): Memoized<[], number, never, never> => memo(noArguments, inferred);
+export const withInferred = (): Memoized<[], number, never, never, string> =>
+  memo(noArguments, inferred);
