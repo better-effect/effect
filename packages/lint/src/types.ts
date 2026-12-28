@@ -86,7 +86,6 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
-  | 'no-error-reporting-fields'
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
@@ -144,9 +143,6 @@ export interface RuleOptions {
   };
   'no-instant-network-retry': {
     readonly networkCallees?: readonly string[];
-  };
-  'no-error-reporting-fields': {
-    readonly fieldNames?: readonly string[];
   };
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
