@@ -24,6 +24,8 @@ import { ZOD_NAMESPACE, lineEnding } from '../migrate-imports/support.ts';
 import { isInsideModelClass } from './model-class.ts';
 import { nameOf, schemaMember } from './model.ts';
 import type { Bindings } from './model.ts';
+import { isInsideKept } from './tagged.ts';
+import type { SchemaFile } from './tagged-shape.ts';
 
 const SIBLING_SUFFIXES: readonly string[] = Object.freeze(['Insert', 'Update', 'Json']);
 
@@ -130,25 +132,22 @@ function isTypeUse(parent: NodeRecord | undefined): boolean {
   return parent['exportKind'] === 'type' || parentOf(parent)?.['exportKind'] === 'type';
 }
 
-function isKeptUse(identifier: unknown, bindings: Bindings): boolean {
+function isKeptUse(identifier: unknown, file: SchemaFile): boolean {
   const parent = isRecord(identifier) ? parentOf(identifier) : undefined;
   if (isTypeUse(parent)) return true;
   return (
     parent?.['type'] === 'CallExpression' &&
     parent['callee'] !== identifier &&
-    schemaMember(parent['callee'], bindings, 'Schema') === 'decodeUnknownEffect' &&
-    !isInsideModelClass(parent, bindings)
+    schemaMember(parent['callee'], file.bindings, 'Schema') === 'decodeUnknownEffect' &&
+    !isInsideModelClass(parent, file.bindings) &&
+    !isInsideKept(file, parent)
   );
 }
 
-function hasKeptUsesOnly(
-  sourceCode: SourceCode,
-  declaration: NodeRecord,
-  bindings: Bindings,
-): boolean {
-  return declaredVariablesAt(sourceCode, declaration).every(
+function hasKeptUsesOnly(file: SchemaFile, declaration: NodeRecord): boolean {
+  return declaredVariablesAt(file.sourceCode, declaration).every(
     ({ defs, references }) =>
-      defs.length === 1 && references.every(({ identifier }) => isKeptUse(identifier, bindings)),
+      defs.length === 1 && references.every(({ identifier }) => isKeptUse(identifier, file)),
   );
 }
 
@@ -200,7 +199,7 @@ export function siblingRewrite(
   if (edits === undefined || parentOf(statement)?.['type'] !== 'Program') return undefined;
   const siblings = SIBLING_SUFFIXES.map((suffix) => `${name}${suffix}`);
   if (!hasFreeNames(sourceCode, statement, siblings)) return undefined;
-  if (!hasKeptUsesOnly(sourceCode, declaration, bindings)) return undefined;
+  if (!hasKeptUsesOnly({ sourceCode, bindings }, declaration)) return undefined;
   const keyword = statement === declaration ? '' : 'export ';
   const rows = [
     `const ${name} = z.object(${applyEdits(sourceCode, rangeOf(fields), edits)});`,
