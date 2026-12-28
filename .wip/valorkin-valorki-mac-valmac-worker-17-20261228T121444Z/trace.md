@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261228T121444Z outcome=handed-off off-path=0 tokens=3587281 tokens-in=118056 tokens-cached=3454328 tokens-out=14897 cost=2.8840 price=2026-12-24 usage=reported issue=466 stage=plan round=8 harness=codex stage-since=2026-12-28T12:10:16Z claimed=2026-12-28T12:15:08Z ended=2026-12-28T12:29:07Z agent-s=287 gates-s=0 heavy-wait-s=161 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/gates/gates.md repository/knowledge/planning.md common-knowledge/review/acceptance-criterion-rewording.md repository/knowledge/scope.md common-knowledge/scope/green-never-edits-frozen-paths.md common-knowledge/pipeline/5w1h.md common-knowledge/review/queue-state.md
+steps: claim-an-item:122,in-plan:716
+self-check: no worktree
+summary: Amend #466 for plan review on PR #3612. RED stabilizes the all probe without changing assertions. GREEN restores op scheduling, regenerates core op docs with a runnable example and adds the kernel changeset. Retain the owner-only merge condition.
+worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-17@20261228T121444Z/plan-466-scratch (commits are not pushed)

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T121444Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amend #466 for plan review on PR #3612. RED stabilizes the all probe without changing assertions. GREEN restores op scheduling, regenerates core op docs with a runnable example and adds the kernel changeset. Retain the owner-only merge condition.",
+  "verification": "Read #466, the gap, PR #3612, diff, checks and inputs/failed-logs/52276749819.log. inputs/plan-base-check.txt exited 1 on the old body. Checked the gate changes (#4730) and README ledger (#4162), set Base to 2a8c77f4ea07f4dfb9769062102e064520492fa4. inputs/changed-lint.txt 2 files clean. inputs/test-report-r1*.md showed DP-15/24 failing 2/8 then 0/8 with docs, ADHD-102 failing 1/10 on head vs 0/10 main, raw sites 68/68 both. Docs-only lint selected 0 files. r2 reports reproduced 1/10 hold failure merged. Inlining gave 10/10 on head and merged, raw 68, registry 13, module 4 passed, LVR-14 alone failed of 4, lint 7 clean. r3 head fixture only 4/4, runtime only 3/4, combined 4/4. inputs/test-report-r3-4.md merged trial: AC1–12,18 LVR-01–13 passed (held outer waits on running inner, endings clear, distinct ids, abort settles, linked spawns, default empty, packed conditions, frozen snapshots, hook once, pre-abort skips, hostile getters contained, detached link retained). AC19 LVR-14–17 passed including outer and second after first ends. AC13–14 raw 68 and module 4 passed. inputs/target-runs/r3-5 through r3-7: lint 7 files 0 findings, kernel 859 passed, core 759 passed 2 todo. API marker only in diff, verify fresh report and full lint at GREEN. AC15 inputs/pr.json reports default off/development on and bundle exits 0/1 for both, dist scan 0. AC16 hold 10/10 and pages 8/8 on trial. Full CI, sample and changeset gate pending. AC17 owner approval required per DL-183 and PR.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/queue-state.md"
+    ],
+    "offPath": []
+  }
+}
