@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T171705Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 5 at 8c6ec7dcf, with no critical finding. The round 4 finding is fixed: the eight baseline digests match a throwaway GREEN on the branch merged with main. No new follow-up issue; #4567 stays open.",
+  "verification": "Read: the diff, the RED commit, the plan, the earlier verdicts and the CI log. inputs/test-report.md: 14 changed specs at 8c6ec7dcf and merged with main, 176 cases, the same 47 failed on both (25 NotImplemented, 22 AssertionError). inputs/test-report-r1.md: 10 specs with a throwaway GREEN on the branch merged with main (4885a6fd4), 142 cases, 1 failed: RCV-08, because the patch does not regenerate .oxlintrc.json. By criterion: AC1 kept marker gives one warning: NLR-01, 02, 05, 06, 09, 10 and CP-14 to CP-16 fail at RED and pass on GREEN. AC2 unknown marker or taken id fails: CPG-05 to CPG-09 and CPG-1471-1 fail at RED. AC3 hand edit is named: CPD-01 to CPD-14 fail at RED; NLR-11 passes on GREEN. AC4 no compat rule in other presets: NLR-07 passes on GREEN. AC5 gates: CLB-1, TI-08, RCV-09 and CDR-16 pass on GREEN. AC6 race-semantics stays an error: NLR-08 and CP-17 pass on both, CP-05 passes on GREEN. Not run again in this round: the CPG and CPD cases on a GREEN; the round 3 verdict reports that they passed. The CI log of run 52344673682 shows only expected failures, but it has cuts.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md"
+    ],
+    "offPath": []
+  }
+}
