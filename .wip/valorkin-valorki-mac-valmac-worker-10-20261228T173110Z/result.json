@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20261228T173110Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Marked the 48 passing compile, replacement, and shapes cases as regressions; the 22 intended failing initializer cases remain unmarked.",
+  "verification": "Read the red-proof failure report and its case details. It lists 22 failing initializer cases, including NUR-152–155; the work order identifies 48 passing cases needing regression titles. Added [regression] to those 48 titles, using the exact requested wording for the first 20. A read-only title count confirms no unmarked cases remain in compile, replacement, or shapes, and the 22 failing initializer cases remain unmarked. I did not run tests.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "feb841fa97446d0dca321c8fcddccb2074cc6e0b",
+    "message": "test(lint): mark passing rule cases as regressions"
+  },
+  "effects": [
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "none",
+      "bodyFile": "bodies/review-answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
