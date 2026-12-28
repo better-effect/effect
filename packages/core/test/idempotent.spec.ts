@@ -16,6 +16,7 @@ import {
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { throwNow } from '../../kernel/test/support/ops.ts';
+import { asOp, callWith } from '../../kernel/test/support/call.ts';
 
 interface Spec {
   errors: string;
@@ -45,14 +46,14 @@ describe('core/idempotent', () => {
 
   it('[DL-48] deps and run context reach the original unchanged', async () => {
     const seen: { deps?: unknown; ctx?: RunContext | undefined } = {};
-    const probe: Op<number, never, { id: number }> = async (deps, ctx) => {
-      seen.deps = deps;
-      seen.ctx = ctx;
+    const probe: Op<number, never, { id: number }> = asOp(async (options) => {
+      seen.deps = options?.deps;
+      seen.ctx = options;
       return Promise.resolve({ kind: 'ok', value: 1 });
-    };
+    });
     const deps = { id: 7 };
     const ctx: RunContext = { signal: abortController().signal };
-    await idempotent(probe)(deps, ctx);
+    await callWith(idempotent(probe), { ...ctx, deps });
     expect(seen.deps).toBe(deps);
     expect(seen.ctx?.signal).toBe(ctx.signal);
   });
@@ -112,7 +113,7 @@ describe('core/idempotent', () => {
         return 1;
       }),
     );
-    const pending = settle(timeout(slow, 50))({}, { clock });
+    const pending = callWith(settle(timeout(slow, 50)), { clock });
     await clock.advance(50);
     const outcome = await pending;
     expect(outcome.kind).toBe('ok');

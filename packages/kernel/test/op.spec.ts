@@ -2,12 +2,13 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { Op, RunContext } from '../src/types.ts';
+import type { Op } from '../src/types.ts';
 import { unreachable } from '../src/unreachable.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { flush, settledPlain, throwNow } from './support/ops.ts';
 import { NONE, NotFound } from './support/op-fixtures.ts';
+import { asOp, callWith } from './support/call.ts';
 
 describe('core/op', () => {
   it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
@@ -19,10 +20,10 @@ describe('core/op', () => {
       });
     const built = factory(1);
     expect(counter).toBe(0);
-    const wrapped: Op<number, never, object> = async (deps, ctx) => {
-      const result = await built(deps, ctx);
+    const wrapped = asOp(async (options) => {
+      const result = await callWith(built, options);
       return result.kind === 'ok' ? ok(result.value + 1) : result;
-    };
+    });
     expect(typeof wrapped).toBe('function');
     expect(counter).toBe(0);
   });
@@ -118,19 +119,26 @@ describe('core/op', () => {
     const clock = manualClock();
     const random = (): number => 0.5;
     let seenDeps: object | undefined;
-    const sub = async (
-      received: { tag: string },
-      ctx?: RunContext,
-    ): Promise<Result<readonly [string, boolean, boolean], never>> => {
-      seenDeps = received;
-      return Promise.resolve(
-        ok([received.tag, ctx?.clock === clock, ctx?.random === random] as const),
-      );
-    };
+    let seenOptions: unknown;
+    const sub = asOp<readonly [string, boolean, boolean], never, { tag: string }>(
+      async (options) => {
+        seenDeps = options?.deps;
+        seenOptions = options;
+        return Promise.resolve(
+          ok([
+            options?.deps?.tag ?? '',
+            options?.clock === clock,
+            options?.random === random,
+          ] as const),
+        );
+      },
+    );
     const main = op<{ deps: { tag: string } }>('main')(async (ctx) => ctx.use(sub));
-    const result = await main(deps, { clock, random });
+    const options = { deps, clock, random };
+    const result = await callWith(main, options);
     expect(result).toEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
+    expect(seenOptions).toMatchObject({ ...options, attempt: 1 });
   });
 
   it("[B-Effect-coreconc01-14] the body's return value becomes the ok result", async () => {
@@ -164,6 +172,27 @@ describe('core/op', () => {
       return loaded.value;
     });
     expect(await main(NONE)).toEqual({ kind: 'ok', value: 7 });
+  });
+
+  it('[PC-053:02] a built op reads a changing deps getter once on each call', async () => {
+    let reads = 0;
+    let current = { n: 1 };
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return current;
+      },
+    });
+    const changing = op<{ deps: { n: number } }>('changing')(
+      async ({ deps }) => await Promise.resolve(deps.n),
+    );
+
+    expect(await callWith(changing, options)).toEqual(ok(1));
+    expect(reads).toBe(1);
+    current = { n: 2 };
+    expect(await callWith(changing, options)).toEqual(ok(2));
+    expect(reads).toBe(2);
   });
 
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {

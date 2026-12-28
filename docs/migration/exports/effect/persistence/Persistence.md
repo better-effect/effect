@@ -107,7 +107,7 @@ A service that makes stores that wrap a service that makes backing stores. Somew
 
 Composition root, the whole of `layerRedis` / `layerSql` / `layerMemory`:
 
-```ts
+```ts reference
 import Keyv from 'keyv';
 import KeyvRedis from '@keyv/redis';
 

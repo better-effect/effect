@@ -1,9 +1,18 @@
 import path from 'node:path';
-
-export interface ProcessLayout {
-  readonly folder: string;
-  readonly entry: string;
-}
+import {
+  emptyDoProblems,
+  flowTagProblems,
+  isPlaceholder,
+  nameProblems,
+  pathProblems,
+  routeTitleProblems,
+  stepNumberProblems,
+  tableProblems,
+  titleProblems,
+} from './form-checks.ts';
+import { escaped, isTaskPage, JOB_DOCS, jobPageKind, pagePattern } from './layout.ts';
+import type { JobPageKind, ProcessLayout } from './layout.ts';
+import { section } from './sections.ts';
 
 export interface ProcessPlaces extends ProcessLayout {
   readonly tasks: string;
@@ -23,13 +32,12 @@ export interface ProcessPlaces extends ProcessLayout {
 }
 
 export function placesOf(layout: ProcessLayout): ProcessPlaces {
-  const { folder, entry } = layout;
+  const { folder } = layout;
   const knowledge = `${folder}/common-knowledge`;
   const repository = `${folder}/repository`;
   const repositoryConfig = `${repository}/config`;
   return Object.freeze({
-    folder,
-    entry,
+    ...layout,
     tasks: `${folder}/tasks`,
     routes: `${folder}/routes`,
     responsibilities: `${folder}/responsibilities`,
@@ -126,11 +134,8 @@ const FIRST_WORDS: ReadonlyMap<string, readonly string[]> = new Map([
   ['judgment', ['model', 'person', 'none']],
 ]);
 
-const regexSpecial = (): RegExp => /[.*+?^${}()|[\]\\]/gu;
-export const escaped = (text: string): string =>
-  text.replaceAll(regexSpecial(), (char) => `\\${char}`);
-const linkPattern = (folder: string): RegExp =>
-  new RegExp(`\x60(${escaped(folder)}/[^\x60\\s]*\\.md)\x60`, 'gu');
+const linkPattern = (layout: ProcessLayout): RegExp =>
+  new RegExp(`\x60(${pagePattern(layout, '[^\x60\\s]*\\.md')})\x60`, 'gu');
 const SWITCH_LINE = Object.freeze(/^- (?:When|Otherwise)\b/u);
 const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
 const STEP_LINE = Object.freeze(/^\d+\. /u);
@@ -159,13 +164,7 @@ export interface Check {
 }
 
 export const linksIn = (text: string, places: ProcessLayout): readonly string[] =>
-  [...text.matchAll(linkPattern(places.folder))].map(([, named = '']) => named);
-
-export function section(text: string, tag: string): string | undefined {
-  const start = text.indexOf(`<${tag}>`);
-  const end = text.indexOf(`</${tag}>`);
-  return start === -1 || end < start ? undefined : text.slice(start + tag.length + 2, end);
-}
+  [...text.matchAll(linkPattern(places))].map(([, named = '']) => named);
 
 const itemsOf = (text: string): readonly string[] =>
   text
@@ -178,16 +177,28 @@ const under = (docs: ProcessDocs, folder: string): readonly string[] =>
 
 const textOf = (docs: ProcessDocs, file: string): string => docs.get(file) ?? '';
 
+const jobPages = (docs: ProcessDocs, p: ProcessPlaces, kind: JobPageKind): readonly string[] =>
+  [...docs.keys()].filter((file) => jobPageKind(file, p) === kind);
+
+const knowledgeFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...under(docs, p.knowledge),
+  ...under(docs, p.repositoryKnowledge),
+  ...jobPages(docs, p, 'knowledge'),
+];
+
 const isReadme = (file: string): boolean => file.endsWith(`/${README}`);
 
-export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
-  [...under(docs, p.responsibilities), ...under(docs, p.repositoryResponsibilities)].filter(
+export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...[...under(docs, p.responsibilities), ...under(docs, p.repositoryResponsibilities)].filter(
     (file) => !isReadme(file),
-  );
+  ),
+  ...jobPages(docs, p, 'responsibility'),
+];
 
 const taskFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
   ...under(docs, p.tasks),
   ...under(docs, p.repositorySteps),
+  ...jobPages(docs, p, 'task'),
 ];
 
 export const flowFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
@@ -204,6 +215,7 @@ export const liveFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[
   ...under(docs, p.repositoryKnowledge),
   ...under(docs, p.repositoryConfig),
   ...under(docs, p.repositorySetup),
+  ...jobPages(docs, p, 'knowledge'),
 ];
 
 export function switchProblems(file: string, text: string): readonly string[] {
@@ -325,11 +337,13 @@ function flowLinks(file: string, text: string, p: ProcessPlaces): readonly strin
   if (file === p.entry || file.startsWith(`${p.routes}/`)) {
     return linksIn(section(text, 'switch') ?? '', p);
   }
-  if (file.startsWith(`${p.tasks}/`) || file.startsWith(`${p.repositorySteps}/`)) {
+  if (isTaskPage(file, p) || file.startsWith(`${p.repositorySteps}/`)) {
     return linksIn(section(text, 'steps') ?? '', p);
   }
   return linksIn(section(text, 'then') ?? '', p);
 }
+
+type Edges = ReadonlyMap<string, readonly string[]>;
 
 export function cyclesOf(edges: ReadonlyMap<string, readonly string[]>): readonly string[] {
   const done = new Set<string>();
@@ -373,10 +387,48 @@ function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
     .filter((file) => !file.startsWith(`${p.inbox}/`))
     .flatMap((file) =>
-      linksIn(textOf(docs, file), p)
-        .filter((named) => !docs.has(named))
-        .map((named) => `${file} names ${named}`),
+      textOf(docs, file)
+        .split('\n')
+        .flatMap((line, index) =>
+          linksIn(line, p)
+            .filter((named) => !docs.has(named) && !isPlaceholder(named))
+            .map((named) => `${file}:${String(index + 1)} names ${named}`),
+        ),
     );
+}
+
+function namedJobFolders(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  if (p.jobs === undefined) return [];
+  const named = new RegExp(`\x60(${escaped(p.jobs)}/[\\w-]+/${JOB_DOCS})/`, 'gu');
+  const found = [...docs.values()].flatMap((text) =>
+    [...text.matchAll(named)].map(([, folder = '']) => folder),
+  );
+  return [...new Set(found)];
+}
+
+function brokenPaths(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const files = [...docs.keys()];
+  const folders = [p.folder, ...namedJobFolders(docs, p)];
+  return files
+    .filter((file) => !file.startsWith(`${p.inbox}/`))
+    .flatMap((file) =>
+      folders.flatMap((folder) => pathProblems(file, textOf(docs, file), { folder, files })),
+    );
+}
+
+function offFlow(docs: ProcessDocs, p: ProcessPlaces, flow: Edges): readonly string[] {
+  const reached = reachedFrom(p.entry, flow);
+  return flowFiles(docs, p)
+    .filter((file) => !reached.has(file))
+    .map((file) => `${file} is on no flow from ${p.entry}`);
+}
+
+function formProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  return liveFiles(docs, p).flatMap((file) => [
+    ...titleProblems(file, textOf(docs, file)),
+    ...tableProblems(file, textOf(docs, file)),
+    ...(file === p.entry ? [] : nameProblems(file)),
+  ]);
 }
 
 function agentsProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
@@ -384,7 +436,11 @@ function agentsProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
   return [
     ...switchProblems(p.entry, text),
     ...itemsOf(section(text, 'switch') ?? '')
-      .filter((line) => !line.includes(`\`${p.tasks}/`))
+      .filter(
+        (line) =>
+          !line.includes(`\`${p.tasks}/`) &&
+          !linksIn(line, p).some((link) => jobPageKind(link, p) === 'task'),
+      )
       .map((line) => `${p.entry}: no task: ${line}`),
   ];
 }
@@ -394,7 +450,12 @@ function looseFiles(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
     .filter((file) => file.startsWith(`${p.folder}/`))
     .filter((file) => !file.slice(p.folder.length + 1).includes('/'))
     .filter((file) => file !== `${p.folder}/${README}`)
-    .map((file) => `${file} is not in a folder`);
+    .map((file) => `${file} is not in a folder`)
+    .concat(
+      jobPages(docs, p, 'loose').map(
+        (file) => `${file} is no task, responsibility or knowledge file of a job`,
+      ),
+    );
 }
 
 const actionsOf = (docs: ProcessDocs, folder: string): readonly (readonly [string, string])[] =>
@@ -441,6 +502,7 @@ function levelProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
 
 const isCore = (file: string, p: ProcessPlaces): boolean =>
   file === p.entry ||
+  jobPageKind(file, p) !== undefined ||
   [p.tasks, p.routes, p.responsibilities, p.knowledge].some((folder) =>
     file.startsWith(`${folder}/`),
   );
@@ -525,7 +587,7 @@ function unknownActions(docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
 }
 
 function missingSetupLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  return [...under(docs, p.knowledge), ...under(docs, p.repositoryKnowledge)].flatMap((file) => {
+  return knowledgeFiles(docs, p).flatMap((file) => {
     const text = textOf(docs, file);
     const listed = linksIn(section(text, 'setup') ?? '', p);
     const tools = new Set(actionsIn(text).map((action) => action.split(':')[0] ?? ''));
@@ -560,9 +622,14 @@ function duplicateKeys(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
 
 export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly Check[] {
   const links = allLinks(docs, p);
+  const flow = new Map(
+    flowFiles(docs, p).map((file) => [file, flowLinks(file, textOf(docs, file), p)]),
+  );
   const reached = reachedFrom(p.entry, links);
   const points = extensionPoints(p);
-  const knowledge = under(docs, p.knowledge).filter((file) => !file.startsWith(`${p.schemas}/`));
+  const knowledge = [...under(docs, p.knowledge), ...jobPages(docs, p, 'knowledge')].filter(
+    (file) => !file.startsWith(`${p.schemas}/`),
+  );
   const check = (id: string, title: string, problems: readonly string[]): Check => ({
     id,
     title,
@@ -570,6 +637,7 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
   });
   return [
     check('links', 'every link names a file that exists', brokenLinks(docs, p)),
+    check('paths', 'every path of the folder names a file or a folder', brokenPaths(docs, p)),
     check(
       'agents',
       `${p.entry} is one switch, and every line names a task`,
@@ -578,19 +646,36 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
     check(
       'routes',
       'every route is one switch that ends with the default',
-      under(docs, p.routes).flatMap((file) => switchProblems(file, textOf(docs, file))),
+      under(docs, p.routes).flatMap((file) => [
+        ...routeTitleProblems(file, textOf(docs, file)),
+        ...switchProblems(file, textOf(docs, file)),
+      ]),
     ),
     check(
       'tasks',
       'every task is one numbered list inside the steps tags',
-      taskFiles(docs, p).flatMap((file) => taskProblems(file, textOf(docs, file))),
+      taskFiles(docs, p).flatMap((file) => [
+        ...taskProblems(file, textOf(docs, file)),
+        ...stepNumberProblems(file, textOf(docs, file)),
+      ]),
     ),
     check(
       'responsibilities',
       'every responsibility has the tags when, do and then, in order, and no heading',
-      responsibilityFiles(docs, p).flatMap((file) =>
-        responsibilityProblems(file, textOf(docs, file)),
-      ),
+      responsibilityFiles(docs, p).flatMap((file) => [
+        ...responsibilityProblems(file, textOf(docs, file)),
+        ...emptyDoProblems(file, textOf(docs, file)),
+      ]),
+    ),
+    check(
+      'knowledge',
+      'no knowledge file has the tags when, do or then',
+      knowledgeFiles(docs, p).flatMap((file) => flowTagProblems(file, textOf(docs, file))),
+    ),
+    check(
+      'form',
+      'every live file has one title, no table and a lower-case name',
+      formProblems(docs, p),
     ),
     check(
       'length',
@@ -600,12 +685,11 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
         .map((file) => `${file} has more than ${String(MAX_LINES)} lines`),
     ),
     check('folders', `${p.folder} holds one README and folders`, looseFiles(docs, p)),
+    check('flow-cycles', 'no flow has a cycle', cyclesOf(flow)),
     check(
-      'flow-cycles',
-      'no flow has a cycle',
-      cyclesOf(
-        new Map(flowFiles(docs, p).map((file) => [file, flowLinks(file, textOf(docs, file), p)])),
-      ),
+      'off-flow',
+      `steps, switches and then sections lead from ${p.entry} to every task, route and responsibility`,
+      offFlow(docs, p, flow),
     ),
     check('link-cycles', 'no chain of links leads back to its start', cyclesOf(links)),
     check(

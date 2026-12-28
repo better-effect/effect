@@ -13,6 +13,7 @@ import { typeOnly } from '../../kernel/test/support/expect-type.ts';
 import { flush, throwNow } from '../../kernel/test/support/ops.ts';
 import { watch } from './support/started.ts';
 import { drawing, one, recorder } from './support/run-hook.ts';
+import { callWith } from '../../kernel/test/support/call.ts';
 import type { Traced } from './support/run-hook.ts';
 
 const CHILD_TIMEOUT_MS = 60_000;
@@ -53,7 +54,7 @@ describe('core/run-hook', () => {
     const boom = new Error('hook broke');
     const runHook: RunHook = () => throwNow(boom);
 
-    await expect(one('loadUser')({}, { runHook })).rejects.toBe(boom);
+    await expect(callWith(one('loadUser'), { runHook })).rejects.toBe(boom);
     expect(await run(one('loadUser'), {}, { runHook })).toStrictEqual({
       kind: 'defect',
       defect: boom,
@@ -79,11 +80,13 @@ describe('core/run-hook', () => {
   it('[RH-12] a hook adds deps without a cast, and its types reject another outcome', async () => {
     const enrich: RunHook = async (_name, deps, _ctx, next) => next({ ...deps, traceId: 't1' });
     const reading = op<{ deps: { a: number } }>('reading')(async ({ deps }) => {
-      const traceId: unknown = Reflect.get(deps, 'traceId');
-      return Promise.resolve([deps.a, traceId]);
+      const traceID: unknown = Reflect.get(deps, 'traceId');
+      return Promise.resolve([deps.a, traceID]);
     });
 
-    expect(await reading({ a: 1 }, { runHook: enrich })).toStrictEqual(ok([1, 't1']));
+    expect(await callWith(reading, { deps: { a: 1 }, runHook: enrich })).toStrictEqual(
+      ok([1, 't1']),
+    );
 
     const otherDeps: RunHook = async (_name, _deps, _ctx, next) =>
       // @ts-expect-error -- next takes the deps type the hook got
@@ -117,11 +120,11 @@ describe('core/run-hook', () => {
     typeOnly(() => [otherDeps, defect, aborted, otherValue, callerKeys]);
   });
 
-  it('[RH-13] [regression] a named op takes two parameters, with and without deps', () => {
+  it('[RH-13] a named op takes one parameter, with and without deps', () => {
     const plain = one('plain');
     const typed = op<{ deps: { a: number } }>('typed')(async ({ deps }) => Promise.resolve(deps.a));
 
-    expect([plain.length, typed.length]).toStrictEqual([2, 2]);
+    expect([plain.length, typed.length]).toStrictEqual([1, 1]);
   });
 
   it("[RH-14] fields cannot replace the keys that stay the caller's", async () => {
@@ -171,7 +174,7 @@ describe('core/run-hook', () => {
       hosted.push(work);
     };
     const withSink = recorder({ root: forwarded });
-    await root({}, { ...caller, waitUntil: sink, runHook: withSink.runHook });
+    await callWith(root, { ...caller, waitUntil: sink, runHook: withSink.runHook });
     expect(withSink.ctxOf('child')?.waitUntil).toBe(sink);
     expect([hosted.length, dropped.length]).toStrictEqual([1, 0]);
     expect(other.calls).toStrictEqual([]);
@@ -182,7 +185,9 @@ describe('core/run-hook', () => {
       return Promise.resolve(reason);
     });
     const aborting = recorder({ stopping: forwarded });
-    expect(await stopping({}, { ...caller, runHook: aborting.runHook })).toStrictEqual(ok('stop'));
+    expect(await callWith(stopping, { ...caller, runHook: aborting.runHook })).toStrictEqual(
+      ok('stop'),
+    );
 
     const guarded: Traced = { traceId: 'guarded' };
     for (const key of CALLER_KEYS) {
@@ -218,12 +223,12 @@ describe('core/run-hook', () => {
     };
 
     const hooked = once(hook.runHook);
-    expect(await top({}, hooked.ctx)).toStrictEqual(ok(0.5));
+    expect(await callWith(top, hooked.ctx)).toStrictEqual(ok(0.5));
     expect(hook.names()).toStrictEqual(['top', 'middle', 'leaf']);
     expect(hooked.reads()).toBe(1);
 
     const unhooked = once(undefined);
-    expect((await one('alone')({}, unhooked.ctx)).kind).toBe('ok');
+    expect((await callWith(one('alone'), unhooked.ctx)).kind).toBe('ok');
     expect(unhooked.reads()).toBe(1);
   });
 });

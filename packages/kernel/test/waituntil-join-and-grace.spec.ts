@@ -9,6 +9,8 @@ import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { flushAll, untilAborted } from './support/ops.ts';
 import { settledProbe } from './support/unhandled.ts';
+import { asOp, callWith } from './support/call.ts';
+import type { CallObject } from './support/call.ts';
 
 describe('core/attempt-waituntil', () => {
   it('[DL-102] a sub-op started with use reaches the same sink', async () => {
@@ -22,7 +24,7 @@ describe('core/attempt-waituntil', () => {
       await ctx.use(child);
       return 'parent';
     });
-    expect(await parent({}, { waitUntil: sink })).toEqual({
+    expect(await callWith(parent, { waitUntil: sink })).toEqual({
       kind: 'ok',
       value: 'parent',
     });
@@ -75,7 +77,7 @@ describe('core/attempt-waituntil', () => {
     expect(await running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
-  it('[B-Effect-coreconc01-06] the join keeps the caller’s context object', async () => {
+  it("[B-Effect-coreconc01-06] the join keeps the caller's context fields and never writes to it", async () => {
     const gate = deferred<undefined>();
     const detached = op('detached')(async () => {
       await gate.promise;
@@ -84,20 +86,31 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
-    const seenContexts: unknown[] = [];
-    const spy: Op<number> = async (deps, received) => {
-      seenContexts.push(received);
-      return inner(deps, received);
+    const seenContexts: CallObject[] = [];
+    const spy = asOp(async (received) => {
+      if (received !== undefined) seenContexts.push(received);
+      return callWith(inner, received);
+    });
+    const marker = Symbol('marker');
+    const ctx: Ctx & { readonly extra: string; readonly [marker]: number } = {
+      extra: 'preserved',
+      [marker]: 7,
     };
-    const ctx: Ctx = {};
+    const snapshot = Object.getOwnPropertyDescriptors(ctx);
     const running = run(spy, {}, ctx);
     const probe = settledProbe(running);
     await flushAll();
     expect(seenContexts).toHaveLength(1);
-    expect(seenContexts[0]).toBe(ctx);
+    expect(seenContexts[0]).not.toBe(ctx);
+    expect(seenContexts[0]).toMatchObject({ extra: 'preserved' });
+    expect(Reflect.get(seenContexts[0] ?? {}, marker)).toBe(7);
+    expect(Object.getOwnPropertyDescriptors(ctx)).toEqual(snapshot);
+    expect(Reflect.ownKeys(ctx)).toEqual(Reflect.ownKeys(snapshot));
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
     expect(await running).toEqual({ kind: 'ok', value: 1 });
+    expect(Object.getOwnPropertyDescriptors(ctx)).toEqual(snapshot);
+    expect(Reflect.ownKeys(ctx)).toEqual(Reflect.ownKeys(snapshot));
   });
 
   it('[DL-102] only an op is accepted', async () => {
@@ -143,7 +156,7 @@ describe('core/attempt-waituntil', () => {
     expect(typeof missingDeps).toBe('function');
     expect(typeof wrongDeps).toBe('function');
     expect(typeof declaredDeps).toBe('function');
-    await parent({}, { waitUntil: sink });
+    await callWith(parent, { waitUntil: sink });
     expect(seen).toHaveLength(1);
   });
 

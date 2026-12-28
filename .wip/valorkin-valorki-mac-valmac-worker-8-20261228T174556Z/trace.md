@@ -1,6 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20261228T174556Z outcome=handed-off off-path=0 tokens=5555972 tokens-in=145829 tokens-cached=5389338 tokens-out=20805 cost=4.1381 price=2026-12-24 usage=reported issue=454 stage=plan round=19 harness=codex stage-since=2026-12-28T17:43:56Z claimed=2026-12-28T17:46:55Z ended=2026-12-28T18:01:08Z agent-s=391 gates-s=0 heavy-wait-s=114 class=none gate=none
-read: common-knowledge/review/round-number.md common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md repository/knowledge/planning.md common-knowledge/review/acceptance-criterion-rewording.md repository/knowledge/scope.md common-knowledge/pipeline/5w1h.md
-steps: claim-an-item:107,in-plan:746
-self-check: no worktree
-summary: Updated #454 for plan round 19. Memo retains the first signal and deps, rechecks shared misses after caller reads and preserves owned ending listeners. Added RED coverage and corrected the direct-call spec examples. The revised focused trial passed 80 cache cases, lint and cache typecheck.
-worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-8@20261228T174556Z/plan-454-scratch-2 (commits are not pushed)

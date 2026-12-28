@@ -27,6 +27,7 @@ const TESTKIT = zf('testkit', 'zf:testkit');
 const APP = zf('app', 'zf:app');
 const SUPPORT = zf('support', 'zf:support');
 const IO: Proj = { name: 'tools-io', tags: ['scope:tooling'] };
+const ENTRY: Proj = { name: 'tools-entry', tags: ['scope:tooling'] };
 const LOOSE: Proj = { name: 'loose-tool', tags: ['scope:tooling'] };
 const KERNEL: Proj = { name: 'kernel', tags: ['scope:lib', 'type:kernel'] };
 const CORE: Proj = { name: 'core', tags: ['scope:lib', 'type:core'] };
@@ -70,7 +71,7 @@ function lineOf(source: Proj, target: Proj): string {
   return `${source.name} -> ${target.name} violates rule ${tag}`;
 }
 
-describe('boundary rules of the zf tags: unit tests generated from this BDD description: Given the real boundaries.json and a graph of projects that carry one zf tag each, When the edges are checked, Then the layers may depend downward, the harness and adapter packages stay apart, and a tooling project without a zf tag is reachable only as tools-io (BD-26, BD-27, BD-28)', () => {
+describe('boundary rules of the zf tags: unit tests generated from this BDD description: Given the real boundaries.json and a graph of projects that carry one zf tag each, When the edges are checked, Then the layers may depend downward, the harness and adapter packages stay apart, and a tooling project without a zf tag is reachable only as tools-io, or as tools-entry for an app and a support project (BD-26, BD-27, BD-28, BD-29)', () => {
   it('[BD-26] app reaches harness, adapter and director; director reaches domain; domain reaches domain; harness reaches contract and model; adapter reaches support (valid)', () => {
     const projects = [
       APP,
@@ -153,5 +154,14 @@ describe('boundary rules of the zf tags: unit tests generated from this BDD desc
     expect(violationsOf(projects, [['domain', 'tools-io']])).toStrictEqual([]);
     expect(violationsOf(projects, [['loose-tool', 'domain']])).toStrictEqual([]);
     expect(violationsOf(projects, [['loose-tool', 'support']])).toStrictEqual([]);
+  });
+
+  it('[BD-29] an app and a support project reach tools-entry, and a domain does not', () => {
+    const projects = [APP, DOMAIN, SUPPORT, ENTRY];
+    expect(violationsOf(projects, [['app', 'tools-entry']])).toStrictEqual([]);
+    expect(violationsOf(projects, [['support', 'tools-entry']])).toStrictEqual([]);
+    expect(violationsOf(projects, [['domain', 'tools-entry']])).toStrictEqual([
+      lineOf(DOMAIN, ENTRY),
+    ]);
   });
 });

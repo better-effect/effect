@@ -15,6 +15,7 @@ import {
   throwing,
 } from '../../kernel/test/support/ops.ts';
 import { start } from './support/started.ts';
+import { callWith } from '../../kernel/test/support/call.ts';
 
 const LOST = 'lost-failure';
 const HALT = 'halt';
@@ -109,9 +110,9 @@ describe('resource/endings', () => {
     expect(defect instanceof Error ? Reflect.get(defect, 'ms') : undefined).toBe(50);
   });
 
-  it('[B-Effect-coreconc01-77] [regression] acquire sees the attempt of the caller', async () => {
+  it('[B-Effect-coreconc01-77] acquire sees the attempt of the caller', async () => {
     const reading = op('reading')(async (ctx) => Promise.resolve(ctx.attempt));
-    const result = await resource(reading, nothing)({}, { attempt: 3 });
+    const result = await callWith(resource(reading, nothing), { attempt: 3 });
     expect(result.kind === 'ok' ? result.value.value : undefined).toBe(3);
   });
 });

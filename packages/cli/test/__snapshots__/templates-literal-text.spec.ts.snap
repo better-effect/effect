@@ -81,10 +81,10 @@ export function lambdaHandler<Ev, A, F, D, E>(
   options: LambdaOptions<Ev, A, F, D, E>,
 ): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {
   return async (event, context) => {
-    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {
-      const built = await options.app({}, ctx);
+    const program = async (ctx?: RunContext): Promise<Result<A, E | F>> => {
+      const built = await options.app(ctx);
       if (built.kind !== 'ok') return built;
-      return options.handle(event)(built.value, ctx);
+      return options.handle(event)({ ...ctx, deps: built.value });
     };
     const controller = new AbortController();
     const timers: Array<ReturnType<typeof setTimeout>> = [];
@@ -115,7 +115,7 @@ export function lambdaHandler<Ev, A, F, D, E>(
 "
 `;
 
-exports[`generated template text stays the same > [TL-1793-3] [regression] the main template generates the same text 1`] = `
+exports[`generated template text stays the same > [TL-1793-3] the main template generates the text of the snapshot 1`] = `
 "import { run } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
 
@@ -308,8 +308,8 @@ export async function runMain<A, F>(
     },
   }));
   for (const { signal, listener } of listeners) host.on(signal, listener);
-  const program = (empty: object, ctx?: RunContext): Promise<Result<A, F>> =>
-    main(deps ?? empty, ctx);
+  const program = (ctx?: RunContext): Promise<Result<A, F>> =>
+    main({ ...ctx, deps: deps ?? {} });
   let finished: Result<A, F> | undefined;
   try {
     const running = run(program, {}, { signal: controller.signal });
