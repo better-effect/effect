@@ -1,4 +1,4 @@
-import { dirname, join, posix } from 'node:path';
+import { dirname, join } from 'node:path';
 import { op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
@@ -7,6 +7,7 @@ import type { Manager } from './deps-manifest.ts';
 import type { DependencyPlan } from './deps-types.ts';
 import { importSites } from './generate.ts';
 import { airlockPlacementOf } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
 import type { GeneratedFile, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -27,10 +28,6 @@ function libraryManifest(name: string | undefined): string {
     null,
     2,
   );
-}
-
-function packageText(name: string, spec: string): DependencyPlan['changes'][number] {
-  return { name, field: 'dependencies', action: 'added', spec };
 }
 
 function managerSpec(manager: Manager): string {
@@ -56,37 +53,108 @@ function hasImport(text: string, name: string): boolean {
 
 async function ensureDirectory(ports: Ports, path: string): Promise<void> {
   if (ports.fs.createDir !== undefined) await ports.fs.createDir(path);
-  else {
-    const parent = posix.dirname(path.split('/').join('/'));
-    if (parent !== '.' && parent !== path) await ensureDirectory(ports, join('/', parent));
-  }
 }
 
 const addDependency = (path: string, name: string, spec: string, ports: Ports): Op<boolean> =>
   op('addAirlockDependency')(async (ctx): Promise<boolean> => {
     const absolute = join(path, 'package.json');
-    const read = await attempt(async () => ports.fs.readText(absolute));
+    const read = await attempt(() => ports.fs.readText(absolute));
     if (read.kind !== 'ok') return false;
-    const parsed: unknown = await attempt(async () => JSON.parse(read.value));
+    const parsed = await attempt(() => JSON.parse(read.value));
     if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return false;
-    const manifest = parsed.value as Readonly<Record<string, unknown>>;
-    if (
-      [
-        manifest['dependencies'],
-        manifest['devDependencies'],
-        manifest['peerDependencies'],
-        manifest['optionalDependencies'],
-      ].some((value) => isRecord(value) && Object.hasOwn(value, name))
-    )
-      return false;
+    const manifest = parsed.value;
+    if (alreadyDependsOn(manifest, name)) return false;
     const plan: DependencyPlan = {
       packageJsonPath: 'package.json',
-      changes: [packageText(name, spec)],
+      changes: [{ name, field: 'dependencies', action: 'added', spec }],
       install: false,
     };
     await ctx.use(writeManifest(absolute, read.value, manifest, plan, ports));
     return true;
   });
+
+function alreadyDependsOn(manifest: Readonly<Record<string, unknown>>, name: string): boolean {
+  const fields = [
+    manifest['dependencies'],
+    manifest['devDependencies'],
+    manifest['peerDependencies'],
+    manifest['optionalDependencies'],
+  ];
+  return fields.some((value) => isRecord(value) && Object.hasOwn(value, name));
+}
+
+async function runDependencyWrite(
+  path: string,
+  name: string,
+  spec: string,
+  ports: Ports,
+): Promise<boolean> {
+  const result = await run(addDependency(path, name, spec, ports));
+  return result.kind === 'ok' ? result.value : false;
+}
+
+async function libraryManifestPath(
+  project: ProjectInfo,
+  placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
+  ports: Ports,
+): Promise<string | undefined> {
+  const manifestPath = join(project.cwd, placement.folder, 'package.json');
+  if (await ports.fs.exists(manifestPath)) return undefined;
+  await ensureDirectory(ports, dirname(manifestPath));
+  await ports.fs.writeText(manifestPath, libraryManifest(placement.name));
+  return `${placement.folder}/package.json`;
+}
+
+async function rootManifestOf(
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<Readonly<Record<string, unknown>>> {
+  const read = await attempt(() => ports.fs.readText(join(project.cwd, 'package.json')));
+  if (read.kind !== 'ok') return project.packageJSON;
+  const parsed = await attempt(() => JSON.parse(read.value));
+  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : project.packageJSON;
+}
+
+async function importerOwners(
+  project: ProjectInfo,
+  placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
+  changedFiles: readonly string[],
+  ports: Ports,
+): Promise<readonly string[]> {
+  const owners = new Set<string>();
+  for (const file of changedFiles) {
+    if (relativeFolder(file, placement.folder) || !/\.(?:[cm]?[jt]sx?)$/u.test(file)) continue;
+    const read = await attempt(() => ports.fs.readText(join(project.cwd, file)));
+    if (
+      read.kind === 'ok' &&
+      placement.name !== undefined &&
+      hasImport(read.value, placement.name)
+    ) {
+      owners.add(ownerOf(file, placement.packages) ?? '');
+    }
+  }
+  for (const item of placement.packages) if (item.isApp) owners.add(item.folder);
+  return [...owners].toSorted();
+}
+
+async function consumerDependencies(
+  project: ProjectInfo,
+  owners: readonly string[],
+  name: string,
+  spec: string,
+  ports: Ports,
+): Promise<readonly string[]> {
+  const changed: string[] = [];
+  for (const owner of owners) {
+    const root = owner === '';
+    const path = root ? project.cwd : join(project.cwd, owner);
+    if (!(await ports.fs.exists(join(path, 'package.json')))) continue;
+    if (await runDependencyWrite(path, name, spec, ports)) {
+      changed.push(root ? 'package.json' : `${owner}/package.json`);
+    }
+  }
+  return changed;
+}
 
 export const ensureAirlockLibrary = (
   project: ProjectInfo,
@@ -98,46 +166,12 @@ export const ensureAirlockLibrary = (
     if (!moduleOf(generated)) return [];
     const placement = await ctx.use(airlockPlacementOf(project, ports));
     if (placement.kind !== 'library') return [];
-    const changed: string[] = [];
-    const libraryPath = join(project.cwd, placement.folder);
-    const manifestPath = join(libraryPath, 'package.json');
-    if (!(await ports.fs.exists(manifestPath))) {
-      await ensureDirectory(ports, dirname(manifestPath));
-      await ports.fs.writeText(manifestPath, libraryManifest(placement.name));
-      changed.push(`${placement.folder}/package.json`);
-    }
+    const manifest = await libraryManifestPath(project, placement, ports);
+    const changed = manifest === undefined ? [] : [manifest];
     if (!placement.isLinked || placement.name === undefined) return changed;
-
-    const rootText = await attempt(async () =>
-      ports.fs.readText(join(project.cwd, 'package.json')),
-    );
-    const rootParsed =
-      rootText.kind === 'ok'
-        ? await attempt(async (): Promise<unknown> => JSON.parse(rootText.value))
-        : undefined;
-    const rootManifest: Readonly<Record<string, unknown>> =
-      rootParsed?.kind === 'ok' && isRecord(rootParsed.value)
-        ? rootParsed.value
-        : project.packageJSON;
-    const manager = await packageManager(project, rootManifest, ports);
-    const spec = managerSpec(manager);
-    const owners = new Set<string>();
-    for (const file of changedFiles) {
-      if (relativeFolder(file, placement.folder) || !/\.(?:[cm]?[jt]sx?)$/u.test(file)) continue;
-      const read = await attempt(async () => ports.fs.readText(join(project.cwd, file)));
-      if (read.kind !== 'ok' || !hasImport(read.value, placement.name)) continue;
-      owners.add(ownerOf(file, placement.packages) ?? '');
-    }
-    for (const item of placement.packages) {
-      if (item.isApp) owners.add(item.folder);
-    }
-    for (const owner of [...owners].toSorted()) {
-      const root = owner === '';
-      const path = root ? project.cwd : join(project.cwd, owner);
-      if (!(await ports.fs.exists(join(path, 'package.json')))) continue;
-      if (await ctx.use(addDependency(path, placement.name, spec, ports))) {
-        changed.push(root ? 'package.json' : `${owner}/package.json`);
-      }
-    }
+    const rootManifest = await rootManifestOf(project, ports);
+    const spec = managerSpec(await packageManager(project, rootManifest, ports));
+    const owners = await importerOwners(project, placement, changedFiles, ports);
+    changed.push(...(await consumerDependencies(project, owners, placement.name, spec, ports)));
     return changed.toSorted();
   });

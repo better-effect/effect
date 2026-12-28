@@ -1,4 +1,5 @@
-import { run } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { ensureAirlockLibrary } from '../airlock-library.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import type { UpgradeStages } from '../upgrade.ts';
@@ -13,7 +14,7 @@ export async function generateStage(
   beginStage(runState, 'generate');
   const generated = await runState.stages.generate(project, [...runState.changed], runState.ports);
   for (const file of generated) if (file.status === 'written') runState.changed.add(file.path);
-  for (const file of await run(
+  for (const file of await operationValue(
     ensureAirlockLibrary(project, generated, [...runState.changed], runState.ports),
   ))
     runState.changed.add(file);
@@ -29,11 +30,12 @@ export async function regenerateAfterRepair(
   if (repaired.unknownFailureSites.length === 0) return first;
   const again = await runState.stages.generate(project, [...repaired.changedFiles], runState.ports);
   for (const file of again) if (file.status === 'written') runState.changed.add(file.path);
-  for (const file of await run(
+  const added = await operationValue(
     ensureAirlockLibrary(project, again, repaired.changedFiles, runState.ports),
-  )) {
+  );
+  const placement = await operationValue(airlockPlacementOf(project, runState.ports));
+  for (const file of added) {
     runState.changed.add(file);
-    const placement = await run(airlockPlacementOf(project, runState.ports));
     if (
       file === `${placement.folder}/package.json` &&
       placement.kind === 'library' &&
@@ -44,4 +46,9 @@ export async function regenerateAfterRepair(
   }
   const known = new Set(first.map((file) => file.module));
   return [...first, ...again.filter((file) => !known.has(file.module))];
+}
+
+async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
+  const result = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }

@@ -1,5 +1,6 @@
 import { join, posix } from 'node:path';
-import { run } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { preProcessFile } from 'typescript';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
@@ -81,19 +82,24 @@ function importedAirlock(
       ? posix.normalize(posix.join(posix.dirname(file), specifier))
       : specifier
   ).replace(SOURCE_EXTENSION, '');
-  for (const id of templateIDs()) {
-    if (!id.startsWith('airlocks/')) continue;
-    const module = id.slice('airlocks/'.length, -'.ts'.length);
-    if (resolved === `airlocks/${module}` || resolved === `${placement.moduleFolder}/${module}`)
-      return id;
-    if (
-      placement.kind === 'library' &&
-      placement.name !== undefined &&
-      resolved === `${placement.name}/${module}`
-    )
-      return id;
+  return templateIDs().find((id) => isAirlockImport(resolved, id, placement));
+}
+
+function isAirlockImport(
+  resolved: string,
+  id: GeneratedModuleId,
+  placement: AirlockPlacement,
+): boolean {
+  if (!id.startsWith('airlocks/')) return false;
+  const module = id.slice('airlocks/'.length, -'.ts'.length);
+  if (resolved === `airlocks/${module}` || resolved === `${placement.moduleFolder}/${module}`) {
+    return true;
   }
-  return undefined;
+  return (
+    placement.kind === 'library' &&
+    placement.name !== undefined &&
+    resolved === `${placement.name}/${module}`
+  );
 }
 
 function textRange(text: string, start: number, end: number): { start: number; end: number } {
@@ -129,7 +135,7 @@ export function importSites(
   text: string,
 ): readonly { readonly specifier: string; readonly start: number; readonly end: number }[] {
   return preProcessFile(text, true, true).importedFiles.map((item) => ({
-    specifier: item.fileName,
+    specifier: String(item.fileName),
     start: item.pos,
     end: item.end,
   }));
@@ -156,21 +162,38 @@ export async function generateModules(
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
-  const placement = await run(airlockPlacementOf(project, ports));
+  const placement = await operationValue(airlockPlacementOf(project, ports));
   const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
-    for (const { specifier } of importSites(text)) {
-      const path = importedAirlock(file, specifier, placement);
-      if (path !== undefined) wanted.add(path);
-      else if (placement.kind === 'app-folder') {
-        for (const imported of importedPaths(file, text)) {
-          if (isModuleID(imported)) wanted.add(imported);
-        }
-      }
-    }
+    addWantedFromImports(wanted, file, text, placement);
   }
   addTemplateImports(wanted, project);
+  const result = await writeGeneratedModules(project, wanted, placement, ports);
+  if (placement.kind === 'library') {
+    await rewriteMigratedImports(project, migratedFiles, placement, ports);
+  }
+  return result;
+}
+
+function addWantedFromImports(
+  wanted: Set<GeneratedModuleId>,
+  file: string,
+  text: string,
+  placement: AirlockPlacement,
+): void {
+  for (const { specifier } of importSites(text)) {
+    const path = importedAirlock(file, specifier, placement);
+    if (path !== undefined) wanted.add(path);
+  }
+}
+
+async function writeGeneratedModules(
+  project: ProjectInfo,
+  wanted: ReadonlySet<GeneratedModuleId>,
+  placement: AirlockPlacement,
+  ports: Ports,
+): Promise<readonly GeneratedFile[]> {
   const result: GeneratedFile[] = [];
   for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
@@ -187,13 +210,24 @@ export async function generateModules(
     await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
     result.push({ module: id, path: targetPath, status: 'written' });
   }
-  if (placement.kind === 'library') {
-    for (const file of migratedFiles) {
-      const path = join(project.cwd, file);
-      const before = await ports.fs.readText(path);
-      const after = replaceImports(file, before, placement, project.extension);
-      if (after !== before) await ports.fs.writeText(path, after);
-    }
-  }
   return result;
+}
+
+async function rewriteMigratedImports(
+  project: ProjectInfo,
+  files: readonly string[],
+  placement: AirlockPlacement,
+  ports: Ports,
+): Promise<void> {
+  for (const file of files) {
+    const path = join(project.cwd, file);
+    const before = await ports.fs.readText(path);
+    const after = replaceImports(file, before, placement, project.extension);
+    if (after !== before) await ports.fs.writeText(path, after);
+  }
+}
+
+async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
+  const result = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }

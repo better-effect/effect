@@ -14,49 +14,54 @@ export interface WorkspacePackage {
 
 export const APP_FOLDERS: ReadonlySet<string> = new Set(['apps', 'app']);
 
-// oxlint-disable-next-line @better-effect/no-repo-paths -- a marker file in the user's project
+// oxlint-disable-next-line @better-effect/no-repo-paths -- a marker file that the user project may hold
 const PNPM_WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
-function textPatterns(text: string): readonly string[] {
+function unquote(value: string): string {
+  const trimmed = value.trim();
+  const quoted =
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'));
+  return quoted ? trimmed.slice(1, -1) : trimmed;
+}
+
+function inlinePatterns(inline: string): readonly string[] {
+  if (!inline.startsWith('[') || !inline.endsWith(']')) return [];
+  return inline
+    .slice(1, -1)
+    .split(',')
+    .map((entry) => unquote(entry.split('#', 1)[0]?.trim() ?? ''))
+    .filter((entry) => entry !== '');
+}
+
+function blockPatterns(text: string, start: number): readonly string[] {
   const found: string[] = [];
-  const section = /^\s*packages\s*:\s*(.*)$/m.exec(text);
-  if (section === null) return found;
-  const inline = section[1]?.trim() ?? '';
-  if (inline.startsWith('[')) {
-    if (!inline.includes(']')) return found;
-    const body = inline.slice(1, inline.lastIndexOf(']'));
-    for (const entry of body.split(',')) {
-      const value = unquote(entry.split('#', 1)[0]?.trim() ?? '');
-      if (value !== '') found.push(value);
-    }
-    return found;
-  }
-  if (inline !== '' && !inline.startsWith('#'))
-    found.push(unquote(inline.split('#', 1)[0]?.trim() ?? ''));
-  const after = text.slice((section.index ?? 0) + section[0].length);
-  for (const line of after.split('\n')) {
-    if (/^\S/.test(line) && line.trim() !== '') break;
-    const item = /^\s+-\s*(.*?)\s*(?:#.*)?$/.exec(line)?.[1];
+  for (const line of text.slice(start).split('\n')) {
+    if (/^\S/u.test(line) && line.trim() !== '') break;
+    const item = /^\s+-\s*(.*?)\s*(?:#.*)?$/u.exec(line)?.[1];
     if (item !== undefined && item !== '') found.push(unquote(item));
   }
   return found;
 }
 
-function unquote(value: string): string {
-  const trimmed = value.trim();
-  return (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
-    (trimmed.startsWith('"') && trimmed.endsWith('"'))
-    ? trimmed.slice(1, -1)
-    : trimmed;
+function textPatterns(text: string): readonly string[] {
+  const section = /^\s*packages\s*:\s*(.*)$/mu.exec(text);
+  if (section === null) return [];
+  const inline = section[1]?.trim() ?? '';
+  if (inline.startsWith('[')) return inlinePatterns(inline);
+  const direct =
+    inline === '' || inline.startsWith('#') ? [] : [unquote(inline.split('#', 1)[0]?.trim() ?? '')];
+  const start = (section.index ?? 0) + section[0].length;
+  return [...direct, ...blockPatterns(text, start)];
 }
 
 function manifestPatterns(manifest: Readonly<Record<string, unknown>>): readonly string[] {
   const workspaces = manifest['workspaces'];
-  const values = Array.isArray(workspaces)
-    ? workspaces
-    : isRecord(workspaces) && Array.isArray(workspaces['packages'])
-      ? workspaces['packages']
-      : [];
+  let values: readonly unknown[] = [];
+  if (Array.isArray(workspaces)) values = workspaces;
+  else if (isRecord(workspaces) && Array.isArray(workspaces['packages'])) {
+    values = workspaces['packages'];
+  }
   return values.filter((value): value is string => typeof value === 'string');
 }
 
@@ -67,13 +72,18 @@ export const workspacePatterns = (
   workspaceText === undefined ? manifestPatterns(manifest) : textPatterns(workspaceText);
 
 function fixedPart(pattern: string): string {
-  const index = pattern.search(/[*!?{\[]/u);
+  const index = [...pattern].findIndex((character) => '*!?{['.includes(character));
   return index < 0 ? pattern : pattern.slice(0, index).replace(/\/$/u, '');
 }
 
 function safePattern(pattern: string): boolean {
   return (
-    !pattern.startsWith('/') && !pattern.split('/').includes('..') && !/[{}\[\]]/u.test(pattern)
+    !pattern.startsWith('/') &&
+    !pattern.split('/').includes('..') &&
+    !pattern.includes('{') &&
+    !pattern.includes('}') &&
+    !pattern.includes('[') &&
+    !pattern.includes(']')
   );
 }
 
@@ -85,6 +95,23 @@ function directoryPath(cwd: string, folder: string): string {
   return join(cwd, ...folder.split('/'));
 }
 
+function matchesPattern(folder: string, patterns: readonly string[]): boolean {
+  const includes = patterns.some(
+    (pattern) => !pattern.startsWith('!') && safePattern(pattern) && matchesGlob(folder, pattern),
+  );
+  const excludes = patterns.some(
+    (pattern) =>
+      pattern.startsWith('!') &&
+      safePattern(pattern.slice(1)) &&
+      matchesGlob(folder, pattern.slice(1)),
+  );
+  return includes && !excludes;
+}
+
+function isSkipped(name: string): boolean {
+  return name.startsWith('.') || SKIPPED_DIRECTORIES.has(name);
+}
+
 export const readWorkspacePackages = (
   cwd: string,
   patterns: readonly string[],
@@ -93,24 +120,17 @@ export const readWorkspacePackages = (
   op('readWorkspacePackages')(async (): Promise<readonly WorkspacePackage[]> => {
     const folders = new Set<string>();
     const walk = async (absolute: string, relative: string): Promise<void> => {
-      const listed = await attempt(async () => ports.fs.list(absolute));
+      const listed = await attempt(() => ports.fs.list(absolute));
       if (listed.kind !== 'ok') return;
       for (const name of [...listed.value].toSorted()) {
-        if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
+        if (isSkipped(name)) continue;
         const folder = relative === '' ? name : posix.join(relative, name);
         const path = directoryPath(cwd, folder);
-        const includes = patterns.some(
-          (pattern) =>
-            !pattern.startsWith('!') && safePattern(pattern) && matchesGlob(folder, pattern),
-        );
-        const excludes = patterns.some(
-          (pattern) =>
-            pattern.startsWith('!') &&
-            safePattern(pattern.slice(1)) &&
-            matchesGlob(folder, pattern.slice(1)),
-        );
-        if (includes && !excludes) {
-          if (await ports.fs.exists(join(path, 'package.json'))) folders.add(folder);
+        if (
+          matchesPattern(folder, patterns) &&
+          (await ports.fs.exists(join(path, 'package.json')))
+        ) {
+          folders.add(folder);
         }
         await walk(path, folder);
       }
@@ -124,7 +144,7 @@ export const readWorkspacePackages = (
     }
     const result: WorkspacePackage[] = [];
     for (const folder of [...folders].toSorted()) {
-      const parsed = await attempt(async (): Promise<unknown> =>
+      const parsed = await attempt(async () =>
         JSON.parse(await ports.fs.readText(join(directoryPath(cwd, folder), 'package.json'))),
       );
       const name =

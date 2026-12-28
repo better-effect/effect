@@ -5,7 +5,7 @@ import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { ImportExtension, ProjectInfo } from '../types.ts';
 import { relativeSpecifier } from '../repair-spec-text.ts';
-import { detectLayout } from './detect.ts';
+import { MONOREPO_FILES, detectLayout } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
 import { snapshotOf } from './snapshot.ts';
 import {
@@ -14,6 +14,8 @@ import {
   workspacePatterns,
 } from './workspace-packages.ts';
 import type { WorkspacePackage } from './workspace-packages.ts';
+
+const NX_FILE = MONOREPO_FILES[1] ?? '';
 
 export type AirlockPlacement =
   | {
@@ -88,7 +90,12 @@ function linked(folder: string, patterns: readonly string[]): boolean {
 
 function safePattern(pattern: string): boolean {
   return (
-    !pattern.startsWith('/') && !pattern.split('/').includes('..') && !/[{}\[\]]/u.test(pattern)
+    !pattern.startsWith('/') &&
+    !pattern.split('/').includes('..') &&
+    !pattern.includes('{') &&
+    !pattern.includes('}') &&
+    !pattern.includes('[') &&
+    !pattern.includes(']')
   );
 }
 
@@ -139,10 +146,17 @@ function firstLibraryPattern(patterns: readonly string[]): string | undefined {
 }
 
 function patternEvidence(facts: AirlockPlacementFacts): string {
-  if (facts.files.includes('pnpm-workspace.yaml')) return 'pnpm-workspace.yaml';
-  if (facts.files.includes('nx.json')) return 'nx.json';
-  if (facts.files.includes('turbo.json')) return 'turbo.json';
+  if (facts.files.includes(PNPM_WORKSPACE_FILE)) return PNPM_WORKSPACE_FILE;
+  if (facts.files.includes(NX_FILE)) return NX_FILE;
+  const turboFile = MONOREPO_FILES[2] ?? '';
+  if (facts.files.includes(turboFile)) return turboFile;
   return 'workspaces field in package.json';
+}
+
+function layoutOf(override: string | undefined, detected: string): AirlockPlacementFacts['layout'] {
+  if (override === 'monorepo' || override === 'single-app') return override;
+  if (detected === 'monorepo') return 'monorepo';
+  return 'single-app';
 }
 
 function placementForFolder(
@@ -170,12 +184,12 @@ export function chooseAirlockPlacement(facts: AirlockPlacementFacts): AirlockPla
   }
   if (rootAirlocksExists(facts.files))
     return { ...ROOT_AIRLOCKS, evidence: 'existing airlocks folder' };
-  if (facts.files.includes('nx.json') && nxFolder(facts.patterns)) {
-    return placementForFolder('libs/airlocks', 'nx.json', facts, undefined);
+  if (facts.files.includes(NX_FILE) && nxFolder(facts.patterns)) {
+    return placementForFolder('libs/airlocks', NX_FILE, facts, undefined);
   }
   const pattern = firstLibraryPattern(facts.patterns);
   if (pattern !== undefined) {
-    const folder = pattern.replace(/\/\*\*?$/u, '') + '/airlocks';
+    const folder = `${pattern.replace(/\/\*\*?$/u, '')}/airlocks`;
     return placementForFolder(folder, patternEvidence(facts), facts, undefined);
   }
   return placementForFolder('libs/airlocks', 'default library folder', facts, undefined);
@@ -188,7 +202,7 @@ export const readAirlockPlacement = (
 ): Op<AirlockPlacement> =>
   op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
     const base = await ctx.use(snapshotOf(cwd, manifest, ports));
-    const airlocks = await attempt(async () => ports.fs.list(`${cwd}/airlocks`));
+    const airlocks = await attempt(() => ports.fs.list(`${cwd}/airlocks`));
     const snapshot = {
       ...base,
       files: [
@@ -199,16 +213,17 @@ export const readAirlockPlacement = (
       ],
     };
     const workspaceText = snapshot.files.includes(PNPM_WORKSPACE_FILE)
-      ? await attempt(async () => ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
+      ? await attempt(() => ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
       : undefined;
     const patterns = workspacePatterns(
       manifest,
-      workspaceText !== undefined && workspaceText.kind === 'ok' ? workspaceText.value : undefined,
+      workspaceText?.kind === 'ok' ? workspaceText.value : undefined,
     );
     const packages = await ctx.use(readWorkspacePackages(cwd, patterns, ports));
     const override = readInitOverrides(manifest).overrides.layout;
+    const layout = layoutOf(override, detectLayout(snapshot).value);
     return chooseAirlockPlacement({
-      layout: (override ?? detectLayout(snapshot).value) as AirlockPlacementFacts['layout'],
+      layout,
       manifest,
       packages,
       files: snapshot.files,
