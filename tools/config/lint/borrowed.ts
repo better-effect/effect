@@ -11,19 +11,23 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
+  TOOL_PACKAGE_SRC,
   TOOL_SCRIPTS,
   TOOLS,
   TS,
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { CHANGED_ON, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { CHANGED_ON, ROOT_WARN, on, rootOff, rowBuilders } from '@better-effect/tools-lint-config';
+import { PUBLIC_EXPORTS_OPTIONS } from './rule-settings.ts';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { testOff } from './settings.ts';
+import { WARN_REASON, testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
+const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
+const PASS_THROUGH_SCOPE: Scope = Object.freeze([...CHANGED_SOURCES, ...TOOL_SCRIPTS]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -152,9 +156,33 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     {
+      id: 'local/no-constant-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: CHANGED_SOURCES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
+      ],
+    },
+    {
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
+    },
+    {
+      id: 'local/no-reflect-get',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: REFLECT_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: REFLECT_SCOPE },
+      ],
+    },
+    {
+      id: 'local/no-pass-through-module',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: PASS_THROUGH_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: PASS_THROUGH_SCOPE },
+      ],
     },
     {
       id: '@typescript-eslint/strict-boolean-expressions',
@@ -174,6 +202,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/prefer-module', ESLINT),
     plain('unicorn/prefer-structured-clone', ESLINT),
     plain('unicorn/prefer-node-protocol', ESLINT),
+    plain('unicorn/throw-new-error', ESLINT),
     plain('promise/no-nesting', ESLINT),
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
@@ -235,9 +264,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/no-abusive-eslint-disable', OXLINT),
     { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
     {
+      id: 'local/no-literal-expect',
+      host: OXLINT,
+      internal: [on(SPEC_FILES), { ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-constant-restatement',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, options: PUBLIC_EXPORTS_OPTIONS },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
@@ -261,7 +303,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
-    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*', 'typeOnly'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
     specRule('jest/no-disabled-tests'),

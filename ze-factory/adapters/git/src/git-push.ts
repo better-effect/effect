@@ -1,6 +1,12 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, REQUEST_BRANCH_WORDS } from '@better-effect/zf-model';
+import {
+  GitError,
+  PUSH_CONTENT_REFUSED,
+  PUSH_TRACKING_FAILED,
+  REQUEST_BRANCH_WORDS,
+  WIP_BRANCH_WORDS,
+} from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { TIMED_OUT } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
@@ -8,7 +14,6 @@ import type { Remote } from './git-network.ts';
 
 export const GIT_PUSH_LIMIT_MS = 1_800_000;
 export const PUSH_STDERR_LIMIT = 4096;
-export const TRACKING_WORD = 'push-tracking-failed';
 const TRACKING_RETRIES = 2;
 const TRACKING_RETRY_WAIT_MS = 200;
 const TIMEOUT_TEXTS: readonly string[] = Object.freeze([TIMED_OUT, 'no end after']);
@@ -19,6 +24,7 @@ const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
 const GATE_BRANCH: Readonly<RegExp> = Object.freeze(
   new RegExp(`^(?:zf-gates/(?:red|green)/issue-[0-9]+|${REQUEST_BRANCH_WORDS})$`, 'u'),
 );
+const WIP_BRANCH: Readonly<RegExp> = Object.freeze(new RegExp(`^${WIP_BRANCH_WORDS}$`, 'u'));
 const AUTH_TEXTS: readonly string[] = Object.freeze([
   'Permission denied',
   'Authentication failed',
@@ -44,11 +50,10 @@ function pushFailure(message: string, detail: string): GitError {
   });
 }
 
-const CONTENT_REFUSED_WORD = 'push-content-refused';
 const CONTENT_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(/\bGH(?:013|001)\b/u);
 
 export function pushWord(text: string): string {
-  if (CONTENT_REFUSED_TEXT.test(text)) return CONTENT_REFUSED_WORD;
+  if (CONTENT_REFUSED_TEXT.test(text)) return PUSH_CONTENT_REFUSED;
   if (text.includes('[remote rejected]')) return 'remote-refused';
   const moved = text.includes('non-fast-forward') || text.includes('fetch first');
   if (text.includes('[rejected]') && moved) return 'remote-moved';
@@ -56,7 +61,8 @@ export function pushWord(text: string): string {
 }
 
 function pushable(branch: string, adopted: string | undefined): boolean {
-  return ISSUE_BRANCH.test(branch) || GATE_BRANCH.test(branch) || branch === adopted;
+  const forms = [ISSUE_BRANCH, GATE_BRANCH, WIP_BRANCH];
+  return forms.some((form) => form.test(branch)) || branch === adopted;
 }
 
 function tracked(input: PushInput, sha: string, branch: string): Op<void, GitError> {
@@ -67,7 +73,7 @@ function tracked(input: PushInput, sha: string, branch: string): Op<void, GitErr
       if (written.kind === 'ok') return;
       if (written.kind !== 'failure') return panic(causeOf(written));
       if (attempt >= TRACKING_RETRIES) {
-        return ctx.fail(pushFailure(TRACKING_WORD, written.error.message));
+        return ctx.fail(pushFailure(PUSH_TRACKING_FAILED, written.error.message));
       }
       await ctx.sleep(TRACKING_RETRY_WAIT_MS * (attempt + 1));
     }
@@ -80,7 +86,7 @@ function untracked(input: PushInput, branch: string): Op<void, GitError> {
     const dropped = await ctx.use(asResult(input.out({ args, cwd: input.mainClone })));
     if (dropped.kind === 'ok') return;
     if (dropped.kind !== 'failure') return panic(causeOf(dropped));
-    return ctx.fail(pushFailure(TRACKING_WORD, dropped.error.message));
+    return ctx.fail(pushFailure(PUSH_TRACKING_FAILED, dropped.error.message));
   });
 }
 

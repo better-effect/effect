@@ -1,6 +1,7 @@
 import { isRecord } from '@better-effect/kernel/guards';
+import type { ProcessLayout } from './layout.ts';
 import { linksIn, liveFiles } from './model.ts';
-import type { ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
+import type { ProcessDocs, ProcessPlaces } from './model.ts';
 import { processPathsIn } from './paths.ts';
 
 export const LOOP_READS = 3;

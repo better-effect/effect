@@ -72,7 +72,7 @@ describe('test/fake-clock-long-wait', () => {
     expect(sleep.isDone()).toBe(false);
     expect(host.delays()).toEqual([LIMIT, 1]);
     expect(clock.now()).toBe(NOW);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     await host.fireOnTime();
     await expectResolved(sleep);
     expect(host.live()).toBe(0);
@@ -213,13 +213,13 @@ describe('test/fake-clock-long-wait', () => {
     );
   });
 
-  it('[FW-12] [regression] a virtual wait above the limit arms no host timer', async () => {
+  it('[FW-12] a virtual wait above the limit arms no host timer', async () => {
     const host = useHost();
     const clock = fakeClock({ now: NOW });
     const sleep = sleeping(clock, LIMIT + 1);
     await drain();
     expect(host.delays()).toEqual([]);
-    expect(clock.pending).toEqual([LIMIT + 1 + NOW]);
+    expect(clock.pending()).toEqual([LIMIT + 1 + NOW]);
     expect(sleep.isDone()).toBe(false);
   });
 });
