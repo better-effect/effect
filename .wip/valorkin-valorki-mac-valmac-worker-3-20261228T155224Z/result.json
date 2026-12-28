@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261228T155224Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Removed the duplicate changeset .changeset/live-registry.md that code review round 1 found. The approved kernel changeset stays. Answers and resolves the review thread and hands off to code review.",
+  "verification": "Follow-up 2 reports that the required checks passed at 630b1d033d975c01ea7d82f65662ad5cb96c75db; I read no gate log. A file search of the worktree shows only .changeset/kernel-live-registry.md. Read the code review verdict at 6828b1f77c, which maps each AC scenario to its LVR or MS case. AC 15 bundle outputs are from an earlier GREEN round and were not measured again.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "reply-thread", "pr": 3612, "thread": "PRRT_kwDOV_i25c7JpsUe", "bodyFile": "bodies/reply.md" },
+    { "kind": "resolve-thread", "pr": 3612, "thread": "PRRT_kwDOV_i25c7JpsUe" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
