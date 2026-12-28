@@ -165,6 +165,19 @@ describe('mapping table [phase3]', () => {
     expect(entryOf('Schedule', 'exponential').replacement).toMatch(/exponential\(\{/);
   });
 
+  it('[mapping-phase3] five keys carry DV-34 to DV-38 and keep the deviations of their rule', () => {
+    const expected: readonly (readonly [string, string, readonly string[]])[] = [
+      ['ManagedRuntime', 'make', ['DV-18', 'DV-19', 'DV-34']],
+      ['Data', 'TaggedError', ['DV-19', 'DV-35']],
+      ['Effect', 'runPromise', ['DV-01', 'DV-03', 'DV-36']],
+      ['Effect', 'fn', ['DV-12', 'DV-13', 'DV-37']],
+      ['Effect', 'retry', ['DV-15', 'DV-17', 'DV-38']],
+    ];
+    for (const [module, member, deviations] of expected) {
+      expect(entryOf(module, member).deviations, `${module}.${member}`).toStrictEqual(deviations);
+    }
+  });
+
   it('[mapping-phase3] logging and resources are owned by separate rules', () => {
     for (const member of ['log', 'logInfo', 'logWarning', 'logError', 'logDebug']) {
       expect(entryOf('Effect', member).rule, member).toBe('migrate-logging');

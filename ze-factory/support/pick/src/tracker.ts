@@ -160,7 +160,10 @@ function keptWhenRead(result: Result<unknown, unknown>): number {
 
 export interface DetailsOptions {
   readonly rereadLeftBlockers?: boolean;
+  readonly confirmBlockers?: boolean;
 }
+
+export const PICK_DETAILS: Readonly<DetailsOptions> = Object.freeze({ confirmBlockers: true });
 
 export function trackerDetails(
   repository: string,
@@ -201,12 +204,13 @@ export function trackerDetails(
   const blockerRows = (
     issue: number,
     maxAge: number | undefined,
+    key = blockersKey(issue),
   ): Op<readonly Blocker[], GhFailure> =>
     map(
       rowsOf(
         read(
           cache,
-          blockersKey(issue),
+          key,
           maxAge,
           `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
           BLOCKER_FIELDS,
@@ -231,6 +235,11 @@ export function trackerDetails(
       ttl: keptWhenRead,
     },
   );
+  const confirmBlockers = (issue: number): Op<readonly Blocker[] | undefined> =>
+    orValue<readonly Blocker[] | undefined>(
+      blockerRows(issue, BOARD_MAX_AGE, `${repository}/blockers-now-${String(issue)}`),
+      undefined,
+    );
   const mergeStateOf = memo(
     (pull: number, headSha: string): Op<boolean, GhFailure> =>
       map(
@@ -268,6 +277,7 @@ export function trackerDetails(
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   return {
     knownBlockers,
+    ...(options.confirmBlockers === true ? { confirmBlockers } : {}),
     blockers: (issue) => map(orValue(blockersOf(issue), []), (found) => found.map(current)),
     comments: (issue, pull, fresh = false) =>
       map(
@@ -289,7 +299,7 @@ function uncached(): Cache {
   };
 }
 
-export function trackerSources(): Sources {
+export function trackerSources(options: DetailsOptions = {}): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
@@ -310,6 +320,7 @@ export function trackerSources(): Sources {
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
         trust,
+        options,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
     heldLimits: (file) => (file === undefined ? {} : heldLimitsFromFile(file)),
