@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,14 +18,16 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                                        |
-| `local/no-reflect-get`   | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                               |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                               |
-| `no-comments`            | warn for the repository; enforced on touched files                                        |
-| `suggest-extract`        | warn for the repository; enforced on touched files                                        |
+| Rule                         | Reason                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call` | warn for the repository; enforced on touched files                                        |
+| `kernel-boundary`            | warn for the repository; enforced on touched files                                        |
+| `local/no-constant-copy`     | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
+| `local/no-reflect-get`       | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
+| `max-lines-per-function`     | warn for the repository; enforced on touched files; in `ts`                               |
+| `naming-convention`          | warn for the repository; enforced on touched files; in `ts`                               |
+| `no-comments`                | warn for the repository; enforced on touched files                                        |
+| `suggest-extract`            | warn for the repository; enforced on touched files                                        |
 
 ## airlock-at-edges
 
@@ -35,6 +37,13 @@ Severity: error. Autofix: none. Presets: strict.
   - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
 - `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
+
+## airlock-needs-library-call
+
+Severity: error. Autofix: none. Presets: none.
+
+- This file is in a border folder (`{{borders}}`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder
+  - Fix: move the code out of `{{borders}}` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
 
 ## await-thenable
 
@@ -1121,6 +1130,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 - A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently
   - Fix: add `default: return x satisfies never;`
+
+## no-ok-flag-union
+
+Severity: warn. Autofix: none. Presets: none.
+
+- The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`
+  - Fix: use `Result` from `@better-effect/core`
 
 ## no-orphan-promise
 

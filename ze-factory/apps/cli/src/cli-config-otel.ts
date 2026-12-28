@@ -1,6 +1,7 @@
 import { isBoolean, isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from '@better-effect/zf-model';
 import type { GaugesConfig, OtelConfig } from '@better-effect/zf-model';
+import { TELEMETRY_OLD_DAYS } from '@better-effect/zf-otel-setup';
 import { sectionRecordIn } from './cli-config-section.ts';
 
 const KEY = 'otel';
@@ -29,8 +30,14 @@ export function otelIn(root: unknown, problems: string[]): { readonly otel?: Ote
     const found = propertyOf(section, name, isNumber);
     return kept(name, found !== undefined && valid(found) ? found : undefined, DEFAULT_OTEL[name]);
   };
+  const days = Object.hasOwn(section, 'removeFilesAfterDays')
+    ? propertyOf(section, 'removeFilesAfterDays', isNumber)
+    : 0;
+  const isLimit = days === 0 || (days !== undefined && isWhole(days, TELEMETRY_OLD_DAYS));
+  if (!isLimit) problems.push(`${KEY}.removeFilesAfterDays`);
   return {
     otel: {
+      ...(isLimit && days > 0 ? { removeFilesAfterDays: days } : {}),
       enabled: kept('enabled', propertyOf(section, 'enabled', isBoolean), DEFAULT_OTEL.enabled),
       endpoint: text('endpoint', (value) => tracesURLOf(value) !== undefined),
       serviceName: text('serviceName', (value) => SERVICE.test(value)),

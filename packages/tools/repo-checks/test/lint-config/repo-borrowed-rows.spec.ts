@@ -18,8 +18,10 @@ const NAMING_RULE = '@typescript-eslint/naming-convention';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
+const LITERAL_EXPECT = 'local/no-literal-expect';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const CONSTANT_COPY = 'local/no-constant-copy';
 const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const NEW_ERROR = 'unicorn/throw-new-error';
@@ -225,6 +227,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
+  it('[BR-24] local/no-literal-expect is an oxlint-only error at both gates for the spec files', () => {
+    const found = rowOf(LITERAL_EXPECT);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SPEC_FILES] },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-23] jest/valid-title refuses a case title with no space after its id in every spec file', () => {
     expect(rowOf('jest/valid-title')?.internal).toStrictEqual([
       {
@@ -266,6 +278,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
     expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-4598-1] local/no-constant-copy is an oxlint-only row that warns at the root and is an error on touched sources', () => {
+    const found = rowOf(CONSTANT_COPY);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
