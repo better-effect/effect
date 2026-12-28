@@ -9,8 +9,9 @@ import {
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
+import { airlockSpecifier } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
-import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
+import { applyEdits, importEdit, importedNames } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';
 import type { ImportExtension, ImportStyle, TsDiagnostic } from './types.ts';
@@ -90,7 +91,7 @@ function unknownBodyEdit(arrow: ArrowFunction, file: SourceFile): TextEdit | und
 export function fixUnknownFailure(
   source: string,
   diagnostics: readonly TsDiagnostic[],
-  context: FixContext | UnknownFixContext,
+  context: UnknownFixContext,
 ): FileFix {
   const file = createSourceFile(context.file, source, ScriptTarget.Latest, true);
   const edits: TextEdit[] = [];
@@ -103,7 +104,12 @@ export function fixUnknownFailure(
   }
   if (edits.length === 0) return { text: undefined, unknownLines: [] };
   if (!importedNames(file).has('UnknownFailure')) {
-    const specifier = relativeSpecifier(context.file, 'airlocks/unknown.ts', context.extension);
+    const specifier = airlockSpecifier(
+      context.airlocks,
+      context.file,
+      'unknown',
+      context.extension,
+    );
     edits.push(importEdit(file, `import { UnknownFailure } from '${specifier}';`));
   }
   return { text: applyEdits(source, edits), unknownLines: lines.toSorted((a, b) => a - b) };

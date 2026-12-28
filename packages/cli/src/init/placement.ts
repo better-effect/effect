@@ -1,7 +1,18 @@
-import { notImplemented } from '@better-effect/kernel';
+import { matchesGlob, posix } from 'node:path';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { ImportExtension, ProjectInfo } from '../types.ts';
+import { relativeSpecifier } from '../repair-spec-text.ts';
+import { detectLayout } from './detect.ts';
+import { overridePath, readInitOverrides } from './overrides.ts';
+import { snapshotOf } from './snapshot.ts';
+import {
+  PNPM_WORKSPACE_FILE,
+  readWorkspacePackages,
+  workspacePatterns,
+} from './workspace-packages.ts';
 import type { WorkspacePackage } from './workspace-packages.ts';
 
 export type AirlockPlacement =
@@ -40,23 +51,202 @@ export interface AirlockPlacementFacts {
   readonly override?: string;
 }
 
-export const chooseAirlockPlacement: (facts: AirlockPlacementFacts) => AirlockPlacement =
-  notImplemented;
+function validPackageName(name: string | undefined): name is string {
+  return name !== undefined && /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/u.test(name);
+}
 
-export const readAirlockPlacement: (
+function scopeOf(name: string | undefined): string | undefined {
+  return validPackageName(name) && name.startsWith('@')
+    ? name.slice(0, name.indexOf('/'))
+    : undefined;
+}
+
+function libraryName(
+  manifest: Readonly<Record<string, unknown>>,
+  packages: readonly WorkspacePackage[],
+): string {
+  const rootName = typeof manifest['name'] === 'string' ? manifest['name'] : undefined;
+  const scope =
+    scopeOf(rootName) ??
+    packages.map((item) => scopeOf(item.name)).find((value) => value !== undefined) ??
+    (validPackageName(rootName) ? `@${rootName}` : '@workspace');
+  return `${scope}/airlocks`;
+}
+
+function linked(folder: string, patterns: readonly string[]): boolean {
+  const included = patterns.some(
+    (pattern) => !pattern.startsWith('!') && safePattern(pattern) && matchesGlob(folder, pattern),
+  );
+  const excluded = patterns.some(
+    (pattern) =>
+      pattern.startsWith('!') &&
+      safePattern(pattern.slice(1)) &&
+      matchesGlob(folder, pattern.slice(1)),
+  );
+  return included && !excluded;
+}
+
+function safePattern(pattern: string): boolean {
+  return (
+    !pattern.startsWith('/') && !pattern.split('/').includes('..') && !/[{}\[\]]/u.test(pattern)
+  );
+}
+
+function library(
+  folder: string,
+  evidence: string,
+  name: string | undefined,
+  isLinked: boolean,
+  packages: readonly WorkspacePackage[],
+): AirlockPlacement {
+  return {
+    kind: 'library',
+    folder,
+    moduleFolder: `${folder}/src`,
+    policiesFile: `${folder}/src/policies.ts`,
+    evidence,
+    name,
+    isLinked,
+    packages,
+  };
+}
+
+function existingAirlocks(packages: readonly WorkspacePackage[]): WorkspacePackage | undefined {
+  return packages.find((item) => posix.basename(item.folder) === 'airlocks');
+}
+
+function rootAirlocksExists(files: readonly string[]): boolean {
+  return files.some((file) => /^airlocks\/[^/]+\.ts$/u.test(file));
+}
+
+function nxFolder(patterns: readonly string[]): boolean {
+  return (
+    patterns.length === 0 ||
+    patterns.some(
+      (pattern) =>
+        !pattern.startsWith('!') && safePattern(pattern) && matchesGlob('libs/airlocks', pattern),
+    )
+  );
+}
+
+function firstLibraryPattern(patterns: readonly string[]): string | undefined {
+  return patterns.find((pattern) => {
+    if (pattern.startsWith('!') || !safePattern(pattern) || !/(?:\/\*|\/\*\*)$/u.test(pattern))
+      return false;
+    const first = pattern.split('/')[0] ?? '';
+    return first !== 'apps' && first !== 'app';
+  });
+}
+
+function patternEvidence(facts: AirlockPlacementFacts): string {
+  if (facts.files.includes('pnpm-workspace.yaml')) return 'pnpm-workspace.yaml';
+  if (facts.files.includes('nx.json')) return 'nx.json';
+  if (facts.files.includes('turbo.json')) return 'turbo.json';
+  return 'workspaces field in package.json';
+}
+
+function placementForFolder(
+  folder: string,
+  evidence: string,
+  facts: AirlockPlacementFacts,
+  found: WorkspacePackage | undefined,
+): AirlockPlacement {
+  const name = found === undefined ? libraryName(facts.manifest, facts.packages) : found.name;
+  const valid = validPackageName(name) ? name : undefined;
+  return library(
+    folder,
+    evidence,
+    valid,
+    valid !== undefined && linked(folder, facts.patterns),
+    facts.packages,
+  );
+}
+
+export function chooseAirlockPlacement(facts: AirlockPlacementFacts): AirlockPlacement {
+  if (facts.layout === 'single-app' || facts.override === 'single-app') return ROOT_AIRLOCKS;
+  const found = existingAirlocks(facts.packages);
+  if (found !== undefined) {
+    return placementForFolder(found.folder, 'existing airlocks package', facts, found);
+  }
+  if (rootAirlocksExists(facts.files))
+    return { ...ROOT_AIRLOCKS, evidence: 'existing airlocks folder' };
+  if (facts.files.includes('nx.json') && nxFolder(facts.patterns)) {
+    return placementForFolder('libs/airlocks', 'nx.json', facts, undefined);
+  }
+  const pattern = firstLibraryPattern(facts.patterns);
+  if (pattern !== undefined) {
+    const folder = pattern.replace(/\/\*\*?$/u, '') + '/airlocks';
+    return placementForFolder(folder, patternEvidence(facts), facts, undefined);
+  }
+  return placementForFolder('libs/airlocks', 'default library folder', facts, undefined);
+}
+
+export const readAirlockPlacement = (
   cwd: string,
   manifest: Readonly<Record<string, unknown>>,
   ports: Ports,
-) => Op<AirlockPlacement> = notImplemented;
+): Op<AirlockPlacement> =>
+  op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
+    const base = await ctx.use(snapshotOf(cwd, manifest, ports));
+    const airlocks = await attempt(async () => ports.fs.list(`${cwd}/airlocks`));
+    const snapshot = {
+      ...base,
+      files: [
+        ...base.files,
+        ...(airlocks.kind === 'ok'
+          ? airlocks.value.filter((name) => name.endsWith('.ts')).map((name) => `airlocks/${name}`)
+          : []),
+      ],
+    };
+    const workspaceText = snapshot.files.includes(PNPM_WORKSPACE_FILE)
+      ? await attempt(async () => ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
+      : undefined;
+    const patterns = workspacePatterns(
+      manifest,
+      workspaceText !== undefined && workspaceText.kind === 'ok' ? workspaceText.value : undefined,
+    );
+    const packages = await ctx.use(readWorkspacePackages(cwd, patterns, ports));
+    const override = readInitOverrides(manifest).overrides.layout;
+    return chooseAirlockPlacement({
+      layout: (override ?? detectLayout(snapshot).value) as AirlockPlacementFacts['layout'],
+      manifest,
+      packages,
+      files: snapshot.files,
+      patterns,
+      ...(override === undefined ? {} : { override }),
+    });
+  });
 
-export const airlockPlacementOf: (project: ProjectInfo, ports: Ports) => Op<AirlockPlacement> =
-  notImplemented;
+export const airlockPlacementOf = (project: ProjectInfo, ports: Ports): Op<AirlockPlacement> =>
+  op('airlockPlacementOf')(async (ctx): Promise<AirlockPlacement> => {
+    const read = await attempt(async () =>
+      ctx.use(readAirlockPlacement(project.cwd, project.packageJSON, ports)),
+    );
+    return read.kind === 'ok' ? read.value : ROOT_AIRLOCKS;
+  });
 
-export const airlockSpecifier: (
+export function airlockSpecifier(
   placement: AirlockPlacement,
   fromFile: string,
   module: string,
   extension: ImportExtension,
-) => string = notImplemented;
+): string {
+  const target = `${placement.moduleFolder}/${module}.ts`;
+  return placement.kind === 'library' && placement.isLinked && placement.name !== undefined
+    ? `${placement.name}/${module}`
+    : relativeSpecifier(fromFile, target, extension);
+}
 
-export const airlocksLine: (placement: AirlockPlacement) => string = notImplemented;
+export function airlocksLine(placement: AirlockPlacement): string {
+  if (placement.kind === 'app-folder') {
+    return `init: airlocks = ${placement.folder} (evidence: ${placement.evidence})`;
+  }
+  const reason = `evidence: ${placement.evidence}`;
+  if (placement.name === undefined) {
+    return `init: airlocks = ${placement.folder} (${reason}; its package.json has no valid name, so files import it by relative path)`;
+  }
+  const name = ` as ${placement.name}`;
+  return placement.isLinked
+    ? `init: airlocks = ${placement.folder}${name} (${reason}; to keep them in airlocks set ${overridePath('layout')} to single-app)`
+    : `init: airlocks = ${placement.folder}${name} (${reason}; no workspace pattern covers it, so files import it by relative path)`;
+}

@@ -1,4 +1,6 @@
 import { join, posix } from 'node:path';
+import { run } from '@better-effect/core';
+import { preProcessFile } from 'typescript';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
 import { fsTemplate } from './templates/fs.ts';
@@ -12,6 +14,8 @@ import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
 import { eventLogTemplate } from './templates/event-log.ts';
 import { withVersionLine } from './template-version.ts';
+import { airlockPlacementOf, airlockSpecifier } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
@@ -58,13 +62,77 @@ function templateIDs(): readonly GeneratedModuleId[] {
 
 function importedPaths(file: string, text: string): readonly string[] {
   const found: string[] = [];
-  for (const match of text.matchAll(/(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g)) {
-    const specifier = match[2];
-    if (specifier === undefined) continue;
+  for (const { specifier } of importSites(text)) {
+    if (!specifier.startsWith('.')) continue;
     const resolved = posix.normalize(posix.join(posix.dirname(file), specifier));
     found.push(`${resolved.replace(SOURCE_EXTENSION, '')}.ts`);
   }
   return found;
+}
+
+function importedAirlock(
+  file: string,
+  specifier: string,
+  placement: AirlockPlacement,
+): GeneratedModuleId | undefined {
+  if (specifier.endsWith('.js') || specifier.endsWith('.mjs')) return undefined;
+  const resolved = (
+    specifier.startsWith('.')
+      ? posix.normalize(posix.join(posix.dirname(file), specifier))
+      : specifier
+  ).replace(SOURCE_EXTENSION, '');
+  for (const id of templateIDs()) {
+    if (!id.startsWith('airlocks/')) continue;
+    const module = id.slice('airlocks/'.length, -'.ts'.length);
+    if (resolved === `airlocks/${module}` || resolved === `${placement.moduleFolder}/${module}`)
+      return id;
+    if (
+      placement.kind === 'library' &&
+      placement.name !== undefined &&
+      resolved === `${placement.name}/${module}`
+    )
+      return id;
+  }
+  return undefined;
+}
+
+function textRange(text: string, start: number, end: number): { start: number; end: number } {
+  return text[start] === "'" || text[start] === '"'
+    ? { start: start + 1, end: end - 1 }
+    : { start, end };
+}
+
+function replaceImports(
+  file: string,
+  text: string,
+  placement: AirlockPlacement,
+  extension: ProjectInfo['extension'],
+): string {
+  if (placement.kind !== 'library') return text;
+  const edits = importSites(text)
+    .flatMap(({ specifier, start, end }) => {
+      const id = importedAirlock(file, specifier, placement);
+      if (id === undefined) return [];
+      const module = id.slice('airlocks/'.length, -'.ts'.length);
+      const replacement = airlockSpecifier(placement, file, module, extension);
+      if (replacement === specifier) return [];
+      return [{ ...textRange(text, start, end), replacement }];
+    })
+    .toSorted((left, right) => right.start - left.start);
+  let next = text;
+  for (const edit of edits)
+    next = `${next.slice(0, edit.start)}${edit.replacement}${next.slice(edit.end)}`;
+  return next;
+}
+
+export function importSites(
+  text: string,
+): readonly { readonly specifier: string; readonly start: number; readonly end: number }[] {
+  return preProcessFile(text, true, true).importedFiles.map((item) => ({
+    specifier: item.fileName,
+    start: item.pos,
+    end: item.end,
+  }));
 }
 
 function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
@@ -88,25 +156,44 @@ export async function generateModules(
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
+  const placement = await run(airlockPlacementOf(project, ports));
   const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
-    for (const path of importedPaths(file, text)) {
-      if (isModuleID(path)) wanted.add(path);
+    for (const { specifier } of importSites(text)) {
+      const path = importedAirlock(file, specifier, placement);
+      if (path !== undefined) wanted.add(path);
+      else if (placement.kind === 'app-folder') {
+        for (const imported of importedPaths(file, text)) {
+          if (isModuleID(imported)) wanted.add(imported);
+        }
+      }
     }
   }
   addTemplateImports(wanted, project);
   const result: GeneratedFile[] = [];
   for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
-    const target = join(project.cwd, id);
+    const targetPath = id.startsWith('airlocks/')
+      ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
+      : id;
+    const target = join(project.cwd, targetPath);
     if (await ports.fs.exists(target)) {
-      result.push({ module: id, path: id, status: 'present' });
+      result.push({ module: id, path: targetPath, status: 'present' });
       continue;
     }
     const text = textOfModule(id, project);
+    if (ports.fs.createDir !== undefined) await ports.fs.createDir(posix.dirname(target));
     await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
-    result.push({ module: id, path: id, status: 'written' });
+    result.push({ module: id, path: targetPath, status: 'written' });
+  }
+  if (placement.kind === 'library') {
+    for (const file of migratedFiles) {
+      const path = join(project.cwd, file);
+      const before = await ports.fs.readText(path);
+      const after = replaceImports(file, before, placement, project.extension);
+      if (after !== before) await ports.fs.writeText(path, after);
+    }
   }
   return result;
 }

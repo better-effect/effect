@@ -8,6 +8,7 @@ import type { Ports } from '../ports.ts';
 import { templateVersionOf } from '../template-version.ts';
 import type { CheckFinding, ImportExtension, ImportStyle, ProjectInfo } from '../types.ts';
 import { CLI_VERSION } from '../upgrade/run.ts';
+import { airlockPlacementOf } from '../init/placement.ts';
 import { AIRLOCK_DIR } from './airlocks.ts';
 import type { MechanicalFixes } from './fix.ts';
 
@@ -72,9 +73,9 @@ function matches(template: Template, text: string): boolean {
   );
 }
 
-function messageOf(path: string, version: string, project: ProjectInfo): string {
+function messageOf(id: string, path: string, version: string, project: ProjectInfo): string {
   const style = `{ importStyle: '${project.importStyle}', extension: '${project.extension}' }`;
-  const print = `import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['${path}'].text(${style})))`;
+  const print = `import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['${id}'].text(${style})))`;
   return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "${print}" | git diff --no-index ${path} -`;
 }
 
@@ -82,16 +83,24 @@ export const checkAirlockTemplates = (
   project: ProjectInfo,
   ports: Ports,
 ): Op<readonly CheckFinding[]> =>
-  op('checkAirlockTemplates')(async (): Promise<readonly CheckFinding[]> => {
+  op('checkAirlockTemplates')(async (ctx): Promise<readonly CheckFinding[]> => {
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
     const found: CheckFinding[] = [];
     for (const template of Object.values(TEMPLATES)) {
       const { path } = template;
-      const target = join(project.cwd, path);
+      const targetPath = path.startsWith(`${AIRLOCK_DIR}/`)
+        ? `${placement.moduleFolder}/${path.slice(`${AIRLOCK_DIR}/`.length)}`
+        : path;
+      const target = join(project.cwd, targetPath);
       if (!isAirlock(path) || !(await ports.fs.exists(target))) continue;
       const text = await ports.fs.readText(target);
       const version = templateVersionOf(text);
       if (version === undefined || matches(template, text)) continue;
-      found.push({ rule: RULE, file: path, message: messageOf(path, version, project) });
+      found.push({
+        rule: RULE,
+        file: targetPath,
+        message: messageOf(path, targetPath, version, project),
+      });
     }
     return found;
   });
@@ -99,6 +108,7 @@ export const checkAirlockTemplates = (
 export function holdAirlocks(
   fixes: MechanicalFixes,
   airlocksDir: string,
+  moduleFolder = AIRLOCK_DIR,
 ): {
   readonly fixes: MechanicalFixes;
   readonly lines: readonly string[];
@@ -111,7 +121,7 @@ export function holdAirlocks(
   const isHeld = (file: string): boolean => {
     const target = fixes.targets.get(file);
     return (
-      (isAirlock(file) || resolvesIntoAirlocks(target)) &&
+      (isAirlock(file) || file.startsWith(`${moduleFolder}/`) || resolvesIntoAirlocks(target)) &&
       templateVersionOf(fixes.originals.get(file) ?? '') !== undefined
     );
   };
