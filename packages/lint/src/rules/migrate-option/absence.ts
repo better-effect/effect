@@ -162,7 +162,7 @@ function takesAnnotatedValue(scan: Scan, subject: NodeRecord): boolean {
   return false;
 }
 
-function isWidenedByCall(scan: Scan, call: NodeRecord, subject: NodeRecord): boolean {
+export function isWidenedByCall(scan: Scan, call: NodeRecord, subject: NodeRecord): boolean {
   if (!isRecord(call['typeArguments'] ?? call['typeParameters'])) return false;
   const result = typeOfNode(scan, call);
   return result === undefined || !payloadTypes(scan, subject).includes(result);
