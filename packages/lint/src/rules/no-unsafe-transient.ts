@@ -19,7 +19,7 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isTagRead, taggedHeritage } from '../kit/failure-tag.ts';
+import { isDeadlockName, isTagRead, taggedHeritage } from '../kit/failure-tag.ts';
 import { listOf } from '../kit/node-guards.ts';
 import { hasOpaqueKey, hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
 import { memberName } from '../kit/scan.ts';
@@ -210,10 +210,6 @@ function entriesOf(choice: NodeRecord, index: ClassIndex): readonly Entry[] {
     return nodesOf(choice['elements']).flatMap((element) => tagEntry(element, index));
   }
   return tagEntry(choice, index);
-}
-
-function isDeadlockName(name: string): boolean {
-  return /deadlock|serializ/i.test(name);
 }
 
 function containsTransactionCall(root: NodeRecord): boolean {

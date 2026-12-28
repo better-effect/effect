@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, rstest } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Template } from '../src/generate.ts';
+import { CLI_VERSION } from '../src/upgrade/run.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -155,8 +156,50 @@ await hostTurn();
 controller.abort();
 const aborted = facts(await stalled);
 
+const bodies: string[] = [];
+const readsBody: Fetch = async (input, init) => {
+  bodies.push(await new Request(input, init).text());
+  return new Response(null, { status: bodies.length === 1 ? 503 : 200 });
+};
+const post = () => new Request(TARGET, { method: 'POST', body: 'payload' });
+const request = post();
+const resending = await run(
+  retry(send(request), {
+    retryOnError: isTransient,
+    policy: ({ attempt }) => (attempt > 1 ? undefined : 0),
+  }),
+  { fetch: readsBody },
+);
+const resent = { ...facts(resending), bodies, bodyUsed: request.bodyUsed };
+
+const used = post();
+await used.text();
+const reused = facts(await run(send(used), { fetch: readsBody }));
+
+async function resend(input: Request, init: { readonly body: string | null }) {
+  const sentBodies: string[] = [];
+  const fetch: Fetch = async (target, options) => {
+    sentBodies.push(await new Request(target, options).text());
+    return new Response(null, { status: sentBodies.length === 1 ? 503 : 200 });
+  };
+  const result = await run(
+    retry(send(input, init), {
+      retryOnError: isTransient,
+      policy: ({ attempt }) => (attempt > 1 ? undefined : 0),
+    }),
+    { fetch },
+  );
+  return { ...facts(result), bodies: sentBodies };
+}
+const replaced = {
+  other: await resend(used, { body: 'other' }),
+  empty: await resend(used, { body: '' }),
+};
+const nullBody = await resend(post(), { body: null });
+
 process.stdout.write(JSON.stringify({
   listed: TRANSIENT_STATUSES, statuses, rejections, migrated, hints, once, cancels, unread, aborted,
+  resent, reused, replaced, nullBody,
 }));
 process.exit(0);
 `;
@@ -168,6 +211,10 @@ interface Facts {
   readonly transient?: boolean;
   readonly hinted: boolean;
   readonly retryAfter?: number;
+}
+
+interface Resent extends Facts {
+  readonly bodies: readonly string[];
 }
 
 interface Probe {
@@ -185,11 +232,16 @@ interface Probe {
   readonly cancels: Readonly<Record<string, Facts & { readonly started: boolean }>>;
   readonly unread: { readonly same: boolean; readonly bodyUsed: boolean };
   readonly aborted: Facts;
+  readonly resent: Facts & { readonly bodies: readonly string[]; readonly bodyUsed: boolean };
+  readonly reused: Facts;
+  readonly replaced: Readonly<Record<'other' | 'empty', Resent>>;
+  readonly nullBody: Resent;
 }
 
-const PROBE_KEYS: readonly string[] = Object.freeze(
-  'listed statuses rejections migrated hints once cancels unread aborted'.split(' '),
-);
+const PROBE_KEYS: readonly string[] = Object.freeze([
+  ...'listed statuses rejections migrated hints once cancels unread aborted'.split(' '),
+  ...'resent reused replaced nullBody'.split(' '),
+]);
 
 const isProbe = (value: unknown): value is Probe =>
   typeof value === 'object' && value !== null && PROBE_KEYS.every((key) => key in value);
@@ -243,18 +295,20 @@ rstest.setConfig({ testTimeout: FIXTURE_TIMEOUT_MS });
 afterAll(cleanupProjects);
 
 describe('templates-http: airlocks/http.ts', () => {
-  it('[D-55] an import of airlocks/http.ts with no file writes it; an existing file is left alone', async () => {
+  it('[RP-17] an import of airlocks/http.ts with no file writes it; an existing file is left alone @D-55', async () => {
     const dir = await makeProject({ 'src/a.ts': IMPORT });
     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
-    expect(result).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
-    expect(await readFileText(dir, HTTP_ID)).toBe(httpTemplate().text(PACKAGES_STYLE));
+    expect(result).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'written' }]);
+    expect(await readFileText(dir, HTTP_ID)).toBe(
+      `// better-effect template ${HTTP_ID} ${CLI_VERSION}\n${httpTemplate().text(PACKAGES_STYLE)}`,
+    );
     const mine = await makeProject({ 'src/a.ts': IMPORT, [HTTP_ID]: '// mine\n' });
     const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
-    expect(again).toEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
+    expect(again).toStrictEqual([{ module: HTTP_ID, path: HTTP_ID, status: 'present' }]);
     expect(await readFileText(mine, HTTP_ID)).toBe('// mine\n');
   });
 
-  it('[D-55] the http template type-checks under strict', async () => {
+  it('[RP-18] [regression] the http template type-checks under strict @D-55', async () => {
     const checked = await realPorts.exec.run(
       execPath,
       [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],
@@ -267,7 +321,7 @@ describe('templates-http: airlocks/http.ts', () => {
   for (const status of TRANSIENT) {
     it(`[DL-243] a ${String(status)} response fails with HTTPUnavailable, which is transient`, async () => {
       const { listed, statuses } = await probe();
-      expect(listed).toEqual(TRANSIENT);
+      expect(listed).toStrictEqual(TRANSIENT);
       expect(statuses[String(status)]).toMatchObject(failureOf('HTTPUnavailable', status, true));
     });
   }
@@ -292,7 +346,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[DL-243] the migrated retryTransient waits the Retry-After delay, then sends again', async () => {
     const { migrated } = await probe();
-    expect(migrated).toEqual({ armed: [2000], early: 1, calls: [0, 2000], kind: 'ok' });
+    expect(migrated).toStrictEqual({ armed: [2000], early: 1, calls: [0, 2000], kind: 'ok' });
   });
 
   for (const [index, { header, at, hint }] of HINTS.entries()) {
@@ -305,7 +359,7 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[DL-54] send alone tries once', async () => {
     const { once } = await probe();
-    expect(once).toEqual({ sent: 1, name: 'HTTPUnavailable' });
+    expect(once).toStrictEqual({ sent: 1, name: 'HTTPUnavailable' });
   });
 
   it('[D-55] a non-ok body starts cancellation', async () => {
@@ -333,12 +387,43 @@ describe('templates-http: airlocks/http.ts', () => {
 
   it('[D-55] an ok response is returned unread', async () => {
     const { unread } = await probe();
-    expect(unread).toEqual({ same: true, bodyUsed: false });
+    expect(unread).toStrictEqual({ same: true, bodyUsed: false });
   });
 
   it('[D-55] an aborted run ends aborted, not with a failure', async () => {
     const { aborted } = await probe();
-    expect(aborted).toEqual({ kind: 'aborted', hinted: false });
+    expect(aborted).toStrictEqual({ kind: 'aborted', hinted: false });
+  });
+
+  it('[HTR-01] a retried Request with a body sends the same body on the second attempt @DL-243', async () => {
+    const { resent } = await probe();
+    expect(resent).toStrictEqual({
+      kind: 'ok',
+      hinted: false,
+      bodies: ['payload', 'payload'],
+      bodyUsed: false,
+    });
+  });
+
+  it('[HTR-02] [regression] a Request whose body was already read fails with HTTPNoResponse @DL-243', async () => {
+    const { reused } = await probe();
+    expect(reused).toStrictEqual({
+      kind: 'failure',
+      name: 'HTTPNoResponse',
+      transient: true,
+      hinted: false,
+    });
+  });
+
+  it('[HTR-03] [regression] a used Request with a new init.body sends that body on each attempt @DL-243', async () => {
+    const { replaced } = await probe();
+    const sentTwice = (body: string) => ({ kind: 'ok', hinted: false, bodies: [body, body] });
+    expect(replaced).toStrictEqual({ other: sentTwice('other'), empty: sentTwice('') });
+  });
+
+  it('[HTR-04] a retried Request with a null init.body sends its own body on each attempt @DL-243', async () => {
+    const { nullBody } = await probe();
+    expect(nullBody).toStrictEqual({ kind: 'ok', hinted: false, bodies: ['payload', 'payload'] });
   });
 
   it('[RP-01] the template names its transient statuses and holds no retry number, no platform error name and no comment', () => {

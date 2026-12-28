@@ -3,7 +3,11 @@ export type {
   BaseMemoOptions,
   DefaultKey,
   KeyArg,
+  KeyValueStore,
   MemoKey,
   MemoOptions,
+  MemoPersistOptions,
   Memoized,
+  StandardSchemaLike,
+  StoredEntry,
 } from '@better-effect/cache';

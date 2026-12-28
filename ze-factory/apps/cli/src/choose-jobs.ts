@@ -8,6 +8,7 @@ import { CheckFailed, isHarnessID, isoOf, JOB_NAMES } from '@better-effect/zf-mo
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { VENDOR_LINE } from '@better-effect/zf-jobs';
 import { offeredModel } from '@better-effect/zf-eligibility';
+import { JOB_NOT_OFFERED } from './jobs-to-start.ts';
 
 export const JOB_VENDOR_SAY =
   'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
@@ -183,7 +184,7 @@ function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[
     for (const job of JOB_NAMES.filter((each) => input.jobs.includes(each))) {
       const found = savedChoice(input, job);
       if (found !== undefined) kept.push(found);
-      else await ctx.use(leftOutOf(input, deps, job, 'its harness or model is not offered now'));
+      else await ctx.use(leftOutOf(input, deps, job, JOB_NOT_OFFERED));
     }
     if (!vendorClash(kept)) return kept;
     await ctx.use(leftOutOf(input, deps, 'watch', 'it runs on the vendor of the sweep'));

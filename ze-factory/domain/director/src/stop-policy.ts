@@ -1,6 +1,7 @@
 import { NO_STOP } from './loop-context.ts';
+import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
+import { NO_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -21,6 +22,7 @@ export const RELEASE_BUDGET_MS = 120_000;
 export const RELEASE_REPEAT_MS = 10_000;
 export const SIGNAL_POLL_MS = 250;
 export const HURRY_STEP_MS = 5_000;
+export const RETIRE_BUDGET_MS = 45_000;
 export const SLOT_FAILED_LIMIT = 3;
 export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'credentials-lost',
@@ -88,7 +90,11 @@ export function onceDone(
   const workers = state.slots.filter((slot) => slot.role === 'worker');
   return (
     workers.length > 0 &&
-    workers.every((slot) => slot.run === null && (slot.runsDone >= 1 || idleSeen.has(slot.slot)))
+    workers.every(
+      (slot) =>
+        keepsOnlyRef(slot.run) ||
+        (slot.run === null && (slot.runsDone >= 1 || idleSeen.has(slot.slot))),
+    )
   );
 }
 
@@ -193,7 +199,8 @@ export function holdFor(by: HoldBy, now: number): Hold {
 }
 
 export function slotTripped(slot: SlotRecord, limit: number): boolean {
-  return slot.role === 'worker' && slot.failedInRow >= limit;
+  const repeated = limit === NO_LIMIT && typeof slot.repeatedCause === 'string';
+  return slot.role === 'worker' && (repeated || slot.failedInRow >= limit);
 }
 
 export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {
@@ -215,7 +222,9 @@ export function minutesOf(run: RunRecord, now: number): number {
 }
 
 export function holdsWork(slot: SlotRecord): boolean {
-  return slot.role === 'worker' ? slot.run !== null : slot.phase !== 'free';
+  return slot.role === 'worker'
+    ? slot.run !== null && !keepsOnlyRef(slot.run)
+    : slot.phase !== 'free';
 }
 
 function workingOf(slot: SlotRecord, now: number): readonly string[] {

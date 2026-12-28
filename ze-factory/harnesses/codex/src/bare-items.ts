@@ -21,12 +21,16 @@ export interface PickedItems {
   readonly capped: number;
 }
 
-function limited(found: readonly string[], dropped: number): PickedItems {
+function limited(
+  found: readonly string[],
+  dropped: number,
+  limit = CODEX_DISCOVERY_LIMIT,
+): PickedItems {
   const sorted = [...new Set(found)].toSorted();
   return {
-    items: sorted.slice(0, CODEX_DISCOVERY_LIMIT),
+    items: sorted.slice(0, limit),
     dropped,
-    capped: Math.max(0, sorted.length - CODEX_DISCOVERY_LIMIT),
+    capped: Math.max(0, sorted.length - limit),
   };
 }
 
@@ -119,12 +123,16 @@ function insideRoots(file: string, roots: readonly string[]): boolean {
   return roots.some((root) => file.startsWith(`${root}/`));
 }
 
-export function skillFilesOf(stdout: string, roots: readonly string[]): PickedItems | undefined {
+export function skillFilesOf(
+  stdout: string,
+  roots: readonly string[],
+  limit = CODEX_DISCOVERY_LIMIT,
+): PickedItems | undefined {
   const text = skillsText(stdout);
   if (text === undefined) return undefined;
   const mine = listedFiles(text).filter((file) => insideRoots(file, roots));
   const clean = mine.filter((file) => isSkillFile(file, roots));
-  return limited(clean, mine.length - clean.length);
+  return limited(clean, mine.length - clean.length, limit);
 }
 
 export function mcpOffWords(ids: readonly string[]): readonly string[] {

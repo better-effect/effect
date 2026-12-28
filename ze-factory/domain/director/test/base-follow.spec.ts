@@ -40,7 +40,7 @@ const CODE_RUN = sampleRun({
 });
 
 function config(maxLagHours: number) {
-  return { ...sampleConfig(), base: { follow: true, maxLagHours, installOnMove: true } };
+  return { ...sampleConfig(), base: { ...sampleConfig().base, maxLagHours } };
 }
 
 function rig(
@@ -73,10 +73,17 @@ const FOLDER = 'handbook';
 const WATCHED: readonly string[] = ['ze-factory'];
 const ignored = (path: string): boolean => path === 'ignored.md';
 
-function followFor(slots: DirectorState['slots']): FollowInput {
+function followFor(slots: DirectorState['slots'], jobsFolder?: string): FollowInput {
   const base = testDeps({
     state: sampleState({ slots }),
-    plan: { config: { ...config(12), processEntry: ENTRY, processFolder: FOLDER } },
+    plan: {
+      config: {
+        ...config(12),
+        processEntry: ENTRY,
+        processFolder: FOLDER,
+        ...(jobsFolder === undefined ? {} : { jobsFolder }),
+      },
+    },
   });
   const c: WiringContext = {
     plan: base.plan,
@@ -143,6 +150,16 @@ describe('base follow: unit tests generated from this BDD description: Given a l
     expect(followFor([free])).toStrictEqual({ ...rest, mayMove: true, pages: [] });
     expect(followFor([main])).toStrictEqual({ ...rest, mayMove: false, pages: [] });
     expect(followFor([code, main])).toStrictEqual({ ...rest, mayMove: false, pages });
+  });
+
+  it('[ADBF-5295-1] with a folder of the job packages, the docs of each package are pages too, and nothing else of the package is (valid)', () => {
+    const code = sampleSlot({ slot: 'a', phase: 'running', run: CODE_RUN });
+    const free = sampleSlot({ slot: 'c', phase: 'free' });
+    const { pages, isPage } = followFor([code], 'work/jobs');
+    expect(pages).toStrictEqual([ENTRY, FOLDER, 'work/jobs']);
+    expect(isPage?.('work/jobs/heal/docs/task.md')).toBe(true);
+    expect(isPage?.('work/jobs/heal/test/job.spec.ts')).toBe(false);
+    expect(followFor([free], 'work/jobs').pages).toStrictEqual([]);
   });
 
   it('[ADBF-12] while the hold base-move lives, a worker that reads the process pages keeps the clone from being asked at each tick (valid)', async () => {

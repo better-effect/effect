@@ -59,7 +59,7 @@ function writes(tracker: ReturnType<typeof rig>['tracker']): readonly number[] {
     .map((call) => Number(call.args[0]));
 }
 
-describe('intake take: unit tests generated from this BDD description: Given the sorted pool of candidates and the room of one triage pass, When the runner takes the mechanical candidates into plan itself, Then it walks the pool one issue at a time and stops at the room, an issue with no priority or a body that says a person builds it or that it is release work is deferred to the model and gets no write, a fresh read that shows a changed issue, an open dependency or a trusted stage marker in the history skips the issue, the label stage:plan is added and read back and a second stage label is logged and never removed, a tracker error stops the walk with one line of the error, deferred issues never pass what the room leaves, and a second run over the same pool writes nothing (JIT-01 to JIT-11)', () => {
+describe('intake take: unit tests generated from this BDD description: Given the sorted pool of candidates and the room of one triage pass, When the runner takes the mechanical candidates into plan itself, Then it walks the pool one issue at a time and stops at the room, an issue with no priority or a body that says a person builds it or that it is release work is deferred to the model and gets no write, a fresh read that shows a changed issue, an open dependency or a trusted stage marker in the history skips the issue, the label stage:plan is added and read back and a second stage label is logged and never removed, a tracker error stops the walk with one line of the error, deferred issues never pass what the room leaves, a second run over the same pool writes nothing, and a candidate that blocks another issue is taken outside the room, so a full plan cannot hold the work that other items wait for; the tries of the other candidates never use up the tries of such a candidate, and the deferred list is cut by every taken issue (JIT-01 to JIT-16)', () => {
   it('[JIT-01] three prioritized candidates with room 2 get 2 writes in pool order, and the third is neither taken nor deferred (valid)', async () => {
     const snapshots = [
       issueOf(1, ['priority:P1']),
@@ -230,5 +230,92 @@ describe('intake take: unit tests generated from this BDD description: Given the
     expect(again.taken).toStrictEqual([]);
     expect(again.skipped.map((entry) => entry.why)).toStrictEqual(['changed', 'changed']);
     expect(writes(tracker)).toStrictEqual([1, 2]);
+  });
+  it('[JIT-12] with room 0 a candidate that blocks another issue is taken, and one that blocks nothing gets no write (valid)', async () => {
+    const snapshots = [issueOf(1, ['priority:P1']), issueOf(2, ['priority:P2'])];
+    const { tracker, ports } = rig(snapshots);
+    const pool = [
+      boardIssue(1, ['priority:P1'], { title: 'Issue 1' }),
+      boardIssue(2, ['priority:P2'], { title: 'Issue 2', blocking: 1 }),
+    ];
+    const result = await value(takeIntake(ports, { pool, room: 0 }));
+    expect(result.taken).toStrictEqual([{ number: 2 }]);
+    expect(writes(tracker)).toStrictEqual([2]);
+  });
+
+  it('[JIT-13] a candidate that blocks another issue uses no room: room 1 still takes one issue that blocks nothing, and the next one is left (invalid)', async () => {
+    const snapshots = [
+      issueOf(1, ['priority:P1']),
+      issueOf(2, ['priority:P1']),
+      issueOf(3, ['priority:P2']),
+      issueOf(4, ['priority:P2']),
+    ];
+    const { tracker, ports } = rig(snapshots);
+    const pool = [
+      boardIssue(1, ['priority:P1'], { title: 'Issue 1', blocking: 2 }),
+      boardIssue(2, ['priority:P1'], { title: 'Issue 2' }),
+      boardIssue(3, ['priority:P2'], { title: 'Issue 3' }),
+      boardIssue(4, ['priority:P2'], { title: 'Issue 4', blocking: 1 }),
+    ];
+    const result = await value(takeIntake(ports, { pool, room: 1 }));
+    expect(result.taken).toStrictEqual([{ number: 1 }, { number: 2 }, { number: 4 }]);
+    expect(writes(tracker)).toStrictEqual([1, 2, 4]);
+  });
+
+  it('[JIT-14] with room 0 a blocking candidate with no priority is not taken and not deferred, and one with an open dependency on a fresh read is skipped (exceptional)', async () => {
+    const snapshots = [issueOf(1, []), issueOf(2, ['priority:P2'])];
+    const { tracker, ports } = rig(snapshots, {
+      blockers: { 2: [{ number: 9, open: true, labels: [] }] },
+    });
+    const pool = [
+      boardIssue(1, [], { title: 'Issue 1', blocking: 1 }),
+      boardIssue(2, ['priority:P2'], { title: 'Issue 2', blocking: 1 }),
+    ];
+    const result = await value(takeIntake(ports, { pool, room: 0 }));
+    expect(result.taken).toStrictEqual([]);
+    expect(result.deferred).toStrictEqual([]);
+    expect(result.skipped.map((entry) => entry.number)).toStrictEqual([2]);
+    expect(writes(tracker)).toStrictEqual([]);
+  });
+  it('[JIT-15] candidates that block nothing and fail their fresh read do not stop a later candidate that blocks another issue (exceptional)', async () => {
+    const stale = [1, 2, 3, 4, 5, 6, 7, 8].map((number) =>
+      issueOf(number, ['priority:P1', 'stage:red']),
+    );
+    const snapshots = [...stale, issueOf(9, ['priority:P2'])];
+    const { tracker, ports } = rig(snapshots);
+    const pool = [
+      ...stale.map((snapshot) =>
+        boardIssue(snapshot.number, ['priority:P1'], { title: snapshot.title }),
+      ),
+      boardIssue(9, ['priority:P2'], { title: 'Issue 9', blocking: 1 }),
+    ];
+    const result = await value(takeIntake(ports, { pool, room: 1 }));
+    expect(result.taken).toStrictEqual([{ number: 9 }]);
+    expect(writes(tracker)).toStrictEqual([9]);
+  });
+
+  it('[JIT-16] a taken candidate that blocks another issue also cuts the deferred list, as the room of the model is cut (valid)', async () => {
+    const snapshots = [issueOf(1, ['priority:P1']), issueOf(2, [])];
+    const { ports } = rig(snapshots);
+    const pool = [
+      boardIssue(1, ['priority:P1'], { title: 'Issue 1', blocking: 1 }),
+      boardIssue(2, [], { title: 'Issue 2' }),
+    ];
+    const result = await value(takeIntake(ports, { pool, room: 1 }));
+    expect(result.taken).toStrictEqual([{ number: 1 }]);
+    expect(result.deferred).toStrictEqual([]);
+  });
+
+  it('[JIT-17] a room with no limit takes the whole pool, and a walk whose time is over stops before the next issue and writes no more (valid, exceptional)', async () => {
+    const snapshots = Array.from({ length: 60 }, (_, at) => issueOf(at + 1, ['priority:P2']));
+    const all = rig(snapshots);
+    const room = Number.MAX_SAFE_INTEGER;
+    const taken = await value(takeIntake(all.ports, { pool: poolOf(snapshots), room }));
+    expect(taken.taken).toHaveLength(60);
+    const timed = rig(snapshots);
+    const mayGoOn = (): boolean => writes(timed.tracker).length < 7;
+    const cut = await value(takeIntake(timed.ports, { pool: poolOf(snapshots), room, mayGoOn }));
+    expect(cut.taken).toHaveLength(7);
+    expect(writes(timed.tracker)).toHaveLength(7);
   });
 });

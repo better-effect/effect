@@ -3,13 +3,20 @@ import { op, run } from '@better-effect/kernel';
 import { EXIT } from '@better-effect/zf-model';
 import { finishLines } from '../src/main-finish.ts';
 
-function rig(exit: number): {
+function rig(
+  exit: number,
+  moveTo?: string,
+): {
   readonly calls: string[];
   readonly run: () => ReturnType<typeof run<readonly string[], never>>;
 } {
   const calls: string[] = [];
   const input = {
     exit,
+    moveTo,
+    endCommands: () => {
+      calls.push('end commands');
+    },
     move: op('move')(async () => {
       calls.push('move');
       return Promise.resolve();
@@ -48,11 +55,21 @@ describe('main finish: unit tests generated from this BDD description: Given a d
     expect(found.calls).toStrictEqual(['skipped resume']);
   });
 
+  it('[ADSU-39] exit 76 of a self update ends the commands that are left, then moves the clone and skips the report, and a commit on another exit changes nothing (valid, invalid)', async () => {
+    const found = rig(EXIT.resume, 'b'.repeat(40));
+    expect(await found.run()).toStrictEqual({ kind: 'ok', value: [] });
+    expect(found.calls).toStrictEqual(['end commands', 'move', 'skipped self-update']);
+    const other = rig(EXIT.ok, 'b'.repeat(40));
+    await other.run();
+    expect(other.calls).toStrictEqual(['report']);
+  });
+
   it('[AD-MFN-03] a report that would never end is not started on a self update (exceptional)', async () => {
     const calls: string[] = [];
     const result = await run(
       finishLines({
         exit: EXIT.selfUpdate,
+        endCommands: () => undefined,
         move: op('move-late')(async () => {
           calls.push('move');
           return Promise.resolve();

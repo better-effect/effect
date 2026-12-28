@@ -22,8 +22,8 @@ import type { ConfigFinding, Exec, GitPort, IssueTrackerPort } from '@better-eff
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { cleanEnvironmentLine, shellLine } from './check-env-lines.ts';
 import { coreChain, ghChain } from './check-core-gh.ts';
-import type { Chain } from './check-core-gh.ts';
-import { telemetryStep } from './telemetry-check.ts';
+import type { Chain, GhOutage } from './check-core-gh.ts';
+import { telemetryRoster, telemetrySkips, telemetryStep } from './telemetry-check.ts';
 import { gateStartLine } from './gate-start-line.ts';
 import type { StartDeps } from '@better-effect/zf-gates';
 
@@ -49,6 +49,7 @@ export interface CheckInput {
   readonly config: DirectorConfig;
   readonly env: Environment;
   readonly restart?: boolean;
+  readonly outage?: GhOutage;
 }
 export interface CheckDeps {
   readonly core: SessionHost;
@@ -58,6 +59,7 @@ export interface CheckDeps {
   readonly exec: Exec;
   readonly harnesses: (listedIDs: readonly string[]) => readonly HarnessPlugin[];
   readonly gateStart?: StartDeps;
+  readonly say?: (line: string) => void;
 }
 export interface MachineReport {
   readonly lines: readonly CheckLine[];
@@ -225,6 +227,10 @@ function gitChain(
   });
 }
 
+function sayOf(deps: CheckDeps): Pick<CheckLimit, 'say'> {
+  return deps.say === undefined ? {} : { say: deps.say };
+}
+
 export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport> {
   return op('run-checks')(async (ctx) => {
     const limits = limitsOf(input.config);
@@ -233,7 +239,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     const [core, gh, git] = await ctx.use(
       all([
         coreChain(deps, input.dryRun, limits.general),
-        ghChain(deps, input.repository, limits.general),
+        ghChain(deps, input.repository, { ...limits.general, ...sayOf(deps) }, input.outage),
         gitChain(input, deps, limits),
       ]),
     );
@@ -259,8 +265,9 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
           config: input.config,
           mainClone: input.mainClone,
           dryRun: input.dryRun,
-          roster: harnesses.usable.map((item) => item.harness.displayName),
+          roster: telemetryRoster(harnesses.usable.map((item) => item.harness)),
           known: registry.map((item) => item.displayName),
+          skips: telemetrySkips(registry),
           limit: limits.telemetry,
         },
         deps.exec,

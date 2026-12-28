@@ -3,6 +3,8 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
+  ActsFor,
+  Command,
   DeniedVariables,
   Environment,
   GitError,
@@ -11,18 +13,20 @@ import type {
   RetentionConfig,
   GhBudgetConfig,
   StartPlan,
+  TrackerTimes,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
 import type { DailyReport } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { PLAIN_GIT, gitPort, mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeDeps, ContributeError } from './cli.ts';
+import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
 import type { PriceSource } from './cli-types.ts';
 
@@ -108,6 +112,9 @@ export function trackerInputOf(
     readonly home: string;
     readonly exec: Exec;
     readonly remoteRefs: TrackerInput['remoteRefs'];
+    readonly claimRefs?: TrackerInput['claimRefs'];
+    readonly restAssign?: boolean;
+    readonly questionScan?: TrackerInput['questionScan'];
   },
   repository: string,
   trustedLogins: readonly string[],
@@ -119,21 +126,51 @@ export function trackerInputOf(
     trustedLogins,
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
+    ...(parts.claimRefs === undefined ? {} : { claimRefs: parts.claimRefs }),
+    ...(parts.restAssign === undefined ? {} : { restAssign: parts.restAssign }),
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     etagFile: path.join(parts.home, HOME_FILES.etags),
+    ...(parts.questionScan === undefined
+      ? {}
+      : {
+          questionScan: parts.questionScan,
+          questionFile: path.join(parts.home, HOME_FILES.questionScan),
+        }),
     exec: parts.exec,
     ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     ...(budget === undefined ? {} : { budget }),
   };
 }
 
+function actsForPart(actsFor: ActsFor | undefined): Pick<TrackerInput, 'actsFor'> {
+  return actsFor === undefined || Object.keys(actsFor).length === 0 ? {} : { actsFor };
+}
+
+export function appPartOf(
+  login: Pick<GhLogin, 'actor' | 'actsFor' | 'rotates'>,
+  userExec: Exec,
+): Pick<TrackerInput, 'actsFor' | 'app'> {
+  const actsFor = actsForPart(login.actsFor());
+  return login.rotates() ? { ...actsFor, app: { userExec, actor: login.actor } } : actsFor;
+}
+
 export function boardInputOf(
   env: BoardInput['env'],
   repository: string,
   trustedLogins: readonly string[],
-  login?: Pick<GhLogin, 'named' | 'token'>,
+  login?: Pick<GhLogin, 'named' | 'token'> & Partial<Pick<GhLogin, 'actsFor'>>,
+  times?: TrackerTimes,
+  tracker?: BoardInput['tracker'],
 ): BoardInput {
-  const base = { repository, env, trustedLogins };
+  const details = times?.rereadLeftBlockers === true ? { rereadLeftBlockers: true } : undefined;
+  const base = {
+    repository,
+    env,
+    trustedLogins,
+    ...actsForPart(login?.actsFor?.()),
+    ...(tracker === undefined ? {} : { tracker }),
+    ...(details === undefined ? {} : { details }),
+  };
   return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
@@ -179,16 +216,18 @@ export function retentionOf(retention: Pick<RetentionConfig, 'eventsRotateMb' | 
 export function gitMakerOf(parts: {
   readonly exec: Exec;
   readonly env: Environment;
+  readonly program?: Command;
 }): ContributeDeps['git'] {
   return (clone, repository, extras) =>
-    gitPort(
-      gitInputOf(
+    gitPort({
+      ...gitInputOf(
         { mainClone: clone, exec: parts.exec, env: parts.env },
         repository,
         extras?.times,
         extras?.defaultBranch,
       ),
-    );
+      command: extras?.times?.direct === true ? (parts.program ?? PLAIN_GIT) : PLAIN_GIT,
+    });
 }
 
 export interface DailyWiringInput {
@@ -198,6 +237,7 @@ export interface DailyWiringInput {
   readonly now: () => number;
   readonly exec: Exec;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly env?: Environment;
 }
 
 export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
@@ -210,5 +250,6 @@ export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
     config: plan.config,
     mainClone: plan.mainClone,
     tracker: withLogin(input.tracker, plan.login)(plan.repository, plan.config.trustedLogins),
+    ...(input.env === undefined ? {} : { telemetryFolder: pathsOf(input.env).base }),
   });
 }

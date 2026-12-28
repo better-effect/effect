@@ -262,6 +262,18 @@ describe('review-2 effect checks: unit tests generated from this BDD description
     );
   });
 
+  it('[RCK-14] [regression] queue-pr is refused until a code review approves the head itself', () => {
+    const approveOld = approve.replace(HEAD, OLD);
+    const approveRedHead = approveRed.replace(READY, HEAD);
+    const whyOf = (pull: readonly TrackerComment[]): string | undefined =>
+      verdictOf({ state: 'merge', pull }, { kind: 'queue-pr' })?.why;
+    const refused = 'the head is not the approved sha';
+    expect(whyOf([comment(1, approveOld)])).toBe(refused);
+    expect(whyOf([comment(1, approveRedHead)])).toBe(refused);
+    expect(whyOf([])).toBe(refused);
+    expect(whyOf([comment(1, approveOld), comment(2, approve)])).toBeUndefined();
+  });
+
   it('[RCK-06] m6: a RED-SHA edit in red review with no approving verdict is refused', () => {
     const setup: Setup = {
       state: 'red-review',

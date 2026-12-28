@@ -1,5 +1,7 @@
 import { run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { TrackerError } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { ledgerOf } from '@better-effect/zf-state';
 import { ownerOf } from '../src/effect-own.ts';
@@ -164,6 +166,9 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.filter((call) => call.method === 'openPull')).toHaveLength(1);
     expect(bench.cell.get().counters.prsOpened).toBe(1);
     expect(runOf(bench)?.pull).not.toBeNull();
+    expect(bench.log.events.filter((event) => event.event === 'pr-opened')).toMatchObject([
+      { runId: runOf(bench)?.runId, detail: { pull: runOf(bench)?.pull } },
+    ]);
   });
 
   it('[EFX-09] files an issue with a parent and resolves a later fromEffect', async () => {
@@ -186,6 +191,37 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     const made = bench.tracker.dependenciesOf(ISSUE);
     expect(made).toHaveLength(1);
     expect(bench.tracker.calls.some((call) => call.method === 'addSubIssue')).toBe(true);
+  });
+
+  it('[EFX-09B] a link that fails after the create never files a second issue, also when the list of made issues fails: a rate limit is tried again, and a link that stays refused is an event (exceptional, invalid)', async () => {
+    const effect = {
+      kind: 'file-issue',
+      id: 'f1',
+      title: 'A follow-up',
+      bodyFile: BODY,
+      labels: ['scope:tools'],
+      parent: ISSUE,
+    } as const;
+    for (const [cls, times, links] of [
+      ['rate-limited', 1, 2],
+      ['ambiguous-write', 1, 2],
+      ['invalid-transition', 1, 1],
+      ['rate-limited', 20, undefined],
+    ] as const) {
+      const bench = seedBench({ state: 'plan', effects: [effect] });
+      for (let each = 0; each < times; each += 1) bench.tracker.failNext('addSubIssue', cls);
+      for (let each = 0; each < 9; each += 1) bench.tracker.failNext('issuesCreatedBy', 'outage');
+      const end = await runBench(bench, { [BODY]: 'The follow-up body.' });
+      expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+      const calls = bench.tracker.calls.map((call) => call.method);
+      expect(calls.filter((name) => name === 'fileIssue')).toHaveLength(1);
+      const tried = calls.filter((name) => name === 'addSubIssue').length;
+      expect(tried).toBe(links ?? bench.deps.budgets['rate-limited']);
+      const gaps = bench.log.events.filter((event) => event.event === 'sub-issue-link-failed');
+      expect(gaps.map((event) => event.detail)).toMatchObject(
+        links === 2 ? [] : [{ parent: ISSUE, cause: cls }],
+      );
+    }
   });
 
   it('[EFX-10] creates the own claim ref again when it is gone before the effect', async () => {
@@ -320,6 +356,30 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(1);
   });
 
+  it('[EFX-22L] an effect write that the lane refuses is not tried again in the finish and keeps the run with the time of the lane (exceptional)', async () => {
+    const bench = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(1) });
+    let tries = 0;
+    const error = new TrackerError({
+      message: 'write lane',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      retryAfterMs: 3_600_000,
+      refused: 'lane',
+    });
+    const addLabel = (): Op<void, TrackerError> => async () => {
+      tries += 1;
+      return Promise.resolve({ kind: 'failure', error });
+    };
+    const deps = { ...bench.deps, tracker: { ...bench.deps.tracker, addLabel } };
+    const end = await run(runEffects(deps, bench.input));
+    expect(end).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'kept', cause: 'rate-limited', retryAfterMs: 3_600_000 },
+    });
+    expect(tries).toBe(1);
+  });
+
   it('[EFX-22] keeps the claim with a retry line when rate-limited is used up', async () => {
     const bench = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(1) });
     for (let n = 0; n < BUDGETS['rate-limited']; n += 1)
@@ -404,6 +464,13 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     const end = await runBench(bench, { [BODY]: PLAN_READY });
     expect(end).toMatchObject({ kind: 'refused', index: 1 });
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  });
+
+  it('[EFX-30L] a release that is rate limited keeps the run with the time of the tracker and swaps nothing (exceptional)', async () => {
+    const bench = seedBench(planSeed({ release: { retryAfterMs: 5000 } }));
+    const end = await runBench(bench, { [BODY]: PLAN_READY });
+    expect(end).toMatchObject({ kind: 'kept', cause: 'rate-limited', retryAfterMs: 5000 });
+    expect(bench.tracker.calls.map((call) => call.method)).not.toContain('swapLabel');
   });
 
   it('[EFX-30] ends ownership-lost when the release finds another claim', async () => {

@@ -62,7 +62,7 @@ function pullOf(): PullSnapshot {
     headSha: HEAD,
     headRepository: SAMPLE_REPOSITORY,
     trusted: true,
-    checks: [],
+    checks: [{ name: 'CI', status: 'success', link: '', runId: null }],
     reviews: [],
     reviewComments: [],
   };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeClock, op } from '@better-effect/kernel';
-import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
+import { fakeClock, ok, op } from '@better-effect/kernel';
+import { TrackerError } from '@better-effect/zf-model';
+import type { PullSnapshot } from '@better-effect/zf-model';
 import type { StageCopyTracker } from '../src/stage-copy.ts';
 import {
   SAMPLE_ISSUE,
@@ -134,6 +135,18 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     expect(closedIssueOf('text\nCloses #42')).toBe(42);
     expect(closedIssueOf('Closes #42 and more')).toBeUndefined();
     expect(closedIssueOf('')).toBeUndefined();
+  });
+
+  it('[PRSV-21] the copy after a swap takes the issue from the shared view, and a rebuild reads the issue itself (valid, invalid)', async () => {
+    for (const source of ['swap', 'rebuild'] as const) {
+      const { tracker } = world({ issueLabels: ['stage:red'], pullLabels: ['stage:red'] });
+      const fresh = sampleIssue({ labels: ['stage:green'] });
+      const shared = { ...tracker, issue: () => async () => Promise.resolve(ok(fresh)) };
+      await copyStageToPull(Object.assign(tracker, { shared }), { ...INPUT, source })({});
+      expect(tracker.pullLabelsOf(PULL)).toStrictEqual(
+        source === 'swap' ? ['stage:green'] : ['stage:red'],
+      );
+    }
   });
 
   it('[PRSV-08] copyStageToPull on the fake tracker calls issue, pullLabels and labelPull once each, and the PR ends with scope:tools and stage:green (valid)', async () => {
@@ -325,6 +338,23 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     tracker.failNext('pullLabels', 'outage');
     expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
     expect(names(tracker)).not.toContain('labelPull');
+    expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
+  });
+
+  it('[PRSV-74] a copy that was never sent answers unsent and is logged (exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    const error = new TrackerError({
+      message: 'low',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'budget-low',
+    });
+    const held = {
+      ...tracker,
+      labelPull: () => async () => Promise.resolve({ kind: 'failure', error } as const),
+    };
+    expect(valueOf(await copyStageLogged({ tracker: held, log }, INPUT)({}))).toBe('unsent');
     expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
   });
 });

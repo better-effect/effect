@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { claimFirstMay } from './claim-first.ts';
 import { restoreFollows } from './follow-pending.ts';
 import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -28,15 +29,19 @@ function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
     const now = deps.clock.now();
     const pausedMs = Math.max(0, ...Object.values(data.pausedUntil).map((until) => until - now));
     if (pausedMs > 0) tracker.pauseUntil?.(data.pausedUntil);
+    const kept = context.heavy?.restore?.(data.queue) ?? 0;
     memory.housekeepingAt = now - HOUSEKEEPING_EVERY_MS + RESUME_HOUSEKEEPING_MS;
     await task.use(requeueKilled(context, data.at));
     if (data.stop === 'drain') await task.use(drainTaken(context));
+    memory.claimFirst.on = await task.use(claimFirstMay(context, now - data.at));
     deps.log.event({
       event: 'resume-started',
       detail: {
         downMs: now - data.at,
         pausedMs,
         queued: data.queue.length,
+        kept,
+        claimFirst: memory.claimFirst.on,
       },
     });
   });
@@ -46,7 +51,11 @@ export function holdFirst(context: LoopContext, memory: LoopMemory): Op<Readonly
   return op('loop-hold-first')(async (task) => {
     await task.use(takeResume(context, memory));
     await task.use(restoreFollows(context, memory));
-    if (!(await task.use(mayHold(context, memory)))) return new Set<string>();
+    if (!(await task.use(mayHold(context, memory)))) {
+      memory.claimFirst.on = false;
+      return new Set<string>();
+    }
+    if (memory.claimFirst.on) return new Set<string>();
     return task.use(context.steps.holdAll());
   });
 }

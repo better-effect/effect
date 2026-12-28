@@ -246,8 +246,8 @@ describe('plan-base-check', () => {
     expect(outcome.lines).toStrictEqual([
       `${LINE_PREFIX} 2 listed files changed on main since the plan base ${short(base)}.`,
       FIX_LINE,
-      '  gone.ts',
-      '  old.ts',
+      '  gone.ts (gone from main)',
+      '  old.ts (gone from main)',
       `Guide: ${GUIDE}`,
     ]);
   });

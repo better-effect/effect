@@ -6,6 +6,7 @@ import type { StatePack } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { renderFollowUp } from './follow-up-text.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
+import { writeTreeSteps } from './order-steps.ts';
 import { RESULT_SCHEMA } from './result-schema.ts';
 import { renderOrder } from './work-order-text.ts';
 
@@ -15,6 +16,7 @@ export function writeOrder(
   files: RunFiles,
   order: WorkOrder,
   pack?: StatePack,
+  steps?: readonly string[],
 ): Op<void, StateError> {
   const dir = order.runDir;
   return op<{ errors: StateError }>('write-order')(async (ctx) => {
@@ -26,7 +28,10 @@ export function writeOrder(
         `${JSON.stringify(order, undefined, JSON_INDENT)}\n`,
       ),
     );
-    await ctx.use(files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order, pack)));
+    await ctx.use(
+      files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order, pack, steps)),
+    );
+    await ctx.use(writeTreeSteps(files, dir, steps));
     await ctx.use(
       files.writeText(
         order.resultSchema,

@@ -35,8 +35,8 @@ describe('90 days over the real loop: unit tests generated from this BDD descrip
     const world = await played;
     expect(world.problems).toStrictEqual([]);
     expect(world.ends.map((end) => `${end.reason}:${String(end.exit)}`)).toStrictEqual([
-      'self-update:75',
-      'self-update:75',
+      'self-update:76',
+      'self-update:76',
     ]);
     expect(world.elapsed()).toBeGreaterThanOrEqual(DAYS * DAY_MS);
     expect(holdsOf(world.parts.cell.get())).toStrictEqual([]);

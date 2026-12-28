@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key detachedJobs: unit tests generated from this BDD description: Given the text of a config file with or without the key detachedJobs, When the start decodes the config, Then a missing key leaves the field out so the code default keeps each heavy command a child of the runner, an empty section gives the default that is off, the flag enabled is kept as written (CFDJ-01, CFDJ-02); a section that is no object names detachedJobs and a flag that is no boolean names detachedJobs.enabled (CFDJ-03, CFDJ-04); and the file of the repository leaves the key out, so the detached jobs stay off (CFDJ-05)', () => {
+describe('config key detachedJobs: unit tests generated from this BDD description: Given the text of a config file with or without the key detachedJobs, When the start decodes the config, Then a missing key leaves the field out so the code default keeps each heavy command a child of the runner, an empty section gives the default that is off, the flag enabled is kept as written (CFDJ-01, CFDJ-02); a section that is no object names detachedJobs and a flag that is no boolean names detachedJobs.enabled (CFDJ-03, CFDJ-04); and the file of the repository turns the detached jobs on (CFDJ-05)', () => {
   it('[CFDJ-01] a config with no detachedJobs key has no field, and an empty section gives enabled false (valid)', () => {
     expect(jobsOf({})).toBeUndefined();
     expect(jobsOf({ detachedJobs: {} })).toStrictEqual({ enabled: false });
@@ -44,10 +44,12 @@ describe('config key detachedJobs: unit tests generated from this BDD descriptio
     expect(problems).toStrictEqual(['detachedJobs.enabled']);
   });
 
-  it('[CFDJ-05] the repository config leaves the detached jobs off (exceptional)', () => {
+  it('[CFDJ-05] the repository config turns the detached jobs on (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
-    expect(found.kind === 'ok' ? found.value.detachedJobs : undefined).toBeUndefined();
+    expect(found.kind === 'ok' ? found.value.detachedJobs : undefined).toStrictEqual({
+      enabled: true,
+    });
     expect(found.kind).toBe('ok');
   });
 });

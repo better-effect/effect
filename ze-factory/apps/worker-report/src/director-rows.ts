@@ -17,7 +17,7 @@ export const DIRECTOR_HOME_FOLDER: readonly string[] = Object.freeze([
   '.better-effect',
   'agent-director',
 ]);
-export const STATE_VERSIONS: readonly number[] = Object.freeze([2, 3]);
+export const STATE_VERSIONS: readonly number[] = Object.freeze([2, 3, 4]);
 export const LIVE_SESSION_STATES: readonly string[] = Object.freeze(['ready', 'cleared', 'used']);
 
 export function directorHome(env: Readonly<Record<string, string | undefined>>): string {

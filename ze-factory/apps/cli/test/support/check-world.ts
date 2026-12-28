@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../src/checks.ts';
-import type { HarnessID, StartChecksConfig } from '@better-effect/zf-model';
+import type { HarnessID, PullSnapshot, StartChecksConfig } from '@better-effect/zf-model';
 import type { ConfigFinding } from '@better-effect/zf-ports';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import {
@@ -63,6 +63,7 @@ export interface WorldOverrides {
   readonly contract?: CoreContract;
   readonly canWrite?: boolean;
   readonly sweepLog?: number;
+  readonly pulls?: readonly PullSnapshot[];
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -148,6 +149,7 @@ export function world(over: WorldOverrides = {}): World {
       login: 'octo',
       canWrite: over.canWrite ?? true,
       ...(over.sweepLog === undefined ? {} : { sweepLog: over.sweepLog }),
+      ...(over.pulls === undefined ? {} : { pulls: over.pulls }),
     },
     clock,
   );

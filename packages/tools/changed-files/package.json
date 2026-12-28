@@ -1,0 +1,46 @@
+{
+  "name": "@better-effect/tools-changed-files",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The files that a change touches, and the gate that fails only on findings in them.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./changed-files": {
+      "@better-effect/source": "./src/changed-files.ts",
+      "types": "./src/changed-files.ts",
+      "import": "./src/changed-files.ts",
+      "default": "./src/changed-files.ts"
+    },
+    "./exit-codes": {
+      "@better-effect/source": "./src/exit-codes.ts",
+      "types": "./src/exit-codes.ts",
+      "import": "./src/exit-codes.ts",
+      "default": "./src/exit-codes.ts"
+    },
+    "./pr-identity": {
+      "@better-effect/source": "./src/pr-identity.ts",
+      "types": "./src/pr-identity.ts",
+      "import": "./src/pr-identity.ts",
+      "default": "./src/pr-identity.ts"
+    },
+    "./touched-gate": {
+      "@better-effect/source": "./src/touched-gate.ts",
+      "types": "./src/touched-gate.ts",
+      "import": "./src/touched-gate.ts",
+      "default": "./src/touched-gate.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -11,14 +11,11 @@ import {
   MODULES_FILE,
   ROOM_PREPARED_FILE,
   acquireRoom,
-  isSlotRoomPath,
-  retireRooms,
   slotRoomPathOf,
 } from '../src/room-reuse.ts';
 import type { RoomAsk } from '../src/room-reuse.ts';
 
 const MAIN_CLONE = '/main';
-const ROOT = '/main/.worktrees';
 const SLOT = 'hd-worker-1';
 const RUN = 'octo/mbp/hd-worker-1@20261221T100000Z';
 const OLD_RUN = 'octo/mbp/hd-worker-1@20261221T090000Z';
@@ -103,14 +100,9 @@ function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order and when the runner retires the rooms, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a clean room of this runner with no process that is detached at an older main moves to the current main in place with a detached checkout and is prepared again over its kept build folders (ADRU-05, ADRU-30 to ADRU-37), a room on a branch or with a change, a process, an ignored work path or another instance moves nowhere and is kept or removed with the plain remove and made again, a failed checkout or a failed mark after the checkout falls back to the remove and the new room, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, and the retire removes only the idle slot rooms of this runner and keeps and names the others (ADRU-20)', () => {
-  it('[ADRU-01] the slot room path is the room folder under the scratch folder named after the slot, and only that shape is a slot room path (valid)', () => {
+describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a clean room of this runner with no process that is detached at an older main moves to the current main in place with a detached checkout and is prepared again over its kept build folders (ADRU-05, ADRU-30 to ADRU-37), a room on a branch or with a change, a process, an ignored work path or another instance moves nowhere and is kept or removed with the plain remove and made again, a failed checkout or a failed mark after the checkout falls back to the remove and the new room, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, a room whose instance cannot be read is not reused (ADRU-20), and a configured folder with redundant path parts names the same room (ADRU-38)', () => {
+  it('[ADRU-01] the slot room path is the room folder under the scratch folder named after the slot (valid)', () => {
     expect(SLOT_ROOM).toBe('/main/.worktrees/scratch/slot-hd-worker-1/room');
-    expect(isSlotRoomPath(ROOT, SLOT_ROOM)).toBe(true);
-    expect(isSlotRoomPath(ROOT, RUN_ROOM)).toBe(false);
-    expect(isSlotRoomPath(ROOT, '/main/.worktrees/scratch/slot-a/room/x')).toBe(false);
-    expect(isSlotRoomPath(ROOT, '/main/.worktrees/scratch/slot-a/other')).toBe(false);
-    expect(isSlotRoomPath(ROOT, '/main/.worktrees/red-12')).toBe(false);
   });
 
   it('[ADRU-02] a missing room is made at the slot path, prepared with the four commands and marked with the sha it was prepared at (valid)', async () => {
@@ -148,6 +140,18 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(git.calls.filter((call) => call.method === 'markWorktree')).toStrictEqual([
       { method: 'markWorktree', args: [SLOT_ROOM, RUN, INSTANCE] },
     ]);
+  });
+
+  it('[ADRU-38] with redundant parts in the configured folder the room that git lists is found and used again with no add (exceptional)', async () => {
+    const git = carriedGit();
+    const ask = {
+      ...askOf(memoryFolder(HOOKED)),
+      path: slotRoomPathOf(MAIN_CLONE, './.worktrees', SLOT),
+      fallback: roomPathOf(MAIN_CLONE, './.worktrees', RUN),
+    };
+    const got = valueOf(await run(acquireRoom(git, serialLock(), ask)));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused' });
+    expect(methods(git)).not.toContain('addWorktree');
   });
 
   it('[ADRU-04] a room that this run already holds is used again with no mark, no add and no prepare (valid)', async () => {
@@ -362,53 +366,12 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(got).toStrictEqual({ kind: 'failed', detail: 'fatal: cannot lock ref', kept: [] });
   });
 
-  it('[ADRU-18] the retire removes the idle slot rooms of this runner with the plain remove and ignores run rooms and rooms of another runner (valid)', async () => {
-    const other = slotRoomPathOf(MAIN_CLONE, '.worktrees', 'hd-worker-2');
-    const git = gitWith({
-      worktrees: [
-        { path: SLOT_ROOM, head: MAIN, branch: undefined },
-        { path: other, head: MAIN, branch: undefined },
-        { path: RUN_ROOM, head: MAIN, branch: undefined },
-      ],
-      marks: { [SLOT_ROOM]: OLD_RUN, [other]: OLD_RUN, [RUN_ROOM]: RUN },
-      instances: { [SLOT_ROOM]: INSTANCE, [other]: 'inst-b', [RUN_ROOM]: INSTANCE },
-    });
-    const ends = valueOf(
-      await run(retireRooms(git, serialLock(), { root: ROOT, instance: INSTANCE })),
-    );
-    expect(ends).toStrictEqual([{ path: SLOT_ROOM, kind: 'removed' }]);
-    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
-      { method: 'removeWorktree', args: [SLOT_ROOM, false] },
-    ]);
-  });
-
-  it('[ADRU-19] the retire keeps a slot room with a change and names the reason, and a list that cannot be read retires nothing (invalid)', async () => {
-    const git = carriedGit({ statuses: { [SLOT_ROOM]: ['?? notes.md'] } });
-    const ends = valueOf(
-      await run(retireRooms(git, serialLock(), { root: ROOT, instance: INSTANCE })),
-    );
-    expect(ends).toStrictEqual([
-      { path: SLOT_ROOM, kind: 'kept', reason: `the room ${SLOT_ROOM} holds 1 changed paths` },
-    ]);
-    const broken = carriedGit();
-    broken.failNext('worktrees', 'fatal: no list');
-    expect(
-      valueOf(await run(retireRooms(broken, serialLock(), { root: ROOT, instance: INSTANCE }))),
-    ).toStrictEqual([]);
-    expect(methods(broken)).not.toContain('removeWorktree');
-  });
-
-  it('[ADRU-20] a room whose instance cannot be read is not reused as it stands, the safe removal reads it again, and a retire skips it (exceptional)', async () => {
+  it('[ADRU-20] a room whose instance cannot be read is not reused as it stands, and the safe removal reads it again (exceptional)', async () => {
     const reused = carriedGit();
     reused.failNext('readWorktreeInstance', 'cannot read instance');
     const got = valueOf(await run(acquireRoom(reused, serialLock(), askOf(memoryFolder(HOOKED)))));
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'made' });
     expect(methods(reused).filter((method) => method === 'removeWorktree')).toHaveLength(1);
-    const retired = carriedGit();
-    retired.failNext('readWorktreeInstance', 'cannot read instance');
-    expect(
-      valueOf(await run(retireRooms(retired, serialLock(), { root: ROOT, instance: INSTANCE }))),
-    ).toStrictEqual([]);
   });
 
   it('[ADRU-21] the marker lives in the git folder of the room with the head and the hash of the module list, and no file of the work tree carries it (valid, invalid)', async () => {

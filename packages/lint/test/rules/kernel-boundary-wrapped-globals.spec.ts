@@ -14,9 +14,8 @@ runRuleCases(
         filename: SAMPLE_FILE,
         code: [
           'declare const pending: Promise<void>;',
-          'declare function run(): void;',
           'void pending.catch((globalThis as typeof globalThis).undefined);',
-          'void pending.then(run, self!.undefined);',
+          'void pending.catch(self!.undefined);',
         ].join('\n'),
       },
       {
@@ -39,7 +38,7 @@ runRuleCases(
     ],
     invalid: [
       {
-        name: '[kernel-boundary] [KB-1226-01] [regression] a global or a global holder in an erased wrapper is reported like its bare form',
+        name: '[kernel-boundary] [KB-1226-01] a global or a global holder in an erased wrapper is reported like its bare form @DL-191',
         filename: SAMPLE_FILE,
         code: [
           'export const stop = new (AbortController as typeof AbortController)();',
@@ -49,7 +48,7 @@ runRuleCases(
           'export const first = (list: AbortSignal[]) => (AbortSignal satisfies typeof AbortSignal).any(list);',
         ].join('\n'),
         errors: [
-          reportAt('cancellationGraph', 1, 21, { name: 'new AbortController()' }),
+          reportAt('cancellationController', 1, 21, { name: 'new AbortController()' }),
           reportAt('hostScheduler', 2, 27, { name: 'setTimeout' }),
           reportAt('cancellationTimeout', 3, 26, { name: 'AbortSignal.timeout' }),
           reportAt('hostYield', 4, 27, { name: 'queueMicrotask' }),

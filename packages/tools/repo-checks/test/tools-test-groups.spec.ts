@@ -15,25 +15,42 @@ const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
 const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
+  'author-trust',
+  'choose-started',
+  'decide-rule',
+  'lease-end',
+  'limits-file',
+  'main-entry',
   'model-family',
   'pick',
+  'pick-access',
   'pick-approved',
   'pick-board',
   'pick-board-speed',
   'pick-cache',
   'pick-categories',
+  'pick-checks',
+  'pick-confirm-blockers',
   'pick-decisions',
   'pick-details-fresh',
   'pick-gh',
+  'pick-left-blockers',
   'pick-own-vendor',
   'pick-ownership',
+  'pick-top-decide',
   'pick-vendors',
   'pick-verdicts',
   'pick-warm',
   'pickable-in',
   'workflows',
 ];
-const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
+const PROCESS_DOCS_SUITES: readonly string[] = [
+  'form-checks',
+  'layout',
+  'm2',
+  'process-doc',
+  'process-trace',
+];
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;

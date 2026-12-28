@@ -16,8 +16,8 @@ describe('raw sites of the lint source', () => {
   for (const source of SOURCES) {
     it(`[RS-01] ${source} has no kernel-boundary and no no-generic-error finding`, () => {
       const text = readFileSync(new URL(`../src/${source}`, import.meta.url), 'utf8');
-      expect(lintWith(kernelBoundaryRule, text, [], source)).toEqual([]);
-      expect(lintWith(noGenericErrorRule, text, [], source)).toEqual([]);
+      expect(lintWith(kernelBoundaryRule, text, [], source)).toStrictEqual([]);
+      expect(lintWith(noGenericErrorRule, text, [], source)).toStrictEqual([]);
     });
   }
 

@@ -2,11 +2,14 @@ import { asResult, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Command } from '@better-effect/zf-model';
 import type { Exec, PauseEnds } from '@better-effect/zf-ports';
+import type { GhThrottle } from './gh-answer.ts';
 
 export const SECONDARY_WAIT_MS = 60_000;
 const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
   /submitted too quickly|secondary rate limit|abuse detection/iu,
 );
+const PRIMARY_TEXT: Readonly<RegExp> = Object.freeze(/API rate limit (?:already )?exceeded/iu);
+const TOO_MANY_REQUESTS = 429;
 export const PAUSE_MAX_MS = 3_600_000;
 export const EVERY_BUCKET = 'all';
 const BUCKET_NAME: Readonly<RegExp> = Object.freeze(/^[a-z_]{1,40}$/u);
@@ -43,6 +46,16 @@ export function newPause(): RatePause {
 
 export function isSecondary(text: string): boolean {
   return SECONDARY_TEXT.test(text);
+}
+
+export function isWriteLimit(
+  text: string,
+  status: number | undefined,
+  throttle: Pick<GhThrottle, 'retryAfterMs' | 'remaining'> | undefined,
+): boolean {
+  if (PRIMARY_TEXT.test(text) || throttle?.remaining === 0) return false;
+  const headed = throttle?.retryAfterMs !== undefined || throttle?.remaining !== undefined;
+  return isSecondary(text) || status === TOO_MANY_REQUESTS || headed;
 }
 
 function resetFilter(bucket: string): string {

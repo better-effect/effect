@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { asRecord, isRecord, isNode, nodesOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -60,7 +61,7 @@ export function superTypeArgs(node: Node): readonly Node[] {
   const record = asRecord(node);
   for (const key of ['superTypeArguments', 'superTypeParameters']) {
     const holder = record[key];
-    if (isRecord(holder) && Array.isArray(holder['params'])) {
+    if (isRecord(holder) && isArray(holder['params'])) {
       return holder['params'].filter(isTypeArgument);
     }
   }

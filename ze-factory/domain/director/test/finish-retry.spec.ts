@@ -11,7 +11,7 @@ const SLOT = 'mbp-worker-1';
 const SECOND = 1000;
 const WAITING: FinishResult = { kind: 'wait', why: 'the owner is unknown' };
 
-describe('finish retry: unit tests generated from this BDD description: Given a finishing slot whose finish answers wait, When the loop ticks again and again, Then the slot waits 30 seconds, then 60, then doubling up to five minutes before the finish runs again, a finish that answers anything else clears the wait, and a slot with no note is always due (ADFW-04)', () => {
+describe('finish retry: unit tests generated from this BDD description: Given a finishing slot whose finish answers wait, When the loop ticks again and again, Then the slot waits 30 seconds, then 60, then doubling up to five minutes before the finish runs again, a finish that answers anything else clears the wait, a slot with no note is always due (ADFW-04), and a wait whose end the tracker named does not grow the backoff (ADFW-05), and the named end is the time of the next try, whatever the backoff grew to before (ADFW-06, ADFW-07)', () => {
   it('[ADFW-01] the waits double from 30 seconds to five minutes and stay there (valid)', () => {
     const memory = newMemory();
     const gaps: number[] = [];
@@ -54,5 +54,27 @@ describe('finish retry: unit tests generated from this BDD description: Given a 
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADFW-05] a wait with a named time does not grow the backoff, so the finish runs again at that time (valid)', () => {
+    const memory = newMemory();
+    for (let each = 0; each < 6; each += 1) noteFinishWait(memory, SLOT, 0, 90 * SECOND);
+    expect(memory.finishRetry.get(SLOT)).toStrictEqual({ at: 90 * SECOND, wait: 30 * SECOND });
+    noteFinishWait(memory, SLOT, 0);
+    expect(memory.finishRetry.get(SLOT)?.wait).toBe(60 * SECOND);
+  });
+
+  it('[ADFW-06] a named end that is nearer than the grown backoff is used as it is, and the backoff stays (valid)', () => {
+    const memory = newMemory();
+    for (let each = 0; each < 6; each += 1) noteFinishWait(memory, SLOT, 0);
+    noteFinishWait(memory, SLOT, 0, 5 * SECOND);
+    expect(memory.finishRetry.get(SLOT)).toStrictEqual({ at: 5 * SECOND, wait: 300 * SECOND });
+  });
+
+  it('[ADFW-07] a named end that is over already makes the slot due at once (exceptional)', () => {
+    const memory = newMemory();
+    noteFinishWait(memory, SLOT, 0);
+    noteFinishWait(memory, SLOT, 10 * SECOND, 9 * SECOND);
+    expect(finishWaitOver(memory, SLOT, 10 * SECOND)).toBe(true);
   });
 });

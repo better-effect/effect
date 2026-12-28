@@ -6,7 +6,6 @@ export {
   CONTRACT_FIELDS,
   contractProblems,
   cyclesOf,
-  escaped,
   extensionKnowledge,
   extensionPoints,
   extensionSteps,
@@ -15,12 +14,22 @@ export {
   OUTPUT_KINDS,
   placesOf,
   responsibilityProblems,
-  section,
   switchProblems,
   taskProblems,
 } from './model.ts';
-export type { Check, ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
+export type { Check, ProcessDocs, ProcessPlaces } from './model.ts';
+export {
+  escaped,
+  isProcessPath,
+  isTaskPage,
+  jobPageKind,
+  pagePattern,
+  processLayoutOf,
+  processRoots,
+} from './layout.ts';
+export type { JobPageKind, ProcessConfig, ProcessLayout } from './layout.ts';
 export { processPathsIn } from './paths.ts';
+export { section } from './sections.ts';
 export {
   EXIT_PASS,
   EXIT_PROBLEMS,

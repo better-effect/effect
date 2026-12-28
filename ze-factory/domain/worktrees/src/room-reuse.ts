@@ -12,12 +12,11 @@ import { ROOM_FOLDER, makeRoom, ownerOfRoom, removeRoom } from './room.ts';
 import { setLeftRoomAside } from './room-aside.ts';
 import type { LeftAsideAsk, RoomMovedAside } from './room-aside.ts';
 import { carriedState, movedToMain } from './room-move.ts';
-import { MAIN_REF, SCRATCH_SUBFOLDER, scratchRootOf } from './worktree-plan.ts';
+import { MAIN_REF, scratchRootOf } from './worktree-plan.ts';
 
 export const SLOT_ROOM_PREFIX = 'slot-';
 export const ROOM_PREPARED_FILE = 'room-prepared';
 export const MODULES_FILE = 'node_modules/.modules.yaml';
-const SLOT_ROOM_DEPTH = 2;
 
 export interface RoomPrepare {
   readonly exec: Exec;
@@ -62,10 +61,6 @@ export type RoomAcquired =
       readonly kept: readonly RoomKept[];
       readonly aside?: RoomMovedAside;
     };
-export type RoomEnd =
-  | { readonly path: string; readonly kind: 'removed' }
-  | { readonly path: string; readonly kind: 'kept'; readonly reason: string };
-
 type Placed =
   | {
       readonly kind: 'placed';
@@ -87,13 +82,6 @@ export function isCarriedHow(how: RoomHow): boolean {
 
 export function slotRoomPathOf(mainClone: string, worktreesFolder: string, slot: string): string {
   return `${scratchRootOf(mainClone, worktreesFolder, `${SLOT_ROOM_PREFIX}${slot}`)}/${ROOM_FOLDER}`;
-}
-
-export function isSlotRoomPath(root: string, path: string): boolean {
-  const prefix = `${root}/${SCRATCH_SUBFOLDER}/${SLOT_ROOM_PREFIX}`;
-  if (!path.startsWith(prefix)) return false;
-  const parts = path.slice(`${root}/${SCRATCH_SUBFOLDER}/`.length).split('/');
-  return parts.length === SLOT_ROOM_DEPTH && parts[1] === ROOM_FOLDER;
 }
 
 function madeAt(
@@ -234,7 +222,7 @@ function placeRoom(
   });
 }
 
-function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
+export function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
   return op('room-modules-hash')(async (ctx) => {
     const text = await ctx.use(
       recover(files.readText(`${path}/${MODULES_FILE}`), {
@@ -245,7 +233,7 @@ function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
   });
 }
 
-function builtThere(files: RunFiles, path: string, built: readonly string[]): Op<boolean> {
+export function builtThere(files: RunFiles, path: string, built: readonly string[]): Op<boolean> {
   return op('room-built-there')(async (ctx) => {
     for (const entry of built) {
       const there = await ctx.use(
@@ -297,7 +285,7 @@ export type RoomPrepared =
 export function prepareRoom(
   git: GitPort,
   files: RunFiles,
-  input: { readonly path: string; readonly prepare: RoomPrepare },
+  input: { readonly path: string; readonly prepare: RoomPrepare; readonly mark?: boolean },
 ): Op<RoomPrepared> {
   const { path, prepare } = input;
   return op('room-prepare')(async (ctx) => {
@@ -306,6 +294,7 @@ export function prepareRoom(
     );
     if (done.kind === 'stopped') return { kind: 'stopped' };
     if (done.kind === 'failed') return { kind: 'prepare-failed', cause: done.cause, log: done.log };
+    if (input.mark === false) return { kind: 'ready', marked: false };
     return { kind: 'ready', marked: await ctx.use(markPrepared(git, files, path)) };
   });
 }
@@ -350,43 +339,5 @@ export function acquireRoom(
       return { kind: 'ready', path, how, prepared, kept, ...asideField(placed) };
     }
     return ctx.use(prepareInPlace(git, ask, { prepare: ask.prepare, placed }));
-  });
-}
-
-function retireOne(
-  git: GitPort,
-  lock: SerialLock,
-  input: { readonly path: string; readonly instance: string },
-): Op<RoomEnd | undefined, StateError> {
-  const { path, instance } = input;
-  return op<{ errors: StateError }>('retire-one-room')(async (ctx) => {
-    const own = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
-    if (!own.ok || own.value !== instance) return undefined;
-    const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
-    const removed = await ctx.use(
-      removeRoom(git, lock, path, { runID: mark.ok ? (mark.value ?? '') : '', instance }),
-    );
-    return removed.kind === 'removed'
-      ? { path, kind: 'removed' }
-      : { path, kind: 'kept', reason: removed.reason };
-  });
-}
-
-export function retireRooms(
-  git: GitPort,
-  lock: SerialLock,
-  input: { readonly root: string; readonly instance: string },
-): Op<readonly RoomEnd[], StateError> {
-  return op<{ errors: StateError }>('retire-rooms')(async (ctx) => {
-    const trees = await ctx.use(attemptGit(git.worktrees()));
-    const ends: RoomEnd[] = [];
-    for (const tree of trees.ok ? trees.value : []) {
-      if (!isSlotRoomPath(input.root, tree.path)) continue;
-      const end = await ctx.use(
-        retireOne(git, lock, { path: tree.path, instance: input.instance }),
-      );
-      if (end !== undefined) ends.push(end);
-    }
-    return ends;
   });
 }

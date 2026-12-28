@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { removeFixtureRoots } from './support/lint-api-root.ts';
+import { removeFixtureRoots } from '@better-effect/tools-test-support/lint-api-root';
 import {
   CHECK_TIMEOUT_MS,
   ENTRY,
@@ -151,6 +151,40 @@ describe('lint:api/casing classes', () => {
           'Vault.MAX_SIZE -> maxSize',
         ]),
       );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-1142-1] a destructured const may be UPPER_SNAKE unless it is a function (invalid) [regression]',
+    () => {
+      const root = rootOf(
+        'export const { MAX_SIZE, READ_ALL } = { MAX_SIZE: 3, READ_ALL: () => 1 };',
+      );
+      expect(fixesOf(findingsOf(root))).toStrictEqual(['READ_ALL -> readAll']);
+      expect(namesOf(root)).toStrictEqual(byRow(['MAX_SIZE', 'READ_ALL']));
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-1142-2] a destructured let is no constant (invalid) [regression]',
+    () => {
+      const root = rootOf('export let { LET_SIZE } = { LET_SIZE: 3 };');
+      expect(fixesOf(findingsOf(root))).toStrictEqual(['LET_SIZE -> letSize']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-1142-3] a const of a nested object pattern or an array pattern may be UPPER_SNAKE (valid) [regression]',
+    () => {
+      const root = rootOf(
+        'export const { LIMITS: { MAX_DEPTH } } = { LIMITS: { MAX_DEPTH: 3 } };',
+        'export const [FIRST_SIZE] = [1];',
+      );
+      expect(findingsOf(root)).toStrictEqual([]);
+      expect(namesOf(root)).toStrictEqual(byRow(['MAX_DEPTH', 'FIRST_SIZE']));
     },
     CHECK_TIMEOUT_MS,
   );

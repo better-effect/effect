@@ -1,7 +1,8 @@
-import type { Comment } from '@oxlint/plugins';
+import type { Comment, Fixer } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { deletionRange, followsToolComment, isToolComment } from './no-comments/deletion.ts';
 import {
   directiveOf,
   hasReason,
@@ -38,11 +39,24 @@ function judge(comment: Comment, attached: boolean): Finding | undefined {
   return judgeDirective(comment.value);
 }
 
+function deletionOf(
+  text: string,
+  comment: Comment,
+  previous: Comment | undefined,
+  messageId: string,
+): readonly [number, number] | undefined {
+  const banned = messageId === 'comment' || messageId === 'docNotPublic';
+  if (!banned || isToolComment(comment.value)) return undefined;
+  if (followsToolComment(text, comment.range[0], previous)) return undefined;
+  return deletionRange(text, comment.range);
+}
+
 export const noCommentsRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-comments',
     meta: {
       type: 'problem',
+      fixable: 'code',
       schema: [
         {
           type: 'object',
@@ -74,12 +88,22 @@ export const noCommentsRule: YagniRule = Object.freeze(
         Program(program): void {
           const { sourceCode } = context;
           const attached = attachedDocStarts(program, sourceCode, publicNames);
-          for (const comment of sourceCode.getAllComments()) {
+          const comments = sourceCode.getAllComments();
+          for (const [index, comment] of comments.entries()) {
             const found = judge(comment, attached.has(comment.range[0]));
             if (found === undefined) continue;
+            const { messageId, data } = found;
             const start = sourceCode.getLocFromIndex(comment.range[0]);
             const end = sourceCode.getLocFromIndex(comment.range[1]);
-            context.report({ loc: { start, end }, messageId: found.messageId, data: found.data });
+            const deletion = deletionOf(sourceCode.text, comment, comments[index - 1], messageId);
+            context.report({
+              loc: { start, end },
+              messageId,
+              data,
+              ...(deletion === undefined
+                ? {}
+                : { fix: (fixer: Fixer) => fixer.removeRange([deletion[0], deletion[1]]) }),
+            });
           }
         },
       };

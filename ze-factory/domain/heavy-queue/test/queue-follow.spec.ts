@@ -69,7 +69,7 @@ function rigOf(width: number, followWindowMs: number, shortWidth = 1) {
   return { clock, queue, lanes, sleeping, started, tick };
 }
 
-describe('window for the follow-on runs of a slot in the long group: unit tests generated from this BDD description: Given a heavy queue whose long group keeps a follow window after a job of a slot ended well, When another slot waits for the lane and the first slot queues a follow-on run after some seconds, Then the follow-on run takes the lane before the waiting slot, the waiting slot starts when the window ends with no follow-on run, a window of 0 and a failed job keep the present order, a wider queue reserves one lane for each window, and the lane holder tells that the job follows (HVQ-80 to HVQ-86)', () => {
+describe('window for the follow-on runs of a slot in the long group: unit tests generated from this BDD description: Given a heavy queue whose long group keeps a follow window after a job of a slot ended well, When another slot waits for the lane and the first slot queues a follow-on run after some seconds, Then the follow-on run takes the lane before the waiting slot, the waiting slot starts when the window ends with no follow-on run, a window of 0 and a failed job keep the present order, a wider queue reserves one lane for each window, and the lane holder tells that the job follows (HVQ-80 to HVQ-86), and a fresh job of the slot of the window has no right to the reserved lane (HVQ-120), and when fewer lanes stay the windows with no waiting rerun end first (HVQ-129)', () => {
   it('[HVQ-80] with no window another slot takes the freed lane before the follow-on run of the first slot (valid)', async () => {
     const rig = rigOf(1, 0);
     const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
@@ -166,6 +166,30 @@ describe('window for the follow-on runs of a slot in the long group: unit tests 
     expect((await stranger).kind).toBe('ok');
   });
 
+  it('[HVQ-120] a fresh job of the slot of the window waits like the jobs of the other slots, and the older job of another slot starts first when the window ends (invalid)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(1000);
+    await first;
+    const fresh = run(rig.queue.run(request('a'), NEVER, rig.sleeping(5)));
+    await rig.tick(WINDOW - POLL);
+    expect(rig.started('a')).toHaveLength(1);
+    expect(rig.started('b')).toHaveLength(0);
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    expect(rig.started('b')).toHaveLength(1);
+    expect(rig.started('a')).toHaveLength(1);
+    await rig.tick(5);
+    await rig.tick(WINDOW + POLL);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await other).kind).toBe('ok');
+    expect((await fresh).kind).toBe('ok');
+    expect(rig.started('a')).toHaveLength(2);
+  });
+
   it('[HVQ-85] a window takes one lane of a wider queue and spare shows it, and it frees the lane when it ends (valid)', async () => {
     const rig = rigOf(2, WINDOW);
     const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
@@ -202,18 +226,50 @@ describe('window for the follow-on runs of a slot in the long group: unit tests 
   });
 });
 
-describe('follow window bookkeeping: unit tests generated from this BDD description: Given a follow window of some milliseconds, When slots open, close and read it, Then a window is owned by its slot until it ends, counts as a reservation for the other slots, and a length of 0 never opens (HVQ-87 to HVQ-88)', () => {
+describe('follow window bookkeeping: unit tests generated from this BDD description: Given a follow window of some milliseconds, When slots open, close and read it, Then a window is owned by its slot until it ends, counts as a reservation for the other slots, the oldest windows go first when fewer lanes are left, and a length of 0 never opens (HVQ-87 to HVQ-89)', () => {
   it('[HVQ-87] a window is owned by its slot, reserves a lane for the others, ends on time and can be closed (valid)', () => {
     const windows = followWindow(1000);
     windows.open('long', 'a', 0);
     windows.open('long', 'b', 100);
     expect(windows.owns('long', 'a', 500)).toBe(true);
     expect(windows.owns('short', 'a', 500)).toBe(false);
-    expect(windows.others('long', 'a', 500)).toBe(1);
+    expect(windows.slots('long', 500)).toStrictEqual(['a', 'b']);
     expect(windows.count('long', 500)).toBe(2);
     expect(windows.count('long', 1000)).toBe(1);
+    expect(windows.slots('long', 1000)).toStrictEqual(['b']);
     windows.close('long', 'b');
     expect(windows.count('long', 1000)).toBe(0);
+  });
+
+  it('[HVQ-89] a smaller number of lanes drops the oldest windows, a change of the short group drops no long window, a larger number drops none, and ended windows do not count (valid, invalid, exceptional)', () => {
+    const windows = followWindow(1000);
+    windows.open('long', 'a', 0);
+    windows.open('long', 'b', 100);
+    windows.open('long', 'c', 200);
+    windows.keep('short', 0, 300);
+    windows.keep('long', 5, 300);
+    expect(windows.count('long', 300)).toBe(3);
+    windows.keep('long', 2, 300);
+    expect(['a', 'b', 'c'].map((slot) => windows.owns('long', slot, 300))).toStrictEqual([
+      false,
+      true,
+      true,
+    ]);
+    windows.keep('long', 1, 1100);
+    expect(windows.owns('long', 'c', 1100)).toBe(true);
+    windows.keep('long', 0, 1100);
+    expect(windows.count('long', 1100)).toBe(0);
+  });
+
+  it('[HVQ-129] a smaller number of lanes drops the windows of the slots with no waiting rerun first, and then the oldest of the others (valid, invalid)', () => {
+    const windows = followWindow(1000);
+    for (const slot of ['a', 'b', 'c']) windows.open('long', slot, 0);
+    windows.keep('long', 2, 1, ['a', 'c']);
+    expect(windows.slots('long', 1)).toStrictEqual(['a', 'c']);
+    windows.keep('long', 1, 1, ['a', 'c']);
+    expect(windows.slots('long', 1)).toStrictEqual(['c']);
+    windows.keep('long', 0, 1, ['c']);
+    expect(windows.slots('long', 1)).toStrictEqual([]);
   });
 
   it('[HVQ-88] a window of 0 milliseconds never opens (invalid)', () => {
@@ -300,7 +356,7 @@ describe('short jobs and the follow window: unit tests generated from this BDD d
     const windows = followWindow(1000);
     windows.open('short', 'a', 0);
     expect(windows.owns('short', 'a', 1)).toBe(false);
-    expect(windows.others('short', 'b', 1)).toBe(0);
+    expect(windows.slots('short', 1)).toStrictEqual([]);
     expect(windows.count('short', 1)).toBe(0);
   });
 });

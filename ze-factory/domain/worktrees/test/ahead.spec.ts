@@ -128,7 +128,13 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
   it('[ADAH-03] row 3 with no local branch and no remote branch adds a new branch, marks it with the ahead mark and the instance, prepares it and writes the note with the head sha (valid)', async () => {
     const { git, exec, files, lock } = made();
     const out = valueOf(await run(makeAhead({ git, lock, files, exec }, inputOf())));
-    expect(out).toStrictEqual({ kind: 'ready', path: PATH, name: 'red-12', sha: MAIN });
+    expect(out).toMatchObject({
+      kind: 'ready',
+      path: PATH,
+      name: 'red-12',
+      sha: MAIN,
+      room: { sha: MAIN, projects: [], steps: {} },
+    });
     const add = git.calls.find((call) => call.method === 'addWorktree');
     expect(add?.args).toStrictEqual([
       { kind: 'new-branch', path: PATH, branch: 'issue-12', base: 'origin/main' },

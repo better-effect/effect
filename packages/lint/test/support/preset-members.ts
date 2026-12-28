@@ -88,6 +88,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'airlock-at-edges',
   'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
@@ -127,11 +128,13 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
+  'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
+  'no-ok-flag-union',
   'no-repo-paths',
+  'airlock-needs-library-call',
 ];
 
 export const TYPES_ROWS: readonly string[] = [

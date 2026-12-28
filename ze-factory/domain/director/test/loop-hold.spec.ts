@@ -72,6 +72,7 @@ describe('loop hold at start: unit tests generated from this BDD description: Gi
         holdAll: () => {
           memories[0]?.beats.set('w-1', {
             beatNow: () => done({ kind: 'beaten', leaseUntil: '' }),
+            hold: (work) => work,
             ownership: () => 'verified',
             stop: () => void stopped.push(parts.clock.now() - SAMPLE_TIME),
           });

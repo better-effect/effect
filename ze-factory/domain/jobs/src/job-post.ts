@@ -11,10 +11,14 @@ import {
 } from './job-lease.ts';
 import { forget, readLeases } from './lease-read.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from './job-lease.ts';
-import { isoOf, tried } from '@better-effect/zf-model';
+import { isoOf, isUnsent, tried } from '@better-effect/zf-model';
 import { LEASE_WINDOW_MS } from './job-lease.ts';
 
 export type Confirmed = 'mine' | 'held' | 'vendor' | 'unread';
+
+export type LeasePosted =
+  | { readonly kind: 'posted'; readonly id: number }
+  | { readonly kind: 'failed'; readonly unsent: boolean };
 
 export interface PostInput {
   readonly self: LeaseSelf;
@@ -27,27 +31,32 @@ export function postLease(
   ports: LeasePorts,
   memory: LeaseMemory,
   input: PostInput,
-): Op<number | undefined> {
-  return op('lease-post')(async (ctx) => {
+): Op<LeasePosted> {
+  return op('lease-post')(async (ctx): Promise<LeasePosted> => {
     const { self, issue, now } = input;
     const leaseUntil = leaseEnd(now);
     const posted = await ctx.use(
       tried(ports.tracker.postComment(issue, lineFor(self, { leaseUntil, run: input.run }))),
     );
-    if (posted.ok) return posted.value.id;
+    if (posted.ok) return { kind: 'posted', id: posted.value.id };
     ports.log.event({
       slot: self.slot,
       event: 'lease-post-failed',
       detail: { class: posted.error.class, why: posted.error.message },
     });
-    if (posted.error.class !== 'ambiguous-write') return undefined;
+    if (posted.error.class !== 'ambiguous-write') {
+      return { kind: 'failed', unsent: isUnsent(posted.error) };
+    }
     forget(memory);
     const read = await ctx.use(tried(ports.tracker.comments(issue, isoOf(now - LEASE_WINDOW_MS))));
-    if (!read.ok) return undefined;
-    return leasesOf(read.value, issue, now).find(
+    if (!read.ok) return { kind: 'failed', unsent: false };
+    const found = leasesOf(read.value, issue, now).find(
       (lease) =>
         lease.holder === self.agentId && lease.job === self.job && lease.leaseUntil === leaseUntil,
-    )?.id;
+    );
+    return found === undefined
+      ? { kind: 'failed', unsent: false }
+      : { kind: 'posted', id: found.id };
   });
 }
 

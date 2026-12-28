@@ -4,9 +4,9 @@ Standard Schema decode, encode and ParseError for @better-effect/core.
 
 ## Entry points
 
-| Import path             | Contents                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `@better-effect/schema` | `decode`, `encode`, `codec`, `jsonSchema`, `ParseError`, `formatIssues`, types |
+| Import path             | Contents                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@better-effect/schema` | `decode`, `encode`, `decodeJSON`, `encodeJSON`, `codec`, `jsonSchema`, `ParseError`, `formatIssues`, types |
 
 ## Validators
 

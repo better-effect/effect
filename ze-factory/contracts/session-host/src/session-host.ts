@@ -17,6 +17,8 @@ export interface HostTerminal {
   readonly slot: string | undefined;
   readonly placement: string | undefined;
   readonly agent: Agent | undefined;
+  readonly foreground?: readonly string[];
+  readonly labels?: Readonly<Record<string, string>>;
   readonly ended?: string;
 }
 export interface HostOpen {

@@ -62,6 +62,10 @@ describe('loop drain: unit tests generated from this BDD description: Given a ru
     expect(sends).toBe(2);
     expect(finished).toBe(1);
     expect(driven.end()?.reason).toBe('drain');
+    const { runId, issue, state } = sampleRun();
+    const ofSlot = parts.log.events.filter((event) => event.runId === runId);
+    expect(ofSlot.map((event) => event.event)).toContain('run-started');
+    for (const event of ofSlot) expect(event).toMatchObject({ issue, state });
   });
 
   it('[ADLP-27] a stop now still starts no task for a launched run (valid)', async () => {

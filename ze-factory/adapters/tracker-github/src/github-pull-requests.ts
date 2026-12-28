@@ -1,4 +1,5 @@
 import { op } from '@better-effect/kernel';
+import { afterSent } from '@better-effect/zf-model';
 import type { EndedPull, TrackerError } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
 import type { ListedPull } from './airlocks/tracker-decode.ts';
@@ -187,14 +188,15 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
         const values = change.add.flatMap((label) => ['-f', `labels[]=${label}`]);
         await ctx.use(call(['api', '-X', 'POST', labels, ...values]));
       }
+      let sent = change.add.length > 0;
       for (const label of change.remove) {
-        await ctx.use(
-          recovering(
-            call(['api', '-X', 'DELETE', `${labels}/${encodeURIComponent(label)}`]),
-            undefined,
-            (error) => (error.status === 404 ? { value: undefined } : undefined),
-          ),
+        const removal = recovering(
+          call(['api', '-X', 'DELETE', `${labels}/${encodeURIComponent(label)}`]),
+          undefined,
+          (error) => (error.status === 404 ? { value: undefined } : undefined),
         );
+        await ctx.use(sent ? afterSent(removal) : removal);
+        sent = true;
       }
     });
 

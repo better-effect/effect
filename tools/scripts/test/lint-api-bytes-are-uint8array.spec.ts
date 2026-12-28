@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { bytesAreUint8Array, outputRoots } from '../lint-api/bytes-are-uint8array.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
@@ -20,6 +23,10 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const sorted = (...rows: readonly string[]): readonly string[] => rows.toSorted();
+
+const CROWD = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']
+  .map((low) => `[name: \`\${string}${low}\${string}${low.toUpperCase()}\${string}\`]: string`)
+  .join('; ');
 
 function check(root: string): readonly ApiFinding[] {
   const { findings } = reportOk(root, [bytesAreUint8Array], SOURCES);
@@ -430,6 +437,9 @@ describe('lint:api/bytes-are-uint8array', () => {
           'name@4 gives out ArrayBuffer (return)',
           'raw@6 gives out DataView (return)',
           'item@7 gives out Buffer (return)',
+          'joined@25 gives out ArrayBuffer (return)',
+          'gapped@33 gives out ArrayBuffer (return)',
+          'shape@35 gives out ArrayBuffer (return)',
           'later@9 gives out ArrayBuffer (return)',
           'slot@12 gives out ArrayBuffer (return)',
           'entry@13 gives out SharedArrayBuffer (return)',
@@ -438,6 +448,312 @@ describe('lint:api/bytes-are-uint8array', () => {
           'first@19 gives out ArrayBuffer (return)',
           'slotted@23 gives out ArrayBuffer (return)',
           'part@24 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-19] a key that partly overlaps a binary index signature reaches it (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function multi<T extends { [name: `key-${string}-end`]: ArrayBuffer }, K extends keyof T & `key-${number}:a${string}`>(key: K): T[K];',
+        'export declare function numbered<T extends { [name: `a${number}b${string}`]: SharedArrayBuffer }, K extends keyof T & `a1${string}`>(key: K): T[K];',
+        'export declare function sized<T extends { [name: `n${bigint}${string}`]: DataView }, K extends keyof T & `${string}-x`>(key: K): T[K];',
+        'export declare function covered<T extends { [name: `${string}-end`]: ArrayBuffer; [name: `key-${string}`]: never }, K extends keyof T & `key-${number}${string}`>(key: K): T[K];',
+        'export declare function plain<T extends { [name: `${string}-suffix`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function loose<T extends { [name: string]: unknown; [name: `${string}-suffix`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function wide<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer }, K extends keyof T & `${string}d${string}e${string}f${string}`>(key: K): T[K];',
+        'export declare function chosen<T extends { [name: string]: unknown; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function indexed<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends number>(key: K): T[K];',
+        'export declare function unrelated<T extends { [name: `x-${string}-end`]: ArrayBuffer }, K extends keyof T & `y-${number}:a${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'multi@1 gives out ArrayBuffer (return)',
+          'numbered@2 gives out SharedArrayBuffer (return)',
+          'sized@3 gives out DataView (return)',
+          'wide@7 gives out ArrayBuffer (return)',
+          'loose@6 gives out ArrayBuffer (return)',
+          'indexed@9 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-20] binary types that a library base carries are findings at our declaration (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare class Store extends Map<string, ArrayBuffer> {}',
+        'export interface Table extends ReadonlyMap<string, Buffer> {}',
+        'export declare class Shelf extends Store {}',
+        'export declare class Cache<T> extends Map<string, T> {}',
+        'export declare function cache(): Cache<SharedArrayBuffer>;',
+        'export declare class Groups<T> extends Map<string, readonly T[]> {}',
+        'export declare class Views extends Groups<DataView> {}',
+        'export declare class Raw extends ArrayBuffer {}',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'Store@1 gives out ArrayBuffer (base type)',
+          'Table@2 gives out Buffer (base type)',
+          'Cache@4 gives out SharedArrayBuffer (base type)',
+          'Groups@6 gives out DataView (base type)',
+          'Raw@8 gives out ArrayBuffer (base type)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-21] [regression] a library base that gives out no bytes is not a finding (valid)',
+    () => {
+      const root = demoRoot(
+        'export interface Sink extends WritableStream<ArrayBuffer> {}',
+        'export declare function sink(): Sink;',
+        'export interface Lookup extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export declare function use(lookup: Lookup): void;',
+        'export declare class Chunk extends Uint8Array<ArrayBuffer> {}',
+        'interface Internal { readonly raw: ArrayBuffer; readonly id: string }',
+        "export interface Shown extends Omit<Internal, 'raw'> {}",
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-22] [regression] a # member is not read (valid)',
+    () => {
+      const root = demoRoot(
+        'export declare class Store { #raw: ArrayBuffer; readonly size: number }',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-23] an alias or a type of ours that only the base of an input names is not reported (valid)',
+    () => {
+      const root = demoRoot(
+        'export type InputBuffer = ArrayBuffer;',
+        'export interface Lookup extends ReadonlyMap<string, InputBuffer> {}',
+        'export declare function use(lookup: Lookup): void;',
+        'export type InputTable = ReadonlyMap<string, ArrayBuffer>;',
+        'export interface Named extends InputTable {}',
+        'export interface Options { readonly raw: ArrayBuffer }',
+        'export interface SendOptions extends Options {}',
+        'export declare function send(named: Named, options: SendOptions): void;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-24] a type argument keeps its own bindings through each base of ours (invalid, valid, exceptional)',
+    () => {
+      const views = demoRoot(
+        'declare class Cache<V> extends Map<string, V> {}',
+        'declare class Wrapped<T> extends Cache<readonly T[]> {}',
+        'export declare class Views extends Wrapped<DataView> {}',
+      );
+      expect(headlinesOf(views)).toStrictEqual(['Cache@1 gives out DataView (base type)']);
+
+      const ports = demoRoot(
+        'interface Port<W> extends WritableStream<W> {}',
+        'export interface Drain<T> extends Port<readonly T[]> {}',
+        'export declare function drain(): Drain<ArrayBuffer>;',
+        'export declare function fill(target: Drain<Buffer>): void;',
+        'type Nested = SharedArrayBuffer | readonly Nested[];',
+        'export declare class Loop extends Map<string, Nested> {}',
+      );
+      expect(headlinesOf(ports)).toStrictEqual(
+        sorted(
+          'Port@1 gives out Buffer (consumer type argument)',
+          'Loop@6 gives out SharedArrayBuffer (base type)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-25] [regression] a base of ours that only an input reaches is not a finding (valid)',
+    () => {
+      const root = demoRoot(
+        'export interface Base extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export interface Lookup extends Base {}',
+        'export declare function use(value: Lookup): void;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-26] a base of ours that an input and an output reach is one finding (invalid)',
+    () => {
+      const root = demoRoot(
+        'export interface Base extends ReadonlyMap<string, ArrayBuffer> {}',
+        'export interface Lookup extends Base {}',
+        'export declare function use(value: Lookup): void;',
+        'export declare function find(): Lookup;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Base@1 gives out ArrayBuffer (base type)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-27] a merged interface is reported at the declaration that writes the library base (invalid)',
+    () => {
+      const root = demoRoot(
+        'interface Tag { readonly tag: string }',
+        'export interface Table extends Tag {}',
+        'export interface Table extends ReadonlyMap<string, ArrayBuffer> {}',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Table@3 gives out ArrayBuffer (base type)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-30] a numeric template key reads a number index signature before a plain string one (invalid, valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function quiet<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function ranked<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function lone<T extends { [index: number]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted('ranked@2 gives out ArrayBuffer (return)', 'lone@3 gives out ArrayBuffer (return)'),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-31] [regression] a number index signature leaves the other numeric template results as they are (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function both<T extends { [index: number]: unknown; [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+        'export declare function prefixed<T extends { [index: number]: never; [name: string]: ArrayBuffer }, K extends keyof T & `1${number}`>(key: K): T[K];',
+        'export declare function named<T extends { [name: string]: ArrayBuffer }, K extends keyof T & `${number}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'both@1 gives out ArrayBuffer (return)',
+          'prefixed@2 gives out ArrayBuffer (return)',
+          'named@3 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-28] [regression] an exported type that only the base of an output names is still read (invalid)',
+    () => {
+      const dropped = demoRoot(
+        'export type Internal = { readonly raw: ArrayBuffer; readonly id: string };',
+        "export interface Shown extends Omit<Internal, 'raw'> {}",
+        'export declare function show(): Shown;',
+      );
+      expect(headlinesOf(dropped)).toStrictEqual([
+        'Internal.raw@1 gives out ArrayBuffer (property)',
+      ]);
+
+      const narrowed = demoRoot(
+        'export type Loose = { readonly raw: ArrayBuffer | Uint8Array };',
+        'export interface Narrow extends Loose { readonly raw: Uint8Array }',
+        'export declare function show(): Narrow;',
+        'export interface Wide { readonly raw: SharedArrayBuffer | Uint8Array }',
+        'export interface Tight extends Wide { readonly raw: Uint8Array }',
+        'export declare function tight(): Tight;',
+      );
+      expect(headlinesOf(narrowed)).toStrictEqual(
+        sorted(
+          'Loose.raw@1 gives out ArrayBuffer (property)',
+          'Wide.raw@4 gives out SharedArrayBuffer (property)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-29] [regression] a string signature that yields to a number or a template signature is not read (valid) @DL-353',
+    () => {
+      const root = demoRoot(
+        'export declare function counted<T extends { [index: number]: string; [name: string]: string | ArrayBuffer }, K extends number>(key: K): T[K];',
+        'export declare function prefixed<T extends { [name: string]: string | ArrayBuffer; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+});
+
+describe('lint:api/bytes-are-uint8array, the overlap of template keys', () => {
+  afterEach(removeFixtureRoots);
+
+  it(
+    '[BA-30] an overlap beyond three text placeholders is found, and only when a key proves it (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function mapped<T extends { [name: `id-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & `i${string}-A${string}`>(key: K): T[K];',
+        'export declare function loosened<T extends { [name: `${any}-raw`]: ArrayBuffer }, K extends keyof T & `raw${string}w`>(key: K): T[K];',
+        'export declare function digits<T extends { [name: `v${number}`]: ArrayBuffer }, K extends keyof T & `${string}1${string}2${string}3${string}`>(key: K): T[K];',
+        'export declare function pointed<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `${string}.${string}`>(key: K): T[K];',
+        'export declare function ordered<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer; [name: `${string}a${string}d${string}`]: string }, K extends keyof T & `${string}d${string}e${string}f${string}`>(key: K): T[K];',
+        'export declare function shut<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer; [name: `z${string}`]: never }, K extends keyof T & `z${string}d${string}e${string}f${string}`>(key: K): T[K];',
+        'export declare function worded<T extends { [name: `v${number}`]: ArrayBuffer }, K extends keyof T & `${string}y${string}z${string}w${string}`>(key: K): T[K];',
+        'export declare function cased<T extends { [name: `id-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & `id-a${string}`>(key: K): T[K];',
+        'export declare function named<T extends { [name: `n${bigint}`]: ArrayBuffer; n1: never }, K extends keyof T & `${string}1`>(key: K): T[K];',
+        'export declare function binary<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `0b${string}`>(key: K): T[K];',
+        'export declare function octal<T extends { [name: `${number}`]: ArrayBuffer }, K extends keyof T & `0o${string}`>(key: K): T[K];',
+        'export declare function coded<T extends { [name: `n${bigint}`]: ArrayBuffer }, K extends keyof T & `n0b${string}`>(key: K): T[K];',
+        `export declare function thronged<T extends { [name: \`\${string}1\${string}2\${string}3\${string}\`]: ArrayBuffer; ${CROWD} }, K extends keyof T & \`\${string}4\${string}5\${string}6\${string}\`>(key: K): T[K];`,
+        'export declare function padded<T extends { [name: `${number}-${Uppercase<string>}`]: ArrayBuffer }, K extends keyof T & ` ${string}1${string}2${string}A${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'mapped@1 gives out ArrayBuffer (return)',
+          'loosened@2 gives out ArrayBuffer (return)',
+          'digits@3 gives out ArrayBuffer (return)',
+          'pointed@4 gives out ArrayBuffer (return)',
+          'ordered@5 gives out ArrayBuffer (return)',
+          'named@9 gives out ArrayBuffer (return)',
+          'binary@10 gives out ArrayBuffer (return)',
+          'octal@11 gives out ArrayBuffer (return)',
+          'coded@12 gives out ArrayBuffer (return)',
+          'thronged@13 gives out ArrayBuffer (return)',
+          'padded@14 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-31] [regression] an overlap next to ten other signatures, with a space as the number, or with an intersection as the signature stays found (invalid)',
+    () => {
+      const root = demoRoot(
+        `export declare function crowded<T extends { [name: \`\${string}-suffix\`]: ArrayBuffer; ${CROWD} }, K extends keyof T & \`prefix-\${string}\`>(key: K): T[K];`,
+        'export declare function spaced<T extends { [name: `${number}px`]: ArrayBuffer }, K extends keyof T & ` ${string}`>(key: K): T[K];',
+        'export declare function crossed<T extends { [name: `x${string}` & `${string}x`]: ArrayBuffer }, K extends keyof T & `${string}-${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'crowded@1 gives out ArrayBuffer (return)',
+          'spaced@2 gives out ArrayBuffer (return)',
+          'crossed@3 gives out ArrayBuffer (return)',
         ),
       );
     },

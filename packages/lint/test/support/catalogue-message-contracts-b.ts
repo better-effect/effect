@@ -6,6 +6,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
       "use this op's own `fail` and declare the error in this op's spec",
     ],
+    foreignUse: [
+      "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+      "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+    ],
   },
   'no-result-in-factory': {
     resultInFactory: [
@@ -29,11 +33,11 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   },
   'airlock-at-edges': {
     airlockOutsideEdge: [
-      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
     ],
     borderConfigUnreadable: [
-      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
       'make `{{config}}` valid JSON; comments are allowed in it',
     ],
   },
@@ -109,6 +113,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
     ],
   },
   'no-throwing-parse': {
@@ -247,6 +255,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
     ],
+    unwrapInAirlock: [
+      '`unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost',
+      'check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it',
+    ],
     unwrapOutsideEdge: [
       '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
       'move the call into a file under `{{borders}}` and export that function from there',
@@ -304,6 +316,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
     ],
+    transientDeadlock: [
+      'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+      "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+    ],
   },
   'no-mixed-breakers': {
     mixedBreakers: [
@@ -341,6 +357,22 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ioOutsideOp: [
       'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
+    ],
+  },
+  'no-unwrap-as-throw': {
+    unwrapAsThrow: [
+      '`unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see',
+      'call `panic(<error>)` with the value itself',
+    ],
+    callPanic: [
+      '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
+      'replace the call with `panic(<value>)`',
+    ],
+  },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
     ],
   },
 };

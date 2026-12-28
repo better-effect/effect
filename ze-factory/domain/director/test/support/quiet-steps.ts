@@ -59,7 +59,6 @@ export function quietSteps(): Steps {
     retryStart: () => done({ start: 'ready' }),
     endSession: () => done('skipped'),
     postStartLine: () => done(1),
-    postEndLine: () => done({ kind: 'posted', id: 1 }),
     beatStartLine: () => done({ kind: 'skipped', why: 'no-start-comment' }),
     followSweepLog: () => done({ kind: 'same' }),
     sendOrder: () => done({ kind: 'started', beat: true }),
@@ -71,6 +70,7 @@ export function quietSteps(): Steps {
       done({ claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined }),
     startBeat: () => ({
       beatNow: () => done({ kind: 'stopped' }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     }),
@@ -82,7 +82,7 @@ export function quietSteps(): Steps {
     mayLiftHold: () => false,
     drain: () => done('empty'),
     stopNow: () => done({ exit: undefined, live: [] }),
-    endAll: () => done({ exit: 0, endPosted: true, lines: ['ended'] }),
+    endAll: () => done({ exit: 0, lines: ['ended'] }),
     standOnBase: () => done({ mainSha: 'a', dirty: [], newerSelf: false }),
     healMainClone: () => done({ kind: 'clean' }),
     prepareOrder: () =>
@@ -118,6 +118,7 @@ export function quietSteps(): Steps {
     finishRun: () => done({ kind: 'no-run' }),
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
+    checkNewCode: () => done({ sha: 'b'.repeat(40), problems: [] }),
     probeHold: () => done({ kind: 'passed' }),
     postHoldEscalation: () => done(true),
     housekeeping: () => done(QUIET_REPORT),

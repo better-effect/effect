@@ -12,6 +12,7 @@ import {
   asideStampNameOf,
   asideStampOf,
   isCarriedHow,
+  isSamePath,
   makeRoom,
   roomPathOf,
   scratchRootOf,
@@ -37,10 +38,6 @@ export interface PlaceFacts {
 export type PlaceVerdict =
   | { readonly kind: 'ok'; readonly place: HarnessPlace }
   | { readonly kind: 'refused'; readonly why: string };
-
-function same(left: string, right: string): boolean {
-  return path.resolve(left) === path.resolve(right);
-}
 
 function writableOf(facts: PlaceFacts, root: string): readonly string[] {
   const { commonDir } = facts;
@@ -91,9 +88,9 @@ function sharedPrivately(facts: PlaceFacts, folders: readonly string[]): string 
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
-  const clone = folders.find((folder) => same(folder, facts.mainClone));
+  const clone = folders.find((folder) => isSamePath(folder, facts.mainClone));
   if (clone !== undefined) return `the writable set holds the main clone ${clone}`;
-  const common = folders.find((folder) => same(folder, facts.commonDir));
+  const common = folders.find((folder) => isSamePath(folder, facts.commonDir));
   if (common !== undefined) return `the writable set holds the git directory ${common}`;
   const above = folders.find((folder) => holds(folder, facts.mainClone));
   if (above !== undefined)
@@ -102,7 +99,9 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
   if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
   const shared = sharedPrivately(facts, folders);
   if (shared !== undefined) return shared;
-  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
+  return isSamePath(root, facts.mainClone)
+    ? `the root is the main clone ${root}`
+    : gitDirRefusal(facts);
 }
 
 function placeWith(input: {
@@ -294,17 +293,6 @@ export function factsOf(
   };
 }
 
-function guardDirOf(
-  c: WiringContext,
-  input: { readonly gitDir: string | undefined; readonly room: string | undefined },
-): Op<string | undefined, StateError> {
-  return op<{ errors: StateError }>('place-guard-dir')(async (ctx) =>
-    input.gitDir === undefined && input.room !== undefined
-      ? ctx.use(gitDirOf(c, input.room))
-      : undefined,
-  );
-}
-
 interface ReplyAsk {
   readonly slot: string;
   readonly record: SlotRecord;
@@ -329,6 +317,37 @@ export function replyOrVerdict(c: WiringContext, input: ReplyAsk): HarnessPlace 
   return undefined;
 }
 
+function needsNoRoom(c: WiringContext, record: SlotRecord, run: RunRecord): boolean {
+  const { orderSpeed, sandboxWorkOrders } = c.plan.config;
+  if (sandboxWorkOrders || record.role !== 'worker' || run.orderDigest === undefined) return false;
+  return orderSpeed?.lazyRoomHarnesses?.includes(record.harness) === true;
+}
+
+interface RootRoom {
+  readonly room: string | undefined;
+  readonly guardDir: string | undefined;
+}
+
+const NO_ROOM: RootRoom = Object.freeze({ room: undefined, guardDir: undefined });
+
+function rootRoomOf(
+  c: WiringContext,
+  input: { readonly record: SlotRecord; readonly run: RunRecord; readonly reported: Set<string> },
+): Op<RootRoom, StateError> {
+  const { record, run, reported } = input;
+  const { slot, role } = record;
+  return op<{ errors: StateError }>('place-root-room')(async (ctx) => {
+    if (needsNoRoom(c, record, run)) {
+      const { mainClone, config } = c.plan;
+      const room = slotRoomPathOf(mainClone, config.worktreesFolder, slot);
+      return { room, guardDir: undefined };
+    }
+    const room = await ctx.use(roomOf(c, { slot, runID: run.runId, role, reported }));
+    const guardDir = room === undefined ? undefined : await ctx.use(gitDirOf(c, room));
+    return { room, guardDir };
+  });
+}
+
 export function placeFor(
   c: WiringContext,
 ): (slot: string) => Op<HarnessPlace | undefined, StateError> {
@@ -341,13 +360,11 @@ export function placeFor(
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
+      c.memory.heldRuns.add(run.runId);
       const worktree = run.worktree?.path;
       const gitDir = worktree === undefined ? undefined : await ctx.use(gitDirOf(c, worktree));
-      const room =
-        worktree === undefined
-          ? await ctx.use(roomOf(c, { slot, runID: run.runId, role: record.role, reported }))
-          : undefined;
-      const guardDir = await ctx.use(guardDirOf(c, { gitDir, room }));
+      const { room, guardDir } =
+        worktree === undefined ? await ctx.use(rootRoomOf(c, { record, run, reported })) : NO_ROOM;
       const verdict = placeOfFacts(
         factsOf(c, run, { worktree, gitDir, guardDir }),
         room,

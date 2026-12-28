@@ -171,7 +171,7 @@ async function passThroughCase(schemas: FamilySchemas): Promise<CaseSummary> {
     functionCalls += 1;
   };
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
+    // eslint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
     then(): void {
       thenCalls += 1;
     },
@@ -310,7 +310,7 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
 async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> {
   let calls = 0;
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
+    // eslint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
     then(resolve: (value: string) => void): void {
       calls += 1;
       resolve(ADOPTED);

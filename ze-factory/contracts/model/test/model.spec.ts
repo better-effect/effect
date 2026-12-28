@@ -146,7 +146,7 @@ describe('model: unit tests generated from this BDD description: Given a login, 
 
   it('[ADM-22] a state file with no holds, with holds, with environment ends and with a gate fault issue validates, and a bad scope or cause does not (valid, invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',

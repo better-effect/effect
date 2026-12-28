@@ -1,7 +1,8 @@
 import { scope, timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { execCall, HOST } from './airlocks/exec-call.ts';
+import { EXEC_GROUPS, execCall, HOST } from './airlocks/exec-call.ts';
+import type { TraceParent } from './exec-environment.ts';
 import { endLiveGroups } from './exec-force.ts';
 import { KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
@@ -14,6 +15,7 @@ export interface ExecOptions {
   readonly denied?: DeniedVariables;
   readonly pipeGrace?: number;
   readonly host?: ExecHost;
+  readonly traceParent?: TraceParent;
 }
 
 function late(): Op<undefined> {
@@ -43,12 +45,24 @@ export function execOf(base: Environment, options: ExecOptions = {}): Exec {
   return (input) =>
     op<{ errors: ExecError }>('exec')(async (ctx) => {
       const clean: { output: ExecOutput | undefined } = { output: undefined };
-      const call = execCall(base, grace, input, options.denied, hostOf(options), (output) => {
-        clean.output = output;
-      });
+      const call = execCall(
+        base,
+        grace,
+        input,
+        options.denied,
+        hostOf(options),
+        (output) => {
+          clean.output = output;
+        },
+        options.traceParent,
+      );
       const output = await ctx.use(endedInLimit(call, input.timeout));
       return output ?? clean.output ?? ctx.fail(timeoutFailure(input));
     });
+}
+
+export function liveExecGroups(): number {
+  return EXEC_GROUPS.list().length;
 }
 
 export const FORCE_END_MS = 2000;

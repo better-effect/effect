@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok, op, run } from '@better-effect/kernel';
 import { CheckFailed, HOME_FILES, StateError } from '@better-effect/zf-model';
+import { sampleFlags } from '@better-effect/zf-testkit';
 import type { Steps } from '../src/steps.ts';
 import { ensureWaitMs } from '../src/start-retry.ts';
 import { stopKind } from '../src/stop.ts';
@@ -29,7 +30,7 @@ function failing(): ReturnType<Steps['ensureSlots']> {
     );
 }
 
-describe('start retry: unit tests generated from this BDD description: Given a loop whose ensureSlots fails at the start, When the failure is no state fault, Then it is tried again with waits of 5 s, 10 s and so on up to 5 minutes, a signal during the wait ends the runner with exit 0 and the reason drain, a stop word during a resume stop ends it with exit 0 as well (RSM-78), and a state fault still fails at once', () => {
+describe('start retry: unit tests generated from this BDD description: Given a loop whose ensureSlots fails at the start, When the failure is no state fault, Then it is tried again with waits of 5 s, 10 s and so on up to 5 minutes, a signal during the wait ends the runner with exit 0 and the reason drain, a stop word during a resume stop ends it with exit 0 as well (RSM-78), and a state fault still fails at once; and Given a plan with its own jobs or only the flag, Then ensureSlots gets the jobs of the plan, else those of the flag', () => {
   it('[ADBF-01] the second try passes after one wait, and each failed try logs ensure-slots-retry (valid)', async () => {
     let tries = 0;
     const parts = build({
@@ -102,6 +103,34 @@ describe('start retry: unit tests generated from this BDD description: Given a l
       parts.signals.send('SIGINT');
       expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
       expect(driven.end()).toMatchObject({ exit: 0, reason: 'drain' });
+    }
+  });
+
+  it('[ADBF-04] ensureSlots gets the jobs of the plan with no --jobs flag, the jobs of the flag when the plan names none, and an empty plan list wins over the flag (valid, exceptional)', async () => {
+    const flags = { ...sampleFlags(), once: false };
+    const cases = [
+      { plan: { flags, jobs: ['triage'] as const }, wanted: ['triage'] },
+      { plan: { flags: { ...flags, jobs: ['sweep'] as const } }, wanted: ['sweep'] },
+      { plan: { flags: { ...flags, jobs: ['sweep'] as const }, jobs: [] }, wanted: [] },
+    ];
+    for (const { plan, wanted } of cases) {
+      const given: (readonly string[] | undefined)[] = [];
+      const parts = build(
+        {
+          ensureSlots: (input) => {
+            given.push(input.jobs);
+            return done(REPORT);
+          },
+        },
+        undefined,
+        undefined,
+        plan,
+      );
+      const driven = drive(parts);
+      await driven.until(() => given.length > 0, 6);
+      expect(given[0]).toStrictEqual(wanted);
+      parts.signals.send('SIGINT');
+      await driven.until(() => driven.end() !== undefined);
     }
   });
 

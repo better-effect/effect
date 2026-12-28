@@ -45,9 +45,12 @@ export function pluginsOf(
   return harnessRegistry(hostOf(source, listedIDs), factories);
 }
 
-export function deniedOfFactories(factories: readonly HarnessFactory[] = HARNESSES): Probed {
+export function deniedOfFactories(
+  factories: readonly HarnessFactory[] = HARNESSES,
+  place: Pick<HarnessSource, 'env' | 'userHome'> = { env: {}, userHome: '' },
+): Probed {
   let touches = 0;
-  const probe = probeHost({}, '', () => {
+  const probe = probeHost(place.env, place.userHome, () => {
     touches += 1;
   });
   const impure: string[] = [];

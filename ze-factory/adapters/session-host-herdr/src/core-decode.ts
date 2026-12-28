@@ -170,13 +170,16 @@ export function toTerminalRow(
   if (name === undefined || address === undefined) return undefined;
   const labels = labelsOf(terminal);
   const ended = endedOf(terminal);
+  const foreground = ended === undefined ? toForeground(terminal) : undefined;
   return {
     ...(ended === undefined ? {} : { ended }),
+    ...(foreground === undefined ? {} : { foreground }),
     name,
     address,
     ours: ownedBy(labels),
     slot: labels[CORE_LABELS.slot],
     placement: labels[HERDR_LABELS.space],
+    labels,
     agent: toAgent(terminal, harnessOf),
   };
 }
