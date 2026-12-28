@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T153809Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5323 with two critical findings. STRM-287-8 expects a native read to remain pending after cancel, and AC3 no longer exercises ordered delivery directly from an async generator. Both fixes fit R1.",
+  "verification": "I read the approved criteria, branch diff, repair and specs at 2853194335. inputs/test-report.md shows the same failures on head and merged main in edges.spec.ts (7/7), iteration.spec.ts (13/13) and operators.spec.ts (8/9), all NotImplemented. The four tools specs passed 4, 84, 24 and 6.\nAC1–2 import five values and matching kit exports. STRM-01 passed and inputs/test-report-r1.md shows kit 12/12 including KR-07.\nAC3–9 operators check order, promise identity, lazy reopening, index reset, serial map, awaited tap, early break and five failure paths closing once. STRM-07 typechecks filter narrowing and signal contexts in gate-1-red-lint-types.log. AC3 lost direct generator ordering when counting became a wrapper.\nAC10–14,18–19,21–23 iteration checks exact pulls, ordered overlapping reads, one close, pending stops, original failures, immediate abort, generator cleanup, close failure priority, independent signals and single getter/proxy reads.\nAC15–16,24 edges checks demand, cancellation, errors, lock release and 31 stop timings per outcome. inputs/test-report-r1-2.md on the scratch prototype shows operators 9/9, iteration 13/13, edges 6/7. STRM-287-8 at line 136 got [true,false] versus [false,false] (AssertionError). Six probes passed including direct generator order and native read completion while cancel waits through both gates.\nAC17 RED gates passed including lint, build and format. CI remains pending. AC20 seven public declarations have blocks and pages. Doc pages passed 8/8 on the merge in test-report-r1.md. GREEN owes runnable samples. The verdict maps each AC to its cases and remaining gaps.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
