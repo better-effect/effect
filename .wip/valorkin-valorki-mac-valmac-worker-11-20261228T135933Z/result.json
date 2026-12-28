@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T135933Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "repair-a-test",
+  "summary": "The all-only fixture flush stabilizes the LVR-14 snapshot. The director reports all four combinator cases passing; no cases changed.",
+  "verification": "AC 19 scenario: hold both children of `all`, release the first while the second remains held, then expect snapshots [outer, first, second], [outer, second], and []; both children retain outer as parent and the final result is ok. LVR-14 asserts this; director report inputs/test-report-r2.md says the spec exits 0 with 4 passed and 0 failed. LVR-15–17 pass unchanged. AC 1–18 are untouched by this fixture-only repair; their existing evidence remains the round 8 RED review at inputs/pr-comments.json (review comment 8149625359). Preflight reports r1-1-core-typecheck.log, r1-2-core-lint.log and r1-3-tools-changed-lint.log all exit 0; changed-lint reports 0 findings.",
+  "expectedRedFailures": false,
+  "change": {
+    "base": "983122ab2d7070409a8734781faf7445e5e5709d",
+    "message": "test(core): stabilize all combinator registry snapshot"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/responsibilities/red/repair-a-test.md",
+      "ai-sdlc/common-knowledge/pipeline/test-repair.md",
+      "ai-sdlc/common-knowledge/scope/test-repair.md",
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/common-knowledge/codes.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/any-stage/settle-with-a-written-rule.md"
+    ],
+    "offPath": []
+  }
+}

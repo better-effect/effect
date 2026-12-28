@@ -1,0 +1,53 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T14:13:50.091Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-466/packages/core"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 4,
+    "failedTests": 0,
+    "passedTests": 4,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 447,
+    "build": 23,
+    "tests": 424
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/live-registry-combinators.spec.ts :: live registry children under core combinators > [LVR-14] records children of all and removes them after completion
+- test/live-registry-combinators.spec.ts :: live registry children under core combinators > [LVR-15] keeps the race loser until its held body ends
+- test/live-registry-combinators.spec.ts :: live registry children under core combinators > [LVR-16] keeps the any loser until its held body ends
+- test/live-registry-combinators.spec.ts :: live registry children under core combinators > [LVR-17] records a timeout child under its caller
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

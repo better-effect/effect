@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-11 model=gpt-6-luna run=valorkin/valorki-mac/valmac-worker-11@20261228T135933Z outcome=handed-off off-path=0 tokens=1210277 tokens-in=58043 tokens-cached=1141003 tokens-out=11231 cost=0.0231 price=2026-12-24 usage=reported issue=466 stage=red round=9 harness=codex stage-since=2026-12-28T13:58:25Z claimed=2026-12-28T13:59:49Z ended=2026-12-28T14:16:26Z agent-s=173 gates-s=419 heavy-wait-s=67 class=none gate=none
+read: tasks/work-a-work-order.md responsibilities/work/read-your-work-order.md responsibilities/red/actualize-the-plan.md responsibilities/red/repair-a-test.md common-knowledge/pipeline/test-repair.md common-knowledge/scope/test-repair.md responsibilities/red/hand-off-failing-tests.md responsibilities/work/write-the-result.md common-knowledge/codes.md common-knowledge/commands/test-a-project.md routes/when-you-need-a-decision.md responsibilities/any-stage/settle-with-a-written-rule.md
+steps: claim-an-item:134,in-red:863
+self-check: clean
+summary: The all-only fixture flush stabilizes the LVR-14 snapshot. The director reports all four combinator cases passing; no cases changed.

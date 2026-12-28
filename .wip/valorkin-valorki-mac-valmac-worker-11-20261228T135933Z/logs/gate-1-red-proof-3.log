@@ -1,0 +1,53 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T14:14:19.539Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-466/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 4,
+    "failedTests": 0,
+    "passedTests": 4,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 7336,
+    "build": 89,
+    "tests": 7247
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/module-state-root.spec.ts :: module-state at the root gate > [MS-01] the root ESLint config turns the rule on for package sources (valid)
+- scripts/test/module-state-root.spec.ts :: module-state at the root gate > [MS-02] [regression] specs, tool scripts and test support are left alone (invalid scope)
+- scripts/test/module-state-root.spec.ts :: module-state at the root gate > [MS-03] the report finds nothing in the repository (valid)
+- scripts/test/module-state-root.spec.ts :: module-state at the root gate > [MS-04] the depth line and the live registry holder are the only disables of the rule in package sources (valid and exceptional)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
