@@ -46,6 +46,7 @@ const PICK_SUITES: readonly string[] = [
 ];
 const PROCESS_DOCS_SUITES: readonly string[] = [
   'form-checks',
+  'layout',
   'm2',
   'process-doc',
   'process-trace',
