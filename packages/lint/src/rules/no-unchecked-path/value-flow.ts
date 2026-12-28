@@ -7,6 +7,7 @@ import {
   aliasOf,
   ARGUMENT_VECTOR,
   argumentIndex,
+  arrayLengthOf,
   bare,
   constantOf,
   elementOf,
@@ -23,7 +24,8 @@ import {
   MODULE_HOLDERS,
   patternProperty,
   propertyOf,
-  slotsOf,
+  possibleArrayElementsAt,
+  possibleArrayElementsOf,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
@@ -278,19 +280,61 @@ function followMember(walk: Walk, member: NodeRecord, keys: Keys): string | unde
 }
 
 function followSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
-  const { items, isComplete } = slotsOf(walk.reading, array, new Set());
-  if (!isComplete) return firstSource(walk, listOf(array['elements']));
-  let kept = items;
+  const length = arrayLengthOf(walk.reading, array);
+  if (length === undefined) {
+    let offset = 0;
+    let limit = Number.POSITIVE_INFINITY;
+    let at = 0;
+    let key = keys[at];
+    while (isSpan(key)) {
+      if (key.from < 0 || key.to < 0) {
+        return firstSource(walk, possibleArrayElementsOf(walk.reading, array));
+      }
+      offset += key.from;
+      limit = Math.min(limit, offset + key.to - key.from);
+      at += 1;
+      key = keys[at];
+    }
+    const rest = keys.slice(at + 1);
+    if (isIndex(key) && Number(key) >= 0 && Number(key) < limit - offset) {
+      return firstSource(
+        walk,
+        possibleArrayElementsAt(walk.reading, array, offset + Number(key)),
+        rest,
+      );
+    }
+    if (key !== undefined) return undefined;
+    return firstSource(walk, possibleArrayElementsOf(walk.reading, array), rest);
+  }
+  let start = 0;
+  let end = length;
   let at = 0;
   let key = keys[at];
   while (isSpan(key)) {
-    kept = kept.slice(key.from, key.to);
+    const currentLength = end - start;
+    const from =
+      key.from < 0 ? Math.max(currentLength + key.from, 0) : Math.min(key.from, currentLength);
+    const to = key.to < 0 ? Math.max(currentLength + key.to, 0) : Math.min(key.to, currentLength);
+    start += from;
+    end = Math.max(start, start + to - from);
     at += 1;
     key = keys[at];
   }
   const rest = keys.slice(at + 1);
-  if (isIndex(key)) return follow(walk, kept.at(Number(key)), rest);
-  return firstSource(walk, kept, key === undefined ? rest : NO_KEYS);
+  const selectedLength = end - start;
+  if (isIndex(key)) {
+    const position = Number(key);
+    const index = position < 0 ? selectedLength + position : position;
+    return index < 0 || index >= selectedLength
+      ? undefined
+      : follow(walk, elementOf(walk.reading, array, String(start + index))?.element, rest);
+  }
+  if (key !== undefined) return undefined;
+  for (let index = start; index < end; index += 1) {
+    const source = follow(walk, elementOf(walk.reading, array, String(index))?.element, rest);
+    if (source !== undefined) return source;
+  }
+  return undefined;
 }
 
 function followArray(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
@@ -299,7 +343,13 @@ function followArray(walk: Walk, array: NodeRecord, keys: Keys): string | undefi
   const selected = elementOf(walk.reading, array, key);
   if (selected !== undefined) return follow(walk, selected.element, rest);
   const isAnyEntry = key === undefined || isIndex(key);
-  return firstSource(walk, listOf(array['elements']), isAnyEntry ? rest : NO_KEYS);
+  return firstSource(
+    walk,
+    isIndex(key) && Number(key) >= 0
+      ? possibleArrayElementsAt(walk.reading, array, Number(key))
+      : possibleArrayElementsOf(walk.reading, array),
+    isAnyEntry ? rest : NO_KEYS,
+  );
 }
 
 function holderImport(reading: FileReading, node: unknown): ImportedName | undefined {

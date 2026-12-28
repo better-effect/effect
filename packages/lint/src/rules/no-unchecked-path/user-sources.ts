@@ -213,27 +213,56 @@ function arrayOf(reading: FileReading, node: unknown): NodeRecord | undefined {
   return target?.['type'] === 'ArrayExpression' ? target : undefined;
 }
 
-export interface Slots {
-  readonly items: readonly unknown[];
-  readonly isComplete: boolean;
+interface ArrayPart {
+  readonly element: unknown;
+  readonly length: number | undefined;
+  readonly shape: ArrayShape | undefined;
 }
 
-export function slotsOf(reading: FileReading, array: NodeRecord, seen: Set<NodeRecord>): Slots {
-  seen.add(array);
-  const items: unknown[] = [];
+interface ArrayShape {
+  readonly parts: readonly ArrayPart[];
+  readonly length: number | undefined;
+}
+
+function arrayShapeOf(
+  reading: FileReading,
+  array: NodeRecord,
+  cache: Map<NodeRecord, ArrayShape | undefined>,
+  active: Set<NodeRecord>,
+): ArrayShape | undefined {
+  if (cache.has(array)) return cache.get(array);
+  if (active.has(array)) return undefined;
+  active.add(array);
+  const parts: ArrayPart[] = [];
+  let length: number | undefined = 0;
   for (const element of listOf(array['elements'])) {
     if (!isRecord(element) || element['type'] !== 'SpreadElement') {
-      items.push(element);
+      parts.push({ element, length: 1, shape: undefined });
+      if (length !== undefined) length += 1;
       continue;
     }
     const inner = arrayOf(reading, element['argument']);
-    if (inner === undefined || seen.has(inner)) return { items, isComplete: false };
-    const spread = slotsOf(reading, inner, seen);
-    items.push(...spread.items);
-    if (!spread.isComplete) return { items, isComplete: false };
+    const shape = inner === undefined ? undefined : arrayShapeOf(reading, inner, cache, active);
+    const partLength = shape?.length;
+    parts.push({ element: element['argument'], length: partLength, shape });
+    if (length !== undefined && partLength !== undefined) length += partLength;
+    else length = undefined;
   }
-  seen.delete(array);
-  return { items, isComplete: true };
+  active.delete(array);
+  const shape = { parts, length };
+  cache.set(array, shape);
+  return shape;
+}
+
+function elementAt(shape: ArrayShape, index: number): unknown {
+  let offset = index;
+  for (const part of shape.parts) {
+    if (part.length === undefined || offset < part.length) {
+      return part.shape === undefined ? part.element : elementAt(part.shape, offset);
+    }
+    offset -= part.length;
+  }
+  return undefined;
 }
 
 export interface Selected {
@@ -244,10 +273,115 @@ export function elementOf(reading: FileReading, node: unknown, key: unknown): Se
   if (!isIndex(key)) return undefined;
   const array = arrayOf(reading, node);
   if (array === undefined) return undefined;
-  const { items, isComplete } = slotsOf(reading, array, new Set());
+  const shape = arrayShapeOf(reading, array, new Map(), new Set());
+  if (shape?.length === undefined) return undefined;
   const position = Number(key);
-  const isKnown = isComplete || (position >= 0 && position < items.length);
-  return isKnown ? { element: items.at(position) } : undefined;
+  const index = position < 0 ? shape.length + position : position;
+  if (index < 0 || index >= shape.length) return undefined;
+  return { element: elementAt(shape, index) };
+}
+
+export function arrayLengthOf(reading: FileReading, node: unknown): number | undefined {
+  const array = arrayOf(reading, node);
+  return array === undefined
+    ? undefined
+    : arrayShapeOf(reading, array, new Map(), new Set())?.length;
+}
+
+export function possibleArrayElementsOf(
+  reading: FileReading,
+  array: NodeRecord,
+): readonly unknown[] {
+  const elements: unknown[] = [];
+  const seen = new Set<NodeRecord>();
+  const visit = (current: NodeRecord): void => {
+    if (seen.has(current)) return;
+    seen.add(current);
+    for (const element of listOf(current['elements'])) {
+      if (isRecord(element) && element['type'] === 'SpreadElement') {
+        const inner = arrayOf(reading, element['argument']);
+        if (inner === undefined) elements.push(element['argument']);
+        else visit(inner);
+      } else {
+        elements.push(element);
+      }
+    }
+  };
+  visit(array);
+  return elements;
+}
+
+export function possibleArrayElementsAt(
+  reading: FileReading,
+  array: NodeRecord,
+  index: number,
+): readonly unknown[] {
+  const shape = arrayShapeOf(reading, array, new Map(), new Set());
+  if (shape === undefined) return possibleArrayElementsOf(reading, array);
+  let offset = index;
+  const candidates: unknown[] = [];
+  for (let partIndex = 0; partIndex < shape.parts.length; partIndex += 1) {
+    const part = shape.parts[partIndex];
+    if (part === undefined) continue;
+    if (part.length !== undefined) {
+      if (offset < part.length) {
+        return part.shape === undefined
+          ? [part.element]
+          : possibleArrayElementsAtShape(part.shape, offset);
+      }
+      offset -= part.length;
+      continue;
+    }
+    if (part.shape === undefined) candidates.push(part.element);
+    else
+      for (const element of possibleArrayElementsAtShape(part.shape, offset))
+        candidates.push(element);
+    for (const later of shape.parts.slice(partIndex + 1)) {
+      if (later.shape === undefined) candidates.push(later.element);
+      else for (const element of allArrayElements(later.shape)) candidates.push(element);
+    }
+    return candidates;
+  }
+  return candidates;
+}
+
+function possibleArrayElementsAtShape(shape: ArrayShape, index: number): readonly unknown[] {
+  let offset = index;
+  const candidates: unknown[] = [];
+  for (let partIndex = 0; partIndex < shape.parts.length; partIndex += 1) {
+    const part = shape.parts[partIndex];
+    if (part === undefined) continue;
+    if (part.length !== undefined) {
+      if (offset < part.length) {
+        return part.shape === undefined
+          ? [part.element]
+          : possibleArrayElementsAtShape(part.shape, offset);
+      }
+      offset -= part.length;
+      continue;
+    }
+    if (part.shape === undefined) candidates.push(part.element);
+    else
+      for (const element of possibleArrayElementsAtShape(part.shape, offset))
+        candidates.push(element);
+    for (const later of shape.parts.slice(partIndex + 1)) {
+      if (later.shape === undefined) candidates.push(later.element);
+      else for (const element of allArrayElements(later.shape)) candidates.push(element);
+    }
+    return candidates;
+  }
+  return candidates;
+}
+
+function allArrayElements(shape: ArrayShape, seen = new Set<ArrayShape>()): readonly unknown[] {
+  if (seen.has(shape)) return [];
+  seen.add(shape);
+  const elements: unknown[] = [];
+  for (const part of shape.parts) {
+    if (part.shape === undefined) elements.push(part.element);
+    else for (const element of allArrayElements(part.shape, seen)) elements.push(element);
+  }
+  return elements;
 }
 
 export function propertyOf(
