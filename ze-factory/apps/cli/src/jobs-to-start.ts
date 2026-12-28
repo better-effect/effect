@@ -7,6 +7,7 @@ import type { UsableHarness } from './checks.ts';
 
 export const JOB_KEY_OFF = 'the config key jobs.fromAnswer is off and --jobs does not name it';
 export const JOB_NOT_OFFERED = 'its harness or model is not offered now';
+const JOB_UNKNOWN = 'this build does not know the job';
 
 export interface JobsToStart {
   readonly flagged: readonly JobName[];
@@ -39,6 +40,12 @@ function clashOf(kept: readonly Kept[], flagged: readonly JobName[]): LeftOutJob
   return { job, reason: `it runs on the vendor of the ${partnerIn(pair, job)}` };
 }
 
+function unknownIn(lines: readonly JobLine[]): readonly LeftOutJob[] {
+  return [...new Set(lines.map(({ job }) => job))]
+    .filter((job) => !JOB_NAMES.includes(job))
+    .map((job) => ({ job, reason: JOB_UNKNOWN }));
+}
+
 export function jobsToStart(input: JobsToStart): JobsPlan {
   const { flagged, answer, usable } = input;
   const kept: Kept[] = [];
@@ -56,6 +63,6 @@ export function jobsToStart(input: JobsToStart): JobsPlan {
   if (clash !== undefined) leftOut.push(clash);
   return {
     jobs: kept.map((each) => each.job).filter((job) => job !== clash?.job),
-    leftOut,
+    leftOut: [...leftOut, ...unknownIn(answer.jobs)],
   };
 }
