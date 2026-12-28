@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T140428Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers plan review round 10: both algorithms admit a call when its budget is due at a fraction of a millisecond. The comparison keeps the measured time and allows for the clock error, and a clock that stands still gets no allowance. Five new cases: LMR-28 to LMR-31 and LMS-34. Base is the newest main.",
+  "verification": "Read: the issue, the round 10 verdict, the round 9 test code, inputs/diff.patch and inputs/plan-proof.patch. inputs/plan-base-check.txt exited 0 and lists no file that the plan must follow. Reports of this run, all on the issue branch at 5795deff0a: inputs/test-report-r1.md (new cases without the draft): limiter.spec.ts 29 cases, 2 failed (LMR-28, LMR-29); limiter-store.spec.ts 33 cases, 1 failed (LMS-34). LMR-30 and LMR-31 passed as regression cases. inputs/test-report-r1-2.md (draft and all test code): 33 + 35 + 10 + 12 = 90 cases, 0 failed. inputs/target-runs/r1-3-schedule-typecheck.log: exit 0. inputs/target-runs/r1-4-tools-changed-lint.log: 18 files, 0 findings. The typecheck and lint patches held the draft and the five new cases, not the round 9 test code. The table 'Scenario and evidence for each criterion' of the plan gives a caller scenario, the expected result and the test ids for each of the 15 criteria. AC3 and AC4 were the open ones: a caller gets a token or a new window at its due time (LMR-28, LMR-29, LMS-34), and none early or on a clock that stands still (LMR-24, LMR-31). Cache evidence for AC11 is from round 10: 88 cases, 0 failed. Not run: the new draft on the newest main or on the merged tree, the generators, and the whole pnpm check (AC12), which RED and GREEN run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/test-code.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}

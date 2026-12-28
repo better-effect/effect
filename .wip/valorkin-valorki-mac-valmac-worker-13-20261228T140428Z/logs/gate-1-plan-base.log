@@ -1,0 +1,26 @@
+plan-base-check: no listed file changed on main since the plan base dd1ded35.
+plan-measures: 12 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/kernel/src/key-value-store.ts is not on main
+- the path .changeset/schedule-limiter.md is not on main
+- the path packages/core/docs/key-value-store.md is not on main
+- the path packages/schedule/docs/limiter.md is not on main
+- the path packages/schedule/docs/limiter-options.md is not on main
+- the path packages/schedule/docs/limiter-algorithm.md is not on main
+- the path packages/schedule/docs/rate-limit-exceeded.md is not on main
+- the path packages/schedule/docs/default-limiter-algorithm.md is not on main
+- the path packages/schedule/docs/default-limiter-wait.md is not on main
+- the path packages/schedule/test/support/limiter.ts is not on main
+- the path packages/schedule/test/limiter-options.spec.ts is not on main
+- the path packages/schedule/test/typetest-limiter-options.ts is not on main
+plan-readers: 6 changed files have 11 readers that the plan does not list.
+  packages/cache/test/memo-persist.spec.ts (names MemoPersistOptions (via packages/cache/src/index.ts))
+  packages/cache/src/memo.ts (imports ./memo-persist.ts)
+  packages/cache/tsconfig.lib.json (names packages/cache/src/**/*.ts)
+  packages/kit/src/cache.ts (re-exports packages/cache/src/index.ts: a new export needs its line)
+  tools/tsconfig.spec.json (names packages/cache/src/**/*.ts)
+  tools/scripts/test/changed-lint.spec.ts (holds the folder packages/cache/src as text)
+  packages/cache/docs/key-value-store.md (doc page of KeyValueStore)
+  packages/cache/docs/memo-persist-options.md (doc page of MemoPersistOptions)
+  packages/cache/docs/standard-schema-like.md (doc page of StandardSchemaLike)
+  packages/cache/docs/stored-entry.md (doc page of StoredEntry)
+  packages/cache/etc/cache.api.md (api report of cache)
