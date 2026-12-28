@@ -65,14 +65,17 @@ function staleFs(dir: string, late: string): Fs {
 function watchDestructive(fs: Fs, calls: string[]): Fs {
   return {
     ...fs,
-    writeText: async (path) => {
+    writeText: (path) => {
       calls.push(`writeText ${path}`);
+      return Promise.resolve();
     },
-    rename: async (from, to) => {
+    rename: (from, to) => {
       calls.push(`rename ${from} ${to}`);
+      return Promise.resolve();
     },
-    remove: async (path) => {
+    remove: (path) => {
       calls.push(`remove ${path}`);
+      return Promise.resolve();
     },
   };
 }
