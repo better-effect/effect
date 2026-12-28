@@ -2,7 +2,7 @@ import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
-import { readLedger } from '../src/effects.ts';
+import { readLedger } from '../src/ledger-safe.ts';
 import type { PushPlan } from '../src/effect-types.ts';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
@@ -38,7 +38,7 @@ function redBench(effects: readonly ResultEffect[], head: string = GATED): Bench
   });
 }
 
-describe('push plan: unit tests generated from this BDD description: Given a push plan from the gate stage, When the plan is nothing-to-push, Then the push effect is marked done with no write and the effects around it run (NTP-01), and a restart writes nothing again (NTP-02); When the plan is gated and the head is the gated sha, Then the push sends that sha (PGH-01); When the head moved after the gates, Then the push is refused with a text that names both shas and no write is made (PGH-02); When no plan is given or the order records no branch or the PR is in a fork, Then the push is a runner defect (PGH-03 to PGH-05); When the remote refuses, Then the effect is blocked with permission-denied (PGH-06); When the push fails with the word push-input-invalid, Then the run fails with a runner defect and no retry (PGH-07); When the word is remote-moved, Then the push is stale at once and sent once (PGH-08)', () => {
+describe('the push plan of the gates', () => {
   it('[NTP-01] a nothing-to-push plan posts the comment, marks the push done with no write and runs the swap (valid)', async () => {
     const bench = withPlan(redBench([GAP, PUSH, BACK]), { kind: 'nothing-to-push' });
     const end = await runBench(bench, BODIES);

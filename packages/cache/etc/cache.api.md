@@ -23,6 +23,41 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
 }
 
 // @public
+export function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, options?: BatchOptions<K>): (key: K) => Op<V, E>;
+
+// @public
+export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
+
+// @public
+export interface BatchLoaderContext {
+    // (undocumented)
+    readonly clock?: Clock;
+    // (undocumented)
+    readonly random?: () => number;
+    // (undocumented)
+    readonly signal: AbortSignal;
+}
+
+// @public
+export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
+
+// @public
+export interface BatchOptions<K> {
+    // (undocumented)
+    readonly key?: (key: K) => MemoKey;
+    // (undocumented)
+    readonly maxBatch?: number;
+    // (undocumented)
+    readonly window?: number;
+}
+
+// @public
+export const DEFAULT_BATCH_WINDOW = 0;
+
+// @public
+export const DEFAULT_MAX_BATCH: number;
+
+// @public
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
 // @public
