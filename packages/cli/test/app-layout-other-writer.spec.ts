@@ -203,8 +203,13 @@ describe('[app-layout] unusable input', () => {
   });
 
   it('[AL-32] an unusable ops listing after two writes stops with the files kept', async () => {
-    const unusable: ReadonlyArray<readonly [string, () => unknown]> = [
-      ['a rejected read', () => Promise.reject(new RangeError('permission denied'))],
+    const unusable: readonly (readonly [string, () => unknown])[] = [
+      [
+        'a rejected read',
+        async () => {
+          throw new RangeError('permission denied');
+        },
+      ],
       ['a null result', () => null],
       [
         'an unreadable name',
@@ -222,15 +227,18 @@ describe('[app-layout] unusable input', () => {
         const ops = at(ROOT, `src/${opsName}`);
         let faulted = false;
         let writesAtFault: readonly string[] = [];
-        const list: Fs['list'] = async (folder) => {
-          if (folder === ops && world.writes.length === 2) {
-            faulted = true;
-            writesAtFault = [...world.writes];
-            return failList() as readonly string[];
-          }
-          return fs.list(folder);
-        };
-        const result = await layoutAt(ROOT, { ...fs, list });
+        const unusableFs = { ...fs };
+        Object.defineProperty(unusableFs, 'list', {
+          value: async (folder: string): Promise<unknown> => {
+            if (folder === ops && world.writes.length === 2) {
+              faulted = true;
+              writesAtFault = [...world.writes];
+              return failList();
+            }
+            return fs.list(folder);
+          },
+        });
+        const result = await layoutAt(ROOT, unusableFs);
         const label = `${opsName}: ${title}`;
         expect(faulted, label).toBe(true);
         expect(writesAtFault, label).toStrictEqual([

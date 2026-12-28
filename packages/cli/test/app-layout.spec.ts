@@ -296,14 +296,17 @@ describe('[app-layout] the stage alone', () => {
     const world = pipelineWorld({ 'src/Ops/keep.ts': OWN_CONFIG });
     const { fs } = world.ports;
     let faulted = false;
-    const list: Ports['fs']['list'] = async (folder) => {
-      if (folder === at(ROOT, 'src/Ops') && world.writes.length === 2) {
-        faulted = true;
-        return null as unknown as readonly string[];
-      }
-      return fs.list(folder);
-    };
-    const ports: Ports = { ...world.ports, fs: { ...fs, list } };
+    const unusableFs = { ...fs };
+    Object.defineProperty(unusableFs, 'list', {
+      value: async (folder: string): Promise<unknown> => {
+        if (folder === at(ROOT, 'src/Ops') && world.writes.length === 2) {
+          faulted = true;
+          return null;
+        }
+        return fs.list(folder);
+      },
+    });
+    const ports: Ports = { ...world.ports, fs: unusableFs };
     const failed = await valueOfOp(upgrade(pipelineOptions({ stages: REAL_DEPENDENCIES }), ports));
     const { notes } = record(world);
     expect(faulted).toBe(true);
