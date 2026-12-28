@@ -293,6 +293,7 @@ describe('config/snapshot', () => {
       Object.defineProperty(list, key, { enumerable: true, get });
       const copied = objectOf(fieldOf(await copyOf({ list }), 'list'));
       const child: unknown = Object.getOwnPropertyDescriptor(copied, key)?.value;
+      expect(Object.keys(copied)).toStrictEqual([key]);
       expect(child).toStrictEqual(withoutPrototype({ field: 'a' }));
       expect(Reflect.getPrototypeOf(objectOf(child))).toBeNull();
       expect(Array.isArray(copied)).toBe(true);

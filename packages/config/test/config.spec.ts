@@ -660,7 +660,9 @@ describe('config', () => {
     const { schema, seen } = recorder();
     const current = { HOST: 'initial' };
     const queued: Promise<void>[] = [];
+    const calls: string[] = [];
     const answering = (resolve: (value: unknown) => void): void => {
+      calls.push('nested');
       resolve({ ...current });
     };
     const change = (): void => {
@@ -672,9 +674,11 @@ describe('config', () => {
       resolve(nested);
       recordWith('then', () => 'replaced', nested);
       queued.push(nextTurn(change));
+      calls.push('outer done');
     });
     expect((await run(config(schema, () => source))).kind).toBe('ok');
     await Promise.all(queued);
+    expect(calls).toStrictEqual(['outer done', 'nested']);
     expect(seen).toStrictEqual([withoutPrototype({ HOST: 'initial' })]);
   });
 
