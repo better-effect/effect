@@ -1,7 +1,0 @@
-RED scope (Q42, Q43): GREEN commits on the branch: 7
-RED scope (DL-423): allowed by the approved red-files list of #268:
-docs/specs/api-sources/schedule.d.ts
-docs/specs/api-sources/schedule.typetest.ts
-docs/specs/api-spec-all.md
-RED scope (Q42, Q43): all files changed since 0d70a8b are in scope
-red-scope: the stub shape is not checked: the branch has GREEN commits before 0d70a8b9.
