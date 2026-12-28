@@ -16,6 +16,7 @@ import {
   failing,
   failureOf,
   flush,
+  onAbort,
   reasonOf,
   returning,
   settledPlain,
@@ -227,16 +228,13 @@ describe('core/outcome', () => {
     const release = deferred<undefined>();
     const target = asOp<undefined>(async (options) => {
       const { signal } = options ?? {};
-      const aborted = new Promise<void>((resolve) => {
-        signal?.addEventListener(
-          'abort',
-          () => {
-            resolve();
-          },
-          { once: true },
-        );
-      });
-      await Promise.race([aborted, release.promise]);
+      const aborted = deferred<undefined>();
+      if (signal !== undefined) {
+        onAbort(signal, () => {
+          aborted.resolve(undefined);
+        });
+      }
+      await Promise.race([aborted.promise, release.promise]);
       return signal?.aborted === true
         ? { kind: 'aborted', reason: signal.reason }
         : { kind: 'ok', value: undefined };
