@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261228T232029Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Eight compat migrate rules generated from the table, with preset entries, guide sections and a drift check. better-effect check reports them as warnings. Main is merged; lint.ts keeps main's airlockFolder handling.",
+  "verification": "Reports run on the worktree at e5a6be1f with the lint.ts edit: cli:test 2543/2543, lint:test 16239/16239, tools-repo-checks:test 686/686; generated-paths 16/16, check-test-ids 31/31, changed-lint-baseline 6/6; cli:typecheck exit 0; cli:lint 0 errors, warnings only; changed-lint 41 files, 0 findings.\nAC1: a kept sequential-concurrency marker checked under the migration preset gives one warning and a clean check (CP-14, CP-16; cli:test); rules and messages (CPG-01-04, NLR-01-06; lint:test).\nAC2: an unknown marker, a clashing rule id or a message with no separator is rejected by name (CPG-05-09, CPG-1471-1; lint:test).\nAC3: a changed generated row, marker, registration, preset level or guide section is reported by id (CPD-01-14; lint:test).\nAC4: recommended and strict hold no compat rule (NLR-07; lint:test).\nAC5: drift specs, generated paths, test ids and baseline pass in the reports above; the full `pnpm check` was not run by this worker.\nAC6: a race stays an error next to a kept marker, and an inline directive does not lower a preset error (NLR-08, CP-15, CP-17; lint:test, cli:test).",
+  "change": {
+    "base": "e5a6be1fcb6f317176824c0e91f7b260cbb2bd22",
+    "message": "feat(cli): report compat findings of the migration preset as warnings (DL-121)"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T23:35:01.698Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/green-1471-2/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 22,
+    "failedFiles": 0,
+    "tests": 239,
+    "failedTests": 0,
+    "passedTests": 239,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 4088,
+    "build": 280,
+    "tests": 3808
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-01] ESLint reports a namespace once at warn under recommended
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-01] [regression] ESLint reports nothing under recommended for a file without a namespace
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-02] ESLint reports the same namespace at error under strict
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-02] the tiers and adopt configure the rule at the level of the tier they build on
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-03] [regression] migrate-from-effect holds no entry for the rule
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-04] the shipped recommended oxlint preset switches the rule on at warn
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-04] [regression] the shipped migrate-from-effect oxlint preset leaves the rule out
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-05] [regression] preserve-caught-error stays at warn in both strict tiers
+- test/borrowed-namespace.spec.ts :: borrowed no-namespace in the user presets > [NS-05] [regression] every other borrowed rule keeps the level of its borrowed entry
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-1] the catalogue has one built borrowed row naming-convention: kind borrowed, severity error, needs types, fix none, presets of the two type-checked tiers
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-2] its found message says what the is prefix is and how to write an initialism, and its fix names toJSON
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-3] the naming row uses the expected initialism options [DL-513]
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-4] the default naming option has no filter [DL-513]
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-10] the found message of the row uses Url and baseURL as initialism examples [DL-513]
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-7] ESLint with the repo config reports the boolean property without is, toJson, JsonValue and urlPattern, but not userId [DL-513]
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-8] the same run reports none of the valid names in the fixture, including the Id words [DL-513]
+- test/borrowed-naming-convention.spec.ts :: [borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule > [NCB-9] Id is a word: none of userId, IdSource, cryptoIds, fakeIds and FakeIdsOptions is reported (valid) [DL-513]
+- test/borrowed-type-assertions.spec.ts :: [borrowed-type-assertions] the as ban is a catalogue row > [CR-1] the catalogue has one built borrowed row for the ban with severity error, needs syntax, fix none and no user preset
+- test/borrowed-type-assertions.spec.ts :: [borrowed-type-assertions] the as ban is a catalogue row > [CR-2] its found message says what is wrong and names a type guard and as const
+- test/borrowed-type-assertions.spec.ts :: [borrowed-type-assertions] the as ban is a catalogue row > [CR-5] [regression] borrowed.recommended, borrowed.typed and every user preset hold no entry for the ban
+- test/borrowed-type-assertions.spec.ts :: [borrowed-type-assertions] the as ban is a catalogue row > [CR-6] changedHints maps the ESLint spelling to the fix sentence and has no key for a borrowed row with user presets
+- test/borrowed-typescript-rules.spec.ts :: DL-166 borrowed list and catalogue > [DL-166] the borrowed recommended list carries the type import rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 borrowed list and catalogue > [DL-166] the catalogue has a built borrowed row for the rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [DL-166] the user presets gain a second entry for TypeScript files, and only migrate-from-effect leaves out the namespace rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [DL-166] the type-checked tiers carry the TypeScript entry of their base tier and adopt holds the rule at warn
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules, and strict-type-checked adds the strict rules, no-unsafe-type-assertion and strict-boolean-expressions
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-02] [regression] the own entry of each type-checked tier does not carry the type import rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-03] [regression] recommended, strict and migrate-from-effect hold neither promise rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-04] the catalogue rows of both promise rules list only the type-checked tiers
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-05] [regression] the oxlint render of every preset names neither promise rule
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-06][regression] ESLint reports floating and misused promises in both type-checked tiers
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [TP-07][regression] exceptional: type-checked tiers require type information
+- test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [DL-166] the oxlint presets switch the rule on under oxlint's own id
+- test/borrowed-typescript-rules.spec.ts :: DL-166 hosts > [DL-166] ESLint reports and fixes a value import that is used only as a type
+- test/borrowed-typescript-rules.spec.ts :: DL-166 hosts > [DL-166] oxlint reports the same import with the shipped recommended preset
+- test/borrowed-typescript-rules.spec.ts :: DL-166 hosts > [DL-166] rslint reports the same import with the exported preset array
+- test/borrowed-typescript-rules.spec.ts :: DL-166 hosts > [DL-166] exceptional: ESLint without the typescript-eslint plugin names it, and JavaScript files stay usable
+- test/borrowed-typescript-rules.spec.ts :: DL-166 package entry > [DL-166] [regression] presets.ts exports the file filter
+- test/borrowed-unicorn-rules.spec.ts :: borrowed unicorn rules > [UL-01] borrowed.unicorn holds the 21 rules, each once, at error, with a note
+- test/borrowed-unicorn-rules.spec.ts :: borrowed unicorn rules > [UL-02] each rule exists in the installed plugin and is not deprecated
+- test/borrowed-unicorn-rules.spec.ts :: borrowed unicorn rules > [UL-03] ESLint with the plugin registered once as unicorn reports each rule on its sample and nothing on clean code
+- test/borrowed-unicorn-rules.spec.ts :: borrowed unicorn rules > [UL-04] exceptional: ESLint without the plugin names unicorn when a config adds the list
+- test/borrowed-unicorn-rules.spec.ts :: borrowed unicorn rules > [UL-05][regression] no preset holds a unicorn rule, so a host without the plugin runs every preset
+- test/catalogue.spec.ts :: catalogue rows > [catalogue] holds rows with valid field values and unique ids
+- test/catalogue.spec.ts :: catalogue rows > [TS-25][regression] the no-traced-single-op row holds the fields, the presets, the host and the message pair of row 61
+- test/catalogue.spec.ts :: catalogue rows > [catalogue] has a row for each of the 54 plan ids, the router rules and the flagged rules
+- test/catalogue.spec.ts :: catalogue rows > [DL-58] [G8-EA-07] counts 59 plan ids and has no explicit-concurrency row
+- test/catalogue.spec.ts :: catalogue rows > [docRow] every touched row cites the plan section and row number
+- test/catalogue.spec.ts :: catalogue rows > [catalogue] has a row for every migrate rule
+
+Note: list truncated (showing 50 of 239).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

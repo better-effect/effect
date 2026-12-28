@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T23:35:03.884Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/green-1471-2/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 0,
+    "tests": 75,
+    "failedTests": 0,
+    "passedTests": 75,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1834,
+    "build": 203,
+    "tests": 1631
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-0] every row names its files by scope, and the repository lint config gives the globs
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4600-1] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4601-1] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-2] strict-boolean-expressions is a root error with the gate options
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4] each of the nine borrowed rules has a changed setting at error with its options
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-5b] the rows that had a test-file off have no off setting
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-21] [regression] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-10] local/exact-message-assertion is an oxlint-only row with one changed setting for the spec files and no root setting
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-24] local/no-literal-expect is an oxlint-only error at both gates for the spec files
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-23] jest/valid-title refuses a case title with no space after its id in every spec file
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4608-1] local/no-constant-restatement is an oxlint-only row for the spec files: a root warning with the public exports and a changed error with no option
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-22] [regression] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4598-1] local/no-constant-copy is an oxlint-only row that warns at the root and is an error on touched sources
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4599-1] local/no-shared-copy is an oxlint-only row that warns at the root and is an error on touched sources, scripts and specs
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-6] method-signature-style requires properties across TypeScript files
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [PF-4] promise-function-async applies to all TypeScript files in ESLint only
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4606-2] [regression] prefer-for-of has no file exceptions
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4606-1] [regression] local/no-loop-only-expect is an eslint-only row that warns at the root and is an error on touched files, both for the spec files
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-16] max-lines-per-function is an ESLint row with a root warning and a changed error at 600 for every ts file
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-7] [regression] dot-notation is an eslint row with a root error and a changed error
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-8] each of the six one-way type rules is an eslint-only row with one root setting
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-9] the generated eslint root blocks turn the six rules on and no oxlint block names them
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-4588-1] restrict-template-expressions is an eslint-only preset row with one root setting that accepts a number
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1496-1] no-restricted-syntax is an ESLint row with one setting at error and no setting that is off
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1496-2] [regression] require-await is a plain ESLint row with no off setting, so no spec is left out of it
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1496-3] the unreachable spec resolves the same rules as its sibling, require-await included
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1496-4] [regression] oxlint resolves the same rules for the unreachable spec as for its sibling
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [BR-1496-5] [regression] the sibling resolves a no-restricted-syntax entry, so two missing entries cannot pass
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand > [STC-08] every row that typescript-eslint strict-type-checked enables is in the borrowed lists of the lint package
+- test/lint-config/repo-borrowed-rows.spec.ts :: [repo-borrowed-rows] test files have no rule off of their own > [BR-11] a spec file gets each rule that had a test-file off at the level of a source file @DL-321
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-01] [regression] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-02] [regression] each repository rule goes to the tool named by its type needs
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-04] [regression] no root rule runs in both tools
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [LRH-01] a TypeScript rule in the ESLint and the oxlint spelling counts as one rule
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-05] the generated oxlint config loads the plugin without a preset
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-17] the generated config makes no-comments an error on the package sources, with the public exports of the repository
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-18] no-comments is a root error on the package sources only, and stays a warning for the whole repository
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting
+- test/lint-config/repo-hosts.spec.ts :: repository lint rule hosts > [RH-16] a rule that OXLINT_BORROWED holds wrongly or lacks is reported with its id and the file to update
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-01] every rule that the settings tables name is a catalogue row
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-02] a rule with no table entry gets the default settings: root at its severity and changed for a recommended rule, changed only for another rule, root error and changed for a migrate rule, none for a borrowed rule
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-03] each repository-only row runs in this repository, each setting names a known gate, and a backlog row runs nowhere
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-04] a recommended plugin row runs on all code at the root gate with its own severity first
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-05] a row's user presets and its repository settings are independent
+- test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [RRS-06] the L3 row no-conflicting-dep-names runs in no lint gate, and no-hand-rolled-cache runs at both gates at error
+
+Note: list truncated (showing 50 of 75).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
