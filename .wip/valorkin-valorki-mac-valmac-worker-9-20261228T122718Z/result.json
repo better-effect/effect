@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T122718Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 2 requests changes on PR #4480 at 288cd2e. The dispute repairs are correct. Three critical findings cover lost rule ID coverage, missing type expectations in [HOS-05] and two unlisted catalogue modules. Return #2922 to planning. One note concerns the [FF-33] title.",
+  "verification": "I compared the approved issue, body history, dispute, 25 files in inputs/files-changed.txt, inputs/diff.patch and inputs/red-commit.patch with the worktree at 288cd2e272b70f316cc90cd57b1fa7132b446726. In inputs/test-report.md sections 1–21 and 22–42, the same 21 specs at head and merged with main 2a8c77f each had 1,199 tests and 183 AssertionErrors. AC 1. A developer migrating TestClock.setTime or Effect.fail should get autoClockSet or autoOpFailure. message-per-location.spec.ts:33,44 pins setTime and typed rejectOrder. Both rows received undefined. The rule and editor specs show 154 invalid-ID failures across both hosts per run. AC 2. A reader should get one action with code and no alternative. [MPL-01] covers 23 texts, [MPL-2922-01] removes the shared shape ID, and [FF-27] checks catalogue format. [FF-33] fails on the old combined text missing loadLimit. AC 3. A codemod user should retain detection, positions and output. Existing expectations remain and [MPL-03] retains one unfixed permit report. CI [HOS-05] expects no report for three type references that still produce one. AC 4. A maintainer expects all gates to pass. inputs/pr-checks.json and inputs/failed-logs/52284849621.log show [TI-08] lost coverage of no-undisposed-handle and [HOS-05] failed for Success, Error and Services. The RED repository gate found zero lint findings. No passing full check is claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md"
+    ],
+    "offPath": []
+  }
+}
