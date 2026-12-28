@@ -1,3 +1,4 @@
+import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
@@ -114,17 +115,23 @@ const GENERATE_FAILURE = Object.freeze(
 
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
+const WAIT_SPAN = Object.freeze(record({ from: whole(), to: whole() }));
+
 const TIMING = Object.freeze(
-  record({
-    stageSince: orNull('string'),
-    round: orNull('integer'),
-    roundSentAt: orNull('string'),
-    agentMs: whole(),
-    gatesMs: whole(),
-    heavyWaitMs: whole(),
-    refusedGate: orNull('string'),
-    steps: listOf(STEP_MARK),
-  }),
+  record(
+    {
+      stageSince: orNull('string'),
+      round: orNull('integer'),
+      roundSentAt: orNull('string'),
+      agentMs: whole(),
+      gatesMs: whole(),
+      heavyWaitMs: whole(),
+      waits: listOf(WAIT_SPAN),
+      refusedGate: orNull('string'),
+      steps: listOf(STEP_MARK),
+    },
+    ['waits'],
+  ),
 );
 
 const RUN = Object.freeze(
@@ -163,8 +170,9 @@ const RUN = Object.freeze(
           digest: text(),
           verified: { type: 'boolean' },
           commits: whole(),
+          handoff: text(),
         },
-        ['commits'],
+        ['commits', 'handoff'],
       ),
       pausedRounds: whole(),
       dialogAnswers: whole(),
@@ -348,9 +356,7 @@ export interface HoldRepair {
 }
 
 function holdListOf(value: unknown): readonly unknown[] | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const holds: unknown = Reflect.get(value, 'holds');
-  return Array.isArray(holds) ? holds : undefined;
+  return isRecord(value) ? propertyOf(value, 'holds', isArray) : undefined;
 }
 
 export function withoutBadHolds(value: unknown): HoldRepair {

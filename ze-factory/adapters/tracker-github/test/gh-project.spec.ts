@@ -48,6 +48,15 @@ describe('the filters and the requests of the client in the process: unit tests 
     expect(shown(EVENT_ROWS, { message: 'no list' })).toBeUndefined();
   });
 
+  it('[GHJ-07] the comment filter keeps the id and the address, and a list or an odd body gives nothing (valid, invalid)', () => {
+    const project = projectOf('{id, url: .html_url}');
+    expect(project?.('{"id":9,"html_url":"https://x.test/9","body":"b"}')).toBe(
+      '{"id":9,"url":"https://x.test/9"}\n',
+    );
+    expect(project?.('[1]')).toBeUndefined();
+    expect(project?.('not json')).toBeUndefined();
+  });
+
   it('[GHJ-05] an argument that the client does not know gives no request (exceptional)', () => {
     const refused: readonly (readonly string[])[] = [
       [],

@@ -69,13 +69,23 @@ export type WireErrors<F> = F extends unknown
   ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
   : never;
 
+type LiteralKey<K> = string extends K ? never : number extends K ? never : K;
+
+type LiteralKeyMembers<F> = {
+  [K in keyof F as LiteralKey<K>]: F[K];
+};
+
+type UnsatisfiedLiteralKeys<F> = {
+  [K in keyof F as LiteralKey<K>]-?: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+};
+
 /**
  * The keys of the factories whose input the built dependencies do not match.
  * @see https://better-effect.dev/api/wire/BadInputs
  */
-export type BadInputs<F> = {
-  [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
-}[keyof F];
+export type BadInputs<F> =
+  | { [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K }[keyof F]
+  | UnsatisfiedLiteralKeys<F>[keyof UnsatisfiedLiteralKeys<F>];
 
 type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
   ? [D] extends [InputOf<Fn>]
@@ -83,10 +93,13 @@ type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
     : true
   : never;
 
+type RefusedKeys<M, D> = {
+  [K in keyof M]: true extends RejectsInput<D, M[K]> ? K : never;
+}[keyof M];
+
 type MapProblems<F> =
-  | {
-      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> ? K : never;
-    }[keyof F]
+  | RefusedKeys<F, WiredDeps<F>>
+  | RefusedKeys<LiteralKeyMembers<F>, WiredDeps<F>>
   | Extract<keyof F, 'background'>;
 
 type WireProblems<F> = F extends unknown
@@ -190,7 +203,6 @@ function startBuild(
   const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
-  const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
@@ -270,7 +282,6 @@ function startBuild(
     if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
-    started.add(key);
     for (;;) {
       const touched: string[] = [];
       const deps = new Proxy(
@@ -280,8 +291,7 @@ function startBuild(
             if (typeof name !== 'string' || !Object.hasOwn(factories, name)) return undefined;
             if (built.has(name)) return built.get(name);
             touched.push(name);
-            if (started.has(name)) panic(PARK);
-            return undefined;
+            return panic(PARK);
           },
         },
       );

@@ -1,4 +1,4 @@
-import { GATE_REMOTE_UNREACHABLE } from './director-fault.ts';
+import { GATE_REMOTE_UNREACHABLE, isGateFaultCause } from './director-fault.ts';
 
 export const INFRA_PREFIX = 'infra-fault: ';
 
@@ -12,6 +12,12 @@ const PASSING: Readonly<RegExp> = Object.freeze(
 const LOCKED: Readonly<RegExp> = Object.freeze(
   /unable to create '[^']*\.lock'|another git process seems to be running/iu,
 );
+const REQUEST_LIMIT: Readonly<RegExp> = Object.freeze(/\bhttp (?:403|429)\b|rate limit/iu);
+
+export function isLimitCause(cause: string | undefined): boolean {
+  return cause !== undefined && isGateFaultCause(cause) && REQUEST_LIMIT.test(cause);
+}
+
 export function isHostFault(text: string): boolean {
   return PASSING.test(text) && !LASTING.test(text);
 }

@@ -7,6 +7,9 @@ export const MAIN_HEAD_FRESH_MS = 30_000;
 export function mainHeadOf(ports: ClaimPorts): Op<string | undefined> {
   return op('claim-main-head')(async (ctx) => {
     const read = async (): Promise<string | undefined> => {
+      const { refSha } = ports.tracker;
+      const byAPI = refSha === undefined ? undefined : await ctx.use(settle(refSha('main')));
+      if (byAPI?.kind === 'ok' && byAPI.value !== undefined) return byAPI.value;
       const head = await ctx.use(settle(ports.git.remoteHead('main')));
       return head.kind === 'ok' ? head.value : undefined;
     };

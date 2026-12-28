@@ -20,12 +20,19 @@ export interface LoggedEvent {
 const NUMBER: JSONValue = Object.freeze({ type: 'number' });
 const COUNTS: JSONValue = Object.freeze({ type: 'object' });
 
+const ROWS: JSONValue = Object.freeze({ type: 'array' });
+
 function open(shape: Shape, optional: readonly string[] = []): JSONValue {
   return {
     type: 'object',
     required: Object.keys(shape).filter((name) => !optional.includes(name)),
     properties: { ...shape },
   };
+}
+
+function timesOf(more: Shape = {}): JSONValue {
+  const shape = { ...more, totalMs: NUMBER, steps: COUNTS, from: NUMBER, spans: ROWS };
+  return open(shape, ['from', 'spans']);
 }
 
 export function eventDetails(): Readonly<Record<string, JSONValue>> {
@@ -52,7 +59,29 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       result: choice(['ok', 'failed']),
     }),
     'heavy-dropped': open({ ...job, waitMs: NUMBER }),
-    'op-times': open({ totalMs: NUMBER, steps: COUNTS }),
+    'op-times': timesOf(),
+    'tick-times': timesOf({ tick: whole() }),
+    'claim-times': timesOf({ claimed: whole() }),
+    'start-timing': open({ step: text(), ms: NUMBER, from: NUMBER }, ['from']),
+    gauges: open({
+      slots: open({ total: whole(), busy: whole(), free: whole(), held: whole() }),
+      lanes: COUNTS,
+      gh: COUNTS,
+      tick: open({ tick: whole(), ms: NUMBER, sinceMs: NUMBER }),
+      loop: open({ p50: NUMBER, p99: NUMBER, max: NUMBER, use: NUMBER }),
+      children: whole(),
+    }),
+    'loop-blocked': open({ ms: NUMBER, from: NUMBER, more: whole() }),
+    'call-times': open({ from: NUMBER, calls: ROWS, dropped: whole() }),
+    'op-counts': open({ ops: whole(), names: whole(), top: ROWS }),
+    'otel-started': open({ sample: NUMBER, minSpanMs: NUMBER }),
+    'otel-spans': open({
+      made: whole(),
+      sent: whole(),
+      failed: whole(),
+      dropped: whole(),
+      queued: whole(),
+    }),
     'run-started': open({ harness: text(), model: text() }),
     'run-ended': open({
       outcome: text(),
@@ -98,15 +127,31 @@ export function eventDetails(): Readonly<Record<string, JSONValue>> {
       noLine: whole(),
       noLinePrs: listOf(whole()),
     }),
-    'new-work-started': open({
-      issue: whole(),
-      state: text(),
-      prLines: whole(),
-      missed: whole(),
-      missedIssues: listOf(whole()),
-      unblocks: { type: 'boolean' },
-      reasons: COUNTS,
-    }),
+    'new-work-started': open(
+      {
+        issue: whole(),
+        state: text(),
+        prLines: whole(),
+        missed: whole(),
+        missedIssues: listOf(whole()),
+        unblocks: { type: 'boolean' },
+        reasons: COUNTS,
+        progress: text(),
+        jumped: { type: 'boolean' },
+        startedLeft: whole(),
+        startedLeftIssues: listOf(whole()),
+        startedWaiting: whole(),
+        startedReasons: COUNTS,
+      },
+      [
+        'progress',
+        'jumped',
+        'startedLeft',
+        'startedLeftIssues',
+        'startedWaiting',
+        'startedReasons',
+      ],
+    ),
     'flow-moving': open({ minutes: whole(), slots: whole() }),
     'unblock-take': open({ issue: whole(), holds: whole() }),
     'unblock-pass': open(

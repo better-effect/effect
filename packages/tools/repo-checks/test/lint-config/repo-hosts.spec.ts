@@ -12,9 +12,14 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX } from '@better-effect/lint';
+import { PLUGIN_PREFIX } from '../../../../lint/src/presets.ts';
+import { rowOf } from '@better-effect/lint';
+import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
+const NO_COMMENTS = 'no-comments';
+const SOURCE_GLOB = 'packages/*/src/**/*.ts';
+const SCOPES_WITH_NO_ERROR: readonly string[] = ['test', 'tools', 'ts'];
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
 const OXC_RULES = [
   'oxc/no-accumulating-spread',
@@ -35,10 +40,14 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
+  'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-constant-copy',
+  'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
+  'local/no-constant-restatement',
 ]);
 const REMOVED_BORROWED = [
   'local/no-export-all',
@@ -71,6 +80,26 @@ const hostNames = (value: unknown): readonly string[] => {
     ? value.filter((host): host is string => typeof host === 'string')
     : [];
 };
+
+interface HostRow {
+  readonly id: string;
+  readonly host: unknown;
+}
+
+const HOST_LIST_FILE = 'packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts';
+const ROWS_FILE = 'tools/config/lint/borrowed.ts';
+
+const staleHosts = (rows: readonly HostRow[], reserved: ReadonlySet<string>): readonly string[] =>
+  rows.flatMap((row) => {
+    const hosts = hostNames(row.host).join(',');
+    const listed = reserved.has(row.id);
+    if (hosts === (listed ? 'oxlint' : 'eslint')) return [];
+    return [
+      listed
+        ? `${row.id} is in OXLINT_BORROWED and runs in ${hosts}: remove it from OXLINT_BORROWED in ${HOST_LIST_FILE}`
+        : `${row.id} runs in ${hosts} and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in ${HOST_LIST_FILE}, or set its host to eslint in ${ROWS_FILE}`,
+    ];
+  });
 
 const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boolean => {
   const absolute = path.resolve(ROOT, file);
@@ -120,12 +149,8 @@ describe('repository lint rule hosts', () => {
     expect(mismatches.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
-    const mismatches = BORROWED_ROWS.filter((row) => {
-      const expected = OXLINT_BORROWED.has(row.id) ? 'oxlint' : 'eslint';
-      return hostNames(row.host).join(',') !== expected;
-    });
-    expect(mismatches.map((row) => row.id)).toEqual([]);
+  it('[RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
+    expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
         (row) => row.id,
@@ -179,6 +204,41 @@ describe('repository lint rule hosts', () => {
     expect(overrides).toStrictEqual(expectedOverrides);
   });
 
+  it('[RH-17] the generated config makes no-comments an error on the package sources, with the public exports of the repository', () => {
+    const config: unknown = JSON.parse(renderOxlintrc());
+    const overrides: unknown = isRecord(config) ? config['overrides'] : undefined;
+    const found = (Array.isArray(overrides) ? overrides : [])
+      .filter(isRecord)
+      .filter((override) => sameFiles(hostNames(override['files']), [SOURCE_GLOB]))
+      .map((override) => override['rules'])
+      .filter(isRecord)
+      .map((rules) => rules[`${PLUGIN_PREFIX}/${NO_COMMENTS}`]);
+    const publicExports = publicExportsOf(ROOT);
+    expect(Object.keys(publicExports).length).toBeGreaterThan(0);
+    expect(found).toStrictEqual([['error', { publicExports }]]);
+  });
+
+  it('[RH-18] no-comments is a root error on the package sources only, and stays a warning for the whole repository', () => {
+    const row = rowOf(NO_COMMENTS);
+    const root = (row === undefined ? [] : settingsOf(row)).filter(({ gate }) => gate === 'root');
+    const errors = root.filter(({ level }) => level === 'error');
+    expect(errors).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: ['src'],
+        options: [{ publicExports: publicExportsOf(ROOT) }],
+      },
+    ]);
+    expect(root).toContainEqual(expect.objectContaining({ level: 'warn' }));
+    expect(root.filter(({ level, files }) => level === 'warn' && files !== undefined)).toEqual([]);
+    expect(
+      errors
+        .flatMap(({ files = [] }) => files)
+        .filter((name) => SCOPES_WITH_NO_ERROR.includes(name)),
+    ).toEqual([]);
+  });
+
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
     const changed = entries
       .filter((row) => row.internal.some((setting) => setting.gate === 'changed'))
@@ -193,5 +253,21 @@ describe('repository lint rule hosts', () => {
       });
     const configured = ruleNames(gateBlocks('eslint', 'changed', []));
     expect(changed.filter((id) => !configured.has(id))).toEqual([]);
+  });
+
+  it('[RH-16] a rule that OXLINT_BORROWED holds wrongly or lacks is reported with its id and the file to update', () => {
+    const reserved = new Set(['local/listed']);
+    const current = [
+      { id: 'local/listed', host: ['oxlint'] },
+      { id: 'no-eval', host: ['eslint'] },
+    ];
+    const added = { id: 'local/brand-new', host: ['oxlint'] };
+    expect(staleHosts(current, reserved)).toEqual([]);
+    expect(staleHosts([...current, added], reserved)).toEqual([
+      'local/brand-new runs in oxlint and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts, or set its host to eslint in tools/config/lint/borrowed.ts',
+    ]);
+    expect(staleHosts([{ id: 'local/listed', host: ['eslint'] }], reserved)).toEqual([
+      'local/listed is in OXLINT_BORROWED and runs in eslint: remove it from OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts',
+    ]);
   });
 });

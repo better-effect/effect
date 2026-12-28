@@ -44,6 +44,7 @@ export interface RepositoryIndex {
   readonly configs: readonly ConfigFile[];
   readonly generated: readonly GeneratedRule[];
   readonly entries: ReadonlyMap<string, string>;
+  readonly mentions: ReadonlyMap<string, readonly string[]>;
 }
 
 const SOURCE_CONDITION = '@better-effect/source';
@@ -52,6 +53,9 @@ const SOURCE_FILE: Readonly<RegExp> = Object.freeze(/\.(?:ts|tsx|mts)$/);
 const SPEC_SUFFIX = '.spec.ts';
 const WORD_SPLIT: Readonly<RegExp> = Object.freeze(/[^A-Za-z0-9_$]+/u);
 const DEFAULT_NAME = 'default';
+const TOOL_CONFIG: Readonly<RegExp> = Object.freeze(/(?:^|\/)config\/.+\.json$/);
+const SCRIPT_FOLDERS: Readonly<RegExp> = Object.freeze(/(?:^|\/)(?:test|scripts)\//);
+const FOLDER_DEPTH = 3;
 
 interface Request {
   readonly specifier: string;
@@ -61,6 +65,7 @@ interface Request {
 interface Parsed {
   readonly requests: readonly Request[];
   readonly names: readonly string[];
+  readonly literals: readonly string[];
 }
 
 interface Packages {
@@ -72,6 +77,7 @@ interface Sourced {
   readonly edges: readonly Edge[];
   readonly names: ReadonlyMap<string, readonly string[]>;
   readonly words: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly literals: ReadonlyMap<string, readonly string[]>;
 }
 
 function literalOf(node: ts.Node | undefined): string | undefined {
@@ -107,6 +113,50 @@ function requestsOf(source: ts.SourceFile): readonly Request[] {
   };
   visit(source);
   return found;
+}
+
+function pathLiterals(source: ts.SourceFile): readonly string[] {
+  const found = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    const text = literalOf(node);
+    if (text?.includes('/') === true && !/\s/.test(text)) found.add(text);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...found];
+}
+
+function jsonLiterals(text: string): readonly string[] {
+  return [...text.matchAll(/"([^"\s]+\/[^"\s]+)"/g)].map((found) => found[1] ?? '');
+}
+
+function foldersOf(tracked: ReadonlySet<string>): ReadonlySet<string> {
+  const folders = new Set<string>();
+  for (const file of tracked) {
+    const parts = file.split('/').slice(0, -1);
+    for (let depth = FOLDER_DEPTH; depth <= parts.length; depth += 1) {
+      folders.add(parts.slice(0, depth).join('/'));
+    }
+  }
+  return folders;
+}
+
+function mentionsOf(
+  literals: ReadonlyMap<string, readonly string[]>,
+  tracked: ReadonlySet<string>,
+): ReadonlyMap<string, readonly string[]> {
+  const folders = foldersOf(tracked);
+  const found = new Map<string, Set<string>>();
+  for (const [file, texts] of literals) {
+    for (const text of texts) {
+      const from = text.startsWith('.') ? path.posix.dirname(file) : '';
+      const target = path.posix.join(from, text).replace(/\/$/, '');
+      if (!tracked.has(target) && !folders.has(target)) continue;
+      const files = found.get(target) ?? new Set();
+      found.set(target, files.add(file));
+    }
+  }
+  return new Map([...found].map(([target, files]) => [target, [...files].toSorted()]));
 }
 
 function bindingNames(name: ts.BindingName): readonly string[] {
@@ -159,6 +209,7 @@ function parsedOf(file: string, text: string): Parsed & { readonly stars: readon
     requests: requestsOf(source),
     names: source.statements.flatMap((node) => namesOf(node)),
     stars: starsOf(source),
+    literals: SCRIPT_FOLDERS.test(file) ? pathLiterals(source) : [],
   };
 }
 
@@ -256,8 +307,10 @@ function sourcedOf(
   const own = new Map<string, readonly string[]>();
   const stars = new Map<string, readonly string[]>();
   const words = new Map<string, ReadonlySet<string>>();
+  const literals = new Map<string, readonly string[]>();
   for (const [file, text] of texts) {
     const parsed = parsedOf(file, text);
+    literals.set(file, parsed.literals);
     for (const { specifier, kind } of parsed.requests) {
       const to = resolve(file, specifier, packages, tracked);
       if (to !== undefined) edges.push({ from: file, to, kind, specifier });
@@ -273,7 +326,7 @@ function sourcedOf(
     }
   }
   const names = new Map([...own.keys()].map((file) => [file, allNames(file, own, stars)]));
-  return { edges: edges.toSorted(compareEdges), names, words };
+  return { edges: edges.toSorted(compareEdges), names, words, literals };
 }
 
 function readAll(
@@ -327,6 +380,13 @@ export function readRepository(
         sources,
       ),
     );
+    const toolConfigs = await ctx.use(
+      readAll(
+        root,
+        files.filter((file) => TOOL_CONFIG.test(file)),
+        sources,
+      ),
+    );
     const packages = packagesOf(manifests, tracked);
     const sourced = sourcedOf(texts, packages, tracked);
     const projects = configs.filter((config) => path.posix.basename(config.path) === PROJECT_FILE);
@@ -342,6 +402,13 @@ export function readRepository(
         manifests,
       }),
       entries: packages.entries,
+      mentions: mentionsOf(
+        new Map([
+          ...sourced.literals,
+          ...[...toolConfigs].map(([file, text]) => [file, jsonLiterals(text)] as const),
+        ]),
+        tracked,
+      ),
     };
   });
 }

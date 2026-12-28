@@ -84,6 +84,7 @@ export const CORE_LABELS = Object.freeze({
 } as const);
 export const CORE_OWNER = 'agent-director';
 export const HOME_FILES = Object.freeze({
+  questionScan: 'question-scan.json',
   answer: 'answer.json',
   state: 'state.json',
   stateBackup: 'state.json.bak',
@@ -97,6 +98,7 @@ export const HOME_FILES = Object.freeze({
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',
+  cleanupPlace: 'cleanup-place.json',
   jobs: 'jobs',
 } as const);
 export const RUN_FILES = Object.freeze({

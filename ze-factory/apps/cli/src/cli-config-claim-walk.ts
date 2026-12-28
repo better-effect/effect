@@ -25,6 +25,31 @@ function flagFrom(section: Record<string, unknown>, key: string, problems: strin
   return value === true;
 }
 
+function flagsFrom(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<ClaimWalkConfig, 'findPull' | 'stopOnLimit' | 'listSlots'> {
+  const isOn = (key: string): boolean => flagFrom(section, key, problems);
+  return {
+    ...(isOn('findPull') ? { findPull: true } : {}),
+    ...(isOn('stopOnLimit') ? { stopOnLimit: true } : {}),
+    ...(isOn('listSlots') ? { listSlots: true } : {}),
+  };
+}
+
+function writesFrom(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<ClaimWalkConfig, 'writeWidth' | 'laneWaitSeconds' | 'shareNewWork'> {
+  const writeWidth = wholeFrom(section, { key: 'writeWidth', least: 0 }, problems);
+  const laneWaitSeconds = wholeFrom(section, { key: 'laneWaitSeconds', least: 0 }, problems);
+  return {
+    ...(writeWidth === undefined ? {} : { writeWidth }),
+    ...(laneWaitSeconds === undefined ? {} : { laneWaitSeconds }),
+    ...(flagFrom(section, 'shareNewWork', problems) ? { shareNewWork: true } : {}),
+  };
+}
+
 export function claimWalkIn(
   root: unknown,
   problems: string[],
@@ -33,11 +58,14 @@ export function claimWalkIn(
   if (section === undefined) return {};
   const freshReads = wholeFrom(section, { key: 'freshReads', least: 0 }, problems);
   const queueWaitMinutes = wholeFrom(section, { key: 'queueWaitMinutes', least: 0 }, problems);
+  const warmWidth = wholeFrom(section, { key: 'warmWidth', least: 1 }, problems);
   return {
     claimWalk: {
       freshReads: freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
       ...(queueWaitMinutes === undefined ? {} : { queueWaitMinutes }),
-      ...(flagFrom(section, 'findPull', problems) ? { findPull: true } : {}),
+      ...flagsFrom(section, problems),
+      ...(warmWidth === undefined ? {} : { warmWidth }),
+      ...writesFrom(section, problems),
     },
   };
 }

@@ -1,6 +1,7 @@
 import type { Fix, Fixer, Scope, Variable } from '@oxlint/plugins';
 import { identifierName, isRecord, nodesOf, parentOf, span } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { writtenApartFromDeclaration } from '../../kit/core-callee.ts';
 import { variableNamed } from '../../kit/imports.ts';
 
 export const DEFAULT_RUN_SIGNAL = 'ctx.signal';
@@ -92,6 +93,7 @@ function isControllerDeclarator(variable: Variable, scope: Scope | null): boolea
     declarator !== undefined &&
     identifierName(declarator['id']) !== undefined &&
     isControllerInit(declarator['init']) &&
+    !writtenApartFromDeclaration(variable) &&
     isUnshadowed(scope, CONTROLLER_CLASS)
   );
 }

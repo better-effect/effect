@@ -1,0 +1,967 @@
+{
+  "minutes": [
+    {
+      "minute": 0,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.items": 12,
+        "graphql.pull": 1,
+        "issue.create": 4,
+        "issue.list": 5,
+        "pr.list": 1
+      }
+    },
+    {
+      "minute": 1,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.items": 9,
+        "graphql.pull": 1,
+        "issue.create": 1,
+        "pr.create": 1,
+        "pr.list": 4
+      }
+    },
+    {
+      "minute": 2,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 3,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 1,
+        "graphql.items": 6,
+        "graphql.pull": 1
+      }
+    },
+    {
+      "minute": 4,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.items": 4,
+        "issue.list": 1
+      }
+    },
+    {
+      "minute": 5,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 1,
+        "graphql.items": 2
+      }
+    },
+    {
+      "minute": 6,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 6,
+        "graphql.items": 13,
+        "graphql.pull": 10,
+        "issue.create": 1,
+        "issue.list": 2,
+        "issues.comments": 1,
+        "pr.list": 3,
+        "rate_limit": 1
+      }
+    },
+    {
+      "minute": 7,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 8,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 1,
+        "graphql.items": 25,
+        "graphql.pull": 12,
+        "issue.edit": 2,
+        "issues.comments": 9,
+        "issues.comments.post": 16,
+        "issues.get": 2,
+        "issues.sub_issues.post": 1,
+        "pr.list": 14
+      }
+    },
+    {
+      "minute": 9,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "git.refs.post": 2,
+        "graphql.edit": 2,
+        "graphql.heads": 1,
+        "graphql.items": 33,
+        "graphql.pull": 3,
+        "issue.edit": 10,
+        "issue.list": 2,
+        "issues": 1,
+        "issues.comments": 12,
+        "issues.comments.post": 16,
+        "issues.get": 19,
+        "issues.sub_issues.post": 4,
+        "pr.list": 11,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 10,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 2,
+        "commits": 3,
+        "git.matching-refs": 3,
+        "git.refs.post": 5,
+        "graphql.items": 31,
+        "graphql.pull": 11,
+        "issue.edit": 4,
+        "issues.comments": 30,
+        "issues.comments.post": 6,
+        "issues.dependencies": 9,
+        "issues.get": 26,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 3,
+        "issues.sub_issues.post": 4,
+        "pr.list": 3
+      }
+    },
+    {
+      "minute": 11,
+      "refused": 50,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 7,
+        "git.refs.post": 9,
+        "graphql.edit": 2,
+        "graphql.heads": 1,
+        "graphql.items": 41,
+        "graphql.pull": 33,
+        "issue.edit": 2,
+        "issues": 1,
+        "issues.comments": 112,
+        "issues.comments.post": 12,
+        "issues.dependencies": 66,
+        "issues.get": 72,
+        "pr.list": 2,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 12,
+      "refused": 2,
+      "runs": 4,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 13,
+      "refused": 0,
+      "runs": 4,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 14,
+      "refused": 0,
+      "runs": 23,
+      "restart": true,
+      "kinds": {
+        "git.matching-refs": 14,
+        "git.refs.post": 8,
+        "graphql": 1,
+        "graphql.edit": 4,
+        "graphql.items": 65,
+        "graphql.pull": 35,
+        "issue.list": 1,
+        "issue.view": 2,
+        "issues.comments": 64,
+        "issues.comments.post": 20,
+        "issues.dependencies": 14,
+        "issues.dependencies.post": 2,
+        "issues.get": 35,
+        "pr.list": 3,
+        "pulls": 3,
+        "run.view": 3
+      }
+    },
+    {
+      "minute": 15,
+      "refused": 0,
+      "runs": 35,
+      "restart": false,
+      "kinds": {
+        "graphql.heads": 1,
+        "graphql.items": 21,
+        "graphql.pull": 5,
+        "issues": 1,
+        "issues.comments": 48,
+        "issues.get": 1,
+        "pulls": 1,
+        "repo": 1,
+        "user": 1
+      }
+    },
+    {
+      "minute": 16,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 2,
+        "git.refs.post": 1,
+        "graphql": 16,
+        "graphql.edit": 1,
+        "graphql.heads": 1,
+        "graphql.items": 36,
+        "graphql.pull": 34,
+        "issue.list": 2,
+        "issue.view": 8,
+        "issues": 1,
+        "issues.comments": 86,
+        "issues.comments.post": 2,
+        "issues.dependencies": 4,
+        "issues.get": 58,
+        "pulls": 4,
+        "run.view": 15
+      }
+    },
+    {
+      "minute": 17,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 6,
+        "git.refs.post": 5,
+        "graphql.edit": 1,
+        "graphql.items": 42,
+        "graphql.pull": 18,
+        "issue.list": 1,
+        "issue.view": 2,
+        "issues.comments": 141,
+        "issues.comments.post": 10,
+        "issues.dependencies": 1,
+        "issues.get": 137,
+        "pr.create": 1,
+        "pr.edit": 1,
+        "pr.list": 8,
+        "pr.ready": 1
+      }
+    },
+    {
+      "minute": 18,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 19,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 2,
+        "graphql.items": 23,
+        "graphql.pull": 9,
+        "issue.edit": 2,
+        "issue.list": 1,
+        "issues.comments": 54,
+        "issues.comments.post": 5,
+        "issues.dependencies": 2,
+        "issues.get": 6,
+        "issues.labels.post": 1,
+        "pr.edit": 1,
+        "pr.list": 1,
+        "pr.ready": 1,
+        "pr.view": 2
+      }
+    },
+    {
+      "minute": 20,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 6,
+        "graphql.heads": 1,
+        "graphql.items": 24,
+        "graphql.pull": 3,
+        "issue.edit": 1,
+        "issue.list": 1,
+        "issues": 1,
+        "issues.comments": 14,
+        "issues.comments.patch": 4,
+        "issues.comments.post": 3,
+        "issues.dependencies": 1,
+        "issues.get": 6,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pr.merge": 1,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 21,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 22,
+      "refused": 0,
+      "runs": 7,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 5,
+        "git.refs.post": 4,
+        "graphql": 7,
+        "graphql.edit": 3,
+        "graphql.items": 34,
+        "graphql.pull": 11,
+        "issue.edit": 3,
+        "issue.list": 1,
+        "issue.view": 1,
+        "issues.comments": 87,
+        "issues.comments.post": 8,
+        "issues.dependencies": 8,
+        "issues.get": 61,
+        "issues.labels.delete": 2,
+        "issues.labels.post": 2,
+        "run.view": 5
+      }
+    },
+    {
+      "minute": 23,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 15,
+        "graphql.pull": 5,
+        "issues": 1,
+        "issues.comments": 10,
+        "issues.comments.post": 1,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pr.list": 1,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 24,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "commits": 2,
+        "graphql": 7,
+        "graphql.edit": 4,
+        "graphql.heads": 1,
+        "graphql.items": 21,
+        "graphql.pull": 8,
+        "issue.list": 3,
+        "issue.view": 4,
+        "issues.comments": 95,
+        "issues.comments.patch": 5,
+        "issues.comments.post": 6,
+        "issues.dependencies": 3,
+        "issues.get": 50,
+        "issues.labels.delete": 2,
+        "issues.labels.post": 2,
+        "pr.list": 1,
+        "run.view": 4
+      }
+    },
+    {
+      "minute": 25,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 5,
+        "graphql.items": 14,
+        "graphql.pull": 1,
+        "issue.create": 1,
+        "issue.list": 4,
+        "issue.view": 3,
+        "issues": 3,
+        "issues.comments": 32,
+        "issues.comments.post": 1,
+        "issues.dependencies.post": 1,
+        "issues.get": 1,
+        "pulls": 4
+      }
+    },
+    {
+      "minute": 26,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 10,
+        "issues.comments": 66,
+        "issues.comments.post": 2,
+        "issues.get": 7,
+        "issues.labels.delete": 2,
+        "issues.labels.post": 2
+      }
+    },
+    {
+      "minute": 27,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 3,
+        "graphql.heads": 1,
+        "graphql.items": 6,
+        "issues.comments": 7,
+        "issues.comments.post": 1,
+        "issues.get": 4,
+        "issues.labels.delete": 2,
+        "issues.labels.post": 2
+      }
+    },
+    {
+      "minute": 28,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 29,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 3,
+        "graphql.edit": 5,
+        "graphql.items": 33,
+        "graphql.pull": 6,
+        "issue.list": 2,
+        "issue.view": 1,
+        "issues": 1,
+        "issues.comments": 15,
+        "issues.comments.post": 3,
+        "pulls": 2
+      }
+    },
+    {
+      "minute": 30,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 6,
+        "graphql.edit": 4,
+        "graphql.heads": 1,
+        "graphql.items": 16,
+        "graphql.pull": 1,
+        "issue.edit": 1,
+        "issues": 1,
+        "issues.comments": 8,
+        "issues.comments.post": 2,
+        "issues.get": 4,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 31,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 1,
+        "graphql.edit": 9,
+        "graphql.items": 17,
+        "graphql.pull": 3,
+        "issue.list": 1,
+        "issues.comments": 9,
+        "issues.comments.post": 1,
+        "pr.list": 2
+      }
+    },
+    {
+      "minute": 32,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.heads": 1,
+        "graphql.items": 17,
+        "graphql.pull": 8,
+        "issue.list": 1,
+        "issue.view": 1,
+        "issues": 1,
+        "issues.comments": 7,
+        "issues.comments.post": 1,
+        "issues.get": 2,
+        "issues.labels.post": 1,
+        "pr.create": 1,
+        "pr.list": 2,
+        "pr.ready": 1,
+        "pulls": 1,
+        "user": 1
+      }
+    },
+    {
+      "minute": 33,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 34,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 2,
+        "git.refs.post": 1,
+        "graphql.edit": 5,
+        "graphql.items": 33,
+        "graphql.pull": 15,
+        "issue.edit": 4,
+        "issue.view": 1,
+        "issues.comments": 54,
+        "issues.comments.post": 8,
+        "issues.get": 30,
+        "issues.labels.delete": 2,
+        "issues.labels.post": 2,
+        "pr.edit": 2,
+        "pulls.get": 5,
+        "run.list": 1,
+        "run.rerun": 1,
+        "run.view": 1,
+        "statuses.post": 1
+      }
+    },
+    {
+      "minute": 35,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "graphql": 1,
+        "graphql.edit": 5,
+        "graphql.items": 22,
+        "graphql.pull": 4,
+        "issue.edit": 1,
+        "issue.view": 1,
+        "issues.comments": 5,
+        "issues.comments.post": 4,
+        "issues.get": 5,
+        "issues.labels.delete": 3,
+        "issues.labels.post": 3,
+        "pr.list": 1,
+        "run.view": 1
+      }
+    },
+    {
+      "minute": 36,
+      "refused": 0,
+      "runs": 1,
+      "restart": false,
+      "kinds": {
+        "git.matching-refs": 3,
+        "git.refs.post": 2,
+        "graphql.edit": 7,
+        "graphql.heads": 1,
+        "graphql.items": 24,
+        "graphql.pull": 9,
+        "issue.edit": 2,
+        "issue.list": 2,
+        "issues": 1,
+        "issues.comments": 16,
+        "issues.comments.post": 9,
+        "issues.dependencies": 1,
+        "issues.get": 4,
+        "issues.labels.post": 1,
+        "pr.list": 4,
+        "pulls": 1
+      }
+    },
+    {
+      "minute": 37,
+      "refused": 0,
+      "runs": 2,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 38,
+      "refused": 60,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 7,
+        "graphql.items": 41,
+        "graphql.pull": 12,
+        "issue.list": 1,
+        "issue.view": 1,
+        "issues.comments": 38,
+        "issues.comments.post": 8,
+        "issues.dependencies": 1,
+        "issues.get": 8,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pr.create": 1,
+        "pr.edit": 1,
+        "pr.list": 2,
+        "run.view": 1
+      }
+    },
+    {
+      "minute": 39,
+      "refused": 66,
+      "runs": 1,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 40,
+      "refused": 138,
+      "runs": 17,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 3,
+        "git.matching-refs": 24,
+        "git.refs.post": 37,
+        "graphql": 5,
+        "graphql.edit": 8,
+        "graphql.heads": 1,
+        "graphql.items": 93,
+        "graphql.pull": 19,
+        "issue.edit": 2,
+        "issue.list": 6,
+        "issue.view": 5,
+        "issues": 3,
+        "issues.assignees.post": 3,
+        "issues.comments": 382,
+        "issues.comments.post": 23,
+        "issues.dependencies": 318,
+        "issues.dependencies.post": 2,
+        "issues.get": 378,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pr.list": 1,
+        "pulls": 1,
+        "user": 3
+      }
+    },
+    {
+      "minute": 41,
+      "refused": 62,
+      "runs": 7,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 42,
+      "refused": 0,
+      "runs": 13,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 4,
+        "git.matching-refs": 14,
+        "git.refs.post": 24,
+        "graphql": 15,
+        "graphql.edit": 11,
+        "graphql.items": 69,
+        "graphql.pull": 4,
+        "issue.edit": 2,
+        "issue.list": 12,
+        "issue.view": 13,
+        "issues": 2,
+        "issues.assignees.post": 6,
+        "issues.comments": 181,
+        "issues.comments.post": 17,
+        "issues.dependencies": 94,
+        "issues.get": 153,
+        "pr.list": 1,
+        "run.view": 1
+      }
+    },
+    {
+      "minute": 43,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "actions.runs": 2,
+        "git.matching-refs": 6,
+        "graphql": 13,
+        "graphql.edit": 10,
+        "graphql.items": 42,
+        "graphql.pull": 2,
+        "issue.create": 1,
+        "issue.edit": 4,
+        "issue.list": 5,
+        "issue.view": 5,
+        "issues.assignees.post": 9,
+        "issues.comments": 92,
+        "issues.comments.post": 9,
+        "issues.dependencies": 3,
+        "issues.get": 73,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "issues.sub_issues.post": 1,
+        "pr.list": 5
+      }
+    },
+    {
+      "minute": 44,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 45,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 7,
+        "graphql.items": 31,
+        "graphql.pull": 3,
+        "issue.edit": 4,
+        "issue.list": 4,
+        "issues.comments": 10,
+        "issues.comments.post": 8,
+        "issues.dependencies.post": 3,
+        "issues.get": 6,
+        "pr.list": 7
+      }
+    },
+    {
+      "minute": 46,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 17,
+        "graphql.pull": 3,
+        "issue.edit": 3,
+        "issue.list": 3,
+        "issues.comments": 17,
+        "issues.comments.post": 4,
+        "issues.dependencies.post": 1,
+        "issues.get": 6,
+        "pr.list": 4
+      }
+    },
+    {
+      "minute": 47,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 14,
+        "issue.list": 3,
+        "issues.comments.post": 5,
+        "issues.get": 2,
+        "issues.labels.delete": 1,
+        "issues.labels.post": 1,
+        "pr.list": 2
+      }
+    },
+    {
+      "minute": 48,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 3,
+        "graphql.items": 18,
+        "graphql.pull": 3,
+        "issue.create": 1,
+        "issue.edit": 2,
+        "issue.list": 3,
+        "issues": 2,
+        "issues.comments": 12,
+        "issues.comments.post": 6,
+        "issues.get": 1,
+        "issues.sub_issues.post": 1,
+        "pr.edit": 1,
+        "pr.list": 6
+      }
+    },
+    {
+      "minute": 49,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 3,
+        "graphql.items": 23,
+        "graphql.pull": 2,
+        "issue.create": 2,
+        "issue.edit": 4,
+        "issue.list": 8,
+        "issues": 4,
+        "issues.comments": 12,
+        "issues.comments.post": 10,
+        "issues.get": 5,
+        "issues.sub_issues.post": 1,
+        "pr.list": 5
+      }
+    },
+    {
+      "minute": 50,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 25,
+        "graphql.pull": 3,
+        "issue.create": 1,
+        "issue.edit": 1,
+        "issue.list": 3,
+        "issues.comments.post": 2,
+        "issues.get": 2,
+        "pr.list": 1
+      }
+    },
+    {
+      "minute": 51,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.items": 20,
+        "graphql.pull": 1,
+        "issue.edit": 2,
+        "issue.list": 2,
+        "pr.list": 1
+      }
+    },
+    {
+      "minute": 52,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 3,
+        "graphql.items": 17,
+        "graphql.pull": 3,
+        "issue.list": 1
+      }
+    },
+    {
+      "minute": 53,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {}
+    },
+    {
+      "minute": 54,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 6,
+        "graphql.items": 16,
+        "issue.list": 3
+      }
+    },
+    {
+      "minute": 55,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 4,
+        "graphql.items": 20,
+        "graphql.pull": 5,
+        "issue.list": 4,
+        "pr.list": 1
+      }
+    },
+    {
+      "minute": 56,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 1,
+        "graphql.items": 12,
+        "graphql.pull": 2,
+        "issue.list": 1
+      }
+    },
+    {
+      "minute": 57,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 3,
+        "graphql.items": 8,
+        "issue.list": 1
+      }
+    },
+    {
+      "minute": 58,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 6,
+        "graphql.items": 21,
+        "graphql.pull": 2,
+        "issue.list": 3
+      }
+    },
+    {
+      "minute": 59,
+      "refused": 0,
+      "runs": 0,
+      "restart": false,
+      "kinds": {
+        "graphql.edit": 1,
+        "graphql.items": 8,
+        "graphql.pull": 1,
+        "issue.list": 2
+      }
+    }
+  ]
+}

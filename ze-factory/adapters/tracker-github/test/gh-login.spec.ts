@@ -90,6 +90,14 @@ describe('the GitHub login of a runner: unit tests generated from this BDD descr
     expect(rigOf({ client: 'gh' }).login.inProcess()).toBe(false);
     const rig = rigOf({ client: 'http' });
     expect([rig.login.inProcess(), rig.login.named()]).toStrictEqual([true, false]);
+    expect(rig.login.writesInProcess()).toBe(false);
+    const { login } = rigOf({ writes: 'http' });
+    expect([login.inProcess(), login.writesInProcess(), login.named()]).toStrictEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(rigOf({ writes: 'gh' }).login.writesInProcess()).toBe(false);
     expect(await tokenOf(rig)).toBe('shared');
   });
 

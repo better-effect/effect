@@ -94,9 +94,9 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] airlock, any, expectOk, expectFailure and fakeDeps are known names', () => {
+  it('[mapping-phase3] airlock, any, assertOk, assertFailure and fakeDeps are known names', () => {
     const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
-    for (const name of ['airlock', 'any', 'expectOk', 'expectFailure', 'fakeDeps']) {
+    for (const name of ['airlock', 'any', 'assertOk', 'assertFailure', 'fakeDeps']) {
       expect(known.has(name), name).toBe(true);
     }
   });
@@ -139,12 +139,12 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] runPromise and runPromiseExit introduce run, expectOk only in tests', () => {
+  it('[mapping-phase3] runPromise and runPromiseExit introduce run, assertOk only in tests', () => {
     for (const member of ['runPromise', 'runPromiseExit']) {
       const entry = entryOf('Effect', member);
       expect(entry.introduces, member).toContain('run');
-      expect(entry.introduces, member).not.toContain('expectOk');
-      expect(entry.testOnlyIntroduces, member).toContain('expectOk');
+      expect(entry.introduces, member).not.toContain('assertOk');
+      expect(entry.testOnlyIntroduces, member).toContain('assertOk');
       expect(entry.deviations, member).toContain('DV-01');
       expect(entry.deviations, member).toContain('DV-03');
     }
@@ -163,6 +163,19 @@ describe('mapping table [phase3]', () => {
     expect(retry.semantics).toContain('SP-05');
     expect(retry.deviations).toContain('DV-15');
     expect(entryOf('Schedule', 'exponential').replacement).toMatch(/exponential\(\{/);
+  });
+
+  it('[mapping-phase3] five keys carry DV-34 to DV-38 and keep the deviations of their rule', () => {
+    const expected: readonly (readonly [string, string, readonly string[]])[] = [
+      ['ManagedRuntime', 'make', ['DV-18', 'DV-19', 'DV-34']],
+      ['Data', 'TaggedError', ['DV-19', 'DV-35']],
+      ['Effect', 'runPromise', ['DV-01', 'DV-03', 'DV-36']],
+      ['Effect', 'fn', ['DV-12', 'DV-13', 'DV-37']],
+      ['Effect', 'retry', ['DV-15', 'DV-17', 'DV-38']],
+    ];
+    for (const [module, member, deviations] of expected) {
+      expect(entryOf(module, member).deviations, `${module}.${member}`).toStrictEqual(deviations);
+    }
   });
 
   it('[mapping-phase3] logging and resources are owned by separate rules', () => {

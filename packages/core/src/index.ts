@@ -93,4 +93,5 @@ export type {
   UnknownTags,
   ValueOf,
   ValuesOf,
+  Work,
 } from '@better-effect/kernel';
