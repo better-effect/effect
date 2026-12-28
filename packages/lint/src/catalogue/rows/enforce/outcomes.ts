@@ -356,4 +356,27 @@ export const OUTCOME_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
     }),
   ),
+  Object.freeze(
+    plan({
+      id: 'no-unreachable-rethrow',
+      goal: 'A result that is not ok is rethrown with its cause, not with `unreachable` (#2697)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'suggestion',
+      engine: 'L2',
+      letter: 'flag',
+      docRow: '#2697',
+      messages: {
+        unreachableRethrow: [
+          '`unreachable(...)` runs here for a result of kind {{kinds}}, so the real cause is replaced by an `UnreachableError`',
+          'call `panic(causeOf({{result}}))` to throw the original value',
+        ],
+        panicWithCause: [
+          'The call throws an `UnreachableError` in place of the cause of the result',
+          'replace it with `panic(causeOf({{result}}))`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
 ]);
