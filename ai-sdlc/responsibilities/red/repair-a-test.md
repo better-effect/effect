@@ -17,11 +17,12 @@
 
 <do>
 
-- First commit: add the failing case that shows the bug. Prove that it fails.
-- Second commit: fix the test. Every case passes.
+- First commit: add the failing case that shows the bug, in a `change` with `expectedRedFailures` true. Prove that it fails.
+- Second commit: fix the test, in a `change` with `expectedRedFailures` false. Every case passes.
 - When the plan says that the bug cannot be reproduced: make one commit.
 - In the hand-off, name both commits.
-- At the last commit every case passes. No case fails at the head, so leave `expectedRedFailures` unset: the runner runs the gates with no expected failure.
+- When no PR is open, add the effect `open-pr` as `ai-sdlc/responsibilities/red/open-the-draft-pr.md` says. Its body names the repaired cases in place of the failing tests.
+- At the last commit every case passes, so the hand-off has `expectedRedFailures` false too.
 
 </do>
 

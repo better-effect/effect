@@ -1,4 +1,4 @@
-import type { SpanValue } from './otlp-attributes.ts';
+import type { SpanValue } from '@better-effect/zf-model';
 import type { SpanRecord } from './otlp-trace.ts';
 
 export const SERVICE_NAME = 'zf-director';

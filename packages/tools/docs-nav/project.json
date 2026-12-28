@@ -15,6 +15,15 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "drift": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/docs-nav/src/docs-drift-main.ts --site docs/site --pages apps/web/src/content/docs/v4",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "inputs": [

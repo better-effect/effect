@@ -11,6 +11,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GATE_PACKAGE = 'typescript-7';
 const API_PACKAGE = 'typescript';
 const GATE_BIN = 'node_modules/typescript-7/bin/tsc';
+const BUILD_INFO_CHECK =
+  '--conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts';
 const GATE_VERSION = '7.0.2';
 const API_VERSION = '5.9.3';
 const GATE_SPEC = `npm:${API_PACKAGE}@${GATE_VERSION}`;
@@ -191,7 +193,7 @@ describe('[typescript-pins] the typecheck target', () => {
         actual.push([name, field(options, 'command'), field(options, 'cwd')]);
         wanted.push([
           name,
-          `node ${GATE_BIN} --build ${String(field(data, 'root'))} --emitDeclarationOnly`,
+          `node ${BUILD_INFO_CHECK} ${GATE_BIN} --build ${String(field(data, 'root'))} --emitDeclarationOnly`,
           '',
         ]);
       }
