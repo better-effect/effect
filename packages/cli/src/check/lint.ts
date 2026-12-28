@@ -44,19 +44,28 @@ function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }
 
-function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
+function levelsToRun(
+  plugin: ESLint.Plugin,
+  presets: readonly CheckPreset[],
+): ReadonlyMap<string, 'error' | 'warn'> {
   const available = Object.keys(plugin.rules ?? {});
-  const fromPreset = [...mergedLevels({ ...plugin }, presets)]
-    .filter(([, level]) => level !== 'off')
-    .map(([name]) => name);
-  const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
-    (name) => !name.startsWith(CODEMOD_PREFIX),
+  const fromPreset = mergedLevels({ ...plugin }, presets);
+  const selected: readonly (readonly [string, 'error' | 'warn'])[] = [...fromPreset].flatMap(
+    ([name, level]) => (level === 'off' ? [] : [[name, level] as const]),
   );
+  const wanted: readonly (readonly [string, 'error' | 'warn'])[] =
+    selected.length > 0 ? selected : CK_SOURCE_RULES.map((name) => [name, 'error'] as const);
+  return new Map(
+    wanted.filter(([name]) => !name.startsWith(CODEMOD_PREFIX) && available.includes(name)),
+  );
+}
+
+function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
+  const levels = levelsToRun(plugin, presets);
   const options = mergedOptions({ ...plugin }, presets);
   const rules: Linter.RulesRecord = {};
-  for (const name of wanted) {
-    if (!available.includes(name)) continue;
-    rules[`${NAMESPACE}/${name}`] = ['error', ...(options.get(name) ?? [])];
+  for (const [name, level] of levels) {
+    rules[`${NAMESPACE}/${name}`] = [level, ...(options.get(name) ?? [])];
   }
   return rules;
 }
@@ -169,8 +178,10 @@ export async function lintSources(
   cwd: string,
   presets: readonly CheckPreset[],
 ): Promise<LintOutcome> {
+  const plugin = await loadDefaultPlugin();
+  const levels = levelsToRun(plugin, presets);
   const eslint = await sourceLinter(cwd, false, false, presets);
-  const linted = await lintedRules(presets);
+  const linted = new Set([...levels.keys()].map((name) => `${NAMESPACE}/${name}`));
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -185,7 +196,9 @@ export async function lintSources(
       }
       if (message.ruleId === null || !linted.has(message.ruleId)) continue;
       withEffect.add(file);
-      findings.push(ruleFinding(file, message, message.ruleId));
+      const name = message.ruleId.slice(NAMESPACE.length + 1);
+      const entry = ruleFinding(file, message, message.ruleId);
+      (levels.get(name) === 'warn' ? warnings : findings).push(entry);
     }
   }
   return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };

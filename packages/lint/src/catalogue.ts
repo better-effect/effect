@@ -1,4 +1,5 @@
 import { ALL_ROWS } from './catalogue/generated.ts';
+import { COMPAT_ROWS } from './compat/generated.ts';
 import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
 
 export interface Finding {
@@ -12,7 +13,7 @@ export interface Finding {
   readonly autofix: boolean;
 }
 
-export const CATALOGUE: readonly CatalogueRow[] = ALL_ROWS;
+export const CATALOGUE: readonly CatalogueRow[] = Object.freeze([...ALL_ROWS, ...COMPAT_ROWS]);
 
 export const AUTOFIX_SUFFIX = ' | autofix: better-effect check --fix';
 

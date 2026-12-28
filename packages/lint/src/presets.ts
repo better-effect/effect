@@ -6,6 +6,7 @@ import type { YagniRule } from './kit/create-rule.ts';
 import { hostSafe } from './kit/host-safe.ts';
 import { tierOf } from './limits.ts';
 import { borrowed } from './presets/borrowed.ts';
+import { COMPAT_RULE_MARKERS } from './compat/generated.ts';
 import type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
@@ -73,11 +74,12 @@ function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
-function levelIn(preset: PresetName, row: CatalogueRow): Severity {
+function levelIn(preset: PresetName, id: string, severity: Severity): Severity {
   if (preset === 'adopt') return 'warn';
+  if (preset === 'migrate-from-effect' && Object.hasOwn(COMPAT_RULE_MARKERS, id)) return severity;
   return preset === 'strict' || preset === 'strict-type-checked' || preset === 'migrate-from-effect'
     ? 'error'
-    : row.severity;
+    : severity;
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
@@ -89,10 +91,11 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
     'migrate-from-effect': {},
     adopt: {},
   };
-  const shipped = catalogue.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
-  for (const row of shipped) {
-    for (const name of row.presets.filter(isPresetName)) {
-      out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
+  for (const row of catalogue) {
+    const { id, severity, presets: names, status, kind } = row;
+    if (status !== 'built' || kind === 'borrowed') continue;
+    for (const name of names.filter(isPresetName)) {
+      out[name][`${PLUGIN_PREFIX}/${id}`] = levelIn(name, id, severity);
     }
   }
   for (const id of Object.keys(out.strict)) out.adopt[id] = 'warn';

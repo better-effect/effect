@@ -1740,6 +1740,9 @@ Failure tags identify one class (G1). Severity: error. Fix: rename one class; th
 
 A function that can fail says so in its return type, and airlock files return Results (DL-557). Severity: warn. Fix: declare `Result<T, E>` as the return type of `{{fn}}`
 
+<!-- generated:compat -->
+<!-- /generated:compat -->
+
 ## offline-install
 
 When the machine has no registry access, build the tarballs where there is access and carry them over.
