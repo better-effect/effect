@@ -13,6 +13,7 @@ import {
   UNKNOWN_GROUP,
   compare,
 } from './report-model.ts';
+import { bundleSizeLines } from './report-workers.ts';
 import type {
   Confidence,
   FileRecord,
@@ -237,6 +238,7 @@ function summaryLines(report: MigrationReport): string[] {
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
+    ...bundleSizeLines(report.harness),
   ];
 }
 
