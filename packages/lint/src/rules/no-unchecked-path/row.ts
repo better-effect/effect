@@ -4,10 +4,10 @@ import { defineRow } from '../../internal/define-row.ts';
 export const row: CatalogueRow = Object.freeze(
   defineRow({
     id: 'no-unchecked-path',
-    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
     kind: 'enforce',
     severity: 'error',
     needs: 'syntax',
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
     fix: 'none',
     engine: 'L1',
     presets: [],
