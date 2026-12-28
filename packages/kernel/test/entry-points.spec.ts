@@ -35,8 +35,8 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'rethrowDefect',
   'sinkOf',
   'startAbandonable',
+  'waitOrAbort',
   'withSink',
-  'writeConsoleError',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
@@ -265,7 +265,7 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[KEX-01] the internal entry exports exactly the 27 runtime and 10 type names', async () => {
+  it('[KEX-01] [regression] the internal entry exports exactly the 27 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
