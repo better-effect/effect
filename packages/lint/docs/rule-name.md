@@ -8,4 +8,14 @@ export type RuleName = 'airlock-needs-library-call' | 'no-unsafe-transient' | 'c
 
 ## Examples
 
-No examples yet.
+```ts
+import { rowOf } from '@better-effect/lint';
+import type { RuleName } from '@better-effect/lint';
+
+const name: RuleName = 'no-redundant-span';
+console.log(rowOf(name)?.severity);
+```
+
+```
+warn
+```

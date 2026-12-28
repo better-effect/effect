@@ -59,6 +59,62 @@ const valid: ValidCase[] = [
   },
 ];
 
+const SPAN_HEAD = lines(
+  "import { op, timeout } from '@better-effect/core';",
+  "import { retry } from '@better-effect/schedule';",
+  "import { withSpan } from '@better-effect/opentelemetry';",
+);
+const BASE = "const base = op('load')(async () => 1)";
+const DEEP = "retry(timeout(withSpan('load', base), 500), { times: 2 })";
+
+interface EarlierDeclarator {
+  readonly name: string;
+  readonly before: string;
+  readonly call?: string;
+  readonly after?: string;
+}
+
+const EARLIER_DECLARATORS: readonly EarlierDeclarator[] = [
+  { name: '[SPW-79] the second declarator reads the first', before: BASE },
+  {
+    name: '[SPW-80] the third declarator reads the second',
+    before: "const first = 1, base = op('load')(async () => 1)",
+  },
+  { name: '[SPW-81] an exported declaration', before: `export ${BASE}` },
+  { name: '[SPW-82] a local declaration', before: `function make() { ${BASE}`, after: ' }' },
+  {
+    name: '[SPW-83] an earlier destructuring',
+    before: "const { base } = { base: op('load')(async () => 1) }",
+  },
+  {
+    name: '[SPW-84] the span is the outer wrapper',
+    before: BASE,
+    call: "withSpan('load', retry(timeout(base, 500), { times: 2 }))",
+  },
+  {
+    name: '[SPW-85] the span is the middle wrapper',
+    before: BASE,
+    call: "retry(withSpan('load', timeout(base, 500)), { times: 2 })",
+  },
+  {
+    name: '[SPW-86] an earlier declarator that the chain does not read',
+    before: 'declare const base: never; const key = 1',
+  },
+];
+
+const earlierDeclaratorCases: readonly InvalidCase[] = EARLIER_DECLARATORS.map(
+  ({ name, before, call = DEEP, after = '' }) => {
+    const row = `${before}, work = ${call};${after}`;
+    const at = reportAt('wrapperTooDeep', 4, row.indexOf(call) + 1, { depth: 3, max: 2 });
+    return {
+      name: `${name}, reported without a suggestion`,
+      code: lines(SPAN_HEAD, row),
+      errors: [suggest(at, [])],
+      output: null,
+    };
+  },
+);
+
 const invalid: InvalidCase[] = [
   {
     name: '[max-wrapper-depth] three nested wrappers are reported on the outermost call with a suggestion',
@@ -286,6 +342,25 @@ const invalid: InvalidCase[] = [
       "function go(x = retry(timeout(withSpan('load', work), 500), { times: 2 })) { const other = 0; }",
     ),
     errors: [reportAt('wrapperTooDeep', 5, 17, { depth: 3, max: 2 })],
+    output: null,
+  },
+  ...earlierDeclaratorCases,
+  {
+    name: '[SPW-87] [regression] the first declarator keeps the suggestion',
+    code: lines(SPAN_HEAD, `${BASE};`, `const work = ${DEEP}, other = 0;`),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 5, 14, { depth: 3, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            SPAN_HEAD,
+            `${BASE};`,
+            "const workInner = withSpan('load', base);",
+            'const work = retry(timeout(workInner, 500), { times: 2 }), other = 0;',
+          ),
+        },
+      ]),
+    ],
     output: null,
   },
 ];

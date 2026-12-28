@@ -118,6 +118,82 @@ const valid: ValidCase[] = [
   ),
 ];
 
+const NAMED = [OP, "import { parse } from 'valibot';", DECODE, ...DECLS];
+const ALIASED = [OP, "import { parse as readInput } from 'valibot';", DECODE, ...DECLS];
+
+interface NoAwaitPlace {
+  readonly name: string;
+  readonly row: string;
+  readonly calls: readonly string[];
+  readonly head?: readonly string[];
+}
+
+const NO_AWAIT_PLACES: readonly NoAwaitPlace[] = [
+  {
+    name: '[SPW-67] a default, and the body declares the name',
+    row: '  function read(x = parse(User, input)) { const parse = 0; return x }',
+    calls: ['parse(User, input)'],
+  },
+  {
+    name: '[SPW-68] a default of an async arrow with a renamed import',
+    row: '  const read = async (x = readInput(User, input)) => { const readInput = 0; return x }',
+    calls: ['readInput(User, input)'],
+    head: ALIASED,
+  },
+  {
+    name: '[SPW-69] a default with a namespace member',
+    row: '  function read(x = v.parse(User, input)) { const v = 0; return x }',
+    calls: ['v.parse(User, input)'],
+    head: WITH_DECODE,
+  },
+  {
+    name: '[SPW-70] a destructured default',
+    row: '  function read({ x = parse(User, input) }) { const parse = 0; return x }',
+    calls: ['parse(User, input)'],
+  },
+  {
+    name: '[SPW-71] two defaults of one function',
+    row: '  function read(x = parse(User, input), y = parse(Order, raw)) { const parse = 0; return [x, y] }',
+    calls: ['parse(User, input)', 'parse(Order, raw)'],
+  },
+  {
+    name: '[SPW-72] a default of an async function that hides nothing',
+    row: '  const read = async (x = parse(User, input)) => x',
+    calls: ['parse(User, input)'],
+  },
+  {
+    name: '[SPW-73] a callback that is not async',
+    row: '  const read = rows.map((row) => parse(Row, row))',
+    calls: ['parse(Row, row)'],
+  },
+  {
+    name: '[SPW-74] a class field',
+    row: '  class read { form = parse(Form, fields) }',
+    calls: ['parse(Form, fields)'],
+  },
+  {
+    name: '[SPW-75] a static block',
+    row: '  class read { static { parse(Form, fields) } }',
+    calls: ['parse(Form, fields)'],
+  },
+];
+
+const withoutSuggestion = (entry: InvalidCase): InvalidCase => ({
+  ...entry,
+  errors: entry.errors.map((error) => ({ ...error, suggestions: [] })),
+});
+
+const noAwaitCases: readonly InvalidCase[] = NO_AWAIT_PLACES.map(({ name, row, calls, head }) =>
+  withoutSuggestion(
+    invalid1(
+      `${name} gets no suggestion`,
+      ['op()(async ({ use }) => {', row, '  return read', '})'],
+      calls.map((call): Hit => [2, row.indexOf(call) + 1, call]),
+      { head: head ?? NAMED },
+    ),
+  ),
+);
+
 const invalid: InvalidCase[] = [
   invalid1(
     'v.parse inside an op with decode imported and use destructured',
@@ -268,6 +344,61 @@ const invalid: InvalidCase[] = [
       ],
     ],
     { head: WITH_DECODE },
+  ),
+  ...noAwaitCases,
+  withoutSuggestion(
+    invalid1(
+      '[SPW-76] a default of the op body itself gets no suggestion',
+      ['op()(async ({ use }, x = parse(User, input)) => x)'],
+      [[1, 26, 'parse(User, input)']],
+      { head: NAMED },
+    ),
+  ),
+  invalid1(
+    '[SPW-77] [regression] an async function in the op keeps the suggestion',
+    [
+      'op()(async ({ use }) => {',
+      '  const read = async () => { return parse(User, input) }',
+      '  return read',
+      '})',
+    ],
+    [
+      [
+        2,
+        37,
+        'parse(User, input)',
+        [
+          'op()(async ({ use }) => {',
+          '  const read = async () => { return await use(decode(User)(input)) }',
+          '  return read',
+          '})',
+        ],
+      ],
+    ],
+    { head: NAMED },
+  ),
+  invalid1(
+    '[SPW-78] [regression] an async function inside a default keeps the suggestion',
+    [
+      'op()(async ({ use }) => {',
+      '  function read(x = async () => parse(User, input)) { return x }',
+      '  return read',
+      '})',
+    ],
+    [
+      [
+        2,
+        33,
+        'parse(User, input)',
+        [
+          'op()(async ({ use }) => {',
+          '  function read(x = async () => await use(decode(User)(input))) { return x }',
+          '  return read',
+          '})',
+        ],
+      ],
+    ],
+    { head: NAMED },
   ),
 ];
 
