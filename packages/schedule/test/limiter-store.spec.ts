@@ -155,8 +155,8 @@ describe('schedule/limiter store', () => {
       ['token-bucket', 'not json', 500],
       ['token-bucket', 'null', 500],
       ['token-bucket', '[]', 500],
-      ['token-bucket', JSON.stringify({ tokens: -1, credit: 0, at: 0 }), 500],
-      ['token-bucket', JSON.stringify({ tokens: 1.5, credit: 0, at: 0 }), 500],
+      ['token-bucket', JSON.stringify({ used: -1, at: 0 }), 500],
+      ['token-bucket', JSON.stringify({ used: 1.5, at: 0 }), 500],
       ['token-bucket', await stateOf('fixed-window'), 500],
       ['fixed-window', 'not json', 1000],
       ['fixed-window', 'null', 1000],
@@ -342,7 +342,7 @@ describe('schedule/limiter store', () => {
     expect(await calls(1)).toStrictEqual(['ok']);
     const pending = call();
     await flush();
-    expect(clock.pending).toStrictEqual([1000]);
+    expect(clock.pending()).toStrictEqual([1000]);
     expect(runs()).toBe(1);
     await clock.advance(1000);
     expect(runs()).toBe(2);
@@ -383,7 +383,7 @@ describe('schedule/limiter store', () => {
       await clock.advance(400);
       gate.resolve(undefined);
       await flush();
-      expect(clock.pending).toStrictEqual([1000]);
+      expect(clock.pending()).toStrictEqual([1000]);
       expect(runs()).toBe(1);
       await clock.advance(600);
       expect(runs()).toBe(2);
@@ -412,7 +412,7 @@ describe('schedule/limiter store', () => {
         expect(storeCalls.some(([method]) => method === 'set')).toBe(false);
         const next = call();
         await flush();
-        expect(clock.pending).toStrictEqual([]);
+        expect(clock.pending()).toStrictEqual([]);
         expect(await next).toBe('ok');
         expect(runs()).toBe(1);
       }
@@ -460,7 +460,7 @@ describe('schedule/limiter store', () => {
       const pair = Promise.all([call(), call()]);
       await flush();
       expect(runs()).toBe(1);
-      expect(clock.pending).toStrictEqual([1000]);
+      expect(clock.pending()).toStrictEqual([1000]);
       await clock.advance(1000);
       expect(runs()).toBe(2);
       expect(await pair).toStrictEqual(['ok', 'ok']);
@@ -574,5 +574,93 @@ describe('schedule/limiter store', () => {
     expect(await call()).toBe('ok');
     const seen = await Promise.all([call(), call(), call(), call(), call(), call()]);
     expect(seen).toStrictEqual(['ok', 'ok', 'ok', 'ok', 500, 'ok']);
+  });
+
+  it('[LMS-32] a clock that goes back before a queue leaves one budget for store and memory', async () => {
+    const waits = [
+      ['token-bucket', 500],
+      ['fixed-window', 1000],
+    ] as const;
+    const rows: readonly Answers[] = [
+      { get: [asItIs, rejects, asItIs, rejects] },
+      { get: [asItIs, unreadable, asItIs, unreadable] },
+      { get: [rejects, asItIs, rejects, asItIs] },
+      { get: [unreadable, asItIs, unreadable, asItIs] },
+      { get: [asItIs, asItIs, asItIs, rejects], set: [asItIs, rejects] },
+    ];
+    for (const [algorithm, retryAfter] of waits) {
+      for (const now of [1000, 1100]) {
+        for (const answers of rows) {
+          const { store } = answeringStore(answers);
+          const options = { algorithm, store, key: 'a', limit: 2, window: 1000 };
+          const { call, clock, runs } = probeOf(options, fakeClock({ now }));
+          expect(await call()).toBe('ok');
+          await clock.setTime(0);
+          const seen = await Promise.all([call(), call(), call()]);
+          expect(seen).toStrictEqual(['ok', 'ok', retryAfter]);
+          expect(runs()).toBe(3);
+        }
+      }
+    }
+  });
+
+  it('[LMS-33] calls together on a working store keep its window after the clock went back [regression]', async () => {
+    const clock = fakeClock({ now: 1000 });
+    const { store } = answeringStore({
+      get: [asItIs, asItIs, readAfter(clock, 1100), readAfter(clock, 400)],
+    });
+    const options = { limit: 3, window: 1000, algorithm: 'fixed-window', store, key: 'a' } as const;
+    const { call } = probeOf(options, clock);
+    expect(await call()).toBe('ok');
+    await clock.setTime(500);
+    const seen = await Promise.all([call(), call(), call(), call(), call(), call()]);
+    expect(seen).toStrictEqual(['ok', 'ok', 'ok', 'ok', 'ok', 1000]);
+  });
+
+  it('[LMS-34] a queue opens the next budget when it is due at a fraction of a millisecond', async () => {
+    const dues = [
+      [1_700_000_000_000, 1000.00048828125],
+      [1000, 1.4],
+    ] as const;
+    const paths: readonly (readonly [Read, Read])[] = [
+      [asItIs, asItIs],
+      [rejects, rejects],
+      [asItIs, rejects],
+      [rejects, asItIs],
+    ];
+    for (const algorithm of ALGORITHMS) {
+      for (const [now, window] of dues) {
+        for (const [early, late] of paths) {
+          const clock = fakeClock({ now });
+          const { store } = answeringStore({ get: [early, readAfter(clock, window, late)] });
+          const { call } = probeOf({ algorithm, store, key: 'a', limit: 1, window }, clock);
+          expect(await Promise.all([call(), call()])).toStrictEqual(['ok', 'ok']);
+        }
+      }
+    }
+  });
+
+  it('[LMS-35] a queue opens no budget at a reading before the due time', async () => {
+    const rows = [
+      { now: 1_700_000_000_000, window: 1000, early: 1000 - 2 ** -11 },
+      { now: 2 ** 52, window: 3, early: 2 },
+    ];
+    const paths: readonly (readonly [Read, Read])[] = [
+      [asItIs, asItIs],
+      [rejects, rejects],
+      [asItIs, rejects],
+      [rejects, asItIs],
+    ];
+    for (const algorithm of ALGORITHMS) {
+      for (const { now, window, early } of rows) {
+        for (const [first, second] of paths) {
+          const clock = fakeClock({ now });
+          const { store } = answeringStore({ get: [first, readAfter(clock, early, second)] });
+          const { call, runs } = probeOf({ algorithm, store, key: 'a', limit: 1, window }, clock);
+          expect(await Promise.all([call(), call()])).toStrictEqual(['ok', 1]);
+          expect(runs()).toBe(1);
+        }
+      }
+    }
   });
 });

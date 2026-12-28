@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { RateLimitExceeded, limiter } from '../src/index.ts';
-import { probeOf, probeWrapped } from './support/limiter.ts';
+import { brokenStore, probeOf, probeWrapped } from './support/limiter.ts';
 import { failWith, scripted, succeed } from './support/ops.ts';
 import { Busy } from './support/retry.ts';
 
@@ -37,7 +37,7 @@ describe('schedule/limiter', () => {
     expect(error.remaining).toBe(0);
     expect(runs()).toBe(2);
     expect(clock.now()).toBe(0);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[B-rateLimit-misc02-05] five per 300000 ms gives retryAfter 1000 after 59000 ms and 500 after 59500 ms', async () => {
@@ -331,5 +331,163 @@ describe('schedule/limiter', () => {
         expect(await calls(1)).toStrictEqual(['ok']);
       }
     }
+  });
+
+  it('[LMR-24] admissions between two whole milliseconds lose no token at the refill boundary', async () => {
+    const rows = [
+      { times: [0, 0, 0.3], boundary: 1 },
+      { times: [0, 0, 0, 1.4], boundary: 2 },
+    ];
+    for (const { times, boundary } of rows) {
+      const offline = brokenStore();
+      offline.breakGet('rejects');
+      for (const mode of [...storageModes(), { store: offline.store, key: 'a' }]) {
+        const { calls, clock } = probeOf({ ...mode, limit: 3, window: 3 });
+        for (const time of times) {
+          await clock.setTime(time);
+          expect(await calls(1)).toStrictEqual(['ok']);
+        }
+        await clock.setTime(boundary - 0.001);
+        expect(await calls(1)).toStrictEqual([1]);
+        await clock.setTime(boundary);
+        expect(await calls(2)).toStrictEqual(['ok', 1]);
+      }
+    }
+  });
+
+  it('[LMR-25] a hundred and ten admissions between whole milliseconds keep the count of the bucket [regression]', async () => {
+    for (const mode of storageModes()) {
+      const { calls, clock } = probeOf({ ...mode, limit: 100, window: 100 });
+      const seen = [...(await calls(1))];
+      for (let step = 1; step <= 110; step += 1) {
+        await clock.setTime(step / 10);
+        seen.push(...(await calls(1)));
+      }
+      expect(seen.filter((answer) => answer === 'ok')).toHaveLength(111);
+      expect(await calls(1)).toStrictEqual([1]);
+    }
+  });
+
+  it('[LMR-26] a token that is due between two whole milliseconds is there at that time', async () => {
+    const rows = [
+      { start: 0, early: 1.4, due: 4.2 / 3 },
+      { start: 1000, early: 1001.3, due: 1001.4 },
+    ];
+    for (const { start, early, due } of rows) {
+      for (const mode of storageModes()) {
+        const options = { ...mode, limit: 3, window: 4.2 };
+        const { calls, clock } = probeOf(options, fakeClock({ now: start }));
+        expect(await calls(3)).toStrictEqual(['ok', 'ok', 'ok']);
+        await clock.setTime(early);
+        expect(await calls(1)).toStrictEqual([1]);
+        await clock.setTime(due);
+        expect(await calls(2)).toStrictEqual(['ok', 2]);
+      }
+    }
+  });
+
+  it('[LMR-27] a bucket that never fills keeps its rate and its wait over many windows [regression]', async () => {
+    for (const mode of storageModes()) {
+      const { calls, clock } = probeOf({ ...mode, limit: 2, window: 1000 });
+      expect(await calls(2)).toStrictEqual(['ok', 'ok']);
+      for (let step = 0; step < 10; step += 1) {
+        await clock.advance(500);
+        expect(await calls(2)).toStrictEqual(['ok', 500]);
+      }
+      await clock.setTime(4000);
+      expect(await calls(1)).toStrictEqual([1500]);
+    }
+  });
+
+  async function expectDueAt(start: number, interval: number, wait: number): Promise<void> {
+    for (const { algorithm, limit } of [
+      { algorithm: 'token-bucket', limit: 3 },
+      { algorithm: 'fixed-window', limit: 1 },
+    ] as const) {
+      const offline = brokenStore();
+      offline.breakGet('rejects');
+      for (const mode of [...storageModes(), { store: offline.store, key: 'a' }]) {
+        const options = { ...mode, algorithm, limit, window: limit * interval };
+        const { calls, clock, runs } = probeOf(options, fakeClock({ now: start }));
+        await calls(limit);
+        await clock.setTime(start + interval - 0.125);
+        expect(await calls(1)).toStrictEqual([1]);
+        await clock.setTime(start + interval);
+        expect(await calls(2)).toStrictEqual(['ok', wait]);
+        expect(runs()).toBe(limit + 1);
+      }
+    }
+  }
+
+  it('[LMR-28] a budget that is due a small fraction after a whole millisecond is there at that time', async () => {
+    const late = 1_700_000_000_000;
+    expect(late + 1000.00048828125 - late).toBe(1000.00048828125);
+    await expectDueAt(late, 1000.00048828125, 1001);
+  });
+
+  it('[LMR-29] a budget is there on time when the subtraction of two readings gives slightly less', async () => {
+    await expectDueAt(1000, 1.4, 2);
+  });
+
+  it('[LMR-30] a budget that is due with no rounding between the readings is there at that time [regression]', async () => {
+    await expectDueAt(0, 1000.00048828125, 1001);
+    await expectDueAt(0, 1.4, 2);
+    await expectDueAt(1_700_000_000_000, 1000, 1000);
+    await expectDueAt(1_700_000_000_000, 1000.5, 1001);
+  });
+
+  it('[LMR-31] a clock that stands still gives nothing back, also for a window below its rounding error [regression]', async () => {
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      const options = { algorithm, limit: 2, window: 0.0005 };
+      const { calls } = probeOf(options, fakeClock({ now: 1_700_000_000_000 }));
+      expect(await calls(4)).toStrictEqual(['ok', 'ok', 1, 1]);
+    }
+  });
+
+  async function expectRefusedUntil(
+    start: number,
+    interval: number,
+    early: readonly number[],
+  ): Promise<void> {
+    for (const { algorithm, limit } of [
+      { algorithm: 'token-bucket', limit: 1 },
+      { algorithm: 'token-bucket', limit: 3 },
+      { algorithm: 'fixed-window', limit: 1 },
+    ] as const) {
+      const offline = brokenStore();
+      offline.breakGet('rejects');
+      for (const mode of [...storageModes(), { store: offline.store, key: 'a' }]) {
+        const options = { ...mode, algorithm, limit, window: limit * interval };
+        const { calls, clock, runs } = probeOf(options, fakeClock({ now: start }));
+        await calls(limit);
+        expect(await calls(1)).toStrictEqual([Math.ceil(interval)]);
+        for (const offset of early) {
+          expect(start + offset - start).toBe(offset);
+          await clock.setTime(start + offset);
+          expect(await calls(1)).toStrictEqual([Math.ceil(interval - offset)]);
+        }
+        await clock.setTime(start + interval);
+        expect(await calls(1)).toStrictEqual(['ok']);
+        expect(runs()).toBe(limit + 1);
+      }
+    }
+  }
+
+  it('[LMR-32] a reading of the clock before the due time is refused, also one step before it', async () => {
+    const late = 1_700_000_000_000;
+    const step = 2 ** -12;
+    await expectRefusedUntil(late, 1000 + 2 * step, [1000]);
+    await expectRefusedUntil(late, 1000, [1000 - 2 * step, 1000 - step]);
+    await expectRefusedUntil(late, 4 * step, [step, 2 * step, 3 * step]);
+    await expectRefusedUntil(2 ** 52, 3, [1, 2]);
+  });
+
+  it('[LMR-33] a reading well before the due time, or on a clock near zero, is refused', async () => {
+    const late = 1_700_000_000_000;
+    const step = 2 ** -12;
+    await expectRefusedUntil(0, 1000 + 2 * step, [1000]);
+    await expectRefusedUntil(0, 4 * step, [step, 2 * step, 3 * step]);
+    await expectRefusedUntil(late, 1000, [999]);
+    await expectRefusedUntil(late, 1000 + 2 * step, [1000 - 2 * step]);
   });
 });

@@ -1,8 +1,9 @@
 import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
-import { probeOf } from './support/limiter.ts';
-import { driven, flush } from './support/ops.ts';
+import { limiter } from '../src/index.ts';
+import { probeOf, probeWrapped } from './support/limiter.ts';
+import { driven, flush, scripted, succeed } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
 
 describe('schedule/limiter wait', () => {
@@ -12,13 +13,13 @@ describe('schedule/limiter wait', () => {
     await clock.advance(400);
     const pending = call();
     await flush();
-    expect(clock.pending).toStrictEqual([1000]);
+    expect(clock.pending()).toStrictEqual([1000]);
     await clock.advance(599);
     expect(runs()).toBe(1);
     await clock.advance(1);
     expect(runs()).toBe(2);
     expect(await pending).toBe('ok');
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[LMW-02] wait never fails with RateLimitExceeded', async () => {
@@ -33,10 +34,10 @@ describe('schedule/limiter wait', () => {
     expect(await calls(1)).toStrictEqual(['ok']);
     const work = Promise.all([call(), call()]);
     await flush();
-    expect(clock.pending).toStrictEqual([1000, 1000]);
+    expect(clock.pending()).toStrictEqual([1000, 1000]);
     await clock.advance(1000);
     expect(runs()).toBe(2);
-    expect(clock.pending).toStrictEqual([2000]);
+    expect(clock.pending()).toStrictEqual([2000]);
     await clock.advance(1000);
     expect(runs()).toBe(3);
     expect(await work).toStrictEqual(['ok', 'ok']);
@@ -53,7 +54,7 @@ describe('schedule/limiter wait', () => {
     await clock.advance(400);
     const pending = call();
     await flush();
-    expect(clock.pending).toStrictEqual([1000]);
+    expect(clock.pending()).toStrictEqual([1000]);
     expect(runs()).toBe(2);
     await clock.advance(600);
     expect(runs()).toBe(3);
@@ -66,16 +67,16 @@ describe('schedule/limiter wait', () => {
     const host = abortable(limited, clock);
     const stopped = host.start();
     await flush();
-    expect(clock.pending).toStrictEqual([1000]);
+    expect(clock.pending()).toStrictEqual([1000]);
     host.abort('halt');
     expect(await stopped).toStrictEqual({ kind: 'aborted', reason: 'halt' });
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     expect(runs()).toBe(1);
     await clock.advance(1000);
     expect(runs()).toBe(1);
     const next = call();
     await flush();
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     expect(await next).toBe('ok');
     expect(runs()).toBe(2);
   });
@@ -89,7 +90,7 @@ describe('schedule/limiter wait', () => {
       expect(runs()).toBe(0);
       const next = call();
       await flush();
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending()).toStrictEqual([]);
       expect(await next).toBe('ok');
       expect(runs()).toBe(1);
     }
@@ -104,8 +105,64 @@ describe('schedule/limiter wait', () => {
       expect(await call()).toBe('ok');
       const second = call();
       await flush();
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending()).toStrictEqual([]);
       expect(await second).toBe(1000);
+      expect(runs()).toBe(1);
+    }
+  });
+
+  it('[LMW-08] an abort just after the start takes no token', async () => {
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      const options = { algorithm, limit: 1, window: 1000, wait: true };
+      const { call, clock, limited, runs } = probeOf(options);
+      const host = abortable(limited, clock);
+      const stopped = host.start();
+      host.abort('halt');
+      expect(await stopped).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+      expect(runs()).toBe(0);
+      const next = call();
+      await flush();
+      expect(clock.pending()).toStrictEqual([]);
+      expect(await next).toBe('ok');
+      expect(runs()).toBe(1);
+    }
+  });
+
+  it('[LMW-09] an abort at the moment when a waiter wakes takes no token', async () => {
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      const options = { algorithm, limit: 1, window: 1000, wait: true };
+      const { call, clock, limited, runs } = probeOf(options);
+      expect(await call()).toBe('ok');
+      const host = abortable(limited, clock);
+      const stopped = host.start();
+      await flush();
+      expect(clock.pending()).toStrictEqual([1000]);
+      const moved = clock.advance(1000);
+      host.abort('halt');
+      await moved;
+      expect(await stopped).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+      expect(runs()).toBe(1);
+      const next = call();
+      await flush();
+      expect(clock.pending()).toStrictEqual([]);
+      expect(await next).toBe('ok');
+      expect(runs()).toBe(2);
+    }
+  });
+
+  it('[LMW-10] a call that is aborted by the target of another call takes no token', async () => {
+    for (const algorithm of ['token-bucket', 'fixed-window'] as const) {
+      const wrap = limiter({ algorithm, limit: 2, window: 1000 });
+      const { calls, clock, limited, runs } = probeWrapped(wrap);
+      const host = abortable(limited, clock);
+      const first = scripted(() => {
+        host.abort('halt');
+        return succeed('ran');
+      });
+      const [, stopped] = await Promise.all([run(wrap(first.op), {}, { clock }), host.start()]);
+      expect(stopped).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+      expect([first.runs(), runs()]).toStrictEqual([1, 0]);
+      expect(await calls(1)).toStrictEqual(['ok']);
       expect(runs()).toBe(1);
     }
   });
