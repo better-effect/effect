@@ -1,0 +1,1317 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T17:13:51.280Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2697/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 7,
+    "failedFiles": 1,
+    "tests": 193,
+    "failedTests": 18,
+    "passedTests": 175,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 25136,
+    "build": 139,
+    "tests": 24997
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-108] an early return excludes ok at call entry
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-108\] an early return excludes ok at call entry'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-108] an early return excludes ok at call entry",
+  "status": "fail",
+  "duration": 31,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 73
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F02] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-109] the declared result already excludes ok
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-109\] the declared result already excludes ok'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-109] the declared result already excludes ok",
+  "status": "fail",
+  "duration": 27,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 79
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F03] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-110] only a defect reaches the call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-110\] only a defect reaches the call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-110] only a defect reaches the call",
+  "status": "fail",
+  "duration": 34,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 86
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F04] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-111] only an abort reaches the call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-111\] only an abort reaches the call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-111] only an abort reaches the call",
+  "status": "fail",
+  "duration": 30,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 93
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F05] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-112] stored and direct tests apply together
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-112\] stored and direct tests apply together'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-112] stored and direct tests apply together",
+  "status": "fail",
+  "duration": 73,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 99
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F06] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-113] the full member path identifies the result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-113\] the full member path identifies the result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-113] the full member path identifies the result",
+  "status": "fail",
+  "duration": 33,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 109
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = outcome.result.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(outcome.result))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F07] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-114] a repeated read preserves the same result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-114\] a repeated read preserves the same result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-114] a repeated read preserves the same result",
+  "status": "fail",
+  "duration": 27,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 116
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind + r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F08] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-115] a later direct read cannot replace the first result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-115\] a later direct read cannot replace the first result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-115] a later direct read cannot replace the first result",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 123
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    {
+      "at": "unreachable(String(class Box { static text = r.kind; }) + other.kind)",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(other))` to throw the original value",
+      "messageId": "unreachableRethrow",
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F09] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-120] failure in the first position rules out a competing result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-120\] failure in the first position rules out a competing result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-120] failure in the first position rules out a competing result",
+  "status": "fail",
+  "duration": 21,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 156
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable(String(class Box { static text = r.kind; }) + other.kind)",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(other))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F10] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] an initializer in the message > [NUR-130] a stored condition can precede the enclosing guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] an initializer in the message > \[NUR-130\] a stored condition can precede the enclosing guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] an initializer in the message > [NUR-130] a stored condition can precede the enclosing guard",
+  "status": "fail",
+  "duration": 17,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 177
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F11] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-134] an exit on either of two kinds excludes both
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-134\] an exit on either of two kinds excludes both'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-134] an exit on either of two kinds excludes both",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 206
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F12] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-135] an earlier switch excludes each case that returns
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-135\] an earlier switch excludes each case that returns'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-135] an earlier switch excludes each case that returns",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 213
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F13] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-136] continue and break leave the path to the call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-136\] continue and break leave the path to the call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-136] continue and break leave the path to the call",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 221
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F14] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-139] a negated test with two comparisons excludes both kinds
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-139\] a negated test with two comparisons excludes both kinds'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-139] a negated test with two comparisons excludes both kinds",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 244
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F15] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-141] a default clause excludes the kinds of the other clauses
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-141\] a default clause excludes the kinds of the other clauses'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-141] a default clause excludes the kinds of the other clauses",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 266
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F16] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] the exits before an initializer in the message > [NUR-147] a short circuit before the call excludes its kind
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] the exits before an initializer in the message > \[NUR-147\] a short circuit before the call excludes its kind'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] the exits before an initializer in the message > [NUR-147] a short circuit before the call excludes its kind",
+  "status": "fail",
+  "duration": 17,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 168,
+        "column": 32,
+        "method": "expectRepaired"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 308
+    },
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 168
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "at": "unreachable(String(class Box { static text = r.kind; }))",
+-     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
+-     "messageId": "unreachableRethrow",
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+166 | ): string => {
+167 |   expect(compileErrorsOf(code, dir)).toStrictEqual([]);
+168 |   expect(reportsOf(code, dir)).toStrictEqual([reportOf(call, kinds, result)]);
+    |                                ^
+169 |   const [found] = lint(code, true, dir);
+170 |   expect(found?.fix).toBeUndefined();
+```
+
+### [F17] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] a call in an initializer > [NUR-123] a static accessor cannot borrow an outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a call in an initializer > \[NUR-123\] a static accessor cannot borrow an outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a call in an initializer > [NUR-123] a static accessor cannot borrow an outer guard",
+  "status": "fail",
+  "duration": 17,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 361
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('plain')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+
+### [F18] test/rules/no-unreachable-rethrow-initializers.spec.ts :: [no-unreachable-rethrow] a call in an initializer > [NUR-124] an instance accessor cannot borrow an outer guard
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-unreachable-rethrow-initializers.spec.ts' --testNamePattern '\[no-unreachable-rethrow\] a call in an initializer > \[NUR-124\] an instance accessor cannot borrow an outer guard'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-unreachable-rethrow] a call in an initializer > [NUR-124] an instance accessor cannot borrow an outer guard",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) } ] to strictly equal []",
+      "topFrame": {
+        "file": "test/support/result-lint.ts",
+        "line": 159,
+        "column": 27,
+        "method": "expectSilent"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/support/result-lint.ts",
+      "line": 159
+    },
+    {
+      "path": "test/rules/no-unreachable-rethrow-initializers.spec.ts",
+      "line": 365
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "at": "unreachable('plain')",
++     "message": "`unreachable(...)` runs here for a result of kind failure, defect, aborted, so the real cause is replaced by an `UnreachableError`. Fix: call `panic(causeOf(r))` to throw the original value",
++     "messageId": "unreachableRethrow",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+157 | export const expectSilent = (code: string): void => {
+158 |   expect(compileErrorsOf(code)).toStrictEqual([]);
+159 |   expect(reportsOf(code)).toStrictEqual([]);
+    |                           ^
+160 | };
+161 | 
+```
+

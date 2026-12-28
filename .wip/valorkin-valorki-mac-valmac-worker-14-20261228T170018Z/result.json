@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261228T170018Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "New spec of plan round 8: 44 cases, 18 fail on assertions (NUR-108 to 115, 120, 123, 124, 130, 134 to 136, 139, 141, 147), 26 pass and carry [regression].",
+  "verification": "User scenarios and expected results: the AC table of the issue; the cases are the plan trial plus NUR-148 to 151 from the plan review note. inputs/test-report-r1-4.md: 44 tests, 18 failed, the ids that the plan lists, each an AssertionError on the reports (none where one is expected; `other` for `r` in NUR-115; a report where silence is expected in 120, 123, 124). inputs/target-runs/r1-1 to r1-3: exit 0, no finding names the new spec.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "cd0dbc1c2addc3a92cb0a83dd5708a57e5f9bd82",
+    "message": "test(lint): cover reads in initializers of no-unreachable-rethrow (#2697)"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
