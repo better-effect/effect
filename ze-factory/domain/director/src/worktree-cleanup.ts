@@ -12,6 +12,7 @@ import type {
   TidySlice,
 } from '@better-effect/zf-worktrees';
 import { noteOrUnjudged } from './worktree-tidy.ts';
+import { cleanupCausesOf } from './cleanup-causes.ts';
 import { dailyDue } from './daily-checks.ts';
 import { CLEANUP_KEPT_RECHECK_MS } from './housekeeping.ts';
 import type { PruneCounts } from './housekeeping.ts';
@@ -405,7 +406,8 @@ export function worktreeCleanupOf(
         remembered: plan.remembered,
         live: plan.live,
       };
-      ports.log.event({ event: CLEANUP_EVENT, detail: { ...report } });
+      const causes = cleanupCausesOf(memory.known, report);
+      ports.log.event({ event: CLEANUP_EVENT, detail: { ...report, causes } });
       return report;
     });
 }

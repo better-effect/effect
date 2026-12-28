@@ -1,15 +1,20 @@
 import path from 'node:path';
-import { map } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HOME_FILES, holdPolicyOf, homeOf, sameHold, startedHold } from '@better-effect/zf-model';
+import {
+  HOME_FILES,
+  SECOND_MS,
+  holdPolicyOf,
+  homeOf,
+  sameHold,
+  startedHold,
+} from '@better-effect/zf-model';
 import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import type { RunFiles, StateCell } from '@better-effect/zf-state';
 import {
   LEGACY_SCRATCH_FOLDER,
   SCRATCH_SUBFOLDER,
-  foreignReason,
   isTidyCandidate,
   worktreesRootOf,
 } from '@better-effect/zf-worktrees';
@@ -17,6 +22,7 @@ import type { AsidePrune } from '@better-effect/zf-worktrees';
 import { cloneCareOf } from './clone-care.ts';
 import type { CloneCareMemory } from './clone-care.ts';
 import { dailyChecksStepOf } from './daily-checks.ts';
+import { foreignOf, heldQuietOf } from './earlier-names.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import type { Log } from '@better-effect/zf-ports';
 import { DAY_MS } from './housekeeping.ts';
@@ -53,7 +59,6 @@ const cloneCareMemoryFor = Object.freeze(keptFor((): CloneCareMemory => ({ dueAt
 const wipSweepMemoryFor = Object.freeze(keptFor((): WipSweepMemory => ({ after: 0 })));
 
 const MARK_FILE = 'run-id';
-const MS_PER_SECOND = 1000;
 
 function recentRuleOf(c: WiringContext, now: number): RecentRule {
   const { mainClone, config } = c.plan;
@@ -74,7 +79,7 @@ function boundPartOf(c: WiringContext): Pick<CleanupPorts, 'bound'> {
   if (passSeconds === 0) return {};
   return {
     bound: {
-      passMs: passSeconds * MS_PER_SECOND,
+      passMs: passSeconds * SECOND_MS,
       now: () => c.deps.clock.now(),
       recent: (paths, now) => recentPaths(recentRuleOf(c, now), paths),
     },
@@ -114,6 +119,8 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
     legacyRoot: path.join(c.commonDir, c.plan.config.scratchFolder),
   };
   const home = homeOf(c.deps.env, c.deps.host.userHome);
+  const { earlier: rule, standing } = startPruneOf(c, files);
+  const earlier = rule === undefined ? undefined : heldQuietOf(rule, () => c.deps.clock.now());
   return {
     ...boundPartOf(c),
     log: c.deps.log,
@@ -124,11 +131,15 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
     listFile: path.join(home, HOME_FILES.keptWorktrees),
     admins: () => c.git.adminDirs(),
     foreign: (admin) =>
-      map(c.deps.files.runs.read(admin, MARK_FILE), (text) =>
-        foreignReason(
-          { owner: `${c.cell.get().login}/${c.cell.get().machine}/`, instance: instanceOf(c) },
-          text,
-        ),
+      foreignOf(
+        {
+          owner: `${c.cell.get().login}/${c.cell.get().machine}/`,
+          instance: instanceOf(c),
+          standing,
+          earlier,
+          read: (folder) => c.deps.files.runs.read(folder, MARK_FILE),
+        },
+        admin,
       ),
     fingerprint: (entry, admin) =>
       fingerprintOf(
