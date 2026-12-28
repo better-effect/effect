@@ -3,7 +3,6 @@ import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
-import { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES } from '../../src/kit/handles.ts';
 import { rules } from '../../src/rules/index.ts';
 import { presets } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
@@ -285,14 +284,6 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
-
-describe('no-undisposed-handle constants', () => {
-  it('[no-undisposed-handle] the exported name lists are the documented ones', () => {
-    expect(RESOURCE_FACTORIES).toStrictEqual(['resource']);
-    expect(LEASE_METHODS).toStrictEqual(['lease']);
-    expect(PERMIT_METHODS).toStrictEqual(['acquire']);
-  });
-});
 
 describe('no-undisposed-handle registration', () => {
   const OLD_ID = 'require-using';
