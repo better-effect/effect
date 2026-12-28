@@ -167,5 +167,31 @@ describe('old telemetry files: unit tests generated from this BDD description: G
       remove: () => err(new SetupError({ message: 'no', code: 1 })),
     };
     expect(look(folder, 7, failing)).toMatchObject({ files: 1, removed: 0, unremoved: 1 });
+    const pair = folderOf({ [first]: 21, [second]: 20 });
+    const picky = {
+      ...FOLDER_SYSTEM,
+      remove: (at: string, name: string) =>
+        name === first
+          ? err(new SetupError({ message: 'no', code: 1 }))
+          : FOLDER_SYSTEM.remove(at, name),
+    };
+    expect(look(pair, 7, picky)).toMatchObject({ files: 2, removed: 1, unremoved: 1 });
+    expect([first, second].map((name) => existsSync(path.join(pair, name)))).toStrictEqual([
+      true,
+      false,
+    ]);
+    const lone = folderOf({ [first]: 21 });
+    let seen = 0;
+    const lost = {
+      ...FOLDER_SYSTEM,
+      look: (at: string, name: string) => {
+        seen += 1;
+        return seen > 1
+          ? err(new SetupError({ message: 'no', code: 1 }))
+          : FOLDER_SYSTEM.look(at, name);
+      },
+    };
+    expect(look(lone, 7, lost)).toMatchObject({ files: 1, removed: 0 });
+    expect(existsSync(path.join(lone, first))).toBe(true);
   });
 });
