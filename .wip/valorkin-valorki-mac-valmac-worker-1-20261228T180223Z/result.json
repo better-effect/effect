@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T180223Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved, no critical finding. The finding of round 6 is fixed: NUR-152 to 161 are in the spec. 22 of 54 cases fail at the head as expected, and all 54 pass with the trial source of the plan. One follow-up issue holds eight forms of Entry proof with no case. Note for GREEN: tools:jscpd is red with one new clone, outside the test paths.",
+  "verification": "AC 1, 2: return on ok, then a message with a field that reads r.kind; expected one report for r and a suggestion that compiles. NUR-108 to 115, 130, 134 to 136, 139, 141, 147, 152 to 155 fail at the head with AssertionError (inputs/test-report.md, sections 4 and 11) and pass on the trial source (inputs/test-report-r1.md, section 1: 54 tests, 0 failed). AC 3: every kind handled, silence; NUR-12, 13, 20, 63, 119 pass. AC 4: no type information, silence; NUR-18 passes. AC 5: lost proof or an outer guard, silence; NUR-120, 123, 124 fail with a report and pass on the trial. AC 6, 7: exports 14 and presets 28 tests pass, also on the merge with main. AC 8: open until GREEN. The four earlier rule specs pass with 30, 27, 30 and 20 tests. Probes of eight more forms: 45 runs pass on the trial (test-report-r1.md, section 2), 15 fail at the head (test-report-r1-2.md). The two mutant specs did not load, so they prove nothing. CI: Gates fails on tools:jscpd, and .jscpd.json ignores test paths (inputs/failed-logs/52352888129.log, which is cut). Read: the new spec, the RED patch, result-lint.ts, guard.ts, related-names.ts, the rule entry and the plan proof.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "entry-proof-cases",
+      "title": "test(lint): no-unreachable-rethrow pins eight more forms of the entry proof",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 2697
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/inbox/unwired/common-knowledge/gates/a-new-jscpd-clone.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/red-review/review-tests.md",
+        "missing": "What a red review does with a red Gates check whose cause is outside the frozen paths. I wrote it as a note for GREEN."
+      }
+    ]
+  }
+}
