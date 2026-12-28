@@ -159,4 +159,12 @@ describe('[app-layout] a module of the user under another name', () => {
     ]);
     expect(world.files.get(at(ROOT, 'src/deps.ts'))).toContain("from './config.ts'");
   });
+
+  it('[AL-31] an existing Ops folder takes the ops place regardless of case', async () => {
+    const world = appWorld([at('src', 'Ops/a.ts')]);
+    const result = await layoutAt(ROOT, world.ports);
+    expect(result.written).toStrictEqual(['src/config.ts', 'src/deps.ts']);
+    expect(result.lines).toContain('init: kept src/Ops');
+    expect(world.files.has(at(ROOT, 'src/ops/.gitkeep'))).toBe(false);
+  });
 });

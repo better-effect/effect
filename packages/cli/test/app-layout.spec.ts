@@ -319,7 +319,19 @@ describe('[app-layout] inside upgrade', () => {
       expect(world.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
       for (const name of APP_FILES.slice(0, index)) {
         const text = world.files.get(at(ROOT, name)) ?? '';
-        world.files.set(at(ROOT, name), text.replaceAll("'", '"').replaceAll(';', ''));
+        const reformatted = text.replaceAll("'", '"').replaceAll(';', '');
+        const changed =
+          name === 'src/config.ts'
+            ? reformatted.replace(
+                '{ environment: "development" }',
+                '{\n  environment: "development",\n}',
+              )
+            : reformatted.replace(
+                '(config: AppConfig): Wiring',
+                '(\n  config: AppConfig,\n): Wiring',
+              );
+        expect(changed, name).not.toBe(reformatted);
+        world.files.set(at(ROOT, name), changed);
       }
       expect(await valueOfOp(upgrade(options, world.ports)), file).toBe(ExitCode.OK);
       expect(layoutFilesIn(world)).toStrictEqual(APP_FILES);

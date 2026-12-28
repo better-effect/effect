@@ -188,6 +188,7 @@ describe('[app-layout] unusable input', () => {
       () => ['index.ts', 7],
       () => listAs(['index.ts'], (_target, key) => (key === 'length' ? -1 : undefined)),
       () => listAs(['index.ts'], (_target, key) => (key === 'length' ? Number.NaN : undefined)),
+      () => panic(new RangeError('unreadable')),
     ];
     for (const [index, names] of unusable.entries()) {
       const world = appWorld();
