@@ -1,6 +1,7 @@
 import type { Scope } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isValueDefinition, valueVariable } from '../../kit/const-base.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import type { FailureClass } from './classes.ts';
 
@@ -36,10 +37,6 @@ interface BindingDef {
   readonly parent?: unknown;
 }
 
-function isValueDefinition(definition: { readonly type: string }): boolean {
-  return definition.type !== 'Type';
-}
-
 function isTypedBindingKind(def: BindingDef | undefined): def is BindingDef {
   if (def === undefined || (def.type !== 'Parameter' && def.type !== 'Variable')) return false;
   if (def.type !== 'Variable') return true;
@@ -64,16 +61,8 @@ export function isTypedFailureOperand(
   name: string,
   classes: ReadonlyMap<string, FailureClass>,
 ): boolean {
-  let current = scope;
-  while (current !== null) {
-    const variable = current.set.get(name);
-    if (variable?.defs.some(isValueDefinition) === true) {
-      const definition = variable.defs.find(isValueDefinition);
-      return hasFailureAnnotation(definition, classes);
-    }
-    current = current.upper;
-  }
-  return false;
+  const definition = valueVariable(scope, name)?.defs.find(isValueDefinition);
+  return hasFailureAnnotation(definition, classes);
 }
 
 const TIGHT_PARENTS: ReadonlySet<string> = new Set([

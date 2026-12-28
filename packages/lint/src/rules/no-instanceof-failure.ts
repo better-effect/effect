@@ -1,6 +1,7 @@
 import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { isValueDefinition } from '../kit/const-base.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -36,10 +37,6 @@ function declaringScopeOf(scope: Scope | null, name: string): Scope | null {
     current = current.upper;
   }
   return current;
-}
-
-function isValueDefinition(definition: { readonly type: string }): boolean {
-  return definition.type !== 'Type';
 }
 
 function isTypedOperand(

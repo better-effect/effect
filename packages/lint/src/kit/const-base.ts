@@ -5,6 +5,7 @@ import type { BeName } from './better-effect-imports.ts';
 import type { ScopeVariable } from './core-callee.ts';
 import { isNamedErrorCall, taggedHeritage } from './failure-tag.ts';
 import { isImportedCallee, scopeOf } from './imports.ts';
+import { visibleVariable } from './node-guards.ts';
 
 export interface BetterEffectImports {
   readonly names: ReadonlyMap<string, BeName>;
@@ -19,6 +20,26 @@ export interface ConstBase {
 
 export interface FailureBase extends ConstBase {
   readonly heldAt: NodeRecord | undefined;
+}
+
+type Definition = ScopeVariable['defs'][number];
+
+interface Holder {
+  readonly variable: ScopeVariable;
+  readonly definition: Definition;
+  readonly init: NodeRecord;
+}
+
+export function isValueDefinition(definition: { readonly type: string }): boolean {
+  return definition.type !== 'Type';
+}
+
+export function valueVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
+  for (let current = scope; current !== null; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable?.defs.some(isValueDefinition) === true) return variable;
+  }
+  return undefined;
 }
 
 function isObjectFreeze(callee: unknown): boolean {
@@ -43,29 +64,8 @@ function unwrapped(node: NodeRecord): NodeRecord {
   return inner === undefined ? node : unwrapped(inner);
 }
 
-function valueVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
-  for (let current = scope; current !== null; current = current.upper) {
-    const variable = current.set.get(name);
-    if (variable?.defs.some(isValueDefinition) === true) return variable;
-  }
-  return undefined;
-}
-
-function isValueDefinition(definition: { readonly type: string }): boolean {
-  return definition.type !== 'Type';
-}
-
-function constDefinition(variable: ScopeVariable) {
-  return variable.defs.find((definition) => {
-    if (definition.type !== 'Variable') return false;
-    const declaration: unknown = definition.parent;
-    return isRecord(declaration) && declaration['kind'] === 'const';
-  });
-}
-
-function constInitOf(variable: ScopeVariable): NodeRecord | undefined {
-  const definition = constDefinition(variable);
-  if (definition === undefined) return undefined;
+function constInitOf(definition: Definition): NodeRecord | undefined {
+  if (definition.type !== 'Variable') return undefined;
   const declaration: unknown = definition.parent;
   const declarator: unknown = definition.node;
   if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
@@ -73,8 +73,17 @@ function constInitOf(variable: ScopeVariable): NodeRecord | undefined {
   return isRecord(declarator['init']) ? declarator['init'] : undefined;
 }
 
-function literalArgumentsOf(variable: ScopeVariable): readonly NodeRecord[] {
-  const name: unknown = constDefinition(variable)?.name;
+function holderOf(
+  variable: ScopeVariable | undefined,
+  definition: Definition | undefined,
+): Holder | undefined {
+  if (variable === undefined || definition === undefined) return undefined;
+  const init = constInitOf(definition);
+  return init === undefined ? undefined : { variable, definition, init };
+}
+
+function literalArgumentsOf(definition: Definition): readonly NodeRecord[] {
+  const name: unknown = definition.name;
   const annotation = isRecord(name) ? name['typeAnnotation'] : undefined;
   if (!isRecord(annotation)) return [];
   return descendantNodes(annotation)
@@ -84,27 +93,33 @@ function literalArgumentsOf(variable: ScopeVariable): readonly NodeRecord[] {
     .flatMap((type) => nodesOf([type['literal']]));
 }
 
-function isExported(variable: ScopeVariable): boolean {
-  const declaration: unknown = constDefinition(variable)?.parent;
+function isExported(definition: Definition): boolean {
+  const declaration: unknown = definition.parent;
   return isRecord(declaration) && parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
 }
 
-export function constBaseOf(
-  context: Context,
-  base: NodeRecord,
+function heldBaseOf(
+  { variable, definition, init }: Holder,
   { names, namespaces }: BetterEffectImports,
 ): ConstBase | undefined {
-  const variable = valueVariable(scopeOf(context, base), String(base['name']));
-  const init = variable === undefined ? undefined : constInitOf(variable);
-  if (variable === undefined || init === undefined) return undefined;
   const call = unwrapped(init);
   if (!isNamedErrorCall(call, names, namespaces)) return undefined;
   const reads = variable.references.filter((reference) => reference.isRead());
   return {
     call,
-    literals: literalArgumentsOf(variable),
-    shared: reads.length > 1 || isExported(variable),
+    literals: literalArgumentsOf(definition),
+    shared: reads.length > 1 || isExported(definition),
   };
+}
+
+export function constBaseOf(
+  context: Context,
+  base: NodeRecord,
+  imports: BetterEffectImports,
+): ConstBase | undefined {
+  const variable = visibleVariable(scopeOf(context, base), String(base['name']));
+  const holder = holderOf(variable, variable?.defs.at(0));
+  return holder === undefined ? undefined : heldBaseOf(holder, imports);
 }
 
 function isImportedFactory(context: Context, call: NodeRecord): boolean {
@@ -126,12 +141,6 @@ function hasTrustedWrappers(context: Context, node: NodeRecord): boolean {
   return hasTrustedWrappers(context, inner);
 }
 
-function isTrustedHolder(context: Context, base: NodeRecord): boolean {
-  const variable = valueVariable(scopeOf(context, base), String(base['name']));
-  const init = variable === undefined ? undefined : constInitOf(variable);
-  return init !== undefined && hasTrustedWrappers(context, init);
-}
-
 export function failureBaseOf(
   context: Context,
   cls: NodeRecord,
@@ -141,8 +150,10 @@ export function failureBaseOf(
   if (call !== undefined) return { call, literals: [], shared: false, heldAt: undefined };
   const base = cls['superClass'];
   if (!isRecord(base) || identifierName(base) === undefined) return undefined;
-  const held = constBaseOf(context, base, imports);
+  const variable = valueVariable(scopeOf(context, base), String(base['name']));
+  const holder = holderOf(variable, variable?.defs.find(isValueDefinition));
+  if (holder === undefined || !hasTrustedWrappers(context, holder.init)) return undefined;
+  const held = heldBaseOf(holder, imports);
   if (held === undefined || !isImportedFactory(context, held.call)) return undefined;
-  if (!isTrustedHolder(context, base)) return undefined;
   return { ...held, heldAt: base };
 }

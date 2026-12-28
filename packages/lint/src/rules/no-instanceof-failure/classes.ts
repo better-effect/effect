@@ -2,11 +2,11 @@ import type { Context, Node, Scope } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
-import { failureBaseOf } from '../../kit/const-base.ts';
+import { failureBaseOf, isValueDefinition, valueVariable } from '../../kit/const-base.ts';
 import type { BetterEffectImports, FailureBase } from '../../kit/const-base.ts';
-import { resolvesToImport, scopeOf } from '../../kit/imports.ts';
+import { scopeOf } from '../../kit/imports.ts';
 import { nodeKey } from '../../kit/local-binding.ts';
-import { listOf } from '../../kit/node-guards.ts';
+import { listOf, visibleVariable } from '../../kit/node-guards.ts';
 
 export const TIMEOUT_TAG = 'TimeoutLimitError';
 
@@ -38,16 +38,14 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
-function valueVariable(scope: Scope | null, name: string) {
-  for (let current = scope; current !== null; current = current.upper) {
-    const variable = current.set.get(name);
-    if (variable?.defs.some(isValueDefinition) === true) return variable;
-  }
-  return undefined;
+function isImportDefinition(definition: { readonly type: string }): boolean {
+  return definition.type === 'ImportBinding';
 }
 
-function isValueDefinition(definition: { readonly type: string }): boolean {
-  return definition.type !== 'Type';
+function isTypeName(scope: Scope | null, name: string): boolean {
+  const nearest = visibleVariable(scope, name);
+  if (nearest === undefined || nearest.defs.length === 0) return false;
+  return !nearest.defs.some(isValueDefinition);
 }
 
 function classAt(
@@ -59,7 +57,7 @@ function classAt(
   if (variable === undefined) return listed.get(name);
   const node: unknown = variable.defs.find(({ type }) => type === 'ClassName')?.node;
   if (isRecord(node)) return declared.get(nodeKey(node));
-  return resolvesToImport(scope, name) ? imported.get(name) : undefined;
+  return variable.defs.some(isImportDefinition) ? imported.get(name) : undefined;
 }
 
 function addTaggedClasses(
@@ -110,7 +108,7 @@ function visibleClasses(
 ): ReadonlyMap<string, FailureClass> {
   const found = new Map<string, FailureClass>();
   for (const name of names) {
-    const visible = classAt(registry, scope, name);
+    const visible = isTypeName(scope, name) ? undefined : classAt(registry, scope, name);
     if (visible !== undefined) found.set(name, visible);
   }
   return found;
