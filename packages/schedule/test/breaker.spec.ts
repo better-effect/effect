@@ -360,4 +360,17 @@ describe('schedule/breaker', () => {
     expect(result).toStrictEqual({ kind: 'ok', value: 'main' });
     expect(seen).toStrictEqual(['main', 7, clock]);
   });
+
+  it('[BRK-267-1] [regression] an invalid attempt of the caller ends the call before the op and does not count', async () => {
+    const clock = fakeClock();
+    const unused = ignoresAbort();
+    const target = breaker({ failureThreshold: 1 })(unused.op);
+    const outcome = await run(target, {}, { clock, attempt: 0 });
+    expect(defectOf(outcome)).toStrictEqual(
+      new RangeError('attempt must be a whole number of 1 or more'),
+    );
+    expect(unused.runs()).toBe(0);
+    expect(await call(target, clock)).toBe('ok');
+    expect(unused.runs()).toBe(1);
+  });
 });
