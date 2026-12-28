@@ -7,7 +7,7 @@ import { checkSlotNames } from '../src/sweep-log.ts';
 const SONNET = 'claude-sonnet-5-5';
 const FIRST = 'mbp-worker-1';
 
-describe('slot names: unit tests generated from this BDD description: Given a session rig whose name check is the sweep-log check of the jobs package, When ensureSlots starts a plan, Then a slot name that another machine holds fails before any herdr-core call (ADSE-11)', () => {
+describe('slot names: unit tests generated from this BDD description: Given a session rig whose name check is the sweep-log check of the team-log package, When ensureSlots starts a plan, Then a slot name that another machine holds fails before any herdr-core call (ADSE-11)', () => {
   it('[ADSE-11] a slot name that another machine holds fails before any herdr-core call', async () => {
     const rig = sessionRig();
     const deps = {

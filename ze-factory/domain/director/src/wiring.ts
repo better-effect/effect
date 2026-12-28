@@ -15,7 +15,7 @@ import {
   warmStart,
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
-import type { SweepDeps } from '@better-effect/zf-jobs';
+import type { SweepDeps } from '@better-effect/zf-team-log';
 import { jobMemory } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
