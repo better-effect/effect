@@ -37,7 +37,7 @@ A service in front of `localStorage.getItem`. The method was already named `getI
 
 A port over the stores the browser already has (same `KeyValueStore` shape as in C25 `KeyValueStore`):
 
-```ts
+```ts reference
 import { createStore, del, get, set } from "idb-keyval";
 
 type KeyValueStore = {

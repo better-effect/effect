@@ -18,6 +18,12 @@ interface CountSite {
 const COUNT_SITES: readonly CountSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    parameter: 'maxBatch',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     parameter: 'capacity',
     provedIn: 'packages/cache/test/counts.spec.ts',
@@ -35,6 +41,18 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
     exportName: 'airlock',
     parameter: 'times',
     provedIn: 'packages/kernel/test/airlock-counts.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'failureThreshold',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'halfOpenTrials',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
   },
   {
     packageName: 'schedule',

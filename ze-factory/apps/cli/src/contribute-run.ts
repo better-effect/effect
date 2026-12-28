@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ContributeEnd } from './cli.ts';
+import type { ContributeEnd } from './cli-types.ts';
 import { runDryRun, runDirector } from '@better-effect/zf-director';
 import { DEFAULT_OTEL } from '@better-effect/zf-model';
 import type { OtelConfig, StateError } from '@better-effect/zf-model';

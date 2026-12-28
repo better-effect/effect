@@ -25,6 +25,7 @@ const PACKAGES: readonly string[] = [
   'kernel',
   'kit',
   'lint',
+  'recipes',
   'schedule',
   'schema',
   'sql-pg',

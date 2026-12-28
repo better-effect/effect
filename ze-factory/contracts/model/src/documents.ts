@@ -1,5 +1,6 @@
 import type { Blocker } from './board.ts';
-import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
+import type { Independence } from './independence.ts';
+import type { ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
 export interface TrackerComment {
   readonly id: number;
@@ -36,6 +37,8 @@ export interface PullCheck {
   readonly status: string;
   readonly link: string;
   readonly runId: number | null;
+  readonly at?: string;
+  readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
   readonly number: number;

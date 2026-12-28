@@ -70,8 +70,16 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/batch.ts": [
+            "BatchLoader",
+            "BatchLoaderContext",
+            "BatchLoaderResult",
+            "BatchOptions",
+            "DEFAULT_BATCH_WINDOW",
+            "DEFAULT_MAX_BATCH",
+            "batch"
+          ],
           "packages/cache/src/memo-persist.ts": [
-            "KeyValueStore",
             "MemoPersistOptions",
             "StandardSchemaLike",
             "StoredEntry"
@@ -146,6 +154,7 @@
             "propertyOf"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
           "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
@@ -182,6 +191,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
             "NamedErrorConstructor",
@@ -369,6 +379,13 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+          "packages/schedule/src/breaker.ts": [
+            "BREAKER_DEFAULTS",
+            "BreakerOptions",
+            "CircuitOpen",
+            "breaker"
+          ],
           "packages/schedule/src/policies.ts": [
             "DEFAULT_EXPONENTIAL_FACTOR",
             "DEFAULT_EXPONENTIAL_MAX_DELAY",
@@ -523,6 +540,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -557,8 +575,16 @@
           "error",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -633,6 +659,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -669,6 +696,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -860,6 +888,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
@@ -984,8 +1019,16 @@
           "warn",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -1060,6 +1103,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -1096,6 +1140,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -1288,6 +1333,13 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
+              ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
                 "DEFAULT_EXPONENTIAL_MAX_DELAY",
@@ -1382,6 +1434,7 @@
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",
         "packages/lint/src/**/*.ts",
+        "packages/recipes/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",
@@ -1394,6 +1447,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/docs-ci-pins/src/**/*.ts",
         "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
@@ -1426,6 +1480,7 @@
         "ze-factory/apps/tap-bridge/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",
+        "ze-factory/contracts/job/src/**/*.ts",
         "ze-factory/contracts/model/src/**/*.ts",
         "ze-factory/contracts/ports/src/**/*.ts",
         "ze-factory/contracts/session-host/src/**/*.ts",
@@ -1465,6 +1520,20 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts",
+        "packages/*/test/**",
+        "tools/**/test/**",
+        "**/*.spec.ts"
+      ],
+      "rules": {
+        "local/no-shared-copy": "warn"
       }
     },
     {

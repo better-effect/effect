@@ -80,6 +80,20 @@
       "allowProjects": ["tools-io"]
     },
     {
+      "sourceTag": "zf:job",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:domain",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
       "sourceTag": "zf:director",
       "allowTags": [
         "type:kernel",
@@ -118,6 +132,7 @@
         "zf:harness",
         "zf:adapter",
         "zf:domain",
+        "zf:job",
         "zf:director",
         "zf:testkit",
         "zf:app"

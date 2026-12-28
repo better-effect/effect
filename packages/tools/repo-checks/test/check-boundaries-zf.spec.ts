@@ -24,6 +24,8 @@ const DOMAIN = zf('domain', 'zf:domain');
 const OTHER_DOMAIN = zf('other-domain', 'zf:domain');
 const DIRECTOR = zf('director', 'zf:director');
 const TESTKIT = zf('testkit', 'zf:testkit');
+const JOB = zf('job', 'zf:job');
+const OTHER_JOB = zf('other-job', 'zf:job');
 const APP = zf('app', 'zf:app');
 const SUPPORT = zf('support', 'zf:support');
 const IO: Proj = { name: 'tools-io', tags: ['scope:tooling'] };
@@ -139,6 +141,35 @@ describe('boundary rules of the zf tags: unit tests generated from this BDD desc
       expect(violationsOf(projects, [[source.name, target.name]])).toStrictEqual([
         lineOf(source, target),
       ]);
+    }
+  });
+
+  it('[BD-5262-1] a job reaches a contract, a domain, the testkit and tools-io, an app reaches a job, and a job reaches no other job, no director, no adapter, no harness and no app (valid, invalid)', () => {
+    const projects = [
+      JOB,
+      OTHER_JOB,
+      DIRECTOR,
+      ADAPTER,
+      HARNESS,
+      APP,
+      DOMAIN,
+      CONTRACT,
+      TESTKIT,
+      IO,
+    ];
+    const allowed: readonly Edge[] = [
+      ['job', 'contract'],
+      ['job', 'domain'],
+      ['job', 'testkit'],
+      ['job', 'tools-io'],
+      ['app', 'job'],
+    ];
+    expect(violationsOf(projects, allowed)).toStrictEqual([]);
+    for (const target of [OTHER_JOB, DIRECTOR, ADAPTER, HARNESS, APP]) {
+      expect(violationsOf(projects, [['job', target.name]])).toStrictEqual([lineOf(JOB, target)]);
+    }
+    for (const source of [DOMAIN, DIRECTOR, CONTRACT]) {
+      expect(violationsOf(projects, [[source.name, 'job']])).toStrictEqual([lineOf(source, JOB)]);
     }
   });
 
