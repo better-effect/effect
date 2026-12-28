@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261228T175928Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Corrected the Codemod regression tags. The added OP-61 any-payload case fails with autoCombine where fallbackRepresentation is expected.",
+  "verification": "Read logs/gate-1-red-proof-1.log: the Codemod spec has 7 tests, with assertion failures in COM-05, COM-3435-1 and COM-04; COM-01, COM-02, COM-03 and COM-06 pass. Read logs/gate-1-red-proof-2.log: F28 is the new OP-61 any-payload case, where autoCombine appears instead of fallbackRepresentation. The report has 464 lint tests, 73 assertion failures and 391 passes. Read logs/gate-1-red-titles.log and corrected the four titles. Acceptance evidence: OP-38–47 (combine known values, presence, null and unsafe shapes) is in the Combine spec; OP-48–53 (calls, readers and extraction) in Shapes; OP-54–56 and OP-62 (declarations and cycles) in Declared; OP-57–59 (shared values and mixed forms) in Joins and Parameters; OP-60 (callback compatibility) in Combine and Codemod; OP-61 (promise adoption, including any) in Parameters; COM-01–06 (direct form, type-checking, idempotency, pipe preservation and callback safety) in Codemod; FM-08 is the frozen mapping assertion. Read inputs/failed-logs/52350770939.log: tools:jscpd reported two clones in untouched package configs. No gate result is claimed as passing.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "db4618a17a320649c41e692c5ba9f845206dd0d1",
+    "message": "test(cli): correct option combine regression tags"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-answer.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

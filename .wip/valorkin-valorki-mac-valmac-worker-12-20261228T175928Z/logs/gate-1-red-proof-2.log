@@ -1,0 +1,3513 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T18:12:37.729Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-3435/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 7,
+    "failedFiles": 5,
+    "tests": 464,
+    "failedTests": 73,
+    "passedTests": 391,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 6126,
+    "build": 442,
+    "tests": 5684
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 73 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-54] an alias of a generic alias has another form than its declaration
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-54\] an alias of a generic alias has another form than its declaration'
+- [F02] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-54] the result of a function that calls a generic function has another form than its declaration
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-54\] the result of a function that calls a generic function has another form than its declaration'
+- [F03] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a place of the type Label has another form than its instance
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a place of the type Label has another form than its instance'
+- [F04] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a place of the type Maybe<string> | null has another form than its instance
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a place of the type Maybe<string> \| null has another form than its instance'
+- [F05] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] an optional parameter of a generic alias has another form than its instance
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] an optional parameter of a generic alias has another form than its instance'
+- [F06] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-62] the cycle var x = x; has no decided form
+  - type: RangeError
+  - message: Maximum call stack size exceeded\nOccurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts:1\nRule: "rule-to-test/m... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-62\] the cycle var x = x; has no decided form'
+- [F07] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-62] the cycle var x = y, y = x; has no decided form
+  - type: RangeError
+  - message: Maximum call stack size exceeded\nOccurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts:1\nRule: "rule-to-test/m... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-62\] the cycle var x = y, y = x; has no decided form'
+- [F08] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call beside a plain branch has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call beside a plain branch has no decided form'
+- [F09] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain branch has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call after a plain branch has no decided form'
+- [F10] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call beside a nested plain branch has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call beside a nested plain branch has no decided form'
+- [F11] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged combiner beside a plain branch has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged combiner beside a plain branch has no decided form'
+- [F12] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a call beside a generic result has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a call beside a generic result has no decided form'
+- [F13] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call before a plain element has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call before a plain element has no decided form'
+- [F14] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain element has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call after a plain element has no decided form'
+- [F15] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of a function beside a plain return has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of a function beside a plain return has no decided form'
+- [F16] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an arrow beside a plain return has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an arrow beside a plain return has no decided form'
+- [F17] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an async function beside a plain return has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an async function beside a plain return has no decided form'
+- [F18] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an Effect generator beside a plain return has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an Effect generator beside a plain return has no decided form'
+- [F19] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a call beside Option.none has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a call beside Option\.none has no decided form'
+- [F20] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in Promise.resolve stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in Promise\.resolve stays'
+- [F21] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise after await stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise after await stays'
+- [F22] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise returned by an async function stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise returned by an async function stays'
+- [F23] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in a variable stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in a variable stays'
+- [F24] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a migrated promise stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a migrated promise stays'
+- [F25] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a thenable stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a thenable stays'
+- [F26] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise of a combiner stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise of a combiner stays'
+- [F27] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in a declared async result stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in a declared async result stays'
+- [F28] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a combiner whose result is any stays
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a combiner whose result is any stays'
+- [F29] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] product beside an escaped type parameter has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] product beside an escaped type parameter has no decided form'
+- [F30] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] all beside an escaped type parameter has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] all beside an escaped type parameter has no decided form'
+- [F31] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] a type parameter with its name in a comment is rewritten
+  - type: AssertionError
+  - message: messageId 'fallbackRepresentation' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'autoCombine'\n
+  - expected: autoCombine
+  - actual: fallbackRepresentation
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] a type parameter with its name in a comment is rewritten'
+- [F32] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] a property with the name of the type parameter is rewritten
+  - type: AssertionError
+  - message: messageId 'fallbackRepresentation' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'autoCombine'\n
+  - expected: autoCombine
+  - actual: fallbackRepresentation
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] a property with the name of the type parameter is rewritten'
+- [F33] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after all reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after all reads the result as an Option'
+- [F34] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after zipWith reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after zipWith reads the result as an Option'
+- [F35] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after firstSomeOf reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after firstSomeOf reads the result as an Option'
+- [F36] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after firstSomeOf reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after firstSomeOf reads the result as an Option'
+- [F37] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after product reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after product reads the result as an Option'
+- [F38] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after a cast reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after a cast reads the result as an Option'
+- [F39] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after a conditional reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'fallbackRepresentation' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'fallbackShape'\n ^\n
+  - expected: fallbackShape
+  - actual: fallbackRepresentation
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after a conditional reads the result as an Option'
+- [F40] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain that ends in undefined reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain that ends in undefined reads the result as an Option'
+- [F41] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain before a tagged value reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain before a tagged value reads the result as an Option'
+- [F42] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a pipe function with an assertion reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a pipe function with an assertion reads the result as an Option'
+- [F43] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a cast pipe function reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a cast pipe function reads the result as an Option'
+- [F44] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a member of Option with an assertion reads the result as an Option
+  - type: AssertionError
+  - message: messageId 'fallbackRepresentation' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'fallbackShape'\n ^\n
+  - expected: fallbackShape
+  - actual: fallbackRepresentation
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a member of Option with an assertion reads the result as an Option'
+- [F45] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] a direct combination inside getOrNull keeps both calls
+  - type: AssertionError
+  - message: messageId 'autoExtract' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoExtract'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoExtract
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] a direct combination inside getOrNull keeps both calls'
+- [F46] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] the call that getOrNull leaves has no proof of origin
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] the call that getOrNull leaves has no proof of origin'
+- [F47] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] the call that getOrElse leaves has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] the call that getOrElse leaves has no safe rewrite'
+- [F48] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, pipe } from 'effect'; is rewritten
+  - type: AssertionError
+  - message: messageId 'fallbackShape' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackShape'\n- 'autoCombine'\n
+  - expected: autoCombine
+  - actual: fallbackShape
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a local pipe under import \{ Option, pipe \} from '\''effect'\''; is rewritten'
+- [F49] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, type pipe } from 'effect'; is rewritten
+  - type: AssertionError
+  - message: messageId 'fallbackShape' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackShape'\n- 'autoCombine'\n
+  - expected: autoCombine
+  - actual: fallbackShape
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a local pipe under import \{ Option, type pipe \} from '\''effect'\''; is rewritten'
+- [F50] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-60] a declared result does not save a combiner with one parameter
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-60\] a declared result does not save a combiner with one parameter'
+- [F51] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a combiner that takes (x: string) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a combiner that takes \(x: string\) has no safe rewrite'
+- [F52] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a combiner that takes () has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a combiner that takes \(\) has no safe rewrite'
+- [F53] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a combiner that takes (...xs: [string]) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a combiner that takes \(\.\.\.xs: \[string\]\) has no safe rewrite'
+- [F54] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a combiner that takes (this: Date, x: string, y: number) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a combiner that takes \(this: Date, x: string, y: number\) has no safe rewrite'
+- [F55] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] an untyped combiner has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'fallbackRepresentation' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'fallbackShape'\n ^\n
+  - expected: fallbackShape
+  - actual: fallbackRepresentation
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] an untyped combiner has no safe rewrite'
+- [F56] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a short combiner with type arguments has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a short combiner with type arguments has no safe rewrite'
+- [F57] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] the global eval has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] the global eval has no safe rewrite'
+- [F58] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] an overload that takes (x: number, y: string) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] an overload that takes \(x: number, y: string\) has no safe rewrite'
+- [F59] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] an overload that takes (...xs: [number, number]) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] an overload that takes \(\.\.\.xs: \[number, number\]\) has no safe rewrite'
+- [F60] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] an overload that takes (x: string, y: number, z: boolean) has no safe rewrite
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] an overload that takes \(x: string, y: number, z: boolean\) has no safe rewrite'
+- [F61] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-43] a declared result does not save an overload of other types
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n
+  - expected: fallbackShape
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-43\] a declared result does not save an overload of other types'
+- [F62] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a shared type parameter cannot be inferred for a, b
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a shared type parameter cannot be inferred for a, b'
+- [F63] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a shared type parameter cannot be inferred for b, a
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a shared type parameter cannot be inferred for b, a'
+- [F64] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] an overloaded combiner with type arguments has no decided form
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] an overloaded combiner with type arguments has no decided form'
+- [F65] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a declared result does not decide for an overloaded combiner
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a declared result does not decide for an overloaded combiner'
+- [F66] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] the type parameters <X, Y extends X> cannot be inferred for a, b
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] the type parameters <X, Y extends X> cannot be inferred for a, b'
+- [F67] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] the type parameters <X, Y extends X> cannot be inferred for b, a
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] the type parameters <X, Y extends X> cannot be inferred for b, a'
+- [F68] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] the type parameters <X extends Y, Y> cannot be inferred for a, b
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] the type parameters <X extends Y, Y> cannot be inferred for a, b'
+- [F69] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] equal string inputs do not decide for a constrained type parameter
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] equal string inputs do not decide for a constrained type parameter'
+- [F70] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a generic combiner with type arguments and independent type parameters has no proven result
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a generic combiner with type arguments and independent type parameters has no proven result'
+- [F71] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a generic combiner with type arguments and a shared type parameter has no proven result
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a generic combiner with type arguments and a shared type parameter has no proven result'
+- [F72] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a generic combiner with type arguments and a bare result has no proven result
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a generic combiner with type arguments and a bare result has no proven result'
+- [F73] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-44] a generic combiner with a result that holds a type parameter has no proven result
+  - type: AssertionError
+  - message: messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n
+  - expected: fallbackRepresentation
+  - actual: autoCombine
+  - repro: pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-44\] a generic combiner with a result that holds a type parameter has no proven result'
+
+### Failure Details (first 50)
+
+### [F01] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-54] an alias of a generic alias has another form than its declaration
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-54\] an alias of a generic alias has another form than its declaration'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-54] an alias of a generic alias has another form than its declaration",
+  "status": "fail",
+  "duration": 24,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F02] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-54] the result of a function that calls a generic function has another form than its declaration
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-54\] the result of a function that calls a generic function has another form than its declaration'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-54] the result of a function that calls a generic function has another form than its declaration",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F03] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a place of the type Label has another form than its instance
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a place of the type Label has another form than its instance'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-53] a place of the type Label has another form than its instance",
+  "status": "fail",
+  "duration": 62,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F04] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a place of the type Maybe<string> | null has another form than its instance
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a place of the type Maybe<string> \| null has another form than its instance'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-53] a place of the type Maybe<string> | null has another form than its instance",
+  "status": "fail",
+  "duration": 45,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-53] an optional parameter of a generic alias has another form than its instance
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] an optional parameter of a generic alias has another form than its instance'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-53] an optional parameter of a generic alias has another form than its instance",
+  "status": "fail",
+  "duration": 68,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-62] the cycle var x = x; has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-62\] the cycle var x = x; has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-62] the cycle var x = x; has no decided form",
+  "status": "fail",
+  "duration": 55,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "RangeError",
+      "message": "Maximum call stack size exceeded\nOccurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts:1\nRule: \"rule-to-test/migrate-option (eslint)\"",
+      "topFrame": {
+        "file": "Occurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts",
+        "line": 1,
+        "column": null,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "src/rules/migrate-option/combine-declared.ts",
+      "line": 182
+    },
+    {
+      "path": "src/rules/migrate-option/representation.ts",
+      "line": 203
+    },
+    {
+      "path": "Occurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts",
+      "line": 1
+    },
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+### [F07] test/rules/migrate-option-combine-declared.spec.ts :: migrate-option (eslint) > invalid > [OP-62] the cycle var x = y, y = x; has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-declared.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-62\] the cycle var x = y, y = x; has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-declared.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-62] the cycle var x = y, y = x; has no decided form",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "RangeError",
+      "message": "Maximum call stack size exceeded\nOccurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts:1\nRule: \"rule-to-test/migrate-option (eslint)\"",
+      "topFrame": {
+        "file": "Occurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts",
+        "line": 1,
+        "column": null,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "src/rules/migrate-option/combine-declared.ts",
+      "line": 182
+    },
+    {
+      "path": "src/rules/migrate-option/representation.ts",
+      "line": 203
+    },
+    {
+      "path": "Occurred while linting <clone>/.worktrees/red-3435/packages/lint/test/fixtures/typed/file.ts",
+      "line": 1
+    },
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+### [F08] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call beside a plain branch has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call beside a plain branch has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged call beside a plain branch has no decided form",
+  "status": "fail",
+  "duration": 122,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain branch has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call after a plain branch has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain branch has no decided form",
+  "status": "fail",
+  "duration": 64,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F10] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call beside a nested plain branch has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call beside a nested plain branch has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged call beside a nested plain branch has no decided form",
+  "status": "fail",
+  "duration": 31,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F11] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged combiner beside a plain branch has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged combiner beside a plain branch has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged combiner beside a plain branch has no decided form",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F12] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a call beside a generic result has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a call beside a generic result has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a call beside a generic result has no decided form",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F13] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call before a plain element has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call before a plain element has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged call before a plain element has no decided form",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F14] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain element has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged call after a plain element has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged call after a plain element has no decided form",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F15] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of a function beside a plain return has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of a function beside a plain return has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged return of a function beside a plain return has no decided form",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F16] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an arrow beside a plain return has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an arrow beside a plain return has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged return of an arrow beside a plain return has no decided form",
+  "status": "fail",
+  "duration": 57,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F17] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an async function beside a plain return has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an async function beside a plain return has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged return of an async function beside a plain return has no decided form",
+  "status": "fail",
+  "duration": 109,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F18] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a tagged return of an Effect generator beside a plain return has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a tagged return of an Effect generator beside a plain return has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a tagged return of an Effect generator beside a plain return has no decided form",
+  "status": "fail",
+  "duration": 61,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F19] test/rules/migrate-option-combine-joins.spec.ts :: migrate-option (eslint) > invalid > [OP-58] a call beside Option.none has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-joins.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-58\] a call beside Option\.none has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-joins.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-58] a call beside Option.none has no decided form",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F20] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in Promise.resolve stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in Promise\.resolve stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise in Promise.resolve stays",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F21] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise after await stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise after await stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise after await stays",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F22] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise returned by an async function stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise returned by an async function stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise returned by an async function stays",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F23] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in a variable stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in a variable stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise in a variable stays",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F24] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a migrated promise stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a migrated promise stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a migrated promise stays",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F25] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a thenable stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a thenable stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a thenable stays",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F26] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise of a combiner stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise of a combiner stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise of a combiner stays",
+  "status": "fail",
+  "duration": 104,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F27] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a promise in a declared async result stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a promise in a declared async result stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a promise in a declared async result stays",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F28] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-61] a combiner whose result is any stays
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-61\] a combiner whose result is any stays'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-61] a combiner whose result is any stays",
+  "status": "fail",
+  "duration": 51,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F29] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] product beside an escaped type parameter has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] product beside an escaped type parameter has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-57] product beside an escaped type parameter has no decided form",
+  "status": "fail",
+  "duration": 111,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F30] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] all beside an escaped type parameter has no decided form
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] all beside an escaped type parameter has no decided form'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-57] all beside an escaped type parameter has no decided form",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackRepresentation'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackRepresentation'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackRepresentation
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F31] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] a type parameter with its name in a comment is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] a type parameter with its name in a comment is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-57] a type parameter with its name in a comment is rewritten",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackRepresentation' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'autoCombine'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoCombine
++ fallbackRepresentation
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F32] test/rules/migrate-option-combine-parameters.spec.ts :: migrate-option (eslint) > invalid > [OP-57] a property with the name of the type parameter is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-parameters.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-57\] a property with the name of the type parameter is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-parameters.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-57] a property with the name of the type parameter is rewritten",
+  "status": "fail",
+  "duration": 21,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackRepresentation' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'autoCombine'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoCombine
++ fallbackRepresentation
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F33] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after all reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after all reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a null fallback after all reads the result as an Option",
+  "status": "fail",
+  "duration": 122,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F34] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after zipWith reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after zipWith reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a null fallback after zipWith reads the result as an Option",
+  "status": "fail",
+  "duration": 23,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F35] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a null fallback after firstSomeOf reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a null fallback after firstSomeOf reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a null fallback after firstSomeOf reads the result as an Option",
+  "status": "fail",
+  "duration": 26,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F36] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after firstSomeOf reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after firstSomeOf reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain after firstSomeOf reads the result as an Option",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F37] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after product reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after product reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain after product reads the result as an Option",
+  "status": "fail",
+  "duration": 28,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F38] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after a cast reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after a cast reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain after a cast reads the result as an Option",
+  "status": "fail",
+  "duration": 18,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F39] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain after a conditional reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain after a conditional reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain after a conditional reads the result as an Option",
+  "status": "fail",
+  "duration": 76,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackRepresentation' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'fallbackShape'\n           ^\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ fallbackRepresentation
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F40] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain that ends in undefined reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain that ends in undefined reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain that ends in undefined reads the result as an Option",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F41] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a nullish chain before a tagged value reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a nullish chain before a tagged value reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a nullish chain before a tagged value reads the result as an Option",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F42] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a pipe function with an assertion reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a pipe function with an assertion reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a pipe function with an assertion reads the result as an Option",
+  "status": "fail",
+  "duration": 117,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F43] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a cast pipe function reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a cast pipe function reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a cast pipe function reads the result as an Option",
+  "status": "fail",
+  "duration": 49,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F44] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-52] a member of Option with an assertion reads the result as an Option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-52\] a member of Option with an assertion reads the result as an Option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-52] a member of Option with an assertion reads the result as an Option",
+  "status": "fail",
+  "duration": 49,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackRepresentation' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'fallbackRepresentation'\n- 'fallbackShape'\n           ^\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ fallbackRepresentation
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F45] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] a direct combination inside getOrNull keeps both calls
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] a direct combination inside getOrNull keeps both calls'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-49] a direct combination inside getOrNull keeps both calls",
+  "status": "fail",
+  "duration": 116,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoExtract' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoExtract'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoExtract
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F46] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] the call that getOrNull leaves has no proof of origin
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] the call that getOrNull leaves has no proof of origin'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-49] the call that getOrNull leaves has no proof of origin",
+  "status": "fail",
+  "duration": 119,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F47] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-49] the call that getOrElse leaves has no safe rewrite
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-49\] the call that getOrElse leaves has no safe rewrite'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-49] the call that getOrElse leaves has no safe rewrite",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F48] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, pipe } from 'effect'; is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a local pipe under import \{ Option, pipe \} from '\''effect'\''; is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, pipe } from 'effect'; is rewritten",
+  "status": "fail",
+  "duration": 73,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackShape' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackShape'\n- 'autoCombine'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoCombine
++ fallbackShape
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F49] test/rules/migrate-option-combine-shapes.spec.ts :: migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, type pipe } from 'effect'; is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine-shapes.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-53\] a local pipe under import \{ Option, type pipe \} from '\''effect'\''; is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine-shapes.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-53] a local pipe under import { Option, type pipe } from 'effect'; is rewritten",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'fallbackShape' does not match expected messageId 'autoCombine'.\n+ actual - expected\n\n+ 'fallbackShape'\n- 'autoCombine'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- autoCombine
++ fallbackShape
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F50] test/rules/migrate-option-combine.spec.ts :: migrate-option (eslint) > invalid > [OP-60] a declared result does not save a combiner with one parameter
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-option-combine.spec.ts' --testNamePattern 'migrate-option \(eslint\) > invalid > \[OP-60\] a declared result does not save a combiner with one parameter'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-option-combine.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-option (eslint) > invalid > [OP-60] a declared result does not save a combiner with one parameter",
+  "status": "fail",
+  "duration": 29,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoCombine' does not match expected messageId 'fallbackShape'.\n+ actual - expected\n\n+ 'autoCombine'\n- 'fallbackShape'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackShape
++ autoCombine
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
