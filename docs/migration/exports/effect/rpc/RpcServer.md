@@ -87,7 +87,7 @@ Twenty exports: one server, six transports, each available as a function, as a f
 
 ### Recipe: one router, three transports
 
-```ts
+```ts reference
 import { implement, onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { RPCHandler as WsRPCHandler } from '@orpc/server/ws';
