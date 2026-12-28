@@ -30,6 +30,11 @@ interface ModulePlace {
   readonly ownTexts: readonly string[];
 }
 
+interface ModuleFill {
+  readonly own: boolean;
+  readonly beside: boolean;
+}
+
 interface Progress {
   readonly cwd: string;
   readonly fs: Fs;
@@ -99,8 +104,8 @@ const holdsOwnText = ({ path, ownTexts }: ModulePlace, { cwd, fs }: Progress): O
     return isString(held) && ownTexts.some((text) => shapeOf(text) === shapeOf(held));
   });
 
-const fillModule = (place: ModulePlace, progress: Progress): Op<boolean> =>
-  op('fillModule')(async (ctx): Promise<boolean> => {
+const fillModule = (place: ModulePlace, progress: Progress): Op<ModuleFill> =>
+  op('fillModule')(async (ctx): Promise<ModuleFill> => {
     const { cwd, creator, written, lines } = progress;
     const { path, wanted, text } = place;
     const source = posix.dirname(path);
@@ -110,15 +115,16 @@ const fillModule = (place: ModulePlace, progress: Progress): Op<boolean> =>
     if (!isMade) {
       const kept = found ?? path;
       lines.push(`init: kept ${kept}`);
-      return kept === path && ctx.use(holdsOwnText(place, progress));
+      const own = kept === path && (await ctx.use(holdsOwnText(place, progress)));
+      return { own, beside: false };
     }
     written.push(path);
     lines.push(`init: wrote ${path}`);
     const now = await ctx.use(entriesFor(source, wanted, progress));
     const other = now.find((entry) => entry !== path);
-    if (other === undefined) return true;
+    if (other === undefined) return { own: true, beside: false };
     lines.push(`init: ${other} appeared while ${path} was written: keep only one of them`);
-    return false;
+    return { own: true, beside: true };
   });
 
 const isEmptyFolder = (at: string, fs: Fs): Op<boolean> =>
@@ -149,14 +155,16 @@ const fillApp = (source: string, importStyle: ImportStyle, progress: Progress): 
       text: configText(),
       ownTexts: [configText()],
     };
-    const hasOwnConfig = await ctx.use(fillModule(config, progress));
+    const configFill = await ctx.use(fillModule(config, progress));
+    const importsConfig = configFill.own && !configFill.beside;
     const deps = {
       path: posix.join(source, 'deps.ts'),
       wanted: moduleNames('deps'),
-      text: depsText(importStyle, !hasOwnConfig),
+      text: depsText(importStyle, !importsConfig),
       ownTexts: [depsText(importStyle, true), depsText(importStyle, false)],
     };
-    if (await ctx.use(fillModule(deps, progress))) progress.ownDeps.push(deps.path);
+    const depsFill = await ctx.use(fillModule(deps, progress));
+    if (depsFill.own) progress.ownDeps.push(deps.path);
     await ctx.use(fillOps(source, progress));
   });
 
