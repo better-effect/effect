@@ -139,7 +139,7 @@ function groupFilter(cases: readonly NodeRecord[], clause: NodeRecord): KindFilt
   const group = groupOf(cases, clause);
   const first = group[0];
   const before = first === undefined ? undefined : cases[cases.indexOf(first) - 1];
-  if (before !== undefined && (canFallThrough(before) || hasSwitchBreak(before))) return undefined;
+  if (before !== undefined && canFallThrough(before)) return undefined;
   const literals = group.flatMap((member) => {
     const literal = stringTextOf(member['test']);
     return literal === undefined || literal === 'ok' ? [] : [literal];
