@@ -4,6 +4,7 @@ import { abortController } from './support/abort-controller.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { early, flushAll } from './support/ops.ts';
+import { observe } from './support/probes.ts';
 
 describe('kernel/abort-wait', () => {
   it('[KAW-01] the work answers with no signal and with a signal that stays quiet', async () => {
@@ -86,5 +87,26 @@ describe('kernel/abort-wait', () => {
     controller.abort(new Error('cancelled later'));
 
     await expect(waiting).rejects.toBe(error);
+  });
+
+  it('[KAW-267-1] an abort event on a live signal keeps the wait, and a later abort ends it', async () => {
+    const reason = new Error('left');
+    const controller = abortController();
+    const { signal } = controller;
+    const waiting = early(waitOrAbort(deferred<string>().promise, signal));
+    const seen = observe(waiting);
+
+    signal.dispatchEvent(new Event('abort'));
+    await flushAll();
+    signal.dispatchEvent(new Event('abort'));
+    await flushAll();
+    expect(seen()).toStrictEqual({ state: 'pending' });
+    expect(abortListenerCount(signal)).toBe(1);
+
+    controller.abort(reason);
+    await flushAll();
+    expect(seen().state).toBe('rejected');
+    await expect(waiting).rejects.toBe(reason);
+    expect(abortListenerCount(signal)).toBe(0);
   });
 });

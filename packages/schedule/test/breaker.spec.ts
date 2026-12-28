@@ -125,7 +125,7 @@ describe('schedule/breaker', () => {
     const guarded = breaker({ failureThreshold: 1, open: 45_000 })(flaky.op);
     const pending = run(retry(guarded, { times: 2 }), {}, { clock });
     await flush();
-    expect(clock.pending).toStrictEqual([45_000]);
+    expect(clock.pending()).toStrictEqual([45_000]);
     expect(flaky.runs()).toBe(1);
     await clock.advance(45_000);
     expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });

@@ -98,7 +98,7 @@ describe('schedule/breaker over a store', () => {
     await clock.advance(1);
     expect(await pending).toBe('failure');
     expect(clock.now()).toBe(STORE_LIMIT);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
     shared.turn('down');
     expect(await call(target, clock)).toBe(OPEN);
     expect(failing.runs()).toBe(1);
@@ -347,7 +347,7 @@ describe('schedule/breaker over a store', () => {
       await clock.advance(1);
       expect(await pending).toBe('failure');
       expect(clock.now()).toBe(STORE_LIMIT);
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending()).toStrictEqual([]);
       shared.turn('down');
       const next = good();
       expect(Number(await call(guard(next.op), clock))).toBeGreaterThan(0);
