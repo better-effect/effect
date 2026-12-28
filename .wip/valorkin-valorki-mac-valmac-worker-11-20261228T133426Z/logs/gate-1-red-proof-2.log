@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:47:42.006Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 0,
+    "tests": 67,
+    "failedTests": 0,
+    "passedTests": 67,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2980,
+    "build": 171,
+    "tests": 2809
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] the fake upstream answers after the configured latency
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] the driver makes N invocations with concurrency C
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] a rejecting invocation is counted, not thrown
+- test/bench/runtime.spec.ts :: bench runtime > [CP-3] latencies and elapsed come from the monotonic reading of the context clock
+- test/bench/runtime.spec.ts :: bench runtime > [CP-4] a context clock without a monotonic reading is measured with now()
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] without a context the driver measures with the host clock
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] cold start spawns a fresh process per run
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] a cold-start child that fails rejects with its error output
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] no fixtures means the test suite is the proxy workload
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] an entry that throws is a recorded failure and the bench continues
+- test/bench/runtime.spec.ts :: bench runtime > [bench-runtime] the defaults are those of the harness
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42 EA-03] the thresholds are named constants
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] a duplicated block gives one finding that names both places
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42 Q-LT-21] the duplicate is a warning in the default mode
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42 Q-LT-21] strict turns the duplicate into an error
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] two duplicated blocks give two entries
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] a project without repeated code is silent
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] airlocks and policies are scanned next to src
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] a folder that does not exist is not scanned
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] with none of the folders the detector is not started
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] tests are ignored
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42 EA-03] a missing detector is one warning and never an error
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] a detector that fails without a report is one warning
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] an unreadable report is one warning
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] the report is removed after the run
+- test/check-jscpd.spec.ts :: check jscpd step > [DL-42] the command prints the duplicate as a warning line
+- test/generate.spec.ts :: generate > [generate] an import of ./migrated/flip.ts with no file writes it from the template
+- test/generate.spec.ts :: generate > [generate] imports resolve relative to each importing file and any extension style
+- test/generate.spec.ts :: generate > [generate] a module that is already present is not overwritten and is reported
+- test/generate.spec.ts :: generate > [generate] an import that is not a generated module is ignored
+- test/generate.spec.ts :: generate > [generate] each template type-checks in a fixture project against the workspace packages
+- test/generate.spec.ts :: generate > [generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)
+- test/generate.spec.ts :: generate > [generate] flip swaps failure and success
+- test/generate.spec.ts :: generate > [generate] parseDurationMs reads the text grammar and throws outside it
+- test/generate.spec.ts :: generate > [generate] the console logger writes console calls with merged attributes
+- test/generate.spec.ts :: generate > [generate] lambda recipe: ok gives 200 with the body of the handle
+- test/generate.spec.ts :: generate > [generate] lambda recipe: a typed failure becomes an error response naming the tag
+- test/generate.spec.ts :: generate > [generate] lambda recipe: a defect is rethrown with the original error
+- test/generate.spec.ts :: generate > [generate] lambda recipe: abandonAfter ends an invocation whose op ignores the abort, and is required
+- test/generate.spec.ts :: generate > [generate] importStyle kit changes the import specifiers inside templates
+- test/generate.spec.ts :: generate > [generate] the extension option changes relative specifiers
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-1] strict true gives strictNullChecks on
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-2] strict true with an explicit strictNullChecks false gives it off
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-3] a flag set only in the extended base file is used
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-4] the child value overrides the base value
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-5] a folder with no tsconfig gives missing
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-6] a tsconfig with invalid JSON gives unreadable with a message and does not throw
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-7] an extends that cannot be resolved gives unreadable
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-8] isolatedDeclarations is read and defaults to off
+- test/init-compiler-flags.spec.ts :: [init-compiler-flags] the effective compiler flags of a project folder > [IF-9] a tsconfig in a parent folder is ignored
+
+Note: list truncated (showing 50 of 67).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

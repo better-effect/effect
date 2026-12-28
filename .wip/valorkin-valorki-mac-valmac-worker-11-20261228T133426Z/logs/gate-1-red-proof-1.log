@@ -1,0 +1,64 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:47:34.393Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/cache"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 15,
+    "failedTests": 0,
+    "passedTests": 15,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 183,
+    "build": 84,
+    "tests": 99
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Cache-coreconc01-08] a set value survives the end of an older load or refresh
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Cache-coreconc01-10] invalidate during a load leaves its caller and starts a new load
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Effect-coreconc01-94] an invalidated load that ends last does not replace the newer value
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Cache-coreconc01-18] refresh always loads, replaces the entry and restarts its ttl
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Cache-coreconc01-19] three refreshes of a key load three times and settle in call order
+- test/memo-refresh.spec.ts :: cache/memo refresh > [B-Cache-coreconc01-20] a refresh of a missing key that keeps nothing leaves no entry
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-13] a refresh that ends as a defect keeps the old entry
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-14] a refresh with a ttl of zero or less or NaN removes the old entry
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-16] a refresh that is already aborted ends aborted and loads nothing
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-17] a write during a separate load keeps that load out of the cache
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-18] a write during the ttl call keeps that load out of the cache
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-19] a write during a refresh over a live entry keeps the refresh out of the cache
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-20] a refresh makes an older load outdated
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-33] an eviction by capacity does not stop a refresh from storing
+- test/memo-refresh.spec.ts :: cache/memo refresh > [MHD-34] a refresh that stores nothing evicts no other live entry
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

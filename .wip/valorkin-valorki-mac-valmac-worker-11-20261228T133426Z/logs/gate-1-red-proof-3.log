@@ -1,0 +1,106 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:47:42.860Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/core"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 9,
+    "failedFiles": 0,
+    "tests": 146,
+    "failedTests": 0,
+    "passedTests": 144,
+    "skippedTests": 0,
+    "todoTests": 2
+  },
+  "durationMs": {
+    "total": 209,
+    "build": 43,
+    "tests": 166
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] any iterable of ops is accepted: an array
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] any iterable of ops is accepted: a Set of ops
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] any iterable of ops is accepted: a generator function's iterator
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] any iterable of ops is accepted: the values of a Map
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] under bounded concurrency the next op is pulled only when a slot frees
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] a producer that throws aborts the running ops and ends as a defect
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] a single-use generator is consumed per run
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-19] a bounded run does not pull the iterable once the run has failed
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] allSettled runs every op even after a failure
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] allSettled on a record gives one Result per key in key order
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] partition and validate recipes over allSettled keep input order: concurrency 1
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] partition and validate recipes over allSettled keep input order: concurrency 'unbounded'
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] all-success and all-failure partitions
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] allSettled with an empty input and with every shape
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] a defect still stops allSettled
+- test/all-settled.spec.ts :: core/all > [B-Effect-coreconc01-23] a caller abort still stops allSettled
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-27] any lets a success win over an earlier failure and aborts and awaits the losers
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-27] any with a fast and a slow success aborts only the slow one, also under shield
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-28] any with only typed failures fails with the last one and lists the earlier ones as errors
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-28] any with a typed failure and a defect ends with the defect and suppresses the failure
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-28] a defect ends any at once and aborts the others
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-27] any ignores earlier typed failures until a success arrives
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-32] caller abort during any aborts every op and ends aborted with the reason
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-30] any also stops a racer that is still starting once another racer succeeded
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-33] any aborts a loser blocked in an abort-aware wait before it consumes an item
+- test/any.spec.ts :: core/any > [B-Effect-coreconc01-29] first-to-settle and first-success differ only in how a typed failure is treated
+- test/index-examples-failures.spec.ts :: core/index > [new] ex1 declared errors and deps, recover removes the handled tag
+- test/index-examples-failures.spec.ts :: core/index > [new] ex1 a row of the wrong shape is a defect, not a typed failure
+- test/index-examples-failures.spec.ts :: core/index > [new] ex1 an admin user passes through
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] the handler maps the ending with a value
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] the handler maps the ending with NotFound
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] the handler maps the ending with DbError
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] the handler maps the ending because the request signal is aborted
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] the handler maps the ending with a defect Error("bug")
+- test/index-examples-failures.spec.ts :: core/index > ex2 the edge switches on the outcome kind > [new] ex2 run never rejects for any ending and the switch is exhaustive
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 placeOrder compensates with a refund when reserve fails
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 refund also happens for a defect of reserve
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 refund also happens for an abort of reserve
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 refund is not called when reserve succeeds
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 tryCharge turns the typed failure into data: resolves "ch-9"
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 tryCharge turns the typed failure into data: rejects with Error("x")
+- test/index-examples-failures.spec.ts :: core/index > ex3 compensation > [new] ex3 tryCharge still reports a defect as a defect
+- test/index-examples-runtime.spec.ts :: core/index > ex4 concurrency > [new] ex4 dashboard runs ops with bounded concurrency in input order
+- test/index-examples-runtime.spec.ts :: core/index > ex4 concurrency > [new] ex4 timeout is handled by tag with a fallback value
+- test/index-examples-runtime.spec.ts :: core/index > ex4 concurrency > [new] ex4 one failing id fails the whole dashboard and the others are aborted
+- test/index-examples-runtime.spec.ts :: core/index > ex4 concurrency > [PS-03] ex4 the dashboard loads run as children of a scope from the entry
+- test/index-examples-runtime.spec.ts :: core/index > ex4 concurrency > [PS-04] AbandonedWork from the entry is the defect of an abandoned scope
+- test/index-examples-runtime.spec.ts :: core/index > ex5 resources > [new] ex5 connect releases the connection once after countUsers
+- test/index-examples-runtime.spec.ts :: core/index > ex5 resources > [new] ex5 close runs when the query rejects (defect)
+- test/index-examples-runtime.spec.ts :: core/index > ex5 resources > [new] ex5 close runs when the run is aborted
+
+Note: list truncated (showing 50 of 144).
+
+### Skipped
+
+None.
+
+### Todo
+
+- test/resource-abort.spec.ts :: core/resource > [B-Effect-coreconc01-26] the same inside a scope: the acquired value is never leaked (needs scope, wave B)
+- test/resource-abort.spec.ts :: core/resource > [B-Effect-coreconc01-09] shield(a scope with one child sleeping 100 ms) runs to completion (needs scope, wave B)
+
+## Failures
+
+No test failures reported.

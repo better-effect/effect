@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:47:45.646Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 0,
+    "tests": 107,
+    "failedTests": 0,
+    "passedTests": 107,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1536,
+    "build": 156,
+    "tests": 1380
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row kernel-boundary has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-raw-throw has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-unwrap-as-throw has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-foreign-fail has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-weakmap-side-table has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-throw-in-op has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-instant-network-retry has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row name-your-ops has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-catch-all-in-op has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-generic-error has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-comments has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-wildcard-module-syntax has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row see-link-resolves has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-untyped-failure has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row core-mcwa-only has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-top-level-await has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-magic-option-values has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row airlock-at-edges has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-runtime-sniffing has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-wire-deps has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row race-semantics has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row unwrap-at-edges has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-underscore-tag has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-conflicting-dep-names has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-unused-deps has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row transient-flag has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-mixed-breakers has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-mixed-rate-limiters has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-hand-rolled-cache has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row fallible-returns-result has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-io-outside-op has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] row no-ok-flag-union has the attributes the plan lists
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] repo-only rows are in no user preset and carry no repository settings
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] every row lists known hosts and no repository settings; an L3 row lists no host
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] a type-aware row uses ESLint and every other plugin row names one tool
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [T-1139] the promoted H7 rows carry the preset letters of the plan
+- test/catalogue-attributes.spec.ts :: catalogue row attributes > [catalogue] borrowed rows are built config-only rows and keep their kind
+- test/catalogue-attributes.spec.ts :: catalogue presets > [catalogue] every preset member exists as a built row
+- test/catalogue-attributes.spec.ts :: catalogue presets > [catalogue] migrate-from-effect contains every built migrate row, no-effect-import and the CK-05 rules
+- test/catalogue-attributes.spec.ts :: catalogue presets > [catalogue] recommended contains no migrate row
+- test/catalogue-attributes.spec.ts :: catalogue presets > [catalogue] backlog rows have status backlog and are in no generated preset; an L3 row is built and in no preset (exceptional)
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records no-raw-throwing-call as renamedFrom of no-raw-library-call
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records no-tag-class-mismatch as renamedFrom of no-name-class-mismatch
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records unique-tag as renamedFrom of no-duplicate-error-name
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records no-nonexhaustive-tag-switch as renamedFrom of no-nonexhaustive-switch
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records airlock-transient-safe as renamedFrom of no-unsafe-transient
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records consistent-dep-names as renamedFrom of no-conflicting-dep-names
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records no-throw-failure as renamedFrom of no-throw-in-op
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records migrate-resources-logging as renamedFrom of migrate-resources
+- test/catalogue-attributes.spec.ts :: catalogue renames > [catalogue] records migrate-resources-logging as renamedFrom of migrate-logging
+
+Note: list truncated (showing 50 of 107).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

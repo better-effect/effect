@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:48:14.016Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 8,
+    "failedFiles": 0,
+    "tests": 216,
+    "failedTests": 0,
+    "passedTests": 216,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 19667,
+    "build": 50,
+    "tests": 19617
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-1] a focused test is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-2] a skipped test is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-3] a test with no expect is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-4] an expect with no matcher is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-5] an expect in an unreturned promise chain is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-6] an expect outside a test is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-8] a commented-out test is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-11] a second test with one title is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-1] a second hook of one kind is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-2] a test call inside a describe is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-3] an empty title is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-4] a boolean compared with toEqual is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-5] a length compared with toBe is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-6] an alias matcher is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1852-2] a toEqual call in a swept test file is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1852-1] a toEqual call after resolves in a swept test file is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-9] a title with no space after its id is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2524-1] a toEqual call in a spec of the lint package is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2464-1] an expect inside a skipIf or runIf case or an alias of one is not standalone (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2464-2] a skipIf or runIf case or an alias of one with no assertion is reported once (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4246-1] [regression] an expect inside a conditional test case or an alias of one is not standalone (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4246-2] [regression] a conditional test case or an alias of one with no assertion is reported once (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4246-3] [regression] an empty case through an alias of another runner is not reported (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2464-3] [regression] an alias of another runner is no rstest case (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-1] a conditional case whose named body asserts has no finding (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-2] [regression] a conditional case whose named body asserts nothing is reported once (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-3] a bracketed skipIf or runIf case with an assertion has no finding (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-4] a bracketed skipIf or runIf case with no assertion is reported once (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-5] [regression] a case whose body is no asserting function is reported once (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-6] a case with no assertion is reported once when its title asserts further down (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-7] a case with no assertion is reported once when it takes a parameter that is no body (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4256-8] [regression] a body parameter of a function that asserts after the case has no finding (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-1] a repeated title is reported once on each conditional form (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-2] an empty title is reported once on each conditional form (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-3] the word test is reported once on each conditional form (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-4] a floating promise is reported once on each conditional form (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-5] a case with no assertion is reported once on each conditional form (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-6] an expect inside a chained conditional case is not standalone (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-7] the autofix renames the test word and keeps the condition (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-3975-8] [regression] a conditional case of another runner has no finding (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-7] the autofix writes the one form of each assertion and declaration (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1808-8] [regression] the autofix leaves a clean test file unchanged (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-12] a test file has exactly the listed rules and library code has none (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2525-1] a cli test file has exactly the listed rules and the strict equality rule (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-13][regression] an expect helper with a message counts as the assertion (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-4607-1] [regression] a test whose only check is typeOnly has an assertion (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2125-1] an expect inside a condition is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2125-2] a toThrow call with no message is reported by eslint (invalid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-2125-3] [regression] an unconditional expect and a toThrow call with a message are not reported (valid)
+- lint-fixtures/test/hosts/rstest.spec.ts :: lint hosts > [LH-1796-14] the rules page says that jest/ names the lint plugin (valid)
+
+Note: list truncated (showing 50 of 216).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

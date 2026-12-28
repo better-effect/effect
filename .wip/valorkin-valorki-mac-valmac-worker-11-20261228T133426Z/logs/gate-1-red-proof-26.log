@@ -1,0 +1,65 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:48:48.530Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/harnesses/grok"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 16,
+    "failedTests": 0,
+    "passedTests": 16,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 550,
+    "build": 35,
+    "tests": 515
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/grok-otel.spec.ts :: grok otel > [GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-02] a log record gives an other event with the tool name and the duration, and no usage (valid, invalid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-03] the usage sources come from GROK_SESSIONS alone, or from the home and the profile, and an empty or unreadable store gives no event (valid, invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-04] enable then check passes, a second enable writes nothing, and disable gives the seeded file back byte for byte (valid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-05] a config with its own telemetry table and no otel keys fails the check and the enable and stays as it was, and a home without Grok prints the SKIP line (invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-06] a recorded turn_completed line gives a model-end event with 14650 in, 10112 cached and 61 out, and the entry reports tokens (valid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-07] a usage with no cachedReadTokens gives 0 cached and all input as in, and cached over input gives 0 in (invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-08] a usage record with modelCalls gives an event with that count of requests, and a missing, zero, negative or non-numeric count leaves it out (valid, invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-09] a block marker with a lost or changed otel key fails the check, and enable repairs it (invalid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-10] the removal finds the block in the standard home and in each recorded home, whatever the variable names now (valid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-11] a config that is there but cannot be read is not written (exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-12] a block that lost a marker stays with a FAIL line and its record, and goes when it is whole again (invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-13] a block with an unpaired marker fails the check, and the whole block passes (valid, invalid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-14] keys that were moved outside the markers fail the removal and stay with their record (invalid)
+- test/grok-otel.spec.ts :: grok otel > [GKO-15] a symlinked home counts once for usage and removal, and a folder that cannot be resolved counts as itself (valid, exceptional)
+- test/grok-otel.spec.ts :: grok otel > [GKO-16] the check and the removal agree on a block, and a table with no markers passes (valid, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
