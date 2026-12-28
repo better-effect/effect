@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T202044Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 2 requests changes on PR #5207 at ce899467d1 with eight critical findings. Three of four previous findings are fixed. Missing generated files, tracing, kernel and lint coverage, incorrect public-entry and conformance expectations, and gaps in event and idle checks prevent freezing. All fixes fit the approved plan.",
+  "verification": "Reviewed ce899467d1578d4edc23a18bf8dcaac39ce643af against approved plan 8 using inputs/body-history.json, diff.patch, red-commit.patch, files-changed.txt, six specs and inputs/test-report.md plus logs. 146 cases, 85 failed. All 11 tracing cases hit NotImplemented. AC1 success should emit four ordered events (TCH-01, missing 16/18). AC2 typed failures and defects should preserve outcomes and emit one original error (02/03/09/10, missing 15). AC3 aborts should carry the reason (04/11 miss earlier or nested payloads). AC4 idle calls should return the same result without reads or publication (06 checks attempt only, publication requires source review). AC5 child ends first (05). AC6 retry events exclude deps (07 covers success only). AC7 error-only listener gets the original failure (08 now checks identity). AC8 exclude only runtime:node. Runtime entries 16/17 passed, RB-941-1 AssertionError shows alpha plus zeta, expected zeta. LRT941 and CGN-05 changes absent. AC9 existing callers should retain behavior. RH-01 unverified at head. AC10 all gates should pass. Node rules 4/4 passed. AssertionErrors in changed-lint-public 69/84, counts 2/24 and options-read-once 2/6. CLP-5 and PC-019 omit tracing. gate-6-red-repository.log shows three dead links. No API report, updated KEX-01 or PR checks. AC11 changing getter/proxy fields should preserve the original attempt and outcome. TCH-12–17 and RFO-01–07 missing. inputs/plan-proof.md and patch measured 105 passes on e1c0941b only. inputs/test-report-r1.md confirms the non-frozen .oxlintrc.json conflict prevented merged runs.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md"
+    ],
+    "offPath": []
+  }
+}
