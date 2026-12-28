@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261228T110401Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "The dispute repair is already correct, but DISPUTE ACCEPTED has no sha the runner accepts. The run range has no non-merge commit, and a new commit is refused after the published push. A person must act.",
+  "cause": "DISPUTE ACCEPTED needs a commit of this run. The rev-list from the run base to HEAD has no such commit. The repair commit is an ancestor of the base, and a new commit is refused because the push is already published.",
+  "verification": "I read inputs/diff.patch, inputs/test-report-r1.md and inputs/branch.md. The spec at 73f6bb591298dcf55beec5f3e914d1dbca6feb89 exited 0, 10 passed, 0 failed, including [ZNS-02]. The repair prefix b3de8e1232 is an ancestor of that base. ownCommits is rev-list --no-merges of that base to HEAD, and that range is empty, so no sha passes. The push is already published, so a change is refused. No gate result is claimed. The worktree was not edited.",
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner",
+      "issue": 4084
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/common-knowledge/questions/self-settle-first.md",
+      "ai-sdlc/common-knowledge/questions/settle-without-a-person.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/decide/file-a-model-decision.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ze-factory/domain/effects/src/effect-checks.ts",
+        "missing": "The accept step says to name the repair commit after the spec passes. checkAcceptedSha accepts only an exact member of runCommits. That list is rev-list --no-merges from the run base to HEAD. The base and HEAD are both 73f6bb591298dcf55beec5f3e914d1dbca6feb89, so the list is empty. The prefix b3de8e1232 is an ancestor of the base."
+      },
+      {
+        "kind": "search",
+        "file": "ze-factory/domain/work-order/src/result-change.ts",
+        "missing": "A new non-merge commit after the base would be a commit of this run. changeScopeProblems refuses a change once an effect is published. checkProposal in proposal.ts ends the run with patch-round-limit when effectsDone is not 0."
+      }
+    ]
+  }
+}

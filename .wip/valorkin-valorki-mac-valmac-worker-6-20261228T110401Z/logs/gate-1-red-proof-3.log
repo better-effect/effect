@@ -1,0 +1,53 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T11:25:42.983Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-4084/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 4,
+    "failedTests": 0,
+    "passedTests": 4,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 152,
+    "build": 36,
+    "tests": 116
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/rethrow-sites.spec.ts :: [rethrow-sites] a defect or an abort is rethrown with its own value > [ACL-37] no source rethrows a non-failure result with unreachable of its kind
+- scripts/test/rethrow-sites.spec.ts :: [rethrow-sites] a defect or an abort is rethrown with its own value > [ACL-41] every one of those sources gives the value behind a defect or an abort with causeOf
+- scripts/test/rethrow-sites.spec.ts :: [rethrow-sites] a defect or an abort is rethrown with its own value > [ACL-39] no source reads a settleSync result through a dead defect branch
+- scripts/test/rethrow-sites.spec.ts :: [rethrow-sites] a defect or an abort is rethrown with its own value > [ACL-40] the private describe, cause and thrown copies are gone
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

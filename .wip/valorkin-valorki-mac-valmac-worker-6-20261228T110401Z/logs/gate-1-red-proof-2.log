@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T11:25:41.722Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-4084/packages/tools/test-ids"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 57,
+    "failedTests": 0,
+    "passedTests": 57,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 56324,
+    "build": 33,
+    "tests": 56291
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-01] rows that each have a proving title or harness mention give no finding and are counted
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-02] a required rule with no mention at all is a rule without test
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-02] a required rule with only mentions that do not prove is a rule without test
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-03] a title that names an unknown id is a finding wherever it is, a harness label that is no id is not
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-04] ids match exactly in both directions, unknown ids first
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-05] a backlog row and a borrowed row are never required, and a proving title may name the borrowed id
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-06] the reserved title tag regression gives no finding and does not count in the map
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a loaded catalogue that is undefined is rejected with one line
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a loaded catalogue that is an object is rejected with one line
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a loaded catalogue that is a row without an id is rejected with one line
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a loaded catalogue that is a row with another kind is rejected with one line
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a loaded catalogue that is a row with another status is rejected with one line
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-07] a valid two-row catalogue is read as it is
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-08] the repository passes with one summary line, whichever way the spec folder is spelled
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-09] an unknown id in a title and every rule without a test fail the run, unknown ids first
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > a missing folder
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > a regular file
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > a path below a regular file
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > a folder whose only entry is a folder named like a spec
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > a folder with only a note
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > --specs without a folder
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > an unknown flag
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-10] bad input exits 2 with one named line before the catalogue is loaded > --specs given twice
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-1] a run without the spec folder, or with no argument at all, exits 2 and names the missing argument
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-2] a run without a value for --catalogue exits 2 and names it
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-2] a run without a value for --rows exits 2 and names it
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-2] a run without a value for --harness exits 2 and names it
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-3] a catalogue path with no file exits 1 and prints the error
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-4] --catalogue given twice exits 2 and names the argument
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-4] --rows given twice exits 2 and names the argument
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-4] --harness given twice exits 2 and names the argument
+- test/check-test-ids.spec.ts :: check-test-ids > [TI-4084-4] --changed after a location exits 2 and names the argument
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-11] the id of a case is its first bracket tag that is an id, and a decision only when there is no other
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-12] each registration form is one case, and suites and computed ids are none
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-13] a moved case, a new title and an old pair of cases are no finding, and one more case is one
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-14] the message names both places and the next step, for a prefix id and for a ledger id
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-15] an id that another spec holds fails, in a committed file and in an untracked one
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-16] an id that only the newer main holds fails, in another spec and in the same one
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-17] a new id passes beside old duplicates, and an id that main gave up is free
+- test/check-test-ids.spec.ts :: check-test-ids > two cases with one test id > [TI-18] an unknown base, a missing value and an unknown word exit 2 with one line
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-01] a bracketed title of a test that runs is one proving mention
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-02] the other title forms prove too
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-03] text outside titles is never read (invalid)
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-04] a skipped, todo or callback-less test does not prove (invalid)
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-05] a skipped suite reaches every nested call (invalid)
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-06] a suite title proves only when the suite registers a test
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-07] a harness call with an active host and cases proves
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-08] a harness call with no active host or no known case does not prove (invalid)
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-09] a harness label that is not an exact id gives no mention (invalid)
+- test/test-id-map.spec.ts :: test-id map of lint rule specs > [TM-10] a call outside the registration boundary does not prove (invalid)
+
+Note: list truncated (showing 50 of 57).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

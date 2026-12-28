@@ -1,0 +1,36 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 288ms on 6754 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/test-ids/src/test-id-options.ts:21:13 @better-effect/no-ok-flag-union The type `Attempt` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+packages/tools/test-ids/src/test-id-options.ts:25:13 @better-effect/no-ok-flag-union The type `Parsed` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+changed-lint: 12 files, 2 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      15.3s
+  Cache:             0/1 hit (0%)
+  Critical path:     15.3s (1 task)
+  Recoverable time:  <1ms
