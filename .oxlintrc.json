@@ -1372,6 +1372,7 @@
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",
         "packages/lint/src/**/*.ts",
+        "packages/recipes/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",

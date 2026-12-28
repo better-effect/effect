@@ -633,6 +633,14 @@
         "command": "node tools/scripts/doc-sample-run.ts"
       }
     },
+    "docs-ci": {
+      "dependsOn": ["doc-samples", { "projects": ["recipes"], "target": "test" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-ci-pins:run"
+      }
+    },
     "tested-reuse": {
       "cache": false,
       "executor": "nx:run-commands",
