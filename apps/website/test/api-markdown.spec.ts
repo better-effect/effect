@@ -52,9 +52,9 @@ Runs a shared form.
 
 \`\`\`\`dts
 export declare const Examples: number;
-## Examples
-## \`hidden\`
 \`\`\`
+## \`hidden\`
+## Examples
 \`\`\`\`
 
 ## \`EXAMPLES\`
