@@ -563,6 +563,15 @@
           "error",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchOptions",
+                "BatchResult",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "LoaderContext",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
@@ -987,6 +996,15 @@
           "warn",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchOptions",
+                "BatchResult",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "LoaderContext",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
