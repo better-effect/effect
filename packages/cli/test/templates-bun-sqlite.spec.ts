@@ -65,8 +65,10 @@ describe('cli/templates-bun-sqlite', () => {
   it('[BS-01] src/migrated/bun-sqlite.ts is written as one import-free text for both import styles', async () => {
     const packages = await writeShim('packages');
     const kit = await writeShim('kit');
-    expect(packages.generated).toEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
-    expect(kit.generated).toEqual(packages.generated);
+    expect(packages.generated).toStrictEqual([
+      { module: SHIM_ID, path: SHIM_ID, status: 'written' },
+    ]);
+    expect(kit.generated).toStrictEqual(packages.generated);
     const packagesText = await readFileText(packages.dir, SHIM_ID);
     expect(await readFileText(kit.dir, SHIM_ID)).toBe(packagesText);
     expect(packagesText).not.toMatch(/\bimport\b|\brequire\(/);
@@ -75,13 +77,13 @@ describe('cli/templates-bun-sqlite', () => {
   it('[BS-02] an existing bun sqlite shim stays unchanged', async () => {
     const dir = await makeProject({ 'src/input.ts': IMPORT, [SHIM_ID]: 'mine\n' });
     const generated = await generateModules(await projectInfo(dir), ['src/input.ts'], realPorts);
-    expect(generated).toEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'present' }]);
+    expect(generated).toStrictEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'present' }]);
     expect(await readFileText(dir, SHIM_ID)).toBe('mine\n');
   });
 
   it('[BS-03] a statement is a reader only when it returns columns, decided once at prepare', async () => {
     const { dir, generated } = await writeShim();
-    expect(generated).toEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const readers = [
@@ -112,7 +114,7 @@ statement.run([]);
 const result = { readers, kept, prepares, reads };`,
     );
     expect(result.status).toBe(0);
-    expect(JSON.parse(String(result.stdout))).toEqual({
+    expect(JSON.parse(String(result.stdout))).toStrictEqual({
       readers: [true, true, false],
       kept: [true, true],
       prepares: 1,
@@ -122,7 +124,7 @@ const result = { readers, kept, prepares, reads };`,
 
   it('[BS-04] all, run and iterate pass the parameters as separate arguments and return the driver result', async () => {
     const { dir, generated } = await writeShim();
-    expect(generated).toEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const insert = database.prepare('insert into users (email, name) values (?, ?)');
@@ -140,7 +142,7 @@ const result = { ran, rows, iterated, count, same: [sameRun, sameAll, sameIterat
     const row = { email: 'ann@example.test', name: 'Ann' };
     const parameters = ['ann@example.test', 'Ann'];
     expect(result.status).toBe(0);
-    expect(JSON.parse(String(result.stdout))).toEqual({
+    expect(JSON.parse(String(result.stdout))).toStrictEqual({
       ran: { changes: 1, lastInsertRowid: 1 },
       rows: [row],
       iterated: [row],
@@ -157,7 +159,7 @@ const result = { ran, rows, iterated, count, same: [sameRun, sameAll, sameIterat
 
   it('[BS-05] a driver failure reaches the caller as the same error object and close closes the database', async () => {
     const { dir, generated } = await writeShim();
-    expect(generated).toEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
+    expect(generated).toStrictEqual([{ module: SHIM_ID, path: SHIM_ID, status: 'written' }]);
     const result = await probe(
       dir,
       `const failure = new Error('driver failure');
@@ -195,7 +197,7 @@ catch { closed = true; }
 const result = { passed, code, closed };`,
     );
     expect(result.status).toBe(0);
-    expect(JSON.parse(String(result.stdout))).toEqual({
+    expect(JSON.parse(String(result.stdout))).toStrictEqual({
       passed: {
         all: true,
         run: true,
