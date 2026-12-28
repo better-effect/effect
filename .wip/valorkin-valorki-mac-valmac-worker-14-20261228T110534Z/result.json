@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261228T110534Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "Disputes two frozen specs that main made stale: [MPL-01] pins clock.set(time) and an untyped rejectOrder example, and [FF-33] conflicts with main. Back to RED. No commit and no push; the generated rules page stays uncommitted in the worktree.",
+  "verification": "Read in the worktree and in the main-side copies: catalogue-fix-format-repo.spec.ts ([FF-33] differs on both sides), composition.ts (main's autoOp and autoClockMover texts), clock-use.ts (main's MOVER_OF uses setTime). Read on main: kernel/src/fake-clock.ts (FakeClock has setTime, no set) and the G4 glossary line for Q65. Read inputs/diff.patch for the frozen [MPL-01] rows. No spec ran in this run, so no criterion is shown as met: AC 1 and AC 2 wait for the RED re-baseline, and AC 3 and AC 4 for the next GREEN.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute",
+      "bodyFile": "bodies/dispute.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "red",
+      "row": "green-dispute"
+    }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/green/dispute-a-frozen-test.md"],
+    "offPath": []
+  }
+}
