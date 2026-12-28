@@ -39,7 +39,7 @@ function isDeclared(scope: Scope | null, identifier: ESTree.Node): boolean {
   return definitions.some(({ node }) => !TYPE_ONLY_DECLARATIONS.includes(node.type));
 }
 
-function globalNameOf(node: ESTree.Node, context: Context): string | undefined {
+export function globalNameOf(node: ESTree.Node, context: Context): string | undefined {
   const target = bare(node);
   if (target.type === 'Identifier') {
     const scope = context.sourceCode.getScope(target);

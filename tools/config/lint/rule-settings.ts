@@ -73,7 +73,11 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [{ ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS }, CHANGED_ON],
+  'no-comments': [
+    { ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS },
+    on(SRC, PUBLIC_EXPORTS_OPTIONS),
+    CHANGED_ON,
+  ],
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
@@ -98,6 +102,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
       airlockModules: ref('airlock-modules'),
     }),
   ]),
+  'airlock-needs-library-call': [
+    { ...ROOT_WARN_ALL, options: [{ airlockDirs: TOOLS_BORDER }] },
+    changedError({ airlockDirs: TOOLS_BORDER }),
+  ],
   'fallible-returns-result': bothGates([
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ]),

@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
+import { attempt, isoOf, PUSH_CONTENT_REFUSED, timedBy, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
@@ -30,7 +30,6 @@ import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { swapLanded } from './effect-write.ts';
-import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -297,7 +296,7 @@ function contentBlocked(s: Step, why: string): Op<EffectEnd> {
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index: s.index, holderState: gate.holderState };
     }
-    const cause = why === '' ? CONTENT_REFUSED_WORD : `${CONTENT_REFUSED_WORD}: ${why}`;
+    const cause = why === '' ? PUSH_CONTENT_REFUSED : `${PUSH_CONTENT_REFUSED}: ${why}`;
     if (gate.kind !== 'verified') {
       return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
     }
