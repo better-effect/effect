@@ -188,6 +188,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
           "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
@@ -695,6 +696,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
               "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
@@ -1140,6 +1142,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
               "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
