@@ -1,0 +1,66 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T23:42:43.112Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-768-2/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 17,
+    "failedTests": 0,
+    "passedTests": 17,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 7715,
+    "build": 47,
+    "tests": 7668
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/docs-samples.spec.ts :: docs sample check: the four-kind result switch > [DS-01] a four-kind switch in a ts block is reported at its page line (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the four-kind result switch > [DS-02] a docs source file and a package README are read too (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the four-kind result switch > [DS-05] three kinds and an if chain pass (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the four-kind result switch > [DS-05] a switch inside a toResponse function or arrow is still a copy (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the placeholder op name > [DS-03] each call form with the placeholder name is reported (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the placeholder op name > [DS-04] a real op name and other uses of "name" pass (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: what is read > [DS-06] prose, inline code, a table cell and a sh block are not samples (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: what is read > [DS-08] an unclosed block with incomplete code is still reported (exceptional)
+- scripts/test/docs-samples.spec.ts :: docs sample check: what is read > [DS-09] the docs and READMEs of this repository are read, without any exempt folder (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the command > [DS-16] a finding in a file that is not touched is a warning and the exit code is 0 (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the command > [DS-10] a finding is printed with its place and fix, and the exit code is 1 (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the command > [DS-10] a clean root prints the number of checked files and exits 0 (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: the parser of each language > [DS-11] the call after typed syntax is found in each source file and tag (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: fences inside Markdown containers > [DS-12] the call is found in every container that keeps the fence (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: fences inside Markdown containers > [DS-12] page b: the switch is found in a nested quote (invalid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: fences inside Markdown containers > [DS-12] text that a container end turns into prose gives no finding (valid)
+- scripts/test/docs-samples.spec.ts :: docs sample check: reference blocks > [DOCI-16] acceptance DC-16: a ts reference block is skipped, and an ordinary block of the same page is still checked
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
