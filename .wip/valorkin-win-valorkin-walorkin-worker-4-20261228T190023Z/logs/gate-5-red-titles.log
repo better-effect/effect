@@ -1,0 +1,17 @@
+HEAD:packages/cli/test/templates-literal-text.spec.ts
+HEAD:packages/core/test/call-shape-types.spec.ts
+HEAD:packages/core/test/outcome-direct-settle.spec.ts
+HEAD:packages/core/test/run-hook-edges.spec.ts
+HEAD:packages/core/test/run-hook.spec.ts
+HEAD:packages/kernel/test/retry-after.spec.ts
+HEAD:packages/kernel/test/run.spec.ts
+HEAD:packages/kernel/test/waituntil-join-and-grace.spec.ts
+HEAD:packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts
+HEAD:packages/wire/test/sub-op-deps.spec.ts
+origin/main:packages/cli/test/templates-literal-text.spec.ts
+origin/main:packages/core/test/run-hook-edges.spec.ts
+origin/main:packages/core/test/run-hook.spec.ts
+origin/main:packages/kernel/test/retry-after.spec.ts
+origin/main:packages/kernel/test/run.spec.ts
+origin/main:packages/kernel/test/waituntil-join-and-grace.spec.ts
+origin/main:packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts

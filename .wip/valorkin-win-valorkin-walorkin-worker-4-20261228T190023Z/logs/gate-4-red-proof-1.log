@@ -1,0 +1,164 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T19:13:09.209Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-454/packages/cache"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 12,
+    "failedTests": 1,
+    "passedTests": 11,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 145,
+    "build": 61,
+    "tests": 84
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/memo-refusals.spec.ts :: cache/memo-refusals > [s2-only] a finished call leaves no abort listener on its signal
+
+repro:
+
+```bash
+pnpm exec rstest 'test/memo-refusals.spec.ts' --testNamePattern 'cache/memo-refusals > \[s2-only\] a finished call leaves no abort listener on its signal'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/memo-refusals.spec.ts",
+  "project": "rstest",
+  "fullName": "cache/memo-refusals > [s2-only] a finished call leaves no abort listener on its signal",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 2,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    },
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/memo-refusals.spec.ts",
+        "line": 225,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/memo-refusals.spec.ts",
+      "line": 225
+    }
+  ]
+}
+```
+
+diff (error 1):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+diff (error 2):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+diff (error 3):
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
+codeFrame (error 2):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
+codeFrame (error 3):
+
+```text
+223 |     );
+224 |     expect(outcome.kind).toBe('ok');
+225 |     expect(watched).toHaveLength(2);
+    |                     ^
+226 |     for (const signal of watched) expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+227 |   });
+```
+
