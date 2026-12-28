@@ -69,7 +69,10 @@ function createSubscribe(): (
     const hearers = new Set<(event?: unknown) => void>();
     let seen: unknown;
     const backup = (event: unknown): void => {
-      if (isSyntheticAbort(event)) return;
+      if (isSyntheticAbort(event)) {
+        if (!source.aborted) protectedListen(source, backup);
+        return;
+      }
       const fresh = event !== seen;
       seen = event;
       if (fresh) for (const heard of hearers) heard(event);
