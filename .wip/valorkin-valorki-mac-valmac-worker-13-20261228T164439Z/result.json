@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T164439Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved the tests of round 5 at c7a48bd0f3 with no critical finding. The 12 planned cases fail on assertions against the unrepaired limiter, and the 5 other new cases pass as regressions. One follow-up issue adds rows to LMS-09 and LMR-31. The tests are frozen and the item goes to GREEN.",
+  "verification": "Read whole: limiter.spec.ts, limiter-store.spec.ts, limiter-wait.spec.ts, test/support/limiter.ts, src/limiter.ts and memo-persist.ts at c7a48bd0f3, and the RED commit patch. inputs/test-report.md at that head: limiter 35 tests, 6 failed (LMR-24, 26, 28, 29, 32, 33); store 36, 3 failed (LMS-32, 34, 35); wait 10, 3 failed (LMW-08, 09, 10); options 12, memo-persist 25, counts 24, options-read-once 6, 0 failed. All 12 failures are AssertionError with the wrong value of today that the plan explains. The branch merged with origin/main gives the same counts and failures. inputs/plan-proof.md: the four limiter specs pass 93 of 93 with the draft on patched main 53c0a9a2cc; the 17 new cases read the same there and at the head. That draft was not run on this head. Gate logs: lint, typecheck, build and format pass, changed-lint 18 files with 0 findings, red-scope in scope. bodies/verdict.md holds a user scenario, the expected result and the evidence for each of the 15 criteria. Criterion 12 is open until GREEN. Static checks, Unit tests and CLI tests of the PR were pending in inputs/pr-checks.json.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "limiter-test-rows",
+      "title": "test(schedule): limiter cases for a stored state without its time and for a window below half a clock step",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:schedule", "priority:P2"],
+      "parent": 268
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
