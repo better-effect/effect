@@ -7206,27 +7206,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -7271,7 +7271,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -7837,7 +7837,7 @@ export declare function yieldNow(): Promise<void>;
 | `scope`: a child's undeclared failure or missing dep | 10 |
 | `all`: members' deps and failures are required of the parent; invalid `concurrency` | 11 |
 | A bare `timeout` adds `TimeoutLimitError` to `E`; durations are numbers | 12 |
-| `airlock` without a classifier; a transient class is not in the op's failures; `transient` takes classes; `release` with a second parameter | 13 |
+| `airlock` without a classifier; `transient` takes classes; `release` with a second parameter | 13 |
 | A fallback op's deps are required even when only one branch returns it | 14 |
 
 ## 4. Semantics
@@ -7977,9 +7977,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Config-coreother01-19; B-Effect-coreconc01-58; B-Effect-coreconc02-{11, 13}.
 - **S-core-34** **Cleanup on abort.** An aborted body runs its `finally` blocks and `using` disposals exactly once; no body code after the aborted `await` runs. Whoever awaits the aborted op resumes only after that cleanup has finished. A region entered just before an abort still closes exactly once, and code after it sees the caller's original deps.
   - Tested by: B-Effect-coreconc01-{03, 59}; B-Scope-coreconc02-02.
-- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again and the listed classes are removed from the op's failure type; the retry defaults and the opt-out are S-core-62.
-  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-13: how the op ends when transient tries are used up; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
-  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed).
+- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again; the listed classes stay in the op's failure type, because the last classified failure is the result when the retries run out (DL-201); the retry defaults and the opt-out are S-core-62.
+  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
+  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed); DL-201 (3 Dec): the last classified failure is a typed failure when the retries run out (Q-API-core-13 closed).
   - Tested by: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61}.
 - **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`group.spawn(shield(child))`) or a whole scope works the same way.
   - ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
@@ -8098,9 +8098,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ Q-API-core-16 (new): should pass-through combinators keep the marker (recommended, not decided).
   - Decided: DL-48 (29 Nov): idempotency is a type that `retry` and `timeout` check (G6 QS-45).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
-  - ⚑ Q-API-core-13: how the op ends when the tries are used up; Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
-  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`.
+- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). When the retries run out, the op returns the last classified failure as a typed failure (`err(last)`), exactly like `retry()`: no defect and no wrapper (DL-201). `retry: false` turns retry off. The listed classes are in the op's failure type in both cases. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
+  - ⚑ Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
+  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`; DL-201 (3 Dec): the typed ending when the retries run out (Q-API-core-13 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
 - **S-core-63** **Platform feature check.** The first time a core function needs a platform feature (`AbortController`, `AbortSignal` with `any`, `timeout` and `throwIfAborted`, `Symbol.asyncDispose`), it checks that the feature exists. A missing one is a `TypeError` thrown by that call, whose message names the feature, the function that needed it and the fix: `import '@better-effect/core/shim'` as the first import of the entry file. The check runs once per feature and costs nothing afterwards. Core fails closed: it never continues with a missing feature.
   - Decided: DL-62 (30 Nov): feature check with a fix message naming the shim (Q-P3-32 closed).
@@ -8604,7 +8604,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
-| Q-API-core-13 (new, propagation pass) | DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up? | A defect carrying the last classified transient error (the type has no room for it) | A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union); the ending after the last try is still open |
+| Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |
 | Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
 | Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
 | Q-API-core-16 (new, pass 4) | `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `withSpan` and the other pass-through combinators keep it too? | No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted | Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05) |
@@ -8633,7 +8633,8 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | D-01 field names of the result; D-02 `settle`; D-03 `TimeoutLimitError` | **open** (user-owned) | rows above |
 | Q-P3-14 inbound form of `airlock`; Q-P3-17 | **open** | `airlock` is outbound only here |
 | DL-19 `yieldNow`, DL-20 `liveOps` | decided 29 Nov, **not yet in this spec** (on neither propagation list) | reported as not done |
-| Q-API-core-13 to Q-API-core-20 | **open** (this spec's own) | rows above |
+| DL-201 the ending when the airlock retries run out (Q-API-core-13 closed) | decided 3 Dec, applied | `airlock` in §3, S-core-35, S-core-62 |
+| Q-API-core-14 to Q-API-core-20 | **open** (this spec's own) | rows above |
 
 ### 8.2a State after the propagation pass (29 Nov evening)
 
@@ -9645,7 +9646,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (12 runtime, 19 type-only)
+### 2.1 Exports (14 runtime, 20 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9653,12 +9654,15 @@ flowchart TD
 | `repeat` | function | Runs an op again after each success until `until`, `times`, the policy, a failure or the signal stops it; returns the last value | stable | 13 (C01:114, C01:121, C04:90, C08:1222, C08:1223, C08:1226, … (+7)) | S-schedule-02, S-schedule-09, S-schedule-10, S-schedule-17 | 13 |
 | `fallback` | function | Tries the op under each step's deps in order, retrying inside each step; failover only after exhaustion (N-C09-01) | beta | 6 (C08:1152, C09:19, C09:23, C09:25, C09:689, C12:509) | S-schedule-13, S-schedule-14, S-schedule-15, S-schedule-16 | 9 |
 | `exponential` | function | `base * factor ** (attempt - 1)`, capped at `maxDelay`; never stops by itself | stable | 11 (C01:114, C01:122, C01:123, C01:150, C08:1147, C09:759, … (+5)) | S-schedule-05 | 3 |
-| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()` | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
+| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()`; an optional `range` (deprecated, kept for Effect behaviour) gives a band instead | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
 | `maxElapsed` | function | Stops when `elapsed` exceeds the limit (inclusive at the limit) | stable | 4 (C09:759, C11:220, C11:242, C11:254) | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_FACTOR` | const | Default `factor` of `exponential`: 2 (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_MAX_DELAY` | const | Default `maxDelay` of `exponential`: `Infinity`, no cap (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
 | `StepUnavailable` | class (NamedError) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
+| `JitterRange` | type | `{ min, max }`, the multipliers of the `jitter` band; deprecated, kept for Effect behaviour (DL-371) | stable | 0 | S-schedule-05 | 3 |
 | `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
@@ -9678,11 +9682,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 12 | within budget, 0 to spare |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
+| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 14 | — |
+| Type-only exports | no limit (DL-356) | 20 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
+- Runtime list: `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY`, `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -9698,7 +9702,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 7 (proposed budget 12, Q-API-schedule-04). Type-only exports: 15.
+ * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -9762,6 +9766,18 @@ export interface ExponentialOptions {
   readonly maxDelay?: number;
 }
 
+/** Default growth factor of `exponential`: each wait is twice the one before. */
+export declare const DEFAULT_EXPONENTIAL_FACTOR: 2;
+
+/** Default longest wait of `exponential`: `Infinity`, so there is no cap. */
+export declare const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
+/** A band of multipliers for `jitter`: deprecated, kept for Effect behaviour in migrated code. */
+export interface JitterRange {
+  readonly min: number;
+  readonly max: number;
+}
+
 /**
  * `base * factor ** (attempt - 1)`, capped at `maxDelay`. Never stops by itself: the number of
  * runs is bounded by `times` (⚑ Q-API-schedule-02: `max` in old snippets meant a count).
@@ -9770,11 +9786,11 @@ export interface ExponentialOptions {
 export declare function exponential(options: ExponentialOptions): Policy<unknown, unknown>;
 
 /**
- * Full jitter: each delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
- * a value in [0, d). A stop stays a stop; a delay never becomes a stop.
- * ⚑ D-52 / Q-B-coreconc03-11 (full jitter where PT-20 is silent; recommended, not decided).
+ * Full jitter: each valid delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
+ * a value in [0, d). A stop or unusable delay passes through unchanged. A supplied range keeps
+ * Effect's multiplier band for migrated code (DL-371, Q285 A).
  */
-export declare function jitter<E, A>(policy: Policy<E, A>): Policy<E, A>;
+export declare function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
 
 /**
  * Stops once `info.elapsed` is greater than `ms`; at `elapsed === ms` the wrapped policy still
@@ -10120,7 +10136,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-schedule-03** A policy is called exactly once per decision, never before the first run, with `PolicyInfo`: `attempt` = runs made so far (1 at the first decision, ⚑ D-12 / Q-C08-13), `elapsed` = ms since the first run started (from `clock.monotonic()` when present, else `clock.now()`; both from the run's context clock, ⚑ D-11), `startedAt` = `clock.now()` at the first run (⚑ D-52 / Q-U-P02-40), `error` or `value` of the run just finished, and `random()` = the run's random source (⚑ D-09). The op body does not learn its attempt number from the library (⚑ D-12 / Q-C31-02). A recipe that drives a policy by hand passes the same fields (attempt from 1). B-ids: B-Schedule-coreconc03-02, B-Effect-coreconc01-43 (re-based), B-Stream-coreconc04-58 (re-based).
 - **S-schedule-04** Spacing: `delay: ms` is the constant policy `() => ms`. The wait starts when the previous run has ended (cleanup included), so it is measured from the end of a run, not from its start. `retry` without `delay` or `policy` does not wait: the next try starts at once (decided, DL-33, like Effect; PT-20 backoff is opt-in, `policy: jitter(exponential({ base: 100, maxDelay: 10_000 }))`). Lint `no-instant-network-retry` (warning) flags such a `retry` around an op that calls the network. `repeat` without them waits 0 ms (a yield, S-schedule-09). **`Retry-After` is honoured (DL-33):** when the failure of the run just finished carries a hint (`retryAfter` option; by default its own non-negative finite `retryAfter` field), the wait is the larger of the hint and the spacing's delay, also when no spacing is given; `retryAfter: false` turns this off. **Integer-millisecond timing (DL-33):** every wait is a whole number of ms; a fractional delay from a policy or a hint is rounded up before the wait. A policy result that is negative, `NaN` or `Infinity` is a defect (`RangeError`). B-ids: B-Schedule-coreconc03-08, B-Schedule-coreconc03-04, B-Resource-coreother04-02, B-Resource-coreother04-04.
-- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, ⚑ D-52 / Q-B-coreconc03-11); it never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
+- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. The two defaults are the exported constants `DEFAULT_EXPONENTIAL_FACTOR` and `DEFAULT_EXPONENTIAL_MAX_DELAY` (DL-356). `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, decided: DL-371, Q285 A; Q-B-coreconc03-11). `jitter(policy, { min, max })` replaces it with `Math.floor(d * (min + info.random() * (max - min)))`; this range is deprecated, kept for Effect behaviour in migrated code. A delay that is negative, `NaN` or infinite passes through unchanged, with no draw, so `retry` refuses it (S-schedule-04). `jitter` never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
 
 ### What is retried
 
@@ -10198,7 +10214,7 @@ These statements were written for another answer than the one used here. The beh
 | B-Effect-coreconc01-40 | `retryIf(error)` as the error predicate | `retryOnError: (error) => …`; `retryIf` takes the successful value (G2 §5.1, R3 B-01) | G2; ⚑ D-52 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-43 | Body-visible attempt, 0 for the first run | Attempt is not visible to the body; policy and events count from 1 | ⚑ D-12 / Q-C31-02 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-37 | `until` and `while` options | `until` only | ⚑ D-52 / Q-P03-07 | re-based (final pass, 29 Nov) |
-| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; band is a recipe | ⚑ D-52 / Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
+| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; the band is the deprecated `range` of `jitter`, kept for Effect behaviour | DL-371 (Q285 A); Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-01 | `times: 0` is misuse | `times: 0` is valid (one run); negative, fractional, `NaN` or `Infinity` throw `RangeError` | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-02 | Step `times: 3` = three runs | `times: 2` = three runs | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-03 | Steps with `times: 2` = two runs | `times: 1` per step for the same scenario | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |

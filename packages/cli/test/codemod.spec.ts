@@ -2,9 +2,9 @@ import { chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { ESLint, Rule } from 'eslint';
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { AFTER_B, EFFECT_A, EFFECT_B } from './support/codemod-fixtures.ts';
-import { DEFAULT_MAX_PASSES, runCodemod } from '../src/codemod.ts';
+import { runCodemod } from '../src/codemod.ts';
 import {
   cleanupProjects,
   failingWritePorts,
@@ -180,9 +180,20 @@ describe('codemod', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[codemod] the default pass limit is 10', () => {
-    expect(DEFAULT_MAX_PASSES).toBe(10);
-  });
+  it(
+    '[codemod] the default pass limit is 10',
+    async () => {
+      const dir = await makeProject({
+        'src/m.ts': "export const mark = 'flip-a';\n",
+      });
+      const result = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/m.ts'], plugin: FLIP_PLUGIN }, realPorts),
+      );
+      expect(result.maxPassesReached).toBe(true);
+      expect(result.passes).toBe(10);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[codemod] residual diagnostics become site drafts with mapping key and message id',

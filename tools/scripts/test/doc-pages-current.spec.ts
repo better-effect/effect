@@ -6,7 +6,7 @@ import { readPackages, resolveMainEntry } from '../package-exports.ts';
 import { checkPages, planPages } from '../doc-pages.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
-const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'test', 'wire'];
+const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'sync', 'test', 'wire'];
 
 const EMPTY_FENCE = /```dts\n\s*```/u;
 
@@ -14,14 +14,13 @@ const hasDocs = (folder: string): boolean =>
   existsSync(path.join(REPOSITORY, 'packages', folder, 'docs'));
 
 describe('tools/doc-pages-current', () => {
-  it('[DP-15] pages are current, the small packages plan cleanly and nothing is written', () => {
+  it('[DP-15] [regression] pages are current, the small packages plan cleanly and nothing is written', () => {
     const before = DOCUMENTED.map(hasDocs);
     expect(checkPages(REPOSITORY, [])).toEqual([]);
     expect(planPages(REPOSITORY, DOCUMENTED).map((plan) => plan.problems)).toEqual(
       DOCUMENTED.map(() => []),
     );
     expect(DOCUMENTED.map(hasDocs)).toEqual(before);
-    expect(hasDocs('sync')).toBe(false);
   });
 
   it('[DP-24] the core package has a page for every export and no page has an empty signature', () => {
@@ -98,7 +97,7 @@ describe('tools/doc-pages-current', () => {
     });
   });
 
-  it('[DP-23] the five documented packages have a docs folder with pages and sync has none', () => {
+  it('[DP-23] [regression] the six documented packages have a docs folder with pages', () => {
     expect(DOCUMENTED.map(hasDocs)).toEqual(DOCUMENTED.map(() => true));
     const pageCounts = DOCUMENTED.map(
       (folder) =>
@@ -107,6 +106,5 @@ describe('tools/doc-pages-current', () => {
         ).length,
     );
     expect(pageCounts.map((count) => count > 0)).toEqual(DOCUMENTED.map(() => true));
-    expect(hasDocs('sync')).toBe(false);
   });
 });

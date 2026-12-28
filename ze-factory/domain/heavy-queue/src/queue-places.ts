@@ -24,7 +24,7 @@ export interface PlaceBook {
   readonly left: (now: number) => readonly Ranked[];
 }
 
-export function placeBook(keepMs: number): PlaceBook {
+export function placeBook(keepMs = 0): PlaceBook {
   let kept: readonly Ranked[] = [];
   const left = (now: number): readonly Ranked[] => {
     kept = kept.filter(({ place }) => now - place.leftAt < keepMs);

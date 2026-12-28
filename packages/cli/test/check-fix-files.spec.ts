@@ -82,7 +82,7 @@ describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TI
       'src/a.ts',
     ]);
 
-    expect(seen.reads).toStrictEqual([['src/a.ts', 'src/b.ts', 'tsconfig.json']]);
+    expect(seen.reads).toStrictEqual([['src/a.ts', 'tsconfig.json']]);
     expect(seen.questions).toStrictEqual([
       '  src/a.ts (lint)\nApply mechanical fixes to 1 files? [y/N] ',
     ]);
@@ -98,9 +98,7 @@ describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TI
       ['--fix', 'src/one', 'src/one/a.ts'],
     );
 
-    expect(seen.reads).toStrictEqual([
-      ['src/one/a.ts', 'src/one/deep/c.ts', 'src/two/b.ts', 'tsconfig.json'],
-    ]);
+    expect(seen.reads).toStrictEqual([['src/one/a.ts', 'src/one/deep/c.ts', 'tsconfig.json']]);
     expect(seen.questions).toStrictEqual([
       '  src/one/a.ts (lint)\n  src/one/deep/c.ts (lint)\nApply mechanical fixes to 2 files? [y/N] ',
     ]);
