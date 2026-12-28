@@ -317,6 +317,20 @@ describe('render-rules-page command', () => {
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
   });
 
+  it('[RP-19] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
+    const rows = tableLinesOf(committedPage())
+      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-constant-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
+        '',
+      ],
+    ]);
+  });
+
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
     const edited = `${committedPage()}A line added by hand.\n`;
     const folder = temporaryFolder();
@@ -380,5 +394,12 @@ describe('render-rules-page command', () => {
       line.startsWith('| `local/no-reflect-get` '),
     );
     expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
+  });
+
+  it('[RP-21] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
+    const tableRow = tableLinesOf(committedPage()).find((line) =>
+      line.startsWith('| `local/no-pass-through-module` '),
+    );
+    expect(tableRow ?? '').toContain('in `src`, `tool-package-src`, `tool-scripts`');
   });
 });

@@ -26,6 +26,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'joinable',
   'linkAbort',
   'monotonicNow',
+  'onAborted',
   'reportEnding',
   'resolveContext',
   'restOfWait',
@@ -247,7 +248,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[regression] the root entry exports none of the 34 plumbing names', async () => {
+  it('[regression] the root entry exports none of the plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -266,13 +267,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[KEX-01] [regression] the internal entry exports exactly the 25 runtime and 10 type names', async () => {
+  it('[KEX-01] [regression] the internal entry exports exactly the 26 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(25);
+    expect(PLUMBING_RUNTIME).toHaveLength(26);
     expect(PLUMBING_TYPES).toHaveLength(10);
   });
 

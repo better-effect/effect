@@ -177,7 +177,9 @@ describe('the reserved number of a question', () => {
     const numbers = reservedNumbersOf({ tracker, git, queue: QUEUE, waitMs: 3000 });
     const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
     const done = run(numbers.take(), {}, { clock });
-    for (let turn = 0; turn < 1000 && clock.pending.length < 2; turn += 1) await Promise.resolve();
+    for (let turn = 0; turn < 1000 && clock.pending().length < 2; turn += 1) {
+      await Promise.resolve();
+    }
     await clock.advance(3000);
     expect(valueOf(await done)).toBeUndefined();
     expect(creates(desk)).toBe(0);
