@@ -2,6 +2,7 @@ import type { CreateOnceRule, ESTree, SourceCode, Variable } from '@oxlint/plugi
 import {
   bare,
   constDeclarator,
+  definitionOf,
   importOf,
   isFixedList,
   isUnbound,
@@ -27,6 +28,7 @@ interface Place {
 }
 
 const CASE_NAMES: readonly string[] = Object.freeze(['it', 'test']);
+const EXPECT_NAME = 'expect';
 const CHECK_NAME = Object.freeze(/^expect(?![a-z])/u);
 const CHECK_MEMBERS: readonly string[] = Object.freeze([
   'assertions',
@@ -68,9 +70,10 @@ function isCheck(call: ESTree.CallExpression, sourceCode: SourceCode): boolean {
   const root = memberRoot(callee);
   if (root.type !== 'Identifier') return false;
   if (isAssert(root, sourceCode)) return true;
-  if (!CHECK_NAME.test(importOf(root, sourceCode)?.name ?? root.name)) return false;
-  if (callee.type !== 'MemberExpression') return true;
-  return bare(callee.object) === root && CHECK_MEMBERS.includes(keyOf(callee) ?? '');
+  const name = importOf(root, sourceCode)?.name ?? root.name;
+  if (callee.type !== 'MemberExpression') return CHECK_NAME.test(name);
+  if (name !== EXPECT_NAME || bare(callee.object) !== root) return false;
+  return CHECK_MEMBERS.includes(keyOf(callee) ?? '');
 }
 
 function isCase(callee: ESTree.Node, sourceCode: SourceCode, seen: ReadonlySet<Variable>): boolean {
@@ -80,7 +83,7 @@ function isCase(callee: ESTree.Node, sourceCode: SourceCode, seen: ReadonlySet<V
   if (imported !== undefined) return CASE_NAMES.includes(imported.name);
   const variable = variableOf(root.name, root, sourceCode);
   if (variable === undefined || variable.defs.length === 0) return CASE_NAMES.includes(root.name);
-  const alias = constDeclarator(variable.defs[0]);
+  const alias = constDeclarator(definitionOf(variable));
   if (alias?.id.type !== 'Identifier' || alias.init === null || seen.has(variable)) return false;
   return isCase(alias.init, sourceCode, new Set([...seen, variable]));
 }

@@ -1,9 +1,10 @@
 import type { ESTree, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import {
   BUILT_IN_NAMES,
-  builtInCallee,
+  builtInReference,
   FREEZE_CALLEE,
   GLOBAL_OBJECT_NAME,
+  isGlobalObject,
   keyOf,
   unwrap,
 } from './module-state-syntax.ts';
@@ -20,9 +21,10 @@ interface Value {
   readonly seen: ReadonlySet<Variable>;
 }
 
-interface Member {
-  readonly key: string | undefined;
-  readonly value: Value;
+interface Lookup {
+  readonly values: readonly Value[];
+  readonly isOpen: boolean;
+  readonly mayFill: boolean;
 }
 
 type Definition = Variable['defs'][number];
@@ -52,6 +54,20 @@ export function bare(node: ESTree.Node): ESTree.Node {
     : inner;
 }
 
+function isTypeImport({ node, parent }: Definition): boolean {
+  if (node.type === 'ImportSpecifier' && node.importKind === 'type') return true;
+  return parent?.type === 'ImportDeclaration' && parent.importKind === 'type';
+}
+
+function isValueDefinition(definition: Definition): boolean {
+  const kind: string = definition.type;
+  return kind !== 'Type' && !isTypeImport(definition);
+}
+
+export function definitionOf(variable: Variable | undefined): Definition | undefined {
+  return variable?.defs.find((definition) => isValueDefinition(definition));
+}
+
 export function variableOf(
   name: string,
   at: ESTree.Node,
@@ -60,7 +76,9 @@ export function variableOf(
   let scope: Scope | null = sourceCode.getScope(at);
   while (scope !== null) {
     const found = scope.set.get(name);
-    if (found !== undefined) return found;
+    if (found !== undefined && (found.defs.length === 0 || definitionOf(found) !== undefined)) {
+      return found;
+    }
     scope = scope.upper;
   }
   return undefined;
@@ -71,7 +89,7 @@ export function isUnbound(name: string, at: ESTree.Node, sourceCode: SourceCode)
 }
 
 export function importOf(node: IdentifierNode, sourceCode: SourceCode): ImportedName | undefined {
-  const definition = variableOf(node.name, node, sourceCode)?.defs[0];
+  const definition = definitionOf(variableOf(node.name, node, sourceCode));
   if (definition?.type !== 'ImportBinding') return undefined;
   const { node: specifier, parent: declaration } = definition;
   if (declaration?.type !== 'ImportDeclaration') return undefined;
@@ -90,22 +108,39 @@ export function constDeclarator(
   return node.type === 'VariableDeclarator' ? node : undefined;
 }
 
+function builtInOwner(node: ESTree.Node, bound: ReadonlySet<string>): string | undefined {
+  const target = bare(node);
+  if (target.type !== 'MemberExpression') return builtInReference(target, bound);
+  if (!isGlobalObject(bare(target.object), bound)) return undefined;
+  const key = keyOf(target);
+  return key !== undefined && BUILT_IN_NAMES.includes(key) ? key : undefined;
+}
+
 function builtInName(callee: ESTree.Node, sourceCode: SourceCode): string {
   const names = [...BUILT_IN_NAMES, GLOBAL_OBJECT_NAME];
   const bound = new Set(names.filter((name) => !isUnbound(name, callee, sourceCode)));
-  return builtInCallee(callee, bound) ?? '';
+  const direct = builtInOwner(callee, bound);
+  if (direct !== undefined) return direct;
+  const member = bare(callee);
+  if (member.type !== 'MemberExpression') return '';
+  const owner = builtInOwner(member.object, bound);
+  const key = keyOf(member);
+  return owner === undefined || key === undefined ? '' : `${owner}.${key}`;
 }
 
 function isImportedConstant(node: ESTree.Node | undefined, sourceCode: SourceCode): boolean {
   if (node?.type !== 'Identifier') return false;
-  const imported = importOf(node, sourceCode);
-  return imported !== undefined && CONSTANT_NAME.test(imported.name);
+  const definition = definitionOf(variableOf(node.name, node, sourceCode));
+  if (definition?.node.type !== 'ImportSpecifier') return false;
+  return CONSTANT_NAME.test(importOf(node, sourceCode)?.name ?? '');
 }
 
-function propertyKey(property: ESTree.ObjectProperty | ESTree.BindingProperty): string | undefined {
-  const { key } = property;
+function propertyKey({
+  computed,
+  key,
+}: Pick<ESTree.ObjectProperty, 'computed' | 'key'>): string | undefined {
   if (key.type === 'Literal') return typeof key.value === 'string' ? key.value : undefined;
-  return !property.computed && key.type === 'Identifier' ? key.name : undefined;
+  return !computed && key.type === 'Identifier' ? key.name : undefined;
 }
 
 function partsOf(
@@ -114,29 +149,100 @@ function partsOf(
   return node.type === 'ArrayExpression' ? node.elements : node.properties;
 }
 
-function memberOf(
-  part: ESTree.ArrayExpressionElement | ESTree.ObjectPropertyKind,
-  seen: ReadonlySet<Variable>,
-  sourceCode: SourceCode,
-): readonly Member[] {
-  if (part === null) return [];
-  if (part.type === 'SpreadElement') {
-    return valuesOf({ node: part.argument, seen }, sourceCode).flatMap((value) =>
-      membersOf(value, sourceCode),
-    );
-  }
-  return part.type === 'Property'
-    ? [{ key: propertyKey(part), value: { node: part.value, seen } }]
-    : [{ key: undefined, value: { node: part, seen } }];
+function unknownValue({ node, seen }: Value, sourceCode: SourceCode): Value {
+  return { node: isImportedConstant(node, sourceCode) ? node : undefined, seen };
 }
 
-function membersOf(value: Value, sourceCode: SourceCode): readonly Member[] {
-  const { node, seen } = value;
-  if (node?.type === 'ArrayExpression' || node?.type === 'ObjectExpression') {
-    return partsOf(node).flatMap((part) => memberOf(part, seen, sourceCode));
+function itemValues(
+  element: ESTree.ArrayExpressionElement,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] {
+  if (element === null) return [{ node: undefined, seen }];
+  if (element.type !== 'SpreadElement') return valuesOf({ node: element, seen }, sourceCode);
+  return valuesOf({ node: element.argument, seen }, sourceCode).flatMap((list) =>
+    contentsOf(list, sourceCode),
+  );
+}
+
+function spreadLookup(spread: Value, key: string | undefined, sourceCode: SourceCode): Lookup {
+  const found = valuesOf(spread, sourceCode).map((owner) => lookupOf(owner, key, sourceCode));
+  return {
+    values: found.flatMap((lookup) => lookup.values),
+    isOpen: found.some((lookup) => lookup.isOpen),
+    mayFill: !found.some((lookup) => lookup.isOpen && !lookup.mayFill),
+  };
+}
+
+function partLookup(
+  part: ESTree.ObjectPropertyKind,
+  key: string | undefined,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): Lookup {
+  if (part.type === 'SpreadElement') {
+    return spreadLookup({ node: part.argument, seen }, key, sourceCode);
   }
-  const known = isImportedConstant(node, sourceCode) ? node : undefined;
-  return [{ key: undefined, value: { node: known, seen } }];
+  const name = propertyKey(part);
+  const isUnreadable = name === undefined;
+  const values =
+    isUnreadable || name === key ? valuesOf({ node: part.value, seen }, sourceCode) : [];
+  return { values, isOpen: isUnreadable || name !== key, mayFill: isUnreadable };
+}
+
+function objectLookup(
+  { properties }: ESTree.ObjectExpression,
+  key: string | undefined,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): Lookup {
+  const values: Value[] = [];
+  let mayFill = false;
+  for (const part of properties.toReversed()) {
+    const found = partLookup(part, key, seen, sourceCode);
+    values.push(...found.values);
+    if (!found.isOpen) return { values, isOpen: false, mayFill };
+    mayFill ||= found.mayFill;
+  }
+  return { values, isOpen: true, mayFill };
+}
+
+function lookupOf(owner: Value, key: string | undefined, sourceCode: SourceCode): Lookup {
+  const { node, seen } = owner;
+  if (node?.type === 'ObjectExpression') return objectLookup(node, key, seen, sourceCode);
+  if (node?.type === 'ArrayExpression') {
+    return { values: contentsOf(owner, sourceCode), isOpen: true, mayFill: false };
+  }
+  return { values: [unknownValue(owner, sourceCode)], isOpen: true, mayFill: true };
+}
+
+function keysOf({ node, seen }: Value, sourceCode: SourceCode): readonly string[] {
+  if (node?.type !== 'ObjectExpression') return [];
+  const keys = node.properties.flatMap((part) => {
+    if (part.type === 'SpreadElement') {
+      return valuesOf({ node: part.argument, seen }, sourceCode).flatMap((owner) =>
+        keysOf(owner, sourceCode),
+      );
+    }
+    return propertyKey(part) ?? [];
+  });
+  return [...new Set(keys)];
+}
+
+function contentsOf(owner: Value, sourceCode: SourceCode): readonly Value[] {
+  const { node, seen } = owner;
+  if (node?.type === 'ArrayExpression') {
+    return node.elements.flatMap((element) => itemValues(element, seen, sourceCode));
+  }
+  if (node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
+  return [undefined, ...keysOf(owner, sourceCode)].flatMap(
+    (key) => lookupOf(owner, key, sourceCode).values,
+  );
+}
+
+function namedValues(owner: Value, key: string, sourceCode: SourceCode): readonly Value[] {
+  const { values, isOpen, mayFill } = lookupOf(owner, key, sourceCode);
+  return isOpen && !mayFill ? [...values, { node: undefined, seen: owner.seen }] : values;
 }
 
 function memberValues(
@@ -144,10 +250,10 @@ function memberValues(
   key: string | undefined,
   sourceCode: SourceCode,
 ): readonly Value[] {
-  const members = membersOf(owner, sourceCode);
-  const isReadable = key !== undefined && members.every((member) => member.key !== undefined);
-  const chosen = isReadable ? members.filter((member) => member.key === key).slice(-1) : members;
-  const values = chosen.flatMap((member) => valuesOf(member.value, sourceCode));
+  const values =
+    key !== undefined && owner.node?.type === 'ObjectExpression'
+      ? namedValues(owner, key, sourceCode)
+      : contentsOf(owner, sourceCode);
   return values.length === 0 ? [{ node: undefined, seen: owner.seen }] : values;
 }
 
@@ -174,23 +280,45 @@ function heldValues(
   );
 }
 
+function isBoundIn(pattern: ESTree.Node, name: ESTree.Node | undefined): boolean {
+  if (pattern === name) return true;
+  if (pattern.type === 'ArrayPattern') {
+    return pattern.elements.some((element) => element !== null && isBoundIn(element, name));
+  }
+  return (
+    pattern.type === 'ObjectPattern' &&
+    pattern.properties.some((part) => part.type === 'Property' && isBoundIn(part.value, name))
+  );
+}
+
 function patternValues(
-  pattern: ESTree.VariableDeclarator['id'],
-  definition: Definition | undefined,
+  pattern: ESTree.Node,
+  name: ESTree.Node | undefined,
   held: readonly Value[],
   sourceCode: SourceCode,
-): readonly Value[] | undefined {
+): readonly Value[] {
+  if (pattern === name) return held;
   if (pattern.type === 'ArrayPattern') {
-    const index = pattern.elements.findIndex((element) => element === definition?.name);
-    if (index === -1) return undefined;
-    return held.flatMap((owner) => elementValues(owner, index, sourceCode));
+    const index = pattern.elements.findIndex(
+      (element) => element !== null && isBoundIn(element, name),
+    );
+    const element = pattern.elements[index];
+    if (element !== undefined && element !== null) {
+      const inner = held.flatMap((owner) => elementValues(owner, index, sourceCode));
+      return patternValues(element, name, inner, sourceCode);
+    }
   }
-  if (pattern.type !== 'ObjectPattern') return undefined;
-  const property = pattern.properties.find(
-    (part) => part.type === 'Property' && part.value === definition?.name,
-  );
-  if (property?.type !== 'Property') return undefined;
-  return held.flatMap((owner) => memberValues(owner, propertyKey(property), sourceCode));
+  if (pattern.type === 'ObjectPattern') {
+    const property = pattern.properties.find(
+      (part) => part.type === 'Property' && isBoundIn(part.value, name),
+    );
+    if (property?.type === 'Property') {
+      const key = propertyKey(property);
+      const inner = held.flatMap((owner) => memberValues(owner, key, sourceCode));
+      return patternValues(property.value, name, inner, sourceCode);
+    }
+  }
+  return [{ node: undefined, seen: new Set() }];
 }
 
 function valuesOfName(
@@ -199,7 +327,7 @@ function valuesOfName(
   sourceCode: SourceCode,
 ): readonly Value[] {
   const variable = variableOf(node.name, node, sourceCode);
-  const definition = variable?.defs[0];
+  const definition = definitionOf(variable);
   const declarator = constDeclarator(definition);
   if (variable === undefined || declarator === undefined || seen.has(variable)) {
     return [{ node, seen }];
@@ -207,7 +335,7 @@ function valuesOfName(
   const held = heldValues(declarator, new Set([...seen, variable]), sourceCode);
   const { id } = declarator;
   if (id.type === 'Identifier') return held;
-  return patternValues(id, definition, held, sourceCode) ?? [{ node: undefined, seen }];
+  return patternValues(id, definition?.name, held, sourceCode);
 }
 
 function frozenArgument(node: ESTree.Node, sourceCode: SourceCode): ESTree.Node | undefined {
