@@ -5,6 +5,7 @@ import {
   FREEZE_CALLEE,
   GLOBAL_OBJECT_NAME,
   isGlobalObject,
+  keyOf as syntaxKeyOf,
   unwrap,
 } from './module-state-syntax.ts';
 
@@ -58,9 +59,8 @@ export function bare(node: ESTree.Node): ESTree.Node {
 
 export function keyOf(member: ESTree.MemberExpression): string | undefined {
   const property = bare(member.property);
-  if (!member.computed) return property.type === 'Identifier' ? property.name : undefined;
-  return property.type === 'Literal' && typeof property.value === 'string'
-    ? property.value
+  return property.type === 'Identifier' || property.type === 'Literal'
+    ? syntaxKeyOf({ ...member, property })
     : undefined;
 }
 
@@ -404,9 +404,13 @@ function valuesFromSet(
   if (input === undefined || input.type === 'SpreadElement') return [{ node: undefined, seen }];
   return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
     owner.node?.type === 'ArrayExpression'
-      ? contentsOf(owner, sourceCode).map((value) => ({ ...value, row: true }))
+      ? rowValues(contentsOf(owner, sourceCode))
       : [unknownValue(owner, sourceCode)],
   );
+}
+
+function rowValues(values: readonly Value[]): readonly Value[] {
+  return values.map((value) => ({ ...value, row: true }));
 }
 
 function objectListingRows(
@@ -417,7 +421,7 @@ function objectListingRows(
   if (owner.node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
   const values = keysOf(owner, sourceCode).flatMap((key) => {
     const value = namedValues(owner, key, sourceCode);
-    if (listing === 'Object.values') return value.map((entry) => ({ ...entry, row: true }));
+    if (listing === 'Object.values') return rowValues(value);
     return [
       {
         node: undefined,
@@ -453,7 +457,7 @@ function arrayMethodRows(
   return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) => {
     if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
     const elements = contentsOf(owner, sourceCode);
-    if (method === 'values') return elements.map((value) => ({ ...value, row: true }));
+    if (method === 'values') return rowValues(elements);
     return elements.map((value) => ({
       node: undefined,
       seen: owner.seen,
