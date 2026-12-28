@@ -41,6 +41,31 @@ const REPAIRED: readonly Row[] = [
     '// @ts-expect-error a--b // c',
     '// @ts-expect-error -- a--b // c',
   ],
+  [
+    '[NCT-21] three dashes before the text go away',
+    '// @ts-expect-error --- a flag',
+    '// @ts-expect-error -- a flag',
+  ],
+  [
+    '[NCT-22] two colons before the text go away',
+    '// @ts-expect-error :: a flag',
+    '// @ts-expect-error -- a flag',
+  ],
+  [
+    '[NCT-23] an en dash before the text goes away',
+    '// @ts-expect-error \u2013 a flag',
+    '// @ts-expect-error -- a flag',
+  ],
+  [
+    '[NCT-24] two long dashes before the text go away',
+    '// @ts-expect-error \u2014\u2014 a flag',
+    '// @ts-expect-error -- a flag',
+  ],
+  [
+    '[NCT-25] a minus sign on a word stays',
+    '// @ts-expect-error -x is a flag',
+    '// @ts-expect-error -- -x is a flag',
+  ],
 ];
 
 const KEPT: readonly Row[] = [
