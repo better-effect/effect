@@ -1,0 +1,39 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 411ms on 6761 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/repo-checks/test/lint-config/repo-rule-settings.spec.ts:250:12 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+changed-lint: 69 files, 1 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      38.7s
+  Cache:             0/1 hit (0%)
+  Critical path:     38.6s (1 task)
+  Recoverable time:  <1ms
+
+  Recommendations:
+    - Speed up or split the longest tasks on the critical path:
+        tools:changed-lint    38.6s

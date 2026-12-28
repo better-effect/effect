@@ -1,0 +1,87 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T13:11:23.337Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/apps/factory-board"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 38,
+    "failedTests": 0,
+    "passedTests": 38,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 777,
+    "build": 101,
+    "tests": 676
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/view-branches.spec.ts :: diagrams > [FBK-01] a point with no station in the director diagram stands where the layout puts it, also when its id is a name that each object has, and the known point keeps its station (exceptional)
+- test/view-branches.spec.ts :: diagrams > [FBK-02] a link to a missing point and a link from a missing point are left out, the other links keep the ids of their places, and the canvas renders its frame (invalid)
+- test/view-branches.spec.ts :: diagrams > [FBK-04] [regression] the director diagram puts five named points on their stations, joins them at the four pairs of sides, bends the way back from idle to refresh, and gives each link its color and width (valid)
+- test/view-branches.spec.ts :: diagrams > [FBK-05] [regression] five numbered points fold into two rows and four stay in one row (valid)
+- test/view-branches.spec.ts :: runners > [FBK-06] [regression] the advice after a limit names the measured limit with its unit, else the limit that the matching local timer proves, else says that the record omits it, and there is no advice without a stop at a limit (valid and exceptional)
+- test/view-branches.spec.ts :: runners > [FBK-07] [regression] an idle slot gives the first reason that holds, in the order unknown model, failed refresh, picker not verified, match and no match, then its last result, and the common skips stand in the order of their count (valid and exceptional)
+- test/view-branches.spec.ts :: runners > [FBK-08] [regression] a slot that works, expired, did not start, holds a job or stopped says so, with the item, the times and the reason that it has (valid and exceptional)
+- test/view-branches.spec.ts :: stages > [FBK-03] [regression] a stage that is not in the table gives no guide, no outcomes and no rows, also when its name is one that each object has (invalid)
+- test/view-branches.spec.ts :: stages > [FBK-09] [regression] the outcomes of a stage show the sentence of each vote, the kind of the markers, the count for the kind of work and the running checks (valid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-01] the six tab links have the hash addresses, the ids tab-*, the counts PRs 2, Runs 3 and Diagnostics 7, and aria-current on the tab of the route only (valid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-02] a HIGH finding gives the Diagnostics link the class level-high, a state with only MEDIUM findings has no class, and no finding shows Diagnostics 0 (valid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-03] each route shows only its own part with status at the bottom, and the Overview has no events heading and no PR table (valid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-04] the Overview shows the first five finding groups in order as links to Diagnostics, a line for each runner with its link and slot counts, the jobs line, the stage links that keep the contributor and the traces line (valid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-05] an Overview with no finding says nothing needs attention, and 4 runners with 9 findings of 9 rules give 5 group lines, 4 runner lines and no table, while 9 findings of one rule give one line with the group sentence (exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-06] the Runs tab shows the totals table after the runs table, the ten cells of each run, the sort heads with the mark on the active head and the run button with its id inside a row that has data-run (valid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-07] an open run shows its markers under its own row only, and an unknown open key opens none (valid and invalid)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-08] Diagnostics shows one block for each rule in order: a group of one with its level, rule, sentence, evidence link and advice, a group of many with the group sentence, the advice once and a table of its findings with an evidence link for each; then the table of stages in order; and says no finding when it is empty (valid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-09] text from GitHub in a worker, model, stage, step, result, marker, finding, group row, stage link and runner comes out escaped (invalid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-10] each runner card has the id card-<key> built from the login and the machine, and the key cleaner leaves only letters, digits, the underscore and the dash (valid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-11] while no read of the PRs has finished the PRs tab label has no count, the Overview says open PRs unknown and gives one line that the findings of the PRs are not read, the PRs tab and the stage table say unknown, and a finished read with no PR shows 0 (valid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-12] the id of a run is built so that two keys never share it, the key of a stage link is built the same way, and each evidence link has the id finding-<rule>-<n> (valid and exceptional)
+- test/view-tabs.spec.ts :: factory board tabs view > [FBT-13] the started cell shows the time for a run of today and the month, day and time for another day in UTC, and the whole row carries data-run for the click (valid and exceptional)
+- test/view-tabs.spec.ts :: workspace > classifies workflows by routing labels and keeps unknown work separate
+- test/view-tabs.spec.ts :: workspace > distinguishes author work from reviews waiting on dependencies
+- test/view-tabs.spec.ts :: workspace > keeps unstaged hotfixes in workflows and flags only actual blockers
+- test/view-tabs.spec.ts :: workspace > changes the primary workflow diagram and exposes evidence only in Advanced
+- test/view-tabs.spec.ts :: workspace > counts unique work and ranks blocked stages above larger queues
+- test/view-tabs.spec.ts :: workspace > links to human waits and shows the related approval and routing evidence safely
+- test/view-tabs.spec.ts :: shared picker forecast > explains the worker repair paths and keeps uncertain work out of the queue
+- test/view-tabs.spec.ts :: shared picker forecast > works without workers, ignores legacy worker links and ranks completed CI repairs first
+- test/view-tabs.spec.ts :: shared picker forecast > displays the picker result even when a separate PR snapshot looks different
+- test/view-tabs.spec.ts :: shared picker forecast > explains skipped work and hides it on request without changing the rank
+- test/view-tabs.spec.ts :: factory board guide > matches old timer evidence by start id and prefers the measured limit
+- test/view-tabs.spec.ts :: factory board guide > links every operational page to a matching guide and separates live data from help
+- test/view-tabs.spec.ts :: factory board guide > opens the requested diagram without expanding other topics
+- test/view-tabs.spec.ts :: interactive delivery journey > traces worker transitions and recovery through the shared process table
+- test/view-tabs.spec.ts :: indexes live AI SDLC tasks, routing conditions and their instructions
+- test/view-tabs.spec.ts :: keeps the workflow directory focused on live work and AI SDLC for old team links
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
