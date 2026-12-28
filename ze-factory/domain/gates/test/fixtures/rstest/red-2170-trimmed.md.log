@@ -1,0 +1,248 @@
+> nx run tools:test-lint-api
+
+> rstest run scripts/test/lint-api scripts/test/llms
+
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-22T05:58:09.232Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"/work/wt/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 4,
+    "tests": 7,
+    "failedTests": 5,
+    "passedTests": 2,
+    "skippedTests": 0,
+    "todoTests": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 3 of 5 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] scripts/test/lint-api-boolean-is-prefix.spec.ts
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'scripts/test/lint-api-boolean-is-prefix.spec.ts'
+- [F02] scripts/test/lint-api-bytes-are-uint8array.spec.ts
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'scripts/test/lint-api-bytes-are-uint8array.spec.ts'
+- [F38] scripts/test/lint-api-no-bare-unknown.spec.ts :: lint-api/no-bare-unknown > [NB-14] the rule runs in the default rules (invalid)
+  - type: AssertionError
+  - message: expected [] to include { id: 'no-bare-unknown', …(1) }
+  - expected: Object {\n "check": [Function notImplemented],\n "id": "no-bare-unknown",\n}
+  - actual: Array []
+  - repro: pnpm exec rstest 'scripts/test/lint-api-no-bare-unknown.spec.ts' --testNamePattern 'lint-api/no-bare-unknown > \[NB-14\] the rule runs in the default rules \(invalid\)'
+- [F85] scripts/test/llms.spec.ts :: llms manifest > [LL-03] one release has one valid version (valid and invalid): a prerelease
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'scripts/test/llms.spec.ts' --testNamePattern 'llms manifest > \[LL-03\] one release has one valid version \(valid and invalid\): a prerelease'
+- [F99] scripts/test/llms.spec.ts :: llms on the repository > [LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]
+  - type: NotImplemented
+  - message: not implemented (RED placeholder)
+  - repro: pnpm exec rstest 'scripts/test/llms.spec.ts' --testNamePattern 'llms on the repository > \[LL-09\] on the repository the manifest lists the whole public surface with the shipped values \(valid\) \[CC-15\]'
+
+### Failure Details (first 3)
+
+### [F01] scripts/test/lint-api-boolean-is-prefix.spec.ts
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/lint-api-boolean-is-prefix.spec.ts'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/lint-api-boolean-is-prefix.spec.ts",
+  "project": "rstest",
+  "fullName": "",
+  "status": "fail",
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "/work/wt/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "createReusableSources"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "dist/.rstest-temp/webpack/bootstrap",
+      "line": 17
+    },
+    {
+      "path": "dist/.rstest-temp/rstest%20runtime",
+      "line": 26
+    },
+    {
+      "path": "/work/wt/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "scripts/test/support/lint-api-sources.ts",
+      "line": 4
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F02] scripts/test/lint-api-bytes-are-uint8array.spec.ts
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/lint-api-bytes-are-uint8array.spec.ts'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/lint-api-bytes-are-uint8array.spec.ts",
+  "project": "rstest",
+  "fullName": "",
+  "status": "fail",
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "/work/wt/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "createReusableSources"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "dist/.rstest-temp/webpack/bootstrap",
+      "line": 17
+    },
+    {
+      "path": "dist/.rstest-temp/rstest%20runtime",
+      "line": 26
+    },
+    {
+      "path": "/work/wt/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "scripts/test/support/lint-api-sources.ts",
+      "line": 4
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F38] scripts/test/lint-api-no-bare-unknown.spec.ts :: lint-api/no-bare-unknown > [NB-14] the rule runs in the default rules (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/lint-api-no-bare-unknown.spec.ts' --testNamePattern 'lint-api/no-bare-unknown > \[NB-14\] the rule runs in the default rules \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/lint-api-no-bare-unknown.spec.ts",
+  "project": "rstest",
+  "fullName": "lint-api/no-bare-unknown > [NB-14] the rule runs in the default rules (invalid)",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to include { id: 'no-bare-unknown', …(1) }",
+      "topFrame": {
+        "file": "scripts/test/lint-api-no-bare-unknown.spec.ts",
+        "line": 248,
+        "column": 25,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/lint-api-no-bare-unknown.spec.ts",
+      "line": 248
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "check": [Function notImplemented],
+  "id": "no-bare-unknown",
+}
+
++ Received:
+[]
+```
+
+codeFrame (error 1):
+
+```text
+246 |     '[NB-14] the rule runs in the default rules (invalid)',
+247 |     () => {
+248 |       expect(API_RULES).toContain(noBareUnknown);
+    |                         ^
+249 |       const root = demoRoot('export function f(x: unknown): void {}');
+250 |       const own = reportOk(root).findings.filter((finding) => finding.rule === 'no-bare-unknown');
+```

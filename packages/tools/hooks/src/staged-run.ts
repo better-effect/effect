@@ -1,7 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { NamedError, op, runMain } from '@better-effect/kernel';
-import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
+import { EXIT_CLEAN, EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { takeOption } from '@better-effect/tools-io/options';
 import { hookSettingsOf } from './settings.ts';
 import { defaultTools, main, STAGED_USAGE } from './staged-checks.ts';
@@ -18,7 +18,8 @@ async function staged(root: string, args: readonly string[]): Promise<number> {
     console.error(`staged-checks: ${STAGED_USAGE}`);
     return EXIT_SETUP;
   }
-  return main(taken.rest, root, defaultTools(root, settings.binFolder), process.env, settings);
+  const tools = defaultTools(root, settings.binFolder, settings.oxlintConfig);
+  return main(taken.rest, root, tools, process.env, settings);
 }
 
 runMain(

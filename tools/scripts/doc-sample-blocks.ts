@@ -9,6 +9,7 @@ import {
   markerMessage,
   MAX_EXIT_CODE,
   MIN_EXIT_CODE,
+  REFERENCE_MARKER,
   RUN_LANGUAGES,
 } from './doc-sample-model.ts';
 import type { DocSample, PageScan, SampleProblem } from './doc-sample-model.ts';
@@ -30,9 +31,14 @@ export interface CallShape {
   readonly firstText: string;
 }
 
+export interface WildcardShape {
+  readonly line: number;
+}
+
 export interface SampleShapes {
   readonly switches: readonly SwitchShape[];
   readonly calls: readonly CallShape[];
+  readonly wildcards: readonly WildcardShape[];
 }
 
 export function fencedBlocks(page: string): readonly FencedBlock[] {
@@ -61,10 +67,20 @@ function literalCall(call: ts.CallExpression, line: number): readonly CallShape[
   return [{ line, callee: call.expression.text, firstText: first.text }];
 }
 
+function isWildcard(node: ts.Node): boolean {
+  if (ts.isImportDeclaration(node)) {
+    const bindings = node.importClause?.namedBindings;
+    return bindings !== undefined && ts.isNamespaceImport(bindings);
+  }
+  if (!ts.isExportDeclaration(node)) return false;
+  return node.exportClause === undefined || ts.isNamespaceExport(node.exportClause);
+}
+
 export function sampleShapes(fileName: string, code: string): SampleShapes {
   const source = ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true);
   const switches: SwitchShape[] = [];
   const calls: CallShape[] = [];
+  const wildcards: WildcardShape[] = [];
   const lineOf = (node: ts.Node): number =>
     source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const visit = (node: ts.Node): void => {
@@ -72,20 +88,23 @@ export function sampleShapes(fileName: string, code: string): SampleShapes {
       switches.push({ line: lineOf(node), labels: caseLabels(node) });
     }
     if (ts.isCallExpression(node)) calls.push(...literalCall(node, lineOf(node)));
+    if (isWildcard(node)) wildcards.push({ line: lineOf(node) });
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { switches, calls };
+  return { switches, calls, wildcards };
 }
 
-const NO_SAMPLES: PageScan = { samples: [], problems: [] };
+const NO_SAMPLES: PageScan = { samples: [], problems: [], references: 0 };
+
+const REFERENCE_BLOCK: PageScan = { samples: [], problems: [], references: 1 };
 
 const problemOf = (
   file: string,
   line: number,
   kind: SampleProblem['kind'],
   message: string,
-): PageScan => ({ samples: [], problems: [{ file, line, kind, message }] });
+): PageScan => ({ samples: [], problems: [{ file, line, kind, message }], references: 0 });
 
 function exitCodeOf(word: string): number | undefined {
   const digits = EXIT_MARKER_PATTERN.exec(word)?.[1];
@@ -100,7 +119,7 @@ function sampleOf(
   expectedExit: number,
 ): PageScan {
   const sample = { page: file, line: openingLine, code: text, mode, expectedExit };
-  return text === '' ? NO_SAMPLES : { samples: [sample], problems: [] };
+  return text === '' ? NO_SAMPLES : { samples: [sample], problems: [], references: 0 };
 }
 
 function scanBlock(file: string, block: FencedBlock): PageScan {
@@ -109,12 +128,17 @@ function scanBlock(file: string, block: FencedBlock): PageScan {
     return problemOf(file, block.openingLine, 'language', languageMessage(language));
   }
   if (!RUN_LANGUAGES.includes(language)) return NO_SAMPLES;
-  const [word = ''] = words;
   if (words.length === 0) return sampleOf(file, block, 'run', DEFAULT_EXPECTED_EXIT);
-  if (words.length === 1 && word === FRAGMENT_MARKER) {
+  return markedScan(file, block, words);
+}
+
+function markedScan(file: string, block: FencedBlock, words: readonly string[]): PageScan {
+  const single = words.length === 1 ? words[0] : undefined;
+  if (single === FRAGMENT_MARKER) {
     return sampleOf(file, block, 'fragment', DEFAULT_EXPECTED_EXIT);
   }
-  const code = words.length === 1 ? exitCodeOf(word) : undefined;
+  if (single === REFERENCE_MARKER) return REFERENCE_BLOCK;
+  const code = single === undefined ? undefined : exitCodeOf(single);
   return code === undefined
     ? problemOf(file, block.openingLine, 'marker', markerMessage(words.join(' ')))
     : sampleOf(file, block, 'run', code);
@@ -125,5 +149,6 @@ export function samplesOfPage(file: string, text: string): PageScan {
   return {
     samples: scans.flatMap((scan) => scan.samples),
     problems: scans.flatMap((scan) => scan.problems),
+    references: scans.reduce((total, scan) => total + scan.references, 0),
   };
 }

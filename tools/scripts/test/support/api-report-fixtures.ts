@@ -13,7 +13,7 @@ import { env, execPath } from 'node:process';
 import { afterEach, beforeEach, rs } from '@rstest/core';
 import { checkApiReport } from '../../api-report.ts';
 import type { ReportResult } from '../../api-report.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { stubEnvironment } from '@better-effect/tools-test-support/git-environment';
 
 type Files = Readonly<Record<string, string>>;

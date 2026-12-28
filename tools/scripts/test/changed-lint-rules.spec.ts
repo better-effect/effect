@@ -1,17 +1,14 @@
 import path from 'node:path';
+import { isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
-import { repoLint } from '@better-effect/tools-lint-config';
-import { LINT_CONFIG } from '../../config/lint/index.ts';
-import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
+import { rootBlocksFor } from './support/changed-lint.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
 const ERROR = 2;
 const WARN = 1;
 const OFF = 0;
@@ -45,6 +42,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
+const PAGE_PATHS: readonly string[] = ['/api/kernel/a'];
 const TYPE_ASSERTION_RULE = `${TYPESCRIPT}/consistent-type-assertions`;
 const RETIRED_ASSERTION_EXPORTS: readonly string[] = [
   'TYPE_ASSERTION_RULE',
@@ -64,12 +62,15 @@ const BORDER_OPTIONS = {
   airlockDirs: ['tools/scripts/airlocks'],
 };
 const AIRLOCK_MODULES: readonly string[] = [
-  'packages/core/src/airlock',
   'packages/kernel/src/airlock',
   'packages/kernel/src/airlock-sync',
   'packages/core/src/index',
 ];
-const UNWRAP_MODULES: readonly string[] = ['packages/core/src/result', 'packages/core/src/index'];
+const UNWRAP_MODULES: readonly string[] = [
+  'packages/kernel/src/result',
+  'packages/kernel/src/index',
+  'packages/core/src/index',
+];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -150,14 +151,12 @@ async function effective(
     overrideConfig: [HOST, ...set],
   });
   const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const found: unknown = Reflect.get(Object(config), 'rules');
-  return typeof found === 'object' && found !== null
-    ? Object.fromEntries(Object.entries(found))
-    : {};
+  const found = propertyOf(config, 'rules', isRecord);
+  return found === undefined ? {} : Object.fromEntries(Object.entries(found));
 }
 
 function severity(entry: unknown): unknown {
-  return Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+  return Array.isArray(entry) ? entry.at(0) : entry;
 }
 
 function options(entry: unknown): readonly unknown[] {
@@ -171,23 +170,6 @@ async function realBlocks(
   return (await changedBlocks(rows)).map((block) => ({
     ...block,
     rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => ids.includes(id))),
-  }));
-}
-
-function changedEntry(entry: RuleEntry): Linter.RuleEntry {
-  if (typeof entry !== 'object') return entry;
-  const [level, ...ruleOptions] = entry;
-  return [level, ...ruleOptions];
-}
-
-function rootBlocks(ids: readonly string[]): readonly ChangedBlock[] {
-  return gateBlocks('eslint', 'root', []).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(
-      Object.entries(block.rules)
-        .filter(([id]) => ids.includes(id))
-        .map(([id, entry]) => [id, changedEntry(entry)]),
-    ),
   }));
 }
 
@@ -247,11 +229,42 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(severity((await rulesAt(KERNEL_FILE, sources))[`${OURS}/documented`])).toBe(OFF);
     for (const given of [
       { ...SOURCES, blocks },
-      { ...SOURCES, blocks, publicExports: NO_PUBLIC_EXPORTS },
+      { ...SOURCES, blocks, publicExports: {} },
     ]) {
       const plainRules = await rulesAt(CORE_FILE, given);
       expect(options(plainRules[`${OURS}/documented`])).toStrictEqual([border]);
     }
+  });
+
+  it('[CLR-14] pagePaths reaches only a rule whose schema declares it, next to publicExports, and an empty list adds no option', async () => {
+    const border = { allowDirs: BORDER_DIRS };
+    const ours = plugin({
+      linked: rule('allowDirs', 'publicExports', 'pagePaths'),
+      documented: rule('allowDirs', 'publicExports'),
+    });
+    const blocks: readonly ChangedBlock[] = [
+      {
+        rules: {
+          [`${OURS}/linked`]: ['error', border],
+          [`${OURS}/documented`]: ['error', border],
+        },
+      },
+      { files: [KERNEL_GLOB], rules: { [`${OURS}/linked`]: 'off' } },
+    ];
+    const sources: ChangedSources = { ...SOURCES, ours, blocks, publicExports: PUBLIC_EXPORTS };
+    const given: ChangedSources = { ...sources, pagePaths: PAGE_PATHS };
+    const rules = await rulesAt(CORE_FILE, given);
+    expect(options(rules[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS, pagePaths: PAGE_PATHS },
+    ]);
+    expect(options(rules[`${OURS}/documented`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
+    expect(severity((await rulesAt(KERNEL_FILE, given))[`${OURS}/linked`])).toBe(OFF);
+    const empty = await rulesAt(CORE_FILE, { ...sources, pagePaths: [] });
+    expect(options(empty[`${OURS}/linked`])).toStrictEqual([
+      { ...border, publicExports: PUBLIC_EXPORTS },
+    ]);
   });
 
   it('[CLR-5] a rule that no plugin of ours has gets no injected option', () => {
@@ -301,12 +314,12 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
+  it('[CLR-10] [regression] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
     const names = namedIn(await changedBlocks([]));
-    const wanted = [MODULE_STATE, EXPORT_ALL];
-    expect(wanted.filter((name) => !names.includes(name))).toStrictEqual([]);
+    expect([MODULE_STATE, EXPORT_ALL].filter((name) => !names.includes(name))).toStrictEqual([]);
     expect(names.filter((name) => name.startsWith('typescript/'))).toStrictEqual([]);
     expect(names.filter((name) => ROOT_ONLY.includes(name))).toStrictEqual([]);
+    expect(names).not.toContain(STRICT_BOOLEAN);
   });
 
   it('[CLR-11] an extra row keeps its changed settings in order and drops its root setting', async () => {
@@ -343,23 +356,23 @@ describe('[changed-lint-rules] the full rule set', () => {
     ]);
   });
 
-  it('[SB-5] strict-boolean-expressions is a root error with its options on source and test files', async () => {
-    const blocks = rootBlocks([STRICT_BOOLEAN]);
-    const sources: ChangedSources = { ...SOURCES, blocks };
+  it('[SB-5] [regression] strict-boolean-expressions is a root error with its options on source and test files', async () => {
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
+    const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
+    expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [CORE_FILE, TOOL_FILE, SPEC_FILE, TOOL_SPEC_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
-      expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(entry).toStrictEqual([ERROR, STRICT_BOOLEAN_OPTIONS]);
     }
   });
 
-  it('[CLR-13] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
-    const blocks = rootBlocks([STRICT_BOOLEAN]);
-    const sources: ChangedSources = { ...SOURCES, blocks };
+  it('[CLR-15] [regression] strict-boolean-expressions is a root error with options on tool source and test files', async () => {
+    const sources: ChangedSources = { ...SOURCES, blocks: rootBlocksFor([STRICT_BOOLEAN]) };
+    const blocks = [...sources.blocks, ...(await realBlocks([], [STRICT_BOOLEAN]))];
+    expect(namedIn(blocks)).toStrictEqual([STRICT_BOOLEAN]);
     for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE, TOOL_PACKAGE_SPEC_FILE, TOOL_SPEC_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
-      expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(entry).toStrictEqual([ERROR, STRICT_BOOLEAN_OPTIONS]);
     }
   });
 });

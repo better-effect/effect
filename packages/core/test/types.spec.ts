@@ -59,7 +59,6 @@ describe('core/types', () => {
       expectEqual<ErrorOf<O>, NotFound | Denied>();
       expectEqual<Deps<O>, { db: Db }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:ErrorOf] an op without declared failures or deps', () => {
@@ -79,7 +78,6 @@ describe('core/types', () => {
       expectEqual<SpecErrors<{ errors: NotFound }>, NotFound>();
       expectEqual<SpecDeps<{ deps: { db: Db } }>, { db: Db }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:SpecDeps] a spec naming only one half', () => {
@@ -87,7 +85,6 @@ describe('core/types', () => {
       expectEqual<SpecErrors<{ deps: { db: Db } }>, never>();
       expectEqual<SpecDeps<{ errors: NotFound }>, {}>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:RunArgs] deps are optional when none are required', async () => {
@@ -130,7 +127,6 @@ describe('core/types', () => {
       >();
       expectEqual<Intersect<never>, unknown>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:AnyOp] AnyOp accepts every op', () => {
@@ -141,7 +137,6 @@ describe('core/types', () => {
       expectEqual<ErrorOf<AnyOp>, unknown>();
       expectNotAssignable<AnyOp, () => number>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:AnyOp] no "any" in the public type text', () => {
@@ -177,7 +172,6 @@ describe('core/types', () => {
         if (o.kind === 'aborted') expectType<unknown>()(o.reason);
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Result] fields exist only on their own kind', () => {
@@ -193,7 +187,6 @@ describe('core/types', () => {
         }
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Result] only losing kinds carry errors', () => {
@@ -213,7 +206,6 @@ describe('core/types', () => {
         f.errors = [];
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Result] Result uses kind and never _tag', () => {
@@ -234,7 +226,6 @@ describe('core/types', () => {
         }
       });
     });
-    expect(true).toBe(true);
   });
 
   it('[types:NameOf] names are collected from a failure union', () => {
@@ -243,7 +234,6 @@ describe('core/types', () => {
       expectEqual<NameOf<NotFound | Error>, string>();
       expectEqual<NameOf<never>, never>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:UnknownTags] unknown handler keys are named', () => {
@@ -254,7 +244,6 @@ describe('core/types', () => {
       expectEqual<UnknownTags<E, { Nope: typeof fn }>, ['Nope']>();
       expectEqual<UnknownTags<E, { NotFound: typeof fn; Nope: typeof fn }>, ['Nope']>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:HandlerReturn] handler results are unioned', () => {
@@ -265,7 +254,6 @@ describe('core/types', () => {
     typeOnly(() => {
       expectEqual<HandlerReturn<H>, number | string>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Recovered] handled tags leave the failure union', () => {
@@ -279,7 +267,6 @@ describe('core/types', () => {
       expectMutual<Deps<Recovered<O, H>>, { db: Db }>();
       expectMutual<Recovered<O, H>, Op<number, Denied, { db: Db }>>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:Recovered] handling every tag leaves no failures', () => {
@@ -292,7 +279,6 @@ describe('core/types', () => {
       expectEqual<ValueOf<Recovered<O, H>>, number>();
       expectEqual<ErrorOf<Recovered<O, H>>, never>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:ReturnedValue] what a callback returned is read as value or op', () => {
@@ -305,7 +291,6 @@ describe('core/types', () => {
       expectEqual<ReturnedError<Promise<string>>, never>();
       expectEqual<ReturnedDeps<O>, { db: Db }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:ReturnedDeps] plain values introduce nothing', () => {
@@ -316,7 +301,6 @@ describe('core/types', () => {
       expectEqual<ReturnedDeps<5>, {}>();
       expectMutual<ReturnedDeps<A | B>, { db: Db } & { net: Net }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:MemberOf] a tuple of ops', () => {
@@ -329,7 +313,6 @@ describe('core/types', () => {
       expectEqual<ResultsOf<T>, [Result<number, NotFound>, Result<string, Denied>]>();
       expectMutual<DepsOfAll<T>, { db: Db } & { net: Net }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:ResultsOf] a record of ops', () => {
@@ -348,7 +331,6 @@ describe('core/types', () => {
       expectEqual<ValuesOf<ReadonlyT>, { a: number; b: string }>();
       expectEqual<ResultsOf<ReadonlyT>, { a: Result<number, never>; b: Result<string, Denied> }>();
     });
-    expect(true).toBe(true);
   });
 
   it('[types:DepsOfAll] an empty tuple', () => {
@@ -356,6 +338,5 @@ describe('core/types', () => {
       expectEqual<ValuesOf<readonly []>, []>();
       expectEqual<DepsOfAll<readonly []>, unknown>();
     });
-    expect(true).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import {
   editing,
   editingProbe,
   fixed,
+  offeredResult,
   outcome,
   probe,
   replacing,
@@ -43,9 +44,10 @@ describe('keepingComments', () => {
     expect(outputs.map((output) => commentValues(output))).toStrictEqual([[' note '], [' in ']]);
   });
 
-  it('[KM-19] withholds a fix whose only spelling of the comment is in a regular expression', () => {
-    const code = 'old(/* note */ a);';
-    expect(outcome(replacingProbe('next(/[/* note */]/)'), code)).toStrictEqual(untouched(code));
+  it('[KM-19] does not take a spelling inside a regular expression for the comment', () => {
+    const { output } = fixed(replacingProbe('next(/[/* note */]/)'), 'old(/* note */ a);');
+    expect(output).toBe('/* note */ next(/[/* note */]/);');
+    expect(commentValues(output)).toStrictEqual([' note ']);
   });
 
   it('[KM-23] withholds a fix whose only spelling of the comment is JSX text', () => {
@@ -57,10 +59,16 @@ describe('keepingComments', () => {
     ).toStrictEqual(writes.map(() => untouched(code)));
   });
 
-  it('[KM-24] withholds fix and suggestion when it cannot read as far as the comment', () => {
+  it('[KM-24] applies fix and suggestion with the comment after a division', () => {
     const code = 'old(dividend, divisor /* note */);';
     const write = replacing('next(dividend / divisor /* note */)');
-    expect(outcome(probe({ fix: write, offers: [write] }), code)).toStrictEqual(untouched(code));
+    const rule = probe({ fix: write, offers: [write] });
+    const outputs = [fixed(rule, code).output, offeredResult(rule, code)];
+    expect(outputs).toStrictEqual([
+      'next(dividend / divisor /* note */);',
+      'next(dividend / divisor /* note */);',
+    ]);
+    expect(outputs.map((output) => commentValues(output))).toStrictEqual([[' note '], [' note ']]);
   });
 
   it('[KM-25] applies a replacement that carries the comment before a division', () => {
@@ -144,13 +152,15 @@ describe('keepingComments', () => {
     expect(commentValues(output)).toStrictEqual([' note ']);
   });
 
-  it('[KM-34] withholds two edits when one of them cannot be read to its end', () => {
-    const code = 'old(/* note */ a, x);';
+  it('[KM-34] applies several edits when one of them holds a division', () => {
     const rule = editingProbe(
+      { target: 'old(', write: 'next(' },
       { target: '/* note */ a', write: '/* note */ b' },
       { target: 'x', write: 'x / y' },
     );
-    expect(outcome(rule, code)).toStrictEqual(untouched(code));
+    const { output } = fixed(rule, 'old(/* note */ a, x);');
+    expect(output).toBe('next(/* note */ b, x / y);');
+    expect(commentValues(output)).toStrictEqual([' note ']);
   });
 
   it('[KM-35] withholds two edits that would turn the comment into template text', () => {
@@ -194,5 +204,22 @@ describe('keepingComments', () => {
     const { output } = fixed(rule, "old(x, '/', /* note */ a);");
     expect(output).toBe("next(x, '/', /* note */ b);");
     expect(commentValues(output)).toStrictEqual([' note ']);
+  });
+
+  it('[KM-55] [regression] withholds a fix whose text before the comment cannot be read', () => {
+    const code = 'old(/* note */ a);';
+    const writes = ['next(a++ / b /* note */)', 'next(<p>{a / b}</p> /* note */)'];
+    expect(
+      writes.map((write) => outcome(replacingProbe(write), code, { filename: TSX })),
+    ).toStrictEqual(writes.map(() => untouched(code)));
+  });
+
+  it('[KM-56] [regression] withholds two edits when one of them cannot be read to its end', () => {
+    const code = 'old(/* note */ a, x);';
+    const rule = editingProbe(
+      { target: '/* note */ a', write: '/* note */ b' },
+      { target: 'x', write: '(x) / y' },
+    );
+    expect(outcome(rule, code)).toStrictEqual(untouched(code));
   });
 });

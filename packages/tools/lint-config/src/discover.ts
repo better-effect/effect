@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { git } from '@better-effect/tools-io';
 
@@ -15,7 +15,7 @@ export interface DiscoveredNames {
 
 export interface LintDiscovery {
   readonly workspaceFile: string;
-  readonly packagesFolder: string;
+  readonly packagesFolders: readonly string[];
   readonly sourceGlob: string;
   readonly rootLocationFiles: readonly string[];
   readonly layoutReaders: readonly string[];
@@ -62,25 +62,34 @@ function holdsManifest(folder: string): boolean {
   return readdirSync(folder).includes(MANIFEST);
 }
 
-function packagesOfGlob(root: string, glob: string): readonly string[] {
-  const segments = glob.split('/');
-  if (segments.at(-1) !== ANY_FOLDER) {
-    return holdsManifest(path.join(root, glob)) ? [glob] : [];
-  }
-  const parent = segments.slice(0, -1).join('/');
-  return readdirSync(path.join(root, parent), { withFileTypes: true })
+function subFolders(root: string, parent: string): readonly string[] {
+  const folder = path.join(root, parent);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && isFolderName(entry.name))
-    .map((entry) => `${parent}/${entry.name}`)
-    .filter((folder) => holdsManifest(path.join(root, folder)));
+    .map((entry) => (parent === '' ? entry.name : `${parent}/${entry.name}`));
+}
+
+function packagesOfGlob(root: string, glob: string): readonly string[] {
+  let candidates: readonly string[] = [''];
+  for (const segment of glob.split('/')) {
+    candidates =
+      segment === ANY_FOLDER
+        ? candidates.flatMap((parent) => subFolders(root, parent))
+        : candidates.map((parent) => (parent === '' ? segment : `${parent}/${segment}`));
+  }
+  return candidates.filter(
+    (folder) => existsSync(path.join(root, folder)) && holdsManifest(path.join(root, folder)),
+  );
 }
 
 export function workspacePackages(
   root: string,
   workspaceFile: string,
-  packagesFolder: string,
+  packagesFolders: readonly string[],
 ): readonly string[] {
-  const globs = workspaceGlobs(root, workspaceFile).filter(
-    (glob) => glob.split('/')[0] === packagesFolder,
+  const globs = workspaceGlobs(root, workspaceFile).filter((glob) =>
+    packagesFolders.includes(glob.split('/')[0] ?? ''),
   );
   return Object.freeze(
     [...new Set(globs.flatMap((glob) => packagesOfGlob(root, glob)))].toSorted(),
@@ -94,7 +103,7 @@ export function rootFiles(root: string, candidates: readonly string[]): readonly
 
 export function pathFreePackages(root: string, discovery: LintDiscovery): readonly string[] {
   const readers = new Set(discovery.layoutReaders);
-  return workspacePackages(root, discovery.workspaceFile, discovery.packagesFolder).filter(
+  return workspacePackages(root, discovery.workspaceFile, discovery.packagesFolders).filter(
     (folder) => !readers.has(folder),
   );
 }

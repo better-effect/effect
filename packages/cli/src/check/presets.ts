@@ -80,9 +80,31 @@ function entryRules(entry: unknown): readonly (readonly [string, PresetLevel])[]
   return named;
 }
 
+function entryOptions(entry: unknown): readonly (readonly [string, readonly unknown[]])[] {
+  const rules = isRecord(entry) ? entry['rules'] : undefined;
+  if (!isRecord(rules)) return [];
+  return Object.entries(rules).flatMap(([id, value]) =>
+    isArray(value) && value.length > 1
+      ? [[id.slice(id.lastIndexOf('/') + 1), value.slice(1)] as const]
+      : [],
+  );
+}
+
 function configEntries(plugin: Readonly<Record<string, unknown>>, preset: CheckPreset): unknown {
   const configs = plugin['configs'];
   return isRecord(configs) ? configs[preset] : undefined;
+}
+
+export function mergedOptions(
+  plugin: Readonly<Record<string, unknown>>,
+  presets: readonly CheckPreset[],
+): ReadonlyMap<string, readonly unknown[]> {
+  return new Map(
+    presets.flatMap((preset) => {
+      const entries = configEntries(plugin, preset);
+      return isArray(entries) ? entries.flatMap((entry) => entryOptions(entry)) : [];
+    }),
+  );
 }
 
 export function mergedLevels(

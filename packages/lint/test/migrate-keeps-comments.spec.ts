@@ -10,6 +10,7 @@ interface Fixture {
   readonly rule: string;
   readonly code: string;
   readonly options?: readonly unknown[];
+  readonly filename?: string;
 }
 
 interface Failure {
@@ -99,6 +100,18 @@ const FIXTURES: readonly Fixture[] = [
   },
 ];
 
+const RUN_BESIDE_REGEX: Fixture = {
+  rule: 'migrate-run',
+  code: "import { Effect } from 'effect';\nit('refuses', () => {\n  expect(() => Effect.runSync(requireKey(k))).toThrow(/test-mode key/);\n});",
+  options: [{ opImports: ['requireKey'] }],
+  filename: 'src/sample.test.ts',
+};
+
+const SCHEMA_BESIDE_DIVISION: Fixture = {
+  rule: 'migrate-schema',
+  code: "import { Schema } from 'effect';\nconst check = Schema.makeFilter<string>((value) => 1n / 0n === 1n || 'invalid');",
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -130,7 +143,19 @@ function gapsOf(code: string): number[] {
 function rewrite(rules: Rules, fixture: Fixture, code: string): string {
   const id = `be/${fixture.rule}`;
   const config = linted({ be: { rules } }, { [id]: ['error', ...(fixture.options ?? [])] });
-  return new Linter().verifyAndFix(code, config, FILENAME).output;
+  return new Linter().verifyAndFix(code, config, fixture.filename ?? FILENAME).output;
+}
+
+function unfixed(rules: Rules, fixture: Fixture, comment: Marked): number[] {
+  const { code } = fixture;
+  return gapsOf(code).filter((gap, index) => {
+    const marker = `kept${String(index)}`;
+    const marked = `${code.slice(0, gap)}${comment(marker)}${code.slice(gap)}`;
+    if (parsed(marked) === undefined) return false;
+    const output = rewrite(rules, fixture, marked);
+    const kept = parsed(output)?.comments.filter((found) => found.value.trim() === marker);
+    return output === marked || kept?.length !== 1;
+  });
 }
 
 function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
@@ -163,18 +188,18 @@ const sweptRules = rulesOf(plugin);
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
     const migrating = Object.keys(plugin.rules).filter((name) => name.startsWith(MIGRATE));
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(migrating.toSorted());
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(migrating.toSorted());
   });
 
   for (const fixture of FIXTURES) {
     it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, blockComment)).toStrictEqual([]);
     });
   }
 
   for (const fixture of FIXTURES) {
     it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, lineComment)).toStrictEqual([]);
     });
   }
 
@@ -195,8 +220,26 @@ describe('migrate rules keep comments', () => {
     });
     const compat = eslintCompatPlugin({ meta: { name: 'be' }, rules: { [rule]: probe } });
     const failures = sweep(rulesOf(compat), { rule, code: 'old(a);' }, blockComment);
-    expect(failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`)).toEqual(
-      ['migrate-probe dropped kept1', 'migrate-probe dropped kept2', 'migrate-probe dropped kept3'],
-    );
+    expect(
+      failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`),
+    ).toStrictEqual([
+      'migrate-probe dropped kept1',
+      'migrate-probe dropped kept2',
+      'migrate-probe dropped kept3',
+    ]);
+  });
+
+  it('[MK-05] migrate-run keeps its fix and the comment beside a regular expression', () => {
+    expect([
+      unfixed(sweptRules, RUN_BESIDE_REGEX, blockComment),
+      unfixed(sweptRules, RUN_BESIDE_REGEX, lineComment),
+    ]).toStrictEqual([[], []]);
+  });
+
+  it('[MK-06] migrate-schema keeps its fix and the comment beside a division', () => {
+    expect([
+      unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, blockComment),
+      unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, lineComment),
+    ]).toStrictEqual([[], []]);
   });
 });

@@ -6,11 +6,10 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const UNREACHABLE_ON_KIND = /unreachable\(\s*\w+\.kind\s*\)/u;
 const CAUSE_CALL = /\bcauseOf\(/u;
 const RETHROWING_SOURCES: readonly string[] = [
-  'tools/scripts/api-map.ts',
   'tools/scripts/api-report.ts',
   'tools/scripts/export-drift-report.ts',
   'tools/scripts/module-state-report.ts',
-  'tools/scripts/new-package.ts',
+  'packages/tools/new-package/src/new-package.ts',
   'tools/scripts/pack-offline.ts',
   'packages/tools/queue-verdict/src/queue-verdict.ts',
   'tools/scripts/render-export-migration.ts',

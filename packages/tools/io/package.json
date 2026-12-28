@@ -43,6 +43,12 @@
       "import": "./src/script-io-error.ts",
       "default": "./src/script-io-error.ts"
     },
+    "./test-times": {
+      "@better-effect/source": "./src/test-times.ts",
+      "types": "./src/test-times.ts",
+      "import": "./src/test-times.ts",
+      "default": "./src/test-times.ts"
+    },
     "./typescript-source": {
       "@better-effect/source": "./src/typescript-source.ts",
       "types": "./src/typescript-source.ts",

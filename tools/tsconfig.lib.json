@@ -11,6 +11,9 @@
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
+      "path": "../packages/tools/new-package/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
@@ -20,37 +23,31 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/worker-report/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/ai-sdlc/tools/process-docs/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/otel-report/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/package-check/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/entry/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
-      "path": "../packages/ai-sdlc/tools/pick/tsconfig.lib.json"
+      "path": "../ze-factory/support/pick/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/repo-checks/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/global-changes/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/repo-checks/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
@@ -65,19 +62,25 @@
       "path": "../packages/tools/queue-verdict/tsconfig.lib.json"
     },
     {
-      "path": "../packages/kernel/tsconfig.lib.json"
+      "path": "../packages/tools/io/tsconfig.lib.json"
     },
     {
       "path": "../packages/core/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/io/tsconfig.lib.json"
+      "path": "../packages/kernel/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/lint-config/tsconfig.lib.json"
     },
     {
       "path": "../packages/lint/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/changed-files/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/pr-size/tsconfig.lib.json"
     }
   ]
 }

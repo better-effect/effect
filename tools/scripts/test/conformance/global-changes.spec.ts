@@ -11,7 +11,7 @@ import {
   packageEntries,
   snapshotObjects,
 } from '../../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const fixtures = path.join(root, 'tools/fixtures/global-changes');
@@ -278,6 +278,12 @@ describe('PC-056 importing an entry changes no global', () => {
   it('[PC-056:24] a module that patches Object.prototype is reported under that name', async () => {
     expect(valueOf(await probe(fixture('adds-object-prototype.ts')))).toEqual([
       'added Object.prototype.leakedOnObjectPrototype',
+    ]);
+  });
+
+  it('[PC-056:25] [regression] a module that replaces next on the array iterator prototype is still reported', async () => {
+    expect(valueOf(await probe(fixture('replaces-array-iterator.ts')))).toEqual([
+      'changed ArrayIterator.prototype.next',
     ]);
   });
 });

@@ -1,6 +1,6 @@
 # RuleModule
 
-No summary yet.
+A lint rule in the form that a lint host loads.
 
 ```dts
 export interface RuleModule {

@@ -1,18 +1,8 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import { buildSite, createSiteCopies } from './support/site-copy.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '..');
-const TMP = path.join(ROOT, '.tmp');
-const ASTRO = 'astro';
 const BUILD_TIMEOUT_MS = 120_000;
 const EXPECTED_TITLE = 'better-effect';
 const EXPECTED_TAGLINE =
@@ -24,12 +14,6 @@ const LANDING = 'index.html';
 const INTRODUCTION = 'docs/index.html';
 const NOT_FOUND = '404.html';
 const EVERY_PAGE: readonly string[] = [LANDING, INTRODUCTION, NOT_FOUND];
-const PROJECT_ENTRIES: readonly string[] = [
-  'astro.config.ts',
-  'tsconfig.json',
-  'src',
-  'package.json',
-];
 const SIDEBAR_ENTRY = "{ slug: 'docs' }";
 const MISSING_ENTRY = "{ slug: 'missing' }";
 const SITE_HEADER = /<header\b[^>]*\bclass="header(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/header>/;
@@ -48,36 +32,8 @@ const LINKS_OUTSIDE_THE_SHELL = [
   `<footer><a href="${EXPECTED_REPOSITORY_URL}"></a><a href="${EXPECTED_FEED_URL}"></a></footer>`,
 ].join('');
 
-type Build = (config: {
-  readonly root: string;
-  readonly outDir: string;
-  readonly logLevel: 'error';
-}) => Promise<unknown>;
-
-const created: string[] = [];
+const copies = createSiteCopies('shell-');
 let builtDir = '';
-
-function tempDir(): string {
-  mkdirSync(TMP, { recursive: true });
-  const directory = mkdtempSync(path.join(TMP, 'shell-'));
-  created.push(directory);
-  return directory;
-}
-
-function isRecord(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
-}
-
-function isBuild(value: unknown): value is Build {
-  return typeof value === 'function';
-}
-
-async function buildSite(root: string, outDir: string): Promise<void> {
-  const astro: unknown = await import(ASTRO);
-  const build: unknown = isRecord(astro) ? Reflect.get(astro, 'build') : undefined;
-  if (!isBuild(build)) return Promise.reject(new Error('astro exports no build function'));
-  await build({ root, outDir, logLevel: 'error' });
-}
 
 function page(name: string): string {
   const file = path.join(builtDir, name);
@@ -99,12 +55,14 @@ const currentDocsTextOf = (html: string): string =>
   textOf(captured(CURRENT_DOCS_LINK, sidebarOf(html)));
 
 beforeAll(async () => {
-  builtDir = tempDir();
-  await buildSite(ROOT, builtDir);
+  const { root } = copies.copy();
+  const built = path.join(root, 'dist');
+  await buildSite(root, built);
+  builtDir = built;
 }, BUILD_TIMEOUT_MS);
 
 afterAll(() => {
-  for (const directory of created) rmSync(directory, { recursive: true, force: true });
+  copies.removeAll();
 });
 
 describe('website shell', () => {
@@ -149,16 +107,13 @@ describe('website shell', () => {
   it(
     '[SH-05] a sidebar entry without a page fails the build and names the missing slug',
     async () => {
-      const copy = tempDir();
-      for (const name of PROJECT_ENTRIES) {
-        cpSync(path.join(ROOT, name), path.join(copy, name), { recursive: true });
-      }
-      const configFile = path.join(copy, 'astro.config.ts');
+      const { root } = copies.copy();
+      const configFile = path.join(root, 'astro.config.ts');
       const original = readFileSync(configFile, 'utf8');
       const changed = original.replace(SIDEBAR_ENTRY, MISSING_ENTRY);
       expect(changed).not.toBe(original);
       writeFileSync(configFile, changed);
-      await expect(buildSite(copy, path.join(copy, 'dist'))).rejects.toThrow(/missing/);
+      await expect(buildSite(root, path.join(root, 'dist'))).rejects.toThrow(/missing/);
     },
     BUILD_TIMEOUT_MS,
   );

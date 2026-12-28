@@ -112,12 +112,12 @@ function fateOffenders(): readonly string[] {
 }
 
 describe('mapping provenance', () => {
-  it('points every MAPPING source at a line that mentions the member', () => {
+  it('[MPV-01] points every MAPPING source at a line that mentions the member', () => {
     const offenders = mappingOffenders();
     expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });
 
-  it('points every module fate at its Module disposition line', () => {
+  it('[MPV-02] points every module fate at its Module disposition line', () => {
     const offenders = fateOffenders();
     expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });

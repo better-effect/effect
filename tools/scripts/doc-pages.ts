@@ -13,7 +13,7 @@ import {
   statEntry,
   writeText,
 } from './airlocks/doc-pages-io.ts';
-import { readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { readPackages, resolveMainEntry } from './package-exports.ts';
 import { DOCS_FOLDER, EXAMPLES_HEADING, PAGE_SUFFIX } from './doc-pages-model.ts';
 import type { Page, PageProblem } from './doc-pages-model.ts';
 import {
@@ -151,7 +151,7 @@ function existingPages(
   return names.ok ? textsOf(folder, docs, names.value) : names;
 }
 
-function pagesOfEntry(folder: string, dir: string): Read<readonly Page[]> {
+export function pagesOfEntry(folder: string, dir: string): Read<readonly Page[]> {
   const entry = resolveMainEntry(dir, '.');
   if (entry.file === undefined) return bad([failure(`${folder}: ${entry.absent ?? ''}`)]);
   const read = settle(readEntry(dir, entry.file));

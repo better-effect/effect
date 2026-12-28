@@ -1,13 +1,15 @@
 import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { isValueDefinition, valueVariable } from '../kit/const-base.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
-import { scopeAt } from '../kit/node-guards.ts';
+import { scopeOf } from '../kit/imports.ts';
+import { quoteString } from '../kit/text.ts';
 import { failureClassesOf } from './no-instanceof-failure/classes.ts';
-import type { FailureClass } from './no-instanceof-failure/classes.ts';
+import type { FailureClass, FailureClasses } from './no-instanceof-failure/classes.ts';
 import { isTypedFailureOperand, needsParens } from './no-instanceof-failure/operand.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -29,6 +31,26 @@ function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean
   );
 }
 
+function isOptionalParameter(definition: {
+  readonly type: string;
+  readonly name: unknown;
+}): boolean {
+  const { type, name } = definition;
+  return type === 'Parameter' && isRecord(name) && name['optional'] === true;
+}
+
+function isTypedOperand(
+  classes: FailureClasses | undefined,
+  scope: Scope | null,
+  name: string,
+): boolean {
+  const variable = valueVariable(scope, name);
+  if (classes === undefined || variable === undefined) return false;
+  const definition = variable.defs.find(isValueDefinition);
+  if (definition !== undefined && isOptionalParameter(definition)) return false;
+  return isTypedFailureOperand(variable.scope, name, classes.visibleFrom(variable.scope));
+}
+
 export const noInstanceofFailureRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-instanceof-failure',
@@ -48,10 +70,8 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
     defaultOptions: [DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS],
     createOnce: (context) => {
       let listed: readonly string[] = DEFAULT_FAILURE_CLASSES;
-      let classes: ReadonlyMap<string, FailureClass> = new Map();
+      let classes: FailureClasses | undefined;
       const key = FAILURE_TAG_KEYS[0] ?? 'name';
-
-      const scopeOf = (node: NodeRecord): Scope | null => scopeAt(context.sourceCode, node);
 
       const rewrite = (
         binary: NodeRecord,
@@ -61,11 +81,11 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
         if (found.derived || found.tag === undefined) return undefined;
         if (left['type'] !== 'Identifier') return undefined;
         const name = String(left['name']);
-        if (!isTypedFailureOperand(scopeOf(left), name, classes)) return undefined;
+        if (!isTypedOperand(classes, scopeOf(context, left), name)) return undefined;
         const parent = parentOf(binary);
         const negated = isNegation(parent, binary);
         const outer = negated && parent !== undefined ? parent : binary;
-        const comparison = `${name}.${key} ${negated ? '!==' : '==='} '${found.tag}'`;
+        const comparison = `${name}.${key} ${negated ? '!==' : '==='} ${quoteString(found.tag)}`;
         const text = needsParens(parentOf(outer), outer) ? `(${comparison})` : comparison;
         return { range: rangeOf(outer), text };
       };
@@ -82,7 +102,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
           for (const [local, imported] of coreNames(program)) {
             if (imported === 'TimeoutLimitError') timeouts.push(local);
           }
-          classes = failureClassesOf(program, timeouts, listed);
+          classes = failureClassesOf(context, program, timeouts, listed);
         },
         BinaryExpression(node: Node): void {
           const binary = asRecord(node);
@@ -91,7 +111,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
           const left = binary['left'];
           if (!isRecord(right) || right['type'] !== 'Identifier' || !isRecord(left)) return;
           const name = String(right['name']);
-          const found = classes.get(name);
+          const found = classes?.at(scopeOf(context, right), name);
           if (found === undefined) return;
           const edit = rewrite(binary, left, found);
           context.report({

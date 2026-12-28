@@ -264,7 +264,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 "`Cache.make`. A map with a lookup function and an opinion about concurrency."
 
-```ts
+```ts reference
 const lengthOf = memo(async (key: string) => ok(key.length), { key: (k) => k, ttl: 60_000, capacity: 100 });
 // three concurrent callers, one lookup
 await use(all([lengthOf("a"), lengthOf("a"), lengthOf("a")], { concurrency: "unbounded" }));
@@ -386,7 +386,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 "`Brand.nominal`. A type assertion that writes its own documentation."
 
-```ts
+```ts reference
 type UserId = string & { readonly __brand: "UserId" };
 const UserId = (s: string) => s as UserId;                         // Brand.nominal: no check
 
@@ -474,7 +474,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Contr
 
 "`Effect.whileLoop`. A `while` loop, minus the `while`."
 
-```ts
+```ts reference
 const doubled = await use(all([1, 2, 3, 4, 5].map((n) => task(n)), { concurrency: 2 }));
 let state = 1; const results: number[] = [];
 while (state <= 5 && !signal.aborted) { results.push(await use(step(state))); state++; }
@@ -547,7 +547,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "Do no
 
 "`Effect.Do`. A starting gun for a race that has no other runners."
 
-```ts
+```ts reference
 const timed = <A, E, R>(task: Op<A, E, R>) =>
   op<{ errors: E; deps: R }>('timed')(async ({ use, now }) => {
     const start = now();
@@ -663,7 +663,7 @@ Target: better-effect page "Guidelines". Reason: Still useful: entry-point patte
 
 "`NodeRuntime.runMain`. Your `process.on('SIGINT')`, in a trench coat."
 
-```ts
+```ts reference
 import { runMain } from "./airlocks/main.ts";
 runMain(app, deps);   // SIGINT/SIGTERM abort the signal, disposal runs LIFO, exit code from the Result
 ```
@@ -727,7 +727,7 @@ Target: better-effect page "Errors" (`recover`) plus "Plain data: use the platfo
 
 "`Match.exhaustive`. A `switch` that has read a lot of Haskell."
 
-```ts
+```ts reference
 type Event = { kind: "fetch" } | { kind: "success"; data: string } | { kind: "error"; error: Error } | { kind: "cancel" };
 const label = (e: Event): string => {
   switch (e.kind) {
@@ -884,7 +884,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Deferred.make`. `Promise.withResolvers`, with `Result` as the type argument for the sad path."
 
-```ts
+```ts reference
 const d = Promise.withResolvers<Result<string, TimedOut>>();
 d.resolve(ok("hello world"));                  // the first call wins; later calls are ignored
 const r = await d.promise;                      // check r.kind
@@ -975,7 +975,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 "`Fiber`. A promise that read a book about operating systems."
 
-```ts
+```ts reference
 await scope(async (group) => {
   const h = group.spawn(fib(10));                 // Effect.forkChild
   const result = await h;                     // Fiber.join
@@ -1043,7 +1043,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Latch`. A boolean you can `await`."
 
-```ts
+```ts reference
 const ready = Promise.withResolvers<void>();          // one-shot: a Latch that never closes again
 ready.resolve();
 await use(ready.wait);
@@ -1115,7 +1115,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`PubSub`. A queue that learned to share."
 
-```ts
+```ts reference
 const t = topic<string>({ capacity: 16, overflow: "drop-oldest" });  // sliding; option names assumed
 await using sub = t.subscribe();                                       // AsyncIterable + AsyncDisposable
 await use(t.publish("hello"));
@@ -1267,7 +1267,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 "`Semaphore.withPermits`. A lock that learned arithmetic."
 
-```ts
+```ts reference
 const sem = semaphore(3);
 await use(sem.with(task, { permits: 2 }));          // released on success, failure and abort
 { await using permit = await sem.acquire(); /* critical section */ }
@@ -1275,7 +1275,7 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
-- `Effect.withLogSpan` → `traced("name", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
+- `Effect.withLogSpan` → `traced("loadUser", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
 - Partitioned permits → N-C10-01; resize → Q-C11-06
 
 ## Use these instead
@@ -1353,7 +1353,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`). Reason: Di
 
 "`Config.Port("PORT")`. A parser for a number with a very specific address."
 
-```ts
+```ts reference
 const AppConfig = z.object({
   HOST: z.string().check(z.minLength(1)),
   PORT: z.prefault(z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65535)), "8080"),
@@ -1422,7 +1422,7 @@ Target: better-effect page "Plain data: use the platform", section "Decimals (up
 "`BigDecimal.fromStringUnsafe`. Because `decimal.js` felt too short."
 
 Minor units, no library:
-```ts
+```ts reference
 const cents = 1999n;                       // BigDecimal.make(1999n, 2)
 const total = cents * 3n;                  // BigDecimal.multiply
 const label = new Intl.NumberFormat("en", { style: "currency", currency: "EUR" }).format(Number(total) / 100);
@@ -1498,7 +1498,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Failures, 
 
 "`Cause`. A stack trace that went to law school."
 
-```ts
+```ts reference
 const r = await use(settle(op)); // one of four kinds: 'ok' | 'failure' | 'defect' | 'aborted'
 ```
 
@@ -1627,7 +1627,7 @@ Target: better-effect page "Errors", section "Defining errors with NamedError (u
 
 "`Data.TaggedEnum`. A discriminated union, with a lawyer."
 
-```ts
+```ts reference
 type State = { kind: "Loading" } | { kind: "Ready"; data: string };      // Data.TaggedEnum
 const isReady = (s: State): s is Extract<State, { kind: "Ready" }> => s.kind === "Ready";   // $is
 class NotFound extends NamedError("NotFound")<{ id: string }> {}             // Data.TaggedError
@@ -1758,7 +1758,7 @@ Target: better-effect page "Plain data: use the platform", section "Durations (u
 
 "`Duration.weeks`. For when `7 * 24 * 60 * 60 * 1000` looked too honest."
 
-```ts
+```ts reference
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, WEEK = 7 * 24 * HOUR;
 ```
 
@@ -2022,7 +2022,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`), section "S
 
 "`Redacted.value`. A getter with a grudge."
 
-```ts
+```ts reference
 const apiKey = redacted(process.env.API_KEY!);
 console.log(String(apiKey), JSON.stringify({ apiKey }));   // "<redacted>", {"apiKey":"<redacted>"}
 const headerValue = reveal(apiKey);                         // the one greppable place
@@ -2090,7 +2090,7 @@ Target: better-effect page "Result" (`@better-effect/core`). Reason: `Result` is
 
 "`Result.mapBoth`. For when you wanted `if` twice."
 
-```ts
+```ts reference
 type Result<A, E> = { ok: true; value: A } | { ok: false; error: E };
 const r: Result<number, string> = ok(1);
 if (r.kind === 'ok') console.log(r.value); else console.error(r.error);
@@ -2151,7 +2151,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Collecting
 
 "`Effect.validate`. `Promise.allSettled`, with a non-empty array of regrets."
 
-```ts
+```ts reference
 const rs = await use(allSettled(inputs.map(check), { concurrency: 4 }));    // Effect.validate / partition
 const errors = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]));
 const values = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : []));
@@ -2225,7 +2225,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Transformi
 
 "`Effect.flip`. Swapping the channels, in case you got attached to the old ones."
 
-```ts
+```ts reference
 const r = await use(settle(op));
 if (r.kind === "failure") return fail(new Wrapped({ cause: r.error }));    // mapError
 if (r.kind === "ok" && r.value < 0) return fail(new Negative({ value: r.value }));   // filterOrFail
@@ -2301,7 +2301,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Expected er
 
 "`Effect.catchTag`. A `switch` on a string, with a type-level hat."
 
-```ts
+```ts reference
 const handled = recover(fetchUser, {                      // every declared tag must be covered
   NotFound: async () => ok(guest),
   Unauthorized: (e) => fail(new Forbidden({ reason: e.reason })),
@@ -2362,7 +2362,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Fallbacks 
 
 "`Effect.firstSuccessOf`. A `for` loop with a better publicist."
 
-```ts
+```ts reference
 for (const alt of alternatives) {
   const r = await use(settle(alt));
   if (r.kind === "ok") return r.value;
@@ -2421,19 +2421,17 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 "`Effect.matchCauseEffect`. A `switch`, in a four-word trench coat."
 
-```ts
+```ts reference
 const r = await use(settle(op));
-switch (r.kind) {
-  case "ok": return render(r.value);
-  case "failure": return renderError(r.error);
-  case "defect": throw r.defect;
-  case "aborted": return undefined;
-}
+if (r.kind === "ok") return render(r.value);
+if (r.kind === "failure") return renderError(r.error);
+if (r.kind === "defect") throw r.defect;
+return undefined; // aborted
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches of the switch
+- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`
@@ -2539,7 +2537,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`). Reaso
 
 "`Effect.retry`. A `for` loop with a sleep, now with a policy."
 
-```ts
+```ts reference
 const result = await use(retry(fetchUser, { times: 5, delay: 200, retryOnError: (e) => e.name === "Timeout" }));
 ```
 
@@ -2594,7 +2592,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Seeing eve
 
 "`Effect.sandbox`. Opening the box to find out it was a `switch`."
 
-```ts
+```ts reference
 const r = await use(settle(op));                    // Effect.sandbox + catch
 if (r.kind === "failure") return fail(r.error);
 if (r.kind === "defect") throw r.defect;       // Effect.failCause to restore

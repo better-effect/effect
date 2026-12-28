@@ -48,6 +48,11 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
     "import { runMain } from '@better-effect/core';",
     'console.log(typeof runMain);',
   ]),
+  'docs/agent-guide/guide.md': page('ts', [
+    "import { z } from 'zod/mini';",
+    "console.log(z.parse(z.string(), 'a'));",
+  ]),
+  'docs/agent-guide/notes.txt': page('ts', ["const unread: number = 'x';"]),
   [`${DOCS}/missing-package.md`]: page('ts', [
     "import { gone } from '@better-effect/not-a-package';",
     'console.log(gone);',
@@ -55,7 +60,7 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
   [`${DOCS}/signatures.md`]: page('dts', ['export declare const answer: number;']),
   'docs/recipes/recipe.md': page('ts', ["const wrong: number = 'x';", 'console.log(wrong);']),
   'packages/alpha/README.md': page('ts', ["const unread: number = 'x';"]),
-  'docs/other.md': page('ts', ["const unread: number = 'x';"]),
+  'docs/other.md': page('ts', ["const unread: number = 'x';", 'console.log(unread);']),
 };
 
 const reports: DocSampleReport[] = [];
@@ -76,15 +81,18 @@ const scratchNames = (): ReadonlySet<string> =>
     ? new Set(readdirSync(SCRATCH_PARENT).filter((name) => name.startsWith('run-')))
     : new Set();
 
-const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
-
-function leftoversSince(before: ReadonlySet<string>): readonly string[] {
+async function leftoversSince(before: ReadonlySet<string>): Promise<readonly string[]> {
   const deadline = Date.now() + SETTLE_MS;
-  let extra = [...scratchNames()].filter((name) => !before.has(name));
-  while (extra.length > 0 && Date.now() < deadline) {
-    Atomics.wait(SLEEP_CELL, 0, 0, POLL_MS);
-    extra = [...scratchNames()].filter((name) => !before.has(name));
-  }
+  let extra: readonly string[] = [];
+  await expect
+    .poll(
+      () => {
+        extra = [...scratchNames()].filter((name) => !before.has(name));
+        return extra.length === 0 || Date.now() >= deadline;
+      },
+      { interval: POLL_MS, timeout: 2 * SETTLE_MS },
+    )
+    .toBe(true);
   return extra;
 }
 
@@ -93,8 +101,8 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
     () => {
       const report = sharedReport();
-      expect(report.pages).toBe(14);
-      expect(report.samples).toBe(13);
+      expect(report.pages).toBe(16);
+      expect(report.samples).toBe(15);
       expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
       expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
       expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
@@ -106,6 +114,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
           `${DOCS}/rejects.md`,
           `${DOCS}/throws.md`,
           `${DOCS}/type-error.md`,
+          'docs/other.md',
           'docs/recipes/recipe.md',
         ].toSorted(),
       );
@@ -226,7 +235,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
 
   it(
     '[DX-28] after a passing run and after a failing run, the scratch parent holds no run folder that was not there before',
-    () => {
+    async () => {
       const before = scratchNames();
       const passing = runDocSamples({
         pageRoot: pageRootWith({ [`${DOCS}/ok.md`]: PAGES[`${DOCS}/ok.md`] ?? [] }),
@@ -234,7 +243,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       });
       expect(passing.problems).toStrictEqual([]);
       expect(passing.samples).toBe(1);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
       const failing = runDocSamples({
         pageRoot: pageRootWith({
           [`${DOCS}/type-error.md`]: PAGES[`${DOCS}/type-error.md`] ?? [],
@@ -243,23 +252,39 @@ describe('doc sample run: the whole gate over fixture pages', () => {
         workspace: WORKSPACE,
       });
       expect(failing.problems.length).toBeGreaterThan(0);
-      expect(leftoversSince(before)).toStrictEqual([]);
+      expect(await leftoversSince(before)).toStrictEqual([]);
     },
     RUN_TIMEOUT_MS,
   );
 
   it(
-    '[DX-30] a README.md next to the packages and a docs/other.md are not read, and a page under docs/recipes is read',
+    '[DX-30] a README.md next to packages is not read, and pages at any depth under docs are read',
     () => {
       const report = sharedReport();
       expect(problemsOf(report, 'packages/alpha/README.md')).toStrictEqual([]);
-      expect(problemsOf(report, 'docs/other.md')).toStrictEqual([]);
+      const other = problemsOf(report, 'docs/other.md');
+      expect(other).toHaveLength(1);
+      expect(other[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
       const recipe = problemsOf(report, 'docs/recipes/recipe.md');
       expect(recipe).toHaveLength(1);
       expect(recipe[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
     },
     RUN_TIMEOUT_MS,
   );
+
+  it(
+    '[DX-40] an agent-guide page with a zod/mini sample runs and counts as a sample',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, 'docs/agent-guide/guide.md')).toStrictEqual([]);
+      expect(report.samples).toBe(15);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it('[DX-41] [regression] a text file in the agent guide is not read', () => {
+    expect(problemsOf(sharedReport(), 'docs/agent-guide/notes.txt')).toStrictEqual([]);
+  });
 });
 
 describe('doc sample run: pages with nothing to run', () => {
@@ -267,12 +292,43 @@ describe('doc sample run: pages with nothing to run', () => {
 
   it('[DX-29] a page root with no page, and a page with only dts blocks, give zero samples and no problem', () => {
     const empty = runDocSamples({ pageRoot: pageRootWith({}), workspace: WORKSPACE });
-    expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [] });
+    expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [], references: 0 });
     const signatures = runDocSamples({
       pageRoot: pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] }),
       workspace: WORKSPACE,
     });
-    expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [] });
+    expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [], references: 0 });
+  });
+
+  it('[DOCI-11] acceptance DC-11: docs pages are read at every depth and package docs stay one level deep', () => {
+    const report = runDocSamples({
+      pageRoot: pageRootWith({
+        'docs/deep/er/page.md': page('ts', ['const answer = 42;', 'console.log(answer);']),
+        'packages/alpha/docs/sub/page.md': page('ts', ["const answer: number = 'text';"]),
+      }),
+      workspace: WORKSPACE,
+    });
+    expect(report.pages).toBe(1);
+    expect(report.samples).toBe(1);
+    expect(report.problems).toStrictEqual([]);
+  });
+
+  it('[DOCI-12] acceptance DC-12: main reports reference blocks before the unchanged summary', () => {
+    capture.logs.splice(0);
+    capture.errors.splice(0);
+    const root = pageRootWith({
+      [`${DOCS}/references.md`]: [
+        ...fenced('ts reference', ['not valid TypeScript']),
+        ...fenced('typescript reference', ['also not valid TypeScript']),
+        ...fenced('ts', ['const answer = 42;', 'console.log(answer);']),
+      ],
+    });
+    expect(main(['--pages', root], WORKSPACE)).toBe(0);
+    expect(capture.logs).toStrictEqual([
+      'doc-samples: 2 reference blocks, not checked',
+      'doc-samples: 0 problems in 1 samples of 1 pages',
+    ]);
+    expect(capture.errors).toStrictEqual([]);
   });
 
   it('[DX-31] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {
