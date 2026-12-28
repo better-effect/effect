@@ -31,6 +31,14 @@ const DEEP = `interface Deep<T, N extends unknown[]> { next: N['length'] extends
 export declare function create(): Deep<AbortSignal, []>;
 `;
 
+const forwarded = (body: string): string =>
+  `type Deep<S, A, N extends unknown[]> = ${body}; type Held<B> = Deep<AbortSignal, B, []>;
+export interface Gate<B> { readonly late: Held<B[]> }
+`;
+
+const ENDS = "{ next: N['length'] extends 3 ? { send(signal: S): void } : Deep<S, A, [...N, 0]> }";
+const GROWS = `{ ${methods(3, 'Deep<S, [A, B], [...N, 0]>')} late: N['length'] extends 12 ? { send(signal: S): void } : 0 }`;
+
 const checked = (source: string) =>
   reportOk(
     createFixtureRoot({ demo: source }),
@@ -93,6 +101,25 @@ describe('lint-api signal walk budget', () => {
     () => {
       const source = `${lateType(3, 12)}export interface Gate<B> { readonly late: Late<AbortSignal, B, []> }\n`;
       expect(checked(source)).toStrictEqual(stopsOf('Gate'));
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[WB-07] a forwarding alias of a type that ends hides no signal (invalid)',
+    () => {
+      const found = checked(forwarded(ENDS));
+      expect(found.map(({ rule, line, stopped }) => ({ rule, line, stopped }))).toStrictEqual([
+        { rule: 'signal-in-options', line: 1, stopped: false },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[WB-08] a stop below a forwarding alias is reported (exceptional)',
+    () => {
+      expect(checked(forwarded(GROWS))).toStrictEqual(stopsOf('Gate'));
     },
     CHECK_TIMEOUT_MS,
   );
