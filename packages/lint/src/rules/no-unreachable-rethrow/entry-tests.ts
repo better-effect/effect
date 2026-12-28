@@ -9,6 +9,7 @@ export interface Subject {
   readonly context: Context;
   readonly root: Variable;
   readonly path: string;
+  readonly isExpanded?: true;
 }
 
 export interface Fact extends KindFilter {
@@ -68,8 +69,10 @@ function logicalFacts(subject: Subject, test: NodeRecord, truth: boolean): Facts
 }
 
 function storedFacts(subject: Subject, test: NodeRecord, truth: boolean): Facts {
+  if (subject.isExpanded === true) return undefined;
   const value = storedValue(subject, test);
-  return value === undefined ? undefined : testFacts(subject, value, truth);
+  if (value === undefined) return undefined;
+  return testFacts({ ...subject, isExpanded: true }, value, truth);
 }
 
 function directFacts(subject: Subject, test: NodeRecord, truth: boolean): Facts {
