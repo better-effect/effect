@@ -80,7 +80,7 @@ Eleven reason classes, each with an `isRetryable` getter, inside a wrapper whose
 
 ### Recipe: mapping driver errors today (PostgreSQL through `pg`)
 
-```ts
+```ts reference
 import { NamedError, airlock, op, recover } from '@better-effect/core';
 import { PostgresError } from 'pg-error-enum';
 

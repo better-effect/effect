@@ -79,6 +79,19 @@ function withOwnPush(d: EffectDeps, i: EffectInput, pull: PullSnapshot): Op<Pull
   });
 }
 
+function seenPull(
+  d: EffectDeps,
+  read: Op<PullSnapshot, TrackerError>,
+): Op<PullSnapshot, TrackerError> {
+  const { sawPull } = d;
+  if (sawPull === undefined) return read;
+  return op<{ errors: TrackerError }>('effect-seen-pull')(async (ctx) => {
+    const pull = await ctx.use(read);
+    sawPull(pull);
+    return pull;
+  });
+}
+
 function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
   const n = i.order.issue.number;
   return op<{ errors: TrackerError }>('effect-pull-side')(async (ctx) => {
@@ -86,7 +99,7 @@ function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
     const number = knownPullOf(d, i) ?? (await ctx.use(tracker.openPullOf(`issue-${String(n)}`)));
     if (number === undefined) return { pull: undefined, pullComments: [] };
     const [pull, pullComments] = await ctx.use(
-      all([tracker.pull(number), tracker.comments(number)]),
+      all([seenPull(d, tracker.pull(number)), tracker.comments(number)]),
     );
     return { pull: await ctx.use(withOwnPush(d, i, pull)), pullComments };
   });
