@@ -170,7 +170,7 @@ describe('[app-layout] the stage alone', () => {
   });
 
   it(
-    '[AL-02] the files type-check with each module resolution, also beside a kept config.ts',
+    '[AL-02] [regression] the files type-check with each module resolution, also beside a kept config.ts',
     async () => {
       const own = { 'src/config.ts': OWN_CONFIG };
       expect(await problemsIn(await realLayout(FIXTURE_TSCONFIG))).toStrictEqual([]);
@@ -185,7 +185,7 @@ describe('[app-layout] the stage alone', () => {
   );
 
   it(
-    '[AL-03] config takes the default and the override of the environment',
+    '[AL-03] [regression] config takes the default and the override of the environment',
     async () => {
       const dir = await realLayout(FIXTURE_TSCONFIG, { 'probe.ts': PROBE });
       const args = ['--conditions=@better-effect/source', 'probe.ts'];
@@ -196,7 +196,7 @@ describe('[app-layout] the stage alone', () => {
   );
 
   it(
-    '[AL-04] check reports nothing in the generated files',
+    '[AL-04] [regression] check reports nothing in the generated files',
     async () => {
       const fresh = await realLayout(FIXTURE_TSCONFIG);
       expect(await reportedIn(fresh, ['src/config.ts', 'src/deps.ts'])).toStrictEqual([]);
@@ -248,7 +248,7 @@ describe('[app-layout] the stage alone', () => {
     expect(world.writes).toStrictEqual(expected.map((name) => at(ROOT, name)));
   });
 
-  it('[AL-07] a project with no app folder gets one line and no file', async () => {
+  it('[AL-07] [regression] a project with no app folder gets one line and no file', async () => {
     const line = 'init: no app layout written (no app folder found)';
     const library = worldWith({ 'nx.json': '{}', 'libs/x/src/index.ts': '' });
     expect((await layoutIn(library, { layout: 'monorepo' })).lines).toStrictEqual([line]);
@@ -373,7 +373,7 @@ describe('[app-layout] inside upgrade', () => {
     expect(other.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
   });
 
-  it('[AL-11] upgrade passes the layout, its override and --only to the stage', async () => {
+  it('[AL-11] [regression] upgrade passes the layout, its override and --only to the stage', async () => {
     const apps = { 'nx.json': '{}', ...appAt('apps/a'), ...appAt('apps/b') };
     const every = pipelineWorld(apps);
     await valueOfOp(upgrade(pipelineOptions(), every.ports));
