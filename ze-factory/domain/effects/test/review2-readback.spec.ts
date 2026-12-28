@@ -1,7 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { TrackerComment } from '@better-effect/zf-model';
-import { readBack } from '../src/effects.ts';
+import { readBack } from '../src/effect-back.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { CLAIM_ID, LOGIN, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
@@ -41,7 +41,7 @@ const conflict = {
   bodyFile: 'bodies/0.md',
 } as const;
 
-describe('read-back: unit tests generated from this BDD description: Given an effect whose write may have landed, When the runner reads the tracker back, Then a comment counts only when it is newer than the claim comment of the run, and a label, close or comment on an issue that a file-issue made is read on that issue', () => {
+describe('the read-back of comments, labels and closes', () => {
   it('[BAK-01] m4: an identical comment of an earlier round, older than the claim, is not the receipt', async () => {
     const bench = seedBench({ state: 'code-review', comments: [commentOf(CLAIM_ID - 100, BODY)] });
     const back = await run(readBack(jobOf(bench, conflict)));

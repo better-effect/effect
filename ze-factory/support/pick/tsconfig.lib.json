@@ -22,6 +22,9 @@
     },
     {
       "path": "../../../packages/schedule/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/entry/tsconfig.lib.json"
     }
   ]
 }

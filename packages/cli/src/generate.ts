@@ -105,7 +105,7 @@ export async function generateModules(
       continue;
     }
     const text = textOfModule(id, project);
-    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(text) : text);
+    await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
     result.push({ module: id, path: id, status: 'written' });
   }
   return result;

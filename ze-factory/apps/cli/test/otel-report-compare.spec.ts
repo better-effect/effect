@@ -320,6 +320,28 @@ describe('otel-report compare', () => {
     expect(comparisonLines(undefined, AGENTS)).toEqual([]);
   });
 
+  it('[OTC-5295-1] a job task in the docs folder of its package is the first task read, and its steps are on the path (valid)', () => {
+    const task = 'work/jobs/heal/docs/task.md';
+    const step = 'work/jobs/heal/docs/find.md';
+    const places = placesOf({ ...LAYOUT, jobs: 'work/jobs' });
+    const docs = new Map([
+      [AGENTS, `# A\n\n<switch>\n\n- Otherwise: read \`${task}\`.\n\n</switch>\n`],
+      [task, `# Task: heal\n\n<steps>\n\n1. \`${step}\`\n\n</steps>\n`],
+      [step, responsibility('Find')],
+    ]);
+    expect(entryTaskOf(reads(AGENTS, task, step), places)).toBe(task);
+    expect(expectedPath(docs, task, places)?.nodes.get(task)).toStrictEqual({
+      file: task,
+      kind: 'task',
+      children: [step],
+    });
+    expect(branchFiles(docs.get(AGENTS) ?? '', places)).toStrictEqual([task]);
+    const layoutWith = (folder: string) =>
+      parseOptions([...LAYOUT_ARGS, '--jobs-folder', folder], {})?.layout;
+    expect(layoutWith('work/jobs')).toStrictEqual({ ...LAYOUT, jobs: 'work/jobs' });
+    expect(layoutWith('')).toBeUndefined();
+  });
+
   it('[OTC-09] the entry is the first task read after AGENTS.md; without AGENTS.md the first task read, and the line says so', () => {
     expect(entryTaskOf(reads(WATCH, AGENTS, WORK), PLACES)).toBe(WORK);
     expect(entryTaskOf(reads(WATCH, UPDATE), PLACES)).toBe(WATCH);

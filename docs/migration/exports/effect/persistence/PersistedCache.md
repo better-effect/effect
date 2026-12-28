@@ -33,7 +33,7 @@ A cache in front of a cache, configured with a class describing the question. Th
 
 Today, with what G2 already has (`memo` is the memory tier, the op body is the persistent tier):
 
-```ts
+```ts reference
 import { op, run } from '@better-effect/core';
 import { memo } from '@better-effect/cache';
 import { decode } from '@better-effect/schema';
