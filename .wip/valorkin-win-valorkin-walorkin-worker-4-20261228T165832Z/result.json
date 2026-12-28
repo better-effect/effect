@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T165832Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Round 4 finding fixed: the changed-lint baseline holds the 8 compat rule digests. Locals renamed to the Id spelling. At RED, 47 of 176 cases in 14 changed specs fail on stubs and missing rows, and CLB-1 fails until GREEN registers the rules.",
+  "verification": "User scenario, expected result, evidence at RED per criterion. 1: kept marker under migrate-from-effect -> one warning, exit 0; CPG-01..04, NLR-01..06/09/10, CP-14..16 fail. 2: unknown marker or taken id -> generation fails and names it; CPG-05..09, CPG-1471-1 fail. 3: hand edit of a generated part -> drift names rule and part; CPD-01..14, NLR-11 fail. 4: other presets -> no compat rule; NLR-07 fails on its first expectation. 5: pnpm check passes after GREEN; CPD-09/10, CPG-10, GP-14, RCV-09, CDR-16, CLB-1 fail now. 6: race stays an error; NLR-08, CP-17 pass as regressions, CP-05, CP-15 fail on absent compat entries. Read: test-report-r2-2.md and r2-3.md (176 cases, 47 failed: 25 NotImplemented, 22 AssertionError; CLB-1 failed, 8 rows). test-report-r1.md: with a throwaway patch CLB-1 printed the 8 lines. test-report-r2.md: same patch plus the fixture, 6 cases, 0 failed. Target-run logs of typecheck and lint for lint, cli, tools-repo-checks and of tools changed-lint show exit 0; they ran after the renames and before the JSON fixture edit.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "9513275720ec713877e31bd6b60b60b3c4501fef",
+    "message": "test(lint): save the eight compat rule digests in the changed-lint baseline (DL-236)"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}
