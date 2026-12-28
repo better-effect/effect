@@ -54,6 +54,7 @@ describe('DL-95 rule renames', () => {
   });
 
   it('[RRN-03] no preset holds an old id', () => {
+    expect(ALL_RENAMES).not.toHaveLength(0);
     for (const preset of Object.values(presets)) {
       for (const [oldId] of ALL_RENAMES) expect(Object.keys(preset)).not.toContain(full(oldId));
     }
