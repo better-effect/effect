@@ -26,6 +26,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'joinable',
   'linkAbort',
   'monotonicNow',
+  'onAborted',
   'reportEnding',
   'resolveContext',
   'restOfWait',
@@ -33,7 +34,6 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'rethrowDefect',
   'sinkOf',
   'startAbandonable',
-  'waitOrAbort',
   'withSink',
 ];
 
@@ -248,7 +248,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[regression] the root entry exports none of the 35 plumbing names', async () => {
+  it('[regression] the root entry exports none of the plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
