@@ -90,4 +90,19 @@ describe('process layout: unit tests generated from this BDD description: Given 
     expect(processPathsIn(text, LAYOUT)).toStrictEqual([page, 'work/jobs/heal/docs/task.md']);
     expect(processPathsIn(text, OLD)).toStrictEqual([]);
   });
+
+  it('[PLY-08] an unclear path that can name a process page is a process path, and a clear code path is none (valid, near miss)', () => {
+    for (const [file, expected] of [
+      ['work/jobs/heal/src/../docs/task.md', true],
+      ['work\\jobs\\heal\\docs\\task.md', true],
+      ['work/jobs/heal/Docs/task.md', true],
+      ['Handbook/tasks/run.md', true],
+      ['"handbook/a\\tb.md"', true],
+      ['"work/jobs/heal/src/a\\tb.ts"', true],
+      ['./work/jobs/heal/src/job.ts', false],
+      ['work/jobs/heal/src/Docs.ts', false],
+    ] as const) {
+      expect([file, isProcessPath(file, LAYOUT)]).toStrictEqual([file, expected]);
+    }
+  });
 });
