@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T194620Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "The reviewed RED cases and plan changes are handed to red review at ce899467d1578d4edc23a18bf8dcaac39ce643af. TCH-08 checks error identity and RB-941-1 separates the kept package fixture from the Node-only package.",
+  "verification": "Read the approved round 8 criteria evidence in inputs/issue-comments.json and the director's round 9 report. AC1, logger sees ordered events and ok: [TCH-01]. AC2, failure or defect preserves the value and emits error before asyncStart: [TCH-02,03,09,10]. AC3, abort keeps its reason: [TCH-04,11]. AC4, no subscriber preserves the result without reading context: [TCH-06]. AC5, child events end before parent: [TCH-05]. AC6, events omit secret deps: [TCH-07]. AC7, error-only listener gets the exact failure object: updated [TCH-08]. AC8, Node-tagged package is excluded and other package remains: updated [RB-941-1]. AC9, prior hook, kernel entry, raw-site and options specs in the approved evidence pass, including [RH-01]. AC10, the director reports required checks passed at ce899; its remaining .oxlintrc main merge and changed-lint findings outside RED tests are assigned to GREEN. AC11, changed or throwing context fields preserve results and reported values: approved evidence [TCH-12–17] and [RFO-01–07]. The round 8 approval records the test evidence; work-order-9.md records the checks at the handoff head.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/review-response.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
