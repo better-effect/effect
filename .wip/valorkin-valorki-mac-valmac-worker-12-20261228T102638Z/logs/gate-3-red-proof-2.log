@@ -1,0 +1,1879 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T11:02:09.943Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2090/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 3,
+    "tests": 72,
+    "failedTests": 36,
+    "passedTests": 36,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1162,
+    "build": 73,
+    "tests": 1089
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/mapping-frozen.spec.ts :: mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main
+
+repro:
+
+```bash
+pnpm exec rstest 'test/mapping-frozen.spec.ts' --testNamePattern 'mapping tables are deeply frozen > \[FM-08\] MAPPING_HASH is the hash of the entries on main'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/mapping-frozen.spec.ts",
+  "project": "rstest",
+  "fullName": "mapping tables are deeply frozen > [FM-08] MAPPING_HASH is the hash of the entries on main",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'ddc6a733713cefbc691a9a8547c389559cc54…' to be 'e4dd500c7bc595366bf6d5e62ee9316672ac5…' // Object.is equality",
+      "topFrame": {
+        "file": "test/mapping-frozen.spec.ts",
+        "line": 55,
+        "column": 26,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/mapping-frozen.spec.ts",
+      "line": 55
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- e4dd500c7bc595366bf6d5e62ee9316672ac51158f017be1146d1e8c75dc460d
++ ddc6a733713cefbc691a9a8547c389559cc541dd7f153fdf1222988a6f39517a
+```
+
+codeFrame (error 1):
+
+```text
+53 | 
+54 |   it('[FM-08] MAPPING_HASH is the hash of the entries on main', () => {
+55 |     expect(MAPPING_HASH).toBe(MAPPING_HASH_ON_MAIN);
+   |                          ^
+56 |   });
+57 | });
+```
+
+### [F02] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-10] a call with only the program becomes runMain and the unused import goes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-10\] a call with only the program becomes runMain and the unused import goes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-10] a call with only the program becomes runMain and the unused import goes",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F03] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-11] a provided program gives one report and its layer becomes the deps option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-11\] a provided program gives one report and its layer becomes the deps option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-11] a provided program gives one report and its layer becomes the deps option",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoRunMain'. Expected one of ['autoRun', 'autoRunExit', 'autoRunFactoryDeps', 'autoRunProvide', 'autoRunSyncUnwrap', 'fallbackExitUsage', 'fallbackFlipTag', 'fallbackRunSync', 'fallbackRunFork', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F04] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-12] disabled error reporting becomes report false
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-12\] disabled error reporting becomes report false'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-12] disabled error reporting becomes report false",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-13] error reporting that is not disabled needs no option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-13\] error reporting that is not disabled needs no option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-13] error reporting that is not disabled needs no option",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-14] only NodeRuntime leaves an import that has another used name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-14\] only NodeRuntime leaves an import that has another used name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-14] only NodeRuntime leaves an import that has another used name",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F07] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-15] runMain imported under an alias from the subpath is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-15\] runMain imported under an alias from the subpath is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-15] runMain imported under an alias from the subpath is rewritten",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F08] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-16] NodeRuntime from the shared platform package is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-16\] NodeRuntime from the shared platform package is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-16] NodeRuntime from the shared platform package is rewritten",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-17] the import stays while NodeRuntime has another use
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-17\] the import stays while NodeRuntime has another use'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-17] the import stays while NodeRuntime has another use",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F10] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-18] a namespace import of the subpath is rewritten and goes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-18\] a namespace import of the subpath is rewritten and goes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-18] a namespace import of the subpath is rewritten and goes",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F11] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-19] a direct import of runMain gives the call a name that does not clash with it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-19\] a direct import of runMain gives the call a name that does not clash with it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-19] a direct import of runMain gives the call a name that does not clash with it",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F12] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-20] an option without a counterpart is reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-20\] an option without a counterpart is reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-20] an option without a counterpart is reported without a fix",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F13] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-21] an error reporting option that is not a literal is reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-21\] an error reporting option that is not a literal is reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-21] an error reporting option that is not a literal is reported without a fix",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F14] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-22] spread arguments are reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-22\] spread arguments are reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-22] spread arguments are reported without a fix",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F15] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-23] the curried form gives one report without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-23\] the curried form gives one report without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-23] the curried form gives one report without a fix",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F16] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-24] a program that another rule still has to convert waits without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-24\] a program that another rule still has to convert waits without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-24] a program that another rule still has to convert waits without a fix",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F17] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-25] runMain as the last step of a pipe method becomes a direct call first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-25\] runMain as the last step of a pipe method becomes a direct call first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-25] runMain as the last step of a pipe method becomes a direct call first",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F18] test/rules/migrate-run-main.spec.ts :: migrate-run (eslint) > invalid > [RMC-26] runMain as the last step of the pipe function becomes a direct call first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(eslint\) > invalid > \[RMC-26\] runMain as the last step of the pipe function becomes a direct call first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (eslint) > invalid > [RMC-26] runMain as the last step of the pipe function becomes a direct call first",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F19] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-10] a call with only the program becomes runMain and the unused import goes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-10\] a call with only the program becomes runMain and the unused import goes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-10] a call with only the program becomes runMain and the unused import goes",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F20] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-11] a provided program gives one report and its layer becomes the deps option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-11\] a provided program gives one report and its layer becomes the deps option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-11] a provided program gives one report and its layer becomes the deps option",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoRunMain'. Expected one of ['autoRun', 'autoRunExit', 'autoRunFactoryDeps', 'autoRunProvide', 'autoRunSyncUnwrap', 'fallbackExitUsage', 'fallbackFlipTag', 'fallbackRunSync', 'fallbackRunFork', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F21] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-12] disabled error reporting becomes report false
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-12\] disabled error reporting becomes report false'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-12] disabled error reporting becomes report false",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F22] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-13] error reporting that is not disabled needs no option
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-13\] error reporting that is not disabled needs no option'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-13] error reporting that is not disabled needs no option",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F23] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-14] only NodeRuntime leaves an import that has another used name
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-14\] only NodeRuntime leaves an import that has another used name'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-14] only NodeRuntime leaves an import that has another used name",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F24] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-15] runMain imported under an alias from the subpath is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-15\] runMain imported under an alias from the subpath is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-15] runMain imported under an alias from the subpath is rewritten",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F25] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-16] NodeRuntime from the shared platform package is rewritten
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-16\] NodeRuntime from the shared platform package is rewritten'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-16] NodeRuntime from the shared platform package is rewritten",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F26] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-17] the import stays while NodeRuntime has another use
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-17\] the import stays while NodeRuntime has another use'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-17] the import stays while NodeRuntime has another use",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F27] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-18] a namespace import of the subpath is rewritten and goes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-18\] a namespace import of the subpath is rewritten and goes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-18] a namespace import of the subpath is rewritten and goes",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F28] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-19] a direct import of runMain gives the call a name that does not clash with it
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-19\] a direct import of runMain gives the call a name that does not clash with it'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-19] a direct import of runMain gives the call a name that does not clash with it",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F29] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-20] an option without a counterpart is reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-20\] an option without a counterpart is reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-20] an option without a counterpart is reported without a fix",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F30] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-21] an error reporting option that is not a literal is reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-21\] an error reporting option that is not a literal is reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-21] an error reporting option that is not a literal is reported without a fix",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F31] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-22] spread arguments are reported without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-22\] spread arguments are reported without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-22] spread arguments are reported without a fix",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F32] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-23] the curried form gives one report without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-23\] the curried form gives one report without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-23] the curried form gives one report without a fix",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F33] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-24] a program that another rule still has to convert waits without a fix
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-24\] a program that another rule still has to convert waits without a fix'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-24] a program that another rule still has to convert waits without a fix",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F34] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-25] runMain as the last step of a pipe method becomes a direct call first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-25\] runMain as the last step of a pipe method becomes a direct call first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-25] runMain as the last step of a pipe method becomes a direct call first",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F35] test/rules/migrate-run-main.spec.ts :: migrate-run (oxlint) > invalid > [RMC-26] runMain as the last step of the pipe function becomes a direct call first
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-run-main.spec.ts' --testNamePattern 'migrate-run \(oxlint\) > invalid > \[RMC-26\] runMain as the last step of the pipe function becomes a direct call first'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-run (oxlint) > invalid > [RMC-26] runMain as the last step of the pipe function becomes a direct call first",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Should have 1 error but had 0: []\n\n0 !== 1\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 1
++ 0
+```
+
+### [F36] test/site-keys.spec.ts :: MESSAGE_KEYS (T-1272) > [MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/site-keys.spec.ts' --testNamePattern 'MESSAGE_KEYS \(T-1272\) > \[MS-05\] MESSAGE_KEYS keeps its entries and is frozen \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/site-keys.spec.ts",
+  "project": "rstest",
+  "fullName": "MESSAGE_KEYS (T-1272) > [MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(48) ] to strictly equal [ [ …(2) ], [ …(2) ], [ …(2) ], …(50) ]",
+      "topFrame": {
+        "file": "test/site-keys.spec.ts",
+        "line": 107,
+        "column": 83,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/site-keys.spec.ts",
+      "line": 107
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -66,14 +66,10 @@
+    [
+      "migrate-run/autoRunFactoryDeps",
+      "Run.provide",
+    ],
+    [
+-     "migrate-run/autoRunMain",
+-     "NodeRuntime.runMain",
+-   ],
+-   [
+      "migrate-run/autoRunProvide",
+      "Run.provide",
+    ],
+    [
+      "migrate-run/autoRunSyncUnwrap",
+@@ -84,14 +80,10 @@
+      "Effect.runPromiseExit",
+    ],
+    [
+      "migrate-run/fallbackRunFork",
+      "Effect.runFork",
+-   ],
+-   [
+-     "migrate-run/fallbackRunMain",
+-     "NodeRuntime.runMain",
+    ],
+    [
+      "migrate-run/fallbackRunSync",
+      "Effect.runSync",
+    ],
+```
+
+codeFrame (error 1):
+
+```text
+105 | 
+106 |   it('[MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+107 |     expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
+    |                                                                                   ^
+108 |       EXPECTED_MESSAGE_KEYS,
+109 |     );
+```
+
