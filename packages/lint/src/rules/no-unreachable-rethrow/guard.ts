@@ -84,8 +84,12 @@ function chainOf(node: unknown): NodeRecord | undefined {
   return isRecord(node) && entityPath(node) !== undefined && isPlainChain(node) ? node : undefined;
 }
 
-function kindObjectOf(node: unknown): NodeRecord | undefined {
+export function kindObjectOf(node: unknown): NodeRecord | undefined {
   return isRecord(node) && isKindRead(node) ? chainOf(node['object']) : undefined;
+}
+
+export function isExitStatement(node: NodeRecord | undefined): boolean {
+  return node !== undefined && EXIT_TYPES.has(String(node['type']));
 }
 
 function kindReadsIn(node: NodeRecord): readonly NodeRecord[] {

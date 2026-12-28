@@ -84,6 +84,32 @@ function report(context: Context, node: Node, finding: Finding, fixes: readonly 
   });
 }
 
+function createVisitor(context: Context) {
+  let names: ReadonlyMap<string, BeName> = new Map();
+  let namespaces: ReadonlyMap<string, string> = new Map();
+  let services: TypedServices | undefined;
+
+  return {
+    Program(program: Node): void {
+      names = directOnly(program, importedNames(program, PACKAGES));
+      namespaces = directOnly(program, importedNamespaces(program, PACKAGES));
+      services = getTypedServices(context);
+    },
+    CallExpression(node: Node): void {
+      if (services === undefined) return;
+      const call = asRecord(node);
+      const callee = visibleBeCallee(context, call['callee'], names, namespaces);
+      if (callee?.name !== 'unreachable') return;
+      const finding = findingOf(context, services, call);
+      if (finding === undefined) return;
+      const { result } = finding;
+      const options = services.program.getCompilerOptions();
+      const rewrite = { context, services, options, names, call, result };
+      report(context, node, finding, rewriteFixes(rewrite));
+    },
+  };
+}
+
 export const noUnreachableRethrowRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unreachable-rethrow',
@@ -95,30 +121,6 @@ export const noUnreachableRethrowRule: YagniRule = Object.freeze(
       messages: messagesOf('no-unreachable-rethrow'),
     },
     defaultOptions: [],
-    createOnce: (context) => {
-      let names: ReadonlyMap<string, BeName> = new Map();
-      let namespaces: ReadonlyMap<string, string> = new Map();
-      let services: TypedServices | undefined;
-
-      return {
-        Program(program: Node): void {
-          names = directOnly(program, importedNames(program, PACKAGES));
-          namespaces = directOnly(program, importedNamespaces(program, PACKAGES));
-          services = getTypedServices(context);
-        },
-        CallExpression(node: Node): void {
-          if (services === undefined) return;
-          const call = asRecord(node);
-          const callee = visibleBeCallee(context, call['callee'], names, namespaces);
-          if (callee?.name !== 'unreachable') return;
-          const finding = findingOf(context, services, call);
-          if (finding === undefined) return;
-          const { result } = finding;
-          const options = services.program.getCompilerOptions();
-          const rewrite = { context, services, options, names, call, result };
-          report(context, node, finding, rewriteFixes(rewrite));
-        },
-      };
-    },
+    createOnce: createVisitor,
   }),
 );
