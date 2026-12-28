@@ -1,5 +1,5 @@
 import type { Fixer } from '@oxlint/plugins';
-import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
@@ -15,6 +15,7 @@ import type { ProvidedParts, RunEnv } from './run-env.ts';
 import { planWiring } from './wire-hoist.ts';
 import { specText, wrapperSpecOf } from './wrapper-spec.ts';
 import type { WrapperSpec } from './wrapper-spec.ts';
+import { runMainLocal } from './run-main-calls.ts';
 
 function isEmptyObject(node: NodeRecord | undefined): boolean {
   return (
@@ -139,6 +140,7 @@ export function provideCheck(env: RunEnv): (record: NodeRecord) => boolean {
     if (parent?.['type'] !== 'CallExpression') return false;
     const callee = parent['callee'];
     if (identifierName(callee) === runName()) return true;
+    if (isRecord(callee) && runMainLocal(context, callee) !== undefined) return true;
     const used = effectMemberOf(callee, state.bindings);
     return used?.module === 'Effect' && used.member.startsWith('run');
   };

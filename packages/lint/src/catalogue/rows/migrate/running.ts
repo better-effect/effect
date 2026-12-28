@@ -8,6 +8,14 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         "Effect's runner rejects on failure, while `run` never rejects",
         'Write `unwrap(await run(op, deps))` where the caller relied on the rejection; see `#running`',
       ],
+      autoRunMain: [
+        '`NodeRuntime.runMain` is replaced by `runMain` from `@better-effect/core`, which takes the deps in its options',
+        'Write `runMain(op, { deps })`; to set the exit code of a failure, add `exitCode`; see `#running`',
+      ],
+      fallbackRunMain: [
+        'This call of `runMain` has options or a shape without an automatic rewrite',
+        'Write `runMain(op, { deps, report, exitCode })` by hand; see `#running`',
+      ],
       autoRunExit: [
         'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
         'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',

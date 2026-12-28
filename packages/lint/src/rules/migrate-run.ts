@@ -10,6 +10,7 @@ import { isTestFile } from '../kit/test-file.ts';
 import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { provideCheck } from './migrate-run/provide-calls.ts';
+import { runMainCheck } from './migrate-run/run-main-calls.ts';
 import { runnerChecks } from './migrate-run/run-calls.ts';
 import { createRunEnv, emptyRunState } from './migrate-run/run-env.ts';
 import { countRunMaps } from './migrate-run/wire-hoist.ts';
@@ -69,10 +70,12 @@ export const migrateRunRule: YagniRule = Object.freeze(
       const env = createRunEnv(context, state);
       const runners = runnerChecks(env);
       const provide = provideCheck(env);
+      const runMain = runMainCheck(env);
 
       const checkCall = (node: Node): void => {
         const record = asRecord(node);
         if (!isRecord(record['callee'])) return;
+        if (runMain(record)) return;
         if (provide(record)) return;
         const use = effectMemberOf(record['callee'], state.bindings);
         if (use?.module === 'Effect') runners.get(use.member)?.(record);
