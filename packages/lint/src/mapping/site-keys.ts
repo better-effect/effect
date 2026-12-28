@@ -1,6 +1,10 @@
-import type { RuleId } from '../mapping.ts';
+import type { RuleID } from './entry-types.ts';
 
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
+/**
+ * The mapping entry that each migration rule message belongs to.
+ * @see https://better-effect.dev/api/lint/MESSAGE_KEYS
+ */
+export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-gen/autoOpContext': 'Effect.gen',
@@ -39,8 +43,6 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
-  'migrate-cli/autoCliTree': 'Command.make',
-  'migrate-cli/fallbackCliTree': 'Command.make',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
   'migrate-schema/autoSchemaType': 'Schema.Type',
@@ -49,17 +51,21 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoSchemaError': 'Schema.SchemaError',
+  'migrate-schema/autoTaggedStruct': 'Schema.Struct',
+  'migrate-schema/autoTaggedUnion': 'Schema.Struct',
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
 });
 
-export const MESSAGE_KEY_WINS: ReadonlySet<string> = Object.freeze(
-  new Set([
-    'migrate-run/autoRunProvide',
-    'migrate-run/autoRunFactoryDeps',
-    'migrate-schema/autoFilterThrows',
-    'migrate-schema/autoFilterCheckThrows',
-    'migrate-schema/fallbackFilterThrows',
-  ]),
-);
+/**
+ * The messages whose entry in `MESSAGE_KEYS` wins over the mapping entry of the call that they report.
+ * @see https://better-effect.dev/api/lint/MESSAGE_KEY_WINS
+ */
+export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
+  'migrate-run/autoRunProvide',
+  'migrate-run/autoRunFactoryDeps',
+  'migrate-schema/autoFilterThrows',
+  'migrate-schema/autoFilterCheckThrows',
+  'migrate-schema/fallbackFilterThrows',
+]);
