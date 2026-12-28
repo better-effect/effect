@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261228T172056Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 1 critical finding: ten forms that Entry proof lists (AC 1, 2, 5) have no case in the new initializers spec. Four must report and fail on the head today; six must be silent and pass. RED adds NUR-152 to NUR-161 to the same file. The 44 existing cases are sound, and their 18 failures match the plan.",
+  "verification": "Read: the issue, the RED commit, result-lint.ts, guard.ts, related-names.ts and the reports. AC 1/2 (return on ok, then a message with a field that reads r.kind; one report for r and a suggestion that compiles): inputs/test-report.md section 4, 44 tests, 18 failed with AssertionError, the ids of the plan; 14 give no report, NUR-115 names other. AC 3 (all kinds handled; silence): NUR-119 passes. AC 4 (no types; silence): NUR-18 passes, section 7. AC 5 (proof lost; silence): NUR-120, 123, 124 fail with a report, the other silent cases pass. AC 6/7 (registry and presets unchanged for users): exports 14 and presets 28 tests, 0 failed, sections 1, 2, 8 and 9. AC 8 is open until GREEN. The merge with main gives the same results, sections 8 to 14. Finding: inputs/test-report-r1-2.md, probe of the missing forms on 48cb41fb4d, 54 tests, 20 failed: four positive forms in five field forms give no report; the six silent forms and the compile checks of the repaired code pass. lint:typecheck exits 0 (inputs/target-runs/r1-1-lint-typecheck.log). inputs/body-history.json: last edit 16:51:21Z, before the plan approval at 16:58:13Z. Not read: the logs of CI run 52345380238, which had not ended.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
