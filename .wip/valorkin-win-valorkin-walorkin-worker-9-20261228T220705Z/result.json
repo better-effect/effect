@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261228T220705Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Plan review round 5: changes requested, 4 critical findings and 6 notes. Two listed spec files have a changed-lint finding with no conversion. A probe shows 11 syntax shapes with a wrong rewrite that the plan does not cover: names deps and args and the moved version expression, a handler parameter with a default or a rest, and a flag combinator or a flag name used twice.",
+  "verification": "Read the plan in inputs/issue.md, the round 3 and 4 verdicts and the planner's answers in inputs/issue-comments.json, the branch code in inputs/diff.patch, and the pins on origin/main 322abd139. inputs/plan-base-check.txt: exit 1, one listed file changed (changed-lint-baseline.json, #5147), no planned value affected. inputs/changed-lint.txt: exit 1, 23 files, 7 findings; 5 are planned deletions, 2 have no conversion (catalogue.spec.ts:139, presets-oxlint.spec.ts:54). inputs/test-report-r1.md and its log: 12 cases on issue-branch 83e649736, all fail by design to print the output; the control is right, 11 rewrites are wrong. The merge of main stops in 18 files, the same as in the plan.\nScenario, expected result, evidence by criterion:\n- MC-01, MC-15: a handler parameter with a default; the output parses; P1 and P2 print a parsing error, P3 a wrong rest type.\n- MC-02, MC-18: two aliases or one flag name twice; no code is lost; W1 drops an alias, W2 writes a key twice.\n- MC-05, MC-16: a version that reads deps, an inner const or an await, or a handler or child named deps or args; names keep their binding; N1 to N6 are wrong.\n- MC-03, MC-04, MC-06 to MC-12: read against the branch specs, not run on a merged tree.\n- MC-13: 18, 21, 81 and 79 follow from the pins on main; the new mapping hash was not run.\n- MC-14: changed-lint fails on the two spec files above.\n- MC-17, MC-19 to MC-21: read against the shapes table of the plan; no contradiction found.\n- MC-22: no run exists, the merged tree has conflicts.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
