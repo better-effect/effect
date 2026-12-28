@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
 import { compatTable } from '../../../../lint/src/compat/table.ts';
 import { BORROWED_ROWS } from '../../../../../tools/config/lint/borrowed.ts';
@@ -44,6 +45,7 @@ const OXLINT_BORROWED = new Set([
   'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-shared-copy',
   'local/no-constant-copy',
   'local/no-pass-through-module',
   'local/no-literal-expect',
@@ -72,9 +74,6 @@ const entries = [
   ...CATALOGUE.map((row) => ({ ...row, internal: settingsOf(row) })),
   ...BORROWED_ROWS,
 ];
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const hostNames = (value: unknown): readonly string[] => {
   if (typeof value === 'string') return [value];

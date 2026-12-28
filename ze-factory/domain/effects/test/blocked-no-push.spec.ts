@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
-import { checkSequence, tableOf } from '../src/transitions.ts';
+import { tableOf } from '@better-effect/zf-process-rules';
+import { checkSequence } from '../src/transitions.ts';
 
 const TABLE = tableOf();
 const PUSH: ResultEffect = { kind: 'push' };
@@ -25,7 +26,7 @@ function messages(effects: readonly ResultEffect[], r: Outcome, done = 0): reado
 
 const BLOCKED: Outcome = { outcome: 'blocked', releaseReason: 'blocked' };
 
-describe('a result that does not hand work on has no push: unit tests generated from this BDD description. Given a result with the outcome blocked, paused or failed, When the intake checks the effect list, Then a push that still waits is refused with one message that says the worktree is kept, for each of the three outcomes, a push that is already done and kept in the list is not refused, and a result with no push, or a push in a result that hands work on, passes.', () => {
+describe('a push in a result that hands no work on', () => {
   it('[BNP-01] a blocked result with a waiting push is refused with the message that names the push and says the worktree is kept (invalid)', () => {
     expect(messages([QUESTION, PUSH], BLOCKED)).toStrictEqual([
       'a blocked result has no push: remove it; the worktree is kept',
