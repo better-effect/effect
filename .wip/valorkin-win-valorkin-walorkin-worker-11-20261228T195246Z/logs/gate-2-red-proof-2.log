@@ -1,0 +1,3408 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T20:08:56.854Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-768/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 14,
+    "failedFiles": 2,
+    "tests": 764,
+    "failedTests": 76,
+    "passedTests": 688,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1238,
+    "build": 225,
+    "tests": 1013
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 76 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-116\] an outer span name that advances the index gets no suggestion'
+- [F02] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-117\] a middle span name that advances the index gets no suggestion'
+- [F03] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-118\] a span name read before the op advances the index gets no suggestion'
+- [F04] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-119\] a span name that is not a literal gets no suggestion'
+- [F05] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-120] a template span name with an expression gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-120\] a template span name with an expression gets no suggestion'
+- [F06] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-133\] a span name whose object conversion throws gets no suggestion'
+- [F07] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-134\] a span name whose bigint conversion throws gets no suggestion'
+- [F08] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-135] a number as the span name gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-135\] a number as the span name gets no suggestion'
+- [F09] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-116\] an outer span name that advances the index gets no suggestion'
+- [F10] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-117\] a middle span name that advances the index gets no suggestion'
+- [F11] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-118\] a span name read before the op advances the index gets no suggestion'
+- [F12] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-119\] a span name that is not a literal gets no suggestion'
+- [F13] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-120] a template span name with an expression gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-120\] a template span name with an expression gets no suggestion'
+- [F14] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-133\] a span name whose object conversion throws gets no suggestion'
+- [F15] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-134\] a span name whose bigint conversion throws gets no suggestion'
+- [F16] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-135] a number as the span name gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-135\] a number as the span name gets no suggestion'
+- [F17] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expressi... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-88\] groups the left operand of a power'
+- [F18] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-89\] groups the object of a property'
+- [F19] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-90\] groups the object of a computed property'
+- [F20] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-91\] groups the object of an optional property'
+- [F21] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-92] groups a callee
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-92\] groups a callee'
+- [F22] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-93] groups a template tag
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-93\] groups a template tag'
+- [F23] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-94] groups the operand of a non-null assertion
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-94\] groups the operand of a non-null assertion'
+- [F24] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-95] groups a base class
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Expression expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'vali... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-95\] groups a base class'
+- [F25] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-96] groups a decorator
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Expression expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'vali... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-96\] groups a decorator'
+- [F26] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-97] groups an optional call of a namespace member
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expressi... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-97\] groups an optional call of a namespace member'
+- [F27] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-98] groups a call of a renamed import
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse as readInput } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Or... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse as readInput } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Or... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-98\] groups a call of a renamed import'
+- [F28] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-99] groups a call of a namespace member
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-99\] groups a call of a namespace member'
+- [F29] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-100] groups a call in an async function that is a default
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expressi... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-100\] groups a call in an async function that is a default'
+- [F30] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-101] groups after a semicolon
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-101\] groups after a semicolon'
+- [F31] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-102] groups in the first statement of a block
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-102\] groups in the first statement of a block'
+- [F32] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-125] groups the target of type arguments
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-125\] groups the target of type arguments'
+- [F33] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-127] keeps a sequence as one input
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-127\] keeps a sequence as one input'
+- [F34] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-128] keeps a sequence as one schema
+  - type: AssertionError
+  - message: Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `awa... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-128\] keeps a sequence as one schema'
+- [F35] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-129] separates `await` from `return`
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Unknown keyword or identifier. Did you mean 'return await'?\nSuggestion output:\nimport { op } from '@better-eff... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-129\] separates `await` from `return`'
+- [F36] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-130] separates `await` from `typeof`
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: ';' expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\n... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-130\] separates `await` from `typeof`'
+- [F37] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-131] puts no space between `return` and the parentheses
+  - type: AssertionError
+  - message: A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Unknown keyword or identifier. Did you mean 'return await'?\nSuggestion output:\nimport { op } from '@better-eff... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-131\] puts no space between `return` and the parentheses'
+- [F38] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-107] a parameter that hides `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-107\] a parameter that hides `use` gets no suggestion'
+- [F39] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-108] a parameter that hides the context object gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-108\] a parameter that hides the context object gets no suggestion'
+- [F40] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-109] a parameter that hides the new name of `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-109\] a parameter that hides the new name of `use` gets no suggestion'
+- [F41] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-110] a parameter that hides `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-110\] a parameter that hides `decode` gets no suggestion'
+- [F42] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-111] a constant of a block that hides `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-111\] a constant of a block that hides `use` gets no suggestion'
+- [F43] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-112] a local alias that hides `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-112\] a local alias that hides `decode` gets no suggestion'
+- [F44] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-113] a default of a function whose body declares `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-113\] a default of a function whose body declares `use` gets no suggestion'
+- [F45] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-114] a type-only import of `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-114\] a type-only import of `decode` gets no suggestion'
+- [F46] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-115] a grouped value after a line with no semicolon gets no suggestion
+  - type: AssertionError
+  - message: Error should have no suggestions on error with message: "`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`"
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-115\] a grouped value after a line with no semicolon gets no suggestion'
+- [F47] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-88\] groups the left operand of a power'
+- [F48] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-89\] groups the object of a property'
+- [F49] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-90\] groups the object of a computed property'
+- [F50] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-91\] groups the object of an optional property'
+- [F51] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-92] groups a callee
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-92\] groups a callee'
+- [F52] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-93] groups a template tag
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-93\] groups a template tag'
+- [F53] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-94] groups the operand of a non-null assertion
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-94\] groups the operand of a non-null assertion'
+- [F54] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-95] groups a base class
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-95\] groups a base class'
+- [F55] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-96] groups a decorator
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-96\] groups a decorator'
+- [F56] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-97] groups an optional call of a namespace member
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-97\] groups an optional call of a namespace member'
+- [F57] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-98] groups a call of a renamed import
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse as readInput } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Or... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse as readInput } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Or... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-98\] groups a call of a renamed import'
+- [F58] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-99] groups a call of a namespace member
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\nd... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-99\] groups a call of a namespace member'
+- [F59] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-100] groups a call in an async function that is a default
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-100\] groups a call in an async function that is a default'
+- [F60] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-101] groups after a semicolon
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-101\] groups after a semicolon'
+- [F61] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-102] groups in the first statement of a block
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-102\] groups in the first statement of a block'
+- [F62] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-125] groups the target of type arguments
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-125\] groups the target of type arguments'
+- [F63] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-127] keeps a sequence as one input
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-127\] keeps a sequence as one input'
+- [F64] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-128] keeps a sequence as one schema
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-128\] keeps a sequence as one schema'
+- [F65] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-129] separates `await` from `return`
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-129\] separates `await` from `return`'
+- [F66] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-130] separates `await` from `typeof`
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-130\] separates `await` from `typeof`'
+- [F67] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-131] puts no space between `return` and the parentheses
+  - type: AssertionError
+  - message: Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n "import { op } from '@better-effect/core';\n" ... [truncated]
+  - expected: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - actual: import { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;... [truncated]
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-131\] puts no space between `return` and the parentheses'
+- [F68] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-107] a parameter that hides `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-107\] a parameter that hides `use` gets no suggestion'
+- [F69] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-108] a parameter that hides the context object gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-108\] a parameter that hides the context object gets no suggestion'
+- [F70] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-109] a parameter that hides the new name of `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-109\] a parameter that hides the new name of `use` gets no suggestion'
+- [F71] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-110] a parameter that hides `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-110\] a parameter that hides `decode` gets no suggestion'
+- [F72] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-111] a constant of a block that hides `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-111\] a constant of a block that hides `use` gets no suggestion'
+- [F73] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-112] a local alias that hides `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-112\] a local alias that hides `decode` gets no suggestion'
+- [F74] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-113] a default of a function whose body declares `use` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-113\] a default of a function whose body declares `use` gets no suggestion'
+- [F75] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-114] a type-only import of `decode` gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-114\] a type-only import of `decode` gets no suggestion'
+- [F76] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-115] a grouped value after a line with no semicolon gets no suggestion
+  - type: AssertionError
+  - message: Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n
+  - expected: 0
+  - actual: 1
+  - repro: pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-115\] a grouped value after a line with no semicolon gets no suggestion'
+
+### Failure Details (first 50)
+
+### [F01] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-116\] an outer span name that advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F02] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-117\] a middle span name that advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F03] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-118\] a span name read before the op advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F04] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-119\] a span name that is not a literal gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-120] a template span name with an expression gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-120\] a template span name with an expression gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-120] a template span name with an expression gets no suggestion",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-133\] a span name whose object conversion throws gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F07] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-134\] a span name whose bigint conversion throws gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F08] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (eslint) > invalid > [SPW-135] a number as the span name gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(eslint\) > invalid > \[SPW-135\] a number as the span name gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (eslint) > invalid > [SPW-135] a number as the span name gets no suggestion",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"Wrappers are nested 3 deep, more than the limit of 2. Fix: name the inner step as a `const`, then wrap that `const`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F09] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-116\] an outer span name that advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-116] an outer span name that advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F10] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-117\] a middle span name that advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-117] a middle span name that advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F11] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-118\] a span name read before the op advances the index gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-118] a span name read before the op advances the index gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F12] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-119\] a span name that is not a literal gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-119] a span name that is not a literal gets no suggestion",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F13] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-120] a template span name with an expression gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-120\] a template span name with an expression gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-120] a template span name with an expression gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F14] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-133\] a span name whose object conversion throws gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-133] a span name whose object conversion throws gets no suggestion",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F15] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-134\] a span name whose bigint conversion throws gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-134] a span name whose bigint conversion throws gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F16] test/rules/max-wrapper-depth.spec.ts :: max-wrapper-depth (oxlint) > invalid > [SPW-135] a number as the span name gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/max-wrapper-depth.spec.ts' --testNamePattern 'max-wrapper-depth \(oxlint\) > invalid > \[SPW-135\] a number as the span name gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/max-wrapper-depth.spec.ts",
+  "project": "rstest",
+  "fullName": "max-wrapper-depth (oxlint) > invalid > [SPW-135] a number as the span name gets no suggestion",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have 0 suggestion. Instead found 1 suggestion.\n\n1 !== 0\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 0
++ 1
+```
+
+### [F17] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-88\] groups the left operand of a power'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return await use(decode(User)(input)) ** 2\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F18] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-89\] groups the object of a property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input)).id\\n' +\n-   '  return (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input))).id
++   return await use(decode(User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F19] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-90\] groups the object of a computed property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   \"  return await use(decode(User)(input))['id']\\n\" +\n-   \"  return (await use(decode(User)(input)))['id']\\n\" +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))['id']
++   return await use(decode(User)(input))['id']
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F20] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-91\] groups the object of an optional property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))?.id\\n' +\n-   '  return (await use(decode(User)(input)))?.id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))?.id
++   return await use(decode(User)(input))?.id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F21] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-92] groups a callee
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-92\] groups a callee'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-92] groups a callee",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))(raw)\\n' +\n-   '  return (await use(decode(User)(input)))(raw)\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))(raw)
++   return await use(decode(User)(input))(raw)
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F22] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-93] groups a template tag
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-93\] groups a template tag'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-93] groups a template tag",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))`row`\\n' +\n-   '  return (await use(decode(User)(input)))`row`\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))`row`
++   return await use(decode(User)(input))`row`
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F23] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-94] groups the operand of a non-null assertion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-94\] groups the operand of a non-null assertion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-94] groups the operand of a non-null assertion",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))!.id\\n' +\n-   '  return (await use(decode(User)(input)))!.id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))!.id
++   return await use(decode(User)(input))!.id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F24] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-95] groups a base class
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-95\] groups a base class'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-95] groups a base class",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Expression expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return class extends await use(decode(User)(input)) {}\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F25] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-96] groups a decorator
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-96\] groups a decorator'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-96] groups a decorator",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Expression expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return class { @await use(decode(User)(input)) form = raw }\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F26] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-97] groups an optional call of a namespace member
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-97\] groups an optional call of a namespace member'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-97] groups an optional call of a namespace member",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport * as v from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return await use(decode(User)(input)) ** 2\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F27] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-98] groups a call of a renamed import
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-98\] groups a call of a renamed import'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-98] groups a call of a renamed import",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse as readInput } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input)).id\\n' +\n-   '  return (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input))).id
++   return await use(decode(User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F28] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-99] groups a call of a namespace member
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-99\] groups a call of a namespace member'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-99] groups a call of a namespace member",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import * as v from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input)).id\\n' +\n-   '  return (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input))).id
++   return await use(decode(User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F29] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-100] groups a call in an async function that is a default
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-100\] groups a call in an async function that is a default'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-100] groups a call in an async function that is a default",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: An unary expression with the 'await' operator is not allowed in the left-hand side of an exponentiation expression. Consider enclosing the expression in parentheses.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return function read(f = async () => await use(decode(User)(input)) ** 2) { const parse = 0; return f }\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F30] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-101] groups after a semicolon
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-101\] groups after a semicolon'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-101] groups after a semicolon",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  const row = raw; await use(decode(User)(input)).id\\n' +\n-   '  const row = raw; (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   const row = raw; (await use(decode(User)(input))).id
++   const row = raw; await use(decode(User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F31] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-102] groups in the first statement of a block
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-102\] groups in the first statement of a block'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-102] groups in the first statement of a block",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  await use(decode(User)(input)).id\\n' +\n-   '  (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   (await use(decode(User)(input))).id
++   await use(decode(User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F32] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-125] groups the target of type arguments
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-125\] groups the target of type arguments'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-125] groups the target of type arguments",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))<string>\\n' +\n-   '  return (await use(decode(User)(input)))<string>\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))<string>
++   return await use(decode(User)(input))<string>
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F33] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-127] keeps a sequence as one input
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-127\] keeps a sequence as one input'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-127] keeps a sequence as one input",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(void 0, input)).id\\n' +\n-   '  return (await use(decode(User)((void 0, input)))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)((void 0, input)))).id
++   return await use(decode(User)(void 0, input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F34] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-128] keeps a sequence as one schema
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-128\] keeps a sequence as one schema'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-128] keeps a sequence as one schema",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Expected the applied suggestion fix to match the test suggestion output for suggestion at index: 0 on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(void 0, User)(input)).id\\n' +\n-   '  return (await use(decode((void 0, User))(input))).id\\n' +\n    '})'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode((void 0, User))(input))).id
++   return await use(decode(void 0, User)(input)).id
+  })
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F35] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-129] separates `await` from `return`
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-129\] separates `await` from `return`'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-129] separates `await` from `return`",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Unknown keyword or identifier. Did you mean 'return await'?\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  returnawait use(decode(User)(input))\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F36] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-130] separates `await` from `typeof`
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-130\] separates `await` from `typeof`'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-130] separates `await` from `typeof`",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: ';' expected.\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  return typeofawait use(decode(User)(input))\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F37] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-131] puts no space between `return` and the parentheses
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-131\] puts no space between `return` and the parentheses'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-131] puts no space between `return` and the parentheses",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "A fatal parsing error occurred in suggestion fix.\nError: Parsing error: Unknown keyword or identifier. Did you mean 'return await'?\nSuggestion output:\nimport { op } from '@better-effect/core';\nimport { parse } from 'valibot';\nimport { decode } from '@better-effect/schema';\ndeclare const User: unknown;\ndeclare const Order: unknown;\ndeclare const Item: unknown;\ndeclare const Payload: unknown;\ndeclare const Row: unknown;\ndeclare const Mail: unknown;\ndeclare const ConfigSchema: unknown;\ndeclare const Cart: unknown;\ndeclare const Form: unknown;\ndeclare const body: unknown;\ndeclare const input: unknown;\ndeclare const raw: unknown;\ndeclare const data: unknown;\ndeclare const payload: unknown;\ndeclare const fields: unknown;\ndeclare const file: unknown;\ndeclare const text: unknown;\ndeclare const rows: readonly unknown[];\ndeclare const UserSchema: { parse(value: unknown): unknown };\nop()(async ({ use }) => {\n  returnawait use(decode(User)(input)).id\n})",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F38] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-107] a parameter that hides `use` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-107\] a parameter that hides `use` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-107] a parameter that hides `use` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F39] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-108] a parameter that hides the context object gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-108\] a parameter that hides the context object gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-108] a parameter that hides the context object gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F40] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-109] a parameter that hides the new name of `use` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-109\] a parameter that hides the new name of `use` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-109] a parameter that hides the new name of `use` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F41] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-110] a parameter that hides `decode` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-110\] a parameter that hides `decode` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-110] a parameter that hides `decode` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F42] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-111] a constant of a block that hides `use` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-111\] a constant of a block that hides `use` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-111] a constant of a block that hides `use` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F43] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-112] a local alias that hides `decode` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-112\] a local alias that hides `decode` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-112] a local alias that hides `decode` gets no suggestion",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F44] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-113] a default of a function whose body declares `use` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-113\] a default of a function whose body declares `use` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-113] a default of a function whose body declares `use` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F45] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-114] a type-only import of `decode` gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-114\] a type-only import of `decode` gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-114] a type-only import of `decode` gets no suggestion",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F46] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-115] a grouped value after a line with no semicolon gets no suggestion
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(eslint\) > invalid > \[no-throwing-parse\] \[SPW-115\] a grouped value after a line with no semicolon gets no suggestion'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (eslint) > invalid > [no-throwing-parse] [SPW-115] a grouped value after a line with no semicolon gets no suggestion",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Error should have no suggestions on error with message: \"`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`\"",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F47] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-88\] groups the left operand of a power'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-88] groups the left operand of a power",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input)) ** 2\\n' +\n-   '  return (await use(decode(User)(input))) ** 2\\n' +\n    '})'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input))) ** 2
++   return await use(decode(User)(input)) ** 2
+  })
+```
+
+### [F48] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-89\] groups the object of a property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-89] groups the object of a property",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input)).id\\n' +\n-   '  return (await use(decode(User)(input))).id\\n' +\n    '})'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input))).id
++   return await use(decode(User)(input)).id
+  })
+```
+
+### [F49] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-90\] groups the object of a computed property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-90] groups the object of a computed property",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   \"  return await use(decode(User)(input))['id']\\n\" +\n-   \"  return (await use(decode(User)(input)))['id']\\n\" +\n    '})'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))['id']
++   return await use(decode(User)(input))['id']
+  })
+```
+
+### [F50] test/rules/no-throwing-parse.spec.ts :: no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-throwing-parse.spec.ts' --testNamePattern 'no-throwing-parse \(oxlint\) > invalid > \[no-throwing-parse\] \[SPW-91\] groups the object of an optional property'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-throwing-parse.spec.ts",
+  "project": "rstest",
+  "fullName": "no-throwing-parse (oxlint) > invalid > [no-throwing-parse] [SPW-91] groups the object of an optional property",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Suggestion at index 0: Expected the applied suggestion fix to match the test suggestion output\n+ actual - expected\n... Skipped lines\n\n  \"import { op } from '@better-effect/core';\\n\" +\n    \"import { parse } from 'valibot';\\n\" +\n    \"import { decode } from '@better-effect/schema';\\n\" +\n    'declare const User: unknown;\\n' +\n    'declare const Order: unknown;\\n' +\n...\n    'op()(async ({ use }) => {\\n' +\n+   '  return await use(decode(User)(input))?.id\\n' +\n-   '  return (await use(decode(User)(input)))?.id\\n' +\n    '})'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -19,7 +19,7 @@
+  declare const file: unknown;
+  declare const text: unknown;
+  declare const rows: readonly unknown[];
+  declare const UserSchema: { parse(value: unknown): unknown };
+  op()(async ({ use }) => {
+-   return (await use(decode(User)(input)))?.id
++   return await use(decode(User)(input))?.id
+  })
+```
+

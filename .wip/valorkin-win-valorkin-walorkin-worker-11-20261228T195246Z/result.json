@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261228T195246Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 4 at f63ac767: SPW-88 to SPW-135 added. 76 failures in both hosts: no-throwing-parse 60, max-wrapper-depth 16. They fail because the rules still offer the suggestions that the plan withholds or changes.",
+  "verification": "Read logs/gate-2-red-proof-2.log at the director's run: 764 tests, 688 passed, 76 failed. The failure list holds only new ids: SPW-88-102, 107-115, 125, 127-131 (no-throwing-parse, both hosts) and SPW-116-120, 133-135 (max-wrapper-depth, both hosts), as the plan's Must-fail list. The messages I read are assertions on today's suggestion: a suggestion where none is wanted, an output that differs, or a suggestion that does not parse. The [regression] cases SPW-103-106, 121-124, 126, 132 and the older cases are not in the failure list. Public interfaces: this round changes no source under packages/lint/src; lint.api.md and rule-name.md took main's text before the merge.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
