@@ -45,7 +45,7 @@ A persistence layer for the persistence layer, now in the browser. IndexedDB was
 
 An expiring store over IndexedDB (timestamps in ms; `now` comes from the op so `fakeClock` controls it):
 
-```ts
+```ts reference
 import { clear, createStore, del, get, set } from "idb-keyval";
 
 type Entry<T> = { value: T; expires: number | undefined };
