@@ -1,11 +1,13 @@
 import type { Context, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { contextAccessOf, coreNames, isFunctionNode, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
+import { separateWords } from '../kit/separate-words.ts';
 
 export const THROWING_PARSE_NAMES: readonly string[] = Object.freeze([
   'parse',
@@ -77,6 +79,134 @@ function plainParseArgs(call: NodeRecord): readonly [NodeRecord, NodeRecord] | u
 }
 
 const CLASS_FIELDS: ReadonlySet<string> = new Set(['PropertyDefinition', 'AccessorProperty']);
+const TIGHT_SLOTS: ReadonlySet<string> = new Set([
+  'CallExpression',
+  'ClassExpression',
+  'Decorator',
+  'MemberExpression',
+  'TaggedTemplateExpression',
+  'TSInstantiationExpression',
+  'TSNonNullExpression',
+]);
+
+function valueDecodeLocal(program: Node): string | undefined {
+  const body = asRecord(program)['body'];
+  if (!Array.isArray(body)) return undefined;
+  for (const statement of nodesOf(body)) {
+    if (
+      statement['type'] !== 'ImportDeclaration' ||
+      statement['importKind'] === 'type' ||
+      !isRecord(statement['source']) ||
+      statement['source']['value'] !== '@better-effect/schema'
+    )
+      continue;
+    for (const specifier of nodesOf(statement['specifiers'])) {
+      if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
+      const imported = specifier['imported'];
+      const local = specifier['local'];
+      const importedName = isRecord(imported) ? (imported['name'] ?? imported['value']) : undefined;
+      const localName = isRecord(local) ? local['name'] : undefined;
+      if (importedName === 'decode' && typeof localName === 'string') return localName;
+    }
+  }
+  return undefined;
+}
+
+function seesBindings(
+  sourceCode: Context['sourceCode'],
+  decodeLocal: string | undefined,
+  call: NodeRecord,
+  body: NodeRecord,
+): boolean {
+  if (decodeLocal === undefined) return false;
+  const access = contextAccessOf(body, 'use');
+  if (access === undefined) return false;
+  const bodyScope = scopeAt(sourceCode, asNode(body));
+  const callScope = scopeAt(sourceCode, asNode(call));
+  const moduleScope = scopeAt(sourceCode, sourceCode.ast);
+  const bodyBinding = visibleVariable(bodyScope, access.name);
+  return (
+    bodyBinding !== undefined &&
+    visibleVariable(callScope, access.name) === bodyBinding &&
+    visibleVariable(callScope, decodeLocal) === visibleVariable(moduleScope, decodeLocal)
+  );
+}
+
+function closesGroupingParenthesis(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
+  const [, end] = rangeOf(call);
+  return sourceCode.text[end] === ')';
+}
+
+function isTightChild(parent: NodeRecord, child: NodeRecord): boolean {
+  if (!TIGHT_SLOTS.has(String(parent['type']))) return false;
+  return parent['type'] === 'CallExpression'
+    ? parent['callee'] === child
+    : parent['type'] === 'MemberExpression'
+      ? parent['object'] === child
+      : parent['type'] === 'TaggedTemplateExpression'
+        ? parent['tag'] === child
+        : parent['type'] === 'TSNonNullExpression' || parent['type'] === 'TSInstantiationExpression'
+          ? parent['expression'] === child
+          : parent['type'] === 'ClassExpression'
+            ? parent['superClass'] === child
+            : parent['type'] === 'Decorator'
+              ? parent['expression'] === child
+              : false;
+}
+
+function needsGrouping(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
+  if (closesGroupingParenthesis(sourceCode, call)) return false;
+  let child = call;
+  let parent = parentOf(child);
+  if (parent?.['type'] === 'ChainExpression' && parent['expression'] === child) {
+    child = parent;
+    parent = parentOf(child);
+  }
+  return (
+    (parent !== undefined && isTightChild(parent, child)) ||
+    (parent?.['type'] === 'BinaryExpression' &&
+      parent['operator'] === '**' &&
+      parent['left'] === child)
+  );
+}
+
+function joinsPreviousStatement(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
+  let expression = call;
+  let parent = parentOf(expression);
+  while (parent !== undefined && parent['type'] !== 'ExpressionStatement') {
+    if (
+      ![
+        'ChainExpression',
+        'MemberExpression',
+        'TSInstantiationExpression',
+        'TSNonNullExpression',
+      ].includes(String(parent['type']))
+    )
+      return false;
+    expression = parent;
+    parent = parentOf(expression);
+  }
+  if (parent?.['type'] !== 'ExpressionStatement' || parent['expression'] !== expression)
+    return false;
+  if (rangeOf(expression)[0] !== rangeOf(call)[0]) return false;
+  const token = sourceCode.getTokenBefore(asNode(call));
+  return token !== null && token.value !== ';' && token.value !== '{';
+}
+
+function argumentText(sourceCode: Context['sourceCode'], argument: NodeRecord): string {
+  const text = sourceCode.getText(asNode(argument));
+  return argument['type'] === 'SequenceExpression' ? `(${text})` : text;
+}
+
+function placedValue(
+  sourceCode: Context['sourceCode'],
+  call: NodeRecord,
+  value: string,
+): string | undefined {
+  if (joinsPreviousStatement(sourceCode, call)) return undefined;
+  const placed = needsGrouping(sourceCode, call) ? `(${value})` : value;
+  return separateWords(sourceCode.text, [{ range: rangeOf(call), text: placed }])[0]?.text;
+}
 
 function canAwaitAt(call: NodeRecord): boolean {
   let child = call;
@@ -102,9 +232,21 @@ function decodeSuggestion(
   const parts = plainParseArgs(call);
   if (parts === undefined) return undefined;
   const use = contextAccessOf(body, 'use')?.text;
-  if (use === undefined || !canAwaitAt(call)) return undefined;
+  if (
+    use === undefined ||
+    !canAwaitAt(call) ||
+    !seesBindings(sourceCode, decodeLocal, call, body)
+  ) {
+    return undefined;
+  }
   const [schema, input] = parts;
-  const text = `await ${use}(${decodeLocal}(${sourceCode.getText(asNode(schema))})(${sourceCode.getText(asNode(input))}))`;
+  const value = placedValue(
+    sourceCode,
+    call,
+    `await ${use}(${decodeLocal}(${argumentText(sourceCode, schema)})(${argumentText(sourceCode, input)}))`,
+  );
+  if (value === undefined) return undefined;
+  const text = value;
   return (fixer) => fixer.replaceText(asNode(call), text);
 }
 
@@ -143,9 +285,7 @@ export const noThrowingParseRule: YagniRule = Object.freeze(
           const opNames = coreNames(program);
           const imports = importedNames(program);
           const sourceCode = context.sourceCode;
-          const decodeLocal = [...imports].find(
-            ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
-          )?.[0];
+          const decodeLocal = valueDecodeLocal(program);
           const parseNameOf = (callee: unknown): string | undefined =>
             parseNameOfCallee({ context, imports, modules }, callee);
           const suggestionFor = (
