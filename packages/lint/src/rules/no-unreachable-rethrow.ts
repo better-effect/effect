@@ -84,18 +84,27 @@ function report(context: Context, node: Node, finding: Finding, fixes: readonly 
   });
 }
 
+interface VisitorState {
+  names: ReadonlyMap<string, BeName>;
+  namespaces: ReadonlyMap<string, string>;
+  services: TypedServices | undefined;
+}
+
 function createVisitor(context: Context) {
-  let names: ReadonlyMap<string, BeName> = new Map();
-  let namespaces: ReadonlyMap<string, string> = new Map();
-  let services: TypedServices | undefined;
+  const state: VisitorState = {
+    names: new Map(),
+    namespaces: new Map(),
+    services: undefined,
+  };
 
   return {
     Program(program: Node): void {
-      names = directOnly(program, importedNames(program, PACKAGES));
-      namespaces = directOnly(program, importedNamespaces(program, PACKAGES));
-      services = getTypedServices(context);
+      state.names = directOnly(program, importedNames(program, PACKAGES));
+      state.namespaces = directOnly(program, importedNamespaces(program, PACKAGES));
+      state.services = getTypedServices(context);
     },
     CallExpression(node: Node): void {
+      const { names, namespaces, services } = state;
       if (services === undefined) return;
       const call = asRecord(node);
       const callee = visibleBeCallee(context, call['callee'], names, namespaces);
