@@ -6,7 +6,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { STRICT_BOOLEAN_OPTIONS } from '../src/catalogue/strict-boolean.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { OXLINT_PRESET_FILES, borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
+import { OXLINT_PRESET_FILES, configs, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');

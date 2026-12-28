@@ -6,7 +6,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
+import { configs, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
 

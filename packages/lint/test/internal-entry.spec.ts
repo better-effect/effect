@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ModuleKind, ModuleResolutionKind, createProgram } from 'typescript';
 import { CATALOGUE } from '../src/catalogue.ts';
@@ -26,9 +27,6 @@ const SAMPLE_FILES: readonly string[] = [
   'packages/lint/src/rules/index.ts',
   'tools/scripts/changed-lint.ts',
 ];
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readJSON = (file: string): Readonly<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, file), 'utf8'));

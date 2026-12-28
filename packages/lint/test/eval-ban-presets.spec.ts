@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { compatTable } from '../src/compat/table.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
