@@ -20,6 +20,7 @@ import {
   TYPE_WILDCARD_ROUTES,
   VALUE_WILDCARD_ROUTES,
 } from './support/lint-api-spec-helpers.ts';
+import { pagePathsOf } from '../changed-lint-pages.ts';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms, renderNameTable } from '../llms.ts';
@@ -32,7 +33,6 @@ import {
 } from '@better-effect/tools-test-support/lint-api-root';
 import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
-import { pagePathsOf } from '../changed-lint-pages.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GUIDE = 'docs/agent-guide/llms-migration.txt';

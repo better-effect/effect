@@ -41,6 +41,69 @@ export type ProbeRun = number;
 probeRun;
 \`\`\`
 `;
+const FORMS_FOLDER = 'forms';
+const FORM_SUMMARY = 'Runs a form.';
+const LOST_TEXT = '# lost\n\n## `lostType`\n';
+const SHARED_TEXT = `# Examples
+
+## \`Examples\`
+
+Runs a shared form.
+
+\`\`\`\`dts
+export declare const Examples: number;
+## Examples
+## \`hidden\`
+\`\`\`
+\`\`\`\`
+
+## \`EXAMPLES\`
+
+The type of a shared form.
+
+\`\`\`\`dts
+export type EXAMPLES = number;
+\`\`\`\`
+
+## Examples
+
+No examples yet.
+
+## \`after\`
+`;
+
+const formText = (name: string, summary: string, end: string): string =>
+  [
+    `# ${name}`,
+    '',
+    summary,
+    '',
+    '```dts',
+    `export declare const ${name}: string;`,
+    '```',
+    '',
+    '## Examples',
+    '',
+    '```ts',
+    "'é';",
+    `\`\`\`${end}`,
+  ].join('\n');
+
+const UNDER_TEXT = formText('_under_', FORM_SUMMARY, '\n');
+const TILDE_TEXT = formText('tilde', '~~~ a ~~~', '\n');
+const BYTE_PAGES: readonly (readonly [string, string])[] = [
+  ['noEnd', formText('noEnd', FORM_SUMMARY, '')],
+  ['manyEnds', formText('manyEnds', FORM_SUMMARY, '\n\n\n')],
+  ['spaced', formText('spaced', FORM_SUMMARY, '  \n')],
+  ['windows', formText('windows', FORM_SUMMARY, '\n').replaceAll('\n', '\r\n')],
+];
+const FORM_PAGES: readonly (readonly [string, string])[] = [
+  ['shared', SHARED_TEXT],
+  ['under', UNDER_TEXT],
+  ['tilde', TILDE_TEXT],
+  ['lost', LOST_TEXT],
+  ...BYTE_PAGES,
+];
 
 interface CommittedPage {
   readonly folder: string;
@@ -95,6 +158,9 @@ beforeAll(async () => {
   const probe = path.join(packagesDir, PROBE_PAGE);
   mkdirSync(path.dirname(probe), { recursive: true });
   writeFileSync(probe, PROBE_TEXT);
+  const forms = path.join(packagesDir, FORMS_FOLDER, 'docs');
+  mkdirSync(forms, { recursive: true });
+  for (const [file, text] of FORM_PAGES) writeFileSync(path.join(forms, `${file}.md`), text);
   outDir = path.join(root, 'dist');
   await buildSite(root, outDir);
   differing = differingPaths();
@@ -128,6 +194,26 @@ describe('website doc pages as markdown', () => {
   it('[AM-03] a removed page is not served and another page of its package is (invalid)', () => {
     const served = [removedBefore, servedOf('cache', REMOVED_NAME), servedOf('cache', KEPT_NAME)];
     expect(served).toStrictEqual([removedText, undefined, keptText]);
+  });
+
+  it('[AM-05] each export name is served at its literal path and no other text gets a URL (edge) [DL-217] [DL-265]', () => {
+    const names = ['Examples', 'EXAMPLES', '_under_', 'tilde', 'under', 'hidden', 'after', 'lost'];
+    const served = names.map((name) => [name, servedOf(FORMS_FOLDER, name)]);
+    expect(served).toStrictEqual([
+      ['Examples', SHARED_TEXT],
+      ['EXAMPLES', SHARED_TEXT],
+      ['_under_', UNDER_TEXT],
+      ['tilde', TILDE_TEXT],
+      ['under', undefined],
+      ['hidden', undefined],
+      ['after', undefined],
+      ['lost', undefined],
+    ]);
+  });
+
+  it('[AM-06] a page keeps its line ends, its trailing spaces and its last bytes (edge) [DL-217]', () => {
+    const served = BYTE_PAGES.map(([name]) => [name, servedOf(FORMS_FOLDER, name)]);
+    expect(served).toStrictEqual(BYTE_PAGES);
   });
 
   const emptied: readonly (readonly [string, (packagesDir: string) => void])[] = [
