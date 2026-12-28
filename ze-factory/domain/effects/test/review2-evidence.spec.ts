@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { itemMarkersOf } from '../src/effect-checks.ts';
-import { evidenceOf, listsNoRedFiles } from '@better-effect/zf-process-rules';
-import { checkSwap, tableOf } from '../src/transitions.ts';
-import type { RowCheck, Stage, SwapFacts } from '../src/transitions.ts';
-import type { MarkerKey } from '@better-effect/zf-process-rules';
+import { evidenceOf, listsNoRedFiles, tableOf } from '@better-effect/zf-process-rules';
+import { checkSwap } from '../src/transitions.ts';
+import type { RowCheck, SwapFacts } from '../src/transitions.ts';
+import type { MarkerKey, Stage } from '@better-effect/zf-process-rules';
 import { sampleSnapshot } from '@better-effect/zf-testkit';
 
 const TABLE = tableOf();
@@ -101,7 +101,7 @@ function why(check: RowCheck): string {
   return check.kind === 'ok' ? 'ok' : check.why;
 }
 
-describe('swap evidence: unit tests generated from this BDD description: Given the markers of an item and a swap of a repair row or of an optional event, When the swap is checked, Then it passes only with an approving verdict of the right stage and sha by another agent, the right GREEN READY, or the fact that the plan lists no RED files, and an author cannot move its own item past review', () => {
+describe('the evidence of a swap', () => {
   it('[EVD-01] C2: a RED author swaps tests-approve red to green after plan-ready with no verdict: refused', () => {
     const w: World = { bodies: [planReady], state: 'red' };
     expect(why(checked(w, swap('tests-approve', 'red', 'green')))).toContain(
