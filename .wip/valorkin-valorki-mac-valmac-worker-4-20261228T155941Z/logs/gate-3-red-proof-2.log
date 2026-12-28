@@ -1,0 +1,725 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T16:29:25.773Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-268/packages/schedule"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 3,
+    "tests": 76,
+    "failedTests": 11,
+    "passedTests": 65,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 435,
+    "build": 67,
+    "tests": 368
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/limiter-store.spec.ts :: schedule/limiter store > [LMS-19] wait works with a store
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-store.spec.ts' --testNamePattern 'schedule/limiter store > \[LMS-19\] wait works with a store'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-store.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter store > [LMS-19] wait works with a store",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-store.spec.ts",
+        "line": 345,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-store.spec.ts",
+      "line": 345
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+343 |     const pending = call();
+344 |     await flush();
+345 |     expect(clock.pending).toStrictEqual([1000]);
+    |                           ^
+346 |     expect(runs()).toBe(1);
+347 |     await clock.advance(1000);
+```
+
+### [F02] test/limiter-store.spec.ts :: schedule/limiter store > [LMS-21] a waiter with a slow read wakes when the token is back
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-store.spec.ts' --testNamePattern 'schedule/limiter store > \[LMS-21\] a waiter with a slow read wakes when the token is back'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-store.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter store > [LMS-21] a waiter with a slow read wakes when the token is back",
+  "status": "fail",
+  "duration": 19,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-store.spec.ts",
+        "line": 386,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-store.spec.ts",
+      "line": 386
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+384 |       gate.resolve(undefined);
+385 |       await flush();
+386 |       expect(clock.pending).toStrictEqual([1000]);
+    |                             ^
+387 |       expect(runs()).toBe(1);
+388 |       await clock.advance(600);
+```
+
+### [F03] test/limiter-store.spec.ts :: schedule/limiter store > [LMS-22] an abort during the read writes nothing and takes no token
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-store.spec.ts' --testNamePattern 'schedule/limiter store > \[LMS-22\] an abort during the read writes nothing and takes no token'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-store.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter store > [LMS-22] an abort during the read writes nothing and takes no token",
+  "status": "fail",
+  "duration": 20,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal []",
+      "topFrame": {
+        "file": "test/limiter-store.spec.ts",
+        "line": 415,
+        "column": 31,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-store.spec.ts",
+      "line": 415
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+413 |         const next = call();
+414 |         await flush();
+415 |         expect(clock.pending).toStrictEqual([]);
+    |                               ^
+416 |         expect(await next).toBe('ok');
+417 |         expect(runs()).toBe(1);
+```
+
+### [F04] test/limiter-store.spec.ts :: schedule/limiter store > [LMS-25] a waiter behind a call that fell back sleeps until the shared token is back
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-store.spec.ts' --testNamePattern 'schedule/limiter store > \[LMS-25\] a waiter behind a call that fell back sleeps until the shared token is back'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-store.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter store > [LMS-25] a waiter behind a call that fell back sleeps until the shared token is back",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-store.spec.ts",
+        "line": 463,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-store.spec.ts",
+      "line": 463
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+461 |       await flush();
+462 |       expect(runs()).toBe(1);
+463 |       expect(clock.pending).toStrictEqual([1000]);
+    |                             ^
+464 |       await clock.advance(1000);
+465 |       expect(runs()).toBe(2);
+```
+
+### [F05] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-01] wait sleeps for retryAfter on the run clock and then runs the op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-01\] wait sleeps for retryAfter on the run clock and then runs the op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-01] wait sleeps for retryAfter on the run clock and then runs the op",
+  "status": "fail",
+  "duration": 12,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 15,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 15
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+13 |     const pending = call();
+14 |     await flush();
+15 |     expect(clock.pending).toStrictEqual([1000]);
+   |                           ^
+16 |     await clock.advance(599);
+17 |     expect(runs()).toBe(1);
+```
+
+### [F06] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-03] a waiter sleeps again when another call took the token
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-03\] a waiter sleeps again when another call took the token'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-03] a waiter sleeps again when another call took the token",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000, 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 36,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 36
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+34 |     const work = Promise.all([call(), call()]);
+35 |     await flush();
+36 |     expect(clock.pending).toStrictEqual([1000, 1000]);
+   |                           ^
+37 |     await clock.advance(1000);
+38 |     expect(runs()).toBe(2);
+```
+
+### [F07] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-04] wait works with a fixed window
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-04\] wait works with a fixed window'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-04] wait works with a fixed window",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 56,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 56
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+54 |     const pending = call();
+55 |     await flush();
+56 |     expect(clock.pending).toStrictEqual([1000]);
+   |                           ^
+57 |     expect(runs()).toBe(2);
+58 |     await clock.advance(600);
+```
+
+### [F08] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-05] an abort during the wait ends the run as aborted, the op does not run and the next token is still there
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-05\] an abort during the wait ends the run as aborted, the op does not run and the next token is still there'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-05] an abort during the wait ends the run as aborted, the op does not run and the next token is still there",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal [ 1000 ]",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 69,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 69
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[
+  1000,
+]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+67 |     const stopped = host.start();
+68 |     await flush();
+69 |     expect(clock.pending).toStrictEqual([1000]);
+   |                           ^
+70 |     host.abort('halt');
+71 |     expect(await stopped).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+```
+
+### [F09] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-06] a signal that is already aborted takes no token
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-06\] a signal that is already aborted takes no token'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-06] a signal that is already aborted takes no token",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal []",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 92,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 92
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+90 |       const next = call();
+91 |       await flush();
+92 |       expect(clock.pending).toStrictEqual([]);
+   |                             ^
+93 |       expect(await next).toBe('ok');
+94 |       expect(runs()).toBe(1);
+```
+
+### [F10] test/limiter-wait.spec.ts :: schedule/limiter wait > [LMW-07] wait false acts as wait left out
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter-wait.spec.ts' --testNamePattern 'schedule/limiter wait > \[LMW-07\] wait false acts as wait left out'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter-wait.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter wait > [LMW-07] wait false acts as wait left out",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal []",
+      "topFrame": {
+        "file": "test/limiter-wait.spec.ts",
+        "line": 107,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter-wait.spec.ts",
+      "line": 107
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+105 |       const second = call();
+106 |       await flush();
+107 |       expect(clock.pending).toStrictEqual([]);
+    |                             ^
+108 |       expect(await second).toBe(1000);
+109 |       expect(runs()).toBe(1);
+```
+
+### [F11] test/limiter.spec.ts :: schedule/limiter > [LMR-03] a call on an empty bucket fails at once with limit and remaining 0 and the op does not run
+
+repro:
+
+```bash
+pnpm exec rstest 'test/limiter.spec.ts' --testNamePattern 'schedule/limiter > \[LMR-03\] a call on an empty bucket fails at once with limit and remaining 0 and the op does not run'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/limiter.spec.ts",
+  "project": "rstest",
+  "fullName": "schedule/limiter > [LMR-03] a call on an empty bucket fails at once with limit and remaining 0 and the op does not run",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [Function pending] to strictly equal []",
+      "topFrame": {
+        "file": "test/limiter.spec.ts",
+        "line": 40,
+        "column": 27,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/limiter.spec.ts",
+      "line": 40
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+[]
+
++ Received:
+[Function pending]
+```
+
+codeFrame (error 1):
+
+```text
+38 |     expect(runs()).toBe(2);
+39 |     expect(clock.now()).toBe(0);
+40 |     expect(clock.pending).toStrictEqual([]);
+   |                           ^
+41 |   });
+42 | 
+```
+

@@ -1,0 +1,35 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 182ms on 6592 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cache/src/memo-persist.ts:5:1 @better-effect/no-comments This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+changed-lint: 18 files, 1 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      9.7s
+  Cache:             0/1 hit (0%)
+  Critical path:     9.7s (1 task)
+  Recoverable time:  <1ms

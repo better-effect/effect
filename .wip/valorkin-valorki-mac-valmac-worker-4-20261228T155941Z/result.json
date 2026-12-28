@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261228T155941Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Main is merged and the limiter specs hold the approved tests. 12 new cases fail on assertions against the unrepaired limiter: LMR-24, 26, 28, 29, 32, 33, LMS-32, 34, 35 and LMW-08, 09, 10. LMR-25, 27, 30, 31 and LMS-33 pass.",
+  "verification": "Report logs/gate-4-red-proof-2.log: 81 passed, 12 failed, all assertion differences. Refused at the due time (user waits although the token is there): LMR-24, 26, 28, 29, 32, 33 and LMS-34 give a number where ok is expected. Extra call admitted: LMS-32 and LMS-35 give ok where 1000 and 1 are expected. Cancelled call charged: LMW-08 and LMW-09 show a timer at 1000 and 2000 where none is expected, LMW-10 gives 500 where ok is expected. logs/gate-4-red-proof-1.log: the memo-persist cases pass (25, 0 failed), MPR-19 to MPR-24 among them. logs/gate-4-red-proof-3.log: the two conformance specs pass (30, 0 failed). A search of the limiter specs finds 18 clock.pending() calls, as the plan says. The scenario, expected result and evidence for each criterion are in the ready comment.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

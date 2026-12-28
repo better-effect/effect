@@ -1,0 +1,79 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T16:37:39.689Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-268/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 30,
+    "failedTests": 0,
+    "passedTests": 30,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 226,
+    "build": 51,
+    "tests": 175
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:1] [regression] every scope:lib package is classified once
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:1] [regression] every count site names a spec file that exists
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses 0 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses -1 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses 1.5 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses NaN and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses Infinity and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] all concurrency refuses 2n and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses 0 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses -1 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses 1.5 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses NaN and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses Infinity and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] allSettled concurrency refuses 2n and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses 0 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses -1 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses 1.5 and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses NaN and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses Infinity and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:4] [regression] RunContext attempt refuses 2n and starts nothing
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:5] [regression] all concurrency accepts 1 and starts the work
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:5] [regression] allSettled concurrency accepts 1 and starts the work
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:5] [regression] RunContext attempt accepts 1 and starts the work
+- scripts/test/conformance/counts.spec.ts :: [conformance] count and capacity bounds of the library packages > [PC-042:5] [regression] both collections accept unbounded
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:1] [regression] every scope:lib package is classified once
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:1] [regression] every option site names a spec file that exists
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:2] all keeps the concurrency it was called with
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:2] allSettled keeps the concurrency it was called with
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:2] resource keeps the releaseDeadline it was called with
+- scripts/test/conformance/options-read-once.spec.ts :: [conformance] an options object is read once at the call (PC-019) > [PC-019:2] timeout keeps the orElse it was called with
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
