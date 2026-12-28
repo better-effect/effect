@@ -23,6 +23,7 @@ rslint --max-warnings 0 .
 | `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
 | `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
 | `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
 | `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
 | `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
@@ -221,6 +222,15 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`
 - This cache construction has a shape without an automatic rewrite
   - Fix: Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`
+
+## migrate-cli
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- This command tree has a citty form
+  - Fix: Write each command as a function of its deps that returns `defineCommand({ … })`, and call `await runCli(app(deps))` at the entry; see `#rule-migrate-cli`
+- `{{use}}` has no automatic citty rewrite yet, so this file keeps its command tree
+  - Fix: Rewrite each command by hand as `defineCommand({ … })` from citty; see `#rule-migrate-cli`
 
 ## migrate-combinators
 
