@@ -39,7 +39,7 @@ describe('[init-overrides] a valid override', () => {
 
   it('[IN-28] an override of platform none or react none is accepted and prints as not detected', async () => {
     const init = { platform: 'none', react: 'none' };
-    expect(readInitOverrides(manifestWith(init))).toEqual({ overrides: init, problems: [] });
+    expect(readInitOverrides(manifestWith(init))).toStrictEqual({ overrides: init, problems: [] });
     const { lines } = await runWith(init, 'fastly.toml');
     const text = lines.join('\n');
     expect(text).toContain(
@@ -54,7 +54,7 @@ describe('[init-overrides] a valid override', () => {
 describe('[init-overrides] an invalid override', () => {
   it('[IN-17] an unknown key is ignored and reported with the allowed keys', () => {
     const { overrides, problems } = readInitOverrides(manifestWith({ layuot: 'monorepo' }));
-    expect(overrides).toEqual({});
+    expect(overrides).toStrictEqual({});
     expect(problems).toHaveLength(1);
     for (const word of ['layuot', 'layout', 'platform', 'react']) {
       expect(problems[0]).toContain(word);
@@ -63,12 +63,12 @@ describe('[init-overrides] an invalid override', () => {
 
   it('[IN-18] a value outside the set is ignored and reported with the allowed values', () => {
     const { overrides, problems } = readInitOverrides(manifestWith({ layout: 'mono' }));
-    expect(overrides).toEqual({});
+    expect(overrides).toStrictEqual({});
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(
       'ignored "better-effect".init.layout = "mono": allowed values are monorepo, single-app',
     );
-    expect(readInitOverrides(manifestWith({ react: 3 })).overrides).toEqual({});
+    expect(readInitOverrides(manifestWith({ react: 3 })).overrides).toStrictEqual({});
     expect(readInitOverrides(manifestWith({ react: 3 })).problems).toHaveLength(1);
   });
 
@@ -81,7 +81,7 @@ describe('[init-overrides] an invalid override', () => {
     ];
     for (const manifest of manifests) {
       const { overrides, problems } = readInitOverrides(manifest);
-      expect(overrides).toEqual({});
+      expect(overrides).toStrictEqual({});
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain(INIT_OVERRIDE_KEY);
     }
@@ -91,14 +91,14 @@ describe('[init-overrides] an invalid override', () => {
     const { overrides, problems } = readInitOverrides(
       manifestWith({ layout: 'single-app', platform: 'azure' }),
     );
-    expect(overrides).toEqual({ layout: 'single-app' });
+    expect(overrides).toStrictEqual({ layout: 'single-app' });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('allowed values are fastly, akamai, none');
   });
 
   it('[IN-32] a manifest with no override gives no override and no problem', () => {
     for (const manifest of [{}, { name: 'app' }, { [INIT_OVERRIDE_KEY]: {} }]) {
-      expect(readInitOverrides(manifest)).toEqual({ overrides: {}, problems: [] });
+      expect(readInitOverrides(manifest)).toStrictEqual({ overrides: {}, problems: [] });
     }
   });
 });
