@@ -24,6 +24,7 @@ export interface KindFilter {
 export interface GuardedResult {
   readonly result: NodeRecord;
   readonly filter: KindFilter;
+  readonly initializer?: true;
 }
 
 interface Guard {
@@ -36,6 +37,7 @@ const EVERY_KIND: KindFilter = Object.freeze({ literals: Object.freeze([]), keep
 
 const BOUNDARY_TYPES: ReadonlySet<string> = new Set([
   'DoWhileStatement',
+  'AccessorProperty',
   'ForInStatement',
   'ForOfStatement',
   'ForStatement',
@@ -56,6 +58,15 @@ const INITIALIZER_TYPES: ReadonlySet<string> = new Set(['AccessorProperty', 'Pro
 const EQUALITY_OPERATORS: ReadonlySet<string> = new Set(['===', '!==']);
 
 const BRANCH_TYPES: ReadonlySet<string> = new Set(['ConditionalExpression', 'IfStatement']);
+
+const BREAK_BOUNDARIES: ReadonlySet<string> = new Set([
+  'DoWhileStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'ForStatement',
+  'SwitchStatement',
+  'WhileStatement',
+]);
 
 function isKindRead(node: NodeRecord): boolean {
   return (
@@ -98,12 +109,22 @@ function statementsOf(clause: NodeRecord | undefined): readonly NodeRecord[] {
   return nodesOf(clause?.['consequent']);
 }
 
-function canFallThrough(clause: NodeRecord | undefined): boolean {
+export function canFallThrough(clause: NodeRecord | undefined): boolean {
   const last = statementsOf(clause).at(-1);
-  return last !== undefined && !EXIT_TYPES.has(String(last['type']));
+  return last === undefined || !EXIT_TYPES.has(String(last['type']));
 }
 
-function groupOf(cases: readonly NodeRecord[], clause: NodeRecord): readonly NodeRecord[] {
+export function hasSwitchBreak(clause: NodeRecord | undefined): boolean {
+  return statementsOf(clause).some(containsSwitchBreak);
+}
+
+function containsSwitchBreak(node: NodeRecord): boolean {
+  if (node['type'] === 'BreakStatement') return true;
+  if (isFunctionNode(node) || BREAK_BOUNDARIES.has(String(node['type']))) return false;
+  return childNodes(node).some(containsSwitchBreak);
+}
+
+export function groupOf(cases: readonly NodeRecord[], clause: NodeRecord): readonly NodeRecord[] {
   const at = cases.indexOf(clause);
   let first = at;
   while (first > 0 && statementsOf(cases[first - 1]).length === 0) first -= 1;
@@ -112,7 +133,9 @@ function groupOf(cases: readonly NodeRecord[], clause: NodeRecord): readonly Nod
 
 function groupFilter(cases: readonly NodeRecord[], clause: NodeRecord): KindFilter | undefined {
   const group = groupOf(cases, clause);
-  if (canFallThrough(cases[cases.indexOf(clause) - group.length])) return undefined;
+  const first = group[0];
+  const before = first === undefined ? undefined : cases[cases.indexOf(first) - 1];
+  if (before !== undefined && (canFallThrough(before) || hasSwitchBreak(before))) return undefined;
   const literals = group.flatMap((member) => {
     const literal = stringTextOf(member['test']);
     return literal === undefined || literal === 'ok' ? [] : [literal];
@@ -232,14 +255,12 @@ export function guardedResultOf(context: Context, call: NodeRecord): GuardedResu
     .flatMap(kindReadsIn)
     .toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0]);
   if (reads.length === 0) return fromGuard(context, call);
-  const settled = reads
-    .filter((read) => !isInInitializer(read, call))
-    .flatMap((read) => {
-      const result = kindObjectOf(read);
-      return result === undefined ? [] : [result];
-    })
-    .find((result) => isSettled(context, call, result));
-  return settled === undefined
-    ? fromGuardOf(context, call, reads)
-    : { result: settled, filter: EVERY_KIND };
+  const settled = reads.flatMap((read) => {
+    const result = kindObjectOf(read);
+    return result !== undefined && isSettled(context, call, result) ? [{ read, result }] : [];
+  })[0];
+  if (settled === undefined) return fromGuardOf(context, call, reads);
+  if (!isInInitializer(settled.read, call)) return { result: settled.result, filter: EVERY_KIND };
+  const guarded = fromGuardOf(context, call, [settled.read]);
+  return guarded ?? { result: settled.result, filter: EVERY_KIND, initializer: true };
 }

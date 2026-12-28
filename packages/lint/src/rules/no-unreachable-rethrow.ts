@@ -14,6 +14,7 @@ import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { guardedResultOf } from './no-unreachable-rethrow/guard.ts';
+import { entryFacts, latestAnchor } from './no-unreachable-rethrow/initializer-flow.ts';
 import {
   isAcceptedByCauseOf,
   kindsOf,
@@ -57,10 +58,13 @@ function findingOf(
   const source = importOf(context, call['callee'])?.['source'];
   if (guarded === undefined || !isRecord(source)) return undefined;
   const { result, filter } = guarded;
-  const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(result)));
-  const left = resultMembersOf(services.checker, type).filter(
-    ({ kind }) => filter.literals.includes(kind) === filter.keeps,
-  );
+  const facts = guarded.initializer === true ? entryFacts(context, call, result) : [];
+  if (facts === undefined) return undefined;
+  const anchor = latestAnchor(facts);
+  const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(anchor ?? result)));
+  const left = resultMembersOf(services.checker, type)
+    .filter(({ kind }) => filter.literals.includes(kind) === filter.keeps)
+    .filter(({ kind }) => facts.every((fact) => fact.literals.includes(kind) === fact.keeps));
   const kinds = kindsOf(left);
   const isReported = losesCause(kinds) && isAcceptedByCauseOf(services, source, left);
   return isReported ? { result, kinds: kinds.join(', ') } : undefined;
