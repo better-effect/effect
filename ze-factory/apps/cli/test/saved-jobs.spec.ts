@@ -99,4 +99,18 @@ describe('saved jobs at a start: unit tests generated from this BDD description:
     ]);
     expect(mergeJobLines([later], [])).toStrictEqual([later]);
   });
+
+  it('[AD-SVJ-07] a restart with two lines of a job that this build does not know plans none, with one event and one line that say why (invalid)', async () => {
+    const later: JobLine = { ...TRIAGE, job: 'later-job' };
+    const files = await savedWith([later, later]);
+    const found = await started(STUB_RUN, [], { files, restart: 1 });
+    const reason = 'this build does not know the job';
+    expect(planOf(found).jobs).toStrictEqual([]);
+    expect(leftOutOf(files)).toMatchObject([{ detail: { job: 'later-job', reason } }]);
+    expect(
+      found.prompter.said.filter((text) =>
+        text.startsWith('contribute: the later-job job of answer.json is not started'),
+      ),
+    ).toStrictEqual([`contribute: the later-job job of answer.json is not started: ${reason}`]);
+  });
 });
