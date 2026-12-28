@@ -277,6 +277,7 @@ describe('cache/batch', () => {
     const aborted = (): readonly boolean[] => contexts.map(({ signal }) => signal.aborted);
     expect(contexts.map((context) => context.clock === clock)).toEqual([true, true]);
     expect(contexts.map((context) => context.random === random)).toEqual([true, true]);
+    for (const { signal } of contexts) expect(signal).toBeInstanceOf(AbortSignal);
     expect(aborted()).toEqual([false, false]);
     one.abort('one');
     expect(await first).toEqual({ kind: 'aborted', reason: 'one' });

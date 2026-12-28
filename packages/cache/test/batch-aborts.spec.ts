@@ -117,6 +117,28 @@ describe('cache/batch aborts', () => {
     expect(signal.reason).toBe('second');
   });
 
+  it('[BCW-39] two callers of one key keep the started loader until both have left', async () => {
+    const started = deferred<LoaderStart>();
+    const gate = deferred<undefined>();
+    const get = batch<number, string, Error>(async (keys, { signal }) => {
+      started.resolve({ keys, signal });
+      await gate.promise;
+      return keys.map((key) => answerOf(key));
+    });
+    const first = start(get(1));
+    const second = start(get(1));
+    const { keys, signal } = await started.promise;
+    expect(keys).toEqual([1]);
+    first.abort('first');
+    expect(await first.done).toEqual({ kind: 'aborted', reason: 'first' });
+    expect(signal.aborted).toBe(false);
+    second.abort('second');
+    expect(await second.done).toEqual({ kind: 'aborted', reason: 'second' });
+    expect(signal.aborted).toBe(true);
+    expect(signal.reason).toBe('second');
+    gate.resolve(undefined);
+  });
+
   it('[BCW-31] callers that stay get their value after another caller left the started loader', async () => {
     const started = deferred<undefined>();
     const gate = deferred<undefined>();
