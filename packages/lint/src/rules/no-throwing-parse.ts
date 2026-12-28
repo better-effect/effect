@@ -89,24 +89,35 @@ const TIGHT_SLOTS: ReadonlySet<string> = new Set([
   'TSNonNullExpression',
 ]);
 
+function isSchemaValueImport(statement: NodeRecord): boolean {
+  const source = statement['source'];
+  return (
+    statement['type'] === 'ImportDeclaration' &&
+    statement['importKind'] !== 'type' &&
+    isRecord(source) &&
+    source['value'] === '@better-effect/schema'
+  );
+}
+
+function decodeLocalOf(specifier: NodeRecord): string | undefined {
+  if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
+    return undefined;
+  const imported = specifier['imported'];
+  const local = specifier['local'];
+  if (!isRecord(imported) || !isRecord(local)) return undefined;
+  const importedName = imported['name'] ?? imported['value'];
+  const localName = local['name'];
+  return importedName === 'decode' && typeof localName === 'string' ? localName : undefined;
+}
+
 function valueDecodeLocal(program: Node): string | undefined {
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return undefined;
   for (const statement of nodesOf(body)) {
-    if (
-      statement['type'] !== 'ImportDeclaration' ||
-      statement['importKind'] === 'type' ||
-      !isRecord(statement['source']) ||
-      statement['source']['value'] !== '@better-effect/schema'
-    )
-      continue;
+    if (!isSchemaValueImport(statement)) continue;
     for (const specifier of nodesOf(statement['specifiers'])) {
-      if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
-      const imported = specifier['imported'];
-      const local = specifier['local'];
-      const importedName = isRecord(imported) ? (imported['name'] ?? imported['value']) : undefined;
-      const localName = isRecord(local) ? local['name'] : undefined;
-      if (importedName === 'decode' && typeof localName === 'string') return localName;
+      const local = decodeLocalOf(specifier);
+      if (local !== undefined) return local;
     }
   }
   return undefined;
@@ -138,20 +149,25 @@ function closesGroupingParenthesis(sourceCode: Context['sourceCode'], call: Node
 }
 
 function isTightChild(parent: NodeRecord, child: NodeRecord): boolean {
-  if (!TIGHT_SLOTS.has(String(parent['type']))) return false;
-  return parent['type'] === 'CallExpression'
-    ? parent['callee'] === child
-    : parent['type'] === 'MemberExpression'
-      ? parent['object'] === child
-      : parent['type'] === 'TaggedTemplateExpression'
-        ? parent['tag'] === child
-        : parent['type'] === 'TSNonNullExpression' || parent['type'] === 'TSInstantiationExpression'
-          ? parent['expression'] === child
-          : parent['type'] === 'ClassExpression'
-            ? parent['superClass'] === child
-            : parent['type'] === 'Decorator'
-              ? parent['expression'] === child
-              : false;
+  const type = String(parent['type']);
+  if (!TIGHT_SLOTS.has(type)) return false;
+  switch (type) {
+    case 'CallExpression':
+      return parent['callee'] === child;
+    case 'MemberExpression':
+      return parent['object'] === child;
+    case 'TaggedTemplateExpression':
+      return parent['tag'] === child;
+    case 'TSInstantiationExpression':
+    case 'TSNonNullExpression':
+      return parent['expression'] === child;
+    case 'ClassExpression':
+      return parent['superClass'] === child;
+    case 'Decorator':
+      return parent['expression'] === child;
+    default:
+      return false;
+  }
 }
 
 function needsGrouping(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
