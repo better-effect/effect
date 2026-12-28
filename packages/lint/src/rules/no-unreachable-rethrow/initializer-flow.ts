@@ -11,17 +11,10 @@ import {
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
-import { canFallThrough, groupOf, hasSwitchBreak } from './guard.ts';
+import { canFallThrough, groupOf, hasSwitchBreak, isExitStatement } from './guard.ts';
 import { anchorOf, merged, testFacts, touches } from './entry-tests.ts';
 import type { Fact, Facts, Subject } from './entry-tests.ts';
 import { rootVariableOf } from './related-names.ts';
-
-const EXIT_TYPES: ReadonlySet<string> = new Set([
-  'BreakStatement',
-  'ContinueStatement',
-  'ReturnStatement',
-  'ThrowStatement',
-]);
 
 const INITIALIZER_TYPES: ReadonlySet<string> = new Set(['AccessorProperty', 'PropertyDefinition']);
 
@@ -31,7 +24,7 @@ function statementsOf(node: NodeRecord): readonly NodeRecord[] {
 
 function exits(node: NodeRecord | undefined): boolean {
   if (node === undefined) return false;
-  if (EXIT_TYPES.has(String(node['type']))) return true;
+  if (isExitStatement(node)) return true;
   if (node['type'] === 'BlockStatement') return exits(statementsOf(node).at(-1));
   if (node['type'] === 'IfStatement') {
     return (

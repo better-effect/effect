@@ -17,3 +17,15 @@ const name: RuleName = 'no-unchecked-path';
 
 assert.equal(rowOf(name)?.id, name);
 ```
+
+### no-unreachable-rethrow
+
+```ts
+import { strict as assert } from 'node:assert';
+import { rowOf } from '@better-effect/lint';
+import type { RuleName } from '@better-effect/lint';
+
+const name: RuleName = 'no-unreachable-rethrow';
+
+assert.ok(rowOf(name));
+```

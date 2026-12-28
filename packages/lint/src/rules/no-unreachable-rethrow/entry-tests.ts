@@ -1,6 +1,7 @@
 import type { Context, Variable } from '@oxlint/plugins';
 import { entityPath, identifierName, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { kindObjectOf } from './guard.ts';
 import type { KindFilter } from './guard.ts';
 import { rootVariableOf, touchesBefore, variableOf } from './related-names.ts';
 
@@ -27,16 +28,8 @@ export function merged(all: readonly Facts[]): Facts {
   return known.length === all.length ? known.flat() : undefined;
 }
 
-function kindOwner(node: unknown): NodeRecord | undefined {
-  if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {
-    return undefined;
-  }
-  const object = node['object'];
-  return identifierName(node['property']) === 'kind' && isRecord(object) ? object : undefined;
-}
-
 export function anchorOf({ context, root, path }: Subject, node: unknown): NodeRecord | undefined {
-  const owner = kindOwner(node);
+  const owner = kindObjectOf(node);
   if (owner === undefined || entityPath(owner) !== path) return undefined;
   return rootVariableOf(context, owner) === root ? owner : undefined;
 }
