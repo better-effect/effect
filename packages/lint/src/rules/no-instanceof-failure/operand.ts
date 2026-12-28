@@ -36,6 +36,10 @@ interface BindingDef {
   readonly parent?: unknown;
 }
 
+function isValueDefinition(definition: { readonly type: string }): boolean {
+  return definition.type !== 'Type';
+}
+
 function isTypedBindingKind(def: BindingDef | undefined): def is BindingDef {
   if (def === undefined || (def.type !== 'Parameter' && def.type !== 'Variable')) return false;
   if (def.type !== 'Variable') return true;
@@ -50,6 +54,7 @@ function hasFailureAnnotation(
   if (!isTypedBindingKind(def)) return false;
   const id: unknown = def.name;
   if (!isRecord(id) || id['type'] !== 'Identifier') return false;
+  if (def.type === 'Parameter' && id['optional'] === true) return false;
   const annotation = id['typeAnnotation'];
   return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], classes);
 }
@@ -62,8 +67,9 @@ export function isTypedFailureOperand(
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
-    if (variable !== undefined) {
-      return hasFailureAnnotation(variable.defs[0], classes);
+    if (variable?.defs.some(isValueDefinition) === true) {
+      const definition = variable.defs.find(isValueDefinition);
+      return hasFailureAnnotation(definition, classes);
     }
     current = current.upper;
   }

@@ -6,7 +6,7 @@ import { failureBaseOf } from '../../kit/const-base.ts';
 import type { BetterEffectImports, FailureBase } from '../../kit/const-base.ts';
 import { resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import { nodeKey } from '../../kit/local-binding.ts';
-import { listOf, visibleVariable } from '../../kit/node-guards.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 export const TIMEOUT_TAG = 'TimeoutLimitError';
 
@@ -38,10 +38,16 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
-function classDeclarationAt(scope: Scope | null, name: string): NodeRecord | undefined {
-  const definitions = visibleVariable(scope, name)?.defs ?? [];
-  const node: unknown = definitions.find(({ type }) => type === 'ClassName')?.node;
-  return isRecord(node) ? node : undefined;
+function valueVariable(scope: Scope | null, name: string) {
+  for (let current = scope; current !== null; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable?.defs.some(isValueDefinition) === true) return variable;
+  }
+  return undefined;
+}
+
+function isValueDefinition(definition: { readonly type: string }): boolean {
+  return definition.type !== 'Type';
 }
 
 function classAt(
@@ -49,9 +55,11 @@ function classAt(
   scope: Scope | null,
   name: string,
 ): FailureClass | undefined {
-  const declaration = classDeclarationAt(scope, name);
-  if (declaration !== undefined) return declared.get(nodeKey(declaration)) ?? listed.get(name);
-  return resolvesToImport(scope, name) ? imported.get(name) : listed.get(name);
+  const variable = valueVariable(scope, name);
+  if (variable === undefined) return listed.get(name);
+  const node: unknown = variable.defs.find(({ type }) => type === 'ClassName')?.node;
+  if (isRecord(node)) return declared.get(nodeKey(node));
+  return resolvesToImport(scope, name) ? imported.get(name) : undefined;
 }
 
 function addTaggedClasses(

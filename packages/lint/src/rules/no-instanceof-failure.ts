@@ -32,8 +32,14 @@ function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean
 
 function declaringScopeOf(scope: Scope | null, name: string): Scope | null {
   let current = scope;
-  while (current !== null && !current.set.has(name)) current = current.upper;
+  while (current !== null && current.set.get(name)?.defs.some(isValueDefinition) !== true) {
+    current = current.upper;
+  }
   return current;
+}
+
+function isValueDefinition(definition: { readonly type: string }): boolean {
+  return definition.type !== 'Type';
 }
 
 function isTypedOperand(

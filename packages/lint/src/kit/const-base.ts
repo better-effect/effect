@@ -1,9 +1,8 @@
-import type { Context } from '@oxlint/plugins';
+import type { Context, Scope } from '@oxlint/plugins';
 import { descendantNodes, identifierName, isRecord, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import type { BeName } from './better-effect-imports.ts';
 import type { ScopeVariable } from './core-callee.ts';
-import { visibleVariable } from './node-guards.ts';
 import { isNamedErrorCall, taggedHeritage } from './failure-tag.ts';
 import { isImportedCallee, scopeOf } from './imports.ts';
 
@@ -44,9 +43,29 @@ function unwrapped(node: NodeRecord): NodeRecord {
   return inner === undefined ? node : unwrapped(inner);
 }
 
+function valueVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
+  for (let current = scope; current !== null; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable?.defs.some(isValueDefinition) === true) return variable;
+  }
+  return undefined;
+}
+
+function isValueDefinition(definition: { readonly type: string }): boolean {
+  return definition.type !== 'Type';
+}
+
+function constDefinition(variable: ScopeVariable) {
+  return variable.defs.find((definition) => {
+    if (definition.type !== 'Variable') return false;
+    const declaration: unknown = definition.parent;
+    return isRecord(declaration) && declaration['kind'] === 'const';
+  });
+}
+
 function constInitOf(variable: ScopeVariable): NodeRecord | undefined {
-  const [definition] = variable.defs;
-  if (definition?.type !== 'Variable') return undefined;
+  const definition = constDefinition(variable);
+  if (definition === undefined) return undefined;
   const declaration: unknown = definition.parent;
   const declarator: unknown = definition.node;
   if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
@@ -55,7 +74,7 @@ function constInitOf(variable: ScopeVariable): NodeRecord | undefined {
 }
 
 function literalArgumentsOf(variable: ScopeVariable): readonly NodeRecord[] {
-  const name: unknown = variable.defs[0]?.name;
+  const name: unknown = constDefinition(variable)?.name;
   const annotation = isRecord(name) ? name['typeAnnotation'] : undefined;
   if (!isRecord(annotation)) return [];
   return descendantNodes(annotation)
@@ -66,7 +85,7 @@ function literalArgumentsOf(variable: ScopeVariable): readonly NodeRecord[] {
 }
 
 function isExported(variable: ScopeVariable): boolean {
-  const declaration: unknown = variable.defs[0]?.parent;
+  const declaration: unknown = constDefinition(variable)?.parent;
   return isRecord(declaration) && parentOf(declaration)?.['type'] === 'ExportNamedDeclaration';
 }
 
@@ -75,7 +94,7 @@ export function constBaseOf(
   base: NodeRecord,
   { names, namespaces }: BetterEffectImports,
 ): ConstBase | undefined {
-  const variable = visibleVariable(scopeOf(context, base), String(base['name']));
+  const variable = valueVariable(scopeOf(context, base), String(base['name']));
   const init = variable === undefined ? undefined : constInitOf(variable);
   if (variable === undefined || init === undefined) return undefined;
   const call = unwrapped(init);
@@ -93,16 +112,11 @@ function isImportedFactory(context: Context, call: NodeRecord): boolean {
   return isRecord(callee) && isImportedCallee(context, callee);
 }
 
-function isTypeOnly({ type }: { readonly type: string }): boolean {
-  return type === 'Type';
-}
-
 function isGlobalFreeze(context: Context, callee: unknown): boolean {
   if (!isRecord(callee) || callee['computed'] === true) return false;
   const object = callee['object'];
   if (!isRecord(object)) return false;
-  const variable = visibleVariable(scopeOf(context, object), 'Object');
-  return variable === undefined || variable.defs.every(isTypeOnly);
+  return valueVariable(scopeOf(context, object), 'Object') === undefined;
 }
 
 function hasTrustedWrappers(context: Context, node: NodeRecord): boolean {
@@ -113,7 +127,7 @@ function hasTrustedWrappers(context: Context, node: NodeRecord): boolean {
 }
 
 function isTrustedHolder(context: Context, base: NodeRecord): boolean {
-  const variable = visibleVariable(scopeOf(context, base), String(base['name']));
+  const variable = valueVariable(scopeOf(context, base), String(base['name']));
   const init = variable === undefined ? undefined : constInitOf(variable);
   return init !== undefined && hasTrustedWrappers(context, init);
 }
