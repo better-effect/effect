@@ -90,6 +90,13 @@ function bundleOf(raw: Modules, min: Modules): WorkersBundle {
     : { kind: 'measured', sizes: Object.fromEntries(sizes) };
 }
 
+const reserveFolder = async (folder: string, ports: Ports): Promise<boolean> => {
+  const { createDir, entryExists } = ports.fs;
+  if (createDir !== undefined) return createDir(folder);
+  if (entryExists !== undefined) return !(await entryExists(folder));
+  return !(await ports.fs.exists(folder));
+};
+
 const dryRunIn = (side: Worktree, folder: string, ports: Ports): Op<WorkersBundle> =>
   op('dryRunIn')(async (ctx): Promise<WorkersBundle> => {
     const rawFolder = join(folder, 'raw');
@@ -129,6 +136,11 @@ export const measureWorkersBundle = (
       return skipped('wrangler does not run in this project. Install it: `pnpm add -D wrangler`.');
     }
     const folder = join(tmpdir(), `${FOLDER_PREFIX}${ids.randomUUID()}`);
+    if (!(await reserveFolder(folder, ports))) {
+      return skipped(
+        'the temporary output folder already exists, so this run leaves it untouched.',
+      );
+    }
     try {
       return await ctx.use(dryRunIn(side, folder, ports));
     } finally {
