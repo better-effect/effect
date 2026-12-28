@@ -1449,6 +1449,17 @@
     },
     {
       "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-pass-through-module": "warn"
+      }
+    },
+    {
+      "files": [
         "packages/tools/*/src/**/*.ts",
         "ze-factory/*/*/src/**/*.ts",
         "tools/scripts/**/*.ts"

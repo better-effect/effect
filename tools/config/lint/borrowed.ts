@@ -27,6 +27,7 @@ const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
 const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
+const PASS_THROUGH_SCOPE: Scope = Object.freeze([...CHANGED_SOURCES, ...TOOL_SCRIPTS]);
 const SHARED_COPY_SCOPE: Scope = Object.freeze([
   ...CHANGED_SOURCES,
   ...TOOL_SCRIPTS,
@@ -165,6 +166,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [
         { ...ROOT_WARN, files: SHARED_COPY_SCOPE, reason: WARN_REASON },
         { ...CHANGED_ON, files: SHARED_COPY_SCOPE },
+      ],
+    },
+    {
+      id: 'local/no-pass-through-module',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: PASS_THROUGH_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: PASS_THROUGH_SCOPE },
       ],
     },
     {
