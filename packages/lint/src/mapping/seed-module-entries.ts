@@ -301,6 +301,13 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'pipe',
       source: 'C09:670,2192',
     }),
+    build('NodeRuntime', 'runMain', {
+      replacement: 'runMain(op, { deps, report })',
+      fix: 'auto',
+      rule: 'migrate-run',
+      anchor: 'running',
+      source: 'C35:1059',
+    }),
   ];
 }
 

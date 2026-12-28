@@ -36,7 +36,6 @@ export type GeneratedModuleId =
   | 'src/migrated/hash-ring.ts'
   | 'src/migrated/event-log.ts'
   | 'airlocks/lambda.ts'
-  | 'airlocks/main.ts'
   | 'airlocks/http.ts'
   | 'airlocks/sql-failures.ts'
   | 'airlocks/pg.ts'

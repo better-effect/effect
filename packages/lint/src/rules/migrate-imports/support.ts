@@ -48,8 +48,12 @@ export const GENERATED_BY_NAME: ReadonlyMap<string, GeneratedName> = new Map(
 );
 export const RETIRED: ReadonlySet<string> = new Set(RETIRED_NAMES);
 
+const PROCESS_NAMES: readonly KnownName[] = Object.freeze([
+  Object.freeze({ name: 'runMain', from: '@better-effect/core', typeOnly: false }),
+]);
+
 export const KNOWN_BY_NAME: ReadonlyMap<string, KnownName> = new Map(
-  [...KNOWN_NAMES, ...SCHEMA_NAMES].map((entry) => [entry.name, entry]),
+  [...KNOWN_NAMES, ...SCHEMA_NAMES, ...PROCESS_NAMES].map((entry) => [entry.name, entry]),
 );
 export function knownFromAlias(alias: string): KnownName | undefined {
   const base = aliasBase(alias);

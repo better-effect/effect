@@ -16,6 +16,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-pipe/manualPipeArg': 'Function.pipe',
   'migrate-pipe/manualPipeShape': 'Function.pipe',
   'migrate-run/autoRun': 'Effect.runPromise',
+  'migrate-run/autoRunMain': 'NodeRuntime.runMain',
+  'migrate-run/fallbackRunMain': 'NodeRuntime.runMain',
   'migrate-run/autoRunExit': 'Effect.runPromiseExit',
   'migrate-run/autoRunProvide': 'Run.provide',
   'migrate-run/autoRunFactoryDeps': 'Run.provide',

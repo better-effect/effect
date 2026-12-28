@@ -5,7 +5,6 @@ import { fsTemplate } from './templates/fs.ts';
 import { httpTemplate } from './templates/http.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
-import { mainTemplate } from './templates/main.ts';
 import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
@@ -37,7 +36,6 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/hash-ring.ts': hashRingTemplate,
   'src/migrated/event-log.ts': eventLogTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
-  'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
   'airlocks/sql-failures.ts': Object.freeze(sqlTemplate('sql-failures')),
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
