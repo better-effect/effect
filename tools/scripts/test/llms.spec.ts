@@ -867,7 +867,7 @@ function titlePathsOf(folders: readonly string[]): readonly string[] {
 }
 
 describe('llms doc pages', () => {
-  it('[LL-1125-1] each listed page has one line under its title, in code-unit order of its URL, and a placeholder is marked (valid and edge) [DL-217] [DL-265]', () => {
+  it('[LL-1125-1] [regression] each listed page has one line under its title, in code-unit order of its URL, and a placeholder is marked (valid and edge) [DL-217] [DL-265]', () => {
     const root = pagedRoot();
     const out = outFolder();
     captureConsole();
@@ -877,7 +877,7 @@ describe('llms doc pages', () => {
     expect([first, second]).toStrictEqual([expected, expected]);
   });
 
-  it('[LL-1125-2] a removed page is no longer listed and its neighbour stays (invalid)', () => {
+  it('[LL-1125-2] [regression] a removed page is no longer listed and its neighbour stays (invalid)', () => {
     const root = pagedRoot();
     const out = outFolder();
     captureConsole();
@@ -898,7 +898,7 @@ describe('llms doc pages', () => {
   ];
 
   for (const [label, page, lines] of unreadablePages) {
-    it(`[LL-1125-3] a page that cannot be listed is named and nothing is written (exceptional): ${label}`, () => {
+    it(`[LL-1125-3] [regression] a page that cannot be listed is named and nothing is written (exceptional): ${label}`, () => {
       const file = `packages/alpha/docs/${page}.md`;
       const root = pagedRoot();
       writeFileSync(path.join(root, file), lines.join('\n'));
@@ -910,7 +910,7 @@ describe('llms doc pages', () => {
     });
   }
 
-  it('[LL-1125-4] on the repository each committed page is linked once, at a path of its page (valid)', () => {
+  it('[LL-1125-4] [regression] on the repository each committed page is linked once, at a path of its page (valid)', () => {
     const out = outFolder();
     captureConsole();
     expect(main(['--out', out], { root: REPO_ROOT })).toBe(0);

@@ -174,12 +174,12 @@ afterAll(() => {
 });
 
 describe('website doc pages as markdown', () => {
-  it('[AM-01] every export name of every committed page serves the text of its page (valid) [DL-217]', () => {
+  it('[AM-01] [regression] every export name of every committed page serves the text of its page (valid) [DL-217]', () => {
     expect(pages.length).toBeGreaterThan(0);
     expect(differing).toStrictEqual([]);
   });
 
-  it('[AM-02] a function and its type serve the same text and no other heading gets a URL (valid) [DL-265]', () => {
+  it('[AM-02] [regression] a function and its type serve the same text and no other heading gets a URL (valid) [DL-265]', () => {
     const names = ['probeRun', 'ProbeRun', 'Basics', 'Examples', 'ghost'];
     const served = names.map((name) => [name, servedOf(PROBE_FOLDER, name)]);
     expect(served).toStrictEqual([
@@ -191,7 +191,7 @@ describe('website doc pages as markdown', () => {
     ]);
   });
 
-  it('[AM-03] a removed page is not served and another page of its package is (invalid)', () => {
+  it('[AM-03] [regression] a removed page is not served and another page of its package is (invalid)', () => {
     const served = [removedBefore, servedOf('cache', REMOVED_NAME), servedOf('cache', KEPT_NAME)];
     expect(served).toStrictEqual([removedText, undefined, keptText]);
   });
@@ -235,7 +235,7 @@ describe('website doc pages as markdown', () => {
 
   for (const [label, empty] of emptied) {
     it(
-      `[AM-04] a site with no doc page fails its build and names the pattern (exceptional): ${label}`,
+      `[AM-04] [regression] a site with no doc page fails its build and names the pattern (exceptional): ${label}`,
       async () => {
         const { root, packagesDir } = copies.copy();
         empty(packagesDir);
