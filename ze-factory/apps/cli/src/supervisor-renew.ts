@@ -15,7 +15,7 @@ import {
 import type { Environment, StartConfig, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Exec } from '@better-effect/zf-ports';
-import { decodeConfig } from './cli-config.ts';
+import { startIn } from './cli-config-start.ts';
 import { parseFlags } from './flags.ts';
 import { LOAD_LIMIT_MS, TEXT_LIMIT } from './start-failure.ts';
 import type { FailureEvent } from './start-failure.ts';
@@ -127,8 +127,11 @@ export function settingsOf(input: {
       if (flags.kind !== 'ok' || flags.value.config === undefined) return DEFAULT_START;
       const text = await ctx.use(settle(input.read(flags.value.config)));
       if (text.kind !== 'ok' || text.value === undefined) return DEFAULT_START;
-      const config = decodeConfig(text.value);
-      return config.kind === 'ok' ? (config.value.start ?? DEFAULT_START) : DEFAULT_START;
+      const parsed = parseJson(text.value);
+      if (parsed.kind !== 'ok') return DEFAULT_START;
+      const problems: string[] = [];
+      const { start = DEFAULT_START } = startIn(parsed.value, problems);
+      return problems.length === 0 ? start : DEFAULT_START;
     });
 }
 
