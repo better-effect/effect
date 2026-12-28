@@ -104,6 +104,7 @@ function finishIntake(
         room: shown.room ?? NO_LIMIT,
         mayGoOn,
         batch: policy.batch ?? 0,
+        skipsEvents: policy.setsKinds === true,
         isRead: (issue) => reads?.[String(issue.number)] === digestOf(issue),
       }),
     );

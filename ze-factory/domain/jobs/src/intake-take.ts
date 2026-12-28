@@ -4,7 +4,7 @@ import { PRIORITY_ORDER } from '@better-effect/tools-pick';
 import { PERSON_BUILT, STAGE_EVENT_KEYS, UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import { tried } from '@better-effect/zf-model';
 import type { BoardIssue } from '@better-effect/zf-model';
-import { STAGE_PREFIX, markerKeyOfLine } from '@better-effect/zf-process-rules';
+import { STAGE_PREFIX, isEventTitle, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { mayOf } from '@better-effect/zf-ports';
 import type {
   HeldItem,
@@ -44,7 +44,10 @@ export interface TakePorts {
     Pick<TrackerPacing, 'heldItems' | 'budget'>;
   readonly log: Log;
 }
-export interface TakeInput {
+export interface TakeGuard {
+  readonly skipsEvents?: boolean;
+}
+export interface TakeInput extends TakeGuard {
   readonly pool: readonly BoardIssue[];
   readonly room: number;
   readonly mayGoOn?: () => boolean;
@@ -98,6 +101,7 @@ function recheck(
   ports: TakePorts,
   issue: BoardIssue,
   known: HeldItem | undefined,
+  { skipsEvents = false }: TakeGuard,
 ): Op<Verdict | undefined> {
   return op('intake-recheck')(async (ctx): Promise<Verdict | undefined> => {
     const read =
@@ -106,7 +110,8 @@ function recheck(
         : ({ ok: true, value: known.issue } as const);
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const fresh = read.value;
-    const same = fresh.state === 'open' && unstaged(fresh.labels);
+    const event = skipsEvents && isEventTitle(fresh.title);
+    const same = fresh.state === 'open' && unstaged(fresh.labels) && !event;
     return same && deferReasonOf(fresh) === undefined
       ? undefined
       : { kind: 'skipped', why: 'changed' };
@@ -165,10 +170,15 @@ function writeAndVerify(ports: TakePorts, number: number): Op<Verdict> {
   });
 }
 
-export function takeOne(ports: TakePorts, issue: BoardIssue, known?: HeldItem): Op<Verdict> {
+export function takeOne(
+  ports: TakePorts,
+  issue: BoardIssue,
+  known?: HeldItem,
+  guard: TakeGuard = {},
+): Op<Verdict> {
   return op('intake-take-one')(async (ctx): Promise<Verdict> => {
     const checks = [
-      () => recheck(ports, issue, known),
+      () => recheck(ports, issue, known, guard),
       () => dependencyCheck(ports, issue.number, known?.blockers),
       () => historyCheck(ports, issue.number, known?.comments),
     ];
@@ -288,7 +298,7 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
         if (input.isRead?.(issue) !== true) walk.deferred.push(deferredOf(issue, why));
         continue;
       }
-      const verdict = await ctx.use(takeOne(ports, issue, await ctx.use(knownOf(issue))));
+      const verdict = await ctx.use(takeOne(ports, issue, await ctx.use(knownOf(issue)), input));
       noteTried(walk, issue, verdict);
       noteVerdict(walk, issue.number, verdict);
       if (isDown(issue, verdict)) break;
