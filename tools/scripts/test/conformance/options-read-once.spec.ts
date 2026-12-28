@@ -57,6 +57,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'schedule',
+    exportName: 'limiter',
+    field: 'limit, window, algorithm, wait, store, key',
+    provedIn: 'packages/schedule/test/limiter-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
     exportName: 'retry',
     field: 'retryOnError, retryIf, policy, delay',
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',

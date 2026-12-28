@@ -44,6 +44,12 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
   {
     packageName: 'schedule',
+    exportName: 'limiter',
+    parameter: 'limit',
+    provedIn: 'packages/schedule/test/limiter-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
     exportName: 'retry',
     parameter: 'times',
     provedIn: 'packages/schedule/test/counts.spec.ts',
