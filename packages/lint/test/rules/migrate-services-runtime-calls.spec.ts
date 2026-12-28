@@ -18,6 +18,9 @@ const errorsOf = (query: string): string => `<{ errors: ErrorOf<${query}> | Erro
 const wrapped = (operand: string, line: number, spec = '', runOptions = ''): string =>
   `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {}${runOptions})`;
 
+const captured = (operand: string, line: number, runOptions: string): string =>
+  `run(((effect) => op('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {}${runOptions})`;
+
 const memberAt = (member: string, line: number, column: number): ExpectedReport =>
   reportAt('fallbackRuntimeMember', line, column, { api: `ManagedRuntime.${member}` });
 
@@ -82,8 +85,8 @@ const rewrites: readonly InvalidCase[] = [
     ],
     [
       'export const main = async (signal: AbortSignal, options: Options) => {',
-      `  const value = unwrap(await ${wrapped('p', 4, '', ', { signal }')});`,
-      `  const exit = await ${wrapped('p', 5, '', ', options')};`,
+      `  const value = unwrap(await ${captured('p', 4, ', { signal }')});`,
+      `  const exit = await ${captured('p', 5, ', options')};`,
       "  return exit.kind === 'ok' ? exit.value : value;",
       '};',
     ],
@@ -104,7 +107,7 @@ const rewrites: readonly InvalidCase[] = [
       IMPORTS,
       'export const makeHandler = (layer, runOptions: Parameters<typeof run>[2] = {}) => {',
       `  ${WIRED}`,
-      `  return async (options) => unwrap(await ${wrapped('p', 4, '', ', { ...options, ...runOptions }')});`,
+      `  return async (options) => unwrap(await ${captured('p', 4, ', { ...options, ...runOptions }')});`,
       '};',
     ),
   },
