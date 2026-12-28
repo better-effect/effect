@@ -1,10 +1,9 @@
 import path from 'node:path';
-import { argv } from 'node:process';
 import { panic } from '@better-effect/core';
 import { readPages, runSample, runTsc, withScratch } from './airlocks/doc-sample-io.ts';
 import type { Scratch, ScratchOptions } from './airlocks/doc-sample-io.ts';
 import { samplesOfPage } from './doc-sample-blocks.ts';
-import { SAMPLE_TIMEOUT_MS, SETUP_FILE, USAGE } from './doc-sample-model.ts';
+import { referenceLine, SAMPLE_TIMEOUT_MS, SETUP_FILE, USAGE } from './doc-sample-model.ts';
 import type {
   DocSample,
   DocSampleOptions,
@@ -18,8 +17,7 @@ import {
   summaryLine,
   tscProblems,
 } from './doc-sample-report.ts';
-import { CONFIG_OPTION, docSampleSettingsOf } from './settings.ts';
-import { takeOption } from '@better-effect/tools-io/options';
+import { sampleCommandInputOf, startSampleCommand } from './sample-command.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 const PAGES_OPTION = '--pages';
@@ -80,7 +78,7 @@ export function runDocSamples({
   const pages = readPages(pageRoot, settings.pages);
   if (pages.kind === 'defect') return panic(pages.defect);
   if (pages.kind === 'failure') {
-    return { pages: 0, samples: 0, problems: [setupProblem(pages.error)] };
+    return { pages: 0, samples: 0, problems: [setupProblem(pages.error)], references: 0 };
   }
   const scans = [...pages.value].map(([file, text]) => samplesOfPage(file, text));
   const samples = scans.flatMap((scan) => scan.samples);
@@ -90,30 +88,27 @@ export function runDocSamples({
     pages: pages.value.size,
     samples: samples.length,
     problems: sortProblems([...found, ...checked]),
+    references: scans.reduce((total, scan) => total + scan.references, 0),
   };
 }
 
 function isKnown(args: readonly string[]): boolean {
-  const repeated = args.some((arg) => arg === CONFIG_OPTION || arg.startsWith(`${CONFIG_OPTION}=`));
-  if (repeated) return false;
   return args.length === 0 || (args.length === 2 && args[0] === PAGES_OPTION);
 }
 
 export function main(args: readonly string[], cwd: string): number {
-  const { value, rest } = takeOption(args, CONFIG_OPTION);
-  const settings = docSampleSettingsOf(value, cwd);
-  if (settings === undefined || !isKnown(rest)) {
+  const input = sampleCommandInputOf(args, cwd);
+  if (input === undefined || !isKnown(input.rest)) {
     console.error(USAGE);
     return USAGE_EXIT;
   }
-  const [, folder] = rest;
+  const [, folder] = input.rest;
   const pageRoot = folder === undefined ? cwd : path.resolve(cwd, folder);
-  const report = runDocSamples({ pageRoot, workspace: cwd, settings: settings.run });
+  const report = runDocSamples({ pageRoot, workspace: cwd, settings: input.settings.run });
   for (const problem of report.problems) console.error(formatProblem(problem));
+  if (report.references > 0) console.log(referenceLine(report.references));
   console.log(summaryLine(report));
   return report.problems.length === 0 ? 0 : 1;
 }
 
-if (argv[1] === import.meta.filename) {
-  process.exitCode = main(argv.slice(2), process.cwd());
-}
+startSampleCommand(import.meta.filename, main);

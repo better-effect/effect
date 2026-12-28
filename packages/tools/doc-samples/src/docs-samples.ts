@@ -1,12 +1,13 @@
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv, env } from 'node:process';
+import { env } from 'node:process';
 import { fencedBlocks, sampleShapes } from './doc-sample-blocks.ts';
-import { CONFIG_OPTION, docSampleSettingsOf } from './settings.ts';
+import { REFERENCE_MARKER } from './doc-sample-model.ts';
+import { sampleCommandInputOf, startSampleCommand } from './sample-command.ts';
+import { sampleFiles } from './sample-files.ts';
 import type { SampleCheckSettings } from './settings.ts';
 import { EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { BASE_FLAG, baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
-import { takeOption } from '@better-effect/tools-io/options';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name' | 'wildcard-module-syntax';
 
@@ -59,22 +60,11 @@ interface Sample {
   readonly offset: number;
 }
 
-function compareText(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
-function checkedFiles(root: string, { pages, sources }: SampleCheckSettings): readonly string[] {
-  return globSync([...pages, ...sources], { cwd: root })
-    .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => !file.split('/').includes('node_modules'))
-    .toSorted(compareText);
-}
-
 function samplesOf(file: string, text: string): readonly Sample[] {
   if (!file.endsWith('.md')) return [{ name: file, code: text, offset: 0 }];
   return fencedBlocks(text).flatMap(({ info, text: code, openingLine }) => {
-    const [language = ''] = info.split(' ');
+    const [language = '', ...words] = info.split(/\s+/u);
+    if (words.includes(REFERENCE_MARKER)) return [];
     const extension = SAMPLE_LANGUAGES.get(language);
     return extension === undefined
       ? []
@@ -108,18 +98,17 @@ function fileFindings(root: string, file: string): readonly SampleFinding[] {
 }
 
 export function checkDocSamples(root: string, settings: SampleCheckSettings): SampleReport {
-  const checked = checkedFiles(root, settings);
+  const checked = sampleFiles(root, [...settings.pages, ...settings.sources]);
   return { checked, findings: checked.flatMap((file) => fileFindings(root, file)) };
 }
 
 function main(args: readonly string[], cwd: string): number {
-  const { value, rest } = takeOption(args, CONFIG_OPTION);
-  const settings = docSampleSettingsOf(value, cwd);
-  const repeated = rest.some((arg) => arg === CONFIG_OPTION || arg.startsWith(`${CONFIG_OPTION}=`));
-  if (settings === undefined || repeated) {
+  const input = sampleCommandInputOf(args, cwd);
+  if (input === undefined) {
     console.error(USAGE);
     return EXIT_SETUP;
   }
+  const { settings, rest } = input;
   const root = rest.find(
     (arg) => !arg.startsWith('--') && rest[rest.indexOf(arg) - 1] !== BASE_FLAG,
   );
@@ -135,6 +124,4 @@ function main(args: readonly string[], cwd: string): number {
   });
 }
 
-if (argv[1] === import.meta.filename) {
-  process.exitCode = main(argv.slice(2), process.cwd());
-}
+startSampleCommand(import.meta.filename, main);

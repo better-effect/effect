@@ -9,6 +9,7 @@ import {
   markerMessage,
   MAX_EXIT_CODE,
   MIN_EXIT_CODE,
+  REFERENCE_MARKER,
   RUN_LANGUAGES,
 } from './doc-sample-model.ts';
 import type { DocSample, PageScan, SampleProblem } from './doc-sample-model.ts';
@@ -97,14 +98,17 @@ export function sampleShapes(fileName: string, code: string): SampleShapes {
 const NO_SAMPLES: PageScan = Object.freeze({
   samples: Object.freeze([]),
   problems: Object.freeze([]),
+  references: 0,
 });
+
+const REFERENCE_BLOCK: PageScan = Object.freeze({ ...NO_SAMPLES, references: 1 });
 
 const problemOf = (
   file: string,
   line: number,
   kind: SampleProblem['kind'],
   message: string,
-): PageScan => ({ samples: [], problems: [{ file, line, kind, message }] });
+): PageScan => ({ samples: [], problems: [{ file, line, kind, message }], references: 0 });
 
 function exitCodeOf(word: string): number | undefined {
   const digits = EXIT_MARKER_PATTERN.exec(word)?.[1];
@@ -119,7 +123,7 @@ function sampleOf(
   expectedExit: number,
 ): PageScan {
   const sample = { page: file, line: openingLine, code: text, mode, expectedExit };
-  return text === '' ? NO_SAMPLES : { samples: [sample], problems: [] };
+  return text === '' ? NO_SAMPLES : { samples: [sample], problems: [], references: 0 };
 }
 
 function scanBlock(file: string, block: FencedBlock): PageScan {
@@ -128,12 +132,17 @@ function scanBlock(file: string, block: FencedBlock): PageScan {
     return problemOf(file, block.openingLine, 'language', languageMessage(language));
   }
   if (!RUN_LANGUAGES.includes(language)) return NO_SAMPLES;
-  const [word = ''] = words;
   if (words.length === 0) return sampleOf(file, block, 'run', DEFAULT_EXPECTED_EXIT);
-  if (words.length === 1 && word === FRAGMENT_MARKER) {
+  return markedScan(file, block, words);
+}
+
+function markedScan(file: string, block: FencedBlock, words: readonly string[]): PageScan {
+  const single = words.length === 1 ? words[0] : undefined;
+  if (single === FRAGMENT_MARKER) {
     return sampleOf(file, block, 'fragment', DEFAULT_EXPECTED_EXIT);
   }
-  const code = words.length === 1 ? exitCodeOf(word) : undefined;
+  if (single === REFERENCE_MARKER) return REFERENCE_BLOCK;
+  const code = single === undefined ? undefined : exitCodeOf(single);
   return code === undefined
     ? problemOf(file, block.openingLine, 'marker', markerMessage(words.join(' ')))
     : sampleOf(file, block, 'run', code);
@@ -144,5 +153,6 @@ export function samplesOfPage(file: string, text: string): PageScan {
   return {
     samples: scans.flatMap((scan) => scan.samples),
     problems: scans.flatMap((scan) => scan.problems),
+    references: scans.reduce((total, scan) => total + scan.references, 0),
   };
 }

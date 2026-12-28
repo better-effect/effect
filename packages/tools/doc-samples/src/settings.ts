@@ -46,10 +46,18 @@ function runSettingsOf(value: unknown): SampleRunSettings | undefined {
   const pages = textsOf(value['pages']);
   const packagesFolder = textOf(value['packagesFolder']);
   const baseConfig = textOf(value['baseConfig']);
-  if (pages === undefined || packagesFolder === undefined || baseConfig === undefined) {
+  const dependencies = textsOf(value['dependencies']);
+  const dependencyHost = textOf(value['dependencyHost']);
+  if (
+    pages === undefined ||
+    packagesFolder === undefined ||
+    baseConfig === undefined ||
+    dependencies === undefined ||
+    dependencyHost === undefined
+  ) {
     return undefined;
   }
-  return { pages, packagesFolder, baseConfig, dependencies: [], dependencyHost: '' };
+  return { pages, packagesFolder, baseConfig, dependencies, dependencyHost };
 }
 
 export function docSampleSettingsOf(

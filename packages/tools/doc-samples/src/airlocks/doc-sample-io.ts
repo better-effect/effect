@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -15,6 +16,7 @@ import { isRecord, isString } from '@better-effect/kernel/guards';
 import { ioFailureOf, SCRATCH_DIR } from '../doc-sample-model.ts';
 import type { DocSample, SampleRun } from '../doc-sample-model.ts';
 import { sampleFileName } from '../doc-sample-report.ts';
+import { sampleFiles } from '../sample-files.ts';
 import type { SampleRunSettings } from '../settings.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
@@ -39,10 +41,7 @@ export function readPages(
   globs: readonly string[],
 ): SyncResult<ReadonlyMap<string, string>, ScriptIoError> {
   return airlockSync(() => {
-    const files = globSync([...globs], { cwd: pageRoot })
-      .map((file) => file.split(path.sep).join('/'))
-      .filter((file) => !file.split('/').includes('node_modules'))
-      .toSorted();
+    const files = sampleFiles(pageRoot, globs);
     return new Map(files.map((file) => [file, readFileSync(path.join(pageRoot, file), 'utf8')]));
   }, ioFailureOf);
 }
@@ -72,6 +71,16 @@ export function withScratch<T>(
         }
       }
 
+      function linkDependencies(): void {
+        const host = path.join(workspace, settings.dependencyHost, 'node_modules');
+        for (const name of settings.dependencies) {
+          const link = path.join(folder, 'node_modules', name);
+          const installed = realpathSync(path.join(host, name));
+          mkdirSync(path.dirname(link), { recursive: true });
+          symlinkSync(installed, link, 'dir');
+        }
+      }
+
       function writeScratch(): void {
         const json = (value: unknown): string => `${JSON.stringify(value, null, JSON_INDENT)}\n`;
         writeFileSync(path.join(folder, 'package.json'), json({ type: 'module' }));
@@ -97,6 +106,7 @@ export function withScratch<T>(
           writeFileSync(path.join(folder, sampleFileName(index)), code);
         }
         linkPackages();
+        linkDependencies();
       }
       writeScratch();
       return body({ folder, workspace });

@@ -25,6 +25,7 @@ export interface SampleProblem {
 export interface PageScan {
   readonly samples: readonly DocSample[];
   readonly problems: readonly SampleProblem[];
+  readonly references: number;
 }
 
 export interface SampleRun {
@@ -43,6 +44,7 @@ export interface DocSampleReport {
   readonly pages: number;
   readonly samples: number;
   readonly problems: readonly SampleProblem[];
+  readonly references: number;
 }
 
 export const RUN_LANGUAGES: readonly string[] = Object.freeze(['ts', 'typescript', 'mts']);
@@ -56,6 +58,8 @@ export const FOREIGN_LANGUAGES: readonly string[] = Object.freeze([
 ]);
 
 export const FRAGMENT_MARKER = 'fragment';
+
+export const REFERENCE_MARKER = 'reference';
 
 export const EXIT_MARKER_PATTERN: Readonly<RegExp> = Object.freeze(/^exit=(\d+)$/u);
 
@@ -84,7 +88,10 @@ export const SETUP_FILE = 'doc-samples';
 export const USAGE = 'usage: doc-sample-run --config <file> [--pages <dir>]';
 
 export const markerMessage = (word: string): string =>
-  `unknown word "${word}"; use "fragment" or "exit=<${String(MIN_EXIT_CODE)} to ${String(MAX_EXIT_CODE)}>", one of them at most`;
+  `unknown word "${word}"; use "fragment", "reference" or "exit=<${String(MIN_EXIT_CODE)} to ${String(MAX_EXIT_CODE)}>", one of them at most`;
+
+export const referenceLine = (count: number): string =>
+  `doc-samples: ${String(count)} reference blocks, not checked`;
 
 export const languageMessage = (language: string): string =>
   `a ${language} block is not a sample; write it as ts, or mark it "ts fragment"`;

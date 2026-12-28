@@ -5,6 +5,5 @@ export default defineConfig({
   testEnvironment: 'node',
   testTimeout: 60_000,
   pool: { execArgv: ['--conditions=@better-effect/source'] },
-  passWithNoTests: true,
   resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
 });
