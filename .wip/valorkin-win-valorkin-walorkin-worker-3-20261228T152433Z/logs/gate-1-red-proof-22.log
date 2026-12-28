@@ -1,0 +1,57 @@
+ad-start: 1: cd: can't cd to /tmp/ad-launch-goA2Vt/dir with space and 'quote' and $HOME/nowhere
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T15:34:35.231Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/domain/sessions"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 7,
+    "failedTests": 0,
+    "passedTests": 7,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 114,
+    "build": 39,
+    "tests": 75
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/launch-line.spec.ts :: launch line > [ADLN-01] the line is the neutral launcher, the quoted root and each quoted word of the command, for posix and for fish (valid)
+- test/launch-line.spec.ts :: launch line > [ADLN-02] a path with a space, a single quote and a dollar sign is one word in posix and in fish quoting (valid, exceptional)
+- test/launch-line.spec.ts :: launch line > [ADLN-03] a real /bin/sh runs the command in the root with an awkward name and keeps the words of the command (valid)
+- test/launch-line.spec.ts :: launch line > [ADLN-04] the environment that the env line exported reaches the command that the launcher executes (valid)
+- test/launch-line.spec.ts :: launch line > [ADLN-05] a root that does not exist makes the launcher fail and run nothing (invalid)
+- test/launch-line.spec.ts :: refused follow-up line > [ADLN-20] the follow-up line of a refused result names the run, the round and the file and asks for a repair (valid)
+- test/launch-line.spec.ts :: refused follow-up line > [ADLN-21] a refused follow-up line with a quote in the file name is not sent and names the quote as unsafe (exceptional, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

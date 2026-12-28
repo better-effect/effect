@@ -1,0 +1,73 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T15:34:34.877Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/domain/heavy-queue"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 24,
+    "failedTests": 0,
+    "passedTests": 24,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 388,
+    "build": 71,
+    "tests": 317
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/cpu-lanes.spec.ts :: the lanes that follow the CPU > [HVQ-190] a group takes the lanes that the others do not use and gives them back (valid, invalid)
+- test/cpu-lanes.spec.ts :: the lanes that follow the CPU > [HVQ-191] idle cores with a target run more jobs than the fixed width (valid)
+- test/cpu-lanes.spec.ts :: the lanes that follow the CPU > [HVQ-192] busy cores keep the lanes of the start (invalid)
+- test/cpu-lanes.spec.ts :: the lanes that follow the CPU > [HVQ-197] the depths tell the width that the CPU target gives, and the fixed width with no target (valid, exceptional)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-12] a pnpm command and an rstest rerun are heavy, and git, sh and other node programs are not (valid, invalid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-19] a command with the heavy flag is decided by the flag alone: true waits for any program, false never waits, and an unset flag keeps the program rule (valid, invalid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-20] a node command with the heavy flag goes through the queue and a pnpm command with the flag false does not (valid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-13] the label is the base name of the log file, or the first four words of the command (valid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-14] a heavy command runs through the queue, logs its events with the owner and returns the output (valid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-15] a command that is not heavy runs at once and never touches the queue (valid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-16] a command whose owner is cancelled is dropped with the heavy queue error and never runs (invalid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-17] a command whose abort flag is set is dropped as well, and a command that is not aborted runs (invalid, valid)
+- test/queued-exec.spec.ts :: queued exec > [HVQ-18] an exec failure of a heavy command comes back unchanged and frees the lane for the next command (exceptional)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-19] lanes are taken in order, a full set gives nothing, and a release frees that lane for the next take (valid, invalid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-27] a heavy command that waited behind another reports its wait to the owner once, after it ran (valid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-151] an owner whose jobs run beside each other gets the wait and the run time of each, and an owner with no flag runs them one by one (valid, invalid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-28] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-29] a noteWait that fails does not fail the command or change its output (exceptional)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-42] a command with the gate name preflight goes to the long group and a command with another gate name or none goes to the short group, so a prepare command runs beside a preflight and reports a wait of 0 (valid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-50] a command with the flag follows starts before a plain command that waited first, and a command without the flag keeps its place (valid, invalid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-73] an owner whose background flag is true queues the command as a background job, and a false or absent flag queues a plain one (valid, invalid)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-74] a cancelled background job ends as dropped with the heavy queue error (exceptional)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-136] a scope that ends stops the running job and the waiting job of a slot, and both leave the queue and its lane (exceptional)
+- test/queued-exec.spec.ts :: memory lanes > [HVQ-170] with stepsApart a prepare step of a request is a prepare job, and every other command and an owner without it keep their kind (valid, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

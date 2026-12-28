@@ -1,0 +1,59 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T15:34:30.512Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-2125-2/ze-factory/apps/registry"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 0,
+    "tests": 10,
+    "failedTests": 0,
+    "passedTests": 10,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 168,
+    "build": 90,
+    "tests": 78
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/registry.spec.ts :: registry > [ZFR-01] the ids of the plugins are the ids of the registered factories, once each, and the four known harnesses and the herdr session host are in the lists (valid)
+- test/registry.spec.ts :: registry > [ZFR-02] each target and each usage entry belongs to its plugin, and each service of a plugin has that plugin as its only owner (valid)
+- test/registry.spec.ts :: registry > [ZFR-03] an empty list gives no denied variable, the four factories give the union, and a factory that touches the probe host is counted (invalid)
+- test/registry.spec.ts :: registry > [ZFR-04] a duplicate id is a CheckFailed that names the id, and an empty list gives no plugin (exceptional)
+- test/registry.spec.ts :: registry > [ZFR-05] the probe host fails every exec and every read and lists no model (exceptional)
+- test/registry.spec.ts :: registry > [ZFR-06] every id of the registry is in the check order and in the install order, and the two known orders stay first (valid)
+- test/registry.spec.ts :: registry > [ZFR-07] a fifth target is appended after the listed ones in registry order and is never dropped, and an empty target list gives an empty order (invalid, exceptional)
+- test/registry.spec.ts :: registry > [ZFR-08] every service name of every registered plugin has exactly one owner, and names that only look alike have none (valid, invalid)
+- test/registry.spec.ts :: registry > [ZFR-09] the four registered plugins list no binary and no process name twice, and a fifth plugin that lists the binary of another fails the registry case with both ids (valid, invalid)
+- test/registry.spec.ts :: registry > [ZFR-10] a fake fifth factory in a local list passes pluginsOf, the registry kit and the per-plugin kit checks with no other edit (valid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261228T152433Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "accept-a-test-dispute",
+  "summary": "DISPUTE round=3 is right and its repair 5f0dd51c3 is on the branch, but it cannot be handed to red review from this run. A person is asked to release the item for a new run.",
+  "cause": "DISPUTE ACCEPTED refuses 5f0dd51c3 as not a commit of this run, and this run can send no change after its push effect.",
+  "verification": "Request: [SP-05] must reject a bell that forgets to wake for a later reply. On 5f0dd51c3: test-report-r1.md, 8 tests, 0 failed; changed-lint log, 0 findings; test-report-r1-3.md, with a first-notification-only bell only [SP-05] fails. The worktree edit of this run was undone.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    { "kind": "add-label", "label": "wait:owner" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/questions/question-format.md"],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "how to accept a dispute whose repair commit is from an earlier run: the intake refuses that sha"
+      }
+    ]
+  }
+}
