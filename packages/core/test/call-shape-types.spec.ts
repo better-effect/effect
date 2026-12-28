@@ -15,7 +15,7 @@ const SCRATCH_PROJECT: ScratchProject = {
 
 describe('core/call-shape-types', () => {
   it(
-    '[DL-136] an op call takes one object, and deps are required when the op needs some',
+    '[CST-01] an op call takes one object, and deps are required when the op needs some @DL-136',
     () => {
       const source = `
 import type { Op } from '../../src/index.ts';
@@ -36,7 +36,7 @@ loadUser('1')({ deps: { db }, signal }, { signal });
   );
 
   it(
-    '[DL-136] a hand-written one-object function is an op',
+    '[CST-02] a hand-written one-object function is an op @DL-136',
     () => {
       const source = `
 import type { CallOptions, Op, Result } from '../../src/index.ts';
