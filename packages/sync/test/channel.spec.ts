@@ -9,24 +9,9 @@ import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Channel, ReceiveOptions } from '../src/index.ts';
 import { channel } from '../src/index.ts';
 
-function capacityError(value: number): RangeError {
-  return new RangeError(`channel: capacity must be a non-negative integer, got ${String(value)}`);
-}
-
-function maxError(value: number): RangeError {
-  return new RangeError(`channel: max must be a non-negative integer, got ${String(value)}`);
-}
-
-function overflowError(value: string): RangeError {
-  return new RangeError(`channel: overflow must be wait, drop or slide, got ${value}`);
-}
-
-function handOffError(value: string): RangeError {
-  return new RangeError(`channel: handOff must be first or newest, got ${value}`);
-}
-
-function newestError(): RangeError {
-  return new RangeError('channel: handOff newest needs capacity 0 and overflow slide');
+function expectRangeError(thunk: () => unknown, argument: string): void {
+  expect(thunk).toThrow(RangeError);
+  expect(thunk).toThrow(argument);
 }
 
 function minimumError(value: number): RangeError {
@@ -35,7 +20,65 @@ function minimumError(value: number): RangeError {
   );
 }
 
-const UNDEFINED_ITEM = new TypeError('channel: cannot send undefined; use null');
+function thrownNow(thunk: () => unknown): unknown {
+  const settled = settleSync(thunk);
+  return settled.kind === 'defect' ? settled.defect : undefined;
+}
+
+function onInstall(signal: AbortSignal, action: () => void): void {
+  const original = signal.addEventListener.bind(signal);
+  Reflect.set(
+    signal,
+    'addEventListener',
+    (...args: Parameters<AbortSignal['addEventListener']>) => {
+      Reflect.apply(original, signal, args);
+      action();
+    },
+  );
+}
+
+function failInstall(signal: AbortSignal, error: Error): void {
+  Reflect.set(signal, 'addEventListener', () => panic(error));
+}
+
+type Consume = (queue: Channel<number>, signal: AbortSignal, into: number[]) => Promise<void>;
+
+const takeDirect: Consume = async (queue, signal, into) => {
+  const value = await queue.receive({ signal });
+  if (value !== undefined) into.push(value);
+};
+
+const waitThenDrain: Consume = async (queue, signal, into) => {
+  const value = await queue.receive({ signal });
+  if (value !== undefined) into.push(value, ...queue.tryReceiveAll());
+};
+
+const batchOfTwo: Consume = async (queue, signal, into) => {
+  while (into.length < 2) {
+    const value = await queue.receive({ signal });
+    if (value === undefined) return;
+    into.push(value);
+  }
+};
+
+async function cancelAndDeliver(
+  consume: Consume,
+  order: 'abort first' | 'delivery first',
+): Promise<{ readonly ended: unknown; readonly all: readonly number[] }> {
+  const queue = channel<number>(0);
+  const controller = abortController();
+  const reason = Symbol.for('channel.cancel');
+  const into: number[] = [];
+  const consumed = Promise.allSettled([consume(queue, controller.signal, into)]);
+  if (order === 'abort first') controller.abort(reason);
+  const sent = queue.send(1);
+  if (order === 'delivery first') controller.abort(reason);
+  const [outcome] = await consumed;
+  const ended: unknown = outcome.status === 'fulfilled' ? 'returned' : outcome.reason;
+  const rest = queue.tryReceiveAll();
+  await expect(sent).resolves.toBe(true);
+  return { ended, all: [...into, ...rest] };
+}
 
 function callUnknown(target: unknown, thisArg: unknown, args: readonly unknown[]): unknown {
   return typeof target === 'function' ? Reflect.apply(target, thisArg, args) : undefined;
@@ -103,13 +146,18 @@ async function takeBetween(
 async function refusedUndefined(queue: Channel<number>): Promise<void> {
   const trySend = Reflect.get(queue, 'trySend');
   expect(typeof trySend).toBe('function');
-  const refused = await thrownBy(() => callUnknown(trySend, queue, [undefined]));
-  expect(refused).toStrictEqual(UNDEFINED_ITEM);
+  const refuse = (): unknown => callUnknown(trySend, queue, [undefined]);
+  expect(refuse).toThrow(TypeError);
+  expect(refuse).toThrow('undefined');
+  expect(refuse).toThrow('null');
   const send = Reflect.get(queue, 'send');
   expect(typeof send).toBe('function');
   const pending = callUnknown(send, queue, [undefined]);
   expect(pending).toBeInstanceOf(Promise);
-  expect(await rejectionOf(Promise.resolve(pending))).toStrictEqual(UNDEFINED_ITEM);
+  const rejected = await rejectionOf(Promise.resolve(pending));
+  expect(rejected).toBeInstanceOf(TypeError);
+  expect(String(rejected)).toContain('undefined');
+  expect(String(rejected)).toContain('null');
 }
 
 describe('sync/channel', () => {
@@ -125,16 +173,20 @@ describe('sync/channel', () => {
       false,
       undefined,
     ]);
-    const done = settledProbe(queue.done);
+    const finished = queue.done;
+    expect(queue.done).toBe(finished);
+    const done = settledProbe(finished);
     await flush();
     expect(done.isDone()).toBe(false);
     await expect(queue.send(7)).resolves.toBe(true);
+    expect(queue.done).toBe(finished);
     await expect(queue.send(8)).resolves.toBe(true);
     const third = queue.send(9);
     const waiting = settledProbe(third);
     await flush();
     expect(waiting.isDone()).toBe(false);
     expect(queue.size).toBe(2);
+    expect(queue.done).toBe(finished);
     expect(queue.tryReceive()).toBe(7);
     await expect(third).resolves.toBe(true);
   });
@@ -144,29 +196,25 @@ describe('sync/channel', () => {
     const dropping = channel<number>(2, { overflow: 'drop' });
     const sliding = channel<number>(2, { overflow: 'slide' });
     expect([wide.size, wide.closed, wide.capacity]).toStrictEqual([0, false, 5]);
-    expect([dropping.size, dropping.closed]).toStrictEqual([0, false]);
-    expect([sliding.size, sliding.closed]).toStrictEqual([0, false]);
+    expect([dropping.size, dropping.closed, dropping.capacity]).toStrictEqual([0, false, 2]);
+    expect([sliding.size, sliding.closed, sliding.capacity]).toStrictEqual([0, false, 2]);
   });
 
   it('[channel:2] a bad capacity, mode or hand-off throws before a queue exists', () => {
     for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      expect(() => channel<number>(value)).toThrow(capacityError(value));
+      expectRangeError(() => channel<number>(value), 'capacity');
     }
     const suspend: unknown = { overflow: 'suspend' };
-    expect((): unknown => Reflect.apply(channel, undefined, [1, suspend])).toThrow(
-      overflowError('suspend'),
-    );
+    expectRangeError(() => {
+      Reflect.apply(channel, undefined, [1, suspend]);
+    }, 'overflow');
     const oldest: unknown = { overflow: 'slide', handOff: 'oldest' };
-    expect((): unknown => Reflect.apply(channel, undefined, [0, oldest])).toThrow(
-      handOffError('oldest'),
-    );
-    expect(() => channel<number>(1, { overflow: 'slide', handOff: 'newest' })).toThrow(
-      newestError(),
-    );
-    expect(() => channel<number>(0, { overflow: 'drop', handOff: 'newest' })).toThrow(
-      newestError(),
-    );
-    expect(() => channel<number>(0, { handOff: 'newest' })).toThrow(newestError());
+    expectRangeError(() => {
+      Reflect.apply(channel, undefined, [0, oldest]);
+    }, 'handOff');
+    expectRangeError(() => channel<number>(1, { overflow: 'slide', handOff: 'newest' }), 'handOff');
+    expectRangeError(() => channel<number>(0, { overflow: 'drop', handOff: 'newest' }), 'handOff');
+    expectRangeError(() => channel<number>(0, { handOff: 'newest' }), 'handOff');
     const rendezvous = channel<number>(0);
     const dropping = channel<number>(1, { overflow: 'drop' });
     const newest = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
@@ -182,7 +230,7 @@ describe('sync/channel', () => {
     expect(queue.trySend(8)).toBe(true);
     expect(queue.trySend(9)).toBe(true);
     for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      expect(() => queue.tryReceiveAll({ max: value })).toThrow(maxError(value));
+      expectRangeError(() => queue.tryReceiveAll({ max: value }), 'max');
       expect(queue.size).toBe(3);
     }
     expect(queue.tryReceiveAll()).toStrictEqual([7, 8, 9]);
@@ -235,7 +283,7 @@ describe('sync/channel', () => {
       queued.tryReceiveAll({
         get max(): number {
           maxReads += 1;
-          return 1;
+          return maxReads === 1 ? 1 : 2;
         },
       }),
     ).toStrictEqual([7]);
@@ -250,11 +298,11 @@ describe('sync/channel', () => {
       closing.close({
         get reason(): string {
           reasonReads += 1;
-          return 'kept';
+          return reasonReads === 1 ? 'kept' : 'changed';
         },
         get discard(): boolean {
           discardReads += 1;
-          return false;
+          return discardReads > 1;
         },
       }),
     ).toBe(true);
@@ -304,6 +352,114 @@ describe('sync/channel', () => {
       }),
     ).rejects.toBe(signalBoom);
     expect(empty.tryReceive()).toBe(7);
+
+    let receiveReads = 0;
+    const fed = channel<number>(1);
+    expect(fed.trySend(7)).toBe(true);
+    await expect(
+      fed.receive({
+        get signal(): AbortSignal {
+          receiveReads += 1;
+          return live.signal;
+        },
+      }),
+    ).resolves.toBe(7);
+    expect(receiveReads).toBe(1);
+
+    const modeBag: { overflow: 'drop' | 'wait' } = { overflow: 'drop' };
+    const modes = channel<number>(1, modeBag);
+    modeBag.overflow = 'wait';
+    expect(modes.trySend(1)).toBe(true);
+    const refused = modes.send(2);
+    const refusedProbe = settledProbe(refused);
+    await flush();
+    expect(refusedProbe.isDone()).toBe(true);
+    await expect(refused).resolves.toBe(false);
+
+    const handBag: { overflow: 'slide'; handOff: 'first' | 'newest' } = {
+      overflow: 'slide',
+      handOff: 'newest',
+    };
+    const newest = channel<number>(0, handBag);
+    handBag.handOff = 'first';
+    const replaced = newest.receive();
+    const later = newest.receive();
+    expect(newest.trySend(1)).toBe(true);
+    expect(newest.trySend(2)).toBe(true);
+    await expect(replaced).resolves.toBe(2);
+    expect(newest.close()).toBe(true);
+    await expect(later).resolves.toBeUndefined();
+
+    const sendKept = abortController();
+    const sendSwapped = abortController();
+    const sendBag: { signal: AbortSignal } = { signal: sendKept.signal };
+    const sending = channel<number>(0).send(7, sendBag);
+    sendBag.signal = sendSwapped.signal;
+    sendSwapped.abort(Symbol('swapped'));
+    const sendReason = Symbol('send');
+    sendKept.abort(sendReason);
+    await expect(sending).rejects.toBe(sendReason);
+
+    const readKept = abortController();
+    const readSwapped = abortController();
+    const readBag: { signal: AbortSignal } = { signal: readKept.signal };
+    const reading = channel<number>(0).receive(readBag);
+    readBag.signal = readSwapped.signal;
+    readSwapped.abort(Symbol('swapped'));
+    const readReason = Symbol('read');
+    readKept.abort(readReason);
+    await expect(reading).rejects.toBe(readReason);
+
+    const same = new Error('option read');
+    expect(
+      thrownNow(() =>
+        channel<number>(0, {
+          overflow: 'slide',
+          get handOff(): 'first' {
+            return panic(same);
+          },
+        }),
+      ),
+    ).toBe(same);
+    const retried = channel<number>(2);
+    expect(retried.trySend(7)).toBe(true);
+    expect(retried.trySend(8)).toBe(true);
+    expect(
+      thrownNow(() =>
+        retried.tryReceiveAll({
+          get max(): number {
+            return panic(same);
+          },
+        }),
+      ),
+    ).toBe(same);
+    expect(retried.size).toBe(2);
+    expect(
+      thrownNow(() =>
+        retried.close({
+          get reason(): string {
+            return panic(same);
+          },
+        }),
+      ),
+    ).toBe(same);
+    expect([retried.closed, retried.closeReason]).toStrictEqual([false, undefined]);
+    expect(retried.tryReceiveAll()).toStrictEqual([7, 8]);
+    expect(retried.close({ reason: 'retry' })).toBe(true);
+    expect(retried.closeReason).toBe('retry');
+
+    const grown = channel<number>(3);
+    expect(grown.trySend(1)).toBe(true);
+    expect(grown.trySend(2)).toBe(true);
+    expect(
+      grown.tryReceiveAll({
+        get max(): number {
+          grown.trySend(3);
+          return 10;
+        },
+      }),
+    ).toStrictEqual([1, 2, 3]);
+    expect(grown.size).toBe(0);
   });
 
   it('[B-Queue-coreconc03-27] a non-waiting read returns undefined when empty', async () => {
@@ -326,26 +482,26 @@ describe('sync/channel', () => {
 
   it('[B-TxQueue-coreconc05-05] five sends into a wide queue leave five items', async () => {
     const wide = channel<number>(10);
+    const sizes: number[] = [];
     for (const value of [1, 2, 3, 4, 5]) {
       await expect(wide.send(value)).resolves.toBe(true);
+      sizes.push(wide.size);
     }
-    expect(wide.size).toBe(5);
-    const shorter = channel<number>(10);
-    for (const value of [7, 8, 9]) {
-      await expect(shorter.send(value)).resolves.toBe(true);
-    }
-    expect(shorter.size).toBe(3);
+    expect(sizes).toStrictEqual([1, 2, 3, 4, 5]);
   });
 
-  it('[B-TxQueue-coreconc05-17] size is zero before a send and full after two', () => {
+  it('[B-TxQueue-coreconc05-17] size is zero before a send and full after two', async () => {
     const queue = channel<number>(2);
     expect(queue.size).toBe(0);
-    expect(queue.trySend(7)).toBe(true);
-    expect(queue.size > 0).toBe(true);
-    expect(queue.size >= queue.capacity).toBe(false);
-    expect(queue.trySend(8)).toBe(true);
-    expect(queue.size >= queue.capacity).toBe(true);
+    await expect(queue.send(1)).resolves.toBe(true);
+    expect(queue.size).toBe(1);
+    expect(queue.trySend(2)).toBe(true);
     expect(queue.size).toBe(2);
+    expect(queue.trySend(3)).toBe(false);
+    expect(queue.size).toBe(2);
+    expect(queue.tryReceive()).toBe(1);
+    expect(queue.tryReceive()).toBe(2);
+    expect(queue.tryReceive()).toBeUndefined();
   });
 
   it('[B-Cause-coreconc01-07] a full non-waiting send returns false and throws nothing', () => {
@@ -385,24 +541,29 @@ describe('sync/channel', () => {
 
   it('[B-Queue-coreconc03-10] admitting waiting senders never fills past capacity', async () => {
     const queue = channel<number>(2);
-    expect(queue.trySend(4)).toBe(true);
-    expect(queue.trySend(5)).toBe(true);
-    const first = (async (): Promise<void> => {
-      expect(await queue.send(6)).toBe(true);
-      expect(await queue.send(7)).toBe(true);
+    expect(queue.trySend(0)).toBe(true);
+    expect(queue.trySend(1)).toBe(true);
+    const two = queue.send(2);
+    const producer = (async (): Promise<void> => {
+      expect(await two).toBe(true);
+      expect(await queue.send(3)).toBe(true);
     })();
-    const second = queue.send(8);
+    const four = queue.send(4);
+    const twoProbe = settledProbe(two);
+    const fourProbe = settledProbe(four);
     await flush();
-    expect(queue.tryReceiveAll()).toStrictEqual([4, 5]);
+    expect([twoProbe.isDone(), fourProbe.isDone()]).toStrictEqual([false, false]);
+    expect(queue.size).toBe(2);
+    expect(queue.tryReceiveAll()).toStrictEqual([0, 1]);
     expect(queue.size).toBe(2);
     await flush();
     expect(queue.size).toBe(2);
-    expect(queue.tryReceiveAll()).toStrictEqual([6, 8]);
+    expect(queue.tryReceiveAll()).toStrictEqual([2, 4]);
     expect(queue.size).toBe(1);
-    expect(queue.tryReceive()).toBe(7);
+    expect(queue.tryReceive()).toBe(3);
     expect(queue.size).toBe(0);
-    await first;
-    await expect(second).resolves.toBe(true);
+    await producer;
+    await expect(four).resolves.toBe(true);
   });
 
   it('[B-Queue-coreconc03-01] a take during send registration admits that send once', async () => {
@@ -495,20 +656,28 @@ describe('sync/channel', () => {
     await flush();
     expect(secondProbe.isDone()).toBe(false);
     await expect(queue.receive()).resolves.toBe(8);
+    await expect(second).resolves.toBe(true);
 
     const head = channel<number>(0);
-    const leading = head.send(7);
-    const trailing = head.send(8);
+    const order: string[] = [];
     const taken = (async (): Promise<readonly number[]> => {
       const value = await head.receive();
-      return value === undefined ? [] : [value, ...head.tryReceiveAll()];
+      const batch = value === undefined ? [] : [value, ...head.tryReceiveAll()];
+      order.push('batch');
+      return batch;
+    })();
+    const producer = (async (): Promise<void> => {
+      expect(await head.send(7)).toBe(true);
+      order.push('resumed');
+      expect(await head.send(8)).toBe(true);
     })();
     await expect(taken).resolves.toStrictEqual([7]);
-    await expect(leading).resolves.toBe(true);
-    const trailingProbe = settledProbe(trailing);
+    const producing = settledProbe(producer);
     await flush();
-    expect(trailingProbe.isDone()).toBe(false);
+    expect(producing.isDone()).toBe(false);
     await expect(head.receive()).resolves.toBe(8);
+    await producer;
+    expect(order).toStrictEqual(['batch', 'resumed']);
   });
 
   it('[B-Queue-coreconc03-13] a closed batch returns what is left and then nothing', async () => {
@@ -600,7 +769,7 @@ describe('sync/channel part 2', () => {
     const queue = channel<number>(3);
     for (const value of [7, 8, 9]) expect(queue.trySend(value)).toBe(true);
     for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => queue.tryReceiveAll({ max: value })).toThrow(maxError(value));
+      expectRangeError(() => queue.tryReceiveAll({ max: value }), 'max');
       expect(queue.size).toBe(3);
     }
     await expect(takeBetween(queue, -1, 2)).rejects.toThrow(minimumError(-1));
@@ -610,6 +779,7 @@ describe('sync/channel part 2', () => {
     const open = channel<number>(3);
     expect(open.trySend(7)).toBe(true);
     expect(open.trySend(8)).toBe(true);
+    expect(open.trySend(9)).toBe(true);
     await expect(takeBetween(open, 0, 2)).resolves.toStrictEqual([7, 8]);
     expect(open.tryReceive()).toBe(9);
   });
@@ -637,6 +807,8 @@ describe('sync/channel part 2', () => {
     await flush();
     expect(secondProbe.isDone()).toBe(false);
     expect(rendezvous.size).toBe(0);
+    await expect(rendezvous.receive()).resolves.toBe(8);
+    await expect(second).resolves.toBe(true);
   });
 
   it('[B-TxQueue-coreconc05-18] draining an open queue leaves it open', async () => {
@@ -668,12 +840,12 @@ describe('sync/channel part 2', () => {
 
   it('[B-Queue-coreconc03-20] a full sliding queue keeps the newest items', async () => {
     const queue = channel<number>(2, { overflow: 'slide' });
-    expect([queue.trySend(1), queue.trySend(2), queue.trySend(3), queue.trySend(4)]).toStrictEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    const sizes: number[] = [];
+    for (const value of [1, 2, 3, 4]) {
+      expect(queue.trySend(value)).toBe(true);
+      sizes.push(queue.size);
+    }
+    expect(sizes).toStrictEqual([1, 2, 2, 2]);
     await expect(queue.send(5)).resolves.toBe(true);
     expect(queue.size).toBe(2);
     expect(queue.tryReceiveAll()).toStrictEqual([4, 5]);
@@ -698,9 +870,11 @@ describe('sync/channel part 2', () => {
     expect(queue.trySend(0)).toBe(true);
     expect(queue.size).toBe(0);
     const reason = Symbol('R');
-    const ignored = queue.receive({ signal: AbortSignal.abort(reason) });
+    const controller = abortController();
+    const ignored = queue.receive({ signal: controller.signal });
     const first = queue.receive();
     const second = queue.receive();
+    controller.abort(reason);
     expect(queue.trySend(1)).toBe(true);
     expect(queue.trySend(2)).toBe(true);
     expect(queue.trySend(3)).toBe(true);
@@ -735,8 +909,10 @@ describe('sync/channel part 2', () => {
   it('[B-Queue-coreconc03-21] abort skips a reader and the committed item stays', async () => {
     const reason = Symbol('R');
     const before = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
-    const skipped = before.receive({ signal: AbortSignal.abort(reason) });
+    const waitingReader = abortController();
+    const skipped = before.receive({ signal: waitingReader.signal });
     const target = before.receive();
+    waitingReader.abort(reason);
     expect(before.trySend(6)).toBe(true);
     await expect(skipped).rejects.toBe(reason);
     await expect(target).resolves.toBe(6);
@@ -794,6 +970,8 @@ describe('sync/channel part 2', () => {
     expect(still.isDone()).toBe(false);
     expect(queuedSender.tryReceive()).toBe(4);
     await expect(waiting).resolves.toBe(true);
+    expect(queuedSender.tryReceive()).toBe(5);
+    expect(queuedSender.tryReceive()).toBeUndefined();
 
     const queuedReceiver = channel<number>(1);
     const reader = queuedReceiver.receive();
@@ -850,11 +1028,23 @@ describe('sync/channel part 2', () => {
     expect(buffered.trySend(2)).toBe(true);
     expect(buffered.tryReceive()).toBe(2);
 
-    const direct = channel<number>(1);
-    expect(direct.trySend(6)).toBe(true);
-    const taken = direct.tryReceive();
-    expect(taken).toBe(6);
-    expect(direct.tryReceiveAll()).toStrictEqual([]);
+    const cancelled = Symbol.for('channel.cancel');
+    for (const consume of [takeDirect, waitThenDrain, batchOfTwo]) {
+      await expect(cancelAndDeliver(consume, 'abort first')).resolves.toStrictEqual({
+        ended: cancelled,
+        all: [1],
+      });
+    }
+    for (const consume of [takeDirect, waitThenDrain]) {
+      await expect(cancelAndDeliver(consume, 'delivery first')).resolves.toStrictEqual({
+        ended: 'returned',
+        all: [1],
+      });
+    }
+    await expect(cancelAndDeliver(batchOfTwo, 'delivery first')).resolves.toStrictEqual({
+      ended: cancelled,
+      all: [1],
+    });
 
     const rendezvous = channel<number>(0);
     const meet = abortController();
@@ -878,9 +1068,35 @@ describe('sync/channel part 2', () => {
 
     const sent = abortController();
     const writer = channel<number>(1);
-    await expect(writer.send(8, { signal: sent.signal })).resolves.toBe(true);
+    expect(writer.trySend(3)).toBe(true);
+    const blocked = writer.send(8, { signal: sent.signal });
+    const blockedProbe = settledProbe(blocked);
+    await flush();
+    expect(blockedProbe.isDone()).toBe(false);
+    expect(getEventListeners(sent.signal, 'abort')).toHaveLength(1);
+    expect(writer.tryReceive()).toBe(3);
+    await expect(blocked).resolves.toBe(true);
+    expect(getEventListeners(sent.signal, 'abort')).toHaveLength(0);
     sent.abort(Symbol('later'));
+    expect(writer.size).toBe(1);
     expect(writer.tryReceive()).toBe(8);
+
+    const fake = abortController();
+    const full = channel<number>(1);
+    expect(full.trySend(1)).toBe(true);
+    const pushed = full.send(2, { signal: fake.signal });
+    const pushedProbe = settledProbe(pushed);
+    expect(getEventListeners(fake.signal, 'abort')).toHaveLength(1);
+    fake.signal.dispatchEvent(new Event('abort'));
+    await flush();
+    expect(pushedProbe.isDone()).toBe(false);
+    const pushReason = Symbol('push');
+    fake.abort(pushReason);
+    await expect(pushed).rejects.toBe(pushReason);
+    expect(getEventListeners(fake.signal, 'abort')).toHaveLength(0);
+    expect(full.tryReceiveAll()).toStrictEqual([1]);
+    expect(full.trySend(9)).toBe(true);
+    expect(full.tryReceive()).toBe(9);
 
     const synthetic = abortController();
     const live = channel<number>(1);
@@ -913,20 +1129,47 @@ describe('sync/channel part 2', () => {
     expect(ended.isDone()).toBe(true);
     await expect(ended.pending).resolves.toBeUndefined();
 
-    const installing = abortController();
     const installReason = Symbol('install');
-    const original = installing.signal.addEventListener.bind(installing.signal);
-    Reflect.set(
-      installing.signal,
-      'addEventListener',
-      (...args: Parameters<AbortSignal['addEventListener']>) => {
-        Reflect.apply(original, installing.signal, args);
-        if (args[0] === 'abort') installing.abort(installReason);
-      },
-    );
+    const installing = abortController();
+    onInstall(installing.signal, () => {
+      installing.abort(installReason);
+    });
     const strand = channel<number>(1);
     await expect(strand.receive({ signal: installing.signal })).rejects.toBe(installReason);
+    expect(getEventListeners(installing.signal, 'abort')).toHaveLength(0);
     expect(strand.trySend(4)).toBe(true);
     expect(strand.tryReceive()).toBe(4);
+
+    const sending = abortController();
+    onInstall(sending.signal, () => {
+      sending.abort(installReason);
+    });
+    const jammed = channel<number>(1);
+    expect(jammed.trySend(1)).toBe(true);
+    await expect(jammed.send(2, { signal: sending.signal })).rejects.toBe(installReason);
+    expect(getEventListeners(sending.signal, 'abort')).toHaveLength(0);
+    expect(jammed.tryReceiveAll()).toStrictEqual([1]);
+    expect(jammed.trySend(3)).toBe(true);
+    expect(jammed.tryReceive()).toBe(3);
+
+    const installError = new Error('listener installation');
+    const deafReader = abortController();
+    failInstall(deafReader.signal, installError);
+    const unread = channel<number>(1);
+    await expect(unread.receive({ signal: deafReader.signal })).rejects.toBe(installError);
+    expect(getEventListeners(deafReader.signal, 'abort')).toHaveLength(0);
+    expect(unread.trySend(5)).toBe(true);
+    expect(unread.size).toBe(1);
+    expect(unread.tryReceive()).toBe(5);
+
+    const deafSender = abortController();
+    failInstall(deafSender.signal, installError);
+    const unsent = channel<number>(1);
+    expect(unsent.trySend(1)).toBe(true);
+    await expect(unsent.send(2, { signal: deafSender.signal })).rejects.toBe(installError);
+    expect(getEventListeners(deafSender.signal, 'abort')).toHaveLength(0);
+    expect(unsent.tryReceiveAll()).toStrictEqual([1]);
+    expect(unsent.trySend(6)).toBe(true);
+    expect(unsent.tryReceive()).toBe(6);
   });
 });

@@ -35,15 +35,11 @@ export const undefinedItem = (): void => {
   void channel<string | undefined>(1);
 };
 
-export const undefinedSender = (): void => {
-  // @ts-expect-error -- [channel:15] [regression] a sender cannot carry undefined
-  void (channel<number>(1) satisfies Sender<number | undefined>);
-};
+// @ts-expect-error -- [channel:15] [regression] a sender cannot carry undefined
+export type UndefinedSender = Sender<number | undefined>;
 
-export const undefinedReceiver = (): void => {
-  // @ts-expect-error -- [channel:15] [regression] a receiver cannot carry undefined
-  void (channel<number>(1) satisfies Receiver<number | undefined>);
-};
+// @ts-expect-error -- [channel:15] [regression] a receiver cannot carry undefined
+export type UndefinedReceiver = Receiver<number | undefined>;
 
 export const nullWrite = (): void => {
   // @ts-expect-error -- [channel:15] [regression] a number channel cannot accept null

@@ -204,25 +204,31 @@ describe('sync/channel close', () => {
     const first = queue.receive();
     const second = queue.receive();
     const labels: string[] = [];
-    const note = async <T>(pending: Promise<T>, label: string): Promise<void> => {
-      await pending;
+    const note = async <T>(pending: Promise<T>, label: string): Promise<T> => {
+      const value = await pending;
       labels.push(label);
+      return value;
     };
     const watch = Promise.all([
-      note(first, 'undefined'),
-      note(second, 'undefined'),
+      note(first, 'first'),
+      note(second, 'second'),
       note(queue.done, 'done'),
     ]);
+    const watching = settledProbe(watch);
     expect(queue.close()).toBe(true);
     await flush();
-    expect(labels).toStrictEqual(['undefined', 'undefined', 'done']);
-    await watch;
+    expect(watching.isDone()).toBe(true);
+    expect(labels).toStrictEqual(['first', 'second', 'done']);
+    await expect(watch).resolves.toStrictEqual([undefined, undefined, undefined]);
   });
 
   it('[B-TxQueue-coreconc05-14] done resolves when close runs in the same step', async () => {
     const queue = channel<number>(3);
     const finished = queue.done;
+    const probe = settledProbe(finished);
     expect(queue.close()).toBe(true);
+    await flush();
+    expect(probe.isDone()).toBe(true);
     await expect(finished).resolves.toBeUndefined();
   });
 
@@ -238,8 +244,9 @@ describe('sync/channel close', () => {
       order.push('done');
     };
     const watch = Promise.all([noteValue(), noteDone()]);
-    expect(queue.trySend(41)).toBe(true);
+    const sent = queue.send(41);
     expect(queue.close()).toBe(true);
+    await expect(sent).resolves.toBe(true);
     await watch;
     expect(order).toStrictEqual(['41', 'done']);
   });
@@ -250,13 +257,14 @@ describe('sync/channel close', () => {
     expect(plain.close()).toBe(true);
     expect(plain.closed).toBe(true);
     expect(plain.closeReason).toBeUndefined();
-    expect(plain.close()).toBe(false);
+    expect(plain.close({ reason: 'second' })).toBe(false);
     expect(plain.closeReason).toBeUndefined();
     expect(plain.tryReceive()).toBe(7);
 
     const explicit = channel<number>(1);
     expect(explicit.trySend(8)).toBe(true);
     expect(explicit.close({ reason: undefined })).toBe(true);
+    expect(explicit.closed).toBe(true);
     expect(explicit.closeReason).toBeUndefined();
     expect(explicit.close({ reason: 'later' })).toBe(false);
     expect(explicit.closeReason).toBeUndefined();
@@ -276,11 +284,13 @@ describe('sync/channel close', () => {
     put(queue, [1, 2]);
     const sent = queue.send(3);
     const sentProbe = settledProbe(sent);
+    const doneProbe = settledProbe(queue.done);
     await flush();
-    expect(sentProbe.isDone()).toBe(false);
+    expect([sentProbe.isDone(), doneProbe.isDone()]).toStrictEqual([false, false]);
     expect(queue.close({ discard: true })).toBe(true);
     expect(queue.size).toBe(0);
     await flush();
+    expect([sentProbe.isDone(), doneProbe.isDone()]).toStrictEqual([true, true]);
     await expect(sent).resolves.toBe(false);
     await expect(queue.done).resolves.toBeUndefined();
     await expect(queue.receive()).resolves.toBeUndefined();
@@ -314,7 +324,8 @@ describe('sync/channel close', () => {
   });
 
   it('[B-Queue-coreconc03-09] the resumed producer discards the other send', async () => {
-    const queue = channel<number>(0);
+    const queue = channel<number>(1);
+    expect(queue.trySend(0)).toBe(true);
     const resumeAndDiscard = async (): Promise<void> => {
       const accepted = await queue.send(1);
       expect(accepted).toBe(true);
@@ -325,10 +336,11 @@ describe('sync/channel close', () => {
     const otherProbe = settledProbe(other);
     await flush();
     expect(otherProbe.isDone()).toBe(false);
-    await expect(queue.receive()).resolves.toBe(1);
+    expect(queue.tryReceive()).toBe(0);
     await resumed;
     await expect(other).resolves.toBe(false);
     expect([queue.closed, queue.size]).toStrictEqual([true, 0]);
+    await expect(queue.receive()).resolves.toBeUndefined();
   });
 
   it('[B-Queue-coreconc03-30] a close after done has resolved stays false', async () => {
