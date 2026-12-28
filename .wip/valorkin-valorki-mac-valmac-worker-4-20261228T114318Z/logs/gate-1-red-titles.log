@@ -1,0 +1,3 @@
+HEAD:packages/cli/test/codemod-run-main.spec.ts
+HEAD:packages/cli/test/templates-no-main.spec.ts
+HEAD:packages/lint/test/rules/migrate-run-main.spec.ts

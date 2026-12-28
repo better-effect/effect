@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261228T114318Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Both review findings are fixed: NM-03 expects the version line, and TR-13 expects 15 recipes on the merged tree. 42 cases fail on assertions until the implementation exists.",
+  "verification": "Read inputs/test-report-r2.md (head bcfa34cb plus the uncommitted TR-13 edit). User scenarios, expected results, evidence: (1) upgrade a file that imports the old main recipe: no file, no key; NM-01 and NM-02 fail. (2) migrate NodeRuntime.runMain: core runMain with matching options; RMC-10 to RMC-26 fail on both hosts (34 of 54), RMC-30 fails on the old call. (3) read report.json: entry NodeRuntime.runMain; RMC-32 sees only the subpath, MS-05 lacks two keys, the guard lists autoRunMain, FM-08 has hash ddc6a733, which is the value inputs/diff.patch shows before the branch change. (4) import only the unknown module or use a local NodeRuntime: unchanged; NM-03 passes, RMC-01 to RMC-04 are not in the failed list. (5) finished change passes all checks: not measured, needs the implementation. TR-13: expected 16 to be 15, other 13 cases pass. inputs/target-runs/r2-2-tools-changed-lint.log: 11 files, 0 findings.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "bcfa34cbef5adb7e8a4a170635109dfc97940a74",
+    "message": "test(cli): TR-13 expects 15 recipes on the merged tree"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/responsibilities/red/hand-off-failing-tests.md"],
+    "offPath": []
+  }
+}

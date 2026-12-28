@@ -1,0 +1,312 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T11:54:01.199Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2090/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 2,
+    "tests": 28,
+    "failedTests": 4,
+    "passedTests": 24,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2560,
+    "build": 387,
+    "tests": 2173
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-run-main.spec.ts :: the codemod of a Node entry file > [RMC-30] the entry file calls runMain of the core package and NodeRuntime is gone
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-run-main.spec.ts' --testNamePattern 'the codemod of a Node entry file > \[RMC-30\] the entry file calls runMain of the core package and NodeRuntime is gone'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "the codemod of a Node entry file > [RMC-30] the entry file calls runMain of the core package and NodeRuntime is gone",
+  "status": "fail",
+  "duration": 590,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { NodeRuntime } from \\'@effect…' to contain '\\nrunMain(program);\\n'",
+      "topFrame": {
+        "file": "test/codemod-run-main.spec.ts",
+        "line": 55,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-run-main.spec.ts",
+      "line": 55
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
++ import { NodeRuntime } from '@effect/platform-node';
++ import { program } from './program.ts';
+
+- runMain(program);
++ NodeRuntime.runMain(program);
+
+```
+
+codeFrame (error 1):
+
+```text
+53 |       expect(result.errors).toStrictEqual([]);
+54 |       const text = await readFileText(dir, MAIN_FILE);
+55 |       expect(text).toContain('\nrunMain(program);\n');
+   |                    ^
+56 |       expect(text).toContain("import { runMain } from '@better-effect/core';");
+57 |       expect(text).not.toContain('NodeRuntime');
+```
+
+### [F02] test/codemod-run-main.spec.ts :: the codemod of a Node entry file > [RMC-32] report.json lists the rewritten call under NodeRuntime.runMain
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-run-main.spec.ts' --testNamePattern 'the codemod of a Node entry file > \[RMC-32\] report\.json lists the rewritten call under NodeRuntime\.runMain'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-run-main.spec.ts",
+  "project": "rstest",
+  "fullName": "the codemod of a Node entry file > [RMC-32] report.json lists the rewritten call under NodeRuntime.runMain",
+  "status": "fail",
+  "duration": 1006,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ '@effect/platform-node/NodeRuntime' ] to include 'NodeRuntime.runMain'",
+      "topFrame": {
+        "file": "test/codemod-run-main.spec.ts",
+        "line": 96,
+        "column": 42,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-run-main.spec.ts",
+      "line": 96
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"NodeRuntime.runMain"
+
++ Received:
+[
+  "@effect/platform-node/NodeRuntime",
+]
+```
+
+codeFrame (error 1):
+
+```text
+94 |       await valueOfOp(upgrade(options, ports));
+95 |       const text = await readFileText(dir, 'be-migration/report.json');
+96 |       expect(modulesOf(text, MAIN_FILE)).toContain('NodeRuntime.runMain');
+   |                                          ^
+97 |     },
+98 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F03] test/templates-no-main.spec.ts :: the process main is no generated module > [NM-01] an import of a process main module writes no file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-no-main.spec.ts' --testNamePattern 'the process main is no generated module > \[NM-01\] an import of a process main module writes no file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-no-main.spec.ts",
+  "project": "rstest",
+  "fullName": "the process main is no generated module > [NM-01] an import of a process main module writes no file",
+  "status": "fail",
+  "duration": 10,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ Array(1) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/templates-no-main.spec.ts",
+        "line": 25,
+        "column": 20,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-no-main.spec.ts",
+      "line": 25
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   {
++     "module": "airlocks/main.ts",
++     "path": "airlocks/main.ts",
++     "status": "written",
++   },
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+23 |     });
+24 |     const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
+25 |     expect(result).toStrictEqual([]);
+   |                    ^
+26 |     expect(existsSync(join(dir, MAIN_ID))).toBe(false);
+27 |   });
+```
+
+### [F04] test/templates-no-main.spec.ts :: the process main is no generated module > [NM-02] the templates hold no process main
+
+repro:
+
+```bash
+pnpm exec rstest 'test/templates-no-main.spec.ts' --testNamePattern 'the process main is no generated module > \[NM-02\] the templates hold no process main'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/templates-no-main.spec.ts",
+  "project": "rstest",
+  "fullName": "the process main is no generated module > [NM-02] the templates hold no process main",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'airlocks/unknown.ts', …(15) ] to not include 'airlocks/main.ts'",
+      "topFrame": {
+        "file": "test/templates-no-main.spec.ts",
+        "line": 30,
+        "column": 40,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/templates-no-main.spec.ts",
+      "line": 30
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"airlocks/main.ts"
+
++ Received:
+[
+  "airlocks/unknown.ts",
+  "src/migrated/flip.ts",
+  "src/migrated/duration.ts",
+  "src/migrated/log.ts",
+  "src/migrated/hash-ring.ts",
+  "src/migrated/event-log.ts",
+  "airlocks/lambda.ts",
+  "airlocks/main.ts",
+  "airlocks/http.ts",
+  "airlocks/sql-failures.ts",
+  "airlocks/pg.ts",
+  "airlocks/mysql.ts",
+  "airlocks/sqlite.ts",
+  "airlocks/kysely.ts",
+  "airlocks/drizzle.ts",
+  "airlocks/fs.ts",
+]
+```
+
+codeFrame (error 1):
+
+```text
+28 | 
+29 |   it('[NM-02] the templates hold no process main', () => {
+30 |     expect(Object.keys(TEMPLATES)).not.toContain(MAIN_ID);
+   |                                        ^
+31 |   });
+32 | 
+```
+

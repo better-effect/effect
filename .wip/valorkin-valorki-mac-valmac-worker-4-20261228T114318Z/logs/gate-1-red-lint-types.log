@@ -1,0 +1,76 @@
+
+ NX   Running targets lint, typecheck for 6 projects and 39 tasks they depend on:
+
+- cli
+- lint
+- tools-behaviour-coverage
+- tools-lint-config
+- tools-repo-checks
+- tools
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run lint:lint  [existing outputs match the cache, left as is]
+✔  nx run cli:lint  [existing outputs match the cache, left as is]
+✔  nx run core:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run sql-pg:typecheck
+✔  nx run schema:typecheck
+✔  nx run test:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run schedule:typecheck
+✔  nx run cli:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run cache:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run zf-eligibility:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run tools-plan-readers:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run zf-state:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run zf-worktrees:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run tools:typecheck
+✔  nx run tools:lint
+
+
+
+ NX   Successfully ran targets lint, typecheck for 6 projects and 39 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 8 out of 48 tasks.
+
+Output of 48 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      32.4s
+  Cache:             8/48 hit (17%)
+  Critical path:     31.5s (1 task)
+  Recoverable time:  942ms (3% of the run)
+
+  Recommendations:
+    - Speed up or split the longest tasks on the critical path:
+        tools:lint    31.5s
