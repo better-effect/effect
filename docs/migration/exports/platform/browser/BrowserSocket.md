@@ -45,7 +45,7 @@ A layer that provides the `WebSocket` constructor, for programs unsure whether `
 
 Connect inside an op, with an open timeout and cancellation:
 
-```ts
+```ts reference
 class SocketOpenFailed extends NamedError("SocketOpenFailed")<{ url: string; cause: unknown }> {}
 class SocketCloseError extends NamedError("SocketCloseError")<{ code: number; reason: string }> {}
 
