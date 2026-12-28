@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T195346Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 20 answers red review 3 and the batch gap on #454. RED adapts the listener and keeps main’s BK-08 in the only conflict. GREEN migrates the returned batch op. #4387 already supplied the runtime dependency and lockfile. Trial results and patches accompany the plan.",
+  "verification": "Read #454, #3733 red review 3, branch and WIP, CI log 52369808907, prior plan proof (80 memo checks), DL-136/182/293 and S-cache-13–19. inputs/plan-base-check.txt exited 1 on the old body. Read all five changed files and generated changes at 6a062344772cf27bef83f32bf0d9cc765b4fcddf. The director’s merge in work-order-2.md stopped only at tools/scripts/test/check-boundaries-kernel.spec.ts. Main already has the runtime dependency and passes BK-08. The old batch op ignores the first argument and reads ctx from the second. With one-object calls it loses the signal and clock. The proposed op consumes the optional context directly, preserving the public factory, loader(keys, context), result, run API and timing. inputs/test-report-r1.md, -r1-2 and -r1-3 show 38/104, 39/182 and 29/165 failures on the PR. -r1-4 passed 92/92 on main. -r1-5 had 19/116 failures including both listener cases, API copies passed 5/5. inputs/target-runs/r1-6-cache-typecheck.log exited 0 on revised RED. -r1-7 failed 15/57 with batch omitted. -r1-8 passed all 137 cache cases, failed 3/13 clock cases without branch support. inputs/test-report-r2.md passed 173/173 with that support. inputs/target-runs/r1-9-tools-changed-lint.log had 1 missing page in 33 files. r2-2-tools-changed-lint.log exited 0 with 0 findings in 34 files including the clock change and planned page in the trial. Full merged checks remain for RED and GREEN.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
