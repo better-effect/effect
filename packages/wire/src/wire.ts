@@ -224,6 +224,16 @@ function unreceivedOf(
   );
 }
 
+function wrappersOf(root: unknown, failures: number): readonly unknown[] {
+  const wrappers: unknown[] = [];
+  let at = root;
+  for (let link = 1; link < failures && at instanceof SuppressedError; link += 1) {
+    wrappers.push(at);
+    at = at.suppressed;
+  }
+  return wrappers;
+}
+
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
   outer: AbortSignal | undefined,
@@ -241,6 +251,7 @@ function startBuild(
   const shut = Promise.withResolvers<undefined>();
   const late: unknown[] = [];
   const known: unknown[] = [];
+  const echoes: unknown[] = [];
   const cleanupErrors: unknown[] = [];
   const reportLate = (error: unknown): void => {
     if (!state.collected) {
@@ -253,7 +264,7 @@ function startBuild(
   };
   const collect = (carried: readonly unknown[]): void => {
     state.collected = true;
-    known.push(...carried);
+    known.push(...carried, ...echoes);
     for (const error of late) reportLate(error);
   };
   const close = (ending: Ending): void => {
@@ -265,6 +276,7 @@ function startBuild(
     if (!state.closed) {
       state.closed = true;
       cancel(ending.value);
+      if (!Object.is(signal.reason, ending.value)) echoes.push(signal.reason);
       shut.resolve(undefined);
     }
   };
@@ -418,12 +430,15 @@ function startBuild(
             value: defect ? new SuppressedError(cleanup[0], main.value) : cleanup[0],
             errors: defect ? lost : [main.value, ...lost],
           };
-    const inside = [...cleanup, ...cleanupErrors, ...(defect ? [main.value] : [])].filter(
-      (value) => !Object.is(value, ended.value),
-    );
+    const inside = [
+      ...wrappersOf(cleanup[0], cleanupErrors.length),
+      ...cleanup,
+      ...cleanupErrors,
+      ...(defect ? [main.value] : []),
+    ].filter((value) => !Object.is(value, ended.value));
     const carried = [ended.value, ...ended.errors];
     collect([...carried, ...inside]);
-    return { ...ended, unreceived: unreceivedOf(carried, inside, endings), stack };
+    return { ...ended, unreceived: unreceivedOf(carried, [...inside, ...echoes], endings), stack };
   })();
 
   return { result, settled, abort };
@@ -493,6 +508,15 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     for (const error of final.unreceived) report(error);
   };
 
+  const forget = (build: Build): void => {
+    if (current === build) current = undefined;
+  };
+
+  const forgetDeserted = (build: Build, final: Final): void => {
+    if (build.eager || build.received || build.waiters > 0 || final.kind === 'ok') return;
+    forget(build);
+  };
+
   const leave = async (
     build: Build,
     ctx: RunContext | undefined,
@@ -501,14 +525,10 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     if (build.waiters === 0) {
       build.abandoned = build.final === undefined;
       build.abort(reason);
-      await build.result;
+      forgetDeserted(build, await build.result);
       reportUnreceived(build);
     }
     return conclude(ctx, abortedBy(reason));
-  };
-
-  const forget = (build: Build): void => {
-    if (current === build) current = undefined;
   };
 
   const settle = (build: Build, final: Final): void => {
