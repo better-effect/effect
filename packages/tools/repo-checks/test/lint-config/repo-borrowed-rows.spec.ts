@@ -18,8 +18,10 @@ const NAMING_RULE = '@typescript-eslint/naming-convention';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
+const LITERAL_EXPECT = 'local/no-literal-expect';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
+const CONSTANT_COPY = 'local/no-constant-copy';
 const CONSTANT_RESTATEMENT = 'local/no-constant-restatement';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const NEW_ERROR = 'unicorn/throw-new-error';
@@ -40,6 +42,8 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'tools/rstest.config.ts',
 ];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
+const REFLECT_FILES: readonly string[] = [...TOOL_PACKAGE_SRC, 'tools/scripts/**/*.ts'];
+const NO_REFLECT_GET = 'local/no-reflect-get';
 const ZE_FACTORY_FILES = 'ze-factory/**/*.ts';
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
@@ -50,6 +54,15 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableNumber: false,
   allowNullableEnum: false,
   allowAny: false,
+};
+const TEMPLATE_RULE = '@typescript-eslint/restrict-template-expressions';
+const TEMPLATE_OPTIONS = {
+  allowAny: false,
+  allowBoolean: false,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
 };
 const EVERY_TS: readonly string[] = ['**/*.ts'];
 const SPEC_FILES: readonly string[] = ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'];
@@ -137,6 +150,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
+  it('[BR-4600-1] local/no-reflect-get is an oxlint-only row with a root warning and a changed error for the tool sources and scripts', () => {
+    const found = rowOf(NO_REFLECT_GET);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files: REFLECT_FILES },
+      { gate: 'changed', level: 'error', files: REFLECT_FILES },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
     const found = rowOf(STRICT_BOOLEAN);
     expect(found?.host).toStrictEqual(['eslint']);
@@ -204,6 +227,16 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
+  it('[BR-24] local/no-literal-expect is an oxlint-only error at both gates for the spec files', () => {
+    const found = rowOf(LITERAL_EXPECT);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SPEC_FILES] },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-23] jest/valid-title refuses a case title with no space after its id in every spec file', () => {
     expect(rowOf('jest/valid-title')?.internal).toStrictEqual([
       {
@@ -245,6 +278,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
     expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-4598-1] local/no-constant-copy is an oxlint-only row that warns at the root and is an error on touched sources', () => {
+    const found = rowOf(CONSTANT_COPY);
+    const files = [...SRC, ...TOOL_PACKAGE_SRC];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 
   it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
@@ -322,6 +366,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       expect(oxlint.has(id), id).toBe(false);
       expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
     }
+  });
+
+  it('[BR-4588-1] restrict-template-expressions is an eslint-only preset row with one root setting that accepts a number', () => {
+    const found = rowOf(TEMPLATE_RULE);
+    expect(found).toMatchObject({
+      host: ['eslint'],
+      enabledBy: 'typescript-eslint/strict-type-checked',
+    });
+    expect(found?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: EVERY_TS, options: [TEMPLATE_OPTIONS] },
+    ]);
   });
 
   it('[BR-1496-1] no-restricted-syntax is an ESLint row with one setting at error and no setting that is off', () => {

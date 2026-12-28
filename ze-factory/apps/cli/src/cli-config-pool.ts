@@ -15,10 +15,10 @@ const KEY = 'roomPool';
 const FULL_PERCENT = 100;
 
 type Bounds = Pick<RoomPoolConfig, 'loadPerCore' | 'maxSize' | 'minFreeMemoryPercent' | 'parallel'>;
-type Switches = Pick<RoomPoolConfig, 'clone' | 'mendFirst'>;
+type Switches = Pick<RoomPoolConfig, 'clone' | 'cloneOnAsk' | 'mendFirst'>;
 type Extras = Bounds & Switches;
 
-const SWITCHES: readonly (keyof Switches)[] = Object.freeze(['mendFirst', 'clone']);
+const SWITCHES: readonly (keyof Switches)[] = Object.freeze(['mendFirst', 'clone', 'cloneOnAsk']);
 
 function switchesIn(section: Record<string, unknown>, problems: string[]): Switches {
   const found: Partial<Record<keyof Switches, boolean>> = {};
