@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261228T100822Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Handing commit 39d0284b368857576e22e87340c5368127577b22 to code review after restoring the catalogue row and completing the director-reported checks.",
+  "verification": "Read inputs/issue.md acceptance criteria and evidence table, inputs/pr.json, inputs/transitions.md, the four frozen rule specs and the restored outcomes catalogue row. AC1: stored Result guard plus unreachable -> report of remaining kinds/result; NUR-01–08, 22, 30, 37–40, 48, 58–59, 64, 68–69, 83–84, 92–95, 97. AC2: editor suggestion compiles and preserves imports -> NUR-09–11, 49–54, 71–80, 85–90, 100–104. AC3: all kinds handled -> silent; NUR-12, 13, 20, 63. AC4: no type information -> silent/no crash; NUR-18. AC5: invalid or lost proof -> silent; NUR-14–17, 19, 21, 23–29, 31–36, 41–47, 55–57, 60–62, 65–67, 70, 81–82, 91, 96, 98–99. The issue's trial table records these cases passing. AC6: catalogue and root-warn/changed-error setting -> catalogue.spec, catalogue-contracts.spec, exports.spec and repo-rule-settings.spec. AC7: preset user sees no membership change -> presets.spec (28 on merged trial). AC8: required checks -> work-order-4.md reports checks passed at 39d0284b368857576e22e87340c5368127577b22; pushed-head CI and code review follow the handoff.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
