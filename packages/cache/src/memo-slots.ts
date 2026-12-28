@@ -148,11 +148,11 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
   };
 
   const isCurrent = (load: Load<A, E>): boolean => {
-    const cancelled = isCancelled(load);
+    const held = slots.get(load.key);
+    isCancelled(load);
     if (load.outdated) return false;
     if (load.kind !== 'shared') return true;
-    const held = slots.get(load.key);
-    return held === load.slot || (cancelled && held === undefined);
+    return held === load.slot;
   };
 
   const putRead = (load: Load<A, E>, slot: StoredSlot<A, E>): void => {
