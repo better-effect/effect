@@ -1,10 +1,9 @@
 import { DEFAULT_CLOCK, ok, panic, settle, yieldNow } from '@better-effect/core';
 import type { Clock, Op, Result, RunContext } from '@better-effect/core';
-import { cancellation, onAborted } from '@better-effect/kernel/internal';
+import { cancellation, onAborted, waitOrAbort } from '@better-effect/kernel/internal';
 import type { Cancellation } from '@better-effect/kernel/internal';
 import { deliver, loadContext } from './memo-call.ts';
 import { usableCapacity } from './memo-options.ts';
-import { waitOrAbort } from './memo-persist.ts';
 import type { MemoKey } from './memo.ts';
 
 /**

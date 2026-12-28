@@ -2,6 +2,7 @@ import { getEventListeners } from 'node:events';
 import type { Op, RunContext } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { observe } from '../../kernel/test/support/probes.ts';
 import { memo } from '../src/index.ts';
 import type { MemoPersistOptions, StoredEntry } from '../src/index.ts';
 import { always, blow, call, deferred, flush, loader, succeed } from './support/ops.ts';
@@ -349,4 +350,28 @@ describe('cache/memo-persist', () => {
     expect(await caller.done).toEqual(LEFT);
     expect(source.loads).toEqual([]);
   });
+
+  it.each(['get', 'set'] as const)(
+    '[MPR-267-1] a separate caller leaves after an abort event on its live signal during the store %s',
+    async (method) => {
+      const gate = deferred<undefined>();
+      const gates = method === 'get' ? { get: gate.promise } : { set: gate.promise };
+      const recorded = gatedStore(gates);
+      const source = users();
+      const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
+      const signals: AbortSignal[] = [];
+      const caller = start(watched(memoized('1'), signals), { clock: fakeClock() });
+      const seen = observe(caller.done);
+      await flush();
+      expect(method === 'get' ? recorded.gets : recorded.sets).toHaveLength(1);
+      for (const signal of signals) signal.dispatchEvent(new Event('abort'));
+      await flush();
+      expect(seen()).toStrictEqual({ state: 'pending' });
+      caller.abort('left');
+      await flush();
+      expect(seen()).toStrictEqual({ state: 'resolved', value: LEFT });
+      expectNoAbortListener(signals);
+      gate.resolve(undefined);
+    },
+  );
 });
