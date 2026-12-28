@@ -124,9 +124,9 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     it(`[CF-01] the arguments ${JSON.stringify(args)} are accepted`, () => {
       const parsed = parseCheckArgs(args);
 
-      expect(parsed).toMatchObject({ ok: true, options });
-      expect(parsed).not.toHaveProperty('options.agent');
-      expect(Object.keys(parsed.ok ? parsed.options : {}).includes('yes')).toBe(
+      expect(parsed).toMatchObject({ kind: 'ok', value: options });
+      expect(parsed).not.toHaveProperty('value.agent');
+      expect(Object.keys(parsed.kind === 'ok' ? parsed.value : {}).includes('yes')).toBe(
         args.includes('--yes'),
       );
     });
@@ -147,8 +147,8 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     it(`[CF-01] the arguments ${JSON.stringify(args)} are a usage error`, () => {
       const parsed = parseCheckArgs(args);
 
-      expect(parsed.ok).toBe(false);
-      expect(parsed.ok ? '' : parsed.message).toContain(message);
+      expect(parsed.kind).toBe('failure');
+      expect(parsed.kind === 'failure' ? parsed.error : '').toContain(message);
     });
   }
 
