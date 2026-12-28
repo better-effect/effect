@@ -1,0 +1,3779 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T11:23:37.578Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-2922/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 20,
+    "failedFiles": 20,
+    "tests": 1193,
+    "failedTests": 182,
+    "passedTests": 1011,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2116,
+    "build": 232,
+    "tests": 1884
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+Truncated failures: showing full details for first 50 of 182 failures.
+For failures beyond 50, only minimal fields are shown in the failure list. Use the repro command to rerun a specific failure for full details.
+
+### Failure List
+
+- [F01] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay
+  - type: AssertionError
+  - message: expected [ 'autoDataClass', …(9) ] to strictly equal [ 'autoDataClass', …(10) ]
+  - expected: Array [\n "autoDataClass",\n "autoDataError",\n "autoErrorTagRead",\n "autoErrorTagSwitch",\n "autoTaggedClass",\n "autoTaggedError",\n "fallbackAnonymous",\n "fallbackDataFields",\n "f... [truncated]
+  - actual: Array [\n "autoDataClass",\n "autoDataError",\n "autoErrorTagRead",\n "autoTaggedClass",\n "autoTaggedError",\n "fallbackAnonymous",\n "fallbackDataFields",\n "fallbackSchemaError",\n "... [truncated]
+  - repro: pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[DL-58\]\[T-1172\] migrate-tagged-error has the tag-read message and the wire note, its other ids stay'
+- [F02] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [T-1317] migrate-cache has the hoist message, its other ids stay
+  - type: AssertionError
+  - message: expected [ 'autoCacheGet', …(6) ] to strictly equal [ 'autoCacheClear', …(7) ]
+  - expected: Array [\n "autoCacheClear",\n "autoCacheGet",\n "autoCacheMember",\n "autoMemo",\n "autoMemoHoist",\n "fallbackCacheMember",\n "fallbackCacheShape",\n "fallbackTtl",\n]
+  - actual: Array [\n "autoCacheGet",\n "autoCacheMember",\n "autoMemo",\n "autoMemoHoist",\n "fallbackCacheMember",\n "fallbackCacheShape",\n "fallbackTtl",\n]
+  - repro: pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[T-1317\] migrate-cache has the hoist message, its other ids stay'
+- [F03] test/catalogue-contracts.spec.ts :: catalogue message contracts > [catalogue] every listed row has exactly the message ids and texts of its feature contract
+  - type: AssertionError
+  - message: no-ambient-clock: expected [ 'ambientClock', …(4) ] to strictly equal [ 'ambientClock', …(6) ]
+  - expected: Array [\n "ambientClock",\n "ambientRandom",\n "ambientRandomBytes",\n "ambientTimer",\n "ambientUUID",\n "useNow",\n "useRandom",\n]
+  - actual: Array [\n "ambientClock",\n "ambientRandomBytes",\n "ambientUUID",\n "useNow",\n "useRandom",\n]
+  - repro: pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue message contracts > \[catalogue\] every listed row has exactly the message ids and texts of its feature contract'
+- [F04] test/editor-tooling-native.spec.ts :: no-ambient-clock (eslint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[ETN-05\] globalRandomInEffect: no-ambient-clock reports Math\.random\(\) in an op body'
+- [F05] test/editor-tooling-native.spec.ts :: no-ambient-clock (eslint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[ETN-06\] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body'
+- [F06] test/editor-tooling-native.spec.ts :: no-ambient-clock (oxlint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[ETN-05\] globalRandomInEffect: no-ambient-clock reports Math\.random\(\) in an op body'
+- [F07] test/editor-tooling-native.spec.ts :: no-ambient-clock (oxlint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[ETN-06\] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body'
+- [F08] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallback names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `new Promise((resolve) => { ... })` in an `airlock` and call `resolve(value)` where the callback resumes; see `#promise-interop`",\n "what": "Effect.callback is... [truncated]
+  - actual: Object {\n "fix": "Call `resolve` for a value and `reject` for an error, and classify tagged failures; see `#promise-interop`",\n "what": "Effect.callback is replaced by a Promise execu... [truncated]
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallback names the one action of its location'
+- [F09] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallbackFailure names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(error)` where the callback fails and return that error from `classify`; see `#promise-... [truncated]
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallbackFailure names the one action of its location'
+- [F10] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallbackDefect names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(cause)` where the callback dies and rethrow it in `classify`; see `#promise-interop`",... [truncated]
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallbackDefect names the one action of its location'
+- [F11] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-cache.autoCacheMember names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Call `cache.invalidate(key)`; see `#cache-memo`",\n "what": "Cache maintenance is a member of the memoised function",\n}
+  - actual: Object {\n "fix": "Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`",\n "what": "Cache maintenance is a member of the memoised function",\n}
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-cache\.autoCacheMember names the one action of its location'
+- [F12] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-cache.autoCacheClear names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Call `cache.clear()`; see `#cache-memo`",\n "what": "Cache maintenance is a member of the memoised function",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-cache\.autoCacheClear names the one action of its location'
+- [F13] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-time.autoClockMover names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `await clock.advance(ms)`; see `#time`",\n "what": "TestClock moves with async mover calls",\n}
+  - actual: Object {\n "fix": "Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`",\n "what": "TestClock moves with async mover calls",\n}
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-time\.autoClockMover names the one action of its location'
+- [F14] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-time.autoClockSet names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `await clock.setTime(time)`; see `#time`",\n "what": "TestClock moves with async mover calls",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-time\.autoClockSet names the one action of its location'
+- [F15] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOp names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `op('loadLimit')(async () => value)`; see `#combinators`",\n "what": "A standalone value is an op",\n}
+  - actual: Object {\n "fix": "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinat... [truncated]
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOp names the one action of its location'
+- [F16] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOpFailure names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))`; see `#combinators`",\n "what": "A standalone failure is an op",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOpFailure names the one action of its location'
+- [F17] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOpDefect names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Write `op('stopOnBadConfig')(async () => { throw e; })`; see `#combinators`",\n "what": "A standalone defect is an op",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOpDefect names the one action of its location'
+- [F18] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagRead names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Compare `name` in place of `_tag`, as in `e.name === 'Name'`; see `#tagged-errors`",\n "what": "A failure is told apart by `name`, not by the old `_tag` field",\n}
+  - actual: Object {\n "fix": "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",\n "what": "A failure is told apart by... [truncated]
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-tagged-error\.autoErrorTagRead names the one action of its location'
+- [F19] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagSwitch names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Switch on `name` in place of `_tag`, as in `switch (e.name)`; see `#tagged-errors`",\n "what": "A failure is told apart by `name`, not by the old `_tag` field",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-tagged-error\.autoErrorTagSwitch names the one action of its location'
+- [F20] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoEffectType names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace the Effect type with `Op<A, E, R>`; see `#generators`",\n "what": "The Effect type has a counterpart",\n}
+  - actual: Object {\n "fix": "Replace the Effect type with `Op<A, E, R>` and read its parts with `ValueOf`, `ErrorOf` and `Deps`; see `#generators`",\n "what": "The Effect type has a counterpart",\n}
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoEffectType names the one action of its location'
+- [F21] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoValueType names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace it with `ValueOf<typeof job>`; see `#generators`",\n "what": "The Effect success type has a counterpart",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoValueType names the one action of its location'
+- [F22] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoErrorType names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace it with `ErrorOf<typeof job>`; see `#generators`",\n "what": "The Effect error type has a counterpart",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoErrorType names the one action of its location'
+- [F23] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoDepsType names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace it with `Deps<typeof job>`; see `#generators`",\n "what": "The Effect services type has a counterpart",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoDepsType names the one action of its location'
+- [F24] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientClock names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Read the time with `now()` from the op context",\n "what": "`Date.now` and `new Date` inside an op cannot be controlled in tests",\n}
+  - actual: Object {\n "fix": "Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context",\n "what": "`Date.now`, ... [truncated]
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientClock names the one action of its location'
+- [F25] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientTimer names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace the timer with `await sleep(ms)` from the op context",\n "what": "`setTimeout` and `setInterval` inside an op cannot be controlled in tests",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientTimer names the one action of its location'
+- [F26] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientRandom names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Replace `Math.random()` with `random()` from the op context",\n "what": "`Math.random` inside an op cannot be controlled in tests",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientRandom names the one action of its location'
+- [F27] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-undisposed-handle.requireUsing names the one action of its location
+  - type: AssertionError
+  - message: expected { …(2) } to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Declare it with `using`, as in `using x = ...`",\n "what": "A permit is bound with `const`, so it is never released",\n}
+  - actual: Object {\n "fix": "Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit",\n "what": "A resource, lease or permit is bound with `const`, so it is never released",\n}
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-undisposed-handle\.requireUsing names the one action of its location'
+- [F28] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-undisposed-handle.requireAwaitUsing names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Declare it with `await using`, as in `await using x = ...`",\n "what": "A resource or lease is bound with `const`, so it is never released",\n}
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-undisposed-handle\.requireAwaitUsing names the one action of its location'
+- [F29] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-effect-data-shape.optionDataShape names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Use `T | undefined` for the value that can be missing",\n "what": "An object or comparison uses the Effect Option shape (`_tag` of `'Some'` or `'None'`), but better-e... [truncated]
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-effect-data-shape\.optionDataShape names the one action of its location'
+- [F30] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-effect-data-shape.resultDataShape names the one action of its location
+  - type: AssertionError
+  - message: expected undefined to strictly equal { …(2) }
+  - expected: Object {\n "fix": "Use a `Result`, built with `ok(value)` and `err(error)`",\n "what": "An object or comparison uses an Effect outcome shape (`_tag` of `'Left'`, `'Right'`, `'Success'` ... [truncated]
+  - actual: undefined
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-effect-data-shape\.resultDataShape names the one action of its location'
+- [F31] test/message-per-location.spec.ts :: one message id per location > [MPL-2922-01] no-effect-data-shape has no id for both shapes
+  - type: AssertionError
+  - message: expected [ 'effectDataShape' ] to not include 'effectDataShape'
+  - expected: effectDataShape
+  - actual: Array [\n "effectDataShape",\n]
+  - repro: pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-2922-01\] no-effect-data-shape has no id for both shapes'
+- [F32] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] const v = Cache\.invalidateAll\(cache\);'
+- [F33] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] const cache = Cache\.make\(\{ lookup: \(\) => fetchAll\(\), capacity: 1 \}\); / const v = Cache\.invalidateAll\(cache\);'
+- [F34] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - repro: pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] const v = Cache\.invalidateAll\(cache\);'
+- [F35] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - repro: pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] const cache = Cache\.make\(\{ lookup: \(\) => fetchAll\(\), capacity: 1 \}\); / const v = Cache\.invalidateAll\(cache\);'
+- [F36] test/rules/migrate-cache.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-cache.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] invalidate and invalidateAll become members of the memoised function'
+- [F37] test/rules/migrate-cache.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function
+  - type: AssertionError
+  - message: Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].
+  - repro: pnpm exec rstest 'test/rules/migrate-cache.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] invalidate and invalidateAll become members of the memoised function'
+- [F38] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] standalone fail becomes a failing op
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] standalone fail becomes a failing op'
+- [F39] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with a string literal declares string'
+- [F40] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with number literals declares number'
+- [F41] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with template and boolean literals'
+- [F42] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with an identifier reads typeof'
+- [F43] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with a call or object keeps no spec and no typeof over a call'
+- [F44] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] die becomes a defect op that keeps the original error
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpDefect'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] die becomes a defect op that keeps the original error'
+- [F45] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] standalone fail becomes a failing op
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] standalone fail becomes a failing op'
+- [F46] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with a string literal declares string'
+- [F47] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with number literals declares number'
+- [F48] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with template and boolean literals'
+- [F49] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with an identifier reads typeof'
+- [F50] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with a call or object keeps no spec and no typeof over a call'
+- [F51] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] die becomes a defect op that keeps the original error
+  - type: AssertionError
+  - message: Invalid messageId 'autoOpDefect'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] die becomes a defect op that keeps the original error'
+- [F52] test/rules/migrate-gen.spec.ts :: migrate-gen (eslint) > invalid > [migrate-gen] the helper types Success, Error and Services map to ValueOf, ErrorOf and Deps
+  - type: AssertionError
+  - message: Invalid messageId 'autoValueType'. Expected one of ['autoGen', 'autoSyncFunction', 'autoEffectType', 'inlineSpec', 'fallbackYield', 'fallbackGenShape', 'pendingInner', 'pendingCalleeSpe... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-gen.spec.ts' --testNamePattern 'migrate-gen \(eslint\) > invalid > \[migrate-gen\] the helper types Success, Error and Services map to ValueOf, ErrorOf and Deps'
+- [F53] test/rules/migrate-gen.spec.ts :: migrate-gen (oxlint) > invalid > [migrate-gen] the helper types Success, Error and Services map to ValueOf, ErrorOf and Deps
+  - type: AssertionError
+  - message: Invalid messageId 'autoValueType'. Expected one of ['autoGen', 'autoSyncFunction', 'autoEffectType', 'inlineSpec', 'fallbackYield', 'fallbackGenShape', 'pendingInner', 'pendingCalleeSpe... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-gen.spec.ts' --testNamePattern 'migrate-gen \(oxlint\) > invalid > \[migrate-gen\] the helper types Success, Error and Services map to ValueOf, ErrorOf and Deps'
+- [F54] test/rules/migrate-literal-use-readers.spec.ts :: migrate-time (eslint) > invalid > [migrate-time][T-1413] the alias stays while the body still calls it
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\]\[T-1413\] the alias stays while the body still calls it'
+- [F55] test/rules/migrate-literal-use-readers.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time][T-1413] the alias stays while the body still calls it
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\]\[T-1413\] the alias stays while the body still calls it'
+- [F56] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle][T-1413] a resource acquired through an aliased use must be bound with await using
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\]\[T-1413\] a resource acquired through an aliased use must be bound with await using'
+- [F57] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\]\[T-1413\] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition'
+- [F58] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle][T-1413] an unaliased use is unchanged
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\]\[T-1413\] an unaliased use is unchanged'
+- [F59] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle][T-1413] a resource acquired through an aliased use must be bound with await using
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\]\[T-1413\] a resource acquired through an aliased use must be bound with await using'
+- [F60] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\]\[T-1413\] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition'
+- [F61] test/rules/migrate-literal-use-readers.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle][T-1413] an unaliased use is unchanged
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/migrate-literal-use-readers.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\]\[T-1413\] an unaliased use is unchanged'
+- [F62] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (eslint) > invalid > [migrate-promise-interop] callback with fail resumes of tagged classes
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackFailure'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(eslint\) > invalid > \[migrate-promise-interop\] callback with fail resumes of tagged classes'
+- [F63] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (eslint) > invalid > [migrate-promise-interop] resume with die rejects with the original value, which classify rethrows
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackDefect'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(eslint\) > invalid > \[migrate-promise-interop\] resume with die rejects with the original value, which classify rethrows'
+- [F64] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (eslint) > invalid > [MPL-02] a callback that dies first and fails with a class later gets the failure id once
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackFailure'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(eslint\) > invalid > \[MPL-02\] a callback that dies first and fails with a class later gets the failure id once'
+- [F65] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (oxlint) > invalid > [migrate-promise-interop] callback with fail resumes of tagged classes
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackFailure'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(oxlint\) > invalid > \[migrate-promise-interop\] callback with fail resumes of tagged classes'
+- [F66] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (oxlint) > invalid > [migrate-promise-interop] resume with die rejects with the original value, which classify rethrows
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackDefect'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(oxlint\) > invalid > \[migrate-promise-interop\] resume with die rejects with the original value, which classify rethrows'
+- [F67] test/rules/migrate-promise-interop.spec.ts :: migrate-promise-interop (oxlint) > invalid > [MPL-02] a callback that dies first and fails with a class later gets the failure id once
+  - type: AssertionError
+  - message: Invalid messageId 'autoCallbackFailure'. Expected one of ['autoAirlock', 'autoCallback', 'noteSignal', 'fallbackResumeEffect', 'fallbackCatchEffect', 'fallbackFinalizer'].
+  - repro: pnpm exec rstest 'test/rules/migrate-promise-interop.spec.ts' --testNamePattern 'migrate-promise-interop \(oxlint\) > invalid > \[MPL-02\] a callback that dies first and fails with a class later gets the failure id once'
+- [F68] test/rules/migrate-tagged-error-alias-switch.spec.ts :: migrate-tagged-error (eslint) > invalid > [migrate-tagged-error][T-1596] a switch on _tag of a parameter typed with a union alias of failure classes
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-alias-switch.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[migrate-tagged-error\]\[T-1596\] a switch on _tag of a parameter typed with a union alias of failure classes'
+- [F69] test/rules/migrate-tagged-error-alias-switch.spec.ts :: migrate-tagged-error (eslint) > invalid > [XSB-15] a switch on the parameter ignores a const of its own case
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-alias-switch.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[XSB-15\] a switch on the parameter ignores a const of its own case'
+- [F70] test/rules/migrate-tagged-error-alias-switch.spec.ts :: migrate-tagged-error (oxlint) > invalid > [migrate-tagged-error][T-1596] a switch on _tag of a parameter typed with a union alias of failure classes
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-alias-switch.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[migrate-tagged-error\]\[T-1596\] a switch on _tag of a parameter typed with a union alias of failure classes'
+- [F71] test/rules/migrate-tagged-error-alias-switch.spec.ts :: migrate-tagged-error (oxlint) > invalid > [XSB-15] a switch on the parameter ignores a const of its own case
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-alias-switch.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[XSB-15\] a switch on the parameter ignores a const of its own case'
+- [F72] test/rules/migrate-tagged-error-handlers.spec.ts :: migrate-tagged-error (eslint) > invalid > [TEH-03] a catch handler written as a function expression with a switch over the read
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-handlers.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[TEH-03\] a catch handler written as a function expression with a switch over the read'
+- [F73] test/rules/migrate-tagged-error-handlers.spec.ts :: migrate-tagged-error (oxlint) > invalid > [TEH-03] a catch handler written as a function expression with a switch over the read
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-handlers.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[TEH-03\] a catch handler written as a function expression with a switch over the read'
+- [F74] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-01] a switch over every class of a union alias gets one default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-01\] a switch over every class of a union alias gets one default'
+- [F75] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-02] a switch over an inline union gets one default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-02\] a switch over an inline union gets one default'
+- [F76] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-03] a clause with two labels counts both tags
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-03\] a clause with two labels counts both tags'
+- [F77] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-04] without the option the read is renamed and no default is added
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-04\] without the option the read is renamed and no default is added'
+- [F78] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-05] a switch that misses a union member gets no default @D-170
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-05\] a switch that misses a union member gets no default @D-170'
+- [F79] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-06] a switch that already has a default keeps it
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-06\] a switch that already has a default keeps it'
+- [F80] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-09] the tag of a class is the string of its heritage call, not its name
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-09\] the tag of a class is the string of its heritage call, not its name'
+- [F81] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-10] a final clause that does not exit gets no default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-10\] a final clause that does not exit gets no default'
+- [F82] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-11] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-11\] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one'
+- [F83] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-12] two nested exhaustive switches: the first pass closes only the outer one
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-12\] two nested exhaustive switches: the first pass closes only the outer one'
+- [F84] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (eslint) > invalid > [MSD-13] the second pass closes the inner switch and the result is stable
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MSD-13\] the second pass closes the inner switch and the result is stable'
+- [F85] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-01] a switch over every class of a union alias gets one default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-01\] a switch over every class of a union alias gets one default'
+- [F86] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-02] a switch over an inline union gets one default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-02\] a switch over an inline union gets one default'
+- [F87] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-03] a clause with two labels counts both tags
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-03\] a clause with two labels counts both tags'
+- [F88] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-04] without the option the read is renamed and no default is added
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-04\] without the option the read is renamed and no default is added'
+- [F89] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-05] a switch that misses a union member gets no default @D-170
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-05\] a switch that misses a union member gets no default @D-170'
+- [F90] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-06] a switch that already has a default keeps it
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-06\] a switch that already has a default keeps it'
+- [F91] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-09] the tag of a class is the string of its heritage call, not its name
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-09\] the tag of a class is the string of its heritage call, not its name'
+- [F92] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-10] a final clause that does not exit gets no default
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-10\] a final clause that does not exit gets no default'
+- [F93] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-11] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-11\] a partial switch inside an instanceof branch gets no default, the exhaustive switch after it gets one'
+- [F94] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-12] two nested exhaustive switches: the first pass closes only the outer one
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-12\] two nested exhaustive switches: the first pass closes only the outer one'
+- [F95] test/rules/migrate-tagged-error-switch-default.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MSD-13] the second pass closes the inner switch and the result is stable
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error-switch-default.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MSD-13\] the second pass closes the inner switch and the result is stable'
+- [F96] test/rules/migrate-tagged-error.spec.ts :: migrate-tagged-error (eslint) > invalid > [migrate-tagged-error] a switch on the tag of an instanceof-narrowed value, in the branch only
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[migrate-tagged-error\] a switch on the tag of an instanceof-narrowed value, in the branch only'
+- [F97] test/rules/migrate-tagged-error.spec.ts :: migrate-tagged-error (eslint) > invalid > [MPL-06] a comparison and a switch on the same failure each get their own id
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error.spec.ts' --testNamePattern 'migrate-tagged-error \(eslint\) > invalid > \[MPL-06\] a comparison and a switch on the same failure each get their own id'
+- [F98] test/rules/migrate-tagged-error.spec.ts :: migrate-tagged-error (oxlint) > invalid > [migrate-tagged-error] a switch on the tag of an instanceof-narrowed value, in the branch only
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[migrate-tagged-error\] a switch on the tag of an instanceof-narrowed value, in the branch only'
+- [F99] test/rules/migrate-tagged-error.spec.ts :: migrate-tagged-error (oxlint) > invalid > [MPL-06] a comparison and a switch on the same failure each get their own id
+  - type: AssertionError
+  - message: Invalid messageId 'autoErrorTagSwitch'. Expected one of ['autoTaggedError', 'autoDataError', 'autoTaggedClass', 'autoDataClass', 'noteEquality', 'fallbackAnonymous', 'fallbackDataFields... [truncated]
+  - repro: pnpm exec rstest 'test/rules/migrate-tagged-error.spec.ts' --testNamePattern 'migrate-tagged-error \(oxlint\) > invalid > \[MPL-06\] a comparison and a switch on the same failure each get their own id'
+- [F100] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use, now }) => { await use(TestClock.adjust(Duration.seconds(2))); await use(TestClock.setTime(new Date('2020-01-01'))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use, now \}\) => \{ await use\(TestClock\.adjust\(Duration\.seconds\(2\)\)\); await use\(TestClock\.setTime\(new Date\('\''2020-01-01'\''\)\)\); \}\);'
+- [F101] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(5))); await use(other); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\(5\)\)\); await use\(other\); \}\);'
+- [F102] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(x))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\(x\)\)\); \}\);'
+- [F103] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date('nope'))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\('\''nope'\''\)\)\); \}\);'
+- [F104] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(when)); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(when\)\); \}\);'
+- [F105] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use, now }) => { await use(TestClock.adjust(Duration.seconds(2))); await use(TestClock.setTime(new Date('2020-01-01'))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use, now \}\) => \{ await use\(TestClock\.adjust\(Duration\.seconds\(2\)\)\); await use\(TestClock\.setTime\(new Date\('\''2020-01-01'\''\)\)\); \}\);'
+- [F106] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(5))); await use(other); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\(5\)\)\); await use\(other\); \}\);'
+- [F107] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date(x))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\(x\)\)\); \}\);'
+- [F108] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(new Date('nope'))); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(new Date\('\''nope'\''\)\)\); \}\);'
+- [F109] test/rules/migrate-time-characterization-test-clock-ops.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] const clock = fakeClock({ now: 0 }); / const t = op('t')(async ({ use }) => { await use(TestClock.setTime(when)); });
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-characterization-test-clock-ops.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] const clock = fakeClock\(\{ now: 0 \}\); / const t = op\('\''t'\''\)\(async \(\{ use \}\) => \{ await use\(TestClock\.setTime\(when\)\); \}\);'
+- [F110] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] TestClock members become awaited mover calls on the file's fake clock
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] TestClock members become awaited mover calls on the file'\''s fake clock'
+- [F111] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] setTime with a constant Date becomes the epoch-millisecond number
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] setTime with a constant Date becomes the epoch-millisecond number'
+- [F112] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] setTime with a computed Date reads its epoch milliseconds
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] setTime with a computed Date reads its epoch milliseconds'
+- [F113] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] an unreadable date text keeps the Date so the run still fails the way Effect would
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] an unreadable date text keeps the Date so the run still fails the way Effect would'
+- [F114] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (eslint) > invalid > [migrate-time] setTime with a number or a name is left as written
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(eslint\) > invalid > \[migrate-time\] setTime with a number or a name is left as written'
+- [F115] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] TestClock members become awaited mover calls on the file's fake clock
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] TestClock members become awaited mover calls on the file'\''s fake clock'
+- [F116] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] setTime with a constant Date becomes the epoch-millisecond number
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] setTime with a constant Date becomes the epoch-millisecond number'
+- [F117] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] setTime with a computed Date reads its epoch milliseconds
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] setTime with a computed Date reads its epoch milliseconds'
+- [F118] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] an unreadable date text keeps the Date so the run still fails the way Effect would
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] an unreadable date text keeps the Date so the run still fails the way Effect would'
+- [F119] test/rules/migrate-time-test-clock.spec.ts :: migrate-time (oxlint) > invalid > [migrate-time] setTime with a number or a name is left as written
+  - type: AssertionError
+  - message: Invalid messageId 'autoClockSet'. Expected one of ['autoDuration', 'autoNow', 'autoFakeClock', 'autoClockMover', 'autoParseDuration', 'fallbackDuration', 'fallbackClock', 'pendingInner'].
+  - repro: pnpm exec rstest 'test/rules/migrate-time-test-clock.spec.ts' --testNamePattern 'migrate-time \(oxlint\) > invalid > \[migrate-time\] setTime with a number or a name is left as written'
+- [F120] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [no-ambient-clock] Math.random with a whole context parameter uses a member call
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[no-ambient-clock\] Math\.random with a whole context parameter uses a member call'
+- [F121] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [no-ambient-clock] Math.random with a context that lacks random adds the binding
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[no-ambient-clock\] Math\.random with a context that lacks random adds the binding'
+- [F122] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [no-ambient-clock] timers are reported without a suggestion
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[no-ambient-clock\] timers are reported without a suggestion'
+- [F123] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [no-ambient-clock] an op nested in an op reports each call once
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[no-ambient-clock\] an op nested in an op reports each call once'
+- [F124] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [no-ambient-clock] the sources option limits the recognised sources
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[no-ambient-clock\] the sources option limits the recognised sources'
+- [F125] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (eslint) > invalid > [MPL-05] each ambient source in one op gets its own id at its call
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[MPL-05\] each ambient source in one op gets its own id at its call'
+- [F126] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [no-ambient-clock] Math.random with a whole context parameter uses a member call
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[no-ambient-clock\] Math\.random with a whole context parameter uses a member call'
+- [F127] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [no-ambient-clock] Math.random with a context that lacks random adds the binding
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[no-ambient-clock\] Math\.random with a context that lacks random adds the binding'
+- [F128] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [no-ambient-clock] timers are reported without a suggestion
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[no-ambient-clock\] timers are reported without a suggestion'
+- [F129] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [no-ambient-clock] an op nested in an op reports each call once
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[no-ambient-clock\] an op nested in an op reports each call once'
+- [F130] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [no-ambient-clock] the sources option limits the recognised sources
+  - type: AssertionError
+  - message: Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[no-ambient-clock\] the sources option limits the recognised sources'
+- [F131] test/rules/no-ambient-clock.spec.ts :: no-ambient-clock (oxlint) > invalid > [MPL-05] each ambient source in one op gets its own id at its call
+  - type: AssertionError
+  - message: Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].
+  - repro: pnpm exec rstest 'test/rules/no-ambient-clock.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[MPL-05\] each ambient source in one op gets its own id at its call'
+- [F132] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] an Option literal
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] an Option literal'
+- [F133] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] all six tag values are recognised in object literals
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] all six tag values are recognised in object literals'
+- [F134] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] a quoted key and a template literal value are the same shape
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] a quoted key and a template literal value are the same shape'
+- [F135] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] a comparison of the tag
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] a comparison of the tag'
+- [F136] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] every comparison operator and either operand order
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] every comparison operator and either operand order'
+- [F137] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] a switch on the tag reports each shape case
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] a switch on the tag reports each shape case'
+- [F138] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] a declared type that keeps the shape alive
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] a declared type that keeps the shape alive'
+- [F139] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] allowTags exempts the project's own tag with the same name
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] allowTags exempts the project'\''s own tag with the same name'
+- [F140] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape] identical results on all hosts, no type information, idempotent
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\] identical results on all hosts, no type information, idempotent'
+- [F141] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [MPL-07] one switch over an Option tag and an outcome tag gets both ids, each at its case
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[MPL-07\] one switch over an Option tag and an outcome tag gets both ids, each at its case'
+- [F142] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] an Option literal
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] an Option literal'
+- [F143] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] all six tag values are recognised in object literals
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] all six tag values are recognised in object literals'
+- [F144] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] a quoted key and a template literal value are the same shape
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] a quoted key and a template literal value are the same shape'
+- [F145] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] a comparison of the tag
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] a comparison of the tag'
+- [F146] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] every comparison operator and either operand order
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] every comparison operator and either operand order'
+- [F147] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] a switch on the tag reports each shape case
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] a switch on the tag reports each shape case'
+- [F148] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] a declared type that keeps the shape alive
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] a declared type that keeps the shape alive'
+- [F149] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] allowTags exempts the project's own tag with the same name
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] allowTags exempts the project'\''s own tag with the same name'
+- [F150] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape] identical results on all hosts, no type information, idempotent
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\] identical results on all hosts, no type information, idempotent'
+- [F151] test/rules/no-effect-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [MPL-07] one switch over an Option tag and an outcome tag gets both ids, each at its case
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/no-effect-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[MPL-07\] one switch over an Option tag and an outcome tag gets both ids, each at its case'
+- [F152] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] a resource handle bound with const
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] a resource handle bound with const'
+- [F153] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] the handle is reached through the context object
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] the handle is reached through the context object'
+- [F154] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] a resource op bound earlier in the same file is followed one hop
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] a resource op bound earlier in the same file is followed one hop'
+- [F155] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] resource imported under an alias
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] resource imported under an alias'
+- [F156] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] a lease is released with await using
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] a lease is released with await using'
+- [F157] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] comments and formatting around the declaration are preserved
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] comments and formatting around the declaration are preserved'
+- [F158] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] a handle that is bound and then returned is reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] a handle that is bound and then returned is reported without a fix'
+- [F159] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] a handle stored in an object or a property is reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] a handle stored in an object or a property is reported without a fix'
+- [F160] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] let, several declarators and destructuring are reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] let, several declarators and destructuring are reported without a fix'
+- [F161] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] the fix is idempotent
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] the fix is idempotent'
+- [F162] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [no-undisposed-handle] identical reports and output on all hosts, no type information
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[no-undisposed-handle\] identical reports and output on all hosts, no type information'
+- [F163] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (eslint) > invalid > [MPL-04] the first acquisition picks the id when the first declarator is no acquisition
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(eslint\) > invalid > \[MPL-04\] the first acquisition picks the id when the first declarator is no acquisition'
+- [F164] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] a resource handle bound with const
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] a resource handle bound with const'
+- [F165] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] the handle is reached through the context object
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] the handle is reached through the context object'
+- [F166] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] a resource op bound earlier in the same file is followed one hop
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] a resource op bound earlier in the same file is followed one hop'
+- [F167] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] resource imported under an alias
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] resource imported under an alias'
+- [F168] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] a lease is released with await using
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] a lease is released with await using'
+- [F169] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] comments and formatting around the declaration are preserved
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] comments and formatting around the declaration are preserved'
+- [F170] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] a handle that is bound and then returned is reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] a handle that is bound and then returned is reported without a fix'
+- [F171] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] a handle stored in an object or a property is reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] a handle stored in an object or a property is reported without a fix'
+- [F172] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] let, several declarators and destructuring are reported without a fix
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] let, several declarators and destructuring are reported without a fix'
+- [F173] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] the fix is idempotent
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] the fix is idempotent'
+- [F174] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [no-undisposed-handle] identical reports and output on all hosts, no type information
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[no-undisposed-handle\] identical reports and output on all hosts, no type information'
+- [F175] test/rules/no-undisposed-handle.spec.ts :: no-undisposed-handle (oxlint) > invalid > [MPL-04] the first acquisition picks the id when the first declarator is no acquisition
+  - type: AssertionError
+  - message: Invalid messageId 'requireAwaitUsing'. Expected one of ['requireUsing'].
+  - repro: pnpm exec rstest 'test/rules/no-undisposed-handle.spec.ts' --testNamePattern 'no-undisposed-handle \(oxlint\) > invalid > \[MPL-04\] the first acquisition picks the id when the first declarator is no acquisition'
+- [F176] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape][T-1385] a bracketed string or template `_tag` key of an object literal is an Effect data shape
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a bracketed string or template `_tag` key of an object literal is an Effect data shape'
+- [F177] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape][T-1385] a template `_tag` read in a comparison or a switch is an Effect data shape
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a template `_tag` read in a comparison or a switch is an Effect data shape'
+- [F178] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (eslint) > invalid > [no-effect-data-shape][T-1385] a bracketed `_tag` key of a type literal keeps the shape alive
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - expected: true
+  - actual: false
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(eslint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a bracketed `_tag` key of a type literal keeps the shape alive'
+- [F179] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape][T-1385] a bracketed string or template `_tag` key of an object literal is an Effect data shape
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a bracketed string or template `_tag` key of an object literal is an Effect data shape'
+- [F180] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape][T-1385] a template `_tag` read in a comparison or a switch is an Effect data shape
+  - type: AssertionError
+  - message: Invalid messageId 'resultDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a template `_tag` read in a comparison or a switch is an Effect data shape'
+- [F181] test/rules/tag-key-reuse-data-shape.spec.ts :: no-effect-data-shape (oxlint) > invalid > [no-effect-data-shape][T-1385] a bracketed `_tag` key of a type literal keeps the shape alive
+  - type: AssertionError
+  - message: Invalid messageId 'optionDataShape'. Expected one of ['effectDataShape'].
+  - repro: pnpm exec rstest 'test/rules/tag-key-reuse-data-shape.spec.ts' --testNamePattern 'no-effect-data-shape \(oxlint\) > invalid > \[no-effect-data-shape\]\[T-1385\] a bracketed `_tag` key of a type literal keeps the shape alive'
+- [F182] test/site-keys.spec.ts :: MESSAGE_KEYS (T-1272) > [MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)
+  - type: AssertionError
+  - message: expected [ [ …(2) ], [ …(2) ], [ …(2) ], …(48) ] to strictly equal [ [ …(2) ], [ …(2) ], [ …(2) ], …(51) ]
+  - expected: Array [\n Array [\n "migrate-cache/autoCacheClear",\n "Cache.invalidateAll",\n ],\n Array [\n "migrate-cache/autoCacheGet",\n "Cache.get",\n ],\n Array [\n "migrate-cache/autoCacheMembe... [truncated]
+  - actual: Array [\n Array [\n "migrate-cache/autoCacheGet",\n "Cache.get",\n ],\n Array [\n "migrate-cache/autoCacheMember",\n "Cache.invalidate",\n ],\n Array [\n "migrate-cache/autoMemo",\n "Ca... [truncated]
+  - repro: pnpm exec rstest 'test/site-keys.spec.ts' --testNamePattern 'MESSAGE_KEYS \(T-1272\) > \[MS-05\] MESSAGE_KEYS keeps its entries and is frozen \(valid\)'
+
+### Failure Details (first 50)
+
+### [F01] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[DL-58\]\[T-1172\] migrate-tagged-error has the tag-read message and the wire note, its other ids stay'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue H7 texts > [DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'autoDataClass', …(9) ] to strictly equal [ 'autoDataClass', …(10) ]",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 63,
+        "column": 57,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 63
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,10 +1,9 @@
+  [
+    "autoDataClass",
+    "autoDataError",
+    "autoErrorTagRead",
+-   "autoErrorTagSwitch",
+    "autoTaggedClass",
+    "autoTaggedError",
+    "fallbackAnonymous",
+    "fallbackDataFields",
+    "fallbackSchemaError",
+```
+
+codeFrame (error 1):
+
+```text
+61 |   it('[DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay', () => {
+62 |     const row = rowOf('migrate-tagged-error');
+63 |     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
+   |                                                         ^
+64 |       'autoDataClass',
+65 |       'autoDataError',
+```
+
+### [F02] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [T-1317] migrate-cache has the hoist message, its other ids stay
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[T-1317\] migrate-cache has the hoist message, its other ids stay'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue H7 texts > [T-1317] migrate-cache has the hoist message, its other ids stay",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'autoCacheGet', …(6) ] to strictly equal [ 'autoCacheClear', …(7) ]",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 90,
+        "column": 57,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 90
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,7 +1,6 @@
+  [
+-   "autoCacheClear",
+    "autoCacheGet",
+    "autoCacheMember",
+    "autoMemo",
+    "autoMemoHoist",
+    "fallbackCacheMember",
+```
+
+codeFrame (error 1):
+
+```text
+88 |   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
+89 |     const row = rowOf('migrate-cache');
+90 |     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
+   |                                                         ^
+91 |       'autoCacheClear',
+92 |       'autoCacheGet',
+```
+
+### [F03] test/catalogue-contracts.spec.ts :: catalogue message contracts > [catalogue] every listed row has exactly the message ids and texts of its feature contract
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue message contracts > \[catalogue\] every listed row has exactly the message ids and texts of its feature contract'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue message contracts > [catalogue] every listed row has exactly the message ids and texts of its feature contract",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-ambient-clock: expected [ 'ambientClock', …(4) ] to strictly equal [ 'ambientClock', …(6) ]",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 267,
+        "column": 65,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 267
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "ambientClock",
+-   "ambientRandom",
+    "ambientRandomBytes",
+-   "ambientTimer",
+    "ambientUUID",
+    "useNow",
+    "useRandom",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+265 |       expect(found, id).toBeDefined();
+266 |       const expected = MESSAGE_CONTRACTS[id] ?? {};
+267 |       expect(Object.keys(found?.messages ?? {}).toSorted(), id).toStrictEqual(
+    |                                                                 ^
+268 |         Object.keys(expected).toSorted(),
+269 |       );
+```
+
+### [F04] test/editor-tooling-native.spec.ts :: no-ambient-clock (eslint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body
+
+repro:
+
+```bash
+pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[ETN-05\] globalRandomInEffect: no-ambient-clock reports Math\.random\(\) in an op body'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/editor-tooling-native.spec.ts",
+  "project": "rstest",
+  "fullName": "no-ambient-clock (eslint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F05] test/editor-tooling-native.spec.ts :: no-ambient-clock (eslint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body
+
+repro:
+
+```bash
+pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(eslint\) > invalid > \[ETN-06\] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/editor-tooling-native.spec.ts",
+  "project": "rstest",
+  "fullName": "no-ambient-clock (eslint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F06] test/editor-tooling-native.spec.ts :: no-ambient-clock (oxlint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body
+
+repro:
+
+```bash
+pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[ETN-05\] globalRandomInEffect: no-ambient-clock reports Math\.random\(\) in an op body'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/editor-tooling-native.spec.ts",
+  "project": "rstest",
+  "fullName": "no-ambient-clock (oxlint) > invalid > [ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'ambientRandom'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F07] test/editor-tooling-native.spec.ts :: no-ambient-clock (oxlint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body
+
+repro:
+
+```bash
+pnpm exec rstest 'test/editor-tooling-native.spec.ts' --testNamePattern 'no-ambient-clock \(oxlint\) > invalid > \[ETN-06\] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/editor-tooling-native.spec.ts",
+  "project": "rstest",
+  "fullName": "no-ambient-clock (oxlint) > invalid > [ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'ambientTimer'. Expected one of ['ambientClock', 'ambientUUID', 'ambientRandomBytes', 'useNow', 'useRandom'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F08] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallback names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallback names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-promise-interop.autoCallback names the one action of its location",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Write `new Promise((resolve) => { ... })` in an `airlock` and call `resolve(value)` where the callback resumes; see `#promise-interop`",
++   "fix": "Call `resolve` for a value and `reject` for an error, and classify tagged failures; see `#promise-interop`",
+    "what": "Effect.callback is replaced by a Promise executor inside an airlock",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F09] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallbackFailure names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallbackFailure names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-promise-interop.autoCallbackFailure names the one action of its location",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(error)` where the callback fails and return that error from `classify`; see `#promise-interop`",
+  "what": "Effect.callback is replaced by a Promise executor inside an airlock",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F10] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-promise-interop.autoCallbackDefect names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-promise-interop\.autoCallbackDefect names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-promise-interop.autoCallbackDefect names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(cause)` where the callback dies and rethrow it in `classify`; see `#promise-interop`",
+  "what": "Effect.callback is replaced by a Promise executor inside an airlock",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F11] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-cache.autoCacheMember names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-cache\.autoCacheMember names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-cache.autoCacheMember names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Call `cache.invalidate(key)`; see `#cache-memo`",
++   "fix": "Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`",
+    "what": "Cache maintenance is a member of the memoised function",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F12] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-cache.autoCacheClear names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-cache\.autoCacheClear names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-cache.autoCacheClear names the one action of its location",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Call `cache.clear()`; see `#cache-memo`",
+  "what": "Cache maintenance is a member of the memoised function",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F13] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-time.autoClockMover names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-time\.autoClockMover names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-time.autoClockMover names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Write `await clock.advance(ms)`; see `#time`",
++   "fix": "Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`",
+    "what": "TestClock moves with async mover calls",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F14] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-time.autoClockSet names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-time\.autoClockSet names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-time.autoClockSet names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Write `await clock.setTime(time)`; see `#time`",
+  "what": "TestClock moves with async mover calls",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F15] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOp names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOp names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-combinators.autoOp names the one action of its location",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Write `op('loadLimit')(async () => value)`; see `#combinators`",
+-   "what": "A standalone value is an op",
++   "fix": "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
++   "what": "A standalone value, failure or defect is an op",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F16] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOpFailure names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOpFailure names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-combinators.autoOpFailure names the one action of its location",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))`; see `#combinators`",
+  "what": "A standalone failure is an op",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F17] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-combinators.autoOpDefect names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-combinators\.autoOpDefect names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-combinators.autoOpDefect names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Write `op('stopOnBadConfig')(async () => { throw e; })`; see `#combinators`",
+  "what": "A standalone defect is an op",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F18] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagRead names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-tagged-error\.autoErrorTagRead names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagRead names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Compare `name` in place of `_tag`, as in `e.name === 'Name'`; see `#tagged-errors`",
++   "fix": "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
+    "what": "A failure is told apart by `name`, not by the old `_tag` field",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F19] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagSwitch names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-tagged-error\.autoErrorTagSwitch names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-tagged-error.autoErrorTagSwitch names the one action of its location",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Switch on `name` in place of `_tag`, as in `switch (e.name)`; see `#tagged-errors`",
+  "what": "A failure is told apart by `name`, not by the old `_tag` field",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F20] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoEffectType names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoEffectType names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-gen.autoEffectType names the one action of its location",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Replace the Effect type with `Op<A, E, R>`; see `#generators`",
++   "fix": "Replace the Effect type with `Op<A, E, R>` and read its parts with `ValueOf`, `ErrorOf` and `Deps`; see `#generators`",
+    "what": "The Effect type has a counterpart",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F21] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoValueType names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoValueType names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-gen.autoValueType names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Replace it with `ValueOf<typeof job>`; see `#generators`",
+  "what": "The Effect success type has a counterpart",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F22] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoErrorType names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoErrorType names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-gen.autoErrorType names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Replace it with `ErrorOf<typeof job>`; see `#generators`",
+  "what": "The Effect error type has a counterpart",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F23] test/message-per-location.spec.ts :: one message id per location > [MPL-01] migrate-gen.autoDepsType names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] migrate-gen\.autoDepsType names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] migrate-gen.autoDepsType names the one action of its location",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Replace it with `Deps<typeof job>`; see `#generators`",
+  "what": "The Effect services type has a counterpart",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F24] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientClock names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientClock names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-ambient-clock.ambientClock names the one action of its location",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Read the time with `now()` from the op context",
+-   "what": "`Date.now` and `new Date` inside an op cannot be controlled in tests",
++   "fix": "Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context",
++   "what": "`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F25] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientTimer names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientTimer names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-ambient-clock.ambientTimer names the one action of its location",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Replace the timer with `await sleep(ms)` from the op context",
+  "what": "`setTimeout` and `setInterval` inside an op cannot be controlled in tests",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F26] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-ambient-clock.ambientRandom names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-ambient-clock\.ambientRandom names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-ambient-clock.ambientRandom names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Replace `Math.random()` with `random()` from the op context",
+  "what": "`Math.random` inside an op cannot be controlled in tests",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F27] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-undisposed-handle.requireUsing names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-undisposed-handle\.requireUsing names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-undisposed-handle.requireUsing names the one action of its location",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "Declare it with `using`, as in `using x = ...`",
+-   "what": "A permit is bound with `const`, so it is never released",
++   "fix": "Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit",
++   "what": "A resource, lease or permit is bound with `const`, so it is never released",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F28] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-undisposed-handle.requireAwaitUsing names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-undisposed-handle\.requireAwaitUsing names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-undisposed-handle.requireAwaitUsing names the one action of its location",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Declare it with `await using`, as in `await using x = ...`",
+  "what": "A resource or lease is bound with `const`, so it is never released",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F29] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-effect-data-shape.optionDataShape names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-effect-data-shape\.optionDataShape names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-effect-data-shape.optionDataShape names the one action of its location",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Use `T | undefined` for the value that can be missing",
+  "what": "An object or comparison uses the Effect Option shape (`_tag` of `'Some'` or `'None'`), but better-effect uses plain data",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F30] test/message-per-location.spec.ts :: one message id per location > [MPL-01] no-effect-data-shape.resultDataShape names the one action of its location
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-01\] no-effect-data-shape\.resultDataShape names the one action of its location'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-01] no-effect-data-shape.resultDataShape names the one action of its location",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 135,
+        "column": 48,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 135
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+{
+  "fix": "Use a `Result`, built with `ok(value)` and `err(error)`",
+  "what": "An object or comparison uses an Effect outcome shape (`_tag` of `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
+}
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+133 |   for (const [rule, messageId, what, fix] of ROWS) {
+134 |     it(`[MPL-01] ${rule}.${messageId} names the one action of its location`, () => {
+135 |       expect(rowOf(rule)?.messages[messageId]).toStrictEqual({ what, fix });
+    |                                                ^
+136 |     });
+137 |   }
+```
+
+### [F31] test/message-per-location.spec.ts :: one message id per location > [MPL-2922-01] no-effect-data-shape has no id for both shapes
+
+repro:
+
+```bash
+pnpm exec rstest 'test/message-per-location.spec.ts' --testNamePattern 'one message id per location > \[MPL-2922-01\] no-effect-data-shape has no id for both shapes'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/message-per-location.spec.ts",
+  "project": "rstest",
+  "fullName": "one message id per location > [MPL-2922-01] no-effect-data-shape has no id for both shapes",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'effectDataShape' ] to not include 'effectDataShape'",
+      "topFrame": {
+        "file": "test/message-per-location.spec.ts",
+        "line": 140,
+        "column": 76,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/message-per-location.spec.ts",
+      "line": 140
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"effectDataShape"
+
++ Received:
+[
+  "effectDataShape",
+]
+```
+
+codeFrame (error 1):
+
+```text
+138 | 
+139 |   it('[MPL-2922-01] no-effect-data-shape has no id for both shapes', () => {
+140 |     expect(Object.keys(rowOf('no-effect-data-shape')?.messages ?? {})).not.toContain(
+    |                                                                            ^
+141 |       'effectDataShape',
+142 |     );
+```
+
+### [F32] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] const v = Cache\.invalidateAll\(cache\);'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache-characterization-reads.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (eslint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);",
+  "status": "fail",
+  "duration": 48,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F33] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] const cache = Cache\.make\(\{ lookup: \(\) => fetchAll\(\), capacity: 1 \}\); / const v = Cache\.invalidateAll\(cache\);'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache-characterization-reads.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (eslint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F34] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] const v = Cache\.invalidateAll\(cache\);'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache-characterization-reads.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (oxlint) > invalid > [migrate-cache] const v = Cache.invalidateAll(cache);",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F35] test/rules/migrate-cache-characterization-reads.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache-characterization-reads.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] const cache = Cache\.make\(\{ lookup: \(\) => fetchAll\(\), capacity: 1 \}\); / const v = Cache\.invalidateAll\(cache\);'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache-characterization-reads.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (oxlint) > invalid > [migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.invalidateAll(cache);",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F36] test/rules/migrate-cache.spec.ts :: migrate-cache (eslint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache.spec.ts' --testNamePattern 'migrate-cache \(eslint\) > invalid > \[migrate-cache\] invalidate and invalidateAll become members of the memoised function'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (eslint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F37] test/rules/migrate-cache.spec.ts :: migrate-cache (oxlint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-cache.spec.ts' --testNamePattern 'migrate-cache \(oxlint\) > invalid > \[migrate-cache\] invalidate and invalidateAll become members of the memoised function'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-cache.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-cache (oxlint) > invalid > [migrate-cache] invalidate and invalidateAll become members of the memoised function",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoCacheClear'. Expected one of ['autoMemo', 'autoMemoHoist', 'autoCacheGet', 'autoCacheMember', 'fallbackTtl', 'fallbackCacheMember', 'fallbackCacheShape'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F38] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] standalone fail becomes a failing op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] standalone fail becomes a failing op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] standalone fail becomes a failing op",
+  "status": "fail",
+  "duration": 16,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F39] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with a string literal declares string'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F40] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with number literals declares number'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F41] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with template and boolean literals'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F42] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with an identifier reads typeof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F43] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] T-1003 fail with a call or object keeps no spec and no typeof over a call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F44] test/rules/migrate-combinators.spec.ts :: migrate-combinators (eslint) > invalid > [migrate-combinators] die becomes a defect op that keeps the original error
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(eslint\) > invalid > \[migrate-combinators\] die becomes a defect op that keeps the original error'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (eslint) > invalid > [migrate-combinators] die becomes a defect op that keeps the original error",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpDefect'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F45] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] standalone fail becomes a failing op
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] standalone fail becomes a failing op'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] standalone fail becomes a failing op",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F46] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with a string literal declares string'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a string literal declares string",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F47] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with number literals declares number'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with number literals declares number",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F48] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with template and boolean literals'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with template and boolean literals",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F49] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with an identifier reads typeof'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with an identifier reads typeof",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+### [F50] test/rules/migrate-combinators.spec.ts :: migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-combinators.spec.ts' --testNamePattern 'migrate-combinators \(oxlint\) > invalid > \[migrate-combinators\] T-1003 fail with a call or object keeps no spec and no typeof over a call'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-combinators.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-combinators (oxlint) > invalid > [migrate-combinators] T-1003 fail with a call or object keeps no spec and no typeof over a call",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "Invalid messageId 'autoOpFailure'. Expected one of ['autoCombinator', 'autoBody', 'autoOp', 'autoFlip', 'autoShield', 'fallbackCombinator', 'pendingInner'].",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+

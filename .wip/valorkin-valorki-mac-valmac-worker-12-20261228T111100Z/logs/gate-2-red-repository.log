@@ -1,0 +1,36 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 141ms on 6746 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/test/rules/no-effect-data-shape.spec.ts:170:3 local/no-constant-restatement This test only repeats the value of EFFECT_SHAPE_TAGS, DEFAULT_ALLOW_TAGS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-undisposed-handle.spec.ts:290:3 local/no-constant-restatement This test only repeats the value of RESOURCE_FACTORIES, LEASE_METHODS, PERMIT_METHODS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+changed-lint: 25 files, 2 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      14.5s
+  Cache:             0/1 hit (0%)
+  Critical path:     14.5s (1 task)
+  Recoverable time:  <1ms

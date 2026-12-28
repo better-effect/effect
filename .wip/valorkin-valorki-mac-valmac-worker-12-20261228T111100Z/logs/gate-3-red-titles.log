@@ -1,0 +1,6 @@
+HEAD:packages/lint/test/message-per-location.spec.ts
+HEAD:packages/lint/test/rules/migrate-promise-interop.spec.ts
+HEAD:packages/lint/test/rules/migrate-tagged-error.spec.ts
+HEAD:packages/lint/test/rules/no-ambient-clock.spec.ts
+HEAD:packages/lint/test/rules/no-effect-data-shape.spec.ts
+HEAD:packages/lint/test/rules/no-undisposed-handle.spec.ts

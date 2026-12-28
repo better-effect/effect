@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261228T111100Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "The gates completed for the test repair; the dispute marker now names the repair commit 288cd2e272b70f316cc90cd57b1fa7132b446726.",
+  "verification": "Read gate-2-red-repository.log and the affected test excerpts. The report found two constant-restatement tests; those assertions and unused imports were removed while behavior cases remain. The dispute-accepted marker uses the pushed repair commit SHA from the read-only worktree HEAD. No gate result for an additional change is claimed.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "25e09daede9856ffecaa904a09099e04f637459f",
+    "message": "test(lint): remove constant restatement cases"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/dispute-accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "dispute-accept"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+      "ai-sdlc/responsibilities/red/reject-a-test-dispute.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md"
+    ],
+    "offPath": []
+  }
+}
