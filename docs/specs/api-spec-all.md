@@ -5370,11 +5370,10 @@ export const makeUserLoader = (db: Db) => {
 ### 6.4 Op-shaped loader with a span
 
 ```ts reference
-// 4. An op-shaped loader with a span: run it inside the plain loader signature. `ctx` is the run context of
-//    the call that opened the window (its otelContext, clock, random), so the span nests under that caller's span.
+// 4. An op-shaped loader uses the shared signal and the opening caller's clock and random source.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
-  batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
+  batch<string, User, NotFound | DbError>((ids, context) => run(withSpan("users.batch", loadManyOp(ids)), deps, context));
 ```
 
 ### 6.5 Beta: a `KeyValueStore` second tier
