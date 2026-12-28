@@ -216,7 +216,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-12] config may depend on schema @DL-433', () => {
+  it('[BK-12] [regression] config may depend on schema @DL-433', () => {
     expect(refusedOf([['config', 'schema']])).toStrictEqual([]);
   });
 
