@@ -66,26 +66,6 @@ function sourceFiles(globs: readonly string[]): readonly string[] {
 }
 
 describe('doc samples in the agent guide', () => {
-  it('[DX-42] [regression] the cheat sheet names the zod version pinned by the schema package', () => {
-    const manifest: unknown = JSON.parse(
-      readFileSync(path.join(WORKSPACE, 'packages/schema/package.json'), 'utf8'),
-    );
-    const dependencies =
-      typeof manifest === 'object' && manifest !== null && 'devDependencies' in manifest
-        ? manifest.devDependencies
-        : undefined;
-    const version =
-      typeof dependencies === 'object' && dependencies !== null && 'zod' in dependencies
-        ? dependencies.zod
-        : undefined;
-    const file = path.join(WORKSPACE, GUIDE);
-    expect(existsSync(file)).toBe(true);
-    if (!existsSync(file)) return;
-    const page = readFileSync(file, 'utf8');
-    expect(typeof version).toBe('string');
-    expect(page).toContain(`zod ${String(version)}`);
-  });
-
   it('[DX-44] [regression] the cheat sheet has three runnable samples that import zod/mini by name', () => {
     const file = path.join(WORKSPACE, GUIDE);
     expect(existsSync(file)).toBe(true);

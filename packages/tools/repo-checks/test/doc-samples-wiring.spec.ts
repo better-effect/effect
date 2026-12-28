@@ -59,15 +59,24 @@ describe('doc sample gate: wiring', () => {
     });
   });
 
-  it('[DX-43] [regression] the test target of tools-doc-samples depends on the build of core and of every package', () => {
+  it('[DX-42] [regression] the cheat sheet names the zod version pinned by the schema package', () => {
+    const manifest: unknown = JSON.parse(readRepoFile('packages/schema/package.json'));
+    const dependencies = isRecord(manifest) ? manifest['devDependencies'] : undefined;
+    const version = isRecord(dependencies) ? dependencies['zod'] : undefined;
+    const page = readRepoFile('docs/agent-guide/zod-mini-cheat-sheet.md');
+    expect(typeof version).toBe('string');
+    expect(page).toContain(`zod ${String(version)}`);
+  });
+
+  it('[DX-43] [regression] tools:test-docs and tools-doc-samples:test depend on the build of core and of every package', () => {
     const project: unknown = JSON.parse(readRepoFile('packages/tools/doc-samples/project.json'));
     const targets = isRecord(project) ? project['targets'] : undefined;
-    expect(isRecord(targets) ? targets['test'] : undefined).toMatchObject({
-      dependsOn: [
-        { projects: ['core'], target: 'build' },
-        { projects: ['packages/*'], target: 'build' },
-      ],
-    });
+    const dependsOn = [
+      { projects: ['core'], target: 'build' },
+      { projects: ['packages/*'], target: 'build' },
+    ];
+    expect(targetOf('test-docs')).toMatchObject({ dependsOn });
+    expect(isRecord(targets) ? targets['test'] : undefined).toMatchObject({ dependsOn });
   });
 
   it('[DX-33] [regression] the check script of the root package.json runs doc-samples', () => {
