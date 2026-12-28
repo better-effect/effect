@@ -223,11 +223,11 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
   });
 
   it('[RCV-04] [regression] the typed rules of the issue text are in the eslint blocks and in no oxlint block', () => {
-    const eslintIDs = ourIdsIn('eslint');
-    const oxlintIDs = ourIdsIn('oxlint');
+    const eslintIds = ourIdsIn('eslint');
+    const oxlintIds = ourIdsIn('oxlint');
     for (const id of GROUP_A) {
-      expect(eslintIDs, `${id} in the eslint blocks`).toContain(id);
-      expect(oxlintIDs, `${id} not in the oxlint blocks`).not.toContain(id);
+      expect(eslintIds, `${id} in the eslint blocks`).toContain(id);
+      expect(oxlintIds, `${id} not in the oxlint blocks`).not.toContain(id);
     }
   });
 
