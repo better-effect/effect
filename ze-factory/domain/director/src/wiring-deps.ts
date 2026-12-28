@@ -38,7 +38,8 @@ import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
-import type { ProcessLayout } from '@better-effect/zf-process-rules';
+import { processLayoutOf } from '@better-effect/tools-process-docs';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import { runFilesOf, patchSlot } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkSlotNames, postEndLine } from '@better-effect/zf-jobs';
@@ -79,7 +80,7 @@ export interface Owned {
 }
 
 export function layoutOf(c: WiringContext): ProcessLayout {
-  return { folder: c.plan.config.processFolder, entry: c.plan.config.processEntry };
+  return processLayoutOf(c.plan.config);
 }
 
 function shellPathOf(env: WiringContext['deps']['env']): string {
