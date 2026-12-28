@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { SLICE_SCAN, STRICT_ONLY_FIELDS } from '../support/clone-pairs.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from '../../../../cli/test/support/project.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..');
@@ -37,10 +38,16 @@ function readConfig(root: string): JSONObject {
 
 function baselineFreeConfig(root: string): JSONObject {
   const config = readConfig(root);
-  const paths: unknown = config['path'];
-  if (!Array.isArray(paths)) return unreachable(`${CONFIG_FILE} names no scan path`);
-  const kept = Object.entries(config).filter(([key]) => !BASELINE_FIELDS.includes(key));
-  return { ...Object.fromEntries(kept), path: paths.map((path) => resolve(root, String(path))) };
+  const kept = Object.entries(config).filter(
+    ([key]) => !BASELINE_FIELDS.includes(key) && !STRICT_ONLY_FIELDS.includes(key),
+  );
+  return {
+    ...Object.fromEntries(kept),
+    path: SLICE_SCAN.path.map((path) => resolve(root, path)),
+    pattern: SLICE_SCAN.pattern,
+    minTokens: SLICE_SCAN.minTokens,
+    minLines: SLICE_SCAN.minLines,
+  };
 }
 
 function failure(cause: string, run: SpawnSyncReturns<string>): never {
