@@ -2,6 +2,27 @@ import { isRecord } from '@better-effect/kernel/guards';
 import path from 'node:path';
 import ts from 'typescript';
 
+export type NamedDeclaration =
+  | ts.FunctionDeclaration
+  | ts.ClassDeclaration
+  | ts.InterfaceDeclaration
+  | ts.TypeAliasDeclaration
+  | ts.EnumDeclaration
+  | ts.ModuleDeclaration;
+
+const NAMED_DECLARATION_KINDS: readonly ts.SyntaxKind[] = Object.freeze([
+  ts.SyntaxKind.FunctionDeclaration,
+  ts.SyntaxKind.ClassDeclaration,
+  ts.SyntaxKind.InterfaceDeclaration,
+  ts.SyntaxKind.TypeAliasDeclaration,
+  ts.SyntaxKind.EnumDeclaration,
+  ts.SyntaxKind.ModuleDeclaration,
+]);
+
+export function isNamedDeclaration(node: ts.Node): node is NamedDeclaration {
+  return NAMED_DECLARATION_KINDS.includes(node.kind);
+}
+
 export function parseSource(file: string, text: string, kind?: ts.ScriptKind): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
 }
