@@ -6,7 +6,7 @@ import type { CheckLine, MachineReport } from './checks.ts';
 import { Declined, DEFAULT_BASE_REF, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { vendorLineOf, vendorPairOf } from '@better-effect/zf-job-contract';
 import { isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
-import { JOBS } from '@better-effect/zf-registry';
+import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import type { JobLease } from '@better-effect/zf-jobs';
 import type {
   Answer,
@@ -171,11 +171,10 @@ function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
 
 export function jobSummaryLines(input: JobSummaryInput): readonly string[] {
   if (input.choices.length === 0) {
-    return input.saved.length === 0
+    const held = input.saved.flatMap(({ job }) => (JOB_NAMES.includes(job) ? [job] : []));
+    return held.length === 0
       ? []
-      : [
-          `Jobs: off. A lease of this machine for ${input.saved.map((line) => line.job).join(', ')} is released after go.`,
-        ];
+      : [`Jobs: off. A lease of this machine for ${held.join(', ')} is released after go.`];
   }
   return [
     ...input.choices.map(
