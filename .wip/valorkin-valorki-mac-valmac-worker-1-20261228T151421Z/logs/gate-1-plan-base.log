@@ -1,0 +1,5 @@
+plan-base-check: no listed file changed on main since the plan base 53c0a9a2.
+plan-measures: 2 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/lint/src/rules/migrate-run/run-main-values.ts is not on main
+- the path packages/lint/src/rules/migrate-run/run-main-pipes.ts is not on main
+plan-readers: no changed file.

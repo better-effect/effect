@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T151421Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan of round 9 fixes all six findings of plan review round 8: project pipes, undeclared names, results that decide a branch, type imports, a hidden core import and wrapped string keys. The handler is now four files. The specs moved to a comment. With the change, 10 specs pass (1146 cases), the lint type check passes and changed-lint has 0 findings on five files.",
+  "verification": "Read: the verdict of round 8, the issue body, the handler and inputs/plan-base-check.txt (exit 1, only ze-factory/config/ze-factory.json changed; its generators that the plan uses are still there).\n1. Scenario: upgrade a project that imports airlocks/main.ts. Expected: no file, no template key. Evidence: NM-01, NM-02 and TR-13 passed in round 7, not run again.\n2. Scenario: migrate a Node entry file. Expected: runMain(program, { deps: layer }) from core; an unsafe form gets one report and keeps its text. Evidence: inputs/test-report-r2.md: migrate-run-main-shapes 292, codemod-run-main-shapes 18, migrate-run-main 54, codemod-run-main 2, hostile-variants 636, 0 failed.\n3. Scenario: open the migration report. Expected: an entry with from.module NodeRuntime.runMain. Evidence, same report: codemod-run-main 2, site-keys 10, site-key-guard 8, mapping-frozen 8, 0 failed.\n4. Scenario: calls that only look like NodeRuntime.runMain. Expected: no change. Evidence: the regression cases RMC-80 to 83, 150, 151, 170 to 181, 210, 211 and 215 in the same runs. NM-03 passed in round 7.\n5. Scenario: pnpm check on the finished change. Expected: every gate passes. Evidence: none yet, it runs after GREEN.\nAlso: lint:typecheck exit 0 (inputs/target-runs/r2-2-lint-typecheck.log) and changed-lint 5 files, 0 findings at 53c0a9a2 (inputs/target-runs/r3-1-tools-changed-lint.log), both on the four handler files and provide-calls.ts only.\nNot measured: changed-lint and type check of the two specs, the RED state, cli typecheck, generated files.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/specs.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/handler.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "that the patch field takes only the text of a patch or the path inputs/plan-proof.patch, and no other path of the run folder"
+      }
+    ]
+  }
+}
