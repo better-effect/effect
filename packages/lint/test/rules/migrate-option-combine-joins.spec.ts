@@ -30,6 +30,40 @@ const CELL = same(
   'interface Cell<T> { v: T }\ndeclare function put<T>(cell: Cell<T>, value: T): void;',
 );
 const optional = (text: string): Declaration => [text.replace('#', OPTION), text.replace('#', TAG)];
+const BOTH = 'Option.firstSomeOf([a, u])';
+const PICK = same('declare function pick(x: string, y: number): string | undefined;');
+const FIND: Declaration = [
+  'declare function find<T>(x: T): Option.Option<T>;',
+  `declare function find<T>(x: T): ${tagged('T')};`,
+];
+const UNLIKE: ReadonlyMap<string, string> = new Map([
+  ['a tagged call beside a plain branch', `export const r = k ? ${BOTH} : a;`],
+  ['a tagged call after a plain branch', `export const r = k ? a : ${BOTH};`],
+  ['a tagged call beside a nested plain branch', `export const r = k ? ${BOTH} : k ? u : a;`],
+  [
+    'a tagged combiner beside a plain branch',
+    'export const r = k ? Option.zipWith(a, b, pick) : a;',
+  ],
+  ['a call beside a generic result', "export const r = k ? Option.firstSomeOf([a]) : find('x');"],
+  ['a tagged call before a plain element', `export const r = [${BOTH}, a];`],
+  ['a tagged call after a plain element', `export const r = [a, ${BOTH}];`],
+  [
+    'a tagged return of a function beside a plain return',
+    `export function f() { if (k) return a; return ${BOTH}; }`,
+  ],
+  [
+    'a tagged return of an arrow beside a plain return',
+    `export const f = () => { if (k) return a; return ${BOTH}; };`,
+  ],
+  [
+    'a tagged return of an async function beside a plain return',
+    `export async function f() { if (k) return a; return ${BOTH}; }`,
+  ],
+  [
+    'a tagged return of an Effect generator beside a plain return',
+    `export const r = Effect.gen(function* () { if (k) return a; return ${BOTH}; });`,
+  ],
+]);
 
 const reported = (name: string, given: readonly Declaration[], body: string): Sample => ({
   name: `${name} has no decided form`,
@@ -220,6 +254,21 @@ const joins: readonly Sample[] = [
     'export const r = k ? Option.firstSomeOf([a, u]) : u;',
     `export const r = k ? a !== undefined ? ${some('a')} : u.kind === 'some' ? ${some('u.value')} : ${NONE} : u;`,
   ),
+  ...[...UNLIKE].map(([name, body]) => reported(`[OP-58] ${name}`, [A, B, U, K, PICK, FIND], body)),
+  rewritten(
+    '[OP-58] a tagged call beside a tagged element',
+    [A, U],
+    `export const r = [${BOTH}, u];`,
+    `export const r = [a !== undefined ? ${some('a')} : u.kind === 'some' ? ${some('u.value')} : ${NONE}, u];`,
+  ),
+  {
+    ...reported(
+      '[OP-58] a call beside Option.none',
+      [A, K],
+      'export const r = k ? Option.firstSomeOf([a]) : Option.none();',
+    ),
+    reports: ['fallbackRepresentation', 'fallbackRepresentation'],
+  },
 ];
 
 const mixedOf = (name: string, before: string, after: string): Sample =>
