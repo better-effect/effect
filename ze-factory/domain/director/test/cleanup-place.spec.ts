@@ -2,6 +2,7 @@ import { op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { GitError, HOME_FILES, homeOf, serialLock } from '@better-effect/zf-model';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
+import { worktreesRootOf } from '@better-effect/zf-worktrees';
 import { fakeLog, sampleKnowledge } from '@better-effect/zf-testkit';
 import { keepingPlace, parsePlace, placeText } from '../src/cleanup-place.ts';
 import type { PlacePorts } from '../src/cleanup-place.ts';
@@ -18,14 +19,21 @@ const PATHS: readonly string[] = ['/w/red-1', '/w/red-2', '/w/red-3', '/w/red-4'
 
 type Folder = ReturnType<typeof memoryFolder>;
 
-function rigOf(files: Folder, bound?: CleanupPorts['bound'], paths = PATHS) {
+function rigOf(
+  files: Folder,
+  bound?: CleanupPorts['bound'],
+  paths = PATHS,
+  extra: Partial<CleanupPorts> = {},
+) {
   const log = fakeLog();
   const taken: (readonly string[])[] = [];
+  const seen: TidyInput[] = [];
   const ports: CleanupPorts = {
     log,
     entries: () => done(paths.map((each) => ({ path: each, head: 'a', branch: undefined }))),
     isCandidate: () => true,
     tidy: (input: TidyInput) => {
+      seen.push(input);
       taken.push(input.slice.filter((each) => input.bound?.skips(each) !== true));
       for (const each of input.slice) {
         input.note({ path: each, name: each, outcome: 'kept-unpushed', why: 'one commit' });
@@ -39,6 +47,7 @@ function rigOf(files: Folder, bound?: CleanupPorts['bound'], paths = PATHS) {
     fingerprint: () => done<string | undefined>('same'),
     live: () => new Set<string>(),
     ...(bound === undefined ? {} : { bound }),
+    ...extra,
   };
   const place: PlacePorts = {
     log,
@@ -49,7 +58,7 @@ function rigOf(files: Folder, bound?: CleanupPorts['bound'], paths = PATHS) {
     keepingPlace(place, memory, worktreeCleanupOf(ports, memory));
   const eventsOf = (): readonly string[] =>
     log.events.map((each) => each.event).filter((name) => name.startsWith('cleanup-place'));
-  return { start, taken, eventsOf, said: log.said };
+  return { start, taken, seen, eventsOf, events: log.events, said: log.said };
 }
 
 describe('cleanup place: unit tests generated from this BDD description: Given a cleanup that looks at a part of the list in each pass, When the runner starts again, Then the next pass goes on after the last look, and a missing, broken or unreadable file only begins the list at its start', () => {
@@ -99,6 +108,31 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
     const rig = rigOf(memoryFolder({ [`${HOME}/${FILE}`]: placeText(gone) }));
     await run(rig.start()({ now: 0, limit: 1 }));
     expect(rig.taken).toStrictEqual([['/w/red-3']]);
+    const [live, foreign, young, other] = ['/w/red-1', '/w/red-2', '/w/red-3', '/w/docs'];
+    const free = ['/w/red-4', '/w/red-5', '/w/red-6'];
+    const all = [live, foreign, young, other, ...free];
+    const recent = () => done<ReadonlySet<string>>(new Set([young]));
+    for (const cursor of [young, live]) {
+      const text = placeText({ cursor, rest: all });
+      const files = memoryFolder({ [`${HOME}/${FILE}`]: text });
+      const kept = rigOf(files, { passMs: 1e9, now: () => 1, recent }, all, {
+        isCandidate: (entry) => entry.path !== other,
+        foreign: (admin) => done(admin === foreign ? 'another runner' : undefined),
+        live: () => new Set([live]),
+      });
+      await run(kept.start()({ now: 0, limit: 2 }));
+      expect(kept.seen.map((each) => each.slice)).toStrictEqual([['/w/red-4', '/w/red-5']]);
+      expect(kept.seen.flatMap((each) => each.entries.map((entry) => entry.path))).toStrictEqual([
+        '/w/red-4',
+        '/w/red-5',
+      ]);
+      expect(kept.seen.flatMap((each) => [...each.skip].toSorted())).toStrictEqual([
+        live,
+        foreign,
+        young,
+        '/w/red-6',
+      ]);
+    }
   });
 
   it('[CUP-05] a read and a write that fail are each told, and the pass goes on (exceptional)', async () => {
@@ -109,6 +143,13 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
     const report = await run(rig.start()({ now: 0, limit: 1 }));
     expect(report.kind).toBe('ok');
     expect(rig.eventsOf()).toStrictEqual(['cleanup-place-unread', 'cleanup-place-not-saved']);
+    const filled: unknown = expect.stringMatching(/./);
+    const problem = { problem: filled };
+    expect(
+      rig.events
+        .filter((each) => each.event.startsWith('cleanup-place'))
+        .map((each) => each.detail),
+    ).toStrictEqual([problem, problem]);
   });
 
   it('[CUP-06] a pass that fails keeps the old place, a pass that moves nothing writes nothing, and a memory with a place never reads the file (exceptional)', async () => {
@@ -126,6 +167,8 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
     );
     expect((await run(failing({ now: 0, limit: 1 }))).kind).toBe('failure');
     await run(failing({ now: 1, limit: 1 }));
+    expect(memory.cursor).toBe('/w/red-2');
+    await run(rigOf(files, undefined, []).start(memory)({ now: 2, limit: 1 }));
     expect(memory.cursor).toBe('/w/red-2');
     expect(files.calls.map((call) => call.split(' ')[0])).toStrictEqual(['readText']);
   });
@@ -162,6 +205,10 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
     await run(cut.start()({ now: 0, limit: 5 }));
     expect(cut.taken).toStrictEqual([['/w/red-1']]);
     expect(cut.said).toStrictEqual([]);
+    const loaded = memoryFolder({ [`${HOME}/${FILE}`]: placeText({ cursor: '/w/red-2' }) });
+    const foreign = rigOf(loaded, undefined, PATHS, { foreign: () => done('another runner') });
+    await run(foreign.start()({ now: 0, limit: 5 }));
+    expect(foreign.said).toStrictEqual([expect.stringContaining('5 worktrees hold work')]);
   });
 
   it('[CUP-10] a rest at the start of the list does not end the round, so the line counts each worktree (near miss)', async () => {
@@ -178,8 +225,14 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
   });
 
   it('[CUP-07] the wiring of the housekeeping keeps the place in the home of the runner (valid)', async () => {
-    const base = testDeps();
-    const c = {
+    const plain = testDeps();
+    const root = worktreesRootOf(plain.plan.mainClone, plain.plan.config.worktreesFolder);
+    const paths = ['red-11', 'red-12', 'red-13'].map((each) => `${root}/${each}`);
+    const head = 'a'.repeat(40);
+    const base = testDeps({
+      git: { worktrees: paths.map((path) => ({ path, head, branch: 'issue-1' })) },
+    });
+    const wired = () => ({
       plan: base.plan,
       deps: base.deps,
       core: base.core,
@@ -191,11 +244,17 @@ describe('cleanup place: unit tests generated from this BDD description: Given a
       heavy: testHeavy(base),
       memory: newMemory(),
       commonDir: '/clone/.git',
-    };
+    });
     const home = homeOf(base.deps.env, base.deps.host.userHome);
     const { runs } = base.deps.files;
     await run(runs.write(home, HOME_FILES.cleanupPlace, 'broken'));
-    await run(housekeepingPortsOf(c, memoryFolder({})).cleanup({ now: 0, limit: 1 }));
+    const reads: string[] = [];
+    for (const now of [0, 1]) {
+      await run(housekeepingPortsOf(wired(), memoryFolder({})).cleanup({ now, limit: 1 }));
+      const read = await run(runs.read(home, HOME_FILES.cleanupPlace));
+      reads.push(read.kind === 'ok' ? (read.value ?? '') : read.kind);
+    }
     expect(base.log.events.map((each) => each.event)).toContain('cleanup-place-unread');
+    expect(reads.map((text) => parsePlace(text)?.cursor)).toStrictEqual(paths.slice(0, 2));
   });
 });
