@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T183603Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amend #1471 for review on PR #4456. RED resolves the three conflicts, redirects 17 spec consumers, repairs async parsing and replaces two shared guard copies. GREEN preserves the internal exports, removes the preset pass-throughs and uses the tested message quoting for CPD-14.",
+  "verification": "Read #1471, #4456, #4502's recorded choice, branch 8c6ec7dcfc, WIP f5804ffae7, CI log 52344673682 and main e1c0941bc828933aae8c1ff141eb486f6704f1b0. inputs/plan-base-check.txt exited 1 on the old body (.gitattributes #4730). Anchor retained, readers added, Base refreshed through #5073 and #5060. inputs/changed-lint.txt skipped. inputs/test-report-r1.md and test-report-r1-2.md reproduced 45/151 and 4/62 expected RED failures. r1-4/5/6 stopped on three conflicts. r2-2/3/4 patches did not apply. inputs/target-runs/*-tools-changed-lint.log findings/files: r1-3 1/19, r2-1 0/19 after parser fix, r2-5 1/40 missing page, r3-2 0/40 with PR page, r4-2 2/40 on newest main. Both isRecord copies match packages/kernel/src/guards.ts. RED replacements planned, not retested. inputs/test-report-r3.md on patched PR head passed 144/145, CPD-14 failed on escaped apostrophe. inputs/test-report-r4.md passed 36/36 after JSON quoting. AC1 kept marker gives one warning, clean exit and guide section (CP-14, NLR-05, CPG-04). AC2 invalid ids and collisions fail by name (CPG-05–07). AC3 edited output names affected rows and parts (CPD-01–14). AC4 other presets omit compat (NLR-07). AC5 CI must pass all gates (CLB-1 and drift trial passed, full check outstanding). AC6 race stays an error alongside a warning (CP-15, CP-17, NLR-08). No merged-tree pass claimed.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
