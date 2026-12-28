@@ -1258,8 +1258,8 @@ Package fate: see package summary (`testing/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
-| `TestClock` | namespace | `open` | Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`) | Q-P03-05 (open since P03: `fakeClock` control surface) decides this row. Sub-question from this batch: upstream's `Options.warningDelay` prints a warning when an op sleeps and the test never advances the clock, and `State` exposes the current timestamp and pending sleeps. Should `fakeClock` (a) expose `pending` and nothing else, leaving stalls to the test runner's timeout (assumed), or (b) also take a `stallWarningMs` option that names the op that is waiting? ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
+| `TestClock` | interface | `package` | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()` | `@better-effect/test` (G2). Names and whether `advance` is async are Q-P03-05; rows use the P03 reading (both return promises that resolve after due sleepers have run) ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
+| `TestClock` | namespace | `open` | Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending()`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`) | Q-P03-05 (open since P03: `fakeClock` control surface) decides this row. DL-250 decided `pending()`. Sub-question from this batch: upstream's `Options.warningDelay` prints a warning when an op sleeps and the test never advances the clock, and `State` exposes the current timestamp and pending sleeps. Should `fakeClock` (a) expose `pending` and nothing else, leaving stalls to the test runner's timeout (assumed), or (b) also take a `stallWarningMs` option that names the op that is waiting? ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `make` | const | `package` | `const clock = fakeClock()` | A plain object; no scope to open, nothing to dispose ⚑ D-53 (recommended, not decided): C30:305 becomes `package` like C30:304 / C30:306 once confirmed. |
 | `layer` | const | `not-needed` | `await run(op, deps, { clock })` | No layers (CC-08); the composition root is `wire({ … })`. The clock is ambient on the op context and set per run (DL-08, CC-04) |
 | `testClockWith` | const | `not-needed` | Nothing to write: `clock` is the variable you created in the test | Upstream fetches the clock from fiber state because the test did not create it |
@@ -1273,7 +1273,7 @@ To fake time upstream you swap a clock service and a scheduler and reach both th
 
 **In another `@better-effect/*` package** (`package`, 4)
 
-- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending`
+- `TestClock.TestClock` (interface) → `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()`
 - `TestClock.make` → `const clock = fakeClock()`
 - `TestClock.adjust` → `await clock.advance(60_000)`
 - `TestClock.setTime` → `await clock.setTime(new Date('2026-01-01T09:00:00Z'))`
@@ -1286,7 +1286,7 @@ To fake time upstream you swap a clock service and a scheduler and reach both th
 
 **Still open; what you write today** (`open`, 1)
 
-- `TestClock.TestClock` (namespace) → Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`)
+- `TestClock.TestClock` (namespace) → Q-P03-05. Today: start time as a constructor argument, `fakeClock({ now: new Date('2026-01-01T00:00:00Z') })`, pending sleeps as `clock.pending()`, and a stuck test caught by the runner's own timeout (`test('…', { timeout: 1_000 }, …)`)
 
 ## Use these instead
 
