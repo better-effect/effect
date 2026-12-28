@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T220252Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers the eight findings of code review round 2 and the plan gap: the operand is evaluated at the call site, the errors come from the evaluated value, disposal uses the built-in symbol, a factory that can end without a runtime stays, and more unsupported calls are reported. migrate-cache now recognises the captured form.",
+  "verification": "Read: the issue body, the eight review findings, the markers, branch.md, the rule sources and specs in the scratch merge fa7833b4, and inputs/plan-base-check.txt (exit 0, no planned file changed on main since the old Base). The plan has a user scenario, and an expected result and evidence for each of the 16 criteria. Reports of the director on that merge: RED part alone, inputs/test-report-r6.md (10 lint specs, 130 failed) and inputs/test-report-r6-2.md (6 CLI specs, 28 failed), no [regression] case among the failures. With the source change: r6-4-lint-test.log, 16544 passed, 0 failed (all lint diffs); r4-2-cli-test.log, 2536 passed, 0 failed (all source and CLI diffs); r5-1-tools-changed-lint.log, 38 files, 0 findings (whole patch); r6-3-lint-typecheck.log, exit 0 (all source diffs and the four lint specs whose code changes); r5-2-cli-typecheck.log, exit 0 (codemod-managed-runtime-safety.spec.ts only). An earlier cli:test run failed [T-1414]; the edit of memo-reach.ts fixes it and the test did not change. Not run: the full check with the repo-checks, tools, website and ze-factory specs that the Readers section names; GREEN and CI must run it.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/round6-full.patch"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
