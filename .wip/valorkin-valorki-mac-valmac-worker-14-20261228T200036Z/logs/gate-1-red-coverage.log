@@ -1,0 +1,105 @@
+
+ NX   Running target behaviour-coverage for project tools and 2 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.27s
+ready   declaration files generated in 0.71 s (esm)
+
+32 files generated in dist, total: 54.6 kB (esm)
+
+
+> nx run tools:behaviour-coverage
+
+> nx run tools-behaviour-coverage:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-behaviour-coverage:run
+
+> node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main
+
+cache: 35/35 spec rows covered, 29 open, 0 na
+core: 116/116 spec rows covered, 41 open, 0 na
+schedule: 12/28 spec rows covered, 27 open, 0 na
+sync: 6/6 spec rows covered, 0 open, 1 na
+test: 11/12 spec rows covered, 20 open, 27 na
+wire: 18/43 spec rows covered, 20 open, 0 na
+warning: schedule: spec row B-Effect-coreconc01-35 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-36 waits for the export repeat
+warning: schedule: spec row B-Effect-coreconc01-57 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-05 waits for the export repeat
+warning: schedule: spec row B-Schedule-coreconc03-08 waits for the export repeat
+warning: schedule: spec row B-ExecutionPlan-coreother02-01 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-02 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-04 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-05 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-08 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-09 waits for the export fallback
+warning: schedule: spec row B-ExecutionPlan-coreother02-10 waits for the export fallback
+warning: schedule: spec row B-Resource-coreother04-01 waits for the export wire#lazy
+warning: schedule: spec row B-Resource-coreother04-02 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-04 waits for the export repeat, wire#lazy
+warning: schedule: spec row B-Resource-coreother04-05 waits for the export repeat, wire#lazy
+warning: test: spec row B-Layer-coreconc02-10 waits for the export fakeDeps
+warning: wire: spec row B-LayerRef-coreconc02-03 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-05 waits for the export lazy
+warning: wire: spec row B-LayerMap-coreconc02-01 waits for the export resourceMap
+warning: wire: spec row B-LayerMap-coreconc02-05 waits for the export resourceMap
+warning: wire: spec row B-LayerRef-coreconc02-06 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-07 waits for the export lazy
+warning: wire: spec row B-LayerRef-coreconc02-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-02 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-07 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-08 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-09 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-10 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-11 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-12 waits for the export lazy
+warning: wire: spec row B-RcRef-coreconc03-13 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-01 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-02 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-03 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-04 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-05 waits for the export lazy
+warning: wire: spec row B-ScopedRef-coreconc04-07 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-01 waits for the export lazy
+warning: wire: spec row B-Resource-coreother04-02 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-04 waits for the export lazy, schedule#repeat
+warning: wire: spec row B-Resource-coreother04-05 waits for the export lazy, schedule#repeat
+behaviour-coverage: 0 warnings in untouched packages, 0 findings in touched packages, 42 rows wait for an export
+
+
+
+ NX   Successfully ran target run for project tools-behaviour-coverage
+
+
+  Run duration:      1.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     1.6s (1 task)
+  Recoverable time:  <1ms
+
+
+
+ NX   Successfully ran target behaviour-coverage for project tools and 2 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 2 out of 3 tasks.
+
+  Run duration:      2.7s
+  Cache:             2/3 hit (67%)
+  Critical path:     2.7s (3 tasks)
+  Recoverable time:  <1ms

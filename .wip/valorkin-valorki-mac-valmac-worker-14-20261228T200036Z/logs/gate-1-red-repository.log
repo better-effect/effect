@@ -1,0 +1,36 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 294ms on 6853 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/mapping/site-keys.ts:3:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/lint/MESSAGE_KEYS. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+packages/lint/src/mapping/site-keys.ts:63:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/lint/MESSAGE_KEY_WINS. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+changed-lint: 25 files, 2 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      12.2s
+  Cache:             0/1 hit (0%)
+  Critical path:     12.2s (1 task)
+  Recoverable time:  <1ms
