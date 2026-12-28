@@ -465,6 +465,9 @@ importers:
       '@better-effect/test':
         specifier: workspace:^
         version: link:../test
+      '@better-effect/tracing-channel':
+        specifier: workspace:^
+        version: link:../tracing-channel
       '@better-effect/wire':
         specifier: workspace:^
         version: link:../wire
@@ -870,6 +873,12 @@ importers:
       '@rstest/core':
         specifier: 'catalog:'
         version: 0.12.6
+
+  packages/tracing-channel:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
 
   packages/wire:
     dependencies:

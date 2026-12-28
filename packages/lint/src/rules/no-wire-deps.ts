@@ -12,6 +12,7 @@ import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { ERASED_WRAPPERS } from '../kit/platform-globals.ts';
 import { packageNameOf } from '../airlocks/package-name.ts';
 import { getTypedServices } from '../kit/typed.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const PEELED: ReadonlySet<string> = new Set([
@@ -199,4 +200,6 @@ function createNoWireDepsRule(): YagniRule {
   });
 }
 
-export const noWireDepsRule: YagniRule = Object.freeze(createNoWireDepsRule());
+export const noWireDepsRule: YagniRule = Object.freeze(
+  withEslintCreate('no-wire-deps', createNoWireDepsRule()),
+);

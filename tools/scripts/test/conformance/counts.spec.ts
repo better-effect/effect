@@ -18,6 +18,12 @@ interface CountSite {
 const COUNT_SITES: readonly CountSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    parameter: 'maxBatch',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     parameter: 'capacity',
     provedIn: 'packages/cache/test/counts.spec.ts',
@@ -44,7 +50,14 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
 ]);
 
-const NO_COUNT_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync', 'test', 'wire']);
+const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
+  'schema',
+  'sql-pg',
+  'sync',
+  'test',
+  'tracing-channel',
+  'wire',
+]);
 
 const BAD_COUNTS: readonly (readonly [string, unknown])[] = Object.freeze([
   ['0', 0],

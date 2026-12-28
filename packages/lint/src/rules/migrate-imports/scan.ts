@@ -23,12 +23,7 @@ import {
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
-import {
-  isTelemetrySource,
-  telemetryModuleFindings,
-  telemetryReferences,
-  telemetryReplacement,
-} from './telemetry.ts';
+import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -283,10 +278,7 @@ export function scanManualMembers(
 ): void {
   for (const { identifier } of referenceIDs) {
     const use = useAt(identifier, bindings);
-    if (use === undefined) {
-      findings.push(...telemetryModuleFindings(identifier, bindings));
-      continue;
-    }
+    if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
     if (isLeftToOwner(context, entry, use.node, bindings)) continue;
     const fate = fateOf(use.module);

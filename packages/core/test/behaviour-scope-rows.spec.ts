@@ -16,14 +16,7 @@ import {
 } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { shield } from '../src/shield.ts';
-import {
-  failingAs,
-  sleeper,
-  started,
-  stubborn,
-  thrownByChild,
-  watcher,
-} from '../../kernel/test/support/scope.ts';
+import { failingAs, sleeper, started, stubborn, thrownByChild, watcher } from './support/scope.ts';
 
 describe('core/scope behaviour rows', () => {
   it('[B-Effect-coreconc01-03] an abort right after the scope is entered closes it once and the child still sees the deps', async () => {

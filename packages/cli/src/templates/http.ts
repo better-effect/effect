@@ -4,28 +4,14 @@ import { importLines } from './imports.ts';
 function moduleBody(): string {
   return String.raw`export const TRANSIENT_STATUSES = [408, 429, 500, 502, 503, 504] as const;
 
-export const PROBLEM_BYTES_MAX = 65_536;
-
-export interface HTTPProblem {
-  readonly type: string;
-  readonly title?: string | undefined;
-  readonly status?: number | undefined;
-  readonly detail?: string | undefined;
-  readonly instance?: string | undefined;
-}
-
 export class HTTPUnavailable extends NamedError('HTTPUnavailable')<{
   readonly status: number;
   readonly retryAfter?: number;
-  readonly problem?: HTTPProblem;
 }> {
   readonly transient = true;
 }
 
-export class HTTPStatus extends NamedError('HTTPStatus')<{
-  readonly status: number;
-  readonly problem?: HTTPProblem;
-}> {
+export class HTTPStatus extends NamedError('HTTPStatus')<{ readonly status: number }> {
   readonly transient = false;
 }
 
@@ -105,85 +91,11 @@ function retryAfterOf(header: string | null, now: number): number | undefined {
   return date === undefined ? undefined : Math.max(0, date - now);
 }
 
-const PROBLEM_TYPE = /^application\/problem\+json\s*(?:;|$)/i;
-
-function textField(parsed: object, field: string): string | undefined {
-  const value: unknown = Reflect.get(parsed, field);
-  return typeof value === 'string' ? value : undefined;
-}
-
-function problemOf(text: string): HTTPProblem | undefined {
-  const parsed: unknown = JSON.parse(text);
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
-  const status: unknown = Reflect.get(parsed, 'status');
-  return {
-    type: textField(parsed, 'type') ?? 'about:blank',
-    title: textField(parsed, 'title'),
-    status: typeof status === 'number' ? status : undefined,
-    detail: textField(parsed, 'detail'),
-    instance: textField(parsed, 'instance'),
-  };
-}
-
-async function readText(
-  body: NonNullable<Response['body']>,
-  signal: AbortSignal,
-): Promise<string | undefined> {
-  const reader = body.getReader();
-  const stop = (): void => {
-    reader.cancel().catch(() => undefined);
-  };
-  signal.addEventListener('abort', stop, { once: true });
-  if (signal.aborted) stop();
-  const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
-      size += value.byteLength;
-      if (size > PROBLEM_BYTES_MAX) return undefined;
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    signal.removeEventListener('abort', stop);
-    stop();
-  }
-}
-
-async function readProblem(
-  response: Response,
-  signal: AbortSignal,
-): Promise<HTTPProblem | undefined> {
-  const type = response.headers.get('content-type') ?? '';
-  if (!PROBLEM_TYPE.test(type)) {
-    response.body?.cancel().catch(() => undefined);
-    return undefined;
-  }
-  const { body } = response;
-  if (body === null) return undefined;
-  let problem: HTTPProblem | undefined;
-  try {
-    const text = await readText(body, signal);
-    problem = text === undefined ? undefined : problemOf(text);
-  } catch {
-    problem = undefined;
-  }
-  signal.throwIfAborted();
-  return problem;
-}
-
-function statusFailure(
-  response: Response,
-  now: number,
-  problem: HTTPProblem | undefined,
-): HTTPUnavailable | HTTPStatus {
+function statusFailure(response: Response, now: number): HTTPUnavailable | HTTPStatus {
   const { status } = response;
-  const fields = problem === undefined ? { status } : { status, problem };
-  if (!TRANSIENT_STATUSES.some((listed) => listed === status)) return new HTTPStatus(fields);
+  if (!TRANSIENT_STATUSES.some((listed) => listed === status)) return new HTTPStatus({ status });
   const retryAfter = retryAfterOf(response.headers.get('retry-after'), now);
-  return new HTTPUnavailable(retryAfter === undefined ? fields : { ...fields, retryAfter });
+  return new HTTPUnavailable(retryAfter === undefined ? { status } : { status, retryAfter });
 }
 
 function isStatusFailure(thrown: unknown): thrown is HTTPUnavailable | HTTPStatus {
@@ -203,11 +115,11 @@ export function send(
   return op<{ errors: HTTPFailure; deps: HTTPDeps }>('http.send')(async ({ deps, use, now }) => {
     return await use(
       http(async (signal) => {
-        const request = input instanceof Request && init?.body == null ? input.clone() : input;
-        const response = await deps.fetch(request, { ...init, signal });
+        const response = await deps.fetch(input, { ...init, signal });
         if (response.ok) return response;
-        const receivedAt = now();
-        throw statusFailure(response, receivedAt, await readProblem(response, signal));
+        const failure = statusFailure(response, now());
+        response.body?.cancel().catch(() => undefined);
+        throw failure;
       }),
     );
   });

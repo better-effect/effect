@@ -88,7 +88,6 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
-    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
@@ -192,7 +191,7 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "local",
+    "kind": "overflow",
     "maxLocalWaitSeconds": 300,
     "alwaysCi": ["clean-room"],
     "ciGates": [
@@ -327,7 +326,6 @@
   "codeReview": { "redChecks": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
-  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {

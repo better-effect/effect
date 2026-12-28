@@ -46,7 +46,7 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
+const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 

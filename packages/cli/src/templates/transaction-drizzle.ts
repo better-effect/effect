@@ -11,7 +11,7 @@ function typeLines(): readonly string[] {
     'export type TransactionAdmission<Db> = Db extends {',
     '  readonly transaction: SynchronousTransaction<Db>;',
     '}',
-    '  ? [synchronousDriverHasNoAsyncTransactions: never, useAnAsyncDriver: never]',
+    '  ? [synchronousDriverHasNoAsyncTransactions: never]',
     '  : [];',
     '',
   ];
@@ -143,16 +143,6 @@ export function drizzleLines(): readonly string[] {
     "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
     '  body: Op<A, E, R> & Idempotent,',
     "  ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>",
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    '/** Runs one body once in one Drizzle transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
-    '  body: Op<A, E, R>,',
-    '  options: TransactionWithoutRetry,',
-    "  ...synchronousDriverHasNoAsyncTransactions: TransactionAdmission<R['db']>",
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    "export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db']> }>(",
-    '  body: Op<A, E, R> & Partial<Idempotent>,',
-    '  ...[options]: readonly TransactionWithoutRetry[]',
     '): NoInfer<Op<A, E | DatabaseFailure, R>> {',
   ];
 }

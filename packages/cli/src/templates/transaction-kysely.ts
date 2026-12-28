@@ -196,15 +196,6 @@ export function kyselyLines(): readonly string[] {
     '/** Runs one body in one Kysely transaction, or in a savepoint when it is nested. */',
     "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
     '  body: Op<A, E, R> & Idempotent,',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    '/** Runs one body once in one Kysely transaction, or in a savepoint when it is nested. */',
-    "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
-    '  body: Op<A, E, R>,',
-    '  options: TransactionWithoutRetry,',
-    '): NoInfer<Op<A, E | DatabaseFailure, R>>;',
-    "export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db']> }>(",
-    '  body: Op<A, E, R> & Partial<Idempotent>,',
-    '  options?: TransactionWithoutRetry,',
     '): NoInfer<Op<A, E | DatabaseFailure, R>> {',
   ];
 }

@@ -35,10 +35,6 @@ import { childOf } from '../../kit/node-guards.ts';
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
 
-type KnownCallee =
-  | { readonly kind: 'errors'; readonly errors: readonly string[] }
-  | { readonly kind: 'pending'; readonly name: string };
-
 export class Renderer {
   readonly state: SpecState = newState();
   readonly rejected: NodeRecord[] = [];
@@ -268,8 +264,8 @@ export class Renderer {
     if (memo !== undefined) return this.memoCall(memo, call);
     const text = (node: NodeRecord): string => this.text(node);
     const known = this.knownCallee(callee, text);
-    if (known?.kind === 'pending') return this.waitOn(call, known.name);
-    if (known !== undefined) return this.useErrors(call, known.errors);
+    if (known === 'pending') return this.waitOn(call);
+    if (known !== undefined) return this.useErrors(call, known);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
     if (spec === undefined) return undefined;
     const out = this.use(call, spec.error, spec.deps);
@@ -294,7 +290,7 @@ export class Renderer {
   private knownCallee(
     callee: unknown,
     text: (node: NodeRecord) => string,
-  ): KnownCallee | undefined {
+  ): readonly string[] | 'pending' | undefined {
     const name = identifierName(callee);
     if (name === undefined) return undefined;
     const found = classifyCallee(
@@ -311,7 +307,7 @@ export class Renderer {
       text,
     );
     if (found.kind === 'query') return undefined;
-    return found.kind === 'pending' ? { kind: 'pending', name } : found;
+    return found.kind === 'pending' ? 'pending' : found.errors;
   }
 
   private useErrors(call: NodeRecord, errors: readonly string[]): string {
@@ -321,8 +317,8 @@ export class Renderer {
     return out;
   }
 
-  private waitOn(call: NodeRecord, name: string): string {
-    this.waitingCallees.add(name);
+  private waitOn(call: NodeRecord): string {
+    this.waitingCallees.add(identifierName(call['callee']) ?? this.text(call));
     return this.text(call);
   }
 

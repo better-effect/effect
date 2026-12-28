@@ -11,7 +11,6 @@ import { traceBody } from './finish-trace.ts';
 import type { CloseInput, FinishDeps } from './finish-types.ts';
 import { afterPosted, usageOfEnding } from './finish-usage.ts';
 import type { LateTrace, PostedTrace } from './finish-usage.ts';
-import { endCommit, traceComment } from './wip-end.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 export const TRACE_UNPOSTED_FILE = 'trace-unposted.md';
@@ -66,11 +65,6 @@ export type PostDeps = Pick<
   | 'stopping'
   | 'usageOf'
   | 'pricesChecked'
-  | 'git'
-  | 'mainClone'
-  | 'env'
-  | 'wip'
-  | 'stopped'
 >;
 
 export type Presence = 'present' | 'absent' | 'unsent' | 'unreadable';
@@ -147,26 +141,16 @@ export function postBody(d: PostDeps, p: PostInput): Op<Posted> {
     const presence = await ctx.use(presenceOf(d, of, !p.noWrite));
     if (presence === 'present') return 'present';
     const at = { slot: p.slot, runId: held.run.runId, runDir: held.run.runDir };
-    const ask = {
-      ...at,
-      issue: of.issue,
-      state: held.run.state,
-      outcome: held.run.outcome ?? '',
-      text: p.body(p.usage),
-    };
-    const end = await ctx.use(endCommit(d, ask));
-    const body = (usage: Usage): string => traceComment(ask, end, p.body(usage));
     if (presence === 'unreadable' || presence === 'unsent') {
       await ctx.use(keepUnposted(d, at, 'presence-unreadable', p.body(p.usage)));
       return presence === 'unsent' ? 'owed' : 'kept';
     }
-    const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, body(p.usage))));
+    const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, p.body(p.usage))));
     if (posted.kind === 'failed') {
       await ctx.use(keepUnposted(d, at, posted.error.class, p.body(p.usage)));
       return isUnsent(posted.error) ? 'owed' : 'kept';
     }
-    d.wip?.faults.delete(of.runId);
-    await ctx.use(afterPosted(d, postedOf(d, { ...p, body }, posted.value.id)));
+    await ctx.use(afterPosted(d, postedOf(d, p, posted.value.id)));
     return 'posted';
   });
 }

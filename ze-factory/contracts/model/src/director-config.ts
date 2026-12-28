@@ -321,7 +321,6 @@ export interface DirectorConfig extends RunnerTuning {
   readonly stageViews?: StageViewsConfig;
   readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
-  readonly wipPush?: boolean;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;
   readonly cleanup?: CleanupConfig;

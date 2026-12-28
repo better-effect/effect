@@ -4,11 +4,10 @@ import {
   URGENT_PRIORITIES,
   baseState,
   claimRef,
-  priorityOf,
   pullsByIssue,
 } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
-import { DEFAULT_FLOW, DEFAULT_READY_PLANS, skipOf } from '@better-effect/zf-model';
+import { DEFAULT_FLOW, skipOf } from '@better-effect/zf-model';
 import type { FlowConfig, Skip } from '@better-effect/zf-model';
 import { NOT_COUNTED } from './candidate-order.ts';
 
@@ -16,9 +15,7 @@ export interface FlowLoad {
   readonly openPrs: number;
   readonly redClaims: ReadonlySet<number>;
   readonly approvedPlans: number;
-  readonly readyPlans: ReadonlyMap<string, number>;
   readonly unblockers: ReadonlySet<number>;
-  readonly returnedPlans: ReadonlySet<number>;
 }
 
 export type FlowCheck =
@@ -30,22 +27,7 @@ const FREE: FlowCheck = Object.freeze({ kind: 'free' });
 const LATER: FlowCheck = Object.freeze({ kind: 'later' });
 const BEFORE_PR: readonly string[] = Object.freeze(['plan', 'plan-review', 'red']);
 
-function readyPlansOf(board: Board): ReadonlyMap<string, number> {
-  const ready = new Map<string, number>();
-  for (const issue of board.issues) {
-    const waits =
-      !issue.labels.includes('stage:red') ||
-      issue.blockedBy > 0 ||
-      board.claimRefs.has(claimRef('red', issue.number)) ||
-      issue.labels.some((label) => NOT_COUNTED.includes(label));
-    if (waits) continue;
-    const priority = priorityOf(issue);
-    ready.set(priority, (ready.get(priority) ?? 0) + 1);
-  }
-  return ready;
-}
-
-export function flowLoadOf(board: Board, returnedPlans: ReadonlySet<number> = new Set()): FlowLoad {
+export function flowLoadOf(board: Board): FlowLoad {
   const pulls = pullsByIssue(board.pulls);
   const red = board.issues.filter(
     (issue) => issue.labels.includes('stage:red') && !pulls.has(issue.number),
@@ -58,8 +40,6 @@ export function flowLoadOf(board: Board, returnedPlans: ReadonlySet<number> = ne
       (issue) =>
         !claimed.includes(issue) && !issue.labels.some((label) => NOT_COUNTED.includes(label)),
     ).length,
-    readyPlans: readyPlansOf(board),
-    returnedPlans,
     unblockers: new Set(
       board.issues.filter((issue) => issue.blocking > 0).map((issue) => issue.number),
     ),
@@ -87,31 +67,11 @@ function isNewWork(line: Pick): boolean {
   );
 }
 
-export function fullLevelOf(
-  priority: string,
-  load: FlowLoad,
-  flow: FlowConfig = DEFAULT_FLOW,
-): string | undefined {
-  const cap = flow.readyPlansPerPriority ?? DEFAULT_READY_PLANS;
-  const count = load.readyPlans.get(priority) ?? 0;
-  if (cap === 0 || count < cap) return undefined;
-  return `ready plans of ${priority}: ${String(count)}, the cap is ${String(cap)}`;
-}
-
-function isNewPlan(line: Pick, load: FlowLoad): boolean {
-  return (
-    baseState(line.state) === 'plan' &&
-    line.pull === undefined &&
-    line.hint !== OWN_HINT &&
-    !load.returnedPlans.has(line.number)
-  );
-}
-
-function newWorkCheck(
+export function flowCheck(
   line: Pick,
   load: FlowLoad,
   started: ReadonlySet<number>,
-  flow: FlowConfig,
+  flow: FlowConfig = DEFAULT_FLOW,
 ): FlowCheck {
   if (!isNewWork(line) || load.unblockers.has(line.number)) return FREE;
   const count = prCountOf(load, started);
@@ -130,18 +90,6 @@ function newWorkCheck(
   return flow.softOpenPrs > 0 && count >= flow.softOpenPrs ? LATER : FREE;
 }
 
-export function flowCheck(
-  line: Pick,
-  load: FlowLoad,
-  started: ReadonlySet<number>,
-  flow: FlowConfig = DEFAULT_FLOW,
-): FlowCheck {
-  const check = newWorkCheck(line, load, started, flow);
-  if (check.kind === 'stop') return check;
-  const why = isNewPlan(line, load) ? fullLevelOf(line.priority, load, flow) : undefined;
-  return why === undefined ? check : { kind: 'stop', skip: skipOf('flow-limit', why) };
-}
-
 export function latestStageFirst(lines: readonly Pick[]): readonly Pick[] {
   const rank = (line: Pick): number =>
     line.hint === OWN_HINT ? -1 : STAGE_ORDER.indexOf(baseState(line.state));
@@ -155,12 +103,8 @@ export interface FlowState {
   readonly config: FlowConfig;
 }
 
-export function flowStateOf(
-  board: Board,
-  config: FlowConfig = DEFAULT_FLOW,
-  returnedPlans?: ReadonlySet<number>,
-): FlowState {
-  return { load: flowLoadOf(board, returnedPlans), started: new Set(), told: new Set(), config };
+export function flowStateOf(board: Board, config: FlowConfig = DEFAULT_FLOW): FlowState {
+  return { load: flowLoadOf(board), started: new Set(), told: new Set(), config };
 }
 
 export function flowWalk(line: Pick, flow: FlowState): FlowCheck {

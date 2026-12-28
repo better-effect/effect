@@ -1,27 +1,20 @@
 import { isBoolean } from '@better-effect/kernel/guards';
-import { DEFAULT_FLOW, DEFAULT_READY_PLANS } from '@better-effect/zf-model';
+import { DEFAULT_FLOW } from '@better-effect/zf-model';
 import type { FlowConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 
 type Switch = 'latestFirst' | 'startedFirst';
-type Limit = Exclude<keyof FlowConfig, Switch>;
 
 const KEY = 'flow';
-const DEFAULTS: Readonly<Record<Limit, number>> = Object.freeze({
-  maxOpenPrs: DEFAULT_FLOW.maxOpenPrs,
-  softOpenPrs: DEFAULT_FLOW.softOpenPrs,
-  planBuffer: DEFAULT_FLOW.planBuffer,
-  readyPlansPerPriority: DEFAULT_READY_PLANS,
-});
 
 export function flowIn(root: unknown, problems: string[]): { readonly flow?: FlowConfig } {
   const section = sectionRecordIn(root, KEY, problems);
   if (section === undefined) return {};
-  const whole = (key: Limit): number => {
-    const found = wholeIn(section, key, DEFAULTS[key], 0);
+  const whole = (key: Exclude<keyof FlowConfig, Switch>): number => {
+    const found = wholeIn(section, key, DEFAULT_FLOW[key], 0);
     if (found === undefined) problems.push(`${KEY}.${key}`);
-    return found ?? DEFAULTS[key];
+    return found ?? DEFAULT_FLOW[key];
   };
   const switched = (key: Switch): Partial<FlowConfig> => {
     const found = section[key];
@@ -32,7 +25,6 @@ export function flowIn(root: unknown, problems: string[]): { readonly flow?: Flo
     maxOpenPrs: whole('maxOpenPrs'),
     softOpenPrs: whole('softOpenPrs'),
     planBuffer: whole('planBuffer'),
-    readyPlansPerPriority: whole('readyPlansPerPriority'),
     ...switched('latestFirst'),
     ...switched('startedFirst'),
   };

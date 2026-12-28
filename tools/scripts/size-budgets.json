@@ -20,6 +20,9 @@
   "test": {
     "entry": "packages/test/dist/index.js"
   },
+  "tracing-channel": {
+    "entry": "packages/tracing-channel/dist/index.js"
+  },
   "kit/cache": {
     "entry": "packages/kit/dist/cache.js",
     "standalone": true
@@ -42,6 +45,10 @@
   },
   "kit/test": {
     "entry": "packages/kit/dist/test.js",
+    "standalone": true
+  },
+  "kit/tracing-channel": {
+    "entry": "packages/kit/dist/tracing-channel.js",
     "standalone": true
   },
   "kit/wire": {

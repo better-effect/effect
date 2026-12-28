@@ -144,19 +144,6 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect((await textOf(broken, ['a.ts'])).text).toContain('the text of main at `origin/main`.');
   });
 
-  it('[MCF-12] the input asks for no request that runs a generator and says that the director runs a listed one after the merge (valid)', async () => {
-    const git = fakeGit({ files: { 'origin/main:a.json': '{}\n' } });
-    for (const mergeInRun of [true, false]) {
-      const context = { git, files: memoryFolder(), mergeInRun };
-      const made = valueOf(await run(mainConflictInputs(context, RUN_DIR, ['a.json'])));
-      const text = made[0]?.text ?? '';
-      expect(text).not.toContain('run-target');
-      expect(text.split('\n').filter((line) => line.startsWith('3. '))).toStrictEqual([
-        '3. A generated file: write the text of main only. No request runs a generator. When the config of the agent-director lists the generator, the agent-director runs it after main is merged.',
-      ]);
-    }
-  });
-
   it('[MCF-09] a leftover that was left aside while the worktree was made is logged as kept with its reason (invalid)', () => {
     const log = fakeLog();
     const claimed = { slot: 'w-1', runId: 'o/m/w-1@20261224T100000Z' };

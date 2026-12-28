@@ -4,6 +4,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { findUndeclaredUses } from '../kit/undeclared-uses.ts';
 import type { UndeclaredUse } from '../kit/undeclared-uses.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 
 function messageIdOf(kind: UndeclaredUse['kind']): 'undeclaredError' | 'undeclaredDep' {
@@ -50,4 +51,6 @@ const createNoUndeclaredUseRule = (): YagniRule =>
     }),
   });
 
-export const noUndeclaredUseRule: YagniRule = Object.freeze(createNoUndeclaredUseRule());
+export const noUndeclaredUseRule: YagniRule = Object.freeze(
+  withEslintCreate('no-undeclared-use', createNoUndeclaredUseRule()),
+);

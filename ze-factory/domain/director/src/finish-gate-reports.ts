@@ -21,23 +21,21 @@ export type Reports =
 
 const KEPT: Reports = Object.freeze({ kind: 'kept', notes: Object.freeze([]) });
 
-export function committedOutputs(
+function committedReports(
   a: ActInput,
   held: Held,
   input: {
     readonly path: string;
-    readonly expected: string | undefined;
-    readonly message: string;
     readonly written: readonly string[];
     readonly notes: readonly string[];
   },
 ): Op<Reports, StateError> {
   return op<{ errors: StateError }>('reports-committed')(async (ctx) => {
-    const { path, expected, message, written, notes } = input;
+    const { path, written, notes } = input;
     const { proposal } = held.run;
     const head = await ctx.use(attempt(a.d.git.head(path)));
     if (head.kind !== 'ok') return { kind: 'ended', step: stop('director-commit-failed') };
-    if (expected !== undefined && expected !== head.value) {
+    if (proposal !== undefined && proposal.head !== head.value) {
       return { kind: 'ended', step: stop('worktree-changed-outside-director') };
     }
     const outputs = written.map((file) => ({ path: file, regular: true }));
@@ -45,7 +43,7 @@ export function committedOutputs(
       commitChecked(a, held, {
         path,
         head: head.value,
-        change: { base: proposal?.base ?? head.value, message },
+        change: { base: proposal?.base ?? head.value, message: REPORTS_MESSAGE },
         digestOf: (after) => proposal?.digest ?? digestOfEdit(outputs, after),
         allowed: written,
         notes,
@@ -57,10 +55,6 @@ export function committedOutputs(
       notes: [...notes, `${REPORTS_WRITTEN_NOTE} ${written.join(', ')}.`],
     };
   });
-}
-
-function proposalHead(held: Held): string | undefined {
-  return held.run.proposal?.head;
 }
 
 export function reportsWritten(
@@ -78,8 +72,6 @@ export function reportsWritten(
     if (made.kind !== 'done') return { kind: 'ended', step: stop('director-commit-failed') };
     const { written, notes } = made;
     if (written.length === 0) return { kind: 'kept', notes };
-    const expected = proposalHead(held);
-    const input = { path, expected, message: REPORTS_MESSAGE, written, notes };
-    return ctx.use(committedOutputs(a, held, input));
+    return ctx.use(committedReports(a, held, { path, written, notes }));
   });
 }

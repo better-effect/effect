@@ -27,27 +27,13 @@ function failureImports(extension: ImportExtension): readonly string[] {
   ];
 }
 
-function optionLines(): readonly string[] {
-  return [
-    '/** Runs the body once: a deadlock comes back as a failure, so the body needs no mark. */',
-    'export interface TransactionWithoutRetry {',
-    '  readonly retryOnError: false;',
-    '}',
-    '',
-  ];
-}
-
-const MAY_RETRY =
-  '    const mayRetry = options?.retryOnError !== false && body.idempotent === true;';
-
 function kyselyText(): LibraryText {
   return {
     lines: kyselyLines(),
     nested: 'runNested(body, run, state, ctx.attempt)',
     beforeFirstTry: [
       '    refuseForeign(db);',
-      MAY_RETRY,
-      '    const extraTries = mayRetry ? AIRLOCK_RETRY_TIMES : 0;',
+      '    const extraTries = body.idempotent === true ? AIRLOCK_RETRY_TIMES : 0;',
     ],
     once: 'runOnce(body, run, ctx.attempt + retried)',
   };
@@ -61,8 +47,7 @@ function drizzleText(): LibraryText {
       '    refuseDriver(db);',
       '    const openedByApp = isTransactionHandle(db);',
       '    const place = { parent: undefined, raced: !openedByApp };',
-      MAY_RETRY,
-      '    const extraTries = mayRetry && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;',
+      '    const extraTries = body.idempotent === true && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;',
     ],
     once: 'runCall(body, run, ctx.attempt + retried, place)',
   };
@@ -126,7 +111,6 @@ function transactionText(library: TransactionLibrary, options: TextOptions): str
     ...failureImports(options.extension),
     '',
     ...guardLines(library),
-    ...optionLines(),
     ...text.lines,
     ...opLines(text),
   ].join('\n');

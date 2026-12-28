@@ -9,7 +9,6 @@ import {
   LEASE_MS,
   NO_LIMIT,
   isoOf,
-  oldestFirst,
   tried,
 } from '@better-effect/zf-model';
 import type {
@@ -149,11 +148,16 @@ function isTeamLine(line: string): boolean {
   return LOG_PREFIXES.some((prefix) => line.startsWith(prefix));
 }
 
+function byAge(a: TrackerComment, b: TrackerComment): number {
+  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  return gap === 0 ? a.id - b.id : gap;
+}
+
 export function logLines(comments: readonly TrackerComment[], now: number): readonly LogLine[] {
   return comments
     .filter((comment) => Date.parse(comment.updatedAt) >= now - TEAM_WINDOW_MS)
     .filter((comment) => isTeamLine(firstLineOf(comment)))
-    .toSorted(oldestFirst)
+    .toSorted(byAge)
     .map((comment) => ({
       at: comment.createdAt,
       author: comment.author,

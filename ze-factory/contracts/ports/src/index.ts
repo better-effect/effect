@@ -69,8 +69,6 @@ export type {
   MergeCheck,
   MergeMode,
   MergedCommit,
-  KeptCommitAsk,
-  KeptFile,
   TreeCommit,
   TreeCommitAsk,
   ProcessEntry,

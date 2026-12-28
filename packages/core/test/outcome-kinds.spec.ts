@@ -21,8 +21,7 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { settleThenAbort, settleAborted } from '../../kernel/test/support/outcome.ts';
-import { NotFound, stackOf } from './support/outcome.ts';
+import { NotFound, settleThenAbort, settleAborted, stackOf } from './support/outcome.ts';
 
 function abortFromHere(controller: AbortController): Error {
   const created = new Error('stop');
