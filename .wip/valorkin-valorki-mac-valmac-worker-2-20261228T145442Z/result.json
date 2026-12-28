@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T145442Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding [fix:latest-change]. The merge of main stops in five files and the plan names one. Main split packages/lint/src/catalogue/rows.ts, so the renamed rows now stand in two files that the plan does not list and that still hold the old names. The pinned mapping hash also conflicts. No problem found in the design of the two lint fixes. Two notes.",
+  "verification": "Behavior before and after, public interfaces included: I read no-throwing-parse.ts and max-wrapper-depth.ts and compared them with the planned guards; reports stay and only unsafe suggestions go. RuleName and QualifiedRuleName lose the old id with no alias, as planned; main added two members to RuleName that must stay. inputs/plan-base-check.txt: exit code 1, 3 listed files changed since 3a7fd901. work-order-2.md: the merge of ecb0421f with main stops in 5 files; I read the conflicts in the scratch worktree (in lint.api.md only the place of the markers). packages/lint/src/catalogue/rows/enforce/boundaries.ts and ops-and-imports.ts hold the old names in the merged tree. inputs/plan-proof.md: 60 tests, 0 failed, for no-throwing-parse.spec.ts on ecb0421f; the patch matches the plan. inputs/changed-lint.txt: exit code 0, 5 files, 0 findings. Not seen: the reports of the max-wrapper-depth runs that the plan cites. No test ran on the merged tree, because it has conflicts.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md"
+    ],
+    "offPath": []
+  }
+}
