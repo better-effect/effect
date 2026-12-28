@@ -1,6 +1,0 @@
-TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20261228T130705Z outcome=handed-off off-path=0 tokens=3919087 tokens-in=143594 tokens-cached=3766103 tokens-out=9390 cost=3.0150 price=2026-12-24 usage=reported issue=1906 stage=red-review round=2 harness=codex stage-since=2026-12-28T10:15:35Z claimed=2026-12-28T13:07:39Z ended=2026-12-28T13:21:52Z agent-s=284 gates-s=0 heavy-wait-s=217 class=none gate=none
-read: common-knowledge/review/critical-and-non-critical-findings.md common-knowledge/review/findings.md common-knowledge/review/reviews-and-verdicts.md repository/knowledge/code.md common-knowledge/commands/test-a-project.md common-knowledge/pipeline/5w1h.md
-steps: claim-an-item:335,review-tests:518
-self-check: clean
-summary: Requested changes on 4b829271. Two critical plan gaps prevent freezing the tests. RTC-09 forbids the layer finding required by AC 10. The three new instance mappings break BMU-30 and require a change to bare-calls.ts outside the approved plan. Return #1906 to planning.
-worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-8@20261228T130705Z/red-review-1906-scratch-3 (3 ignored files are not committed)

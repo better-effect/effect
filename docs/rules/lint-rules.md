@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 195 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,16 +18,18 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                         | Reason                                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------- |
-| `airlock-needs-library-call` | warn for the repository; enforced on touched files                                        |
-| `kernel-boundary`            | warn for the repository; enforced on touched files                                        |
-| `local/no-constant-copy`     | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
-| `local/no-reflect-get`       | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
-| `max-lines-per-function`     | warn for the repository; enforced on touched files; in `ts`                               |
-| `naming-convention`          | warn for the repository; enforced on touched files; in `ts`                               |
-| `no-comments`                | warn for the repository; enforced on touched files                                        |
-| `suggest-extract`            | warn for the repository; enforced on touched files                                        |
+| Rule                           | Reason                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
+| `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `no-comments`                  | warn for the repository; enforced on touched files                                                             |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
 
@@ -713,8 +715,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 
@@ -1358,6 +1362,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unchecked-path
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder
+  - Fix: Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin
 
 ## no-undeclared-use
 

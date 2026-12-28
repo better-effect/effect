@@ -162,7 +162,7 @@ async function readOutputs(
 function generatedConfig(entries: EntryMap): string {
   return [
     `const entry = ${JSON.stringify(entries)};`,
-    "export default { lib: [{ format: 'esm', bundle: true }], source: { entry }, output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true } };",
+    "export default { lib: [{ format: 'esm', bundle: true }], source: { entry }, output: { target: 'node', externals: [/^cloudflare:/], distPath: { root: './dist' }, cleanDistPath: true } };",
     '',
   ].join('\n');
 }

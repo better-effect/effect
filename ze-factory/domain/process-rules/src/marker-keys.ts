@@ -211,7 +211,9 @@ function allFields(body: string): ReadonlyMap<string, string> {
   return fields;
 }
 
-export function itemMarkersOf(snapshot: ItemSnapshot): readonly ItemMarker[] {
+export function itemMarkersOf(
+  snapshot: Pick<ItemSnapshot, 'issueComments' | 'pullComments'>,
+): readonly ItemMarker[] {
   const issue = snapshot.issueComments
     .filter((comment) => comment.trusted)
     .map((comment) => ({ comment, on: 'issue' as const }));
