@@ -1,0 +1,40 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 97ms on 6885 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/test/borrowed-namespace.spec.ts:97:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+packages/lint/test/catalogue.spec.ts:139:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+packages/lint/test/presets.spec.ts:327:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+packages/lint/test/presets.spec.ts:388:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+packages/lint/test/presets.spec.ts:395:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+packages/tools/repo-checks/test/lint-config/root-coverage.spec.ts:291:5 local/no-loop-only-expect Every expect of this test is in a loop over a computed list. The test passes when the list is empty. Fix: check first that the list has rows. expect(rows).not.toHaveLength(0);
+changed-lint: 41 files, 6 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      15.3s
+  Cache:             0/1 hit (0%)
+  Critical path:     15.3s (1 task)
+  Recoverable time:  <1ms

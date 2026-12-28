@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261228T215556Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "The implementation is committed but not pushed. Four frozen specs fail changed-lint under local/no-loop-only-expect, which arrived with the merge of main. Disputed back to RED.",
+  "verification": "logs/gate-2-lint-types-repository.log: changed-lint 41 files, 6 findings, all local/no-loop-only-expect in four frozen specs; format check passed. Before the merge, inputs/target-runs/r3-4-tools-changed-lint.log: 42 files, 0 findings. inputs/test-report-r3.md (pre-merge): ten specs, 0 failed, including drift 14, generate 11, no-legacy 11, check-presets 37. Root coverage, catalogue order, test ids and baseline specs were not run on the implementation.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "dispute", "bodyFile": "bodies/dispute.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "red", "row": "green-dispute" }
+  ],
+  "trace": { "read": ["ai-sdlc/responsibilities/green/dispute-a-frozen-test.md"], "offPath": [] }
+}
