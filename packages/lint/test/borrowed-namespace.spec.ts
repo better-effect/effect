@@ -5,7 +5,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');

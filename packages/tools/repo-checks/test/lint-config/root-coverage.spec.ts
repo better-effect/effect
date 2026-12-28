@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fail } from 'node:assert/strict';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
 import { compatTable } from '../../../../lint/src/compat/table.ts';
@@ -89,9 +90,6 @@ const MIGRATE_ESLINT: readonly string[] = Object.freeze([
   'migrate-gen',
   'migrate-promise-interop',
 ]);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const ruleName = (id: string): string => `${PLUGIN_PREFIX}/${id}`;
 

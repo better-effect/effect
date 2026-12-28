@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
-import { borrowed } from '../../../../lint/src/presets.ts';
+import { borrowed } from '../../../../lint/src/presets/borrowed.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
