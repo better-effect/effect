@@ -80,7 +80,6 @@
             "batch"
           ],
           "packages/cache/src/memo-persist.ts": [
-            "KeyValueStore",
             "MemoPersistOptions",
             "StandardSchemaLike",
             "StoredEntry"
@@ -152,6 +151,7 @@
             "propertyOf"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
           "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
@@ -188,6 +188,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
             "NamedErrorConstructor",
@@ -377,6 +378,13 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+          "packages/schedule/src/breaker.ts": [
+            "BREAKER_DEFAULTS",
+            "BreakerOptions",
+            "CircuitOpen",
+            "breaker"
+          ],
           "packages/schedule/src/policies.ts": [
             "DEFAULT_EXPONENTIAL_FACTOR",
             "DEFAULT_EXPONENTIAL_MAX_DELAY",
@@ -531,14 +539,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
-    "@better-effect/no-legacy-sequential-concurrency": "error",
-    "@better-effect/no-legacy-airlock-no-retry": "error",
-    "@better-effect/no-legacy-build-not-retried": "error",
-    "@better-effect/no-legacy-fixed-window": "error",
-    "@better-effect/no-legacy-wire-tag": "error",
-    "@better-effect/no-legacy-tag-kind-codec": "error",
-    "@better-effect/no-legacy-unbounded-capacity": "error",
-    "@better-effect/no-legacy-unbounded-retry": "error",
+    "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -583,7 +584,6 @@
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -655,6 +655,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -691,6 +692,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -884,6 +886,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
@@ -1018,7 +1027,6 @@
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -1090,6 +1098,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -1126,6 +1135,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -1319,6 +1329,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
