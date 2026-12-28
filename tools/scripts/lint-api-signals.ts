@@ -14,7 +14,6 @@ import {
   passedWithin,
   shapeOf,
   startsOpen,
-  suppliedArgumentsOf,
   thenBy,
   withoutImplementations,
 } from './lint-api-signals-sites.ts';
@@ -82,7 +81,7 @@ function bindsNothing(walk: Walk, type: ts.Type): boolean {
   const passed = boundArgumentsOf(walk, type);
   return (
     passed.length > 0 &&
-    [...passed, ...suppliedArgumentsOf(walk, type)].every(
+    passed.every(
       (argument) =>
         (argument.flags & ts.TypeFlags.TypeParameter) !== 0 && !isSignal(walk, argument),
     )

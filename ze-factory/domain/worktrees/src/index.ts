@@ -127,6 +127,8 @@ export { noteTidy } from './tidy-note.ts';
 export type { BranchPull, MergedRule } from './merged-proof.ts';
 export { mergedProof } from './merged-proof.ts';
 export { foreignReason } from './leftover-owner.ts';
+export { earlierOwnerOf, pruneEarlier } from './leftover-earlier.ts';
+export type { EarlierEnd, EarlierRule } from './leftover-earlier.ts';
 export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
 export { headIsOnlyMainMerge, tryMerge } from './main-merge.ts';

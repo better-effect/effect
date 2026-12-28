@@ -1,19 +1,35 @@
-import { argv, env } from 'node:process';
-import { NamedError, op, runMain } from '@better-effect/kernel';
-import { EXIT_PASS, main, serverRow } from '@better-effect/tools-otel-report';
+import { env } from 'node:process';
+import { DEFAULT_SIGNALS, NamedError, op } from '@better-effect/kernel';
+import { runTool } from '@better-effect/tools-entry';
+import type { ToolInput } from '@better-effect/tools-entry';
+import {
+  EXIT_FAILURE,
+  EXIT_PASS,
+  EXIT_USAGE,
+  main,
+  serverRow,
+} from '@better-effect/tools-otel-report';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 
-class OtelReportExit extends NamedError('OtelReportExit')<{ readonly code: number }> {}
+class OtelReportUsageError extends NamedError('OtelReportUsageError') {}
+class OtelReportFailedError extends NamedError('OtelReportFailedError') {}
 
-runMain(
-  op<{ errors: OtelReportExit }>('otel-report-entry')(async (ctx) => {
-    const args = argv.slice(2);
+type EntryError = OtelReportUsageError | OtelReportFailedError;
+
+runTool(
+  op<{ deps: ToolInput; errors: EntryError }>('otel-report-entry')(async (ctx) => {
+    const { args } = ctx.deps;
     const now = Date.now();
     const code = await ctx.use(main(OTEL_ENTRIES, args, env, now));
-    if (code !== EXIT_PASS) return ctx.fail(new OtelReportExit({ code }));
+    if (code !== EXIT_PASS) {
+      return ctx.fail(
+        code === EXIT_USAGE ? new OtelReportUsageError() : new OtelReportFailedError(),
+      );
+    }
     const row = await ctx.use(serverRow(args, env, now));
     if (row !== undefined) console.log(row);
     return code;
   }),
-  { exitCode: (failure) => failure.code, report: false },
+  { OtelReportUsageError: EXIT_USAGE, OtelReportFailedError: EXIT_FAILURE },
+  { signals: DEFAULT_SIGNALS, report: false },
 );

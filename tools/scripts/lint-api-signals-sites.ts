@@ -184,48 +184,8 @@ function isNewGrowth(
   return elements.length > 0 && first !== undefined && !passedWithin(walk, first).has(part);
 }
 
-type NamedTypeNode = ts.TypeReferenceNode | ts.ImportTypeNode;
-
-function namedTypesIn(node: ts.TypeNode): readonly NamedTypeNode[] {
-  if (ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node)) return [node];
-  if (ts.isParenthesizedTypeNode(node)) return namedTypesIn(node.type);
-  if (!ts.isUnionTypeNode(node) && !ts.isIntersectionTypeNode(node)) return [];
-  return node.types.flatMap(namedTypesIn);
-}
-
-function aliasDeclarationOf(
-  walk: Walk,
-  symbol: ts.Symbol | undefined,
-): ts.TypeAliasDeclaration | undefined {
-  if (symbol === undefined) return undefined;
-  const imported = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
-  const target = imported ? walk.checker.getAliasedSymbol(symbol) : symbol;
-  return target.declarations?.find(ts.isTypeAliasDeclaration);
-}
-
-function targetOf(walk: Walk, node: NamedTypeNode): ts.TypeAliasDeclaration | undefined {
-  const name = ts.isTypeReferenceNode(node) ? node.typeName : node.qualifier;
-  if (name === undefined) return undefined;
-  return aliasDeclarationOf(walk, walk.checker.getSymbolAtLocation(name));
-}
-
-export function suppliedArgumentsOf(walk: Walk, whole: ts.Type): readonly ts.Type[] {
-  const own = aliasDeclarationOf(walk, whole.aliasSymbol);
-  const followed = new Set(own === undefined ? [] : [own]);
-  const supplied: ts.TypeNode[] = [];
-  for (const declaration of followed) {
-    for (const node of namedTypesIn(declaration.type)) {
-      const written = node.typeArguments ?? [];
-      const target = targetOf(walk, node);
-      const omitted = target?.typeParameters?.slice(written.length) ?? [];
-      supplied.push(...written, ...omitted.flatMap((parameter) => parameter.default ?? []));
-      if (target !== undefined) followed.add(target);
-    }
-  }
-  return supplied.map((node) => walk.checker.getTypeFromTypeNode(node));
-}
-
-function referencedBy(walk: Walk, roots: readonly ts.Type[]): readonly ts.Type[] {
+function referencedBy(walk: Walk, whole: ts.Type): readonly ts.Type[] {
+  const roots = boundArgumentsOf(walk, whole);
   const found = new Map<ts.Type, Lineage['firsts']>(roots.map((root) => [root, new Map()]));
   let grown = 0;
   for (const [part, firsts] of found) {
@@ -245,10 +205,10 @@ function referencedBy(walk: Walk, roots: readonly ts.Type[]): readonly ts.Type[]
 }
 
 export function startsOpen(walk: Walk, whole: ts.Type): boolean {
-  const bound = boundArgumentsOf(walk, whole);
-  if (!referencedBy(walk, bound).some((part) => isUnbound(walk, part))) return false;
-  const parts = referencedBy(walk, [...bound, ...suppliedArgumentsOf(walk, whole)]);
-  return parts.every((part) => holdsNoSignal(walk, part));
+  const parts = referencedBy(walk, whole);
+  return (
+    parts.some((part) => isUnbound(walk, part)) && parts.every((part) => holdsNoSignal(walk, part))
+  );
 }
 
 function parameterType(

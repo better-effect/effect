@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { assert, expect } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
@@ -15,9 +16,9 @@ export function lintRule(
   code: string,
   filename = 'packages/sample/src/sample.ts',
   options: readonly unknown[] = [],
+  cwd = process.cwd(),
 ): readonly Linter.LintMessage[] {
-  const rule: unknown = Reflect.get(plugin.rules, ruleName);
-  expect(rule, `the plugin has the rule ${ruleName}`).toBeDefined();
+  expect(Object.keys(plugin.rules), `the plugin has the rule ${ruleName}`).toContain(ruleName);
   const registered: unknown = plugin;
   assert(isEslintPlugin(registered), 'the local plugin has no rules');
   const config: Linter.Config = {
@@ -26,7 +27,7 @@ export function lintRule(
     plugins: { local: registered },
     rules: { [`local/${ruleName}`]: ['error', ...options] },
   };
-  return new Linter({ configType: 'flat' }).verify(code, [config], { filename });
+  return new Linter({ configType: 'flat', cwd }).verify(code, [config], { filename });
 }
 
 export function reportsOfRule(
@@ -34,9 +35,10 @@ export function reportsOfRule(
   code: string,
   filename?: string,
   options?: readonly unknown[],
+  cwd?: string,
 ): readonly Report[] {
   const ruleId = `local/${ruleName}`;
-  return lintRule(ruleName, code, filename, options).map((message): Report => {
+  return lintRule(ruleName, code, filename, options, cwd).map((message): Report => {
     const id = message.ruleId === ruleId ? message.messageId : undefined;
     return [id ?? message.message, message.line, message.column];
   });

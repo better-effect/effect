@@ -6,7 +6,9 @@ import { noFileWideDisable } from './no-file-wide-disable.ts';
 import { noGuardCopy } from './no-guard-copy.ts';
 import { noLiteralExpect } from './no-literal-expect.ts';
 import { noModuleState } from './no-module-state.ts';
+import { noPassThroughModule } from './no-pass-through-module.ts';
 import { noReflectGet } from './no-reflect-get.ts';
+import { noSharedCopy } from './no-shared-copy.ts';
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
@@ -18,6 +20,8 @@ export default eslintCompatPlugin({
     'no-guard-copy': noGuardCopy,
     'no-literal-expect': noLiteralExpect,
     'no-module-state': noModuleState,
+    'no-pass-through-module': noPassThroughModule,
     'no-reflect-get': noReflectGet,
+    'no-shared-copy': noSharedCopy,
   },
 });
