@@ -1,11 +1,15 @@
-import { panic } from '@better-effect/kernel';
+import { panic, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flush } from '../../kernel/test/support/ops.ts';
-import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Channel, Receiver, Sender } from '../src/index.ts';
 import { channel } from '../src/index.ts';
+
+function thrownNow(thunk: () => unknown): unknown {
+  const settled = settleSync(thunk);
+  return settled.kind === 'defect' ? settled.defect : undefined;
+}
 
 function put(queue: Channel<number>, values: readonly number[]): void {
   for (const value of values) expect(queue.trySend(value)).toBe(true);
@@ -235,9 +239,9 @@ describe('sync/channel close', () => {
   it('[B-Queue-coreconc03-03] the waiting receiver gets 41 before done', async () => {
     const queue = channel<number>(1);
     const received = queue.receive();
-    const order: string[] = [];
+    const order: unknown[] = [];
     const noteValue = async (): Promise<void> => {
-      order.push(String(await received));
+      order.push(await received);
     };
     const noteDone = async (): Promise<void> => {
       await queue.done;
@@ -248,7 +252,7 @@ describe('sync/channel close', () => {
     expect(queue.close()).toBe(true);
     await expect(sent).resolves.toBe(true);
     await watch;
-    expect(order).toStrictEqual(['41', 'done']);
+    expect(order).toStrictEqual([41, 'done']);
   });
 
   it('[channel:23] the first reason stays, even when it is undefined', () => {
@@ -460,11 +464,7 @@ describe('sync/channel close', () => {
     const left: number[] = [];
     const right: number[] = [];
     const read = async (into: number[]): Promise<void> => {
-      let next = await queue.receive();
-      while (next !== undefined) {
-        into.push(next);
-        next = await queue.receive();
-      }
+      for await (const value of queue) into.push(value);
     };
     await Promise.all([read(left), read(right)]);
     const combined = [...left, ...right].toSorted((one, other) => one - other);
@@ -506,7 +506,7 @@ describe('sync/channel close', () => {
     expect(probe.isDone()).toBe(false);
     const error = new Error('discard failed');
     expect(
-      await thrownBy(() =>
+      thrownNow(() =>
         queue.close({
           get discard(): boolean {
             return panic(error);

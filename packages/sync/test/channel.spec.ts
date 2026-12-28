@@ -4,7 +4,7 @@ import { panic, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush } from '../../kernel/test/support/ops.ts';
-import { rejectionOf, thrownBy } from '../../kernel/test/support/thrown-by.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import type { Channel, ReceiveOptions } from '../src/index.ts';
 import { channel } from '../src/index.ts';
@@ -64,10 +64,10 @@ const batchOfTwo: Consume = async (queue, signal, into) => {
 async function cancelAndDeliver(
   consume: Consume,
   order: 'abort first' | 'delivery first',
+  reason: symbol,
 ): Promise<{ readonly ended: unknown; readonly all: readonly number[] }> {
   const queue = channel<number>(0);
   const controller = abortController();
-  const reason = Symbol.for('channel.cancel');
   const into: number[] = [];
   const consumed = Promise.allSettled([consume(queue, controller.signal, into)]);
   if (order === 'abort first') controller.abort(reason);
@@ -324,7 +324,7 @@ describe('sync/channel', () => {
 
     const boom = new Error('overflow read');
     expect(
-      await thrownBy(() =>
+      thrownNow(() =>
         channel<number>(1, {
           get overflow(): 'wait' {
             return panic(boom);
@@ -392,23 +392,45 @@ describe('sync/channel', () => {
 
     const sendKept = abortController();
     const sendSwapped = abortController();
-    const sendBag: { signal: AbortSignal } = { signal: sendKept.signal };
-    const sending = channel<number>(0).send(7, sendBag);
-    sendBag.signal = sendSwapped.signal;
+    let sendSignal = sendKept.signal;
+    let sendReads = 0;
+    const sending = channel<number>(0).send(7, {
+      get signal(): AbortSignal {
+        sendReads += 1;
+        return sendSignal;
+      },
+    });
+    const sendingProbe = settledProbe(sending);
+    expect(sendReads).toBe(1);
+    await flush();
+    expect(sendingProbe.isDone()).toBe(false);
+    sendSignal = sendSwapped.signal;
     sendSwapped.abort(Symbol('swapped'));
     const sendReason = Symbol('send');
     sendKept.abort(sendReason);
     await expect(sending).rejects.toBe(sendReason);
+    expect(sendReads).toBe(1);
 
     const readKept = abortController();
     const readSwapped = abortController();
-    const readBag: { signal: AbortSignal } = { signal: readKept.signal };
-    const reading = channel<number>(0).receive(readBag);
-    readBag.signal = readSwapped.signal;
+    let readSignal = readKept.signal;
+    let readReads = 0;
+    const reading = channel<number>(0).receive({
+      get signal(): AbortSignal {
+        readReads += 1;
+        return readSignal;
+      },
+    });
+    const readingProbe = settledProbe(reading);
+    expect(readReads).toBe(1);
+    await flush();
+    expect(readingProbe.isDone()).toBe(false);
+    readSignal = readSwapped.signal;
     readSwapped.abort(Symbol('swapped'));
     const readReason = Symbol('read');
     readKept.abort(readReason);
     await expect(reading).rejects.toBe(readReason);
+    expect(readReads).toBe(1);
 
     const same = new Error('option read');
     expect(
@@ -942,15 +964,24 @@ describe('sync/channel part 2', () => {
   });
 
   it('[channel:13] an object and null each arrive unchanged while the queue is open', async () => {
-    const queue = channel<object | null>(1);
+    const queue = channel<object | null>(2);
     const item = { id: 7 };
     await expect(queue.send(item)).resolves.toBe(true);
-    const next = queue.send(null);
+    await expect(queue.send(null)).resolves.toBe(true);
+    expect(queue.size).toBe(2);
     const received: unknown = await queue.receive();
     expect(received).toBe(item);
-    await expect(next).resolves.toBe(true);
     expect(await queue.receive()).toBeNull();
     expect(queue.closed).toBe(false);
+
+    const narrow = channel<object | null>(1);
+    await expect(narrow.send(item)).resolves.toBe(true);
+    const next = narrow.send(null);
+    const first: unknown = await narrow.receive();
+    expect(first).toBe(item);
+    await expect(next).resolves.toBe(true);
+    expect(await narrow.receive()).toBeNull();
+    expect(narrow.closed).toBe(false);
   });
 
   it('[channel:14] an untyped undefined send is a TypeError and moves nothing', async () => {
@@ -1028,21 +1059,20 @@ describe('sync/channel part 2', () => {
     expect(buffered.trySend(2)).toBe(true);
     expect(buffered.tryReceive()).toBe(2);
 
-    const cancelled = Symbol.for('channel.cancel');
     for (const consume of [takeDirect, waitThenDrain, batchOfTwo]) {
-      await expect(cancelAndDeliver(consume, 'abort first')).resolves.toStrictEqual({
-        ended: cancelled,
+      await expect(cancelAndDeliver(consume, 'abort first', reason)).resolves.toStrictEqual({
+        ended: reason,
         all: [1],
       });
     }
     for (const consume of [takeDirect, waitThenDrain]) {
-      await expect(cancelAndDeliver(consume, 'delivery first')).resolves.toStrictEqual({
+      await expect(cancelAndDeliver(consume, 'delivery first', reason)).resolves.toStrictEqual({
         ended: 'returned',
         all: [1],
       });
     }
-    await expect(cancelAndDeliver(batchOfTwo, 'delivery first')).resolves.toStrictEqual({
-      ended: cancelled,
+    await expect(cancelAndDeliver(batchOfTwo, 'delivery first', reason)).resolves.toStrictEqual({
+      ended: reason,
       all: [1],
     });
 
@@ -1171,5 +1201,25 @@ describe('sync/channel part 2', () => {
     expect(unsent.tryReceiveAll()).toStrictEqual([1]);
     expect(unsent.trySend(6)).toBe(true);
     expect(unsent.tryReceive()).toBe(6);
+
+    const lateReader = abortController();
+    onInstall(lateReader.signal, () => panic(installError));
+    const unheard = channel<number>(1);
+    await expect(unheard.receive({ signal: lateReader.signal })).rejects.toBe(installError);
+    expect(getEventListeners(lateReader.signal, 'abort')).toHaveLength(0);
+    expect(unheard.trySend(7)).toBe(true);
+    expect(unheard.size).toBe(1);
+    expect(unheard.tryReceive()).toBe(7);
+
+    const lateSender = abortController();
+    onInstall(lateSender.signal, () => panic(installError));
+    const unqueued = channel<number>(1);
+    expect(unqueued.trySend(1)).toBe(true);
+    await expect(unqueued.send(2, { signal: lateSender.signal })).rejects.toBe(installError);
+    expect(getEventListeners(lateSender.signal, 'abort')).toHaveLength(0);
+    expect(unqueued.tryReceiveAll()).toStrictEqual([1]);
+    expect(unqueued.trySend(8)).toBe(true);
+    expect(unqueued.tryReceive()).toBe(8);
+    expect(unqueued.tryReceive()).toBeUndefined();
   });
 });
