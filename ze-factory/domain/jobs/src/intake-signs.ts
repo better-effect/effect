@@ -1,5 +1,4 @@
 import { PERSON_BUILT_LABEL } from '@better-effect/tools-pick';
-import { linesOutsideFences } from '@better-effect/tools-process-docs';
 import type { BoardIssue, TrackerComment } from '@better-effect/zf-model';
 import {
   EVENT_LABEL,
@@ -13,14 +12,16 @@ export interface KindTarget {
   readonly label: string;
   readonly inPlan: boolean;
 }
-const FENCE_EDGE = Object.freeze(/^\s*(`{3,}|~{3,})/u);
-const htmlComments = (): RegExp => /<!--[\s\S]*?(?:-->|$)/gu;
-const RAW_HTML = Object.freeze(/<(?:pre|code|script|style|textarea)\b/iu);
-const QUOTE = Object.freeze(/^([ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)*)(?:>[ \t]?)+/u);
-const NEW_BLOCK = Object.freeze(/^ {0,3}(?:[-+*][ \t]+\S|#{1,6}[ \t])/u);
-const UNSURE = Object.freeze(/[`<"“]|\]\(/u);
+const FENCE = Object.freeze(/^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/u);
+const FENCE_END = Object.freeze(/^ {0,3}(`{3,}|~{3,}) *$/u);
+const FENCE_MARK = Object.freeze(/^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*(?:```|~~~)/u);
+const RAW_HTML = Object.freeze(/<(?:pre|code|script|style|textarea)\b|<\?|<!(?!--)/iu);
+const NEW_BLOCK = Object.freeze(/^ {0,3}(?:> ?)*(?:[-+*] +\S|#{1,6} )/u);
+const EMPTY = Object.freeze(/^[ >]*$/u);
+const SKIPPED = Object.freeze(/^[ \t]*(?:#|$)/u);
+const UNSURE = Object.freeze(/[`<"“«\t]|\]\(/u);
 const PERSON = Object.freeze(
-  /(?:^|[.!?])[\s>*_-]*(?:A person|The owner) builds this(?: issue\b|(?=[.!*_]|$))/u,
+  /^ {0,3}(?:> {0,4})*(?:(?:[-+*]|\d{1,9}[.)]) {1,4}){0,2}(?:[A-Za-z0-9][A-Za-z0-9 ,]*[.!?] {1,4})*(?:\*\*|__|[*_])?(?:A person|The owner) builds this(?: issue\b|(?=[.!*_]|$))/u,
 );
 const START = Object.freeze(
   /^gh (?:api|pr view|pr checks|pr list|run view|run list|issue view|issue list)(?:\s|$)/u,
@@ -35,60 +36,82 @@ const CLOSES = Object.freeze(
   /^(?:ANSWER \(|SETTLED by |APPROVED BY A PERSON|REJECTED BY A PERSON)/u,
 );
 
-interface Lines {
-  readonly shown: readonly string[];
-  readonly live: ReadonlySet<number>;
+interface Fence {
+  readonly indent: number;
+  readonly mark: string;
+  readonly lines: string[];
 }
 
-function linesOf(body: string): Lines {
-  const shown = body
-    .replaceAll(htmlComments(), (comment) => comment.replaceAll(/[^\n]/gu, ''))
-    .split('\n')
-    .map((line) => line.replace(/\r$/u, ''));
-  return { shown, live: new Set(linesOutsideFences(body).map(({ at }) => at - 1)) };
+interface Scan {
+  fence: Fence | undefined;
+  comment: boolean;
+  html: boolean;
+  readonly prose: string[];
+  readonly blocks: (readonly string[])[];
 }
 
-function unquoted(line: string): string {
-  const next = line.replace(QUOTE, '$1');
-  return next === line ? line : unquoted(next);
+function leavesCommentOpen(line: string, open: boolean): boolean {
+  const from = line.lastIndexOf('<!--');
+  const to = line.lastIndexOf('-->');
+  return from === to ? open : from > to;
+}
+
+function fencedLine(scan: Scan, fence: Fence, line: string): boolean {
+  if (line.trim() !== '' && line.length - line.replace(/^ +/u, '').length < fence.indent) {
+    return false;
+  }
+  const end = FENCE_END.exec(line)?.[1];
+  if (end?.startsWith(fence.mark) === true) {
+    scan.blocks.push(fence.lines);
+    scan.fence = undefined;
+  } else fence.lines.push(line);
+  scan.prose.push('');
+  return end !== undefined || fence.indent === 0 || !FENCE_MARK.test(line);
+}
+
+function commentLine(scan: Scan, line: string): boolean {
+  scan.comment = leavesCommentOpen(line, true);
+  scan.prose.push('<');
+  return !FENCE_MARK.test(line);
+}
+
+function openLine(scan: Scan, line: string): boolean {
+  const [, indent, mark] = FENCE.exec(line) ?? [];
+  if (indent !== undefined && mark !== undefined) {
+    scan.fence = { indent: indent.length, mark, lines: [] };
+    scan.prose.push('');
+    return !scan.html;
+  }
+  const bare = line.replaceAll(/<!--.*?-->/gu, '');
+  scan.html = line.trim() !== '' && (scan.html || bare.includes('<'));
+  scan.comment = leavesCommentOpen(line, false);
+  scan.prose.push(line);
+  return !FENCE_MARK.test(line);
+}
+
+function takes(scan: Scan, line: string): boolean {
+  if (scan.fence !== undefined) return fencedLine(scan, scan.fence, line);
+  return scan.comment ? commentLine(scan, line) : openLine(scan, line);
+}
+
+function scanOf(body: string): Scan {
+  const scan: Scan = { fence: undefined, comment: false, html: false, prose: [], blocks: [] };
+  if (!RAW_HTML.test(body)) body.split(/\r\n?|\n/u).every((line) => takes(scan, line));
+  return scan;
 }
 
 export function saysPersonBuilds(body: string): boolean {
-  if (RAW_HTML.test(body)) return false;
-  const { shown, live } = linesOf(body);
-  const bare = body.split('\n').map(unquoted).join('\n');
-  const alsoLive = new Set(linesOutsideFences(bare).map(({ at }) => at - 1));
   let before = '';
-  return shown.some((line, index) => {
-    const prose = unquoted(line);
-    if (!live.has(index) || !alsoLive.has(index) || prose.trim() === '') {
+  return scanOf(body).prose.some((line) => {
+    if (EMPTY.test(line)) {
       before = '';
       return false;
     }
-    if (NEW_BLOCK.test(prose)) before = '';
-    const found = PERSON.exec(line);
-    const said = found !== null && !UNSURE.test(before + line.slice(0, found.index));
+    if (NEW_BLOCK.test(line)) before = '';
+    const said = PERSON.test(line) && !UNSURE.test(before);
     before += `${line}\n`;
     return said;
   });
-}
-
-function fencedRuns({ shown, live }: Lines): readonly (readonly string[])[] {
-  const runs: string[][] = [[]];
-  for (const [index, line] of shown.entries()) {
-    if (live.has(index)) runs.push([]);
-    else runs.at(-1)?.push(line);
-  }
-  return runs;
-}
-
-function innerOf(run: readonly string[]): readonly string[] {
-  const [first = '', ...rest] = run;
-  const mark = FENCE_EDGE.exec(first)?.[1];
-  const last = rest.at(-1)?.trim() ?? '';
-  const closed =
-    mark !== undefined && last.startsWith(mark) && last.replaceAll(mark.charAt(0), '') === '';
-  return closed ? rest.slice(0, -1) : [];
 }
 
 function readsFolded(command: string): string {
@@ -110,10 +133,8 @@ function onlyReads(written: string): boolean {
 }
 
 export function holdsCheckCommand(body: string): boolean {
-  return fencedRuns(linesOf(body)).some((run) => {
-    const commands = innerOf(run)
-      .map((line) => line.trim())
-      .filter((line) => line !== '' && !line.startsWith('#'));
+  return scanOf(body).blocks.some((lines) => {
+    const commands = lines.filter((line) => !SKIPPED.test(line));
     const [command] = commands;
     return command !== undefined && commands.length === 1 && onlyReads(command);
   });
