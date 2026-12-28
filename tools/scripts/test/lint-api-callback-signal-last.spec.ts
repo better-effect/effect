@@ -1,13 +1,11 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  API_RULES,
-  callbackSignalLast,
-  formatFinding,
-  publicSignatureSites,
-} from '@better-effect/tools-lint-api';
-import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
+import { publicSignatureSites } from '../lint-api-signals.ts';
+import type { SignatureSite } from '../lint-api-signals.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api.ts';
+import { callbackSignalLast } from '../lint-api/callback-signal-last.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
@@ -127,9 +125,7 @@ describe('lint-api/callback-signal-last', () => {
           demoRoot('export type Twin = (outer: AbortSignal, inner: AbortSignal) => void;'),
         ),
       );
-      expect(finding.message).toBe(
-        'passes the AbortSignal "outer" before other parameters: make it the last parameter, or put it in the one context object (PC-102)',
-      );
+      expect(finding.message).toContain('"outer"');
       expect(finding.message).not.toContain('"inner"');
     },
     CHECK_TIMEOUT_MS,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { casing, syncTwinNaming } from '@better-effect/tools-lint-api';
-import type { ApiFinding } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '../lint-api.ts';
+import { casing } from '../lint-api/casing.ts';
+import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -68,7 +69,7 @@ describe('lint:api/mirrors-tag', () => {
               '  readonly baseUrl: string;',
               '}',
             ),
-            '../../packages/tools/lint-api/lint-api-casing-allow.json': JSON.stringify([
+            '../../tools/scripts/lint-api-casing-allow.json': JSON.stringify([
               {
                 file: INDEX_FILE,
                 name: 'OwnHttp',
@@ -109,7 +110,7 @@ describe('lint:api/mirrors-tag', () => {
               '  readonly baseUrl: string;',
               '}',
             ),
-            '../../packages/tools/lint-api/lint-api-casing-allow.json': JSON.stringify([
+            '../../tools/scripts/lint-api-casing-allow.json': JSON.stringify([
               {
                 file: INDEX_FILE,
                 name: 'Gone',
@@ -126,7 +127,7 @@ describe('lint:api/mirrors-tag', () => {
           packageName: '',
           subpath: '',
           exportName: '',
-          file: 'packages/tools/lint-api/lint-api-casing-allow.json',
+          file: 'tools/scripts/lint-api-casing-allow.json',
           line: 1,
           name: 'Gone',
           message:
