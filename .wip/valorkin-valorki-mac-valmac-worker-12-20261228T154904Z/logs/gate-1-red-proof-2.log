@@ -1,0 +1,164 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T16:05:18.536Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-768/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 13,
+    "failedFiles": 1,
+    "tests": 589,
+    "failedTests": 2,
+    "passedTests": 587,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2545,
+    "build": 564,
+    "tests": 1981
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/catalogue-contracts.spec.ts :: catalogue H7 texts > [DL-50] name-your-ops shows the named form op<Spec>(name)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue H7 texts > \[DL-50\] name-your-ops shows the named form op<Spec>\(name\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue H7 texts > [DL-50] name-your-ops shows the named form op<Spec>(name)",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'name it where it is defined, `op<Spec…' to contain '`withSpan(\\'name\\', x)` only for an e…'",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 130,
+        "column": 17,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 130
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- `withSpan('name', x)` only for an extra span
++ name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span
+```
+
+codeFrame (error 1):
+
+```text
+128 |     const fix = fixOf('name-your-ops', 'unnamedOp');
+129 |     expect(fix).toContain("op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) =>");
+130 |     expect(fix).toContain("`withSpan('name', x)` only for an extra span");
+    |                 ^
+131 |     expect(whatOf('name-your-ops', 'unnamedOp')).toContain('`liveOps`');
+132 |     expect(fix).not.toContain("op('chargeCard')");
+```
+
+### [F02] test/catalogue-contracts.spec.ts :: catalogue message contracts > [catalogue] every listed row has exactly the message ids and texts of its feature contract
+
+repro:
+
+```bash
+pnpm exec rstest 'test/catalogue-contracts.spec.ts' --testNamePattern 'catalogue message contracts > \[catalogue\] every listed row has exactly the message ids and texts of its feature contract'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/catalogue-contracts.spec.ts",
+  "project": "rstest",
+  "fullName": "catalogue message contracts > [catalogue] every listed row has exactly the message ids and texts of its feature contract",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "name-your-ops.unnamedOp: expected { …(2) } to strictly equal { …(2) }",
+      "topFrame": {
+        "file": "test/catalogue-contracts.spec.ts",
+        "line": 269,
+        "column": 66,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/catalogue-contracts.spec.ts",
+      "line": 269
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "fix": "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span",
++   "fix": "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
+    "what": "An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+267 |       );
+268 |       for (const [messageId, [what, fix]] of Object.entries(expected)) {
+269 |         expect(found?.messages[messageId], `${id}.${messageId}`).toStrictEqual({
+    |                                                                  ^
+270 |           what,
+271 |           fix,
+```
+
