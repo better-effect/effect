@@ -163,14 +163,13 @@ function nodeNextUsesEsm(folder: string): boolean {
 }
 
 function moduleAcceptsHelper(config: FoundConfig, folder: string): boolean {
-  const { module, verbatimModuleSyntax } = config.options;
-  if (
-    verbatimModuleSyntax !== true ||
-    (module !== ModuleKind.Node16 && module !== ModuleKind.NodeNext)
-  ) {
-    return true;
-  }
-  return nodeNextUsesEsm(dirname(join(folder, NO_RETRY_FILE)));
+  const { module } = config.options;
+  const usesNodeModuleRules =
+    module === ModuleKind.Node16 ||
+    module === ModuleKind.Node18 ||
+    module === ModuleKind.Node20 ||
+    module === ModuleKind.NodeNext;
+  return !usesNodeModuleRules || nodeNextUsesEsm(dirname(join(folder, NO_RETRY_FILE)));
 }
 
 function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {
