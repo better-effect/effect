@@ -77,7 +77,10 @@ describe('test/expect', () => {
 
   it('[new] assertOk keeps the failure message for rejects.toThrow matchers', async () => {
     const target = op<{ errors: NotFound }>('target')((ctx) => ctx.fail(new NotFound({ id: 'x' })));
-    await expect(run(target, {}).then(assertOk)).rejects.toThrow(/no such id x/);
+    const check = async (): Promise<void> => {
+      assertOk(await run(target, {}));
+    };
+    await expect(check()).rejects.toThrow(/no such id x/);
   });
 
   it('[new] assertOk on a defect carries the defect message and the defect as cause', async () => {
