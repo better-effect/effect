@@ -12,9 +12,14 @@ import {
   repoRootBlocks as rootBlocks,
 } from './repo-scopes.ts';
 import { sameFiles } from '../../../../lint/src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX } from '@better-effect/lint';
+import { PLUGIN_PREFIX } from '../../../../lint/src/presets.ts';
+import { rowOf } from '@better-effect/lint';
+import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
+const NO_COMMENTS = 'no-comments';
+const SOURCE_GLOB = 'packages/*/src/**/*.ts';
+const SCOPES_WITH_NO_ERROR: readonly string[] = ['test', 'tools', 'ts'];
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
 const OXC_RULES = [
   'oxc/no-accumulating-spread',
@@ -35,8 +40,11 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
+  'local/no-reflect-get',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
+  'local/no-constant-copy',
+  'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',
   'local/no-constant-restatement',
@@ -141,7 +149,7 @@ describe('repository lint rule hosts', () => {
     expect(mismatches.map((row) => row.id)).toEqual([]);
   });
 
-  it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
+  it('[RH-03] [regression] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
     expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
@@ -194,6 +202,41 @@ describe('repository lint rule hosts', () => {
     }).toEqual({ correctness: 'off', extends: undefined, plugin: true });
     expect(rules).toStrictEqual(expectedRules);
     expect(overrides).toStrictEqual(expectedOverrides);
+  });
+
+  it('[RH-17] the generated config makes no-comments an error on the package sources, with the public exports of the repository', () => {
+    const config: unknown = JSON.parse(renderOxlintrc());
+    const overrides: unknown = isRecord(config) ? config['overrides'] : undefined;
+    const found = (Array.isArray(overrides) ? overrides : [])
+      .filter(isRecord)
+      .filter((override) => sameFiles(hostNames(override['files']), [SOURCE_GLOB]))
+      .map((override) => override['rules'])
+      .filter(isRecord)
+      .map((rules) => rules[`${PLUGIN_PREFIX}/${NO_COMMENTS}`]);
+    const publicExports = publicExportsOf(ROOT);
+    expect(Object.keys(publicExports).length).toBeGreaterThan(0);
+    expect(found).toStrictEqual([['error', { publicExports }]]);
+  });
+
+  it('[RH-18] no-comments is a root error on the package sources only, and stays a warning for the whole repository', () => {
+    const row = rowOf(NO_COMMENTS);
+    const root = (row === undefined ? [] : settingsOf(row)).filter(({ gate }) => gate === 'root');
+    const errors = root.filter(({ level }) => level === 'error');
+    expect(errors).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: ['src'],
+        options: [{ publicExports: publicExportsOf(ROOT) }],
+      },
+    ]);
+    expect(root).toContainEqual(expect.objectContaining({ level: 'warn' }));
+    expect(root.filter(({ level, files }) => level === 'warn' && files !== undefined)).toEqual([]);
+    expect(
+      errors
+        .flatMap(({ files = [] }) => files)
+        .filter((name) => SCOPES_WITH_NO_ERROR.includes(name)),
+    ).toEqual([]);
   });
 
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
