@@ -1,0 +1,110 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T20:55:53.073Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-941/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 1,
+    "tests": 135,
+    "failedTests": 1,
+    "passedTests": 134,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1115,
+    "build": 93,
+    "tests": 1022
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] scripts/test/runtime-entries.spec.ts :: tools/runtime-entries > [RB-941-1] a library tagged runtime:node is left out and the others stay
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/runtime-entries.spec.ts' --testNamePattern 'tools/runtime-entries > \[RB-941-1\] a library tagged runtime:node is left out and the others stay'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/runtime-entries.spec.ts",
+  "project": "rstest",
+  "fullName": "tools/runtime-entries > [RB-941-1] a library tagged runtime:node is left out and the others stay",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { …(3) }, { …(3) } ] to strictly equal [ { …(3) } ]",
+      "topFrame": {
+        "file": "scripts/test/runtime-entries.spec.ts",
+        "line": 112,
+        "column": 34,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/runtime-entries.spec.ts",
+      "line": 112
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    {
++     "folder": "/tmp/lint-api-2780350-sstbXT/packages/alpha",
++     "name": "@better-effect/alpha",
++     "peers": [],
++   },
++   {
+      "folder": "/tmp/lint-api-2780350-sstbXT/packages/zeta",
+      "name": "@better-effect/zeta",
+      "peers": [],
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+110 |       zeta: projectOf(KEPT_PROJECT),
+111 |     });
+112 |     await expect(libraryPackages(root)).resolves.toStrictEqual([
+    |                                  ^
+113 |       { folder: path.join(root, 'packages', 'zeta'), name: '@better-effect/zeta', peers: [] },
+114 |     ]);
+```
+

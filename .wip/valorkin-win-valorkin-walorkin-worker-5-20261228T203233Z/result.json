@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261228T203233Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Round 2 findings answered at 21dfdb3. New cases fail on the NotImplemented stubs or on assertions; LRT941-03 passes as a regression case. Parts of the tests are written from plan text because the proof was cut.",
+  "verification": "Read inputs/test-report-r1.md (run on 8d6d44e0 plus my edits). tracing-channel.spec.ts 17 of 17 and observer.spec.ts 5 of 5 fail with NotImplemented. resolved-fields.spec.ts 7 of 7 fail: RFO-01, 04, 06 with NotImplemented, RFO-02, 03, 05, 07 on assertions. runtime-tags.spec.ts: LRT941-01 and 02 fail on assertions, 03 passes. CGN-05 and RB-941-1 fail on assertions. entry-points 17, changed-lint-public 84, counts 24, options-read-once 6 pass. Typecheck logs of tracing-channel, kernel, tools-repo-checks and tools exit 0. That run found one changed-lint finding (sort without compare) and a kernel lint error on the stub doc block. I fixed the sort after it, and .oxlintrc.json now names resolvedFieldsOf. I did not rerun either; follow-up 5 states that the required checks passed at 21dfdb314e69172092293eb8daad13c9e177d9cf.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answer.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "inputs/issue-comments.json",
+        "missing": "The measured proposal is cut, so the text of RFO-01 to 07, TCH-15 to 18, LRT941-01 to 03 and the generated seeds was not readable. They are written from the plan's descriptions."
+      }
+    ]
+  }
+}
