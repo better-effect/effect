@@ -2,7 +2,6 @@ import type { RuleID } from './entry-types.ts';
 
 /**
  * The mapping entry that each migration rule message belongs to.
- * @see https://better-effect.dev/api/lint/MESSAGE_KEYS
  */
 export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
@@ -62,7 +61,6 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
 
 /**
  * The messages whose entry in `MESSAGE_KEYS` wins over the mapping entry of the call that they report.
- * @see https://better-effect.dev/api/lint/MESSAGE_KEY_WINS
  */
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
