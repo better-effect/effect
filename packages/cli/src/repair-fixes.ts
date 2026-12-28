@@ -9,6 +9,7 @@ import {
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
+import { encodedSpecifier } from './airlock-imports.ts';
 import { airlockSpecifier } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import { applyEdits, importEdit, importedNames } from './repair-spec-text.ts';
@@ -110,7 +111,8 @@ export function fixUnknownFailure(
       'unknown',
       context.extension,
     );
-    edits.push(importEdit(file, `import { UnknownFailure } from '${specifier}';`));
+    const encoded = encodedSpecifier(specifier, "'");
+    edits.push(importEdit(file, `import { UnknownFailure } from '${encoded}';`));
   }
   return { text: applyEdits(source, edits), unknownLines: lines.toSorted((a, b) => a - b) };
 }

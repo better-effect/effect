@@ -1,11 +1,12 @@
 import { join } from 'node:path';
-import { op, settleSync } from '@better-effect/core';
+import { NamedError, op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { importSites } from './airlock-imports.ts';
 import { attempt } from './airlocks/attempt.ts';
 import { packageManager, writeManifest } from './deps-manifest.ts';
 import type { Manager } from './deps-manifest.ts';
 import type { DependencyPlan } from './deps-types.ts';
-import { importSites } from './generate.ts';
+import { assertDestination, createGenerated } from './generate.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
@@ -47,8 +48,8 @@ function ownerOf(
     .toSorted((left, right) => right.folder.length - left.folder.length)[0]?.folder;
 }
 
-function hasImport(text: string, name: string): boolean {
-  return importSites(text).some(({ specifier }) => specifier.startsWith(`${name}/`));
+function hasImport(file: string, text: string, name: string): boolean {
+  return importSites(file, text).some(({ specifier }) => specifier.startsWith(`${name}/`));
 }
 
 const addDependency = (path: string, name: string, spec: string, ports: Ports): Op<boolean> =>
@@ -59,36 +60,48 @@ const addDependency = (path: string, name: string, spec: string, ports: Ports): 
     const parsed = settleSync((): unknown => JSON.parse(read.value));
     if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return false;
     const manifest = parsed.value;
-    if (alreadyDependsOn(manifest, name)) return false;
+    if (skipConsumer(manifest, name)) return false;
     const plan: DependencyPlan = {
       packageJsonPath: 'package.json',
       changes: [{ name, field: 'dependencies', action: 'added', spec }],
       install: false,
     };
+    if ((await ports.fs.readText(absolute)) !== read.value) {
+      return panic(
+        new LibraryChangedError({ message: `Manifest changed during generation: ${absolute}` }),
+      );
+    }
     await ctx.use(writeManifest(absolute, read.value, manifest, plan, ports));
     return true;
   });
 
-function alreadyDependsOn(manifest: Readonly<Record<string, unknown>>, name: string): boolean {
-  const fields = [
-    manifest['dependencies'],
-    manifest['devDependencies'],
-    manifest['peerDependencies'],
-    manifest['optionalDependencies'],
-  ];
-  return fields.some((value) => isRecord(value) && Object.hasOwn(value, name));
+function skipConsumer(manifest: Readonly<Record<string, unknown>>, name: string): boolean {
+  const fields = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
+  return fields.some((field) => {
+    if (!Object.hasOwn(manifest, field)) return false;
+    const map = manifest[field];
+    return !isRecord(map) || Object.hasOwn(map, name);
+  });
 }
+
+class LibraryChangedError extends NamedError('LibraryChangedError')<{ readonly message: string }> {}
 
 const libraryManifestPath = (
   project: ProjectInfo,
   placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
   ports: Ports,
 ): Op<string | undefined> =>
-  op('libraryManifestPath')(async (): Promise<string | undefined> => {
-    const manifestPath = join(project.cwd, placement.folder, 'package.json');
-    if (await ports.fs.exists(manifestPath)) return undefined;
-    await ports.fs.writeText(manifestPath, libraryManifest(placement.name));
-    return `${placement.folder}/package.json`;
+  op('libraryManifestPath')(async (ctx): Promise<string | undefined> => {
+    const file = `${placement.folder}/package.json`;
+    const result = await ctx.use(
+      createGenerated(project.cwd, file, libraryManifest(placement.name), ports),
+    );
+    if (result === 'collision') {
+      return panic(
+        new LibraryChangedError({ message: `Library appeared during generation: ${file}` }),
+      );
+    }
+    return result === 'written' ? file : undefined;
   });
 
 const rootManifestOf = (
@@ -118,7 +131,7 @@ const importerOwners = (
       if (
         read.kind === 'ok' &&
         placement.name !== undefined &&
-        hasImport(read.value, placement.name)
+        hasImport(file, read.value, placement.name)
       ) {
         owners.add(ownerOf(file, placement.packages) ?? '');
       }
@@ -141,8 +154,10 @@ const consumerDependencies = (
       const root = owner === '';
       const path = root ? project.cwd : join(project.cwd, owner);
       if (!(await ports.fs.exists(join(path, 'package.json')))) continue;
+      const manifestFile = root ? 'package.json' : `${owner}/package.json`;
+      await ctx.use(assertDestination(project.cwd, manifestFile, ports));
       if (await ctx.use(addDependency(path, name, spec, ports))) {
-        changed.push(root ? 'package.json' : `${owner}/package.json`);
+        changed.push(manifestFile);
       }
     }
     return changed;
@@ -163,7 +178,11 @@ export const ensureAirlockLibrary = (
     if (!placement.isLinked || placement.name === undefined) return changed;
     const rootManifest = await ctx.use(rootManifestOf(project, ports));
     const spec = managerSpec(await packageManager(project, rootManifest, ports));
-    const owners = await ctx.use(importerOwners(project, placement, changedFiles, ports));
+    const files = new Set(changedFiles);
+    for (const file of generated) {
+      if (file.module.startsWith('src/migrated/')) files.add(file.path);
+    }
+    const owners = await ctx.use(importerOwners(project, placement, [...files], ports));
     changed.push(
       ...(await ctx.use(consumerDependencies(project, owners, placement.name, spec, ports))),
     );

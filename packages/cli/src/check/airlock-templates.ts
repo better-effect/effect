@@ -73,10 +73,15 @@ function matches(template: Template, text: string): boolean {
   );
 }
 
+function diffArgument(path: string): string {
+  const word = path.startsWith('-') ? `./${path}` : path;
+  return /^[a-zA-Z0-9_./-]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+}
+
 function messageOf(id: string, path: string, version: string, project: ProjectInfo): string {
   const style = `{ importStyle: '${project.importStyle}', extension: '${project.extension}' }`;
   const print = `import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['${id}'].text(${style})))`;
-  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "${print}" | git diff --no-index ${path} -`;
+  return `This file differs from the latest template (written from ${version}, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "${print}" | git diff --no-index ${diffArgument(path)} -`;
 }
 
 export const checkAirlockTemplates = (

@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
-import { op } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
+import { isMissingPath } from '../node-support.ts';
 import type { Ports } from '../ports.ts';
 import type { ImportExtension, ProjectInfo } from '../types.ts';
 import { relativeSpecifier } from '../repair-spec-text.ts';
@@ -57,7 +58,8 @@ export interface AirlockPlacementFacts {
 }
 
 function validPackageName(name: string | undefined): name is string {
-  return name !== undefined && /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/u.test(name);
+  if (name === undefined || name.startsWith('.') || name.startsWith('_')) return false;
+  return /^(?:@(?!\.{1,2}\/)[a-z0-9._-]+\/)?(?!\.{1,2}$)[a-z0-9._-]+$/u.test(name);
 }
 
 function scopeOf(name: string | undefined): string | undefined {
@@ -174,6 +176,8 @@ export const readAirlockPlacement = (
   op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
     const base = await ctx.use(snapshotOf(cwd, manifest, ports));
     const airlocks = await attempt(async () => await ports.fs.list(`${cwd}/airlocks`));
+    if (airlocks.kind !== 'ok' && !isMissingPath(causeOf(airlocks)))
+      return panic(causeOf(airlocks));
     const snapshot = {
       ...base,
       files: [
@@ -215,7 +219,10 @@ export function airlockSpecifier(
   extension: ImportExtension,
 ): string {
   const target = `${placement.moduleFolder}/${module}.ts`;
-  return placement.kind === 'library' && placement.isLinked && placement.name !== undefined
+  return placement.kind === 'library' &&
+    placement.isLinked &&
+    placement.name !== undefined &&
+    !fromFile.startsWith(`${placement.folder}/`)
     ? `${placement.name}/${module}`
     : relativeSpecifier(fromFile, target, extension);
 }

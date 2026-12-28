@@ -66,7 +66,7 @@ export const checkAirlocks = (project: ProjectInfo, ports: Ports): Op<readonly C
           continue;
         }
         const base = name.slice(0, -'.ts'.length);
-        const probe = `${AIRLOCK_DIR}/${base}${PROBE_SUFFIX}`;
+        const probe = `${placement.moduleFolder}/${base}${PROBE_SUFFIX}`;
         await ports.fs.writeText(
           join(project.cwd, probe),
           probeSource(base, union, project.extension),

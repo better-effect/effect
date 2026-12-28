@@ -32,18 +32,22 @@ function withoutComment(line: string): string {
   return line.trimEnd();
 }
 
-const ENTRY = Object.freeze(/^(?:'([^']+)'|"([^"]+)"|([^,'"[\]{}&|>]+))$/u);
+const ENTRY = Object.freeze(/^(?:'([^']*)'|"([^"]*)"|([^,'"[\]{}&|>]+))$/u);
 
 function entryOf(text: string): string | undefined {
   const match = ENTRY.exec(text.trim());
-  return match?.[1] ?? match?.[2] ?? match?.[3];
+  const plain = match?.[3];
+  if (plain !== undefined && /^(?:\*[a-zA-Z0-9_-]+$|[-?](?:\s|$))|:(?:\s|$)/u.test(plain)) {
+    return undefined;
+  }
+  return match?.[1] ?? match?.[2] ?? plain;
 }
 
 function flowPatterns(flow: string): readonly string[] | undefined {
   if (!flow.endsWith(']')) return undefined;
   const items = flow.slice(1, -1).trim().replace(/,$/u, '');
   if (items === '') return [];
-  const token = /\s*('[^']+'|"[^"]+"|[^,'"]+)\s*(?:,|$)/uy;
+  const token = /\s*('[^']*'|"[^"]*"|[^,'"]+)\s*(?:,|$)/uy;
   const result: string[] = [];
   while (token.lastIndex < items.length) {
     const entry = entryOf(token.exec(items)?.[1] ?? '');
@@ -102,7 +106,7 @@ function textPatterns(text: string, problems?: string[]): readonly string[] {
   const start = headers[0];
   if (start === undefined) return [];
   const entries = headers.length === 1 ? sectionPatterns(lines, start) : undefined;
-  if (entries !== undefined) return entries;
+  if (entries !== undefined) return entries.filter((entry) => entry !== '');
   problems?.push(
     `${PNPM_WORKSPACE_FILE}:${String(start + 1)}: invalid or unsupported packages list`,
   );
@@ -168,6 +172,7 @@ interface WorkspaceWalk {
   readonly root: string;
   readonly patterns: readonly string[];
   readonly folders: Set<string>;
+  readonly listings: Map<string, readonly string[]>;
   readonly ports: Ports;
 }
 
@@ -179,24 +184,30 @@ function isWorkspaceFolder(
   return folder !== '' && names.includes('package.json') && coversFolder(folder, patterns);
 }
 
-const walkWorkspace = (walk: WorkspaceWalk, folder: string, depth: number): Op<void> =>
-  op('walkWorkspace')(async (ctx): Promise<void> => {
-    const { cwd, root, ports, patterns, folders } = walk;
+const namesOf = (walk: WorkspaceWalk, folder: string): Op<readonly string[]> =>
+  op('workspaceNames')(async (): Promise<readonly string[]> => {
+    const { cwd, root, ports } = walk;
     const path = directoryPath(cwd, folder);
     const listed = await attempt(async () => await ports.fs.list(path));
     if (listed.kind !== 'ok') {
       const problem = causeOf(listed);
-      if (isMissingPath(problem)) return;
+      if (isMissingPath(problem)) return [];
       return panic(problem);
     }
     if (ports.fs.realpath !== undefined && (await ports.fs.realpath(path)) !== join(root, folder)) {
-      return;
+      return [];
     }
-    if (isWorkspaceFolder(folder, listed.value, patterns)) {
-      folders.add(folder);
-    }
+    return listed.value;
+  });
+
+const walkWorkspace = (walk: WorkspaceWalk, folder: string, depth: number): Op<void> =>
+  op('walkWorkspace')(async (ctx): Promise<void> => {
+    const { folders, listings, patterns } = walk;
+    const names = listings.get(folder) ?? (await ctx.use(namesOf(walk, folder)));
+    listings.set(folder, names);
+    if (isWorkspaceFolder(folder, names, patterns)) folders.add(folder);
     if (depth === 0) return;
-    for (const name of listed.value) {
+    for (const name of names) {
       if (isSkipped(name) || /[/\\]/u.test(name)) continue;
       await ctx.use(walkWorkspace(walk, posix.join(folder, name), depth - 1));
     }
@@ -227,7 +238,8 @@ const workspaceFolders = (
     const starts = walkStarts(globs);
     if (starts.size === 0) return [];
     const root = (await ports.fs.realpath?.(cwd)) ?? cwd;
-    const walk = { cwd, root, patterns: globs, ports, folders };
+    const listings = new Map<string, readonly string[]>();
+    const walk = { cwd, root, patterns: globs, ports, folders, listings };
     for (const [prefix, depth] of starts) await ctx.use(walkWorkspace(walk, prefix, depth));
     return [...folders].toSorted();
   });

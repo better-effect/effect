@@ -108,10 +108,10 @@ export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOut
   op('checkDuplicates')(async (ctx): Promise<JscpdOutcome> => {
     const placement = await ctx.use(airlockPlacementOf(project, ports));
     const dirs: string[] = [];
-    for (const dir of [
+    for (const dir of new Set([
       ...JSCPD_DIRS,
       ...(placement.kind === 'library' ? [placement.folder] : []),
-    ]) {
+    ])) {
       if (await ports.fs.exists(join(project.cwd, dir))) dirs.push(dir);
     }
     if (dirs.length === 0) return { duplicates: [], unavailable: [] };
