@@ -1,5 +1,11 @@
 import type { ProcessDocs, ProcessPlaces } from '@better-effect/tools-process-docs';
-import { linksIn, section, liveFiles } from '@better-effect/tools-process-docs';
+import {
+  isTaskPage,
+  jobPageKind,
+  linksIn,
+  section,
+  liveFiles,
+} from '@better-effect/tools-process-docs';
 import type { ProcessEntry, ProcessStep } from '../model/lifecycle.ts';
 
 function label(file: string): string {
@@ -20,10 +26,12 @@ const sections = Object.freeze([
 ] as const);
 function categoryOf(file: string, places: ProcessPlaces): ProcessEntry['category'] | undefined {
   if (file === places.entry) return 'Entry';
-  if (file.startsWith(`${places.tasks}/`)) return 'Task';
+  if (isTaskPage(file, places)) return 'Task';
   if (file.startsWith(`${places.routes}/`)) return 'Route';
   if (file.startsWith(`${places.repositorySteps}/`)) return 'Repository step';
-  return file.includes('/responsibilities/') ? 'Responsibility' : undefined;
+  return file.includes('/responsibilities/') || jobPageKind(file, places) === 'responsibility'
+    ? 'Responsibility'
+    : undefined;
 }
 export function entriesOf(docs: ProcessDocs, places: ProcessPlaces): readonly ProcessEntry[] {
   const result: ProcessEntry[] = [];

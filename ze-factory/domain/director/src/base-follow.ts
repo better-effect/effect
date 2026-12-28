@@ -1,3 +1,4 @@
+import { isProcessPath, processLayoutOf, processRoots } from '@better-effect/tools-process-docs';
 import { pageReadersOf, readersOf } from './base-readers.ts';
 import type { WiringContext } from './loop-context.ts';
 import { followsBase } from './self-update.ts';
@@ -20,7 +21,10 @@ export function followOf(
 ): FollowInput {
   const follow = followsBase(c.plan);
   const state = c.cell.get();
-  const { processEntry, processFolder } = c.plan.config;
-  const pages = pageReadersOf(state) === 0 ? [] : [processEntry, processFolder];
-  return { follow, mayMove: readersOf(state) === 0, pages, watched, ignored };
+  const layout = processLayoutOf(c.plan.config);
+  const pages = pageReadersOf(state) === 0 ? [] : processRoots(layout);
+  const found = { follow, mayMove: readersOf(state) === 0, pages, watched, ignored };
+  return layout.jobs === undefined
+    ? found
+    : { ...found, isPage: (path) => isProcessPath(path, layout) };
 }

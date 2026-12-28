@@ -10,13 +10,9 @@ import {
   tableProblems,
   titleProblems,
 } from './form-checks.ts';
+import { jobPageKind, isTaskPage, pagePattern } from './layout.ts';
+import type { JobPageKind, ProcessLayout } from './layout.ts';
 import { section } from './sections.ts';
-
-export interface ProcessLayout {
-  readonly folder: string;
-  readonly entry: string;
-  readonly jobs?: string;
-}
 
 export interface ProcessPlaces extends ProcessLayout {
   readonly tasks: string;
@@ -36,13 +32,12 @@ export interface ProcessPlaces extends ProcessLayout {
 }
 
 export function placesOf(layout: ProcessLayout): ProcessPlaces {
-  const { folder, entry } = layout;
+  const { folder } = layout;
   const knowledge = `${folder}/common-knowledge`;
   const repository = `${folder}/repository`;
   const repositoryConfig = `${repository}/config`;
   return Object.freeze({
-    folder,
-    entry,
+    ...layout,
     tasks: `${folder}/tasks`,
     routes: `${folder}/routes`,
     responsibilities: `${folder}/responsibilities`,
@@ -139,11 +134,8 @@ const FIRST_WORDS: ReadonlyMap<string, readonly string[]> = new Map([
   ['judgment', ['model', 'person', 'none']],
 ]);
 
-const regexSpecial = (): RegExp => /[.*+?^${}()|[\]\\]/gu;
-export const escaped = (text: string): string =>
-  text.replaceAll(regexSpecial(), (char) => `\\${char}`);
-const linkPattern = (folder: string): RegExp =>
-  new RegExp(`\x60(${escaped(folder)}/[^\x60\\s]*\\.md)\x60`, 'gu');
+const linkPattern = (layout: ProcessLayout): RegExp =>
+  new RegExp(`\x60(${pagePattern(layout, '[^\x60\\s]*\\.md')})\x60`, 'gu');
 const SWITCH_LINE = Object.freeze(/^- (?:When|Otherwise)\b/u);
 const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
 const STEP_LINE = Object.freeze(/^\d+\. /u);
@@ -172,7 +164,7 @@ export interface Check {
 }
 
 export const linksIn = (text: string, places: ProcessLayout): readonly string[] =>
-  [...text.matchAll(linkPattern(places.folder))].map(([, named = '']) => named);
+  [...text.matchAll(linkPattern(places))].map(([, named = '']) => named);
 
 const itemsOf = (text: string): readonly string[] =>
   text
@@ -185,16 +177,28 @@ const under = (docs: ProcessDocs, folder: string): readonly string[] =>
 
 const textOf = (docs: ProcessDocs, file: string): string => docs.get(file) ?? '';
 
+const jobPages = (docs: ProcessDocs, p: ProcessPlaces, kind: JobPageKind): readonly string[] =>
+  [...docs.keys()].filter((file) => jobPageKind(file, p) === kind);
+
+const knowledgeFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...under(docs, p.knowledge),
+  ...under(docs, p.repositoryKnowledge),
+  ...jobPages(docs, p, 'knowledge'),
+];
+
 const isReadme = (file: string): boolean => file.endsWith(`/${README}`);
 
 export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
-  [...under(docs, p.responsibilities), ...under(docs, p.repositoryResponsibilities)].filter(
-    (file) => !isReadme(file),
-  );
+  [
+    ...under(docs, p.responsibilities),
+    ...under(docs, p.repositoryResponsibilities),
+    ...jobPages(docs, p, 'responsibility'),
+  ].filter((file) => !isReadme(file));
 
 const taskFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
   ...under(docs, p.tasks),
   ...under(docs, p.repositorySteps),
+  ...jobPages(docs, p, 'task'),
 ];
 
 export const flowFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
@@ -206,9 +210,8 @@ export const flowFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[
 
 export const liveFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
   ...flowFiles(docs, p),
-  ...under(docs, p.knowledge),
+  ...knowledgeFiles(docs, p),
   ...under(docs, p.setup),
-  ...under(docs, p.repositoryKnowledge),
   ...under(docs, p.repositoryConfig),
   ...under(docs, p.repositorySetup),
 ];
@@ -332,7 +335,7 @@ function flowLinks(file: string, text: string, p: ProcessPlaces): readonly strin
   if (file === p.entry || file.startsWith(`${p.routes}/`)) {
     return linksIn(section(text, 'switch') ?? '', p);
   }
-  if (file.startsWith(`${p.tasks}/`) || file.startsWith(`${p.repositorySteps}/`)) {
+  if (isTaskPage(file, p) || file.startsWith(`${p.repositorySteps}/`)) {
     return linksIn(section(text, 'steps') ?? '', p);
   }
   return linksIn(section(text, 'then') ?? '', p);
@@ -419,7 +422,7 @@ function agentsProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
   return [
     ...switchProblems(p.entry, text),
     ...itemsOf(section(text, 'switch') ?? '')
-      .filter((line) => !line.includes(`\`${p.tasks}/`))
+      .filter((line) => !linksIn(line, p).some((link) => isTaskPage(link, p)))
       .map((line) => `${p.entry}: no task: ${line}`),
   ];
 }
@@ -429,7 +432,12 @@ function looseFiles(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
     .filter((file) => file.startsWith(`${p.folder}/`))
     .filter((file) => !file.slice(p.folder.length + 1).includes('/'))
     .filter((file) => file !== `${p.folder}/${README}`)
-    .map((file) => `${file} is not in a folder`);
+    .map((file) => `${file} is not in a folder`)
+    .concat(
+      jobPages(docs, p, 'loose').map(
+        (file) => `${file} is no task, responsibility or knowledge file of a job`,
+      ),
+    );
 }
 
 const actionsOf = (docs: ProcessDocs, folder: string): readonly (readonly [string, string])[] =>
@@ -476,6 +484,7 @@ function levelProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
 
 const isCore = (file: string, p: ProcessPlaces): boolean =>
   file === p.entry ||
+  jobPageKind(file, p) !== undefined ||
   [p.tasks, p.routes, p.responsibilities, p.knowledge].some((folder) =>
     file.startsWith(`${folder}/`),
   );
@@ -560,7 +569,7 @@ function unknownActions(docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
 }
 
 function missingSetupLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
-  return [...under(docs, p.knowledge), ...under(docs, p.repositoryKnowledge)].flatMap((file) => {
+  return knowledgeFiles(docs, p).flatMap((file) => {
     const text = textOf(docs, file);
     const listed = linksIn(section(text, 'setup') ?? '', p);
     const tools = new Set(actionsIn(text).map((action) => action.split(':')[0] ?? ''));
@@ -600,7 +609,9 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
   );
   const reached = reachedFrom(p.entry, links);
   const points = extensionPoints(p);
-  const knowledge = under(docs, p.knowledge).filter((file) => !file.startsWith(`${p.schemas}/`));
+  const knowledge = [...under(docs, p.knowledge), ...jobPages(docs, p, 'knowledge')].filter(
+    (file) => !file.startsWith(`${p.schemas}/`),
+  );
   const check = (id: string, title: string, problems: readonly string[]): Check => ({
     id,
     title,
@@ -641,9 +652,7 @@ export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly 
     check(
       'knowledge',
       'no knowledge file has the tags when, do or then',
-      [...under(docs, p.knowledge), ...under(docs, p.repositoryKnowledge)].flatMap((file) =>
-        flowTagProblems(file, textOf(docs, file)),
-      ),
+      knowledgeFiles(docs, p).flatMap((file) => flowTagProblems(file, textOf(docs, file))),
     ),
     check(
       'form',

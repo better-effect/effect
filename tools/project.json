@@ -25,6 +25,7 @@
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
       "{workspaceRoot}/ai-sdlc/**/*",
+      "{workspaceRoot}/ze-factory/jobs/*/docs/**/*",
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",

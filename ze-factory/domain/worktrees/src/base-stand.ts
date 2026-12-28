@@ -48,7 +48,8 @@ function mayMoveTo(
     if (input.mayMove !== true) return false;
     const pages = input.pages ?? [];
     if (pages.length === 0) return true;
-    return (await ctx.use(git.changedFiles(move.head, move.target, pages))).length === 0;
+    const { isPage = () => true } = input;
+    return !(await ctx.use(git.changedFiles(move.head, move.target, pages))).some(isPage);
   });
 }
 
