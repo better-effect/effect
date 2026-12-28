@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T220214Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved PR #5380 at b325fbeaa59b9e497be9884f6a14574a90b61803 with no findings. The six changes match Q499 A. The owner merges the process change. AC-6 evidence comes from CI and director gates, with no separate pnpm check run.",
+  "verification": "I compared inputs/issue.md, body-history.json, markers.txt and issue-comments.json with inputs/pr.json, branch.md, files-changed.txt and diff.patch. The last edit preceded approval. All 18 additions concern indexing and fall within the six authorized files. inputs/frozen-diff.md reports no frozen commit. I read sync-pr.md, sources.md, check-a-sync-pr.md, open-the-sync-pr.md, repair-a-returned-sync-pr.md and sync-the-spec-mirror.md in full at b325fbeaa59b9e497be9884f6a14574a90b61803. I traced the callers and build actions and walked the pending DL-623 row, omitted index edit, duplicate and misplaced links, absent index, prose references and repeat repair against an updated base. The changes preserve mirror fidelity and conditional test scope. No implementation, generated files, test changes, migration, API or budget changes. inputs/pr-checks.json shows success for Static checks, Unit tests, CLI tests, CLI e2e, all four Tools tests shards, Gates and Runtime smoke. inputs/gate-logs/index.md lists no local logs. The archived GREEN logs listed in inputs/wip-branch.md at b552f6abdf report clean-room 0 shared lines, changed-lint 0 files and 0 findings, successful repository gates and no vocabulary findings in touched files. No standalone pnpm check result is claimed. inputs/pr-threads.json, pr-comments.json, pr-review-comments.json and pr-reviews.json show zero threads, comments and reviews.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 1 by gpt-6.3-astra"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/sync-pr.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/code-review/check-a-sync-pr.md",
+      "ai-sdlc/responsibilities/improve/open-the-sync-pr.md",
+      "ai-sdlc/responsibilities/improve/repair-a-returned-sync-pr.md",
+      "ai-sdlc/responsibilities/improve/sync-the-spec-mirror.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/tasks/sync-the-specs.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md",
+      "ai-sdlc/responsibilities/improve/tell-issues-what-changed.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+        "missing": "The process change rule did not say who checks for another open process PR when the PR body records that the check was not done. The one-process-pr-at-a-time rule assigns it to the sweep."
+      }
+    ]
+  }
+}
