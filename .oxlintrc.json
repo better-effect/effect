@@ -1484,6 +1484,7 @@
         "ze-factory/apps/tap-bridge/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",
+        "ze-factory/contracts/job/src/**/*.ts",
         "ze-factory/contracts/model/src/**/*.ts",
         "ze-factory/contracts/ports/src/**/*.ts",
         "ze-factory/contracts/session-host/src/**/*.ts",
