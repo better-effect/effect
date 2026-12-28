@@ -2,7 +2,7 @@ import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { PullSnapshot, ResultEffect } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
-import { readLedger } from '../src/effects.ts';
+import { readLedger } from '../src/ledger-safe.ts';
 import { runBench, runOf, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench, BenchSeed } from '../src/testkit/effects-bench.ts';
 
@@ -70,7 +70,7 @@ async function ledgerLines(bench: Bench): Promise<readonly string[]> {
     : [];
 }
 
-describe('stage copy after a write: unit tests generated from this BDD description: Given a result with a swap or an open PR and an issue whose open PR starts with Closes #<n>, When runEffects writes the effect, Then the runner copies the stage label of the issue to the PR after the done line, keeps the other labels, copies again on a resume whose write landed, and a failed copy leaves the swap, the ledger and the end of the run as they were', () => {
+describe('the stage label copied to the PR', () => {
   it('[EFSC-01] a swap sets the new stage label on the PR, removes the old one, keeps scope:tools, logs stage-copied, and the ledger holds only the four lines of the two effects (valid)', async () => {
     const bench = seedBench(swapSeed());
     const end = await runBench(bench, { [BODY]: PLAN_READY });
