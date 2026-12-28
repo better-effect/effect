@@ -124,6 +124,17 @@ function isProbe(value: unknown): value is Probe {
   return typeof value === 'object' && value !== null && 'lambda' in value && 'calls' in value;
 }
 
+async function runProbe(dir: string): Promise<Probe> {
+  const ran = await realPorts.exec.run(
+    process.execPath,
+    ['--conditions=@better-effect/source', 'probe.ts'],
+    dir,
+  );
+  if (ran.code !== 0) unreachable(`probe failed (${String(ran.code)}): ${ran.stderr}`);
+  const parsed: unknown = JSON.parse(ran.stdout);
+  return isProbe(parsed) ? parsed : unreachable(`probe printed ${ran.stdout}`);
+}
+
 async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
@@ -146,13 +157,7 @@ async function fixture(): Promise<Fixture> {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
       probe: async () => {
-        probed ??= realPorts.exec
-          .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
-          .then((r) => {
-            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
-            const parsed: unknown = JSON.parse(r.stdout);
-            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
-          });
+        probed ??= runProbe(dir);
         return await probed;
       },
     };
@@ -196,7 +201,7 @@ describe('generate', () => {
     ]);
     expect(result.every((f) => f.status === 'written')).toBe(true);
     expect(await readFileText(dir, 'airlocks/unknown.ts')).toBe(
-      `// better-effect template ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
+      `// better-effect template airlocks/unknown.ts ${CLI_VERSION}\n${TEMPLATES['airlocks/unknown.ts'].text(PACKAGES_STYLE)}`,
     );
   });
 
@@ -297,8 +302,9 @@ describe('generate', () => {
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      if (packages.includes("from '@better-effect/"))
-        expect(kit).toContain("from '@better-effect/kit'");
+      const source =
+        id === 'airlocks/sql-failures.ts' ? '@better-effect/kit/core' : '@better-effect/kit';
+      if (packages.includes("from '@better-effect/")) expect(kit).toContain(`from '${source}'`);
     }
   });
 
