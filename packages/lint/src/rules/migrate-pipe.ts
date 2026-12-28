@@ -170,6 +170,11 @@ export function pipeUseOf(context: Context, call: NodeRecord, bindings: Bindings
   return isRecord(callee) && isMethodPipeCallee(callee) ? 'manual' : 'none';
 }
 
+export function isReportedPipe(context: Context, call: NodeRecord): boolean {
+  const imported = effectBindingsOf(context.sourceCode.ast);
+  return classify(context, call, imported).kind !== 'none';
+}
+
 function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings): boolean {
   const stack: NodeRecord[] = [...childNodes(root)];
   while (stack.length > 0) {
