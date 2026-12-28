@@ -420,6 +420,9 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
+          "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+          "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+          "packages/stream/src/source.ts": ["Operator", "Source"],
           "packages/sync/src/gate.ts": [
             "GATE_DEFAULTS",
             "Gate",
@@ -909,6 +912,9 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+              "packages/stream/src/source.ts": ["Operator", "Source"],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
                 "Gate",
@@ -1333,6 +1339,9 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+              "packages/stream/src/source.ts": ["Operator", "Source"],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
                 "Gate",
@@ -1375,6 +1384,7 @@
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",
+        "packages/stream/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
