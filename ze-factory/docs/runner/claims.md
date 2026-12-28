@@ -392,7 +392,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 - Another run id, no such receipt, and the lease is in the future: that run is live. Do not beat it and do not take it over. The slot is `idle`.
 - Another run id, no such receipt, and the lease is in the past: take the claim over as any expired claim.
 - A claim marker with no `run=` field comes from before run ids. No receipt can name its run, so only its lease decides: live means `idle`, past means an expired claim.
-- One exception lets a claim go before its lease ends: a run that beats for two hours with no new commit and no new comment on the item is stuck (`ai-sdlc/common-knowledge/healing/signs.md`). Only the heal process or the runner of its machine stops it.
+- One exception lets a claim go before its lease ends: a run that beats for two hours with no new commit and no new comment on the item is stuck. The signs of the heal job name it too. Only the heal process or the runner of its machine stops it.
 
 ## A second pass of a missed move
 
