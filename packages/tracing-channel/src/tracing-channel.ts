@@ -22,7 +22,7 @@ export interface TracingChannelContext {
 }
 
 /**
- * Makes the context field whose run hook publishes each named op on the `TracingChannel`.
+ * Makes the context field whose run hook publishes each named op on the Node.js `TracingChannel`.
  *
  * @see https://better-effect.dev/api/tracing-channel/tracingChannel
  */
