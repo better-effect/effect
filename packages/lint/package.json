@@ -43,6 +43,7 @@
     }
   },
   "scripts": {
+    "gen:compat": "node scripts/compat/gen-compat.ts",
     "gen:presets": "node src/gen-oxlint-presets.ts",
     "gen:catalogue": "node scripts/catalogue/gen-catalogue.ts"
   },

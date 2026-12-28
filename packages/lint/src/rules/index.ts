@@ -100,6 +100,8 @@ import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
+import { COMPAT_RULE_MARKERS } from '../compat/generated.ts';
+import { compatRule } from '../compat/rule.ts';
 
 const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unsafe-transient': noUnsafeTransientRule,
@@ -202,6 +204,11 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'transient-flag': transientFlagRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
+  ...Object.freeze(
+    Object.fromEntries(
+      Object.entries(COMPAT_RULE_MARKERS).map(([id, marker]) => [id, compatRule(id, marker)]),
+    ),
+  ),
 });
 
 export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
