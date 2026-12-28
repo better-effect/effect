@@ -172,7 +172,9 @@ describe('airlock library', () => {
       LIBRARY_MANIFEST,
     );
     const text = world.files.get('/p/libs/airlocks/src/unknown.ts') ?? '';
-    expect(text.split('\n')[0]).toBe(`// better-effect template ${CLI_VERSION}`);
+    expect(text.split('\n')[0]).toBe(
+      `// better-effect template airlocks/unknown.ts ${CLI_VERSION}`,
+    );
     expect(text).toContain('class UnknownFailure');
   });
 
@@ -467,5 +469,63 @@ describe('airlock library', () => {
     const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
     expect(result.unknownFailureSites).toStrictEqual([{ file: APP_MAIN, line: 3 }]);
     expect(await readFileText(dir, APP_MAIN)).toContain("from '@acme/airlocks/unknown'");
+  });
+
+  it('[ALB-16] a literal app gets the dependency even without a changed importer', async () => {
+    for (const changed of [[], ['apps/web/src/main.ts']]) {
+      const world = fakeWorld({
+        files: {
+          '/p/package.json': '{"name":"@acme/root"}',
+          '/p/pnpm-lock.yaml': '',
+          '/p/pnpm-workspace.yaml': 'packages:\n- apps/web\n# shared\n- libs/*/\n',
+          '/p/apps/web/package.json': '{"name":"web"}',
+          '/p/apps/web/src/main.ts': NAMED_IMPORT,
+        },
+      });
+      const generated = [
+        {
+          module: 'airlocks/unknown.ts',
+          path: 'libs/airlocks/src/unknown.ts',
+          status: 'written',
+        },
+      ] as const;
+      await expect(
+        valueOfOp(ensureAirlockLibrary(project, generated, changed, world.ports)),
+      ).resolves.toStrictEqual(['apps/web/package.json', 'libs/airlocks/package.json']);
+      expect(JSON.parse(world.files.get('/p/apps/web/package.json') ?? 'null')).toStrictEqual({
+        name: 'web',
+        dependencies: { '@acme/airlocks': 'workspace:*' },
+      });
+      expect(world.files.get('/p/package.json')).toBe('{"name":"@acme/root"}');
+      await expect(
+        valueOfOp(ensureAirlockLibrary(project, generated, changed, world.ports)),
+      ).resolves.toStrictEqual([]);
+    }
+  });
+
+  it('[ALB-17] an existing library below apps never depends on itself', async () => {
+    const saved = '{"name":"@team/doors"}';
+    const world = fakeWorld({
+      files: {
+        '/p/pnpm-workspace.yaml': "packages: ['apps/**']",
+        '/p/apps/team/airlocks/package.json': saved,
+        '/p/apps/team/web/package.json': '{"name":"web"}',
+      },
+    });
+    const generated = [
+      {
+        module: 'airlocks/unknown.ts',
+        path: 'apps/team/airlocks/src/unknown.ts',
+        status: 'written',
+      },
+    ] as const;
+    await expect(
+      valueOfOp(ensureAirlockLibrary(project, generated, [], world.ports)),
+    ).resolves.toStrictEqual(['apps/team/web/package.json']);
+    expect(world.files.get('/p/apps/team/airlocks/package.json')).toBe(saved);
+    expect(JSON.parse(world.files.get('/p/apps/team/web/package.json') ?? 'null')).toStrictEqual({
+      name: 'web',
+      dependencies: { '@team/doors': '*' },
+    });
   });
 });

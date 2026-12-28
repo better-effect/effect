@@ -41,7 +41,7 @@ const LIBRARY_BASE = {
   'src/a.ts': 'export const a = 1;\n',
 };
 
-const OLD_VERSION_LINE = '// better-effect template 0.0.1\n';
+const OLD_VERSION_LINE = '// better-effect template airlocks/unknown.ts 0.0.1\n';
 
 const LIBRARY_UNKNOWN = 'libs/airlocks/src/unknown.ts';
 

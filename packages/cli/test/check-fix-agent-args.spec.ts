@@ -105,8 +105,10 @@ afterAll(cleanupProjects);
 
 function problemOf(args: readonly string[]): string {
   const parsed = parseCheckArgs(args);
-  expect(parsed.ok).toBe(false);
-  return parsed.ok ? '' : (parsed.message.split('Usage:')[0] ?? '');
+  expect(parsed).toMatchObject({ kind: 'failure' });
+  return 'error' in parsed && typeof parsed.error === 'string'
+    ? (parsed.error.split('Usage:')[0] ?? '')
+    : '';
 }
 
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
@@ -141,14 +143,14 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     [['--agent=codex', '--fix', '--yes'], 'codex'],
   ] as const) {
     it(`[AG-01] the arguments ${JSON.stringify(args)} choose the agent`, () => {
-      expect(parseCheckArgs(args)).toMatchObject({ ok: true, options: { fix: true, fixAgent } });
+      expect(parseCheckArgs(args)).toMatchObject({ kind: 'ok', value: { fix: true, fixAgent } });
     });
   }
 
-  it('[AG-01] [regression] without --agent the options name no agent', () => {
+  it('[AG-01] without --agent the options name no agent', () => {
     expect(parseCheckArgs(['--fix'])).toStrictEqual({
-      ok: true,
-      options: { strict: false, json: false, fix: true },
+      kind: 'ok',
+      value: { strict: false, json: false, fix: true },
     });
   });
 
@@ -175,15 +177,15 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     await expectNoCheckRan(args);
   });
 
-  it('[AG-02] [regression] a bare --agent still names --format=agent', async () => {
+  it('[AG-02] a bare --agent still names --format=agent', async () => {
     expect(problemOf(['--agent'])).toContain('--agent is now --format=agent');
     await expectNoCheckRan(['--agent']);
   });
 
   it('[AG-03] file arguments are kept in the given order', () => {
     expect(parseCheckArgs(['--fix', 'src/b.ts', 'src/a.ts'])).toMatchObject({
-      ok: true,
-      options: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
+      kind: 'ok',
+      value: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
     });
   });
 
@@ -192,7 +194,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     await expectNoCheckRan(['src/a.ts']);
   });
 
-  it('[AG-03] [regression] --fix still conflicts with --format=json', () => {
+  it('[AG-03] --fix still conflicts with --format=json', () => {
     expect(problemOf(['--fix', '--format=json'])).toContain(
       '--fix cannot be combined with --format=json',
     );
