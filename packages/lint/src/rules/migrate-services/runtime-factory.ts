@@ -9,7 +9,8 @@ import {
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { declaredVariablesAt, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
-import { descendantsOf, enclosingFunction } from './edits.ts';
+import { enclosingFunction } from './edits.ts';
+import { returnedExpression } from './returns.ts';
 import { directMemberFindings, slotOf } from './runtime-member.ts';
 import type { RuntimeFinding, ValueSlot } from './runtime-member.ts';
 
@@ -85,16 +86,6 @@ function isReturned(fn: NodeRecord, value: NodeRecord): boolean {
   return fn['body'] === value || parentOf(value)?.['type'] === 'ReturnStatement';
 }
 
-function isOnlyReturn(fn: NodeRecord, value: NodeRecord): boolean {
-  const body = fn['body'];
-  if (body === value) return true;
-  if (!isRecord(body)) return false;
-  const returns = descendantsOf(body).filter(
-    (node) => node['type'] === 'ReturnStatement' && enclosingFunction(node) === fn,
-  );
-  return returns.length === 1;
-}
-
 function isExported(reference: NodeRecord): boolean {
   const type = parentOf(reference)?.['type'];
   return type === 'ExportSpecifier' || type === 'ExportDefaultDeclaration';
@@ -120,7 +111,7 @@ export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): Facto
   const consumers = referencesOf(sourceCode, factory.declaration, factory.id)
     .filter((reference) => !isExported(reference))
     .map(consumerOf);
-  const isProved = !slot.branched && !factory.branched && isOnlyReturn(fn, slot.node);
+  const isProved = !slot.branched && !factory.branched && returnedExpression(fn) === slot.node;
   return {
     holders: consumers.flatMap((consumer) => consumer.holders),
     findings: consumers.flatMap((consumer) => consumer.findings),
