@@ -27,7 +27,7 @@ function reads(tracker: ReturnType<typeof fakeTracker>): number {
 }
 
 async function sleeping(clock: ReturnType<typeof fakeClock>, count: number): Promise<void> {
-  while (clock.pending.length < count) await Promise.resolve();
+  while (clock.pending().length < count) await Promise.resolve();
 }
 
 async function textOf(

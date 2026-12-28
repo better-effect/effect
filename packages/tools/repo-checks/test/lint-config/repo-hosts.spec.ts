@@ -46,6 +46,7 @@ const OXLINT_BORROWED = new Set([
   'local/no-guard-copy',
   'local/no-shared-copy',
   'local/no-constant-copy',
+  'local/no-pass-through-module',
   'local/no-literal-expect',
   'local/no-file-wide-disable',
   'local/exact-message-assertion',

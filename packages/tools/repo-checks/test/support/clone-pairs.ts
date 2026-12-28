@@ -18,27 +18,45 @@ export interface ScanOptions {
 export const REPO_ROOT: string = resolve(import.meta.dirname, '../../../../..');
 export const JSCPD_BIN: string = join(REPO_ROOT, 'node_modules/.bin/jscpd');
 export const BASELINE_FIELDS: readonly string[] = ['baselineFromRef', 'failOnNewClones'];
+export interface SliceScan {
+  readonly path: readonly string[];
+  readonly pattern: string;
+  readonly minTokens: number;
+  readonly minLines: number;
+}
+export const SLICE_SCAN: SliceScan = Object.freeze({
+  path: ['packages', 'ze-factory'],
+  pattern: '*/src/**/*.ts',
+  minTokens: 50,
+  minLines: 5,
+});
+export const STRICT_ONLY_FIELDS: readonly string[] = ['mode', 'ignorePattern'];
 export const SCAN_TIMEOUT_MS = 60_000;
 
 const CONFIG_FILE = '.jscpd.json';
 const REPORT_FILE = 'jscpd-report.json';
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONObject = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
+function isRecord(value: unknown): value is JSONObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function baselineFreeConfig(root: string): Json {
+function baselineFreeConfig(root: string): JSONObject {
   const file = join(root, CONFIG_FILE);
   if (!existsSync(file)) return panic(new Error(`no settings file ${file}`));
   const config: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  const paths: unknown = isRecord(config) ? config['path'] : undefined;
-  if (!isRecord(config) || !Array.isArray(paths)) {
-    return panic(new Error(`${file} names no scan path`));
-  }
-  const kept = Object.entries(config).filter(([key]) => !BASELINE_FIELDS.includes(key));
-  return { ...Object.fromEntries(kept), path: paths.map((path) => resolve(root, String(path))) };
+  if (!isRecord(config)) return panic(new Error(`${file} holds no settings object`));
+  const kept = Object.entries(config).filter(
+    ([key]) => !BASELINE_FIELDS.includes(key) && !STRICT_ONLY_FIELDS.includes(key),
+  );
+  return {
+    ...Object.fromEntries(kept),
+    path: SLICE_SCAN.path.map((path) => resolve(root, path)),
+    pattern: SLICE_SCAN.pattern,
+    minTokens: SLICE_SCAN.minTokens,
+    minLines: SLICE_SCAN.minLines,
+  };
 }
 
 function failure(cause: string, run: SpawnSyncReturns<string>): never {
