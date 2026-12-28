@@ -17,7 +17,7 @@ const moduleOf = (...rows: string[]): string =>
 const wiredOf = (...rows: string[]): string => lines(IMPORTS, WIRED, ...rows);
 
 const wrapper = (operand: string, line: number, spec = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {})`;
+  `run(((effect) => op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {})`;
 const errorsOf = (query: string): string => `<{ errors: ErrorOf<${query}> }>`;
 const LOOKUP = errorsOf('ReturnType<typeof fetchItem>');
 

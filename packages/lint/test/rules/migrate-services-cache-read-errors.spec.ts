@@ -16,7 +16,7 @@ const moduleOf = (...rows: string[]): string =>
 const wiredOf = (...rows: string[]): string => lines(IMPORTS, WIRED, ...rows);
 
 const wrapper = (memo: string, line: number, spec = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt)))), {})`;
+  `run(((effect) => op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${memo}), {})`;
 const errorsOf = (name: string): string => `<{ errors: ErrorOf<ReturnType<typeof ${name}>> }>`;
 
 const invalid: InvalidCase[] = [
@@ -79,7 +79,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: wiredOf(
       'export const c = makeReader();',
-      `export const out = ${wrapper("c('a')", 4, '<{ errors: ErrorOf<ReturnType<typeof c>> | ErrorOf<typeof rt> }>')}.then(unwrap);`,
+      `export const out = ${wrapper("c('a')", 4, '<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>')}.then(unwrap);`,
     ),
   },
   {

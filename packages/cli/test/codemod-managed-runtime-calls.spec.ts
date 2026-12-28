@@ -49,7 +49,7 @@ export const stop = async () => {
 `;
 
 const wrapped = (line: number): string =>
-  `run(op<{ errors: ErrorOf<ReturnType<typeof load>> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(load(id), await use(rt)))), {})`;
+  `run(((effect) => op<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(load(id)), {})`;
 
 const MIGRATED_CALLS = `${WIRED}
 export const read = async (id: string) => {
@@ -140,7 +140,7 @@ async function expectTypedGeneric(failure: string): Promise<void> {
 
 describe('codemod over the calls of a managed runtime', () => {
   it(
-    '[RTC-20] [regression] runPromiseExit, runPromise and dispose are rewritten, type-check and stay on a second run @DL-294',
+    '[RTC-20] runPromiseExit, runPromise and dispose are rewritten, type-check and stay on a second run @DL-294',
     async () => {
       const { dir, text, result } = await migrate(CALLS);
       expect(fromRuntime(text)).toBe(MIGRATED_CALLS);

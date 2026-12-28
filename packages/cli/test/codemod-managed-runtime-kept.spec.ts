@@ -27,6 +27,41 @@ async function expectKept({ rows, findings = [LAYER_FINDING] }: Kept): Promise<v
 
 const KEPT: readonly Kept[] = [
   {
+    name: '[RTC-212] a factory that can end without a runtime stays with its optional run @DL-294',
+    rows: [
+      `function build() { if (load.length > 0) return ${CREATED}; }`,
+      HOLDER,
+      "export const go = async () => await rt?.runPromise(load('a'));",
+    ],
+  },
+  {
+    name: '[RTC-213] a factory behind an assertion keeps its report and the report of each call @DL-294',
+    rows: [
+      FACTORY,
+      "build!().runFork(load('a'));",
+      'const rt = build!();',
+      "rt.runSync(load('b'));",
+    ],
+    findings: [LAYER_FINDING, MEMBER_FINDING, MEMBER_FINDING],
+  },
+  {
+    name: '[RTC-214] a runtime that a factory returns through a variable keeps every report @DL-294',
+    rows: [
+      `function build() { const inner = ${CREATED}; return inner; }`,
+      HOLDER,
+      "rt.runFork(load('a'));",
+    ],
+    findings: [LAYER_FINDING, MEMBER_FINDING],
+  },
+  {
+    name: '[RTC-215] a run of the global use is reported and the runtime stays @DL-294',
+    rows: [
+      `const rt = ${CREATED};`,
+      'export const all = [rt.runPromise(use), rt.runPromiseExit(use.task)];',
+    ],
+    findings: [MEMBER_FINDING, MEMBER_FINDING],
+  },
+  {
     name: '[RTC-174] two unmapped calls keep both reports and the factory report @DL-294',
     rows: [FACTORY, HOLDER, "rt.runSync(load('a'));", "rt.runFork(load('b'));"],
     findings: [LAYER_FINDING, MEMBER_FINDING, MEMBER_FINDING],
