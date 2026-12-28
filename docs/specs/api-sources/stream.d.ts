@@ -32,6 +32,9 @@ import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, NamedErr
  */
 export type Source<T> = AsyncIterable<T> | Iterable<T> | ReadableStream<T>;
 
+/** A function from a source to a stream. An operator is applied by a call: `op(source)`. */
+export type Operator<T, B> = (source: Source<T>) => AsyncIterable<B>;
+
 /** Element type of a source. */
 export type ItemOf<S> = S extends AsyncIterable<infer T> ? T : S extends Iterable<infer T> ? T : S extends ReadableStream<infer T> ? T : never;
 
@@ -82,14 +85,14 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
  * Keeps the elements for which `pred(value, index)` is truthy, in order. A type guard narrows
  * the element type. The predicate is not awaited (an async check is `map` then `filter`).
  */
-export declare function filter<T, S extends T>(src: Source<T>, pred: (value: T, index: number) => value is S): AsyncIterable<S>;
-export declare function filter<T>(src: Source<T>, pred: (value: T, index: number) => unknown): AsyncIterable<T>;
+export declare function filter<T, S extends T>(predicate: (value: T, index: number) => value is S): Operator<T, S>;
+export declare function filter<T>(predicate: (value: T, index: number) => unknown): Operator<T, T>;
 
 /**
- * Calls `f(value, index)` for each element, awaits what it returns, then yields the element
- * unchanged. Never reads ahead of its consumer. A throw or rejection ends the iteration with it.
+ * Calls `effect(value, index, { signal })` for each element, awaits what it returns, then yields the
+ * element unchanged. Never reads ahead of its consumer. A throw or rejection ends the iteration with it.
  */
-export declare function tap<T>(src: Source<T>, f: (value: T, index: number) => unknown): AsyncIterable<T>;
+export declare function tap<T>(effect: (value: T, index: number, context: { readonly signal: AbortSignal }) => unknown): Operator<T, T>;
 
 /**
  * Running state: yields `initial` first, then the state after each element.
@@ -146,7 +149,8 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, options)` returns a stream
  * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(source)`.
  * The source comes later, so nothing gives `T` to the callback: annotate its parameter.
- * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ * `filter` and `tap` are curried too. The operators of this file other than these three are not yet
+ * rewritten to the curried form: see the open item in H12.
  *
  * Two kinds of callback:
  * - Op form: `map((x: Item) => enrich(x), { concurrency: 4, use })(source)`. The callback returns an op;
@@ -154,9 +158,9 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  *   signal). Its typed failures and deps are checked against the enclosing op exactly as `use`
  *   checks them (DL-02). A typed failure passes straight through and ends the enclosing op with the
  *   same typed failure (⚑ D-06; Q-API-stream-05, DL-131).
- * - Plain form: `map(async (x: Item, i, signal) => …)(source)`. The callback returns a value or a promise,
- *   which is awaited; `signal` is the per-element signal. Without `use` a returned op is only a
- *   value (yielded, never run).
+ * - Plain form: `map(async (x: Item, i, { signal }) => …)(source)`, an `Operator`. The callback returns
+ *   a value or a promise, which is awaited; `context.signal` is the per-element signal. Without `use` a
+ *   returned op is only a value (yielded, never run).
  *
  * The callback is called once per element with `this === undefined`. `index` is 0-based, counts
  * every source element and restarts at 0 for each iteration (⚑ D-45 / Q-B-coreconc04-04).
@@ -170,9 +174,9 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  * after the source has ended and every started element has finished.
  */
 export declare function map<T, B>(
-  fn: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
+  fn: (value: T, index: number, context: { readonly signal: AbortSignal }) => B | PromiseLike<B>,
   options?: MapOpOptions,
-): (source: Source<T>) => AsyncIterable<B>;
+): Operator<T, B>;
 export declare function map<T, B, E, R>(
   fn: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
   options: MapOpUseOptions<E, R>,

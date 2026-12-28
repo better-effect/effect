@@ -41,6 +41,12 @@
       "import": "./dist/sql-pg.js",
       "default": "./dist/sql-pg.js"
     },
+    "./stream": {
+      "@better-effect/source": "./src/stream.ts",
+      "types": "./dist/stream.d.ts",
+      "import": "./dist/stream.js",
+      "default": "./dist/stream.js"
+    },
     "./sync": {
       "@better-effect/source": "./src/sync.ts",
       "types": "./dist/sync.d.ts",
@@ -88,6 +94,11 @@
         "import": "./dist/sql-pg.js",
         "default": "./dist/sql-pg.js"
       },
+      "./stream": {
+        "types": "./dist/stream.d.ts",
+        "import": "./dist/stream.js",
+        "default": "./dist/stream.js"
+      },
       "./sync": {
         "types": "./dist/sync.d.ts",
         "import": "./dist/sync.js",
@@ -112,6 +123,7 @@
     "@better-effect/schedule": "workspace:^",
     "@better-effect/schema": "workspace:^",
     "@better-effect/sql-pg": "workspace:^",
+    "@better-effect/stream": "workspace:^",
     "@better-effect/sync": "workspace:^",
     "@better-effect/test": "workspace:^",
     "@better-effect/wire": "workspace:^"

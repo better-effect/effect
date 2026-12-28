@@ -17,6 +17,9 @@
   "sql-pg": {
     "entry": "packages/sql-pg/dist/index.js"
   },
+  "stream": {
+    "entry": "packages/stream/dist/index.js"
+  },
   "sync": {
     "entry": "packages/sync/dist/index.js"
   },
@@ -41,6 +44,10 @@
   },
   "kit/sql-pg": {
     "entry": "packages/kit/dist/sql-pg.js",
+    "standalone": true
+  },
+  "kit/stream": {
+    "entry": "packages/kit/dist/stream.js",
     "standalone": true
   },
   "kit/sync": {

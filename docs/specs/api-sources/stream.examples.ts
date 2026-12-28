@@ -9,7 +9,7 @@ import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
 import { withSpan } from "./otel.js";
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import {
   map, filter, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
@@ -30,7 +30,7 @@ const insertLogs = (rows: LogEntry[]) =>
 export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
-    const nonBlank = filter(lines, (l) => l.trim() !== "");
+    const nonBlank = filter((l: string) => l.trim() !== "")(lines);
     const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });

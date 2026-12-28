@@ -20,6 +20,9 @@
       "path": "../sql-pg/tsconfig.lib.json"
     },
     {
+      "path": "../stream/tsconfig.lib.json"
+    },
+    {
       "path": "../schema/tsconfig.lib.json"
     },
     {

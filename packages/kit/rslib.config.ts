@@ -11,6 +11,7 @@ export default defineConfig({
       schedule: ['./src/schedule.ts'],
       schema: ['./src/schema.ts'],
       'sql-pg': ['./src/sql-pg.ts'],
+      stream: ['./src/stream.ts'],
       sync: ['./src/sync.ts'],
       test: ['./src/test.ts'],
       wire: ['./src/wire.ts'],
