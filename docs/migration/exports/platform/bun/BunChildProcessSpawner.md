@@ -46,7 +46,7 @@ Three re-exports from another package, which itself wraps `child_process`, which
 
 Run a command from an op, with cancellation and a typed failure:
 
-```ts
+```ts reference
 class CommandFailed extends NamedError("CommandFailed")<{ command: string; exitCode: number | null; stderr: string }> {}
 
 const git = (...args: string[]) =>
