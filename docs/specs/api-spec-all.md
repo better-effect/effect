@@ -11534,11 +11534,11 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 | `DEFAULT_MAP_CONCURRENCY` | const `1` | Default `concurrency` of `map` ⚑ Q-API-stream-03 | beta | 0 | none |
 | `DEFAULT_MAX_LINE_LENGTH` | const `1048576` | Default `maxLength` of `splitLines` ⚑ Q-API-stream-04 | beta | 0 | none |
 
-### 2.2 Type-only exports (15)
+### 2.2 Type-only exports (16)
 
 | Types | Contract |
 |---|---|
-| `Source<T>`, `ItemOf<S>` | What operators accept; its element type |
+| `Source<T>`, `ItemOf<S>`, `Operator<T, B>` | What operators accept; its element type; a function from a source to a stream |
 | `UseFn<E, R>` | The body's `use`, as `map` receives it (Q-API-stream-01) |
 | `TimeSource`, `TimeOptions`, `Concurrency` | Time and concurrency inputs (Q-API-stream-02) |
 | `MapOpOptions`, `MapOpUseOptions<E, R>`, `MergeOptions`, `BufferOptions`, `BufferOverflow`, `ChunkOptions`, `ThrottleOptions<T>`, `IdleTimeoutOptions<T>`, `SplitLinesOptions` | Option shapes |
@@ -11552,7 +11552,7 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 | Functions | The frozen set of ⚑ D-45: N-C08-05 (11 operators + 3 terminals: the operator for async work is merged into `map`, Q60, and `batch` is renamed `chunk`) + N-C12-01 (`take`, `takeWhile`, `debounce`) + `idleTimeout` + N-C18-01 (`splitLines` with `maxLength`) = 18 | 18 | at budget; nothing else |
 | Other runtime exports | the failure class of N-C18-01 + CC-15 constants | 1 + 2 | as required |
 | Runtime exports, total | none in G1 (QG-01's 60 is core's) | 21 | — |
-| Type-only exports | do not count (⚑ D-36) | 15 | — |
+| Type-only exports | do not count (⚑ D-36) | 16 | — |
 
 Every function has its own subpath (`@better-effect/stream/map`, ⚑ D-26). An application pays only for what it imports.
 
@@ -11594,6 +11594,9 @@ import type { Op, OpContext, ReturnedDeps, ReturnedError, SleepOptions, NamedErr
  * the source when its own output is iterated, and opens it again for each new iteration.
  */
 export type Source<T> = AsyncIterable<T> | Iterable<T> | ReadableStream<T>;
+
+/** A function from a source to a stream. An operator is applied by a call: `op(source)`. */
+export type Operator<T, B> = (source: Source<T>) => AsyncIterable<B>;
 
 /** Element type of a source. */
 export type ItemOf<S> = S extends AsyncIterable<infer T> ? T : S extends Iterable<infer T> ? T : S extends ReadableStream<infer T> ? T : never;
@@ -11645,14 +11648,14 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
  * Keeps the elements for which `pred(value, index)` is truthy, in order. A type guard narrows
  * the element type. The predicate is not awaited (an async check is `map` then `filter`).
  */
-export declare function filter<T, S extends T>(src: Source<T>, pred: (value: T, index: number) => value is S): AsyncIterable<S>;
-export declare function filter<T>(src: Source<T>, pred: (value: T, index: number) => unknown): AsyncIterable<T>;
+export declare function filter<T, S extends T>(predicate: (value: T, index: number) => value is S): Operator<T, S>;
+export declare function filter<T>(predicate: (value: T, index: number) => unknown): Operator<T, T>;
 
 /**
- * Calls `f(value, index)` for each element, awaits what it returns, then yields the element
- * unchanged. Never reads ahead of its consumer. A throw or rejection ends the iteration with it.
+ * Calls `effect(value, index, { signal })` for each element, awaits what it returns, then yields the
+ * element unchanged. Never reads ahead of its consumer. A throw or rejection ends the iteration with it.
  */
-export declare function tap<T>(src: Source<T>, f: (value: T, index: number) => unknown): AsyncIterable<T>;
+export declare function tap<T>(effect: (value: T, index: number, context: { readonly signal: AbortSignal }) => unknown): Operator<T, T>;
 
 /**
  * Running state: yields `initial` first, then the state after each element.
@@ -11709,7 +11712,8 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, options)` returns a stream
  * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(source)`.
  * The source comes later, so nothing gives `T` to the callback: annotate its parameter.
- * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ * `filter` and `tap` are curried too. The operators of this file other than these three are not yet
+ * rewritten to the curried form: see the open item in H12.
  *
  * Two kinds of callback:
  * - Op form: `map((x: Item) => enrich(x), { concurrency: 4, use })(source)`. The callback returns an op;
@@ -11717,9 +11721,9 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  *   signal). Its typed failures and deps are checked against the enclosing op exactly as `use`
  *   checks them (DL-02). A typed failure passes straight through and ends the enclosing op with the
  *   same typed failure (⚑ D-06; Q-API-stream-05, DL-131).
- * - Plain form: `map(async (x: Item, i, signal) => …)(source)`. The callback returns a value or a promise,
- *   which is awaited; `signal` is the per-element signal. Without `use` a returned op is only a
- *   value (yielded, never run).
+ * - Plain form: `map(async (x: Item, i, { signal }) => …)(source)`, an `Operator`. The callback returns
+ *   a value or a promise, which is awaited; `context.signal` is the per-element signal. Without `use` a
+ *   returned op is only a value (yielded, never run).
  *
  * The callback is called once per element with `this === undefined`. `index` is 0-based, counts
  * every source element and restarts at 0 for each iteration (⚑ D-45 / Q-B-coreconc04-04).
@@ -11733,9 +11737,9 @@ export interface MapOpUseOptions<E, R> extends MapOpOptions {
  * after the source has ended and every started element has finished.
  */
 export declare function map<T, B>(
-  fn: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
+  fn: (value: T, index: number, context: { readonly signal: AbortSignal }) => B | PromiseLike<B>,
   options?: MapOpOptions,
-): (source: Source<T>) => AsyncIterable<B>;
+): Operator<T, B>;
 export declare function map<T, B, E, R>(
   fn: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
   options: MapOpUseOptions<E, R>,
@@ -11994,7 +11998,7 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
 
 ### Element-wise operators
 
-- **S-stream-08** **`map`, `filter`, `tap` keep order and pace.** Each callback is called once per element, in source order, with `(value, index)` and `this === undefined`. `map` awaits what its callback returns, then yields the result; its callback also gets the per-element `signal` as third argument (S-stream-13 to S-stream-15 have its concurrency and op form). `filter` keeps truthy results; `tap` awaits what its callback returns, then yields the element unchanged. None of them reads ahead at the default concurrency of 1: `drain(take(tap(src, f), 3))` calls `f` for exactly three elements. A callback that throws ends the consuming op as a defect with that value. An async check is `map` with an async callback that keeps the element and the answer, followed by `filter`.
+- **S-stream-08** **`map`, `filter`, `tap` keep order and pace.** Each callback is called once per element, in source order, with `(value, index)` and `this === undefined`. The callbacks of `map` and `tap` also get a third argument `{ signal }` with the per-element signal (DL-348). `map` awaits what its callback returns, then yields the result (S-stream-13 to S-stream-15 have its concurrency and op form). `filter` keeps truthy results; `tap` awaits what its callback returns, then yields the element unchanged. None of them reads ahead at the default concurrency of 1: `drain(take(tap(f)(src), 3))` calls `f` for exactly three elements. A callback that throws ends the consuming op as a defect with that value. An async check is `map` with an async callback that keeps the element and the answer, followed by `filter`.
   - Tested by: B-Channel-coreconc01-{04, 07}; B-Stream-coreconc04-{09, 10, 50}.
 - **S-stream-09** **`scan`.** Yields `initial` first and then each new state; an empty source gives `[initial]`. A step that returns a promise is awaited before the next element is pulled.
   - Tested by: B-Stream-coreconc04-20.
@@ -12128,7 +12132,7 @@ const insertLogs = (rows: LogEntry[]) =>
 export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
-    const nonBlank = filter(lines, (l) => l.trim() !== "");
+    const nonBlank = filter((l: string) => l.trim() !== "")(lines);
     const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });
@@ -12272,7 +12276,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 |---|---|---|---|---|
 | C01:77 | `ai-docs/03_stream/20_consuming-streams` | package | recipe on page "Streams": `map`, `filter`, `merge`, `collect`, `drain`, `forEach`, `take`, `takeWhile` | – |
 | C01:79 | `ai-docs/03_stream/20_consuming-streams#normalizedOrders` | package | `map((o): NormalizedOrder => ({ ...o, totalCents: o.subtotalCents + o.shippingCents }))(orderEvents)` | – |
-| C01:80 | `ai-docs/03_stream/20_consuming-streams#paidOrders` | package | `filter(normalizedOrders, (o) => o.status === "paid")` | – |
+| C01:80 | `ai-docs/03_stream/20_consuming-streams#paidOrders` | package | `filter((o) => o.status === "paid")(normalizedOrders)` | – |
 | C01:81 | `ai-docs/03_stream/20_consuming-streams#allOrders` | package | `merge(["US", "CA", "NZ"].map((country) => ordersFor(country)), { concurrency: 2 })` | – |
 | C01:82 | `ai-docs/03_stream/20_consuming-streams#enrichedPaidOrders` | package | `map((o) => enrichOrder(o), { concurrency: 4, use })(paidOrders)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C01:83 | `ai-docs/03_stream/20_consuming-streams#collectedOrders` | package | `const collectedOrders = await use(collect(enrichedPaidOrders))` | – |
@@ -12284,8 +12288,8 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C01:95 | `ai-docs/03_stream/30_encoding#decodeUntyped` | package | `await use(collect(map((l) => JSON.parse(l))(splitLines(text))))` | – |
 | C01:96 | `ai-docs/03_stream/30_encoding#decodeTyped` | package | `await use(collect(map((x) => decode(LogEntry)(x), { use })(map((l) => JSON.parse(l))(splitLines(text)))))` | op form needs the body's `use` (Q-API-stream-01) |
 | C01:99 | `ai-docs/03_stream/30_encoding#decodeBinary` | new-in-be | `map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }))` | – |
-| C01:101 | `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` | package | `map((l) => JSON.parse(l))(filter(splitLines(text), (l) => l.trim() !== ""))` | – |
-| C01:103 | `ai-docs/03_stream/30_encoding#filterAndReencode` | package | `map((e) => JSON.stringify(e) + "\n")(filter(map((x) => decode(LogEntry)(x), { use })(map((l) => JSON.parse(l))(splitLines(text))), (e) => e.level === "error"))` | op form needs the body's `use` (Q-API-stream-01) |
+| C01:101 | `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` | package | `map((l) => JSON.parse(l))(filter((l) => l.trim() !== "")(splitLines(text)))` | – |
+| C01:103 | `ai-docs/03_stream/30_encoding#filterAndReencode` | package | `map((e) => JSON.stringify(e) + "\n")(filter((e) => e.level === "error")(map((x) => decode(LogEntry)(x), { use })(map((l) => JSON.parse(l))(splitLines(text)))))` | op form needs the body's `use` (Q-API-stream-01) |
 | C07:25 | `ai/LanguageModel#streamText` | new-in-be | `for await (const part of await use(stream({ prompt }))) { if (part.type === 'text-delta') write(part.text); if (part.type === 'error') return fail(toAiFailure(part.error)); }` | – |
 | C08:500 | `Channel#map` | package | `@better-effect/stream` `map` (N-C08-05) | – |
 | C08:503 | `Channel#mapEffect` | package | `@better-effect/stream` `map(f, { concurrency })(stream)` (N-C08-05) | – |
@@ -12338,8 +12342,8 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:426 | `Stream#as` | package | `map(() => value)(src)` | – |
 | C12:429 | `Stream#mapEffect` | package | `map((x) => enrich(x), { concurrency: 4, use })(src)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C12:430 | `Stream#flattenEffect` | package | `map((sub) => sub, { concurrency: 4, use })(ops)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
-| C12:433 | `Stream#tap` | package | `tap(src, (x) => metrics.seen(x))` | – |
-| C12:435 | `Stream#tapSink` | package | `tap(src, (x) => audit.write(x))` | – |
+| C12:433 | `Stream#tap` | package | `tap((x) => metrics.seen(x))(src)` | – |
+| C12:435 | `Stream#tapSink` | package | `tap((x) => audit.write(x))(src)` | – |
 | C12:437 | `Stream#switchMap` | package | `switchMap(queries, (q) => search(q))` | – |
 | C12:440 | `Stream#drain` | package | `await use(drain(src))` | – |
 | C12:441 | `Stream#drainFork` | core | `await scope(async (group) => { group.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | – |
@@ -12351,10 +12355,10 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:470 | `Stream#zipLatestAll` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
 | C12:471 | `Stream#zipLatest` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
 | C12:472 | `Stream#zipLatestWith` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield f(x, y); } }` | – |
-| C12:475 | `Stream#filter` | package | `filter(src, (x) => x.active)` | – |
-| C12:476 | `Stream#filterMap` | package | `filter(map(parse)(src), (x) => x !== undefined)` | – |
-| C12:477 | `Stream#filterEffect` | package | `map(([x]) => x)(filter(map(async (x) => [x, await use(isAllowed(x))] as const)(src), ([, ok]) => ok))` | – |
-| C12:478 | `Stream#filterMapEffect` | package | `filter(map((x) => tryEnrich(x), { use })(src), (x) => x !== undefined)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
+| C12:475 | `Stream#filter` | package | `filter((x) => x.active)(src)` | – |
+| C12:476 | `Stream#filterMap` | package | `filter((x) => x !== undefined)(map(parse)(src))` | – |
+| C12:477 | `Stream#filterEffect` | package | `map(([x]) => x)(filter(([, ok]) => ok)(map(async (x) => [x, await use(isAllowed(x))] as const)(src)))` | – |
+| C12:478 | `Stream#filterMapEffect` | package | `filter((x) => x !== undefined)(map((x) => tryEnrich(x), { use })(src))` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | – |
 | C12:484 | `Stream#buffer` | package | `buffer(src, { capacity: 16 })` | – |
 | C12:510 | `Stream#take` | new-in-be | `take(src, 10)` | – |
@@ -12388,7 +12392,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C18:63 | `encoding/Ndjson` | package | `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `map((x) => decode(schema)(x), { use })(…)` for typed lines | op form needs the body's `use` (Q-API-stream-01) |
 | C18:64 | `encoding/Ndjson#NdjsonError` | core | `class BadLine extends NamedError("BadLine")<{ line: number; message: string }> {}`, raised from the parse step: `try { return JSON.parse(l) } catch (e) { return fail(new BadLine({ line, message: String(e) })) }` | – |
 | C18:67 | `encoding/Ndjson#encodeString` | package | `map((v) => JSON.stringify(v) + "\n")(values)` | – |
-| C18:71 | `encoding/Ndjson#decodeString` | package | `map((l) => JSON.parse(l))(filter(splitLines(text), (l) => l.trim() !== ""))` | – |
+| C18:71 | `encoding/Ndjson#decodeString` | package | `map((l) => JSON.parse(l))(filter((l) => l.trim() !== "")(splitLines(text)))` | – |
 | C18:72 | `encoding/Ndjson#decode` | new-in-be | `map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }))` | – |
 | C18:73 | `encoding/Ndjson#decodeSchema` | package | `map((x) => decode(Msg)(x), { use })(map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()))))` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:74 | `encoding/Ndjson#decodeSchemaString` | package | `map((x) => decode(Msg)(x), { use })(map((l) => JSON.parse(l))(splitLines(text)))` | op form needs the body's `use` (Q-API-stream-01) |
@@ -12473,7 +12477,7 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 - Conversion-ledger rows (core | package | new-in-be | adapter) whose target (or reason) names `@better-effect/stream`, its N-ids or its exports: **133**. In the migration map (§7.2, by ledger ref): 133. **Missing: 0.**
 - Behaviour rows (`spec` or `open`) in scope: **73** (spec 53, open 20). Cited by an S rule: 73. **Missing: 0**.
 - B-ids cited that do not exist in a behaviour ledger: 0. S rules: **32**; S rules without a B-id: 0.
-- Runtime exports in `stream.d.ts`: **21** (`DEFAULT_MAP_CONCURRENCY`, `DEFAULT_MAX_LINE_LENGTH`, `map`, `filter`, `tap`, `scan`, `take`, `takeWhile`, `takeUntil`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `debounce`, `idleTimeout`, `LineTooLong`, `splitLines`, `collect`, `drain`, `forEach`). Type-only exports: 15.
+- Runtime exports in `stream.d.ts`: **21** (`DEFAULT_MAP_CONCURRENCY`, `DEFAULT_MAX_LINE_LENGTH`, `map`, `filter`, `tap`, `scan`, `take`, `takeWhile`, `takeUntil`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `debounce`, `idleTimeout`, `LineTooLong`, `splitLines`, `collect`, `drain`, `forEach`). Type-only exports: 16.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - `tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom --module preserve --moduleResolution bundler` (as `phase2/scripts/api-streamconfig/tc/tsconfig.stream.json`, real valibot 1.5.0) on `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: TypeScript 5.9.3: pass (0 errors); TypeScript 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 5.
 - Search for the retired scope prefix (`@` followed by `be/`) over `stream.md`, `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: 0 hits.

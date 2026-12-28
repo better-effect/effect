@@ -21,7 +21,7 @@ const assert = <T extends true>(_: T): void => {};
 // 1. Element types flow through the plain operators.
 const lens = map((s: string) => s.length)(["a", "bb"]);
 assert<Equal<typeof lens, AsyncIterable<number>>>(true);
-const defined = filter([1, undefined, 2], (x): x is number => x !== undefined);
+const defined = filter((x: number | undefined): x is number => x !== undefined)([1, undefined, 2]);
 assert<Equal<typeof defined, AsyncIterable<number>>>(true);
 const small = takeWhile([1, 2, 3], (x): x is 1 | 2 => x < 3);
 assert<Equal<typeof small, AsyncIterable<1 | 2>>>(true);
