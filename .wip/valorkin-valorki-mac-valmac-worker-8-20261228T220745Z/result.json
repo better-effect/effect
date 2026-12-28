@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T220745Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #5380 is ready for the owner to queue at b325fbeaa59b9e497be9884f6a14574a90b61803. DL-623 (Q499 A) reserves this process merge for the owner. Mark #1150 wait:owner.",
+  "verification": "The trusted approval in inputs/pr-comments.json (comment 8165813741) matches the latest head b325fbeaa59b9e497be9884f6a14574a90b61803 in inputs/pr.json and inputs/branch.md. The PR is open, ready and clean. All 13 checks in inputs/pr-checks.json succeeded, including CI, Verdict and review/verdict. The author reported no separate pnpm check run. inputs/pr-threads.json reports zero threads with no error. The PR comments, reviews and inline comments show no outstanding requests. inputs/diff.patch changes exactly the six ai-sdlc files authorized in inputs/issue-comments.json by DL-623. When the index exists on the base, sync and repair add new decision links while preserving pending issue links and require tools tests before push. Review compares source IDs and index links in both directions even when no index page changed. DL-623 and the process path rule reserve merge for the owner.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "ready-for-owner-merge",
+      "bodyFile": "bodies/ready-for-owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 1150,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md"
+    ],
+    "offPath": []
+  }
+}
