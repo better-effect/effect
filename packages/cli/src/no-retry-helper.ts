@@ -12,6 +12,7 @@ import type {
   ImportSpecifier,
   ModuleDeclaration,
   Node,
+  ObjectType,
   ParameterDeclaration,
   SourceFile,
   Statement,
@@ -19,6 +20,7 @@ import type {
   TypeChecker,
   TypeParameter,
   TypeReference,
+  TupleTypeReference,
   TypeNode,
   VariableDeclaration,
   VariableStatement,
@@ -290,7 +292,7 @@ function semanticRestAllowsEmpty(type: Type, seen: readonly Type[] = []): boolea
   if ((type.flags & TypeFlags.Object) === 0) return false;
   const object = type as ObjectType;
   if ((object.objectFlags & ObjectFlags.Tuple) !== 0) {
-    return (type as TypeReference).target.minLength === 0;
+    return (type as TupleTypeReference).target.minLength === 0;
   }
   if ((object.objectFlags & ObjectFlags.Reference) !== 0) {
     const target = (type as TypeReference).target;
