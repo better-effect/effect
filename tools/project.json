@@ -104,6 +104,9 @@
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/llms.ts",
+        "{projectRoot}/scripts/changed-lint-pages.ts",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/vocabulary*",
         "{projectRoot}/scripts/test/lint-api*",
         "{projectRoot}/scripts/test/llms*",
@@ -468,7 +471,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
+        "command": "jscpd --config .jscpd.json || { echo 'Research why this code was copied and which lint rule would prevent it (DL-437).' >&2; exit 1; }"
       }
     },
     "api-changeset": {
@@ -631,6 +634,14 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/doc-sample-run.ts"
+      }
+    },
+    "docs-ci": {
+      "dependsOn": ["doc-samples", { "projects": ["recipes"], "target": "test" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-ci-pins:run"
       }
     },
     "tested-reuse": {

@@ -44,7 +44,8 @@
     "DL-78": "Lint rule ids name the purpose in a verb phrase; rules are renamed with no alias before v1.",
     "DL-467": "Q400 A: the rename hold is lifted; #677, #678 and #679 each add their vocabulary row.",
     "DL-65": "Lint rule bans start with no- and name the bug; no require- prefix (Q-P3-04).",
-    "DL-454": "Shipped ID dep: IdSource, cryptoIds and fakeIds({ seed }); no ctx.randomUUID, no own ID wrapper (owner decision Q383 A)."
+    "DL-454": "Shipped ID dep: IdSource, cryptoIds and fakeIds({ seed }); no ctx.randomUUID, no own ID wrapper (owner decision Q383 A).",
+    "DL-621": "BatchLoaderContext and BatchLoaderResult name the two loader types. DEFAULT_MAX_BATCH and DEFAULT_BATCH_WINDOW keep their names."
   },
   "entries": [
     {
@@ -611,6 +612,38 @@
       "banned": [],
       "context": "A method of IdSource, with the name that Node uses; the table row only, no synonym is banned.",
       "decision": "DL-454"
+    },
+    {
+      "meaning": "the type of a batch loader's shared signal and opening clock and random source",
+      "name": "BatchLoaderContext",
+      "banned": ["LoaderContext"],
+      "context": "The context type belongs to BatchLoader.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the per-key results or wrapped result returned by a batch loader",
+      "name": "BatchLoaderResult",
+      "banned": ["BatchResult"],
+      "context": "The result type describes the loader's answer, not the result of batch.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the default maximum number of keys in a batch loader call",
+      "name": "DEFAULT_MAX_BATCH",
+      "banned": [],
+      "context": "Named default for maxBatch.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
+    },
+    {
+      "meaning": "the default window for collecting batch loader keys",
+      "name": "DEFAULT_BATCH_WINDOW",
+      "banned": [],
+      "context": "Named default for window.",
+      "where": [{ "kind": "export" }],
+      "decision": "DL-621"
     }
   ]
 }
