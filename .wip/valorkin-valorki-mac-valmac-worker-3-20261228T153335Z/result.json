@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261228T153335Z",
+  "outcome": "needs-input",
+  "step": "prove-the-tests-fail",
+  "summary": "Step 1 of 2 for the conflict with main: the conflicting lines of the five files now hold the text of main or of the common base (main-conflicts.md). After the merge of main, the rename goes back on top (plan group C), then the cases SPW-67 to SPW-87. A gate can fail on this intermediate tree: rows.ts imports modules that only main holds.",
+  "change": {
+    "base": "ecb0421f78a4f23532f3e5272c29d54128f50ea3",
+    "message": "test(lint): take the text of main on the conflicting lines before the merge (#768)"
+  },
+  "effects": [],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/commands/commit-messages.md"],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+        "missing": "No typecheck or lint request was made before this first change: the tree is incomplete until main is merged. The requests come before the next change."
+      }
+    ]
+  }
+}
