@@ -106,15 +106,15 @@ describe('doc samples in the agent guide', () => {
         workspace: REPOSITORY_ROOT,
         settings: run,
       });
-      const expectedPages = readPages(REPOSITORY_ROOT, [...run.pages, GUIDE_GLOB, MODEL]);
+      const expectedPages = readPages(REPOSITORY_ROOT, run.pages);
       expect(expectedPages.kind).toBe('ok');
       if (expectedPages.kind !== 'ok') return;
       const guide = expectedPages.value.get(GUIDE) ?? '';
       const model = expectedPages.value.get(MODEL) ?? '';
       const targetSamples =
         samplesOfPage(GUIDE, guide).samples.length + samplesOfPage(MODEL, model).samples.length;
-      expect(run.pages).toContain(GUIDE_GLOB);
-      expect(run.pages).toContain(MODEL);
+      expect(run.pages).toContain('docs/**/*.md');
+      expect([...expectedPages.value.keys()]).toStrictEqual(expect.arrayContaining([GUIDE, MODEL]));
       expect(report.pages).toBe(expectedPages.value.size);
       expect(report.samples).toBeGreaterThanOrEqual(targetSamples);
       expect(targetSamples).toBeGreaterThan(0);
