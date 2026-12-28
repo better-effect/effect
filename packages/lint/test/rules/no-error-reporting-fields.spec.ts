@@ -73,7 +73,9 @@ const RF09_ROWS = [
 
 const RF17_ROWS = [
   IMPORT,
-  "export class A extends NamedError('A')<{}> { constructor() { super({}); const set = (): void => { this.severity = 'warn'; }; set(); } }",
+  "export class Deferred extends NamedError('Deferred')<{}> {",
+  "  constructor() { super({}); const set = (): void => { this.severity = 'warn'; }; set(); }",
+  '}',
 ];
 
 const valid: ValidCase[] = [
@@ -136,6 +138,12 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
+    name: '[RF-17] a write inside an arrow function in the constructor is reported',
+    code: lines(...RF17_ROWS),
+    filename: 'src/sample.ts',
+    errors: [siteAt(RF17_ROWS, 3, 'severity', 'severity')],
+  },
+  {
     name: '[RF-01] a class field with a reporting name is reported on its key, in source order',
     code: lines(...RF01_ROWS),
     filename: 'src/sample.ts',
@@ -187,12 +195,6 @@ const invalid: InvalidCase[] = [
     options: [{ fieldNames: ['retryable'] }],
     errors: [siteAt(RF09_ROWS, 2, 'retryable', 'retryable')],
   },
-  {
-    name: '[RF-17] a write inside an arrow function in the constructor is reported',
-    code: lines(...RF17_ROWS),
-    filename: 'src/sample.ts',
-    errors: [siteAt(RF17_ROWS, 2, 'severity', 'severity')],
-  },
 ];
 
 runRuleCases(
@@ -234,7 +236,7 @@ describe('no-error-reporting-fields options', () => {
   });
 
   it('[RF-10] [regression] the default names and options are named constants', () => {
-    expect([...DEFAULT_REPORTING_FIELD_NAMES]).toEqual([
+    expect([...DEFAULT_REPORTING_FIELD_NAMES]).toStrictEqual([
       'severity',
       'exitCode',
       'logLevel',
@@ -264,13 +266,13 @@ describe('no-error-reporting-fields catalogue row', () => {
 
   it('[RF-11] the row holds one message, reportingField, with the pinned words', () => {
     const row = rowOf(NAME);
-    expect(Object.keys(row?.messages ?? {})).toEqual(['reportingField']);
-    expect(row?.messages['reportingField']).toEqual({ what: WHAT, fix: FIX });
-    expect(messagesOf(NAME)).toEqual({ reportingField: `${WHAT}. Fix: ${FIX}` });
+    expect(Object.keys(row?.messages ?? {})).toStrictEqual(['reportingField']);
+    expect(row?.messages['reportingField']).toStrictEqual({ what: WHAT, fix: FIX });
+    expect(messagesOf(NAME)).toStrictEqual({ reportingField: `${WHAT}. Fix: ${FIX}` });
   });
 
   it('[RF-11] the rule is registered and carries the catalogue messages', () => {
     expect(rules[NAME]).toBe(noErrorReportingFieldsRule);
-    expect(noErrorReportingFieldsRule.meta?.messages).toEqual(messagesOf(NAME));
+    expect(noErrorReportingFieldsRule.meta?.messages).toStrictEqual(messagesOf(NAME));
   });
 });
