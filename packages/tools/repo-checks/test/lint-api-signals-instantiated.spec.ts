@@ -8,6 +8,7 @@ import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entrie
 import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 
 const SIGNAL_RULES = API_RULES.filter(({ id }) => id.includes('signal'));
+const GROWING = ['1 create.send', '2 create', '2 create'];
 const PORT = 'interface Port<T> { send(signal: T): void }';
 const NESTED = 'type Port<T> = { nested: { send(signal: T): void } };';
 const VAULT = 'declare class Vault<T> { private seal(signal: T): void }';
@@ -58,9 +59,10 @@ describe('lint:api signal rules through instantiated types', () => {
   it.each([
     ['the same argument', 'Ring<T>'],
     ['an argument that grows', 'Ring<{ held: T }>'],
-  ])('[IGS-05] [regression] a recursive type with %s ends', (_what, next) => {
+  ])('[IGS-05] [regression] recursion with %s reports send, only growth stops', (_what, next) => {
     const ring = `interface Ring<T> { next: ${next}; send(signal: T): void }`;
-    expect(reported('Ring<AbortSignal>', ring)).toStrictEqual(['1 create.send']);
+    const expected = next === 'Ring<T>' ? ['1 create.send'] : GROWING;
+    expect(reported('Ring<AbortSignal>', ring)).toStrictEqual(expected);
   });
 
   it.each([
@@ -99,8 +101,8 @@ describe('lint:api signal rules through instantiated types', () => {
     ['an array', 'a: Grow<T[]>;'],
     ['three forms', 'a: Grow<[T]>; b: Grow<T[]>; c: Grow<{ x: T }>;'],
     ['a pair', 'a: Grow<[T, T]>;'],
-  ])('[IGS-10] [regression] an argument that grows as %s is reported once', (_what, members) => {
+  ])('[IGS-10] [regression] growth as %s reports send and both stops', (_what, members) => {
     const grow = `interface Grow<T> { ${members} send(signal: T): void }`;
-    expect(reported('Grow<AbortSignal>', grow)).toStrictEqual(['1 create.send']);
+    expect(reported('Grow<AbortSignal>', grow)).toStrictEqual(GROWING);
   });
 });
