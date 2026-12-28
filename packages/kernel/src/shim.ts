@@ -66,7 +66,7 @@ function createSubscribe(): (
   const guardOf = (source: AbortSignal): Guard => {
     const known = guards.get(source);
     if (known !== undefined) return known;
-    const hearers = new Set<() => void>();
+    const hearers = new Set<(event?: unknown) => void>();
     let seen: unknown;
     const backup = (event: unknown): void => {
       if (isSyntheticAbort(event)) return;
