@@ -22,16 +22,42 @@ export async function collect<T>(source: AsyncIterable<T>): Promise<T[]> {
   return values;
 }
 
-export async function* counting(limit: number, log: string[]): AsyncGenerator<number, undefined> {
-  try {
+export interface Counted {
+  readonly closes: () => number;
+  readonly [Symbol.asyncIterator]: () => AsyncIterator<number, undefined>;
+}
+
+export function counting(limit: number, log: string[]): Counted {
+  async function* values(): AsyncGenerator<number, undefined> {
     for (let value = 1; value <= limit; value += 1) {
       log.push(`pull ${String(value)}`);
       yield await Promise.resolve(value);
     }
-  } finally {
-    log.push('close');
+    return undefined;
   }
-  return undefined;
+  const generator = values();
+  let closes = 0;
+  let finished = false;
+  const iterator: AsyncIterator<number, undefined> = {
+    next: async () => {
+      const result = await generator.next();
+      if (result.done === true && !finished) {
+        finished = true;
+        log.push('close');
+      }
+      return result;
+    },
+    return: async (value) => {
+      closes += 1;
+      log.push('close');
+      finished = true;
+      return generator.return(value);
+    },
+  };
+  return {
+    [Symbol.asyncIterator]: () => iterator,
+    closes: () => closes,
+  };
 }
 
 export async function* held(
