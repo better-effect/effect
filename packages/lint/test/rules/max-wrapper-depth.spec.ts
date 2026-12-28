@@ -115,6 +115,96 @@ const earlierDeclaratorCases: readonly InvalidCase[] = EARLIER_DECLARATORS.map(
   },
 );
 
+const ORDER_SETUP = lines(
+  "const ops = [op('a')(async () => 1), op('b')(async () => 2)];",
+  "const names = ['a', 'b'];",
+  'let i = 0;',
+);
+
+interface OrderCase {
+  readonly name: string;
+  readonly call: string;
+  readonly inner?: string;
+}
+
+const ORDER_CASES: readonly OrderCase[] = [
+  {
+    name: '[SPW-116] an outer span name that advances the index gets no suggestion',
+    call: 'withSpan(names[i++], retry(timeout(ops[i], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-117] a middle span name that advances the index gets no suggestion',
+    call: 'retry(withSpan(names[i++], timeout(ops[i], 500)), { times: 2 })',
+  },
+  {
+    name: '[SPW-118] a span name read before the op advances the index gets no suggestion',
+    call: 'withSpan(names[i], retry(timeout(ops[i++], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-119] a span name that is not a literal gets no suggestion',
+    call: 'withSpan(names[0], retry(timeout(ops[0], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-120] a template span name with an expression gets no suggestion',
+    call: 'withSpan(`load-${i}`, retry(timeout(ops[i++], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-121] [regression] a literal span name keeps the suggestion',
+    call: "withSpan('load', retry(timeout(ops[i++], 500), { times: 2 }))",
+    inner: 'timeout(ops[i++], 500)',
+  },
+  {
+    name: '[SPW-122] [regression] an innermost span that moves as a whole keeps the suggestion',
+    call: 'retry(timeout(withSpan(names[i++], ops[i]), 500), { times: 2 })',
+    inner: 'withSpan(names[i++], ops[i])',
+  },
+  {
+    name: '[SPW-123] [regression] a template span name with no expression keeps the suggestion',
+    call: 'withSpan(`load`, retry(timeout(ops[i], 500), { times: 2 }))',
+    inner: 'timeout(ops[i], 500)',
+  },
+  {
+    name: '[SPW-124] [regression] an argument after the inner call keeps the suggestion',
+    call: "withSpan('load', retry(timeout(ops[i], 500), { times: i++ }))",
+    inner: 'timeout(ops[i], 500)',
+  },
+  {
+    name: '[SPW-133] a span name whose object conversion throws gets no suggestion',
+    call: 'withSpan(typeof +{ __proto__: null }, retry(timeout(ops[i++], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-134] a span name whose bigint conversion throws gets no suggestion',
+    call: 'withSpan(typeof +1n, retry(timeout(ops[i++], 500), { times: 2 }))',
+  },
+  {
+    name: '[SPW-135] a number as the span name gets no suggestion',
+    call: 'withSpan(1, retry(timeout(ops[i++], 500), { times: 2 }))',
+  },
+];
+
+const orderCases: readonly InvalidCase[] = ORDER_CASES.map(({ name, call, inner }) => {
+  const suggestions =
+    inner === undefined
+      ? []
+      : [
+          {
+            messageId: 'extractInner',
+            output: lines(
+              SPAN_HEAD,
+              ORDER_SETUP,
+              `const workInner = ${inner};`,
+              `const work = ${call.replace(inner, 'workInner')};`,
+            ),
+          },
+        ];
+  return {
+    name,
+    code: lines(SPAN_HEAD, ORDER_SETUP, `const work = ${call};`),
+    errors: [suggest(reportAt('wrapperTooDeep', 7, 14, { depth: 3, max: 2 }), suggestions)],
+    output: null,
+  };
+});
+
 const invalid: InvalidCase[] = [
   {
     name: '[max-wrapper-depth] three nested wrappers are reported on the outermost call with a suggestion',
@@ -363,6 +453,7 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
+  ...orderCases,
 ];
 
 runRuleCases(
