@@ -6,6 +6,7 @@ import {
   isNarrowedByRewrite,
   isProvenAbsent,
   isProvenPresent,
+  isWidenedByCall,
 } from './absence.ts';
 import { editOf, isStableSubject, textOf, variableAtName } from './representation.ts';
 import type { Edit, Finding, Representation, Scan } from './representation.ts';
@@ -154,6 +155,8 @@ function isHeld(
 ): boolean {
   const declares = parts.statement['type'] === 'VariableDeclaration';
   if (declares && isNarrowedByRewrite(scan, call, parts.subject, decided)) return true;
+  const returns = parts.statement['type'] === 'ReturnStatement';
+  if (returns && isWidenedByCall(scan, call, parts.subject)) return true;
   return isKnownAbsent(scan, parts.subject);
 }
 
