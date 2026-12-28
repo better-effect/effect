@@ -1,16 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import {
-  GENERATED_BLOCKS,
-  checkDrift,
-  parseDeviations,
-  runCli,
-  slugify,
-} from '../render-migration-guide.ts';
+import { GENERATED_BLOCKS, checkDrift, runCli, slugify } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
+import { loadInput } from '../render-guide-input.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
@@ -26,20 +21,12 @@ async function loadLint(): Promise<{
   const mappingModule: unknown = await import(
     pathToFileURL(path.join(root, 'packages/lint/src/mapping.ts')).href
   );
-  const catalogueModule: unknown = await import(
-    pathToFileURL(path.join(root, 'packages/lint/src/catalogue.ts')).href
-  );
-  const mapping = isRecord(mappingModule) ? mappingModule['MAPPING'] : undefined;
   const base = isRecord(mappingModule) ? mappingModule['GUIDE_URL_BASE'] : undefined;
-  const catalogue = isRecord(catalogueModule) ? catalogueModule['CATALOGUE'] : undefined;
-  if (!Array.isArray(mapping) || !Array.isArray(catalogue) || typeof base !== 'string') {
-    return unreachable('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
+  if (typeof base !== 'string') {
+    return unreachable('lint export GUIDE_URL_BASE is not readable');
   }
-  const deviations = parseDeviations(
-    readFileSync(path.join(root, 'docs/architecture/arc42/effect-deviations.md'), 'utf8'),
-  );
   return {
-    input: { mapping, catalogue, deviations },
+    input: valueOf(await loadInput(root)),
     guideURLBase: base,
   };
 }
@@ -139,6 +126,23 @@ function builtRuleAnchors(input: GuideInput): readonly string[] {
   return input.catalogue
     .filter((row) => row.status === 'built' && row.presets.includes('migrate-from-effect'))
     .map((row) => `rule-${row.id}`);
+}
+
+const DEVIATION_EXAMPLES: readonly (readonly [string, string])[] = [
+  ['dv-14', 'airlock-no-retry'],
+  ['dv-34', 'build-failure'],
+  ['dv-35', 'error-name'],
+  ['dv-36', 'unwrap-edge'],
+  ['dv-37', 'named-op'],
+  ['dv-38', 'idempotent-retry'],
+];
+
+function deviationsSection(guide: string): string {
+  return guide.split('\n## deviations-touched\n')[1]?.split('\n## retired\n')[0] ?? '';
+}
+
+function ruleSection(guide: string, id: string): string {
+  return guide.split(`\n### rule-${id}\n`)[1]?.split('\n### ')[0] ?? '';
 }
 
 describe('migration guide', () => {
@@ -347,5 +351,55 @@ describe('migration guide', () => {
         [],
       );
     }
+  });
+
+  it('[MG-17] the deviations block has one row for each of DV-34 to DV-38', () => {
+    const rows = deviationsSection(readOrEmpty(guidePath)).split('\n');
+    const ids = rows.flatMap((row) => /^\| (DV-3[4-8]) \|/.exec(row)?.[1] ?? []);
+    expect(ids).toStrictEqual(['DV-34', 'DV-35', 'DV-36', 'DV-37', 'DV-38']);
+  });
+
+  it('[MG-18] each example of a deviation stands under the heading of its id', () => {
+    const section = deviationsSection(readOrEmpty(guidePath));
+    for (const [id, topic] of DEVIATION_EXAMPLES) {
+      const part = section.split(`\n### ${id}\n`)[1]?.split('\n### ')[0] ?? '';
+      expect(part, id).toContain(`docs/migration/examples/${topic}/after.ts`);
+    }
+  });
+
+  it('[MG-19] the text beside the table gives the current option names', () => {
+    const section = deviationsSection(readOrEmpty(guidePath));
+    const text = section.split('<!-- /generated:deviations -->')[1] ?? '';
+    expect(text).toContain('`retryOnError: false`');
+    expect(text).toContain("`onBuildFailure: 'keep'`");
+    expect(text).toContain('a timeout alone always compiles');
+    expect(text).not.toContain('retryFailedBuild');
+    expect(text).not.toMatch(/\bretry: false/);
+  });
+
+  it('[MG-3762-1] the no-raw-library-call section tells the reader to give allow to forward-signal too', () => {
+    const section = ruleSection(readOrEmpty(guidePath), 'no-raw-library-call');
+    expect(section).toContain('`allow`');
+    expect(section).toContain('give the same value to `forward-signal` as `noRawLibraryCall`');
+  });
+
+  it('[MG-3762-2][regression] the guide names noRawLibraryCall for forward-signal only while it names allow', () => {
+    const guide = readOrEmpty(guidePath);
+    const forwardSignal = ruleSection(guide, 'forward-signal');
+    const rawLibraryCall = ruleSection(guide, 'no-raw-library-call');
+    expect(forwardSignal).not.toBe('');
+    expect(rawLibraryCall).not.toBe('');
+    expect(forwardSignal.includes('`noRawLibraryCall`')).toBe(rawLibraryCall.includes('`allow`'));
+  });
+
+  it('[MG-1235-1] the guide names DV-47 for a check that can throw and lists its row', () => {
+    const guide = readOrEmpty(guidePath);
+    const naming = guide.split('\n').filter((line) => line.startsWith('| `Checks.canThrow` |'));
+    expect(naming).toStrictEqual([
+      '| `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 | DV-47 |',
+    ]);
+    const rows = deviationsSection(guide).split('\n');
+    const ids = rows.flatMap((row) => /^\| (DV-47) \|/.exec(row)?.[1] ?? []);
+    expect(ids).toStrictEqual(['DV-47']);
   });
 });

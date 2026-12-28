@@ -2,7 +2,12 @@ import { builtinModules } from 'node:module';
 import type { Context, Node } from '@oxlint/plugins';
 import { asRecord, isRecord, parentOf, rootIdentifier } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { createCoreImports, isFunctionNode, isOpBody } from '../../kit/core-ops.ts';
+import {
+  createCoreImports,
+  isAirlockSyncCallback,
+  isFunctionNode,
+  isOpBody,
+} from '../../kit/core-ops.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
 import type { ImportedName } from '../../kit/imports.ts';
 import { rulesOutThen } from '../../kit/rules-out-then.ts';
@@ -111,6 +116,7 @@ export function createRawCallFinder(context: Context): RawCallFinder {
     while (current !== undefined) {
       if (isFunctionNode(current)) {
         if (isAirlockCallback(current)) return false;
+        if (isAirlockSyncCallback(context.sourceCode, current, core.names())) return false;
         if (isOpBody(current, core.names())) return true;
       }
       current = parentOf(current);

@@ -3,6 +3,7 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
+  ActsFor,
   Command,
   DeniedVariables,
   Environment,
@@ -25,6 +26,7 @@ import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeDeps, ContributeError } from './cli.ts';
+import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
 import type { PriceSource } from './cli-types.ts';
 
@@ -110,6 +112,9 @@ export function trackerInputOf(
     readonly home: string;
     readonly exec: Exec;
     readonly remoteRefs: TrackerInput['remoteRefs'];
+    readonly claimRefs?: TrackerInput['claimRefs'];
+    readonly restAssign?: boolean;
+    readonly questionScan?: TrackerInput['questionScan'];
   },
   repository: string,
   trustedLogins: readonly string[],
@@ -121,26 +126,49 @@ export function trackerInputOf(
     trustedLogins,
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
+    ...(parts.claimRefs === undefined ? {} : { claimRefs: parts.claimRefs }),
+    ...(parts.restAssign === undefined ? {} : { restAssign: parts.restAssign }),
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     etagFile: path.join(parts.home, HOME_FILES.etags),
+    ...(parts.questionScan === undefined
+      ? {}
+      : {
+          questionScan: parts.questionScan,
+          questionFile: path.join(parts.home, HOME_FILES.questionScan),
+        }),
     exec: parts.exec,
     ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     ...(budget === undefined ? {} : { budget }),
   };
 }
 
+function actsForPart(actsFor: ActsFor | undefined): Pick<TrackerInput, 'actsFor'> {
+  return actsFor === undefined || Object.keys(actsFor).length === 0 ? {} : { actsFor };
+}
+
+export function appPartOf(
+  login: Pick<GhLogin, 'actor' | 'actsFor' | 'rotates'>,
+  userExec: Exec,
+): Pick<TrackerInput, 'actsFor' | 'app'> {
+  const actsFor = actsForPart(login.actsFor());
+  return login.rotates() ? { ...actsFor, app: { userExec, actor: login.actor } } : actsFor;
+}
+
 export function boardInputOf(
   env: BoardInput['env'],
   repository: string,
   trustedLogins: readonly string[],
-  login?: Pick<GhLogin, 'named' | 'token'>,
+  login?: Pick<GhLogin, 'named' | 'token'> & Partial<Pick<GhLogin, 'actsFor'>>,
   times?: TrackerTimes,
+  tracker?: BoardInput['tracker'],
 ): BoardInput {
   const details = times?.rereadLeftBlockers === true ? { rereadLeftBlockers: true } : undefined;
   const base = {
     repository,
     env,
     trustedLogins,
+    ...actsForPart(login?.actsFor?.()),
+    ...(tracker === undefined ? {} : { tracker }),
     ...(details === undefined ? {} : { details }),
   };
   return login?.named() === true ? { ...base, token: login.token } : base;
@@ -209,6 +237,7 @@ export interface DailyWiringInput {
   readonly now: () => number;
   readonly exec: Exec;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly env?: Environment;
 }
 
 export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
@@ -221,5 +250,6 @@ export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
     config: plan.config,
     mainClone: plan.mainClone,
     tracker: withLogin(input.tracker, plan.login)(plan.repository, plan.config.trustedLogins),
+    ...(input.env === undefined ? {} : { telemetryFolder: pathsOf(input.env).base }),
   });
 }

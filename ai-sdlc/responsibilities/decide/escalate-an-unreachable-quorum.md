@@ -2,7 +2,7 @@
 
 <when>
 
-- A decision issue in the state "decide" cannot reach its quorum: its asker is unknown, two picks stand with no result, or two short passes in a row found the same shortage.
+- A decision issue in the state "decide" cannot reach its quorum: its asker is unknown, its body holds no option that a pick can name, two picks stand with no result, or two short passes in a row found the same shortage.
 - It does not wait on a person, and it has no question without an answer.
 
 </when>

@@ -31,18 +31,23 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
+export { accessOf } from './gh-access.ts';
+export type { GhAccess, GhParts, GhSend, HeldRows } from './gh-access.ts';
+export { actingLogin, botsOf, NO_TRUSTED_LOGINS } from './acting-login.ts';
+export type { AuthorTrust } from './acting-login.ts';
 export {
   isTrustedAuthor,
-  NO_TRUSTED_LOGINS,
   TRUSTED_ASSOCIATIONS,
+  trustOfConfig,
   withOwnLogin,
 } from './author-trust.ts';
-export type { AuthorTrust } from './author-trust.ts';
+export { trustFromFile } from './trust-file.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';
 export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './file-store.ts';
 export { BOARD_MAX_AGE, LOCK_POLL, LOCK_STALE, LOCK_WAIT, openCache, statsLine } from './cache.ts';
 export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
+export { PERSON_BUILT_LABEL } from './person-built.ts';
 export {
   AUTHOR_STATES,
   DECIDE_STATE,
@@ -131,11 +136,13 @@ export type {
   Issue,
   Pick,
   PickTrace,
+  Progress,
   PullRequest,
   Sources,
   Worker,
 } from './model.ts';
 export { choose, chooseWhole } from './choose.ts';
+export { startedOrder } from './choose-started.ts';
 export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,
@@ -149,7 +156,13 @@ export {
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
 export type { DetailsOptions } from './tracker.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+export {
+  boardClaimsKey,
+  DEFAULT_REPOSITORY,
+  loadBoard,
+  trackerDetails,
+  trackerSources,
+} from './tracker.ts';
 
 export {
   GH_RATE_LIMIT_DELAY,

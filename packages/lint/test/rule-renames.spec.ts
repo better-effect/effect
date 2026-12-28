@@ -38,13 +38,13 @@ const rowOf = (id: string) => CATALOGUE.find((row) => row.id === id);
 
 describe('DL-95 rule renames', () => {
   for (const [oldId, newId] of ALL_RENAMES) {
-    it(`[RN-01] ${newId} is the row and remembers ${oldId}`, () => {
+    it(`[RRN-01] ${newId} is the row and remembers ${oldId}`, () => {
       expect(rowOf(newId)?.renamedFrom).toBe(oldId);
       expect(rowOf(oldId)).toBeUndefined();
     });
   }
 
-  it('[RN-01] the nine built new ids are registered and the nine old ids are not', () => {
+  it('[RRN-02] the nine built new ids are registered and the nine old ids are not', () => {
     const registered = Object.keys(rules);
     for (const [oldId, newId] of BUILT_RENAMES) {
       expect(registered).toContain(newId);
@@ -52,13 +52,13 @@ describe('DL-95 rule renames', () => {
     }
   });
 
-  it('[RN-02] no preset holds an old id', () => {
+  it('[RRN-03] no preset holds an old id', () => {
     for (const preset of Object.values(presets)) {
       for (const [oldId] of ALL_RENAMES) expect(Object.keys(preset)).not.toContain(full(oldId));
     }
   });
 
-  it('[RN-02] the new ids keep the severity of the old ones, and no-nonexhaustive-switch is an error everywhere', () => {
+  it('[RRN-04] the new ids keep the severity of the old ones, and no-nonexhaustive-switch is an error everywhere', () => {
     for (const id of ['no-duplicate-error-name', 'no-name-class-mismatch', 'no-unsafe-transient']) {
       expect(presets.recommended[full(id)]).toBe('error');
       expect(presets.strict[full(id)]).toBe('error');
@@ -71,13 +71,13 @@ describe('DL-95 rule renames', () => {
 });
 
 describe('Q23 no aliases for renamed rules', () => {
-  it('[RN-03] no old id is a rule of the plugin', () => {
+  it('[RRN-05] no old id is a rule of the plugin', () => {
     for (const oldId of [...ALL_RENAMES.map(([id]) => id), 'no-empty-catch']) {
       expect(Object.keys(plugin.rules)).not.toContain(oldId);
     }
   });
 
-  it('[RN-04] no source file keeps the alias kit', () => {
+  it('[RRN-06] no source file keeps the alias kit', () => {
     const files = readdirSync(SOURCE_ROOT, { recursive: true, encoding: 'utf8' }).filter((file) =>
       file.endsWith('.ts'),
     );
@@ -91,7 +91,7 @@ describe('Q23 no aliases for renamed rules', () => {
     expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'rule-aliases.ts'))).toBe(false);
   });
 
-  it('[RN-05] exceptional: a config that names an old built id finds no rule', () => {
+  it('[RRN-07] exceptional: a config that names an old built id finds no rule', () => {
     const dl95Ids = BUILT_RENAMES.map(([id]) => id).filter((id) => id !== 'no-throw-failure');
     expect(dl95Ids).toHaveLength(8);
     for (const oldId of dl95Ids) {
@@ -111,13 +111,13 @@ describe('Q23 no aliases for renamed rules', () => {
 
 describe('DL-95 repository configs and severities', () => {
   for (const file of ['eslint.config.ts', '.oxlintrc.json']) {
-    it(`[RN-06] ${file} names none of the old ids`, () => {
+    it(`[RRN-08] ${file} names none of the old ids`, () => {
       const text = readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
       for (const [oldId] of ALL_RENAMES) expect(text).not.toContain(oldId);
     });
   }
 
-  it('[RN-07] severities of the dep, underscore-tag and unused-deps rules', () => {
+  it('[RRN-09] severities of the dep, underscore-tag and unused-deps rules', () => {
     expect(rowOf('no-conflicting-dep-names')?.severity).toBe('error');
     expect(presets.recommended[full('no-underscore-tag')]).toBe('error');
     expect(presets.strict[full('no-underscore-tag')]).toBe('error');
@@ -127,7 +127,7 @@ describe('DL-95 repository configs and severities', () => {
     }
   });
 
-  it('[RN-08] the agent batch size default is ten', () => {
+  it('[RRN-10] the agent batch size default is ten', () => {
     expect(CHECK_DEFAULTS.agentBatchSize).toBe(10);
   });
 });

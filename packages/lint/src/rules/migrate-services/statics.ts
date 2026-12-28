@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isHiddenInModule } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import type { SpecifierFate } from '../../kit/import-kind.ts';
@@ -139,7 +140,8 @@ function isMemberUse(node: NodeRecord): MemberUse | undefined {
   if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
   const local = identifierName(node['object']);
   const member = identifierName(node['property']);
-  return local === undefined || member === undefined ? undefined : { local, member };
+  if (local === undefined || member === undefined || !isRecord(node['object'])) return undefined;
+  return isHiddenInModule(node['object'], local) ? undefined : { local, member };
 }
 
 interface StaticScope {

@@ -141,6 +141,10 @@ function waitOf<A, E>(
   return Math.ceil(Math.max(planned, asked));
 }
 
+function isTimes(value: unknown): value is number {
+  return value === Number.POSITIVE_INFINITY || isNonNegativeSafeInteger(value);
+}
+
 async function wantsAgain<A, E>(
   result: Retriable<A, E>,
   { retryIf, retryOnError }: Wants<A, E>,
@@ -149,8 +153,12 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
+  hook(info);
+}
+
 /**
- * Runs an op again after a failure, or after a value that `retryIf` picks, until a result is good or the options say stop.
+ * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
  * @see https://better-effect.dev/api/schedule/retry
  */
 export function retry<O extends AnyOp>(
@@ -163,7 +171,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
-  if (times !== undefined && !isNonNegativeSafeInteger(times)) {
+  if (times !== undefined && !isTimes(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
@@ -180,7 +188,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
       if (!(await wantsAgain(result, wants))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);
-      onAttempt?.(info);
+      if (onAttempt !== undefined) notify(onAttempt, info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });

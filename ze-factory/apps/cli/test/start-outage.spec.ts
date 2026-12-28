@@ -1,9 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
-import { DEFAULT_START, CheckFailed, EXIT, exitCodeOf } from '@better-effect/zf-model';
+import { err, fakeClock, ok, run } from '@better-effect/kernel';
+import {
+  DEFAULT_START,
+  DEFAULT_START_CHECKS,
+  CheckFailed,
+  TrackerError,
+  EXIT,
+  exitCodeOf,
+} from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
 import { sampleConfig, sampleState, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
+import { limitsOf } from '../src/check-line.ts';
 import { SAVED_LOGIN_LIMIT_MS, ghChain } from '../src/check-core-gh.ts';
 import { outageOf } from '../src/start-state.ts';
 import { world } from './support/check-world.ts';
@@ -13,6 +21,10 @@ import type { Started } from './support/start-rig.ts';
 const START = Object.freeze({ ...DEFAULT_START, savedLogin: true });
 const ON = Object.freeze({
   [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), start: START }),
+});
+const AT_ONCE = Object.freeze({ ...DEFAULT_START_CHECKS, rateLimitMinutes: 0 });
+const NO_WAIT = Object.freeze({
+  [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), start: START, startChecks: AT_ONCE }),
 });
 
 async function answered(texts: Readonly<Record<string, string>> = ON): Promise<FakeFiles> {
@@ -44,7 +56,7 @@ function codeOf(found: Started): number | undefined {
   return found.result.error instanceof CheckFailed ? exitCodeOf(found.result.error) : undefined;
 }
 
-describe('start over a GitHub outage: unit tests generated from this BDD description: Given start.savedLogin and the answer of an earlier start, When a restart cannot read the login or the write right because of a rate limit or an outage, Then it goes on with the saved login (OUT-01, OUT-02); When GitHub says that the login is bad, Then the start fails as before (OUT-03); When no login is saved, Then the start ends with code 77 and not with 1 (OUT-04); When the key is off, Then a rate limit ends the start with 1 as before (OUT-05); a login read that hangs is cut after 10 seconds (OUT-06); and the saved login comes only from a state of the same repository and clone, else from the answer file (OUT-07)', () => {
+describe('start over a GitHub outage: unit tests generated from this BDD description: Given start.savedLogin and the answer of an earlier start, When a restart cannot read the login or the write right because of a rate limit or an outage, Then it goes on with the saved login (OUT-01, OUT-02); When GitHub says that the login is bad, Then the start fails as before (OUT-03); When no login is saved, Then an outage, or a rate limit past startChecks.rateLimitMinutes, ends the start with code 77 and not with 1 (OUT-04); When the key is off and the wait is 0, Then a rate limit ends the start with 1 as before (OUT-05); When no login is saved and the wait is on, Then the start waits inside the process for the reset and goes on, and a restart with a saved login does not wait and makes no second call (OUT-08); a login read that hangs is cut after 10 seconds (OUT-06); and the saved login comes only from a state of the same repository and clone, else from the answer file (OUT-07)', () => {
   it('[OUT-01] a restart whose login read meets a rate limit or an outage goes on with the saved login (valid)', async () => {
     for (const failure of ['rate-limited', 'outage'] as const) {
       const again = await againWith(await answered(), failure);
@@ -68,12 +80,23 @@ describe('start over a GitHub outage: unit tests generated from this BDD descrip
   });
 
   it('[OUT-04] a start with no saved login ends with code 77 on a rate limit (exceptional)', async () => {
-    expect(codeOf(await againWith(filesOf(ON), 'rate-limited'))).toBe(EXIT.outage);
-    expect(codeOf(await againWith(filesOf(ON), 'rate-limited', 'login', 0))).toBe(EXIT.outage);
+    for (const failure of ['rate-limited', 'outage'] as const) {
+      expect(codeOf(await againWith(filesOf(NO_WAIT), failure))).toBe(EXIT.outage);
+      expect(codeOf(await againWith(filesOf(NO_WAIT), failure, 'login', 0))).toBe(EXIT.outage);
+    }
   });
 
   it('[OUT-05] with the key off a rate limit ends the restart with code 1 (invalid)', async () => {
-    expect(codeOf(await againWith(await answered({}), 'rate-limited'))).toBe(EXIT.check);
+    expect(
+      codeOf(
+        await againWith(
+          await answered({
+            [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), startChecks: AT_ONCE }),
+          }),
+          'rate-limited',
+        ),
+      ),
+    ).toBe(EXIT.check);
   });
 
   it('[OUT-06] a login read that hangs is cut after 10 seconds when a login is saved (exceptional)', async () => {
@@ -100,6 +123,50 @@ describe('start over a GitHub outage: unit tests generated from this BDD descrip
       'WARN',
       'OK',
     ]);
+  });
+
+  it('[OUT-08] one rate limit of 40 minutes: a start with no saved login waits for the reset in the process, and a restart goes on at once with no second call (valid)', async () => {
+    const minute = 60_000;
+    const chainFor = async (savedLogin: string | undefined, minutes: number) => {
+      const clock = fakeClock({ now: 0, sleep: 'virtual' });
+      const calls: string[] = [];
+      const said: string[] = [];
+      const limited = new TrackerError({
+        message: 'API rate limit exceeded',
+        class: 'rate-limited',
+        status: 403,
+        write: false,
+        retryAfterMs: 40 * minute,
+      });
+      const tracker = {
+        login: () => async () => {
+          calls.push('login');
+          return Promise.resolve(clock.now() < 40 * minute ? err(limited) : ok('octo'));
+        },
+        canWrite: () => async () => {
+          calls.push('write');
+          return Promise.resolve(ok(true));
+        },
+      };
+      const general = { ...limitsOf({}).general, say: (line: string) => void said.push(line) };
+      const pending = run(
+        ghChain({ tracker }, 'octo/repo', general, { bridged: true, savedLogin }),
+        {},
+        { clock },
+      );
+      for (let at = 0; at < minutes; at += 1) {
+        for (let turn = 0; turn < 10; turn += 1) await clock.advance(0);
+        await clock.advance(minute);
+      }
+      const done = await pending;
+      return { calls, said: said.length, value: done.kind === 'ok' ? done.value.value : done.kind };
+    };
+    expect(await chainFor(undefined, 45)).toStrictEqual({
+      calls: ['login', 'login', 'write'],
+      said: 1,
+      value: 'octo',
+    });
+    expect(await chainFor('octo', 0)).toStrictEqual({ calls: ['login'], said: 0, value: 'octo' });
   });
 
   it('[OUT-07] the state of another clone gives no login, a broken answer gives none, and a first start asks for none (valid, invalid)', async () => {

@@ -36,7 +36,7 @@ export { provide } from './provide.ts';
 export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, run, runMain } from '@better-effect/kernel';
-export type { MainArgs, MainOptions, MainSignal } from '@better-effect/kernel';
+export type { MainArgs, MainContext, MainOptions, MainSignal } from '@better-effect/kernel';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,
@@ -93,4 +93,5 @@ export type {
   UnknownTags,
   ValueOf,
   ValuesOf,
+  Work,
 } from '@better-effect/kernel';

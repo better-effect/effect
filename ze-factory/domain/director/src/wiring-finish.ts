@@ -15,9 +15,10 @@ import {
 } from '@better-effect/zf-model';
 import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
-import type { FinishDeps, UsageInput } from './finish-types.ts';
+import type { FinishDeps, UsageInput, WipMemory } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
+import { wipPushOf } from './wiring-order-tuning.ts';
 import { orderChanged } from './order-seal.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
@@ -26,6 +27,7 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
+  reservedNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
@@ -36,6 +38,7 @@ import {
   runFilesFor,
   telemetryOf,
 } from './wiring-deps.ts';
+import { keptFor } from './kept.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
@@ -112,10 +115,35 @@ function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
     pool: {
       entered: () => {
         if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.claimSoon();
         c.memory.wake.wake();
       },
     },
   };
+}
+
+function finishTailOf(
+  config: WiringContext['plan']['config'],
+): Pick<FinishDeps, 'detachTail' | 'lateScratches' | 'carryFacts'> {
+  const { finish, finishTail } = config;
+  return {
+    detachTail: finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    lateScratches: finishTail?.scratches ?? false,
+    carryFacts: finish?.carryFacts === true,
+  };
+}
+
+const wipMemoryFor = Object.freeze(
+  keptFor((): WipMemory => ({ faults: new Map(), spent: new Map() })),
+);
+
+function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
+  const { decide, orderSpeed, questionQueue } = c.plan.config;
+  if (decide.numberQuestions !== true) return {};
+  const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
+  const tracker = c.urgent ?? c.tracker;
+  const desk = { tracker, git: c.git, queue: questionQueue, waitMs };
+  return { questionNumbers: reservedNumbersOf(desk) };
 }
 
 export function finishDepsOf(
@@ -124,7 +152,7 @@ export function finishDepsOf(
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
-    tracker: c.tracker,
+    tracker: c.urgent ?? c.tracker,
     git: c.git,
     gitLock: c.lock,
     files: c.deps.files.runs,
@@ -161,10 +189,9 @@ export function finishDepsOf(
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
-    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     ...finishPoolOf(c),
-    lateScratches: c.plan.config.finishTail?.scratches ?? false,
-    carryFacts: c.plan.config.finish?.carryFacts === true,
+    ...finishTailOf(c.plan.config),
+    ...(wipPushOf(c.plan.config) ? { wip: wipMemoryFor(c.memory) } : {}),
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
@@ -191,8 +218,11 @@ export function finishDepsOf(
     releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
+    ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkQuestions: c.plan.config.decide.checkQuestions === true,
+    ...questionNumbersIn(c),
     checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
@@ -210,7 +240,11 @@ export function finishDepsOf(
       preflight: c.plan.config.preflight,
       planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
+      ...(c.plan.config.closedFolders === undefined
+        ? {}
+        : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
+      redCaseJudge: c.plan.config.redCaseJudge,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,

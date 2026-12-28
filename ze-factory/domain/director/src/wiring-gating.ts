@@ -1,9 +1,22 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ciExecutor, memoryPassStore } from '@better-effect/zf-gates';
-import { DEFAULT_GATE_REUSE, attempt } from '@better-effect/zf-model';
+import {
+  backOffExecutor,
+  ciExecutor,
+  isBackedOff,
+  memoryPassStore,
+  newCiBackOff,
+  overflowExecutor,
+} from '@better-effect/zf-gates';
+import {
+  DEFAULT_GATE_REUSE,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+  attempt,
+} from '@better-effect/zf-model';
+import type { GateExecutorConfig } from '@better-effect/zf-model';
 import type { GateExecutor } from '@better-effect/zf-ports';
 import type { GateRuntime } from './finish-types.ts';
+import { earlyTreesOf } from './wiring-early-gates.ts';
 import { memoryGenerated } from './generate-memory.ts';
 import { detachedOf } from './loop-jobs.ts';
 import { keptFor } from './kept.ts';
@@ -12,6 +25,7 @@ import type { WiringContext } from './loop-context.ts';
 const TOOLCHAIN: readonly string[] = Object.freeze(['node', 'pnpm']);
 const VERSION_TIMEOUT_MS = 60_000;
 const passesFor = Object.freeze(keptFor(memoryPassStore));
+const backOffFor = Object.freeze(keptFor(newCiBackOff));
 
 function treeOf(c: WiringContext, startSha: string, file: string): Op<string | undefined> {
   return op('wiring-runner-tree')(async (ctx) => {
@@ -70,19 +84,54 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
     });
 }
 
-export function executorOf(
-  c: Pick<WiringContext, 'git' | 'plan' | 'tracker'>,
-): GateExecutor | undefined {
+type ExecutorContext = Pick<WiringContext, 'git' | 'plan' | 'tracker' | 'heavy' | 'memory'> & {
+  readonly deps: Pick<WiringContext['deps'], 'log'>;
+};
+
+interface BackedOff {
+  readonly ci: GateExecutor;
+  readonly backedOff: (now: number) => boolean;
+}
+
+function backedOffOf(c: ExecutorContext, ci: GateExecutor, minutes: number): BackedOff {
+  if (minutes <= 0) return { ci, backedOff: () => false };
+  const state = backOffFor(c.memory);
+  return {
+    ci: backOffExecutor({ ci, state, minutes, log: c.deps.log }),
+    backedOff: (now) => isBackedOff(state, now),
+  };
+}
+
+function overflowOf(
+  c: ExecutorContext,
+  config: GateExecutorConfig,
+  found: BackedOff,
+): GateExecutor {
+  return overflowExecutor({
+    ...found,
+    ciGates: config.ciGates,
+    alwaysCi: config.alwaysCi ?? [],
+    maxLocalWaitSeconds: config.maxLocalWaitSeconds ?? DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+    expectedWaitMs: (gate) => c.heavy.expectedWaitMs?.({ kind: 'gate', gate }) ?? 0,
+    log: c.deps.log,
+  });
+}
+
+export function executorOf(c: ExecutorContext): GateExecutor | undefined {
   const config = c.plan.config.gateExecutor;
   const ci = c.tracker.ciRuns;
-  if (config?.kind !== 'ci' || ci === undefined) return undefined;
-  return ciExecutor({
-    ci,
+  if (config === undefined || config.kind === 'local' || ci === undefined) return undefined;
+  const sent = ciExecutor({
+    ci: config.readPriority === 'must' ? (ci.must ?? ci) : ci,
     git: c.git,
     deleteRef: (ref) => c.tracker.deleteRef(ref),
+    cancelRun: ci.cancelRun,
+    log: c.deps.log,
     repository: c.plan.repository,
     config,
   });
+  const found = backedOffOf(c, sent, config.backOffMinutes ?? 0);
+  return config.kind === 'ci' ? found.ci : overflowOf(c, config, found);
 }
 
 export function gatingOf(c: WiringContext): GateRuntime {
@@ -90,6 +139,7 @@ export function gatingOf(c: WiringContext): GateRuntime {
   const reuse = c.plan.config.gateReuse ?? DEFAULT_GATE_REUSE;
   const executor = executorOf(c);
   const { gateLanes, lintParts } = c.plan.config;
+  const earlyTrees = earlyTreesOf(c);
   return {
     queue: c.heavy,
     passes: passesFor(c.memory),
@@ -100,5 +150,6 @@ export function gatingOf(c: WiringContext): GateRuntime {
     ...(executor === undefined ? {} : { executor }),
     ...(gateLanes === undefined ? {} : { lanes: gateLanes }),
     ...(lintParts === undefined ? {} : { lintParts }),
+    ...(earlyTrees === undefined ? {} : { earlyTrees }),
   };
 }

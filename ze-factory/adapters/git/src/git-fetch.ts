@@ -62,7 +62,7 @@ export function fetchMethods(
       return firstColumn(output);
     });
   const remoteHead: GitPort['remoteHead'] = keyedOp('git-remote-head-shared', headOnce);
-  const remoteRefs: GitPort['remoteRefs'] = (pattern) =>
+  const refsOnce = (pattern: string): Op<readonly string[], GitError> =>
     op<{ errors: GitError }>('git-remote-refs')(async (ctx) => {
       if (!REF_PATTERN.test(pattern)) {
         return ctx.fail(
@@ -84,5 +84,6 @@ export function fetchMethods(
         return ref === undefined || ref === '' ? [] : [ref];
       });
     });
+  const remoteRefs: GitPort['remoteRefs'] = keyedOp('git-remote-refs-shared', refsOnce);
   return { fetch, remoteHead, remoteRefs };
 }

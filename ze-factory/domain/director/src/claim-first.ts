@@ -6,7 +6,7 @@ import type { DirectorState, StateError } from '@better-effect/zf-model';
 import type { SlotReport } from '@better-effect/zf-sessions';
 import { holdsOf } from '@better-effect/zf-state';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
-import { launchClaim } from './loop-work.ts';
+import { claimOnReady, claimSoon, launchClaim, launchFree } from './loop-work.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Ensured } from './start-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
@@ -59,8 +59,9 @@ function timed<A, E>(
   work: Op<A, E>,
 ): Op<A, E> {
   return op<{ errors: E }>(`claim-first-${step}`)(async (task) => {
+    const from = context.deps.clock.now();
     const value = await task.use(work);
-    noteStartTiming(context, memory, step);
+    noteStartTiming(context, memory, step, {}, from);
     return value;
   });
 }
@@ -68,7 +69,11 @@ function timed<A, E>(
 function openThenClaim(context: LoopContext, memory: LoopMemory): Op<Ensured, StateError> {
   return op<{ errors: StateError }>('claim-first-open')(async (task) => {
     const ensured = await task.use(openSlots(context, memory));
-    if (ensured.kind === 'ready') launchClaim(context, memory);
+    if (ensured.kind !== 'ready') return ensured;
+    if (claimOnReady(context)) {
+      launchFree(context, memory);
+      claimSoon(context, memory);
+    } else launchClaim(context, memory);
     return ensured;
   });
 }
@@ -110,6 +115,7 @@ export function setupClaimFirst(
       }),
     );
     if (ensured.kind === 'end') return ensured.end;
+    const recoverFrom = deps.clock.now();
     const actions = await task.use(
       steps.recoverAll({
         now: deps.clock.now(),
@@ -120,7 +126,7 @@ export function setupClaimFirst(
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
     }
-    noteStartTiming(context, memory, 'runs-recovered', { runs: running.size });
+    noteStartTiming(context, memory, 'runs-recovered', { runs: running.size }, recoverFrom);
     const { reports } = ensured.report;
     memory.claimFirst.left = () => startLineOf(context, memory, { reports, previous });
     return undefined;

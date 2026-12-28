@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
+import { attempt, isoOf, PUSH_CONTENT_REFUSED, timedBy, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
@@ -24,12 +24,12 @@ import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { readBack } from './effect-back.ts';
+import { lookBack } from './effect-look-back.ts';
+import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { swapLanded } from './effect-write.ts';
-import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -282,13 +282,21 @@ function usedUp(
   });
 }
 
+function unreadEnd(s: Step, read: Unread): EffectEnd {
+  const end = unreadableEnd(s.d, s.index, read, true);
+  if (end.kind !== 'kept') return end;
+  const budget = s.d.budgets[read.unreadable];
+  const retry = retryLine(read.unreadable, 'read-back', budget, budget);
+  return { ...end, cause: read.unreadable, retry };
+}
+
 function contentBlocked(s: Step, why: string): Op<EffectEnd> {
   return op('effect-content-blocked')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(s.d, s.run));
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index: s.index, holderState: gate.holderState };
     }
-    const cause = why === '' ? CONTENT_REFUSED_WORD : `${CONTENT_REFUSED_WORD}: ${why}`;
+    const cause = why === '' ? PUSH_CONTENT_REFUSED : `${PUSH_CONTENT_REFUSED}: ${why}`;
     if (gate.kind !== 'verified') {
       return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
     }
@@ -353,6 +361,7 @@ function writeStep(
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
+    if (done.kind === 'unread') return unreadEnd(s, done);
     const receipt = withParent(effect, done.receipt);
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
@@ -419,9 +428,10 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
     if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
-    const back = await ctx.use(attempt(readBack(job)));
-    if (back.kind !== 'ok' || back.value === undefined) return 'open';
-    const receipt = withParent(s.effect, back.value);
+    const looked = await ctx.use(lookBack(job));
+    if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
+    if (looked.receipt === undefined) return 'open';
+    const receipt = withParent(s.effect, looked.receipt);
     await ctx.use(landedEntry(s, receipt, true));
     await ctx.use(followOn(job, receipt));
     return undefined;

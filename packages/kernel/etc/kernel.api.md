@@ -91,7 +91,7 @@ export const DEFAULT_DETACH_GRACE = 30000;
 // @public
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public
@@ -131,22 +131,22 @@ export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 // @public
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-// @public (undocumented)
+// @public
 export interface FakeClock extends Clock {
     // (undocumented)
     readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
     readonly monotonic: () => number;
     // (undocumented)
-    readonly pending: readonly number[];
+    readonly pending: () => number[];
     // (undocumented)
-    readonly set: (time: number) => Promise<void>;
+    readonly setTime: (time: number) => Promise<void>;
 }
 
-// @public (undocumented)
+// @public
 export function fakeClock(options?: FakeClockOptions): FakeClock;
 
-// @public (undocumented)
+// @public
 export interface FakeClockOptions {
     // (undocumented)
     readonly now?: number;
@@ -187,7 +187,12 @@ export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] 
 }];
 
 // @public
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public
 export interface MainOptions<A, E, R> {
+    // (undocumented)
+    readonly context?: MainContext;
     // (undocumented)
     readonly deps?: R;
     // (undocumented)

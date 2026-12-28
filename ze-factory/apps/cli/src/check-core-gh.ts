@@ -2,7 +2,7 @@ import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_CODES } from '@better-effect/zf-model';
-import type { CoreError, FailureClass, TrackerError } from '@better-effect/zf-model';
+import type { CoreError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import type {
   HostGap,
@@ -18,6 +18,8 @@ import {
   softenedLine,
   within,
 } from './check-line.ts';
+import { pastRateLimit } from './check-rate-limit.ts';
+import type { GhRead } from './check-rate-limit.ts';
 import type { CheckLimit, CheckLine } from './check-line.ts';
 
 export const LOGIN_FIX = 'gh auth login';
@@ -86,45 +88,16 @@ function coreContract(core: SessionHost, host: HostWords, limit: CheckLimit): Op
   );
 }
 
-const PASSING: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
-
-interface GhRead {
-  readonly line: CheckLine;
-  readonly passing: boolean;
-}
-
-function ghRead(input: {
-  readonly id: '3' | '4';
-  readonly name: string;
-  readonly work: Op<CheckLine, TrackerError>;
-  readonly fix: string;
-  readonly limit: CheckLimit;
-}): Op<GhRead> {
-  const { id, name, work, fix, limit } = input;
-  const read = orElse(
-    map(work, (line): GhRead => ({ line, passing: false })),
-    (error) =>
-      constant('gh-read-failed', {
-        line: lineOf(id, name, 'FAIL', firstLine(error.message), fix),
-        passing: PASSING.includes(error.class),
-      }),
-  );
-  return within(read, { line: lateLine(id, name, 'FAIL', limit), passing: true }, limit);
-}
-
 function ghLogin(tracker: GhDeps['tracker'], limit: CheckLimit): Op<GhRead> {
   const name = 'gh login';
-  return ghRead({
-    id: '3',
-    name,
-    work: map(tracker.login(), (login) =>
+  return pastRateLimit(
+    { id: '3', name, fix: LOGIN_FIX, limit },
+    map(tracker.login(), (login) =>
       login.trim() === ''
         ? lineOf('3', name, 'FAIL', 'gh has no login', LOGIN_FIX)
         : lineOf('3', name, 'OK', login),
     ),
-    fix: LOGIN_FIX,
-    limit,
-  });
+  );
 }
 
 function ghWrite(
@@ -135,17 +108,14 @@ function ghWrite(
 ): Op<GhRead> {
   const name = 'gh may write';
   const fix = `ask an owner of ${repository} for write access`;
-  return ghRead({
-    id: '4',
-    name,
-    work: map(tracker.canWrite(), (may) =>
+  return pastRateLimit(
+    { id: '4', name, fix, limit },
+    map(tracker.canWrite(), (may) =>
       may
         ? lineOf('4', name, 'OK', `${login} may push to ${repository}`)
         : lineOf('4', name, 'FAIL', `${login} may not push to ${repository}`, fix),
     ),
-    fix,
-    limit,
-  });
+  );
 }
 
 function overOutage(read: GhRead, outage: GhOutage, goesOn: string): CheckLine {
@@ -198,6 +168,7 @@ export function ghChain(
     const login = read.line.level === 'OK' ? read.line.detail : undefined;
     const value = login ?? (read.passing ? saved : undefined);
     if (value === undefined) return { lines: [loginLine], value };
+    if (read.limited === true) return { lines: [loginLine], value };
     const write = await ctx.use(ghWrite(deps.tracker, value, repository, limit));
     const writeLine = overOutage(write, outage, 'the start goes on, as the last start could write');
     return { lines: [loginLine, writeLine], value };

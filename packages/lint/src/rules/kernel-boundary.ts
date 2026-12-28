@@ -15,6 +15,7 @@ import {
   unwrapped,
 } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
+import { someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 import { reportedCatchCall, reportedCatchClause } from './no-catch-all-in-op.ts';
 
@@ -45,11 +46,15 @@ const NEXT_TICK = 'nextTick';
 const SCHEDULER_YIELD = 'yield';
 const ABORT_TIMEOUT = 'timeout';
 const UNDEFINED_NAME = 'undefined';
+const PROMISE = 'Promise';
+const ADD_LISTENER = 'addEventListener';
+const ABORT_EVENT = 'abort';
 const WATCHED: ReadonlySet<string> = new Set([
   ...SCHEDULER_GLOBALS,
   ABORT_CONTROLLER,
   ABORT_SIGNAL,
   PROCESS,
+  PROMISE,
 ]);
 const UNDEFINED_NAMES: ReadonlySet<string> = new Set([UNDEFINED_NAME]);
 const HANDLER_INDEX: ReadonlyMap<string, number> = new Map([
@@ -62,7 +67,17 @@ type FindingId =
   | 'cancellationGraph'
   | 'cancellationTimeout'
   | 'hostScheduler'
-  | 'hostYield';
+  | 'hostYield'
+  | 'promiseCatch'
+  | 'promiseConstructor'
+  | 'promiseThen'
+  | 'promiseFinally'
+  | 'abortListener';
+
+const CALLBACK_FINDINGS: ReadonlyMap<string, FindingId> = new Map<string, FindingId>([
+  ['then', 'promiseThen'],
+  ['finally', 'promiseFinally'],
+]);
 
 interface Finding {
   readonly node: NodeRecord;
@@ -72,11 +87,13 @@ interface Finding {
 
 type Judge = (root: GlobalRoot) => Finding | undefined;
 
-function judgeController({ node }: GlobalRoot): Finding | undefined {
-  const callee = unwrapped(node);
-  const parent = parentOf(callee);
-  if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== callee) return undefined;
-  return { node: parent, messageId: 'cancellationController', name: `new ${ABORT_CONTROLLER}()` };
+function judgeConstructor(global: string, messageId: FindingId): Judge {
+  return ({ node }) => {
+    const callee = unwrapped(node);
+    const parent = parentOf(callee);
+    if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== callee) return undefined;
+    return { node: parent, messageId, name: `new ${global}()` };
+  };
 }
 
 function judgeSignal({ node }: GlobalRoot): Finding | undefined {
@@ -106,9 +123,10 @@ function judgeScheduler({ node, global }: GlobalRoot): Finding {
 
 const JUDGES: ReadonlyMap<string, Judge> = new Map<string, Judge>([
   ...[...SCHEDULER_GLOBALS].map((name): [string, Judge] => [name, judgeScheduler]),
-  [ABORT_CONTROLLER, judgeController],
+  [ABORT_CONTROLLER, judgeConstructor(ABORT_CONTROLLER, 'cancellationController')],
   [ABORT_SIGNAL, judgeSignal],
   [PROCESS, judgeProcess],
+  [PROMISE, judgeConstructor(PROMISE, 'promiseConstructor')],
 ]);
 
 function inTypePosition(node: NodeRecord): boolean {
@@ -130,6 +148,7 @@ function isTypeofOperand(node: NodeRecord): boolean {
 function findingOf(root: GlobalRoot): Finding | undefined {
   if (inTypePosition(root.node)) return undefined;
   const finding = JUDGES.get(root.global)?.(root);
+  if (finding?.messageId === 'promiseConstructor') return finding;
   if (finding === undefined || isTypeofOperand(finding.node) || isWriteOnly(finding.node)) {
     return undefined;
   }
@@ -147,10 +166,10 @@ function timerSource(statement: NodeRecord): string | undefined {
   return allTypes ? undefined : value;
 }
 
-interface HandlerCall {
+interface MemberCall {
   readonly name: string;
   readonly property: NodeRecord;
-  readonly handler: NodeRecord;
+  readonly args: readonly NodeRecord[];
 }
 
 const PEELED: ReadonlySet<string> = new Set([
@@ -164,16 +183,14 @@ function peeled(node: NodeRecord): NodeRecord {
   return PEELED.has(String(node['type'])) && isRecord(inner) ? peeled(inner) : node;
 }
 
-function handlerCall(call: NodeRecord): HandlerCall | undefined {
+function memberCall(call: NodeRecord): MemberCall | undefined {
   const target = call['callee'];
   const callee = isRecord(target) ? peeled(target) : undefined;
   if (callee?.['type'] !== 'MemberExpression') return undefined;
   const name = keyName(callee);
-  const index = name === undefined ? undefined : HANDLER_INDEX.get(name);
-  const handler: unknown = index === undefined ? undefined : nodesOf(call['arguments'])[index];
   const property = callee['property'];
-  if (name === undefined || !isRecord(handler) || !isRecord(property)) return undefined;
-  return { name, property, handler };
+  if (name === undefined || !isRecord(property)) return undefined;
+  return { name, property, args: nodesOf(call['arguments']) };
 }
 
 function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): boolean {
@@ -190,6 +207,44 @@ function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): 
     default:
       return false;
   }
+}
+
+function isLive(
+  argument: NodeRecord | undefined,
+  undefinedReads: ReadonlySet<NodeRecord>,
+): boolean {
+  return argument !== undefined && !isInert(argument, undefinedReads);
+}
+
+function callFinding(
+  member: MemberCall,
+  undefinedReads: ReadonlySet<NodeRecord>,
+): FindingId | undefined {
+  const index = HANDLER_INDEX.get(member.name);
+  if (index !== undefined && isLive(member.args[index], undefinedReads)) return 'promiseCatch';
+  const first = member.args[0];
+  const chained = CALLBACK_FINDINGS.get(member.name);
+  if (chained !== undefined) return isLive(first, undefinedReads) ? chained : undefined;
+  if (member.name !== ADD_LISTENER || first === undefined) return undefined;
+  return peeled(first)['value'] === ABORT_EVENT ? 'abortListener' : undefined;
+}
+
+function isAwaiting(node: NodeRecord): boolean {
+  switch (node['type']) {
+    case 'AwaitExpression':
+      return true;
+    case 'ForOfStatement':
+      return node['await'] === true;
+    case 'VariableDeclaration':
+      return node['kind'] === 'await using';
+    default:
+      return false;
+  }
+}
+
+function catchMessage(clause: NodeRecord): 'rawCatch' | 'rawCatchSync' {
+  const block = parentOf(clause)?.['block'];
+  return isRecord(block) && someOutsideFunctions(block, isAwaiting) ? 'rawCatch' : 'rawCatchSync';
 }
 
 function kernelBoundary(): YagniRule {
@@ -230,18 +285,20 @@ function kernelBoundary(): YagniRule {
           context.report({ node, messageId: 'hostScheduler', data: { name: source } });
         },
         CatchClause(node: Node): void {
-          if (reportedCatchClause(asRecord(node), names)) return;
-          context.report({ node, messageId: 'rawCatch' });
+          const clause = asRecord(node);
+          if (reportedCatchClause(clause, names)) return;
+          context.report({ node, messageId: catchMessage(clause) });
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
-          const found = handlerCall(call);
-          if (found === undefined || isInert(found.handler, undefinedReads)) return;
-          if (reportedCatchCall(call, names)) return;
+          const member = memberCall(call);
+          const messageId = member === undefined ? undefined : callFinding(member, undefinedReads);
+          if (member === undefined || messageId === undefined) return;
+          if (messageId === 'promiseCatch' && reportedCatchCall(call, names)) return;
           context.report({
-            node: asNode(found.property),
-            messageId: 'promiseCatch',
-            data: { name: found.name },
+            node: asNode(member.property),
+            messageId,
+            data: { name: member.name },
           });
         },
       };

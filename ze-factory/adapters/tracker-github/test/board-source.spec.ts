@@ -1,11 +1,19 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, op, run } from '@better-effect/kernel';
+import { err, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
-import type { Board, Cache, Details, DetailsOptions, GhFailure } from '@better-effect/tools-pick';
-import { pickBoardSource } from '../src/board-source.ts';
+import type {
+  Board,
+  Cache,
+  Details,
+  DetailsOptions,
+  GhAccess,
+  GhFailure,
+} from '@better-effect/tools-pick';
+import { boardAccess, pickBoardSource } from '../src/board-source.ts';
 import type { BoardClient } from '../src/board-source.ts';
+import { sampleIssue } from '@better-effect/zf-testkit';
 
 const REPOSITORY = 'octo/repo';
 const NOW = 1_800_000_000_000;
@@ -22,7 +30,7 @@ const CACHE: Cache = {
 };
 
 interface Seen {
-  readonly loads: { readonly repository: string; readonly now: number; readonly token: string }[];
+  readonly loads: { readonly repository: string; readonly now: number; readonly token: GhAccess }[];
   readonly details: string[];
   readonly trusts: (readonly string[])[];
   readonly options: (DetailsOptions | undefined)[];
@@ -205,17 +213,17 @@ describe('board source: unit tests generated from this BDD description: Given a 
     return ages;
   };
 
-  it('[BSR-20] an older board is taken up to the asked age, and never a shorter one than the normal (valid, invalid)', async () => {
+  it('[BSR-24] an older board is taken up to the asked age, and never a shorter one than the normal (valid, invalid)', async () => {
     expect(await agesFor({ maxAgeMs: 900_000 })).toStrictEqual([900_000, undefined]);
     expect(await agesFor({ maxAgeMs: 5 })).toStrictEqual([120_000, undefined]);
   });
 
-  it('[BSR-21] a read with no asked age keeps the normal age (exceptional)', async () => {
+  it('[BSR-25] a read with no asked age keeps the normal age (exceptional)', async () => {
     expect(await agesFor()).toStrictEqual([120_000, undefined]);
     expect(await agesFor({})).toStrictEqual([120_000, undefined]);
   });
 
-  it('[BSR-22] the read options of the input reach the details, and an input without them passes none (valid)', async () => {
+  it('[BSR-26] the read options of the input reach the details, and an input without them passes none (valid)', async () => {
     const { client, seen } = clientOf({});
     const base = { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: [] };
     await run(
@@ -223,5 +231,139 @@ describe('board source: unit tests generated from this BDD description: Given a 
     );
     await run(pickBoardSource(base, client).board(NOW));
     expect(seen.options).toStrictEqual([{ rereadLeftBlockers: true }, undefined]);
+  });
+
+  it('[BSR-27] a named login is asked for its token at each read, and the bot of the config reaches the trust (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const tokens = ['one', 'two'];
+    const actsFor = { 'runner-app[bot]': 'octo' };
+    const trusts: unknown[] = [];
+    const source = pickBoardSource(
+      {
+        repository: REPOSITORY,
+        env: {},
+        trustedLogins: [],
+        actsFor,
+        token: () => async () => Promise.resolve(ok(tokens.shift() ?? 'none')),
+      },
+      {
+        ...client,
+        loadBoard: (repository, now, cache, token, trust) => {
+          trusts.push(trust.actsFor);
+          return client.loadBoard(repository, now, cache, token, trust);
+        },
+      },
+    );
+    await run(source.board(NOW));
+    await run(source.board(NOW + 1));
+    expect(seen.loads.map((load) => load.token)).toStrictEqual(['one', 'two']);
+    expect(trusts).toStrictEqual([actsFor, actsFor]);
+  });
+});
+
+describe('the board over the tracker: unit tests generated from this BDD description: Given a tracker that sends gh reads and holds items, When the board source reads, Then it asks for no token of its own, its calls and item rows come from the tracker, a rate limit keeps the wait to the reset, an outage stays transient, a failed item read gives no rows, and a tracker that sends no reads leaves the own token in use', () => {
+  const failed = (name: TrackerError['class'], retryAfterMs?: number): TrackerError =>
+    new TrackerError({
+      message: name,
+      class: name,
+      status: undefined,
+      write: false,
+      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+    });
+  const accessWith = (error: TrackerError) => {
+    const access = boardAccess({
+      ghRead: () => async () => Promise.resolve(err(error)),
+      heldItems: () => async () => Promise.resolve(err(error)),
+    });
+    return typeof access === 'object' ? access : {};
+  };
+
+  it('[BSR-20] the source hands the calls of the tracker to pick and reads no token (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const tracker = { ghRead: () => async () => Promise.resolve(ok('rows')) };
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: {}, trustedLogins: [], tracker },
+      client,
+    );
+    expect((await run(source.board(NOW))).kind).toBe('ok');
+    expect(seen.authReads).toBe(0);
+    expect(typeof seen.loads[0]?.token).toBe('object');
+  });
+
+  it('[BSR-21] the held item gives the rows of its comments and of its blockers (valid)', async () => {
+    const at = '2026-12-18T09:00:00Z';
+    const access = boardAccess({
+      ghRead: () => async () => Promise.resolve(ok('')),
+      heldItems: () => async () =>
+        Promise.resolve(
+          ok(
+            new Map([
+              [
+                7,
+                {
+                  issue: sampleIssue({ number: 7 }),
+                  comments: [
+                    {
+                      id: 1,
+                      url: '',
+                      author: 'x',
+                      createdAt: at,
+                      updatedAt: at,
+                      body: 'b',
+                      trusted: false,
+                    },
+                  ],
+                  blockers: [{ number: 5, open: true, labels: ['stage:red'] }],
+                },
+              ],
+            ]),
+          ),
+        ),
+    });
+    const held = typeof access === 'object' ? access.held : undefined;
+    if (held === undefined) return panic('no held rows');
+    const comments = await run(held(7, 'comments'));
+    expect(comments).toStrictEqual(
+      ok(JSON.stringify({ created_at: at, updated_at: at, body: 'b', login: 'x', trusted: false })),
+    );
+    expect(await run(held(7, 'blockers'))).toStrictEqual(
+      ok(JSON.stringify({ number: 5, state: 'open', labels: ['stage:red'] })),
+    );
+    expect(await run(held(8, 'comments'))).toStrictEqual(ok(undefined));
+  });
+
+  it('[BSR-22] a rate limit keeps its wait, an outage stays transient, and a failed item read gives no rows (exceptional)', async () => {
+    const limited = accessWith(failed('rate-limited', 90_000));
+    const got = await run(
+      limited.send?.([], { timeoutMs: 1 }) ?? (async () => Promise.resolve(ok(''))),
+    );
+    expect(got.kind === 'failure' ? got.error : got.kind).toMatchObject({
+      name: 'GhRateLimitError',
+      retryAfter: 90_000,
+    });
+    const down = accessWith(failed('outage'));
+    const out = await run(
+      down.send?.([], { timeoutMs: 1 }) ?? (async () => Promise.resolve(ok(''))),
+    );
+    expect(out.kind === 'failure' ? out.error : out.kind).toMatchObject({
+      name: 'PickError',
+      transient: true,
+    });
+    expect(
+      await run(down.held?.(7, 'comments') ?? (async () => Promise.resolve(ok('x')))),
+    ).toStrictEqual(ok(undefined));
+  });
+
+  it('[BSR-23] a tracker that sends no reads, or no tracker, leaves the own token in use (invalid)', async () => {
+    expect(boardAccess(undefined)).toBeUndefined();
+    expect(boardAccess({})).toBeUndefined();
+    const { client, seen } = clientOf({});
+    await run(
+      pickBoardSource(
+        { repository: REPOSITORY, env: {}, trustedLogins: [], tracker: {} },
+        client,
+      ).board(NOW),
+    );
+    expect(seen.authReads).toBe(1);
   });
 });

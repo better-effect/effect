@@ -28,22 +28,28 @@ describe('the localGates key of the config: unit tests generated from this BDD d
       'has-commits',
       'remote-moved',
       'main-merge',
+      'closed-folders',
       'frozen-paths',
       'clean-room',
       'vocabulary',
       'lint-types',
       'api-report',
+      'green-repository',
     ]);
     expect(gates?.red).toStrictEqual([
       'clean-tree',
       'has-commits',
       'remote-moved',
+      'main-merge',
+      'closed-folders',
+      'test-ids',
       'red-scope',
       'clean-room',
       'vocabulary',
       'red-proof',
       'red-lint-types',
       'red-repository',
+      'red-coverage',
     ]);
   });
 

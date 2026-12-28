@@ -8,6 +8,7 @@ export const NO_DUPLICATE_CONCEPT_RULE = 'no-duplicate-concept';
 export const MIN_SHAPE_MEMBERS = 2;
 
 const DEFAULT_EXPORT = 'default';
+const STUB_NAME = 'notImplemented';
 
 const PACKAGE_FOLDER = /^packages\/([^/]+)\//;
 
@@ -148,7 +149,8 @@ function aliasDraft(
   group: Group,
 ): readonly Draft[] {
   const target = aliasTarget(api, group);
-  const kept = target === undefined || target === group.symbol ? undefined : byName.get(target);
+  const isOther = target !== undefined && target !== group.symbol && target.getName() !== STUB_NAME;
+  const kept = isOther ? byName.get(target) : undefined;
   return kept === undefined ? [] : [{ item: group.first, message: aliasMessage(kept.first) }];
 }
 
