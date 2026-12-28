@@ -20,6 +20,13 @@ const hit = (line: number, column: number, racers: string, delay: string): Expec
   }),
   suggestions: [],
 });
+const unnamed = (line: number, column: number, racers: string): ExpectedReport => ({
+  ...reportAt('raceWithUnnamedDelay', line, column, {
+    race: `race([${racers}])`,
+    replacement: 'timeout(loadUser, …)',
+  }),
+  suggestions: [],
+});
 
 const SLEEP_OP = "const sleepOp = (ms: number) => op('sleepOp')(async (ctx) => ctx.sleep(ms));";
 const NAP = "const nap = op('nap')(async (ctx) => ctx.sleep(1_000));";
@@ -30,6 +37,9 @@ const INLINE_NAP = "op('nap')(async (ctx) => { await ctx.sleep(250); })";
 const HELPER_RACE = source(SLEEP_OP, 'export const out = race([loadUser, sleepOp(5_000)]);');
 const HELPER_RACE_MESSAGE =
   "`race([loadUser, sleepOp(5_000)])` is a hand-written timeout, so callers never see a `TimeoutLimitError`. Fix: Replace `race([loadUser, sleepOp(5_000)])` with `timeout(loadUser, 5_000)`. Add `TimeoutLimitError` to the op's `errors`";
+const COMPUTED_RACE = source(LIMIT, LIMIT_NAP, 'export const out = race([loadUser, nap]);');
+const COMPUTED_RACE_MESSAGE =
+  "`race([loadUser, nap])` is a hand-written timeout, so callers never see a `TimeoutLimitError`. Fix: Replace `race([loadUser, nap])` with `timeout(loadUser, …)`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`";
 
 const valid: ValidCase[] = [
   {
@@ -103,39 +113,6 @@ const valid: ValidCase[] = [
     code: source(NAP, 'export const pick = (nap: typeof loadUser) => race([loadUser, nap]);'),
   },
   {
-    name: '[NR-16] a delay computed from the helper parameter has no text at the call',
-    code: source(
-      "const pause = (sec: number) => op('pause')(async (ctx) => ctx.sleep(sec * 1_000));",
-      'export const out = race([loadUser, pause(5)]);',
-    ),
-  },
-  {
-    name: '[NR-17] a parameter with a default has no delay when the argument is missing',
-    code: source(
-      "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
-      'export const out = race([loadUser, nap()]);',
-    ),
-  },
-  {
-    name: '[NR-17] a parameter with a default is not mapped to a passed argument',
-    code: source(
-      "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
-      'export const out = race([loadUser, nap(5)]);',
-    ),
-  },
-  {
-    name: '[NR-18] a spread argument gives no delay',
-    code: source(
-      SLEEP_OP,
-      'const delays: [number] = [5_000];',
-      'export const out = race([loadUser, sleepOp(...delays)]);',
-    ),
-  },
-  {
-    name: '[NR-21] a parameter that shadows the delay name changes its meaning',
-    code: source(LIMIT, LIMIT_NAP, 'export const pick = (LIMIT: number) => race([loadUser, nap]);'),
-  },
-  {
     name: '[NR-23] a sleeper bound by `let` is not read',
     code: source(
       "let nap = op('nap')(async (ctx) => ctx.sleep(1_000));",
@@ -143,12 +120,20 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[NR-25] a delay that is awaited has no text at the call',
+    name: '[NR-25] [regression] an op that awaits its delay does more than sleep',
     code: source(
       "const loadDelay = op('loadDelay')(async () => 5);",
       "const nap = op('nap')(async (ctx) => ctx.sleep(await ctx.use(loadDelay)));",
       'export const out = race([loadUser, nap]);',
     ),
+  },
+  {
+    name: '[NR-28] a sleeper and its second name are two sleepers',
+    code: source(NAP, 'const again = nap;', 'export const out = race([again, nap]);'),
+  },
+  {
+    name: '[NR-34] [regression] two `const` that name each other end the search',
+    code: source('const a = b;', 'const b = a;', 'export const out = race([loadUser, a]);'),
   },
 ];
 
@@ -237,9 +222,52 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[NR-20] a delay that names a `const` the call also sees keeps its text',
-    code: source(LIMIT, LIMIT_NAP, 'export const out = race([loadUser, nap]);'),
-    errors: [hit(5, 20, 'loadUser, nap', 'LIMIT * 1_000')],
+    name: '[NR-20] a delay computed from a `const` is not named',
+    code: COMPUTED_RACE,
+    errors: [unnamed(5, 20, 'loadUser, nap')],
+    output: null,
+  },
+  {
+    name: '[NR-16] a delay computed from the helper parameter is not named',
+    code: source(
+      "const pause = (sec: number) => op('pause')(async (ctx) => ctx.sleep(sec * 1_000));",
+      'export const out = race([loadUser, pause(5)]);',
+    ),
+    errors: [unnamed(4, 20, 'loadUser, pause(5)')],
+    output: null,
+  },
+  {
+    name: '[NR-17] a parameter with a default and a missing argument is not named',
+    code: source(
+      "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
+      'export const out = race([loadUser, nap()]);',
+    ),
+    errors: [unnamed(4, 20, 'loadUser, nap()')],
+    output: null,
+  },
+  {
+    name: '[NR-17] a parameter with a default is not mapped to a passed argument',
+    code: source(
+      "const nap = (ms = 100) => op('nap')(async (ctx) => ctx.sleep(ms));",
+      'export const out = race([loadUser, nap(5)]);',
+    ),
+    errors: [unnamed(4, 20, 'loadUser, nap(5)')],
+    output: null,
+  },
+  {
+    name: '[NR-18] a spread argument names no delay',
+    code: source(
+      SLEEP_OP,
+      'const delays: [number] = [5_000];',
+      'export const out = race([loadUser, sleepOp(...delays)]);',
+    ),
+    errors: [unnamed(5, 20, 'loadUser, sleepOp(...delays)')],
+    output: null,
+  },
+  {
+    name: '[NR-21] a parameter that hides the delay name at the call leaves the delay unnamed',
+    code: source(LIMIT, LIMIT_NAP, 'export const pick = (LIMIT: number) => race([loadUser, nap]);'),
+    errors: [unnamed(5, 40, 'loadUser, nap')],
     output: null,
   },
   {
@@ -261,6 +289,79 @@ const invalid: InvalidCase[] = [
     errors: [hit(4, 20, 'loadUser, sleepOp(5_000)', '5_000')],
     output: null,
   },
+  {
+    name: '[NR-27] a second name of a sleeper is followed',
+    code: source(NAP, 'const again = nap;', 'export const out = race([loadUser, again]);'),
+    errors: [hit(5, 20, 'loadUser, again', '1_000')],
+    output: null,
+  },
+  {
+    name: '[NR-29] a delay read from a member is not named',
+    code: source(
+      'const cfg = { ms: 10 };',
+      "const nap = op('nap')(async (ctx) => ctx.sleep(cfg.ms));",
+      'export const out = race([loadUser, nap]);',
+    ),
+    errors: [unnamed(5, 20, 'loadUser, nap')],
+    output: null,
+  },
+  {
+    name: '[NR-30] a parameter that the helper writes is not named',
+    code: source(
+      "function pause(ms: number, tag = (ms = 40)) { return op('pause')(async (ctx) => ctx.sleep(ms)); }",
+      'export const out = race([loadUser, pause(10)]);',
+    ),
+    errors: [unnamed(4, 20, 'loadUser, pause(10)')],
+    output: null,
+  },
+  {
+    name: '[NR-31] a `sleep` that reads another binding with the parameter name is not named',
+    code: source(
+      "const pause = (ms: number) => op('pause')(async ({ sleep, attempt: ms }) => sleep(ms));",
+      'export const out = race([loadUser, pause(5_000)]);',
+    ),
+    errors: [unnamed(4, 20, 'loadUser, pause(5_000)')],
+    output: null,
+  },
+  {
+    name: '[NR-32] [regression] a comma expression stays one argument of `timeout`',
+    code: source(NAP, 'export const out = race([(0, loadUser), nap]);'),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 4, 20, {
+          race: 'race([(0, loadUser), nap])',
+          replacement: 'timeout((0, loadUser), 1_000)',
+        }),
+        suggestions: [],
+      },
+    ],
+    output: null,
+  },
+  {
+    name: '[NR-33] [regression] a leading `this` parameter of a helper is not counted',
+    code: source(
+      "function pause(this: void, ms: number, tag: number) { return op('pause')(async (ctx) => ctx.sleep(ms)); }",
+      'export const out = race([loadUser, pause(10, 20)]);',
+    ),
+    errors: [hit(4, 20, 'loadUser, pause(10, 20)', '10')],
+    output: null,
+  },
+  {
+    name: '[NR-35] a second name of a sleep helper is followed',
+    code: source(
+      SLEEP_OP,
+      'const pause = sleepOp;',
+      'export const out = race([loadUser, pause(5_000)]);',
+    ),
+    errors: [hit(5, 20, 'loadUser, pause(5_000)', '5_000')],
+    output: null,
+  },
+  {
+    name: '[NR-36] a `const` passed to a sleep helper is not named',
+    code: source(LIMIT, SLEEP_OP, 'export const out = race([loadUser, sleepOp(LIMIT)]);'),
+    errors: [unnamed(5, 20, 'loadUser, sleepOp(LIMIT)')],
+    output: null,
+  },
 ];
 
 runRuleCases(
@@ -276,10 +377,20 @@ describe('no-race-with-sleep report', () => {
     expect(found.map((message) => message.message)).toStrictEqual([HELPER_RACE_MESSAGE]);
   });
 
-  it('[NR-13] a report has no fix and no suggestion', () => {
-    const found = lintWith(noRaceWithSleepRule, HELPER_RACE);
-    expect(found.map(({ fix, suggestions }) => ({ fix, suggestions }))).toStrictEqual([
-      { fix: undefined, suggestions: undefined },
+  it('[NR-20] the message of an unnamed delay asks for the same delay', () => {
+    const found = lintWith(noRaceWithSleepRule, COMPUTED_RACE);
+    expect(found.map((message) => message.message)).toStrictEqual([COMPUTED_RACE_MESSAGE]);
+  });
+
+  it('[NR-13] a report of either message has no fix and no suggestion', () => {
+    const found = [HELPER_RACE, COMPUTED_RACE].flatMap((code) =>
+      lintWith(noRaceWithSleepRule, code),
+    );
+    expect(
+      found.map(({ messageId, fix, suggestions }) => ({ messageId, fix, suggestions })),
+    ).toStrictEqual([
+      { messageId: 'raceWithSleep', fix: undefined, suggestions: undefined },
+      { messageId: 'raceWithUnnamedDelay', fix: undefined, suggestions: undefined },
     ]);
   });
 });

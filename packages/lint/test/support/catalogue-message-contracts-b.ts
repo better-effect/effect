@@ -223,6 +223,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
       "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
     ],
+    raceWithUnnamedDelay: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
   },
   'bound-hard-deadlines': {
     missingAbandonAfter: [
