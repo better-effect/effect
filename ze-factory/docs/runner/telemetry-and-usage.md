@@ -70,3 +70,9 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 | E10  | a hand-off in the summary            | V    | the line `summary:`                                     |
 | E10  | restart of a stored ending           | X    | the same class, from `ending.json`                      |
 | E10  | job trace edit fails                 | X    | a new comment, the later passes keep it                 |
+
+## The old telemetry files
+
+- The daily check looks at the telemetry folder of the machine: `BE_OTEL_HOME`, else `~/.better-effect/otel`. It counts the rotated files of the collector that are older than seven days (`ze-factory/adapters/otel-setup/src/telemetry-files.ts`). A rotated file has the name `<logs|metrics|traces|director-traces>-<time>-<reason>.jsonl`. The age comes from the time in the name and from the change time of the file: the newer of the two counts.
+- When there are such files, the event `telemetry-files-old` gives the folder, the number, the bytes, the oldest day, the first ten names, how many files were removed and could not be removed, and how many could not be read (`unread`). One line in the contribute log says the same in short. A folder that cannot be read, or files that cannot be read when no old one was found, give the event `telemetry-files-unread`. With no such file, or no folder, nothing is said. A telemetry folder that is a link is not followed, and nothing is said about it.
+- The key `otel.removeFilesAfterDays` is the age in days after which the daily check removes such a file. It is 0 by default and in the repository file, and then no file is removed. A person decides on the removal and sets it. The smallest limit is seven days, the time that the collector itself keeps files. A link, a folder, a file with another name and the files that the collector writes now are never removed (OTF-01 to OTF-06).

@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { Log } from '@better-effect/zf-ports';
 
 export interface OldTelemetry {
@@ -16,7 +15,35 @@ export interface UnreadTelemetry {
   readonly problem: string;
 }
 
-export const logTelemetryFiles: (
+const MB = 1_048_576;
+
+function removalOf({ removed, unremoved }: OldTelemetry): readonly string[] {
+  if (removed === 0 && unremoved === 0) {
+    return [
+      'No file was removed. Remove them by hand. The key otel.removeFilesAfterDays in the config file gives the age at which the runner removes such a file.',
+    ];
+  }
+  return [
+    ...(removed > 0 ? [`The runner removed ${String(removed)} of them.`] : []),
+    ...(unremoved > 0 ? [`The runner could not remove ${String(unremoved)} of them.`] : []),
+  ];
+}
+
+function sayLine(old: OldTelemetry): string {
+  const { folder, files, bytes, oldest } = old;
+  const found = `contribute: ${String(files)} old telemetry files (${String(Math.round(bytes / MB))} MB, the oldest of ${oldest}) are in ${folder}.`;
+  return [found, ...removalOf(old)].join(' ');
+}
+
+export function logTelemetryFiles(
   log: Log,
   found: OldTelemetry | UnreadTelemetry | undefined,
-) => void = notImplemented;
+): void {
+  if (found === undefined) return;
+  if ('problem' in found) {
+    log.event({ event: 'telemetry-files-unread', detail: { ...found } });
+    return;
+  }
+  log.event({ event: 'telemetry-files-old', detail: { ...found } });
+  log.say(sayLine(found));
+}

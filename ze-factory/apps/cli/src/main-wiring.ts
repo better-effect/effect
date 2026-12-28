@@ -26,6 +26,7 @@ import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeDeps, ContributeError } from './cli.ts';
+import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
 import type { PriceSource } from './cli-types.ts';
 
@@ -249,5 +250,6 @@ export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
     config: plan.config,
     mainClone: plan.mainClone,
     tracker: withLogin(input.tracker, plan.login)(plan.repository, plan.config.trustedLogins),
+    ...(input.env === undefined ? {} : { telemetryFolder: pathsOf(input.env).base }),
   });
 }
