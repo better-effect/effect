@@ -70,8 +70,12 @@ function guideLink(): ReactNode {
   return entry ? <a href={url({ process: entry.file })}>{title}</a> : <span>{title}</span>;
 }
 function taskLink(task: string): ReactNode {
-  const entry = lifecycle.find((e) => e.category === 'Task' && e.file.endsWith(`/${task}.md`));
-  return entry ? entryLink(entry.file) : <span>{task.replaceAll('-', ' ')}</span>;
+  const words = task.replaceAll('-', ' ');
+  const entry = lifecycle.find(
+    (e) =>
+      e.category === 'Task' && (e.file.endsWith(`/${task}.md`) || e.title.toLowerCase() === words),
+  );
+  return entry ? entryLink(entry.file) : <span>{words}</span>;
 }
 function matchesTerm(entry: ProcessEntry, term: string): boolean {
   const body = entry.steps.map((step) => `${step.title} ${step.body}`).join(' ');

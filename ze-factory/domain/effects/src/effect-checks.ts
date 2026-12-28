@@ -8,6 +8,7 @@ import {
   markerKeyOfLine,
   newestOfKey,
 } from '@better-effect/zf-process-rules';
+import { eventIssueProblem, labelsToCheck } from './effect-event.ts';
 import { DECIDED_BY_MODELS } from './effect-labels.ts';
 import type {
   ItemMarker,
@@ -384,12 +385,16 @@ export function checkNewIssue(
   asker?: AskerCheck,
 ): string | undefined {
   if (openTitles.includes(e.title)) return `an open issue has the title ${e.title}`;
-  const bad = e.labels.find((label) => !LABEL_SHAPES.some((shape) => shape.test(label)));
+  if (e.labels.some((label) => label.includes(',')))
+    return 'a label holds a comma: give one label name in each entry of labels';
+  const bad = labelsToCheck(e).find((label) => !LABEL_SHAPES.some((shape) => shape.test(label)));
   if (bad !== undefined)
     return `${bad} is not a label of a new issue. A new issue takes only ${LABELS_ALLOWED}`;
   if (e.labels.includes('stage:decide') !== e.labels.includes('kind:decision'))
     return 'stage:decide goes with kind:decision only';
   if (e.labels.includes(DECIDED_BY_MODELS) && !e.labels.includes('kind:decision'))
     return `${DECIDED_BY_MODELS} goes with kind:decision only`;
+  const eventProblem = eventIssueProblem(e);
+  if (eventProblem !== undefined) return eventProblem;
   return asker !== undefined && e.labels.includes('stage:decide') ? askerProblem(asker) : undefined;
 }
