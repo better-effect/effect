@@ -152,7 +152,7 @@ Pick one per job; none of them needs a runtime.
 ## Notes and gaps
 - A prompt in better-effect is a promise from a prompt library. Inside an op it is wrapped once with `airlock({ classify })((signal) => …)`, which gives cancellation (CC-02) and a typed failure. A small helper keeps handlers tidy:
 
-  ```ts
+  ```ts reference
   import { isCancel } from "@clack/prompts";
 
   const ask = <A,>(prompt: (signal: AbortSignal) => Promise<A | symbol>) =>

@@ -96,7 +96,7 @@ Template-literal types that convert `inputTokens` to `gen_ai.usage.input_tokens`
 
 ### Recipe: GenAI spans today
 
-```ts
+```ts reference
 // composition root, next to the NodeSDK setup from C24
 import { registerTelemetry } from 'ai';
 import { OpenTelemetry } from '@ai-sdk/otel';

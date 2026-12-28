@@ -38,7 +38,7 @@ A generic repository generator. The query builder already knows the table; a typ
 
 ### Recipe: the repository, written out (Kysely)
 
-```ts
+```ts reference
 import { NamedError, airlock, op } from '@better-effect/core';
 import { withSpan } from '@better-effect/opentelemetry';
 import type { Insertable, Kysely, Updateable } from 'kysely';

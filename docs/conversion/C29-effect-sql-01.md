@@ -47,7 +47,7 @@ A migration runner inside the effect system, so that `CREATE TABLE` can have a r
 
 ### Recipe: a migrate script (Kysely), run by the deploy pipeline
 
-```ts
+```ts reference
 // scripts/migrate.ts: `node scripts/migrate.ts` (Node type stripping, no build)
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -184,7 +184,7 @@ The transaction travels in a per-client context service keyed by a counter, so t
 
 Query builders roll back when the callback throws. An op reports expected failures as values, so the one thing a recipe has to add is "a typed failure also rolls back, and comes out typed". This is what the assumed `transaction(body)` helper does (Q-C29-01), written out by hand for one op:
 
-```ts
+```ts reference
 import { NamedError, op, run, type Op } from '@better-effect/core';
 import type { Kysely } from 'kysely';
 
@@ -352,7 +352,7 @@ Eleven reason classes, each with an `isRetryable` getter, inside a wrapper whose
 
 ### Recipe: mapping driver errors today (PostgreSQL through `pg`)
 
-```ts
+```ts reference
 import { NamedError, airlock, op, recover } from '@better-effect/core';
 import { PostgresError } from 'pg-error-enum';
 
@@ -425,7 +425,7 @@ A generic repository generator. The query builder already knows the table; a typ
 
 ### Recipe: the repository, written out (Kysely)
 
-```ts
+```ts reference
 import { NamedError, airlock, op } from '@better-effect/core';
 import { withSpan } from '@better-effect/opentelemetry';
 import type { Insertable, Kysely, Updateable } from 'kysely';
@@ -516,7 +516,7 @@ A request class, a resolver class and four constructors to say "collect the ids,
 
 ### Recipe: a batched, checked lookup
 
-```ts
+```ts reference
 import { err, ok, op } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 
@@ -587,7 +587,7 @@ Five combinators for "run the query, then validate the rows". It is two lines; h
 
 ### Recipe: one checked query, start to finish
 
-```ts
+```ts reference
 import { NamedError, airlock, op } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
 import { z } from 'zod/mini';
@@ -646,7 +646,7 @@ Backpressure, reinvented with a queue and two callbacks. `ReadableStream` alread
 
 ### Recipe: streaming rows through an op
 
-```ts
+```ts reference
 import { op } from '@better-effect/core';
 
 export const exportEvents = (write: (line: string) => Promise<void>) =>

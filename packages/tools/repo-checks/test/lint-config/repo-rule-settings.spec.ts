@@ -221,6 +221,14 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
+  });
+
   it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
     expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },

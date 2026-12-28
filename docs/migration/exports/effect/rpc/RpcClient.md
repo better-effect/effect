@@ -103,7 +103,7 @@ A typed client, a transport service, three transports and an ambient header bag.
 
 ### Recipe: a remote call as an op
 
-```ts
+```ts reference
 import { createORPCClient, isDefinedError } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';

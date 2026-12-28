@@ -62,7 +62,7 @@ An OpenTelemetry exporter that avoids depending on OpenTelemetry. Nine modules o
 - This barrel is the answer to "how does telemetry leave the process". In better-effect the question has no library-specific answer: ops emit through `@opentelemetry/api` (C10 `Metric` → standard, C12 `Tracer` → standard, `LogLevel` → `SeverityNumber`, `Logger` → the app logger in deps or OTel Logs), and whichever OpenTelemetry SDK the application registers exports it. `@better-effect/opentelemetry` only adds `withSpan(name, op)`.
 - Composition-root sketch (the whole of upstream's `Otlp.layer`, in SDK terms):
 
-  ```ts
+  ```ts reference
   import { NodeSDK } from '@opentelemetry/sdk-node';
   import { resourceFromAttributes } from '@opentelemetry/resources';
   import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
