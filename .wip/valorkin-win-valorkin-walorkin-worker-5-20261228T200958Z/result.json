@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261228T200958Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Moved the start of a run shared by retry and limiter into packages/schedule/src/environment.ts, to remove the new jscpd clone. No public name, behaviour or test changes.",
+  "verification": "Read the plan, limiter.ts, retry.ts and reports inputs/target-runs/r1-1..4: schedule:typecheck exit 0; schedule:lint 0 errors, 2 warnings; schedule:test 200/200 in 20 files; changed-lint 20 files, 0 findings. jscpd not run here; the plan records its probe passing with this patch. PR threads not read (input error). AC scenario -> expected: evidence (frozen cases in that test run).\n1 three calls, quota 3 -> all run: LMR-01/02.\n2 call over quota -> fails with retryAfter, op not run: LMR-03/04.\n3 fractional-ms caller -> tokens on time: LMR-24..33.\n4 fixed window, clock back -> limit kept: LMR-07..09, LMS-32..35.\n5 polling -> admitted at first retryAfter: LMR-09, LMS-17.\n6 wait:true -> sleeps, runs: LMW-01..04.\n7 abort -> no token: LMW-05/06/08..10.\n8 shared store key -> one quota: LMS-01..03, typecheck.\n9 store fails, recovers -> one memory charge, then store: LMS-04..12.\n10 bad limit/window -> RangeError: LMO-01..03.\n11 existing callers -> unchanged: retry specs, typecheck; cache untouched now.\n12 gates -> changed-lint above; rest left to director and CI.\n13 parallel calls -> at most limit: LMS-16/23/24.\n14 getters -> read once: LMO-04..07.\n15 bad algorithm -> TypeError: LMO-09..12.",
+  "change": {
+    "base": "48ad43c3a2533076caa5191b2e9df6ffc305a063",
+    "message": "feat(schedule): share the start of a run between retry and limiter"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}

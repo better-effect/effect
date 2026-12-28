@@ -1,0 +1,6 @@
+TRACE worker=valorkin/win-valorkin/walorkin-worker-5 model=claude-sonnet-5-6 run=valorkin/win-valorkin/walorkin-worker-5@20261228T200958Z outcome=handed-off off-path=0 tokens=888471 tokens-in=83824 tokens-cached=793864 tokens-out=10783 cost=0.3967 price=2026-12-24 usage=reported issue=268 stage=green round=5 harness=claude stage-since=2026-12-28T19:58:57Z claimed=2026-12-28T20:11:13Z ended=2026-12-28T20:19:45Z agent-s=77 gates-s=224 heavy-wait-s=0 class=none gate=none
+read: common-knowledge/commands/commit-messages.md common-knowledge/tracker/pr-body-lines.md
+steps: claim-an-item:129,in-green:384
+self-check: clean
+summary: Moved the start of a run shared by retry and limiter into packages/schedule/src/environment.ts, to remove the new jscpd clone. No public name, behaviour or test changes.
+main-merge: these frozen specs pass on main: packages/cache/test/memo-persist.spec.ts (main changed packages/cache/test/memo-persist.spec.ts, packages/cache/src/index.ts); tools/scripts/test/conformance/counts.spec.ts (main changed tools/scripts/test/conformance/counts.spec.ts); tools/scripts/test/conformance/options-read-once.spec.ts (main changed tools/scripts/test/conformance/options-read-once.spec.ts)
