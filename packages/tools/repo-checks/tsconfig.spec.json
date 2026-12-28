@@ -12,6 +12,7 @@
     "test/**/*.ts",
     "rstest.config.ts",
     "../../../tools/config/**/*.ts",
+    "../../../tools/lint-local/**/*.ts",
     "../../lint/test/support/effective-rules.ts",
     "../../lint/test/support/catalogue-constants.ts",
     "../../cli/test/support/lockfile-samples.ts",

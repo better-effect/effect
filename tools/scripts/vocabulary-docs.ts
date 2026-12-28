@@ -1,6 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { parseSource } from '@better-effect/tools-io/typescript-source';
+import { REFERENCE_MARKER } from './doc-sample-model.ts';
 import { fencedBlocks } from './vocabulary-markdown.ts';
 import type { Block } from './vocabulary-markdown.ts';
 import { PACKAGE_PREFIX, isRecord } from './vocabulary-model.ts';
@@ -54,7 +55,9 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
 }
 
 export function docOccurrences(file: string, text: string): readonly Occurrence[] {
-  return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
+  return fencedBlocks(text)
+    .filter((block) => !block.info.split(/\s+/u).includes(REFERENCE_MARKER))
+    .flatMap((block) => snippetOccurrences(file, block));
 }
 
 function propertyNamed(

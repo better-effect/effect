@@ -219,7 +219,7 @@ Target: new better-effect page "Comparison: better-effect and Promise" (migratio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // Promise.all with typed failures and a shared abort
 const both = op<{ errors: NotFound; deps: { db: Db } }>('both')(async ({ use }) => {
   const [a, b] = await use(all([loadUser("a"), loadUser("b")], { concurrency: 2 }));
@@ -349,7 +349,7 @@ Target: section "First model call (upstream: LanguageModel service, Model, provi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const dadJoke = op<{ errors: AiFailure; deps: { model: LanguageModel } }>('dadJoke')(async ({ use }) => {
   const r = await use(generate({ prompt: "Tell me a dad joke" }));
   return r.text;
@@ -469,7 +469,7 @@ Target: section "Retries and fallback models (upstream: ExecutionPlan, Effect.wi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const primary = retry(withModel(openaiModel, dadJoke), { times: 3, delay: backoff(100), retryOnError: ["NetworkError"] });
 const secondary = retry(withModel(anthropicModel, dadJoke), { times: 2, delay: backoff(100), retryOnError: ["ProviderOutage"] });
 const resilient = fallback(primary, [secondary]);
@@ -537,7 +537,7 @@ Target: section "Tools (upstream: Tool.make, Toolkit.make, toLayer, handlers)" i
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const getDadJoke = toTool({
   description: "Search for a dad joke",
   inputSchema: z.object({ searchTerm: z.string() }),
@@ -603,7 +603,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), batc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const users = batch<string, User>(async (ids, { signal }) => {
   const rows = await deps.db.users.byIds(ids, { signal });
   return new Map(rows.map((u) => [u.id, u]));
@@ -846,7 +846,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const UserId = z.uuid().brand<"UserId">();
 type UserId = z.output<typeof UserId>;
 const id = await use(decode(UserId)(input));   // Op<UserId, ParseError>
@@ -1078,7 +1078,7 @@ Target: better-effect page "Errors" (`recover`) plus better-effect page "Plain d
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 switch (shape.kind) {
   case "circle": return Math.PI * shape.radius ** 2;
   case "square": return shape.side ** 2;
@@ -1522,7 +1522,7 @@ Target: better-effect page "Configuration" (`@better-effect/config`). Reason: Sa
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Config = z.object({
   port: z.prefault(z.pipe(z.string(), z.transform(Number)), "3000"),
   dbUrl: z.string(),
@@ -2161,7 +2161,7 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Collecting
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const rs = await use(allSettled(items.map(check)));
 const errors = rs.filter((r) => r.kind !== 'ok').map((r) => r.error);
 if (errors.length) return fail(new Invalid({ errors }));
@@ -2272,7 +2272,7 @@ Target: better-effect page "Errors" (`@better-effect/core`). Reason: Same page a
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const withFallback = recover(fetchUser, {
   NotFound: () => guestUser,   // other tags stay in the error type
 });
@@ -2961,7 +2961,7 @@ Target: better-effect page "Installation and imports", section "Install and hell
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { op, run } from "@better-effect/core";
 const hello = op<{}>('hello')(async () => "hello");
 console.log(unwrap(await run(hello, {})));
@@ -3092,7 +3092,7 @@ Target: better-effect page "Writing ops" (`@better-effect/core`), section "The o
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const program = op<{ errors: NotFound; deps: { db: Db } }>('program')(async ({ use, fail, deps }) => {
   const user = await use(loadUser("1"));
   if (!user.active) return fail(new NotFound({ id: "1" }));
@@ -3416,7 +3416,7 @@ Target: better-effect page "Concurrency and cancellation" (`@better-effect/core`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 await scope(async (group) => {
   for (let i = 0; i < 20; i++) group.spawn(work(i));
   const timer = setInterval(() => console.log("children:", s.size), 100);
@@ -3582,7 +3582,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const run = promisify(execFile);
@@ -3650,7 +3650,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const read = (path: string) => airlock({ classify: (cause) => new FsError({ path, cause }) })((signal) => readFile(path, { encoding: "utf8", signal }));
 ```
 
@@ -3757,7 +3757,7 @@ Target: better-effect page "Files, paths and terminals: use the runtime", sectio
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const memoryKeyValueStore = (): KeyValueStore => {
   const m = new Map<string, string>();
   return { get: async (k) => m.get(k), set: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } };
@@ -4350,7 +4350,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const spaced = (ms: number) => () => ms;
 const exponential = (base: number) => ({ attempt }: { attempt: number }) => base * 2 ** (attempt - 1);
 ```
@@ -5283,7 +5283,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Person = z.object({ name: z.string().check(z.minLength(1)), age: z.optional(z.number()) });
 const person = await use(decode(Person)(input));   // Op<{ name: string; age?: number }, ParseError>
 ```
