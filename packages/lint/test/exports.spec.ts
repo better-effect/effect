@@ -7,7 +7,7 @@ import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
-import type { RuleName } from '../src/types.ts';
+import { COMPAT_IDS } from './support/preset-members.ts';
 
 const ENTRY = '../src/lint.plugin.ts';
 const INTERNAL = '../src/internal/index.ts';
@@ -69,7 +69,7 @@ const DROPPED: readonly string[] = [
   'BORROWED_TYPESCRIPT_FILES',
 ];
 
-const REGISTERED: Readonly<Record<RuleName, true>> = {
+const REGISTERED: Readonly<Record<string, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
@@ -173,6 +173,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
   'transient-flag': true,
+  ...Object.fromEntries(COMPAT_IDS.map((id): readonly [string, true] => [id, true])),
 };
 
 describe('lint public entry', () => {
@@ -246,14 +247,21 @@ describe('lint public entry', () => {
     );
   });
 
-  it('[names] [regression] RuleName is the union of the registered rule names', () => {
+  it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
-  it('[names] the RuleName union in the type source lists exactly the registered names', async () => {
-    const source = await readFile(new URL('../src/types.ts', import.meta.url), 'utf8');
-    const start = source.indexOf('export type RuleName =');
-    const union = source.slice(start, source.indexOf(';', start));
+  it('[names] [regression] the RuleName union in the type source lists exactly the registered names', async () => {
+    const [typesSource, generatedSource] = await Promise.all([
+      readFile(new URL('../src/types.ts', import.meta.url), 'utf8'),
+      readFile(new URL('../src/compat/generated.ts', import.meta.url), 'utf8'),
+    ]);
+    const typesStart = typesSource.indexOf('export type RuleName =');
+    const generatedStart = generatedSource.indexOf('export type CompatRuleName =');
+    const union = [
+      typesSource.slice(typesStart, typesSource.indexOf(';', typesStart)),
+      generatedSource.slice(generatedStart, generatedSource.indexOf(';', generatedStart)),
+    ].join('\n');
     const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
     expect(names.length).toBeGreaterThan(0);
     expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
