@@ -1,9 +1,9 @@
-import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { GitError, SerialLock } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { NETWORK_WAITS_MS, tryGitAgain } from './git-retry.ts';
+import type { Tried } from './git-retry.ts';
 
 export const CHANGED_SHOWN = 5;
 export const BASE_FETCH_WAITS_MS: readonly number[] = NETWORK_WAITS_MS;
@@ -23,9 +23,6 @@ export interface BaseStand {
   readonly newer?: NewerSelf;
   readonly fetchFailed?: string;
 }
-export type BaseFetched =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: GitError; readonly detail: string };
 export interface StandInput {
   readonly mainClone: string;
   readonly baseRef: string;
@@ -34,6 +31,7 @@ export interface StandInput {
   readonly follow?: boolean;
   readonly mayMove?: boolean;
   readonly pages?: readonly string[];
+  readonly isPage?: (path: string) => boolean;
   readonly watched?: readonly string[];
   readonly ignored?: (path: string) => boolean;
   readonly lock?: SerialLock;
@@ -50,7 +48,8 @@ function mayMoveTo(
     if (input.mayMove !== true) return false;
     const pages = input.pages ?? [];
     if (pages.length === 0) return true;
-    return (await ctx.use(git.changedFiles(move.head, move.target, pages))).length === 0;
+    const { isPage = () => true } = input;
+    return !(await ctx.use(git.changedFiles(move.head, move.target, pages))).some(isPage);
   });
 }
 
@@ -102,17 +101,14 @@ function pinned(
 export function fetchBase(
   git: GitPort,
   waits: readonly number[] = BASE_FETCH_WAITS_MS,
-): Op<BaseFetched> {
-  return map(
-    tryGitAgain(() => git.fetch(), waits),
-    (done): BaseFetched => (done.ok ? { ok: true } : done),
-  );
+): Op<Tried<void>> {
+  return tryGitAgain(() => git.fetch(), waits);
 }
 
 function localStand(
   git: GitPort,
   input: StandInput,
-  fetched: BaseFetched,
+  fetched: Tried<void>,
 ): Op<BaseStand, GitError> {
   return op<{ errors: GitError }>('stand-on-base-local')(async (ctx) => {
     if (!fetched.ok && (await ctx.use(git.revParse(input.baseRef))) === undefined) {
