@@ -208,10 +208,10 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     key: MemoKey,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> | undefined => {
-    table.sweep(key);
     const hit = hitAfterClock(key);
     if (hit !== undefined) return Promise.resolve(hit);
     if (!share) return undefined;
+    table.sweep(key);
     const found = table.slots.get(key);
     const pending = found?.kind === 'pending' ? found : undefined;
     const waiting = table.refreshing.get(key) ?? pending;
@@ -251,10 +251,9 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const loading = scope<Result<A, E>, never, R>(
       async (s) => {
         const task = s.spawn(settle(delayed(args)));
-        load.stop = (reason): void => {
+        table.onStop(load, (reason): void => {
           task.abort(reason);
-        };
-        if (table.isCancelled(load)) task.abort(load.reason);
+        });
         const done = await task.done;
         return done.kind === 'ok' ? done.value : done;
       },

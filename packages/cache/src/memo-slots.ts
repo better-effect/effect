@@ -13,6 +13,7 @@ export interface Load<A, E> {
   readonly kind: 'shared' | 'separate' | 'refresh';
   stop: (reason: unknown) => void;
   readonly waiting: (AbortSignal | undefined)[];
+  departed: number;
   cancelled: boolean;
   reason?: unknown;
   outdated: boolean;
@@ -43,6 +44,7 @@ export function newLoad<A, E>(key: MemoKey, kind: Load<A, E>['kind']): Load<A, E
     kind,
     stop: IGNORE_STOP,
     waiting: [],
+    departed: 0,
     cancelled: false,
     outdated: false,
     reading: false,
@@ -63,6 +65,7 @@ export interface SlotTable<A, E> {
   readonly untrack: (load: Load<A, E>) => void;
   readonly isCurrent: (load: Load<A, E>) => boolean;
   readonly isCancelled: (load: Load<A, E>) => boolean;
+  readonly onStop: (load: Load<A, E>, stop: Load<A, E>['stop']) => void;
   readonly sweep: (key: MemoKey) => void;
   readonly outdate: (key: MemoKey) => void;
   readonly remove: (key: MemoKey) => void;
@@ -94,22 +97,34 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     if (loads?.size === 0) open.delete(load.key);
   };
 
-  const abandonIfAllLeft = (load: Load<A, E>, reason: unknown): void => {
-    if (load.cancelled || !load.waiting.every((signal) => signal?.aborted === true)) return;
+  const detach = (load: Load<A, E>): void => {
     load.cancelled = true;
-    load.reason = reason;
     if (load.kind !== 'shared') load.outdated = true;
-    if (load.slot !== undefined) {
-      if (slots.get(load.key) === load.slot) slots.delete(load.key);
-      if (refreshing.get(load.key) === load.slot) refreshing.delete(load.key);
-    }
-    load.stop(reason);
+    if (load.slot === undefined) return;
+    if (slots.get(load.key) === load.slot) slots.delete(load.key);
+    if (refreshing.get(load.key) === load.slot) refreshing.delete(load.key);
   };
 
   const isCancelled = (load: Load<A, E>): boolean => {
-    const last = load.waiting.at(-1);
-    if (last !== undefined) abandonIfAllLeft(load, last.reason);
+    const unwanted =
+      load.waiting.length > 0 && load.waiting.every((signal) => signal?.aborted === true);
+    if (unwanted && !load.cancelled) detach(load);
     return load.cancelled;
+  };
+
+  const hasEveryoneDeparted = (load: Load<A, E>): boolean =>
+    isCancelled(load) && load.departed === load.waiting.length;
+
+  const depart = (load: Load<A, E>, reason: unknown): void => {
+    load.departed += 1;
+    if (!hasEveryoneDeparted(load)) return;
+    load.reason = reason;
+    load.stop(reason);
+  };
+
+  const onStop = (load: Load<A, E>, stop: Load<A, E>['stop']): void => {
+    load.stop = stop;
+    if (hasEveryoneDeparted(load)) stop(load.reason);
   };
 
   const sweep = (key: MemoKey): void => {
@@ -182,7 +197,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     const over = settledOrAborted(settled, signal);
     if (!signal.aborted) await over;
     if (!signal.aborted) return await settled;
-    abandonIfAllLeft(load, signal.reason);
+    depart(load, signal.reason);
     return panic(signal.reason);
   };
 
@@ -203,6 +218,7 @@ export function slotTable<A, E>(capacity: number): SlotTable<A, E> {
     untrack,
     isCurrent,
     isCancelled,
+    onStop,
     sweep,
     outdate,
     remove,
