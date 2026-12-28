@@ -485,6 +485,16 @@ function valuesFromCall(
   return undefined;
 }
 
+function valuesFromConditional(
+  node: ESTree.ConditionalExpression,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] {
+  return [node.consequent, node.alternate].flatMap((branch) =>
+    valuesOf({ node: branch, seen }, sourceCode),
+  );
+}
+
 function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value[] {
   if (node === undefined) return [{ node, seen }];
   const target = bare(node);
@@ -496,11 +506,8 @@ function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value
   }
   if (target.type === 'AwaitExpression')
     return valuesOf({ node: target.argument, seen }, sourceCode);
-  if (target.type === 'ConditionalExpression') {
-    return [target.consequent, target.alternate].flatMap((branch) =>
-      valuesOf({ node: branch, seen }, sourceCode),
-    );
-  }
+  if (target.type === 'ConditionalExpression')
+    return valuesFromConditional(target, seen, sourceCode);
   if (target.type === 'NewExpression' && builtInName(target.callee, sourceCode) === 'Set') {
     return valuesFromSet(target, seen, sourceCode);
   }
