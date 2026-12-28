@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
-import { jobOf } from '@better-effect/zf-job-contract';
+import { jobOf, vendorPairOf } from '@better-effect/zf-job-contract';
 import { beatLease } from './job-beat.ts';
 import { minutesOf, nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
@@ -25,9 +25,11 @@ export function sendPass(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('job-send-pass')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
-    const run = record?.run;
-    if (self === undefined || run === null || run === undefined) return;
+    if (record === undefined) return;
+    const { run } = record;
+    if (run === null) return;
+    const self = leaseSelfOf(record);
+    if (self === undefined) return;
     const file = orderFileOf(run.runDir);
     const line = jobLine({
       phrase: phraseOf(ports, self.job),
@@ -96,8 +98,9 @@ export function runJob(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('job-run')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
-    if (record === undefined || self === undefined) return;
+    if (record === undefined) return;
+    const self = leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
+    if (self === undefined) return;
     const now = ports.clock.now();
     const runID = runIDOf(self.agentId, now);
     const held = await ctx.use(
