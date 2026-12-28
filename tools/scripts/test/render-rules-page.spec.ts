@@ -393,6 +393,14 @@ describe('render-rules-page command', () => {
     expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
   });
 
+  it('[RP-4606-1] [regression] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
+    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
+      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
+    ]);
+  });
+
   it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
     const folder = temporaryFolder();
     const target = path.join(folder, 'page.md');
@@ -404,11 +412,10 @@ describe('render-rules-page command', () => {
     expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
   });
 
-  it('[RP-4606-1] [regression] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
-    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
-    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
-    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
-      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
-    ]);
+  it('[RP-21] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
+    const tableRow = tableLinesOf(committedPage()).find((line) =>
+      line.startsWith('| `local/no-pass-through-module` '),
+    );
+    expect(tableRow ?? '').toContain('in `src`, `tool-package-src`, `tool-scripts`');
   });
 });
