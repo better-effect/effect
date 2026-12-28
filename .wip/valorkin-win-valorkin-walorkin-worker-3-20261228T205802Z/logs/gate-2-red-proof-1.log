@@ -1,0 +1,101 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T21:05:14.748Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/green-2697/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 7,
+    "failedFiles": 0,
+    "tests": 204,
+    "failedTests": 0,
+    "passedTests": 204,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 7199,
+    "build": 314,
+    "tests": 6885
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/exports.spec.ts :: lint public entry > [exports] the internal entry exports the mapping table
+- test/exports.spec.ts :: lint public entry > [exports] every exported entry carries what a report row needs
+- test/exports.spec.ts :: lint public entry > [exports] the internal entry exports a stable hash of the table
+- test/exports.spec.ts :: lint public entry > [exports] the root entry keeps default and moves or drops the repository-only names
+- test/exports.spec.ts :: lint public entry > [exports] the entry exports the named defaults of check
+- test/exports.spec.ts :: lint public entry > [CS-11c] rowOf finds a row and answers undefined for an unknown id
+- test/exports.spec.ts :: lint public entry > [exports] no wildcard re-exports
+- test/exports.spec.ts :: lint public entry > [surface] the public types add no runtime export
+- test/exports.spec.ts :: lint public entry > [names] [regression] RuleName is the union of the registered rule names
+- test/exports.spec.ts :: lint public entry > [names] the RuleName union in the type source lists exactly the registered names
+- test/exports.spec.ts :: lint public entry > [registry] kernel-boundary is registered as the kernel-boundary rule module
+- test/exports.spec.ts :: lint public entry > [registry] no-io-outside-op is registered as the no-io-outside-op rule module
+- test/exports.spec.ts :: lint public entry > [NUP-21] no-unchecked-path is registered as the no-unchecked-path rule module
+- test/exports.spec.ts :: lint public entry > [registry] no-foreign-fail is registered as the no-foreign-fail rule module
+- test/exports.spec.ts :: lint public entry > [registry] no-weakmap-side-table is registered as the no-weakmap-side-table rule module
+- test/presets.spec.ts :: [presets] generated presets > [presets] every preset member is a registered rule or a borrowed rule id; no backlog row is present
+- test/presets.spec.ts :: [presets] generated presets > [presets] migrate-from-effect contains every migrate rule and no-effect-import at error
+- test/presets.spec.ts :: [presets] generated presets > [presets] recommended contains no migrate rule and no explicit-return-type
+- test/presets.spec.ts :: [presets] generated presets > [presets] strict raises every warn to error
+- test/presets.spec.ts :: [presets] generated presets > [presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict
+- test/presets.spec.ts :: [presets] generated presets > [presets] borrowed holds the recommended, typed and unicorn lists only: the repository rules live in the catalogue rows
+- test/presets.spec.ts :: [presets] generated presets > [presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides
+- test/presets.spec.ts :: [presets] generated presets > [presets] exceptional: oxlint's rule list does not depend on who runs it
+- test/presets.spec.ts :: [presets] generated presets > [presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted
+- test/presets.spec.ts :: [presets] generated presets > [presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)
+- test/presets.spec.ts :: [presets] generated presets > [presets] oxlint JSON presets equal the generated presets (no drift)
+- test/presets.spec.ts :: [presets] generated presets > [presets] presets are generated from the rows given to buildPresets
+- test/presets.spec.ts :: [presets] generated presets > [presets] the plugin object carries meta, rules, flat configs and the borrowed lists
+- test/presets.spec.ts :: [presets] generated presets > [presets] a type-checked tier has the entries of its base tier first and more of its own
+- test/presets.spec.ts :: [presets] generated presets > [presets] a plain tier has the rule entry and the TypeScript-only entry
+- test/presets.spec.ts :: [presets] strict, borrowed and flagged rows > [presets] a letter-S row is in strict only
+- test/presets.spec.ts :: [presets] strict, borrowed and flagged rows > [presets] a row naming a preset the catalogue does not know is left out of every preset
+- test/presets.spec.ts :: [presets] strict, borrowed and flagged rows > [presets] a borrowed row produces no @better-effect key in any preset (exceptional)
+- test/presets.spec.ts :: [presets] strict, borrowed and flagged rows > [presets] a flagged row (no presets) is in no preset
+- test/presets.spec.ts :: [presets] strict, borrowed and flagged rows > [presets] plugin.configs has no internal key and the package exports no repoConfigs
+- test/presets.spec.ts :: [presets] borrowed lists > [presets] borrowed.typed holds the two typescript-eslint promise rules with their options
+- test/presets.spec.ts :: [presets] borrowed lists > [presets] borrowed.recommended holds @typescript-eslint/no-namespace
+- test/presets.spec.ts :: [presets] borrowed lists > [presets] every borrowed rule carries a non-empty agent note (invalid when blank)
+- test/presets.spec.ts :: [presets] plugin prefix (user decision 2026-11-30: @better-effect/lint) > [presets] [regression] rule ids use the @better-effect prefix
+- test/presets.spec.ts :: [FX] recommended core rules for finally and promise executors > [FX-01] recommended and strict switch on no-unsafe-finally and no-async-promise-executor, migrate-from-effect does not
+- test/presets.spec.ts :: [FX] recommended core rules for finally and promise executors > [FX-02] the oxlint recommended file and its render name both rules at error and migrate-from-effect names neither
+- test/presets.spec.ts :: [FX] recommended core rules for finally and promise executors > [FX-03] both rules have a built borrowed row with needs syntax and presets recommended and strict, and a note in borrowed.recommended
+- test/presets.spec.ts :: [FX] recommended core rules for finally and promise executors > [FX-03][regression] a row that also lists migrate-from-effect does not match (invalid)
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-60] [regression] a stored failure test leaves only a failure at the read
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-61] [regression] a stored failure test before a plain message is not reported
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-62] [regression] a test of a destructured kind before a plain message is not reported
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-63] [regression] stored tests that handle every kind leave nothing to report
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-64] [regression] a return on a stored test leaves two kinds at the read
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-65] [regression] a return on a stored test before a plain message is not reported
+- test/rules/no-unreachable-rethrow-compile.spec.ts :: [no-unreachable-rethrow] a name that holds a part of the result can narrow it > [NUR-66] [regression] a test that is stored in two steps is not reported
+
+Note: list truncated (showing 50 of 204).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
