@@ -25,7 +25,6 @@
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
       "{workspaceRoot}/ai-sdlc/**/*",
-      "{workspaceRoot}/ze-factory/jobs/*/docs/**/*",
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",
@@ -189,7 +188,8 @@
         "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
         "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
         "{workspaceRoot}/packages/tools/repo-checks/src/**/*",
-        "{workspaceRoot}/ze-factory/support/pick/src/**/*"
+        "{workspaceRoot}/ze-factory/support/pick/src/**/*",
+        "{workspaceRoot}/ze-factory/jobs/*/docs/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
