@@ -47,6 +47,20 @@ Skips the benchmark. Without this flag, the run compares the tests, the bundle s
 pnpm exec better-effect upgrade --no-bench
 ```
 
+### Bundle size of a Worker
+
+Cloudflare receives the bundle of wrangler, not the bundle of rslib. The bench of `upgrade` therefore measures both when a tree, before or after the migration, has a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in its folder. In that tree it starts wrangler through `pnpm exec` and does these steps:
+
+1. It asks the wrangler of your project for its version.
+2. It runs the `deploy` command of wrangler as a dry run into a temporary folder.
+3. It does the same dry run again with minified output.
+
+Nothing is deployed, and the temporary folder is removed. The CLI does not depend on wrangler: the command is the wrangler of your project.
+
+The `## Bundle size` section of `report.md` names the minified size and the gzip size of each rslib entry and each Workers entry, before and after. `harness.json` also holds the unminified sizes of the Worker. A Workers entry is a `.js` or `.mjs` file at the top of the output folder, named by its base name. When two such files share a base name, such as `chat.js` and `chat.mjs`, each entry has the whole file name. Folders, source maps, WebAssembly and other files are not counted.
+
+When wrangler does not run, the dry run fails or it leaves no module, the report holds a note in place of the Workers numbers. For a project without wrangler the note says `pnpm add -D wrangler`. No limit applies to the Workers sizes, and they do not change the exit code.
+
 ### `--report-dir <dir>`
 
 Writes the report to this folder of the project. The default is `be-migration`. The folder holds `report.md`, `report.json` and `upgrade.json`, and `harness.json` when the benchmark finished. The check command reads an earlier report only from `be-migration`.
