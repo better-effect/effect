@@ -30,11 +30,15 @@ function reasonNamed(name: string, message: string): unknown {
 
 function notify(listener: AbortListener, event: AbortNotice): void {
   try {
-    if (typeof listener === 'function') listener.call(event.target, event);
+    if (typeof listener === 'function') Reflect.apply(listener, event.target, [event]);
     else listener.handleEvent(event);
   } catch (error) {
     queueMicrotask(() => panic(error));
   }
+}
+
+function isSyntheticAbort(event: unknown): boolean {
+  return typeof event === 'object' && event !== null && Reflect.get(event, 'isTrusted') === false;
 }
 
 function protectedListen(source: AbortSignal, listener: (event: unknown) => void): void {
@@ -49,11 +53,15 @@ function protectedListen(source: AbortSignal, listener: (event: unknown) => void
 }
 
 interface Guard {
-  readonly hearers: Set<() => void>;
+  readonly hearers: Set<(event?: unknown) => void>;
   readonly backup: (event: unknown) => void;
 }
 
-function createSubscribe(): (source: AbortSignal, heard: () => void, until: AbortSignal) => void {
+function createSubscribe(): (
+  source: AbortSignal,
+  heard: (event?: unknown) => void,
+  until: AbortSignal,
+) => void {
   const guards = new WeakMap<AbortSignal, Guard>();
   const guardOf = (source: AbortSignal): Guard => {
     const known = guards.get(source);
@@ -61,9 +69,10 @@ function createSubscribe(): (source: AbortSignal, heard: () => void, until: Abor
     const hearers = new Set<() => void>();
     let seen: unknown;
     const backup = (event: unknown): void => {
+      if (isSyntheticAbort(event)) return;
       const fresh = event !== seen;
       seen = event;
-      if (fresh) for (const heard of hearers) heard();
+      if (fresh) for (const heard of hearers) heard(event);
       if (!source.aborted) protectedListen(source, backup);
     };
     const guard = { hearers, backup };
@@ -96,8 +105,8 @@ function watch(sources: ReadonlySet<AbortSignal>, abort: Abort): () => void {
     abort(reason);
   };
   for (const source of sources) {
-    const heard = (): void => {
-      if (!source.aborted) return;
+    const heard = (event?: unknown): void => {
+      if (!source.aborted || isSyntheticAbort(event)) return;
       reported.add(source);
       const missing = [...sources].filter((peer) => peer.aborted && !reported.has(peer));
       if (missing.length <= 1) settle((missing[0] ?? source).reason);
@@ -138,7 +147,9 @@ class ShimAbortSignal {
   }
 
   static #rootsOf(signal: AbortSignal): Iterable<AbortSignal> {
-    return signal instanceof ShimAbortSignal && signal.#roots.size > 0 ? signal.#roots : [signal];
+    if (!(signal instanceof ShimAbortSignal) || signal.#roots.size === 0) return [signal];
+    for (const root of signal.#roots) if (root.aborted) return [signal];
+    return signal.#roots;
   }
 
   constructor(start: (abort: Abort) => void) {
@@ -273,6 +284,12 @@ function abortedSignal(reason?: unknown): AbortSignal {
 
 function createAny(): (signals: Iterable<AbortSignal>) => AbortSignal {
   const joins = new WeakMap<AbortSignal, ReadonlySet<AbortSignal>>();
+  const stableRoots = (signal: AbortSignal): Iterable<AbortSignal> => {
+    const roots = joins.get(signal);
+    if (roots === undefined) return [signal];
+    for (const root of roots) if (root.aborted) return [signal];
+    return roots;
+  };
   return (signals) => {
     const controller = new AbortController();
     const sources = new Set<AbortSignal>();
@@ -281,7 +298,7 @@ function createAny(): (signals: Iterable<AbortSignal>) => AbortSignal {
         sources.add(signal);
         break;
       }
-      for (const root of joins.get(signal) ?? [signal]) sources.add(root);
+      for (const root of stableRoots(signal)) sources.add(root);
     }
     const done = [...sources].find((source) => source.aborted);
     if (done === undefined) {
