@@ -240,7 +240,7 @@ function fenceMarkOf(line: string): string | undefined {
 }
 
 function closesFence(mark: string | undefined, fence: Fence): boolean {
-  return mark !== undefined && mark.startsWith(fence.mark[0].repeat(fence.size));
+  return mark?.startsWith(fence.mark.slice(0, 1).repeat(fence.size)) ?? false;
 }
 
 function referenceDefinitionContinues(line: string | undefined): boolean {
