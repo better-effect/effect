@@ -1,12 +1,11 @@
 import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
-import type { CompatRuleName } from './compat/generated.ts';
 
 /**
  * The name of a rule that the plugin ships, without the plugin prefix.
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
-  | CompatRuleName
+  | 'airlock-needs-library-call'
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
@@ -64,6 +63,7 @@ export type RuleName =
   | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
+  | 'no-ok-flag-union'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
@@ -97,6 +97,7 @@ export type RuleName =
   | 'no-unmapped-failure'
   | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
@@ -153,7 +154,15 @@ export interface RuleOptions {
     readonly minimum?: number;
   };
   'no-ambient-clock': {
-    readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+    readonly sources?: readonly (
+      | 'Date.now'
+      | 'new Date'
+      | 'setTimeout'
+      | 'setInterval'
+      | 'Math.random'
+      | 'crypto.randomUUID'
+      | 'crypto.getRandomValues'
+    )[];
   };
   'no-handle-in-op-body': {
     readonly names?: readonly string[];
