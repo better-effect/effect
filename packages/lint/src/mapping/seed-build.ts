@@ -250,7 +250,11 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Run.provide': { testOnly: [] },
     'Imports.add': { outcome: 'exact', confidence: 'high' },
     'Imports.remove': { outcome: 'exact', confidence: 'high' },
-    'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
+    'Checks.canThrow': {
+      deviations: ['DV-47'],
+      semantics: ['SP-35'],
+      decisions: ['DL-132', 'D-32'],
+    },
   };
 }
 
