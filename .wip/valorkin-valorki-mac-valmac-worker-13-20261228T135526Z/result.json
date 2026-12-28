@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T135526Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved: the tests can be frozen at 489ec6045. The critical finding of round 9 ([MHD-20]) is fixed, the merge with main has 0 sites of the two rules, and there is no new critical finding. One non-critical finding stays with #4524.",
+  "verification": "Read: the whole diff against main (inputs/diff.patch), the newest RED commit, the earlier verdicts, the issue body and its history. inputs/test-report.md: 75 changed specs at 489ec6045, each with exit code 0 and 0 failed cases. inputs/test-report-r1.md, on the trial merge with main 1edfa94b1: MEASURE-2125 files=2653 sites=0 (this spec fails on purpose with an AssertionError to print the line), and 9 changed specs with 0 failed cases, among them rstest 50, memo-refresh 15 and root-coverage 8. inputs/test-report-r1-2.md, at the first RED commit 8439e1993: exactly 3 of 24 host cases fail with an AssertionError, LH-2125-1 ([] for [7]), LH-2125-2 ([] for [11]) and LH-1796-12 (only the two new rule IDs are missing). Criteria 1, 2 and 5 are covered by these cases and LH-2125-3; criterion 3 by the diff, the runs and sites=0. Gate logs: lint and typecheck of 77 projects passed, format check passed, changed-lint 74 files and 0 findings. Not proven: the other 66 changed specs on the merge, and seven PR checks that were pending.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md"
+    ],
+    "offPath": []
+  }
+}
