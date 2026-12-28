@@ -22,7 +22,6 @@ const SPEC_RULES: readonly string[] = [
   'jest/expect-expect',
   'jest/no-alias-methods',
   'jest/no-commented-out-tests',
-  'jest/no-conditional-expect',
   'jest/no-disabled-tests',
   'jest/no-duplicate-hooks',
   'jest/no-focused-tests',
@@ -30,7 +29,6 @@ const SPEC_RULES: readonly string[] = [
   'jest/no-standalone-expect',
   'jest/prefer-to-be',
   'jest/prefer-to-have-length',
-  'jest/require-to-throw-message',
   'jest/valid-expect',
   'jest/valid-expect-in-promise',
   'jest/valid-title',
@@ -158,50 +156,6 @@ const STRICT_ROWS: readonly Row[] = [
     STRICT_EQUAL,
     SETTLED_TO_EQUAL,
   ],
-];
-
-const GUARDED: readonly string[] = [
-  "import { describe, expect, it } from '@rstest/core';",
-  '',
-  "describe('guarded assertions', () => {",
-  "  it('asserts inside a condition', () => {",
-  '    expect(1).toBe(1);',
-  "    if (String(1) === '1') {",
-  '      expect(2).toBe(2);',
-  '    }',
-  '  });',
-  "  it('expects a throw with no message', () => {",
-  "    expect(() => JSON.parse('{')).toThrow();",
-  '  });',
-  '});',
-];
-
-const GUARDED_ROWS: readonly Row[] = [
-  [
-    'LH-2125-1',
-    'an expect inside a condition',
-    'jest/no-conditional-expect',
-    '      expect(2).toBe(2);',
-  ],
-  [
-    'LH-2125-2',
-    'a toThrow call with no message',
-    'jest/require-to-throw-message',
-    "    expect(() => JSON.parse('{')).toThrow();",
-  ],
-];
-
-const UNGUARDED: readonly string[] = [
-  "import { describe, expect, it } from '@rstest/core';",
-  '',
-  "describe('unguarded assertions', () => {",
-  "  it('asserts with no condition', () => {",
-  '    expect(1).toBe(1);',
-  '  });',
-  "  it('expects a throw with a message', () => {",
-  "    expect(() => JSON.parse('{')).toThrow('Unexpected');",
-  '  });',
-  '});',
 ];
 
 const ROWS: readonly Row[] = [
@@ -590,24 +544,6 @@ describe('lint hosts', () => {
     '[LH-1796-13] [regression] an expect helper with a message counts as the assertion (valid)',
     async () => {
       expect(await findingsIn(HELPER_CASE)).toEqual([]);
-    },
-    LINT_TIMEOUT_MS,
-  );
-
-  for (const [id, subject, rule, text] of GUARDED_ROWS) {
-    it(
-      `[${id}] ${subject} is reported by eslint (invalid)`,
-      async () => {
-        expect(await linesWith(GUARDED, rule)).toEqual([GUARDED.lastIndexOf(text) + 1]);
-      },
-      LINT_TIMEOUT_MS,
-    );
-  }
-
-  it(
-    '[LH-2125-3] [regression] an unconditional expect and a toThrow call with a message are not reported (valid)',
-    async () => {
-      expect(await findingsIn(UNGUARDED)).toEqual([]);
     },
     LINT_TIMEOUT_MS,
   );

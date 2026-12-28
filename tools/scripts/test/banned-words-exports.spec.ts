@@ -1,4 +1,3 @@
-import { ok } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -201,8 +200,9 @@ describe('banned-words exported names', () => {
     expect(message).toContain('one-line reason');
     const result = parseExceptions(text);
     expect(result.kind).toBe('failure');
-    ok(result.kind === 'failure');
-    expect(result.error).toBeInstanceOf(ExceptionsError);
+    if (result.kind === 'failure') {
+      expect(result.error).toBeInstanceOf(ExceptionsError);
+    }
     const command = runWithExceptions(text);
     expect(command.code).toBe(2);
     expect(command.text).toContain('entry 0');
@@ -239,8 +239,9 @@ describe('banned-words exported names', () => {
     for (const { text, diagnostic } of cases) {
       const result = parseExceptions(text);
       expect(result.kind).toBe('failure');
-      ok(result.kind === 'failure');
-      expect(result.error).toBeInstanceOf(ExceptionsError);
+      if (result.kind === 'failure') {
+        expect(result.error).toBeInstanceOf(ExceptionsError);
+      }
       const command = runWithExceptions(text);
       expect(command.code).toBe(2);
       expect(command.text).toContain(diagnostic);

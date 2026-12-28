@@ -142,21 +142,17 @@ async function fixture(): Promise<Fixture> {
       dir,
     );
     let probed: Promise<Probe> | undefined;
-    async function runProbe(): Promise<Probe> {
-      const ran = await realPorts.exec.run(
-        process.execPath,
-        ['--conditions=@better-effect/source', 'probe.ts'],
-        dir,
-      );
-      if (ran.code !== 0) unreachable(`probe failed (${String(ran.code)}): ${ran.stderr}`);
-      const parsed: unknown = JSON.parse(ran.stdout);
-      return isProbe(parsed) ? parsed : unreachable(`probe printed ${ran.stdout}`);
-    }
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
       probe: async () => {
-        probed ??= runProbe();
+        probed ??= realPorts.exec
+          .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
+          .then((r) => {
+            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
+            const parsed: unknown = JSON.parse(r.stdout);
+            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
+          });
         return await probed;
       },
     };
@@ -301,13 +297,8 @@ describe('generate', () => {
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-    }
-    const importing = IDS.filter((id) =>
-      TEMPLATES[id].text(PACKAGES_STYLE).includes("from '@better-effect/"),
-    );
-    for (const id of importing) {
-      const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
-      expect(kit).toContain("from '@better-effect/kit'");
+      if (packages.includes("from '@better-effect/"))
+        expect(kit).toContain("from '@better-effect/kit'");
     }
   });
 
@@ -316,9 +307,8 @@ describe('generate', () => {
       for (const extension of ['.js', ''] as const) {
         const text = TEMPLATES[id].text({ importStyle: 'packages', extension });
         expect(text).not.toMatch(/from '\.{1,2}\/[^']*\.ts'/);
+        if (extension === '') expect(text).not.toMatch(/from '\.{1,2}\/[^']*\.[jt]s'/);
       }
-      const bare = TEMPLATES[id].text({ importStyle: 'packages', extension: '' });
-      expect(bare).not.toMatch(/from '\.{1,2}\/[^']*\.[jt]s'/);
     }
   });
 });
