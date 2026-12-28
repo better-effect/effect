@@ -24,13 +24,6 @@ export interface CompatPieceTexts {
   readonly docSection: string;
 }
 
-const NAME_DOC = Object.freeze([
-  '/**',
-  ' * The name of a rule that reports a kept Effect behaviour.',
-  ' * @see https://better-effect.dev/api/lint/CompatRuleName',
-  ' */',
-]).join('\n');
-
 const SHARED_FIELDS = Object.freeze([
   "  kind: 'enforce',",
   "  goal: 'A kept Effect behaviour is reported until it is removed (DL-236)',",
@@ -46,6 +39,15 @@ const SHARED_FIELDS = Object.freeze([
 
 function quote(value: string): string {
   return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+}
+
+function renderNameDoc(): string {
+  return [
+    '/**',
+    ' * The name of a rule that reports a kept Effect behaviour.',
+    ' * @see https://better-effect.dev/api/lint/CompatRuleName',
+    ' */',
+  ].join('\n');
 }
 
 function splitMessage(row: Pick<CompatPiece, 'id' | 'message' | 'written'>): {
@@ -124,7 +126,7 @@ export function generateCompat(input: CompatGenerateInput): CompatOutput {
   const generated = [
     "import type { CatalogueRow } from '../catalogue/row-types.ts';",
     '',
-    NAME_DOC,
+    renderNameDoc(),
     `export type CompatRuleName = ${rows.map((row) => quote(row.ruleId)).join(' | ')};`,
     '',
     renderShared(),
@@ -146,9 +148,9 @@ export function generateCompat(input: CompatGenerateInput): CompatOutput {
 }
 
 function withoutComments(source: string): string {
-  return source.replace(
+  return source.replaceAll(
     /(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
-    (token) => (token.startsWith('/') ? token.replace(/[^\r\n]/gu, ' ') : token),
+    (token) => (token.startsWith('/') ? token.replaceAll(/[^\r\n]/gu, ' ') : token),
   );
 }
 
