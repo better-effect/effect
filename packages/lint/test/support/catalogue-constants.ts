@@ -190,6 +190,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-unwrap-as-throw': '#2701',
   'no-unreachable-rethrow': '#2697',
   'airlock-at-edges': 'D1 DL-196',
+  'airlock-needs-library-call': 'D1 DL-196 and #2698',
   'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
@@ -224,6 +225,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-unreachable-rethrow',
   'no-magic-option-values',
   'no-weakmap-side-table',
+  'airlock-needs-library-call',
   'no-io-outside-op',
   'no-ok-flag-union',
 ];

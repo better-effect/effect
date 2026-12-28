@@ -30,6 +30,15 @@ describe('Feature: the process rules stay safe for the browser bundle of the fac
     expect(readFileSync(PICK_PACKAGE, 'utf8')).toContain('"./model": "./src/model.ts"');
   });
 
+  it('[PRBS-05] valid: the marker rules take the end of a claim lease from the pure lease entry of the pick', () => {
+    const text = readFileSync(path.join(SRC, 'markers.ts'), 'utf8');
+    expect([
+      text.includes("from '@better-effect/tools-pick/lease'"),
+      text.includes('LEASE_CAP_FACTOR'),
+      readFileSync(PICK_PACKAGE, 'utf8').includes('"./lease": "./src/lease.ts"'),
+    ]).toStrictEqual([true, false, true]);
+  });
+
   it('[PRBS-04] valid: the stage copy reads the closing line from the pure model entry of the pick', () => {
     const text = readFileSync(path.join(SRC, 'stage-copy.ts'), 'utf8');
     expect(text).toContain("from '@better-effect/tools-pick/model'");
