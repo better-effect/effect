@@ -21,4 +21,3 @@ export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { retryAfterOf } from './retry-after.ts';
-export { resolvedFieldsOf } from './run-hook.ts';
