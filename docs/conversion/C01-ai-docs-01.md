@@ -16,8 +16,8 @@ Package fate: ai-docs is not a library: a private cookbook of runnable examples.
 
 ## Recipe in better-effect
 
-```ts
-const processFile = withSpan("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
+```ts reference
+const processFile = traced("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
   deps.log.info("Starting the file processing...");
   deps.log.info("Reading file...");
   return fail(new FileProcessingError({ message: "Failed to read the file" }));
@@ -180,8 +180,8 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
-import { z } from 'zod/mini';   // any Standard Schema validator works
+```ts reference
+import * as z from 'zod/mini';   // any Standard Schema validator works
 const User = z.object({
   id: z.int(),
   name: z.string().check(z.minLength(1)),
@@ -1089,8 +1089,8 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 
 ## Recipe in better-effect
 
-```ts
-const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { window: 10 });
+```ts reference
+const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 });
 const getUserById = memo(loadUsers, { key: (id: number) => id, capacity: 1_024 });
 const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
   const users = await use(all([1, 2, 1, 3, 2].map((id) => withSpan("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
@@ -1103,7 +1103,7 @@ const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
 |---|---|---|---|---|
 | `User` | class | standard | `const User = z.object({ id: z.int(), name: z.string(), email: z.string() }); type User = z.output<typeof User>` | Validator plus inferred type (C-07). |
 | `UserNotFound` | class | core | `class UserNotFound extends NamedError("UserNotFound")<{ id: number }> {}` | Per-key failure: how a loader reports one missing key without failing the batch is Q-C11-02 (loader contract). |
-| `Users` | class | package | `const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { window: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `window`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
+| `Users` | class | package | `const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 })` | `Request.Class`, `RequestResolver.make`, `setDelay` (= `windowMs`) and `Effect.request` collapse into `batch(loader)`; same as `RequestResolver#make` (C11). Service class is an interface. |
 | `batchedLookupExample` | const | package | `await use(all([1, 2, 1, 3, 2].map((id) => getUserById(id)), { concurrency: "unbounded" }))` | Same-key calls inside one window share one lookup (assumed dedupe; Q-C11-02). `withCache` is `memo(batch(...), { capacity })` (`RequestResolver#withCache`). The parent-span peek in the resolver is OTel context: `trace.getActiveSpan()` (not needed as an op feature). |
 
 ## You already have this

@@ -2419,21 +2419,19 @@ Target: better-effect page "Errors" (`@better-effect/core`), section "Both outco
 
 ## You already have this
 
-"`Effect.matchEffect`. An `if`, in a four-word trench coat."
+"`Effect.matchCauseEffect`. A `switch`, in a four-word trench coat."
 
-```ts
-// The two typed outcomes. A defect or an abort is no branch here: use() passes it on.
-const r = await use(asResult(op));
-if (r.kind === "failure") {
-  return renderError(r.error);
-}
-
-return render(r.value);
+```ts reference
+const r = await use(settle(op));
+if (r.kind === "ok") return render(r.value);
+if (r.kind === "failure") return renderError(r.error);
+if (r.kind === "defect") throw r.defect;
+return undefined; // aborted
 ```
 
 - `Effect.match(op, { onFailure, onSuccess })` → `settle` then `if` / `switch` (typed failure only)
 - `Effect.matchEffect` → same, branches may `await use(...)`
-- `Effect.matchCause / matchCauseEffect` → `settle(op)`, with its `defect` and `aborted` outcomes
+- `Effect.matchCause / matchCauseEffect` → the `defect` and `aborted` branches
 - `Effect.ignore` → `await use(settle(op))` and carry on for typed failures only (`if (r.kind === "defect") throw r.defect`)
 - `Effect.ignoreCause` → `await use(settle(op))`; discards everything, so it is greppable on purpose
 - `Cause.hasDies` → `r.kind === "defect"`

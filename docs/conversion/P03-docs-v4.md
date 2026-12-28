@@ -22,7 +22,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 ## better-effect page outline
 
-- Retry-After: `policy: ({ attempt, error }) => Math.max(backoff(attempt), error.retryAfter)`
+- Retry-After: `policy: ({ attempt, error }) => Math.max(backoff(attempt), error.retryAfterMs)`
 - Server-directed polling: `retryIf` on the pending value, `policy: ({ value }) => value.pollAfterMs`
 - Deadline for the whole loop: `timeout(retry(…), 250)`; per attempt: `retry(timeout(op, 250), …)`
 - Quick then slow: `policy: ({ attempt }) => (attempt <= 3 ? 100 : 5000)`
@@ -31,14 +31,14 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
-class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
+```ts reference
+class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
 
 // 1. follow Retry-After, never faster than the backoff
 const download = retry(downloadReport, {
   times: 4,
   retryOnError: "RateLimited",
-  policy: ({ attempt, error }) => Math.max(1000 * 2 ** (attempt - 1), (error as RateLimited).retryAfter),
+  policy: ({ attempt, error }) => Math.max(1000 * 2 ** (attempt - 1), (error as RateLimited).retryAfterMs),
 });
 
 // 2. poll at the interval the server asks for
@@ -53,13 +53,13 @@ if (status.name !== "Ready") return fail(new ExportNotReady());
 await use(timeout(retry(loadInventory, { times: 4, policy: exponential({ base: 100 }) }), 250));
 
 // 5. record each planned retry
-const events: { retry: number; status: number; delay: number }[] = [];
+const events: { retry: number; status: number; delayMs: number }[] = [];
 await use(retry(fetchInvoice, {
   times: 4,
   policy: ({ attempt, error }) => {
-    const delay = 100 * 2 ** (attempt - 1);
-    events.push({ retry: attempt, status: (error as GatewayError).status, delay });
-    return delay;
+    const delayMs = 100 * 2 ** (attempt - 1);
+    events.push({ retry: attempt, status: (error as GatewayError).status, delayMs });
+    return delayMs;
   },
 }));
 ```
@@ -72,7 +72,7 @@ await use(retry(fetchInvoice, {
 | `Effect.repeat` | package | `@better-effect/schedule` `repeat(op, { times, delay \| policy })` |  |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | policy-as-function, proposed in P02; reused here; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | same P02 proposal; aligned to API ledger packages/effect/Schedule#max (R-B) |
-| `Schedule.setInputType` | open | `(error as RateLimited).retryAfter` inside the policy today | Q-P03-06: should the policy `info` be typed by the op error and value types? |
+| `Schedule.setInputType` | open | `(error as RateLimited).retryAfterMs` inside the policy today | Q-P03-06: should the policy `info` be typed by the op error and value types? |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | same P02 proposal; aligned to API ledger packages/effect/Schedule#concat (R-B) |
 | `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `withSpan` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.exponential` | package | `@better-effect/schedule` `exponential({ base, factor, max })` |  |
@@ -2212,8 +2212,8 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
-import { z } from 'zod/mini';
+```ts reference
+import * as z from 'zod/mini';
 import { decode } from "@better-effect/schema";
 
 const Person = z.object({ name: z.string(), age: z.number() });
