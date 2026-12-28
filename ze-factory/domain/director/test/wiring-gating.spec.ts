@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
@@ -71,7 +72,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file, and the executor of CI exists only when the config names it (ADWG-11), with the kind overflow a gate goes to CI only over its bound (ADWG-16), a run that no machine took is cancelled and every slot then keeps its gates on this machine (ADWG-17), and the key of the parts of a lint gate reaches the gates only when the config has it (ADWG-12)', () => {
+describe('wiring gating', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe(
@@ -304,7 +305,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
         plan: { ...c.plan, config },
         tracker: { ...c.tracker, ciRuns },
       });
-      if (executor === undefined) expect.unreachable('the config names no executor');
+      assert(executor !== undefined, 'the config names no executor');
       await run(executor.run(ask));
     }
     expect(seen).toStrictEqual(['must', 'low', 'low', 'low']);
@@ -345,7 +346,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
           ...(waitS === undefined ? {} : { expectedWaitMs: () => waitS * 1000 }),
         },
       });
-      if (executor === undefined) expect.unreachable('the config names no executor');
+      assert(executor !== undefined, 'the config names no executor');
       const before = reads;
       await run(executor.run(ask));
       return reads > before;
@@ -405,7 +406,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
       };
       for (const issue of [7, 8]) {
         const executor = executorOf(context);
-        if (executor === undefined) expect.unreachable('the config names no executor');
+        assert(executor !== undefined, 'the config names no executor');
         const ask = {
           stage: 'green',
           issue,

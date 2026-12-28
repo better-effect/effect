@@ -126,7 +126,7 @@ const entryAt = (host: LintHost, id: string, files: Scope | undefined): unknown 
 
 const topEntryAt = (host: LintHost, id: string): unknown => entryAt(host, id, undefined);
 
-const ourIDsIn = (host: LintHost): readonly string[] =>
+const ourIdsIn = (host: LintHost): readonly string[] =>
   rootBlocks(host)
     .flatMap((block) => Object.keys(block.rules))
     .filter((name) => name.startsWith(`${PLUGIN_PREFIX}/`))
@@ -223,8 +223,8 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
   });
 
   it('[RCV-04] [regression] the typed rules of the issue text are in the eslint blocks and in no oxlint block', () => {
-    const eslintIDs = ourIDsIn('eslint');
-    const oxlintIDs = ourIDsIn('oxlint');
+    const eslintIDs = ourIdsIn('eslint');
+    const oxlintIDs = ourIdsIn('oxlint');
     for (const id of GROUP_A) {
       expect(eslintIDs, `${id} in the eslint blocks`).toContain(id);
       expect(oxlintIDs, `${id} not in the oxlint blocks`).not.toContain(id);
