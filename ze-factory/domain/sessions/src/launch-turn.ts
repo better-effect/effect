@@ -25,14 +25,18 @@ export function sameOccupant(record: SlotRecord | undefined, agent: Agent): bool
   return record?.terminal?.address === agent.address && record.harness === agent.kind;
 }
 
+export function sameTarget(deps: LaunchDeps, target: Target, agent: Agent): boolean {
+  const record = recordOf(deps, target.slot);
+  const runId = target.mode.kind === 'order' ? target.key : target.mode.followUp.runId;
+  return record?.run?.runId === runId && sameOccupant(record, agent);
+}
+
 export function agentNow(deps: LaunchDeps, target: Target): Op<AgentNow> {
   return op('launch-agent-now')(async (ctx): Promise<AgentNow> => {
     const found = await ctx.use(tried(deps.core.agent(target.slot)));
     if (!found.ok) return { kind: 'unread', code: found.error.code };
-    const record = recordOf(deps, target.slot);
-    if (found.value === undefined || !sameOccupant(record, found.value)) return { kind: 'lost' };
-    const runId = target.mode.kind === 'order' ? target.key : target.mode.followUp.runId;
-    if (record?.run?.runId !== runId) return { kind: 'lost' };
+    if (found.value === undefined || !sameTarget(deps, target, found.value))
+      return { kind: 'lost' };
     if (tookTurn(found.value, deps.memory.turnAtSend.get(target.key))) return { kind: 'turn' };
     return { kind: 'still', status: found.value.status };
   });

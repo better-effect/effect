@@ -21,7 +21,7 @@ import {
 } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
-import { started } from './launch-turn.ts';
+import { sameTarget, started } from './launch-turn.ts';
 import { nowIso, patchSession, recordOf } from './session-kit.ts';
 import type { BegunSend, FollowSend, SendInput, SendOutcome } from './launch-types.ts';
 
@@ -117,14 +117,16 @@ function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutco
   });
 }
 
-function turnNoted(deps: LaunchDeps, target: Target): Op<void> {
+function turnNoted(deps: LaunchDeps, target: Target): Op<boolean> {
   return op('launch-turn-noted')(async (ctx) => {
     const found = await ctx.use(tried(deps.core.agent(target.slot)));
-    if (found.ok && found.value !== undefined) {
-      deps.memory.turnAtSend.set(target.key, found.value.turn);
-    } else {
+    if (!found.ok) {
       deps.memory.turnAtSend.delete(target.key);
+      return true;
     }
+    if (found.value === undefined || !sameTarget(deps, target, found.value)) return false;
+    deps.memory.turnAtSend.set(target.key, found.value.turn);
+    return true;
   });
 }
 
@@ -138,7 +140,7 @@ function dispatch(
       const { target, line } = ready;
       if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
       await ctx.use(intent(deps, target));
-      await ctx.use(turnNoted(deps, target));
+      if (!(await ctx.use(turnNoted(deps, target)))) return failed('session-lost');
       if (onSend !== undefined) await ctx.use(onSend(deps.memory.turnAtSend.get(target.key)));
       const sent = await ctx.use(tried(deps.core.send(target.slot, line)));
       if (sent.ok) {

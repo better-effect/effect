@@ -193,6 +193,7 @@ export function renewer(
         return undefined;
       }
       const written = await ctx.use(settle(input.file.write(text)));
+      if (next.personStopped()) return EXIT.interrupted;
       if (written.kind === 'ok') return EXIT.renew;
       const why = 'the handover file cannot be written';
       input.event('supervisor-renew-refused', { restart: place.restart, why });

@@ -146,6 +146,30 @@ describe('renewal of the supervisor: unit tests generated from this BDD descript
     expect(bad.events.map((each) => each.name)).toStrictEqual(['supervisor-renew-refused']);
   });
 
+  it('[RNW-STOP] a stop during the handover write prevents the waiting ancestor from restarting', async () => {
+    const input = renewInput(true);
+    let stopped = false;
+    const renew = renewer({
+      ...input,
+      event: () => undefined,
+      file: {
+        ...input.file,
+        write: (text) =>
+          op<{ errors: StateError }>('write-and-stop')(async (ctx) => {
+            await ctx.use(input.file.write(text));
+            stopped = true;
+          }),
+      },
+    });
+    const result = await run(
+      renew(PLACE, {
+        personStopped: () => stopped,
+        start: () => unreachable('a waiting ancestor owns the next launch'),
+      }),
+    );
+    expect(result).toStrictEqual({ kind: 'ok', value: 130 });
+  });
+
   it('[RNW-14] the first supervisor starts the next one after each 78 with the file, so there are never more than two (valid)', async () => {
     const tried = await renewed({ ends: [78, 78, 0], kept: '{"restart":9}' });
     expect(tried.envs.map((env) => handoverOf(env)?.restart)).toStrictEqual([4, 9, 9]);

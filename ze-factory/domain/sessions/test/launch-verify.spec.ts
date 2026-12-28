@@ -284,6 +284,34 @@ describe('verified send: unit tests generated from this BDD description: Given a
     expect(keysOf(held)).toStrictEqual([]);
   });
 
+  it('[SVF-18] an occupant replaced between the gate and the turn counter read gets neither mark nor send (invalid)', async () => {
+    const held = bed();
+    const inner = held.deps.core;
+    let reads = 0;
+    let marks = 0;
+    const core: SessionHost = {
+      ...inner,
+      agent: (name) => async (ctx) => {
+        const result = await inner.agent(name)(ctx);
+        reads += 1;
+        if (reads === 1 || result.kind !== 'ok' || result.value === undefined) return result;
+        return { ...result, value: { ...result.value, address: 'replacement' } };
+      },
+    };
+    const outcome = await follow(
+      { ...held, deps: { ...held.deps, core } },
+      {
+        onSend: () => {
+          marks += 1;
+          return valueOp(undefined);
+        },
+      },
+    );
+    expect(valueOf(outcome)).toStrictEqual({ kind: 'failed', cause: 'session-lost' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(marks).toBe(0);
+  });
+
   it('[SVF-12] neither a different run, a reused terminal nor another host instance can prove or resubmit a follow-up (invalid)', async () => {
     const changed = bed({ before: boxed(FOLLOW_LINE) });
     changed.rig.core.setInstanceID('replacement');
