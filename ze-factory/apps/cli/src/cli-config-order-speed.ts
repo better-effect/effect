@@ -56,10 +56,8 @@ function prepareStepsIn(
 ): Pick<OrderSpeedConfig, 'prepareSteps'> {
   const key = 'prepareSteps';
   if (!Object.hasOwn(source, key)) return {};
-  const prepareSteps = prepareStepsOf(source[key]);
-  if (prepareSteps !== undefined) return { prepareSteps };
-  problems.push(`${KEY}.${key}`);
-  return {};
+  const prepareSteps = prepareStepsOf(source[key], `${KEY}.${key}`, problems);
+  return prepareSteps === undefined ? {} : { prepareSteps };
 }
 
 type Switches = Pick<OrderSpeedConfig, 'keepUntouchedBuild' | 'parallelRuns'>;
