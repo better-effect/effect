@@ -558,6 +558,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -570,6 +573,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -623,6 +629,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
