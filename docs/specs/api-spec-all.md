@@ -127,7 +127,7 @@ Declared in `adapter-ai.mcp.d.ts`: 10 runtime names (`toMCPTool`, `toMcpFailure`
 
 The complete declarations, with JSDoc contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing), are `adapter-ai.d.ts` and `adapter-ai.mcp.d.ts`. They type-check with `tsc` 5.9.3 and 7.0.2 (`--strict --erasableSyntaxOnly`, lib checking on) against the real SDK types (§ Self-check). The essential shapes:
 
-```ts
+```ts reference
 import type { LanguageModel, EmbeddingModel, ToolSet, Tool, FlexibleSchema, GenerateTextResult, AsyncIterableStream, TextStreamPart } from "ai";
 import type { Op, NameOf } from "@better-effect/core";
 
@@ -528,7 +528,7 @@ Compiled in `adapter-ai.examples.ts` (with the real SDK types). Shortened here.
 
 **1. Structured output, retry by tag, history checked on the way in.**
 
-```ts
+```ts reference
 const Verdict = toStandardJsonSchema(z.object({ verdict: z.enum(["refund", "reject", "escalate"]), reason: z.string().check(z.maxLength(500)) }));
 
 const judgeOnce = (stored: unknown) =>
@@ -548,7 +548,7 @@ const judge = (stored: unknown) =>
 
 **2. A typed op as a tool.** Declared failures become text for the model; a defect aborts the call.
 
-```ts
+```ts reference
 const tools = {
   getInvoice: toTool(
     { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
@@ -560,7 +560,7 @@ const r = await use(generate({ prompt: question, tools, stopWhen: isStepCount(4)
 
 **3. Streaming.** The stream carries no `E`; the consuming op raises in-band errors.
 
-```ts
+```ts reference
 const parts = await use(stream({ prompt }));
 for await (const part of parts) {
   if (part.type === "text-delta") write(part.text);
@@ -575,7 +575,7 @@ if (outcome.kind === "failure") console.warn(outcome.error.name);
 
 **4. Embeddings coalesced across callers.**
 
-```ts
+```ts reference
 const embedOne = batch(async (texts: readonly string[], signal) => {
   const r = await run(embed(texts), { embedder }, { signal });
   return r.kind === "ok" ? ok(r.value.embeddings.map((vector) => ok(vector))) : r;
@@ -584,7 +584,7 @@ const embedOne = batch(async (texts: readonly string[], signal) => {
 
 **5. MCP recipe: serve an op as a tool** (⚑ D-14 / Q-C07-02).
 
-```ts
+```ts reference
 server.registerTool("get_invoice", { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })) },
   toMCPTool((input: { id: string }) => getInvoice(input.id), { deps: { billing }, failures: { InvoiceNotFound: (e) => "No invoice " + e.id }, name: "get_invoice" }));
 
@@ -598,7 +598,7 @@ export const fetchMcp = (request: Request) =>
 
 **6. MCP recipe: call a remote tool from an op.**
 
-```ts
+```ts reference
 const r = await use(airlock({ classify: toMcpFailure })((signal) => deps.mcp.callTool({ name: "get_invoice", arguments: { id } }, { signal })));
 if (r.isError) return fail(new McpToolError({ result: r }));
 ```
@@ -950,7 +950,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 
 The declarations below are `phase2/api/adapter-drizzle.d.ts` verbatim; the shared names are in common §3. They import `PgDatabase`, `MySqlDatabase` and `BaseSQLiteDatabase` from `drizzle-orm` and `Op` from `@better-effect/core`.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-drizzle — public type surface (API spec, phase 2 step 2; prose in
  * adapter-drizzle.md, shared contract in adapter-sql-common.md).
@@ -1145,7 +1145,7 @@ Type-checked in `phase2/api/adapter-sql.examples.ts`. Validator snippets use val
 
 ### 6.1 Wiring and a lookup
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 export const buildDrizzleDeps = () =>
   wire({
@@ -1165,7 +1165,7 @@ export const dGetUser = (id: number) =>
 
 ### 6.2 The same transfer with Drizzle
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 // `Transfer` and `InsufficientFunds` as in the Kysely example K2.
 const dMoveMoney = (t: Transfer) =>
@@ -1184,7 +1184,7 @@ export const dTransfer = (t: Transfer) => {
 
 ### 6.3 libSQL: declare the base type; take the write lock at BEGIN
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const notes = sqliteTable("notes", { id: sqliteInteger("id").primaryKey(), body: sqliteText("body").notNull() });
 type LibsqlDb = BaseSQLiteDatabase<"async", ResultSet, { notes: typeof notes }>;
@@ -1200,7 +1200,7 @@ export const addNote = (body: string) =>
 
 ### 6.4 D1 has no interactive transactions: the atomic form is one batch
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 type D1Db = DrizzleD1Database<{ notes: typeof notes }>;
 export const addTwoNotes = (a: string, b: string) =>
@@ -1358,7 +1358,7 @@ Runtime exports: **1** (budget 1, ⚑ D-54 option a / Q-C22-04). Type-only expor
 
 ## 3. Signatures
 
-```ts
+```ts reference
 export declare function opRoute<E, R, const I extends InputSchemas = {}, RG extends RouteGenericInterface = RouteGenericInterface>(
   make: (request: FastifyRequest<RG>, reply: FastifyReply<RG>, input: DecodedInput<I>) => Op<Response, E, R>,
   options: RouteOptions<E, R, I, FastifyRequest<RG>>,
@@ -1404,7 +1404,7 @@ No failure class of its own (adapter-http.md §C).
 
 ## 6. Examples
 
-```ts
+```ts reference
 // 1. One route; Fastify route generic gives typed params.
 import fastify from 'fastify';
 import { opRoute } from '@better-effect/adapter-fastify';
@@ -1417,7 +1417,7 @@ app.get<{ Params: { id: string } }>('/users/:id',
   ));
 ```
 
-```ts
+```ts reference
 // 2. Decoded input with valibot; ParseError mapped.
 import { z } from 'zod/mini';
 app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, input.body.name), {
@@ -1427,7 +1427,7 @@ app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, i
 }));
 ```
 
-```ts
+```ts reference
 // 3. Defects are reported in one place, failures never reach it.
 app.setErrorHandler((error, request, reply) => {
   request.log.error({ err: error, route: request.routeOptions.url }, 'defect');
@@ -1435,7 +1435,7 @@ app.setErrorHandler((error, request, reply) => {
 });
 ```
 
-```ts
+```ts reference
 // 4. Tests without a socket.
 const res = await app.inject({ method: 'GET', url: '/users/1' });
 // res.statusCode, res.json()
@@ -1566,7 +1566,7 @@ Runtime exports: **1** (budget 1, ⚑ D-54 option a / Q-C22-04). Type-only expor
 
 The exact declarations are in `adapter-hono.d.ts`. The function:
 
-```ts
+```ts reference
 export declare function opRoute<E, R, const I extends InputSchemas = {}, HE extends Env = any, P extends string = any, HI extends Input = {}>(
   make: (c: Context<HE, P, HI>, input: DecodedInput<I>) => Op<Response, E, R>,
   options: RouteOptions<E, R, I, Context<HE, P, HI>>,
@@ -1622,7 +1622,7 @@ No failure class of its own. See adapter-http.md §C: `ParseError` (schema) when
 
 Validator snippets use valibot (any Standard Schema validator works).
 
-```ts
+```ts reference
 // 1. A route with deps from wire and two mapped failures.
 import { Hono } from 'hono';
 import { opRoute } from '@better-effect/adapter-hono';
@@ -1647,7 +1647,7 @@ app.get('/users/:id', opRoute((c) => getUser(c.req.param('id')!), {
 }));
 ```
 
-```ts
+```ts reference
 // 2. Decoded input: ParseError must be mapped, issue paths start with the slot.
 import { z } from 'zod/mini';
 const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
@@ -1663,7 +1663,7 @@ app.put('/users/:id', opRoute((_c, input) => rename(input.params.id, input.body.
 }));
 ```
 
-```ts
+```ts reference
 // 3. Result inspection and a span inside make: settle(op) gives { kind }.
 import { settle, map } from '@better-effect/core';
 import { withSpan } from '@better-effect/opentelemetry';
@@ -1673,7 +1673,7 @@ app.get('/health', opRoute(() => withSpan('GET /health', map(settle(pingDb()), (
 }));
 ```
 
-```ts
+```ts reference
 // 4. App recipe (not exported): RFC 9457 for ParseError, issues only when asked.
 const problem = (status: number, title: string, extra?: object) =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, ...extra }), {
@@ -1682,7 +1682,7 @@ const problem = (status: number, title: string, extra?: object) =>
 const failures = { ParseError: () => problem(400, 'Bad Request', { detail: 'Request validation failed' }) };
 ```
 
-```ts
+```ts reference
 // 5. A streamed body that owns the op's resource (S-http-08).
 const exportRows = op<{ deps: { db: Db } }>("exportRows")(async ({ deps, signal }) => {
   await using stack = new AsyncDisposableStack();
@@ -2003,7 +2003,7 @@ Every ledger row this package replaces is in §7. B-id counts are the statements
 
 The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared names are in common §3. They import `Kysely` and `IsolationLevel` from `kysely` and `Op` from `@better-effect/core`.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-kysely — public type surface (API spec, phase 2 step 2; prose in
  * adapter-kysely.md, shared contract in adapter-sql-common.md).
@@ -2176,7 +2176,7 @@ Type-checked in `phase2/api/adapter-sql.examples.ts`. Validator snippets use val
 
 ### 6.1 Wiring and a lookup with decoded rows
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 // `Kysely` is AsyncDisposable (0.29), so `wire` ends the pool on dispose.
 export const buildDeps = () => wire({ db: () => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL, max: 10 }) }) }) });
@@ -2194,7 +2194,7 @@ export const getUser = (id: number) =>
 
 ### 6.2 A transfer: one transaction, retried as a whole on transient failures, traced
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 class InsufficientFunds extends NamedError("InsufficientFunds")<{ account: string }> {}
 type Transfer = { from: string; to: string; amount: number };
@@ -2215,7 +2215,7 @@ export const transfer = (t: Transfer) =>
 
 ### 6.3 A unique violation becomes a domain failure; an optional savepoint never fails the outer
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 
@@ -2242,7 +2242,7 @@ export const signUp = (email: string) =>
 
 ### 6.4 After-commit work is the next line; invalidation keys are returned, then published
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const invalidations = topic<string>({ capacity: 1_000, overflow: "drop" });
 
@@ -2260,7 +2260,7 @@ export const renameUser = (id: number, email: string) =>
 
 ### 6.5 A database per tenant through `keyed`; `run` reports the four kinds
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
@@ -2279,7 +2279,7 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 
 ### 6.6 Database failures on the wire: plain data, checked on the way in (D-24)
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const DbFailureWire = z.discriminatedUnion("name", [
   z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
@@ -2503,7 +2503,7 @@ sequenceDiagram
 
 The declarations below are `phase2/api/adapter-lambda.d.ts` verbatim. They import `Op` from `@better-effect/core` (`core.d.ts`, closed). `NoInfer` keeps the deps type inferred from `deps` only.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-lambda — public type surface (API spec, phase 2 step 2).
  *
@@ -2690,7 +2690,7 @@ All snippets are in `adapter-lambda.examples.ts` and type-check (§10).
 
 ### 6.1 API Gateway: typed failures become responses, flush per invocation
 
-```ts
+```ts reference
 export const handler = lambdaHandler({
   deps: buildDeps, // async (signal) => the deps built by running a lazy `wire({ … })` wiring (DL-32); see `adapter-lambda.examples.ts`
   handle: (event: APIGatewayProxyEventV2) => placeOrder(event.body),
@@ -2704,7 +2704,7 @@ export const handler = lambdaHandler({
 
 ### 6.2 SQS with partial batch responses
 
-```ts
+```ts reference
 export const consumer = lambdaHandler({
   deps: async () => ({ db: await openDb(process.env.DB_URL ?? "") }),
   handle: (event: SQSEvent) =>
@@ -2892,7 +2892,7 @@ Subpath: `@better-effect/adapter-node/runMain` (⚑ D-26 option a).
 
 The declarations below are `phase2/api/adapter-node.d.ts` verbatim. They import `Op` and `Result` from `@better-effect/core` (`core.d.ts`, closed). Durations are milliseconds (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-node — public type surface (API spec, phase 2 step 2).
  *
@@ -3151,7 +3151,7 @@ All snippets are in `adapter-node.examples.ts` and type-check (§10). Validators
 
 ### 6.1 A batch job with wired deps and a telemetry flush
 
-```ts
+```ts reference
 const sdk = new NodeSDK({});
 sdk.start();
 
@@ -3169,7 +3169,7 @@ if (built.kind === "ok") await runMain(nightly, built.value, { onShutdown: async
 
 ### 6.2 A server that runs until a signal
 
-```ts
+```ts reference
 const serveHttp = op("serveHttp")(async ({ signal }) => {
   const server = createServer((_req, res) => res.end("ok"));
   await new Promise<void>((resolve) => server.listen(8080, resolve));
@@ -3183,7 +3183,7 @@ await runMain(serveHttp);
 
 ### 6.3 Exit codes chosen at the edge (⚑ D-35)
 
-```ts
+```ts reference
 const codes = { ConfigInvalid: 78, NotFound: 2 } as const satisfies Record<CliFailure["name"], number>;
 
 await runMain(cli, {}, {
@@ -3199,7 +3199,7 @@ await runMain(cli, {}, {
 
 ### 6.4 Recipe: file-system errors (⚑ D-14 / Q-C09-03)
 
-```ts
+```ts reference
 export const toFsFailure = (method: string, path: string) => (cause: unknown): FsFailure => {
   const raw: unknown = cause instanceof Error ? (cause as Error & { code?: unknown }).code : undefined;
   if (typeof raw !== "string") throw cause; // not a file-system failure: a defect
@@ -3219,7 +3219,7 @@ export const readText = (path: string): Op<string, FsFailure, {}> =>
 
 ### 6.5 Recipe: running a command (⚑ D-14 / Q-C30-01)
 
-```ts
+```ts reference
 const execFileAsync = promisify(execFile);
 
 export const exec = (file: string, args: readonly string[]): Op<{ stdout: string; stderr: string }, CommandFailed, {}> =>
@@ -3413,7 +3413,7 @@ Runtime exports: **3** (budget: 2 functions per ⚑ D-54 / D-56, +1 failure clas
 
 Exact declarations: `adapter-orpc.d.ts`. Key ones:
 
-```ts
+```ts reference
 export declare function opHandler<A, E, R, TCtx extends Context = Context, TInput = unknown, M extends ErrorMap = ErrorMap, TMeta extends Meta = Meta>(
   make: (options: ProcedureHandlerOptions<TCtx, TInput, ORPCErrorConstructorMap<M>, TMeta>) => Op<A, E, R>,
   options: { readonly deps: ProcedureDeps<R, TCtx>; readonly failures: NoInfer<ProcedureFailures<E, M>> },
@@ -3496,7 +3496,7 @@ Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect
 
 ## 6. Examples
 
-```ts
+```ts reference
 // 1. Contract and server: each procedure is an op; failures by tag.
 import { oc } from '@orpc/contract';
 import { implement } from '@orpc/server';
@@ -3523,7 +3523,7 @@ export const router = os.router({
 });
 ```
 
-```ts
+```ts reference
 // 2. Client: lift once at wiring, use inside bodies.
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
@@ -3544,7 +3544,7 @@ const profile = op<{ errors: UserNotFound | RateLimited | RpcUnavailable }>("pro
 });
 ```
 
-```ts
+```ts reference
 // 3. Retries on the transport failure only; spans by name.
 import { retry, exponential } from '@better-effect/schedule';
 import { withSpan } from '@better-effect/opentelemetry';
@@ -3555,7 +3555,7 @@ const getUserOp = withSpan('users.get', retry(api.users.get({ id }), {
 }));
 ```
 
-```ts
+```ts reference
 // 4. A streaming procedure that can end with an expected failure (⚑ Q-API-adapter-orpc-02).
 import { err, op } from '@better-effect/core';
 const prices = op<{ errors: MarketClosed; deps: { feed: Feed } }>("prices")(async ({ deps, signal }) =>
@@ -3568,7 +3568,7 @@ const prices = op<{ errors: MarketClosed; deps: { feed: Feed } }>("prices")(asyn
 // client side: for await (const item of iterable) { if (item.kind !== "ok") …; else item.value }
 ```
 
-```ts
+```ts reference
 // 5. Seeing every outcome of a lifted call: settle(op) gives { kind }.
 const outcome = await run(api.users.get({ id }), {});
 if (outcome.kind === 'defect') report(outcome.defect);
@@ -3813,7 +3813,7 @@ Stability is `beta` for the whole SQL surface until D-14 and D-57 are decided an
 
 The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each integration re-exports them; in the published packages they are bundled into each integration (no extra package, ⚑ Q-API-sql-01).
 
-```ts
+```ts reference
 /**
  * Shared SQL integration contract — declarations common to `@better-effect/adapter-kysely` and
  * `@better-effect/adapter-drizzle` (API spec, phase 2 step 2; prose in adapter-sql-common.md).
@@ -4181,7 +4181,7 @@ The integrations set no reason of their own: an aborted transaction or query set
 
 Per package: `adapter-kysely.md` §6 and `adapter-drizzle.md` §6 (type-checked in `adapter-sql.examples.ts`). One shared example, the wire check of S-sql-28:
 
-```ts
+```ts reference
 const DbFailureWire = z.discriminatedUnion("name", [
   z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
   z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
@@ -4421,7 +4421,7 @@ Stability is `beta` because the surface is proposed here, not taken from an acce
 
 The declarations below are `phase2/api/adapter-workers.d.ts` verbatim. They import `Op` from `@better-effect/core` (`core.d.ts`, closed). `NoInfer` (TypeScript ≥ 5.4; C-01 requires ≥ 5.8) keeps the deps type inferred from `deps` only, so a handler op that needs a dep the factory does not build is reported on that handler.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-workers — public type surface (API spec, phase 2 step 2).
  *
@@ -4691,7 +4691,7 @@ All snippets are in `adapter-workers.examples.ts` and type-check against the Wor
 
 ### 6.1 `fetch` with Hono, a cron job and a per-invocation flush
 
-```ts
+```ts reference
 const provider = new TracerProvider({});
 const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 
@@ -4713,7 +4713,7 @@ export default workerHandler({
 
 With `@better-effect/adapter-hono`, the route becomes an `opRoute(…)` call (⚑ D-54). Its `deps` function receives the request signal and the Hono context (`DepsSource<R, C>`, adapter-hono.d.ts; same shape as adapter-fastify and adapter-orpc since the consistency pass, ⚑ Q-API-adapter-workers-07), so a route reads the per-invocation view that `workerHandler` hands to `app.fetch`, and background tasks it spawns stay tracked by `waitUntil` (S-workers-04, S-workers-05). Hono does not pass the app's `Env` type into a generic handler, so the route names its context type once:
 
-```ts
+```ts reference
 // 6.1b The same route through @better-effect/adapter-hono: the deps function receives the Hono context,
 //      so it reads the per-invocation view that workerHandler passes to app.fetch (S-workers-04).
 type AppEnv = { Bindings: { deps: AppDeps } };
@@ -4728,7 +4728,7 @@ opApp.get("/users/:id", opRoute((c) => getUserResponse(c.req.param("id")!), {
 
 ### 6.2 Queue consumer: ack on `ok`, retry with a delay on a typed failure
 
-```ts
+```ts reference
 export const mailer = workerHandler({
   deps: (env: Env) => ({ db: drizzleD1(env.DB) }),
   queue: {
@@ -4741,7 +4741,7 @@ export const mailer = workerHandler({
 
 ### 6.3 Recipe: a Durable Object runs ops (⚑ Q-C15-01, Q-C37-01)
 
-```ts
+```ts reference
 export class Counter extends DurableObject<Env> {
   readonly deps: { db: DoDb };
   constructor(ctx: DurableObjectState, env: Env) {
@@ -4760,7 +4760,7 @@ export class Counter extends DurableObject<Env> {
 
 ### 6.4 Recipe: D1 has no interactive transaction; one atomic batch (⚑ Q-C36-02)
 
-```ts
+```ts reference
 export const renameAndCount = (id: string, name: string) =>
   op<{ errors: DbError; deps: { db: D1Db } }>("renameAndCount")(async ({ deps, use }) =>
     use(airlock({ classify: (cause) => new DbError({ cause }) })(() => deps.db.batch([
@@ -4771,7 +4771,7 @@ export const renameAndCount = (id: string, name: string) =>
 
 ### 6.5 The runtime's own custom span (no integration export; ⚑ Q-C24-02 candidate d not adopted)
 
-```ts
+```ts reference
 export const withRuntimeSpan = <A>(ctx: ExecutionContext, name: string, f: () => Promise<A>): Promise<A> =>
   ctx.tracing.enterSpan(name, () => f());
 ```
@@ -4985,7 +4985,7 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 The declarations below are `phase2/api/cache.d.ts` verbatim. They import `Clock`, `Op` and `Result` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/cache — public type surface (API spec, phase 2 step 2).
  *
@@ -5312,7 +5312,7 @@ Type-checked in `phase2/api/cache.examples.ts` (imports there point at the local
 
 ### 6.1 memo with a result-dependent TTL (R3 B-02)
 
-```ts
+```ts reference
 // 1. memo with a result-dependent TTL (R3 B-02): users for an hour, failures for five seconds
 declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>;
 export const getUser = memo(loadUser, {
@@ -5324,7 +5324,7 @@ export const getUser = memo(loadUser, {
 
 ### 6.2 Token cache with conditional invalidation
 
-```ts
+```ts reference
 // 2. A token cache that drops a rejected token only if it is still the cached one (Q-B-ai04-10)
 class TokenExchangeFailed extends NamedError("TokenExchangeFailed")<{ status: number | undefined }> {}
 type Token = { accessToken: string; expiresIn: number }; // expiresIn in ms
@@ -5348,7 +5348,7 @@ export const authFetch = (fetchImpl: typeof fetch) =>
 
 ### 6.3 DataLoader-style batching with memo on top
 
-```ts
+```ts reference
 // 3. DataLoader-style batching built where the deps are known (⚑ D-49), with memo on top
 export const makeUserLoader = (db: Db) => {
   const load = batch(async (ids: readonly string[], { signal }) => {
@@ -5379,7 +5379,7 @@ export const makeTracedLoader = (deps: { db: Db }) =>
 
 ### 6.5 Beta: a `KeyValueStore` second tier
 
-```ts
+```ts reference
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
 export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
@@ -5391,7 +5391,7 @@ export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 
 ### 6.6 A plain async lookup cached per process
 
-```ts
+```ts reference
 // 6. A plain async lookup brought in through an inline airlock (no transient list: no retry) and cached once per process
 type Flags = Record<string, boolean>;
 declare const fetchFlags: (signal: AbortSignal) => Promise<Flags>;
@@ -5873,7 +5873,7 @@ Import-level rows (outside the 2 077): `not-needed` 2 876 (delete the import, au
 
 ## 6. Examples
 
-```ts
+```ts reference
 // Output for a function that used patterns 1, 3, 5, 8 and 11 (the input is the user's own code and is not shown here).
 import { airlock, op, run, NamedError } from "@better-effect/core";
 import { retry, exponential, jitter } from "@better-effect/schedule";
@@ -6070,7 +6070,7 @@ Stability tags follow CC-11. All rows are proposed. "Upstream rows" counts conve
 
 The block below is `phase2/api/config.d.ts`, verbatim. In the spec its imports read `@better-effect/core` and `@better-effect/schema`.
 
-```ts
+```ts reference
 /**
  * @better-effect/config — public type surface (API spec, phase 2 step 2).
  *
@@ -6404,7 +6404,7 @@ All six are compiled with the declarations (§3) against real valibot 1.5.0. Any
 
 1. Typed config from the environment, with a nested secret:
 
-```ts
+```ts reference
 // 1. Typed config from the environment, loaded once at the composition root.
 const Port = z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65_535));
 const AppConfig = z.object({
@@ -6432,7 +6432,7 @@ export async function main(env: EnvRecord) {
 
 2. Layering a JSON file and the environment:
 
-```ts
+```ts reference
 // 2. Layering is a spread of loaded records (the later layer wins per top-level key).
 export const layered = (env: EnvRecord): SourceFunction => async (signal) => ({
   ...(await jsonSource("./config.json")(signal)),
@@ -6443,7 +6443,7 @@ export const loadLayered = (env: EnvRecord) => config(AppConfig, layered(env));
 
 3. Mounted secrets (one file per value) and a standalone `secret(schema)`:
 
-```ts
+```ts reference
 // 3. Mounted secrets (one file per value) next to plain env values.
 const Mounted = z.object({ apiKey: z.pipe(z.string().check(z.minLength(20)), z.transform((s) => redacted(s, { label: "apiKey" }))), region: z.string() });
 export const loadMounted = (env: EnvRecord) =>
@@ -6458,7 +6458,7 @@ export const ApiToken = secret(z.string().check(z.minLength(20)), { label: "api 
 
 4. Recovering from an unreachable remote source only:
 
-```ts
+```ts reference
 // 4. Recovering: fall back to defaults only when the whole source is unusable; report everything else.
 const Flags = z.object({ beta: z.prefault(z.enum(["on", "off"]), "off") });
 export const loadFlags = (flagsUrl: string) => {
@@ -6471,7 +6471,7 @@ export const loadFlags = (flagsUrl: string) => {
 
 5. Secrets outside config (headers, tokens):
 
-```ts
+```ts reference
 // 5. Secrets outside config: wrap at the edge, reveal at the last moment.
 const SENSITIVE = new Set(["authorization", "cookie", "set-cookie", "x-api-key"]);
 export const loggableHeaders = (h: Headers): Record<string, string | Redacted> => {
@@ -6486,7 +6486,7 @@ export const callApi = (token: Redacted, url: string) =>
 
 6. Coercion in the schema; recovery with `recover`; every outcome with `settle`:
 
-```ts
+```ts reference
 // 6. Coercion is the validator's job: a boolean-from-text recipe (docs recipe, not an export; ⚑ D-51).
 const BoolText = z.pipe(z.pipe(z.string().check(z.toLowerCase()), z.enum(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n")), z.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)));
 export const loadDebug = (env: EnvRecord) =>
@@ -8226,7 +8226,7 @@ Core adds no other typed failure. Every other failure in an op's `E` is declared
 
 All six snippets are compiled by the same `tsc` command as the declarations (`core.examples.ts` against the real `schema.d.ts`, `otel.d.ts` and valibot 1.5.0; the stand-ins in `phase2/api/stubs/` were removed in the consistency pass). The validator is valibot (`v.`); any Standard Schema validator works.
 
-```ts
+```ts reference
 import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "@better-effect/core";
 import type { Clock } from "@better-effect/core";
 import { decode } from "@better-effect/schema";
@@ -8234,7 +8234,7 @@ import { withSpan } from "@better-effect/opentelemetry";
 import { z } from 'zod/mini';
 ```
 
-```ts
+```ts reference
 // 1. Declared errors and deps, checked by the compiler (DL-02)
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<unknown[]> };
 
@@ -8266,7 +8266,7 @@ const adminPage = (id: string) =>
 const page = recover(adminPage("42"), { Forbidden: () => "/login" as const });
 ```
 
-```ts
+```ts reference
 // 2. Running: `run` never rejects; it resolves to one of four kinds (DL-27)
 export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
@@ -8277,7 +8277,7 @@ export async function handler(db: Db, request: { signal: AbortSignal }) {
 }
 ```
 
-```ts
+```ts reference
 // 3. Compensation: look at a sub-op's ending without ending the same way (⚑ D-01, D-02)
 type Payments = { charge(orderId: string, o: { signal: AbortSignal }): Promise<string>; refund(chargeId: string): Promise<void> };
 class ChargeFailed extends NamedError("ChargeFailed")<{ cause: unknown }> {}
@@ -8308,7 +8308,7 @@ const tryCharge = (orderId: string) =>
   });
 ```
 
-```ts
+```ts reference
 // 4. Concurrency: all (parallel by default, DL-59), a deadline (⚑ D-03), and a scope (RT-02)
 const dashboard = (ids: readonly string[]) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("dashboard")(async ({ use }) => {
@@ -8332,7 +8332,7 @@ const dashboard = (ids: readonly string[]) =>
   });
 ```
 
-```ts
+```ts reference
 // 5. Resources: acquire and release as a pair; a lease hands back the resource itself (DL-110)
 type Conn = { query(sql: string): Promise<unknown[]>; close(): Promise<void> };
 class ConnectFailed extends NamedError("ConnectFailed")<{ cause: unknown }> {}
@@ -8352,7 +8352,7 @@ const countUsers = op<{ errors: ConnectFailed }>("countUsers")(async ({ use }) =
 });
 ```
 
-```ts
+```ts reference
 // 6. Time is ambient and overridable per run (DL-08; ⚑ D-11): no real waiting in tests
 const poll = op("poll")(async ({ now, sleep }) => {
   const started = now();
@@ -8764,7 +8764,7 @@ Design rule: write each rule as an ESLint-compatible `create(context)` visitor o
 
 Config example (ESLint flat config, TypeScript):
 
-```ts
+```ts reference
 // eslint.config.ts
 import tseslint from "typescript-eslint";
 import be from "@better-effect/lint";
@@ -8900,7 +8900,7 @@ Since DL-05 there is no package that depends on a library: `opRoute` and `opHand
 
 ## 6. Examples
 
-```ts
+```ts reference
 // no-floating-op: error
 async ({ use }) => {
   use(sendEmail(user));            // flagged: result dropped; fix inserts await
@@ -9083,7 +9083,7 @@ Every other type a user touches (`Span`, `SpanContext`, `SpanKind`, `Context`, `
 
 The block below is `phase2/api/otel.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements.
 
-```ts
+```ts reference
 /**
  * @better-effect/opentelemetry — public type surface (API spec, phase 2 step 2).
  *
@@ -9359,7 +9359,7 @@ Compiled by the same `tsc` command as the declarations (`otel-test.examples.ts` 
 
 1. One span per op; `NotFound` is an answer, not an error; a client span around the outgoing call.
 
-```ts
+```ts reference
 // O1. One span per op; NotFound is an answer, not an error; a client span for the outgoing call.
 const sendWelcome = (id: string) =>
   withSpan(
@@ -9382,7 +9382,7 @@ const sendWelcome = (id: string) =>
 
 2. At the edge: continue the caller's trace, record the route template and never the raw path; the outcome is read with `settle`.
 
-```ts
+```ts reference
 // O2. At the edge: continue the caller's trace; record the route template, never the raw path.
 const Hook = z.object({ event: z.string() });
 const handleHook = (body: unknown) =>
@@ -9409,7 +9409,7 @@ export async function onRequest(req: Request): Promise<Response> {
 
 3. The composition root: the stock SDK, flushed by the app at exit (⚑ D-25, user-owned).
 
-```ts
+```ts reference
 // O3. Composition root: the stock SDK, flushed by the app at exit (⚑ D-25). No helper from us.
 declare const sdk: { start(): void; shutdown(): Promise<void> }; // new NodeSDK({ resource, spanProcessors, … })
 declare const db: Db;
@@ -9421,7 +9421,7 @@ await runMain(sendWelcome("u1"), { db, mail }, { onShutdown: () => sdk.shutdown(
 
 4. Recipe, not an export (⚑ D-43): a duration histogram per op on the run's clock (works under `fakeClock`, B-Metric-coreother03-02, B-Effect-coreconc01-44).
 
-```ts
+```ts reference
 // O4. Recipe, not an export (⚑ D-43): a duration histogram per op, on the run's clock, so fakeClock drives it.
 const latency: Histogram = metrics.getMeter("billing").createHistogram("op.duration", { unit: "ms" });
 
@@ -9700,7 +9700,7 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`, `Intersect`, `NameOf` and `TaggedError` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds everywhere (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/schedule — public type surface (API spec, phase 2 step 2).
  *
@@ -10266,7 +10266,7 @@ Type-checked in `phase2/api/schedule.examples.ts` (imports there point at the lo
 
 ### 6.1 Retry a transient failure with a server hint, one span per attempt
 
-```ts
+```ts reference
 // 1. Retry a transient failure; honour the server's hint; one span per attempt (G2 RT-03)
 class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfter: number | undefined }> {}
 class NetworkError extends NamedError("NetworkError")<{ cause: unknown }> {}
@@ -10292,7 +10292,7 @@ export const chargeWithRetry = (amount: number) =>
 
 ### 6.2 Retry on a value that is a failure in disguise (R3 B-01)
 
-```ts
+```ts reference
 // 2. Retry on a value that is a failure in disguise (R3 B-01): a 503 that came back as a Response
 declare const send: (url: string) => Op<Response, NetworkError, {}>;
 export const health = retry(send("https://api.example.test/health"), {
@@ -10304,7 +10304,7 @@ export const health = retry(send("https://api.example.test/health"), {
 
 ### 6.3 Poll until done
 
-```ts
+```ts reference
 // 3. Poll until done, bounded by the caller's deadline (repeat may be unbounded; the signal ends it)
 type Job = { id: string; status: "queued" | "running" | "done" };
 declare const getJob: (id: string) => Op<Job, NetworkError, {}>;
@@ -10314,7 +10314,7 @@ export const waitForJob = (id: string) =>
 
 ### 6.4 Fail over between providers with a declared logger
 
-```ts
+```ts reference
 // 4. Fail over between providers (N-C09-01); log every attempt through a declared logger (⚑ D-41)
 class ModelDown extends NamedError("ModelDown")<{ status: number }> {}
 type Model = { complete(prompt: string, o: { signal: AbortSignal }): Promise<string> };
@@ -10338,7 +10338,7 @@ export const answer = (prompt: string, log: Log) =>
 
 ### 6.5 Background refresh loop in a scope
 
-```ts
+```ts reference
 // 5. Background refresh of a lazy value (N-C09-05) inside a scope; a failed refresh must not stop the loop
 // `flags` is a `lazy` handle of @better-effect/wire: an op, with the op `refresh` (DL-61)
 declare class FlagsUnavailable extends Error { readonly name: "FlagsUnavailable"; }
@@ -10355,7 +10355,7 @@ export const app = scope(async (group) => {
 
 ### 6.6 At the edge: `settle` → `{ kind }`
 
-```ts
+```ts reference
 // 6. At the edge: `run` reports how a retried call ended; it never rejects (DL-27)
 export async function main(deps: { fetch: typeof fetch }) {
   const outcome = await run(chargeWithRetry(1_000), deps);
@@ -10667,7 +10667,7 @@ The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, output
 
 Cleanup and timing in one place: `decode` holds no resource and starts no timer; its only wait is the validator's promise, raced against the run's signal. `jsonSchema` is synchronous and holds nothing. Neither registers anything with a scope.
 
-```ts
+```ts reference
 /**
  * @better-effect/schema — public type surface (API spec, phase 2 step 2).
  *
@@ -11141,7 +11141,7 @@ That is the only typed failure of the package. Application failures that come fr
 
 All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/to-json-schema` 1.8.0 (`schema.examples.ts`, `scripts/api-schema/tc/tsconfig.json`); `withSpan` comes from the real `otel.d.ts` (the stand-ins in `phase2/api/stubs/` were removed in the consistency pass). Any Standard Schema validator works; valibot is the example (`v.`).
 
-```ts
+```ts reference
 // Imports used by all six snippets
 import { NamedError, op, run, unwrap, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
@@ -11152,7 +11152,7 @@ import { toStandardJsonSchema } from "@valibot/to-json-schema";
 
 **1. Decode at the edge; the parent declares ParseError; the edge reads one outcome by `kind`**
 
-```ts
+```ts reference
 const CreateUser = z.object({
   email: z.email(),
   age: z.pipe(z.pipe(z.pipe(z.string(), z.transform(Number)), z.number()), z.int()).check(z.gte(0)), // form text → number
@@ -11184,7 +11184,7 @@ export async function handleCreateUser(req: Request, db: Db): Promise<Response> 
 
 **2. `decode(schema)` is a reusable function from input to op: map it over rows, run them with `all`**
 
-```ts
+```ts reference
 const Row = z.object({ id: z.uuid(), name: z.string() });
 
 const parseRows = (rows: readonly unknown[]) => all(rows.map(decode(Row))); // Op<Row[], ParseError, {}>
@@ -11204,7 +11204,7 @@ void report;
 
 **3. Showing the rejected input is an explicit, local choice (debug logs, never responses)**
 
-```ts
+```ts reference
 async function debugLine(body: unknown): Promise<string | undefined> {
   const o = await run(decode(CreateUser)(body));
   if (o.kind !== "failure") return undefined;
@@ -11215,7 +11215,7 @@ void debugLine;
 
 **4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and jsonSchema**
 
-```ts
+```ts reference
 const SearchInput = z.toJSONSchema(
   z.object({
     query: z.string().check(z.minLength(1), z.describe("Free text")),
@@ -11234,7 +11234,7 @@ void searchArgs;
 
 **5. No encode direction (⚑ D-07): the way out is a plain function next to the schema, pinned by a round-trip test**
 
-```ts
+```ts reference
 const Timestamp = {
   schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))),
   encode: (d: Date): string => d.toISOString(),
@@ -11249,7 +11249,7 @@ void roundTripHolds;
 
 **6. Model variants are sibling schemas (⚑ D-34); a failure crossing a process is rebuilt from its wire shape (⚑ D-24)**
 
-```ts
+```ts reference
 const User = z.object({ id: z.uuid(), email: z.email(), passwordHash: z.string() });
 const UserInsert = z.omit(User, { "id": true });
 const UserJson = z.omit(User, { "passwordHash": true });
@@ -11566,7 +11566,7 @@ Every function has its own subpath (`@better-effect/stream/map`, ⚑ D-26). An a
 
 The block below is `phase2/api/stream.d.ts`, verbatim. Contracts are in the doc comments; §4 states them as numbered, testable rules.
 
-```ts
+```ts reference
 /**
  * @better-effect/stream — public type surface (API spec, phase 2 step 2).
  *
@@ -12118,7 +12118,7 @@ All six are compiled with the declarations (§3). The validator is valibot (`v.`
 
 1. NDJSON upload with typed failures from `splitLines`, `decode` and the insert op:
 
-```ts
+```ts reference
 // 1. NDJSON upload: bytes → lines → JSON → validated rows → inserted in chunks of 500.
 //    Typed failures come from the body's own `fail` and `use`; the stream itself carries none (⚑ D-06).
 const LogEntry = z.object({ level: z.enum(["info", "warn", "error"]), msg: z.string(), at: z.iso.datetime() });
@@ -12142,7 +12142,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
 
 2. Bounded concurrency, one span per element (`withSpan('name', op)`), fail-fast:
 
-```ts
+```ts reference
 // 2. Bounded concurrency with a span per element; a failure aborts the other in-flight elements.
 class NotFound extends NamedError("NotFound")<{ id: string }> {}
 type Order = { id: string; total: number };
@@ -12165,7 +12165,7 @@ export const totalOf = (ids: AsyncIterable<string>) =>
 
 3. Merge two sources, debounce on the run's clock, stop on shutdown:
 
-```ts
+```ts reference
 // 3. Search box: merge two event sources, debounce on the run's clock, stop on shutdown.
 type Query = { text: string };
 export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Query>, shutdown: AbortSignal) =>
@@ -12180,7 +12180,7 @@ export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Qu
 
 4. `Result` elements for a mid-stream expected failure (⚑ D-06 convention):
 
-```ts
+```ts reference
 // 4. A producer that must report an expected failure mid-stream yields `Result` elements;
 //    the consuming op declares the failure and calls `fail` (⚑ D-06 convention).
 class FeedDown extends NamedError("FeedDown")<{ status: number }> {}
@@ -12202,7 +12202,7 @@ export const firstTen = (res: Response) =>
 
 5. Group-by recipe with the early-stop rule:
 
-```ts
+```ts reference
 // 5. Group-by recipe: one channel per key, all in one scope with onExit: 'join' (fail-fast, nobody hangs).
 //    Early-stop rule: a group whose consumer stops closes its channel; later items for it are dropped.
 type Ev = { user: string; n: number };
@@ -12231,7 +12231,7 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
 
 6. At the edge, every outcome (`settle(op)` → `{ kind }`):
 
-```ts
+```ts reference
 // 6. At the edge: drain a pipeline and look at every way it can end.
 const EXIT_CODES = { ok: 0, failure: 1, defect: 2, aborted: 130 } as const;
 export const main = async (src: AsyncIterable<number>) => {
@@ -12582,7 +12582,7 @@ QG-01's 60-export cap applies to core only; this package has no numeric cap in G
 
 Exact declarations; the same text is `phase2/api/sync.d.ts`. Imports from `core.d.ts`: `Op`, `Result`, `Scope`, `Task`.
 
-```ts
+```ts reference
 /**
  * @better-effect/sync — public type surface (API spec, phase 2 step 2).
  *
@@ -13092,7 +13092,7 @@ All snippets compile with the declarations (`sync-wire.examples.ts`). Imports re
 
 **Work queue with three workers; the end of the queue is a value.**
 
-```ts
+```ts reference
 const drainJobs = (jobs: Job[]) =>
   op<{ errors: DbError; deps: { db: Db } }>("drainJobs")(async ({ use, signal }) =>
     use(
@@ -13125,7 +13125,7 @@ const drainJobs = (jobs: Job[]) =>
 
 **Broadcast with replay: a late subscriber starts from the latest price.**
 
-```ts
+```ts reference
 const prices = topic<number>({ capacity: 64, overflow: "slide", replay: 1 });
 await prices.publish(101, signal);
 using sub = prices.subscribe(); // receives 101 first, then live prices
@@ -13135,7 +13135,7 @@ for await (const p of sub) seen.push(p);
 
 **Fair share of a database limit per tenant, with a span.**
 
-```ts
+```ts reference
 const dbSlots = semaphore(20);
 const tenantQuery = (tenant: string, sql: string) =>
   withSpan(
@@ -13149,14 +13149,14 @@ const tenantQuery = (tenant: string, sql: string) =>
 
 **At the edge, `run` reports how a run ended as `{ kind }`; it never rejects (DL-27).**
 
-```ts
+```ts reference
 const outcome = await run(drainJobs(jobs), deps, { signal });
 if (outcome.kind !== "ok") console.error(outcome.kind);
 ```
 
 **Release every waiter at once with a gate.**
 
-```ts
+```ts reference
 const go = gate();
 const ready = [1, 2, 3].map(async (n) => { await go.wait(signal); return n; });
 go.open();
@@ -13556,7 +13556,7 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 
 The block below is `phase2/api/test.d.ts`, verbatim.
 
-```ts
+```ts reference
 /**
  * @better-effect/test — public type surface (API spec, phase 2 step 2).
  *
@@ -13895,7 +13895,7 @@ Compiled by the same `tsc` command as the declarations (`otel-test.examples.ts`)
 
 1. A 30-second deadline tested in no real time.
 
-```ts
+```ts reference
 // T1. fakeClock: a 30 s deadline, tested in no real time (⚑ D-53, D-11).
 declare const slowDb: Db; // never answers
 declare function test(name: string, body: (ctx: { signal: AbortSignal }) => Promise<void>): void; // vitest `it`/`test`
@@ -13913,7 +13913,7 @@ test("gives up after 30 s", async () => {
 
 2. Fake deps: script only what the test needs; an unscripted member is a loud defect.
 
-```ts
+```ts reference
 // T2. fakeDeps: script only what the test needs; anything else is a loud defect.
 test("unknown user", async () => {
   const deps = fakeDeps<{ db: Db; mail: Mail }>({ db: { findUser: async () => undefined } });
@@ -13930,7 +13930,7 @@ test("mail is not scripted", async () => {
 
 3. Seeded randomness.
 
-```ts
+```ts reference
 // T3. Seeded randomness: same seed, same draws, in every run (⚑ D-09).
 const pickTwo = (items: readonly string[]) =>
   op("pickTwo")(async ({ random }) => [0, 1].map(() => items[Math.floor(random() * items.length)]));
@@ -13944,7 +13944,7 @@ test("sampling is repeatable", async () => {
 
 4. Pattern: tie the run to the runner's test signal and await it.
 
-```ts
+```ts reference
 // T4. Pattern, not an export (⚑ Q-B-misc02-04): tie the run to the runner's test signal and await it,
 // so cleanup has finished before the test (and the next one) ends.
 test("sends within the test timeout", async ({ signal }) => {
@@ -13957,7 +13957,7 @@ test("sends within the test timeout", async ({ signal }) => {
 
 5. Pattern: suite-shared deps by hand.
 
-```ts
+```ts reference
 // T5. Pattern, not an export (⚑ D-53 / Q-C40-05): suite-shared deps by hand, built once, disposed once.
 type AppDeps = { db: Db; mail: Mail };
 declare const app: Op<AppDeps, never, {}> & AsyncDisposable; // `wire({ … })` from @better-effect/wire: a lazy wiring (DL-32)
@@ -14197,7 +14197,7 @@ Exact declarations; the same text is `phase2/api/wire.d.ts`. Imports from `core.
 
 Since the propagation pass (DL-32) `wire` returns a `Wiring` at once, not a promise: `await using app = wire(map)` builds nothing, `await run(app, {}, { signal })` (or `await use(app)` inside an op) builds on first use and resolves to the deps. A factory declares a typed build failure on its second parameter, `ctx: FactoryContext<E>`, and raises it with `fail` or `use`.
 
-```ts
+```ts reference
 /**
  * @better-effect/wire — public type surface (API spec, phase 2 step 2).
  *
@@ -14801,7 +14801,7 @@ All snippets compile with the declarations (`sync-wire.examples.ts`); validator:
 
 **Composition root at the edge: one lazy wiring per warm container (DL-32), `decode`, `run` → `{ kind }`, and background mail.**
 
-```ts
+```ts reference
 const Signup = z.object({ email: z.string() });
 const signup = (input: unknown) =>
   op<{ errors: DbError | ParseError; deps: { db: Db; background: Background<{ mailer: Mailer }> } }>("signup")(
@@ -14836,7 +14836,7 @@ export async function fetchHandler(req: Request): Promise<Response> {
 
 **Factories that read deps declare them, or the whole map is typed with `satisfies`. A typed build failure is declared on the factory's context.**
 
-```ts
+```ts reference
 const usersRepo = ({ db }: { db: Db }) => ({ count: (signal: AbortSignal) => db.query("select 1", [], signal) });
 
 class ConfigMissing extends NamedError("ConfigMissing")<{ key: string }> {}
@@ -14856,7 +14856,7 @@ const b = await run(same);
 
 **One pool per tenant, leased through `lease.value` (removed by DL-110: a lease hands back the resource itself), with a typed "too many tenants" answer.**
 
-```ts
+```ts reference
 const tenantDbs = keyed((tenant: string) => openDb(`${env.DATABASE_URL}/${tenant}`), { idleTtl: 60_000, capacity: 50 });
 const countUsers = (tenant: string) =>
   recover(
@@ -14871,7 +14871,7 @@ const countUsers = (tenant: string) =>
 
 **A value refreshed in the background (recipe, S-wire-15).**
 
-```ts
+```ts reference
 use(scope(async (group) => {
   // a lazy handle is an op (DL-61); its build declares a typed failure through FactoryContext
       const flags = lazy(({ fail }: FactoryContext<FlagsUnavailable>) => fetchFlags().catch((cause) => fail(new FlagsUnavailable({ cause }))));
@@ -14882,7 +14882,7 @@ use(scope(async (group) => {
 
 **A value without `Symbol.asyncDispose` gets its cleanup at the factory (recipe, ⚑ Q-API-wire-03).**
 
-```ts
+```ts reference
 wire({
   db: () => {
     const k = new Kysely<DB>({ dialect });
