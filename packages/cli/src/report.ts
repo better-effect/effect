@@ -24,6 +24,7 @@ import type {
   SiteRecord,
 } from './report-model.ts';
 import type { ToolingChange } from './types.ts';
+import { projectBenchLines } from './report-project-benches.ts';
 
 export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
 export type {
@@ -237,6 +238,7 @@ function summaryLines(report: MigrationReport): string[] {
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
+    ...bundleSizeLines(report.harness),
   ];
 }
 
@@ -336,7 +338,7 @@ export function renderMarkdown(report: MigrationReport): string {
   return [
     ...summaryLines(report),
     ...benchmarkLines(report.harness),
-    ...bundleSizeLines(report.harness),
+    ...projectBenchLines(report.harness),
     ...dependencyLines(report),
     ...generatedLines(report),
     ...fileLines(report),
