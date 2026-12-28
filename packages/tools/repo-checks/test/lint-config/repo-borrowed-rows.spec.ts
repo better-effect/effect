@@ -19,6 +19,7 @@ const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const LITERAL_EXPECT = 'local/no-literal-expect';
+const LOOP_ONLY = 'local/no-loop-only-expect';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const CONSTANT_COPY = 'local/no-constant-copy';
@@ -309,9 +310,23 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(row?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
   });
 
-  it('prefer-for-of has no file exceptions', () => {
+  it('[BR-4606-2] [regression] prefer-for-of has no file exceptions', () => {
     expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
       { gate: 'root', level: 'error', files: EVERY_TS },
+    ]);
+  });
+
+  it('[BR-4606-1] [regression] local/no-loop-only-expect is an eslint-only row that warns at the root and is an error on touched files, both for the spec files', () => {
+    const found = rowOf(LOOP_ONLY);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: [...SPEC_FILES],
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
     ]);
   });
 

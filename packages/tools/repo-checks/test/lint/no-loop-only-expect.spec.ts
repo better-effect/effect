@@ -62,7 +62,7 @@ function expectSilent(...sources: readonly string[]): void {
 }
 
 describe('no-loop-only-expect: the loop and the checks', () => {
-  it('[NLE-01] a loop over the result of a call is reported, in place, through a const and as a stream', () => {
+  it('[NLE-4606-1] [regression] a loop over the result of a call is reported, in place, through a const and as a stream', () => {
     expectEachReported(
       inTest('  for (const row of compatTable()) expect(row.emitter).toBe(EMITTERS[row.id]);'),
       inTest('  const rows = compatTable();', '  for (const row of rows) expect(row).toBe(1);'),
@@ -78,7 +78,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-02] a written list that is filtered, cut or flattened is reported', () => {
+  it('[NLE-4606-2] [regression] a written list that is filtered, cut or flattened is reported', () => {
     expectReported(
       [
         "const STATES = ['decide', 'plan', 'red'];",
@@ -96,7 +96,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-03] a loop over a written list is silent in each written form', () => {
+  it('[NLE-4606-3] [regression] a loop over a written list is silent in each written form', () => {
     expectSilent(
       loopOver("['a', 'b']"),
       loopOver("['a', 'b'] as const"),
@@ -127,7 +127,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-04] one check outside the loop makes the test silent', () => {
+  it('[NLE-4606-4] [regression] one check outside the loop makes the test silent', () => {
     expectSilent(
       inTest(
         '  const rows = compatTable();',
@@ -148,7 +148,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-05] a helper named expect and a capital is a check, and expectedRows and expect.any are none', () => {
+  it('[NLE-4606-5] [regression] a helper named expect and a capital is a check, and expectedRows and expect.any are none', () => {
     expectEachReported(
       inTest('  for (const row of compatTable()) expectRow(row);'),
       inTest('  for (const row of compatTable()) expect.soft(row).toBe(1);'),
@@ -166,7 +166,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-06] the outer loop decides, and each test is judged alone and reported once', () => {
+  it('[NLE-4606-6] [regression] the outer loop decides, and each test is judged alone and reported once', () => {
     expectReported(
       inTest(
         '  for (const row of compatTable()) {',
@@ -210,7 +210,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-07] Object.entries of a computed value and forEach over a computed list are reported, forEach over a written list is silent', () => {
+  it('[NLE-4606-7] [regression] Object.entries of a computed value and forEach over a computed list are reported, forEach over a written list is silent', () => {
     expectEachReported(
       loopOver('Object.entries(compatTable())'),
       loopOver('Object.keys(compatTable())'),
@@ -226,7 +226,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
     );
   });
 
-  it('[NLE-08] a written form that can have no rows is reported, and one written element is enough', () => {
+  it('[NLE-4606-8] [regression] a written form that can have no rows is reported, and one written element is enough', () => {
     expectEachReported(
       loopOver('[]'),
       loopOver('[,]'),
@@ -250,7 +250,7 @@ describe('no-loop-only-expect: the loop and the checks', () => {
 });
 
 describe('no-loop-only-expect: names, members and wrappers', () => {
-  it('[NLE-09] an imported list is written when its name in the other module is in upper case', () => {
+  it('[NLE-4606-9] [regression] an imported list is written when its name in the other module is in upper case', () => {
     expectSilent(
       loopOver('ROWS', "import { ROWS } from './rows.ts';"),
       loopOver('rows', "import { ALL_ROWS as rows } from './rows.ts';"),
@@ -265,7 +265,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-10] a const that names itself, a let and a parameter are computed', () => {
+  it('[NLE-4606-10] [regression] a const that names itself, a let and a parameter are computed', () => {
     expectEachReported(
       loopOver('rows', 'const rows = [...rows];'),
       loopOver('rows', 'const rows = others;', 'const others = rows;'),
@@ -278,12 +278,12 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-11] the one message of the rule is the three-line text, character for character', () => {
+  it('[NLE-4606-11] [regression] the one message of the rule is the three-line text, character for character', () => {
     const found = lintRule(RULE_NAME, inTest(`  ${COMPUTED_LOOP}`), SPEC);
     expect(found.map(({ message }) => message)).toStrictEqual([MESSAGE_TEXT]);
   });
 
-  it('[NLE-12] a test and a check are found by the imported name, the module or the value of a const', () => {
+  it('[NLE-4606-12] [regression] a test and a check are found by the imported name, the module or the value of a const', () => {
     const outside = (check: string, ...setup: readonly string[]): string =>
       [...setup, inTest(`  ${check};`, `  ${COMPUTED_LOOP}`)].join('\n');
     const caseOf = (callee: string, ...setup: readonly string[]): string =>
@@ -333,7 +333,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-13] a local name that hides a known one is read as the local one', () => {
+  it('[NLE-4606-13] [regression] a local name that hides a known one is read as the local one', () => {
     expectEachReported(
       loopOver("Object.freeze(['a', 'b'])", 'const Object = makeObject();'),
       loopOver('Object.entries({ first: 1 })', 'const Object = makeObject();'),
@@ -362,7 +362,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-14] parentheses, type wrappers, an optional chain and a key in quotes change no result', () => {
+  it('[NLE-4606-14] [regression] parentheses, type wrappers, an optional chain and a key in quotes change no result', () => {
     expectEachReported(
       loopOver('(compatTable())'),
       loopOver('compatTable()!'),
@@ -400,7 +400,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-15] the words in a string or in a comment count for nothing', () => {
+  it('[NLE-4606-15] [regression] the words in a string or in a comment count for nothing', () => {
     expectEachReported(
       inTest('  // expect(rows).not.toHaveLength(0);', `  ${COMPUTED_LOOP}`),
       inTest('  /* expect.hasAssertions(); */', `  ${COMPUTED_LOOP}`),
@@ -417,7 +417,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-16] a member of a written object, or of each row of a written outer loop, is a written list when each list that the key can reach has rows', () => {
+  it('[NLE-4606-16] [regression] a member of a written object, or of each row of a written outer loop, is a written list when each list that the key can reach has rows', () => {
     expectSilent(
       loopOver('CASES.valid', CASES),
       loopOver("CASES['valid']", CASES),
@@ -477,7 +477,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-17] a check outside a test, in another kind of loop or in a local helper is silent', () => {
+  it('[NLE-4606-17] [regression] a check outside a test, in another kind of loop or in a local helper is silent', () => {
     expectReported(inTest(`  ${COMPUTED_LOOP}`), LOOP);
     expectSilent(
       COMPUTED_LOOP,
@@ -498,7 +498,7 @@ describe('no-loop-only-expect: names, members and wrappers', () => {
     );
   });
 
-  it('[NLE-18] an awaited list is written when the list or the joined list is written', () => {
+  it('[NLE-4606-18] [regression] an awaited list is written when the list or the joined list is written', () => {
     expectSilent(
       awaitedLoopOver('Promise.all(ROWS.map(read))', ROWS),
       awaitedLoopOver("Promise.all([read('a'), read('b')])"),
