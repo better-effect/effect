@@ -21,6 +21,7 @@ import {
   useAt,
 } from './support.ts';
 import type { Finding } from './support.ts';
+import { isMigratedByCall } from './bare-calls.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { areaFindings, isAreaSource } from './areas.ts';
 import {
@@ -210,9 +211,16 @@ export function scanUnresolved(
   return firstUse;
 }
 
-function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
+function memberMessage(
+  module: string,
+  member: string,
+  entry: MappingEntry | undefined,
+  node: NodeRecord,
+): string {
   if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
-  if (entry !== undefined) return 'fallbackMember';
+  if (entry !== undefined) {
+    return isMigratedByCall(entry, node) ? 'fallbackBareMember' : 'fallbackMember';
+  }
   const own = MODULE_MEMBER_MESSAGES.get(module);
   if (own !== undefined) return own;
   return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
@@ -294,7 +302,7 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, use.member, entry),
+      messageId: memberMessage(use.module, use.member, entry, use.node),
       data: {
         api: `${use.module}.${use.member}`,
         anchor,

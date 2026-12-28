@@ -107,7 +107,7 @@ describe('behaviour-coverage', () => {
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
   });
 
-  it('[BC-08] [regression] rows of kind open and na are reported but never required', async () => {
+  it('[BC-08] rows of kind open and na are reported but never required', async () => {
     const root = makeTree({
       rows: {
         core: [...specRows('B-a-01'), { id: 'B-a-02', kind: 'open' }, { id: 'B-a-03', kind: 'na' }],
@@ -122,7 +122,7 @@ describe('behaviour-coverage', () => {
     });
   });
 
-  it('[BC-09] [regression] a malformed row line is an error with its location', async () => {
+  it('[BC-09] a malformed row line is an error with its location', async () => {
     const root = makeTree({ rows: { core: specRows('B-a-01') } });
     writeFiles(root, {
       [CORE_ROWS]: `${rowLines(specRows('B-a-01'))}{ not json\n`,
@@ -197,7 +197,7 @@ describe('behaviour-coverage', () => {
     for (const flag of ['--allow', '--enforced']) {
       const result = await run(root, [flag, 'list.json']);
       expect(result.code).toBe(2);
-      expect(result.text).toContain(`unknown argument: ${flag}`);
+      expect(result.text).toContain(`Unknown option '${flag}'`);
     }
   });
 
@@ -228,5 +228,20 @@ describe('behaviour-coverage', () => {
     const result = await run(root);
     expect(result.code).toBe(0);
     expect(result.text).toContain(`warning: core: spec row ${PENDING} has no test`);
+  });
+
+  it('[BC-29] a flag with no value, a --json with a value and a plain path end the run with exit 2', async () => {
+    const root = makeTree({ rows: { core: specRows('B-a-01') } });
+    const cases = [
+      { extra: ['--rows'], named: "Option '--rows" },
+      { extra: ['--json=1'], named: "Option '--json'" },
+      { extra: ['core'], named: "'core'" },
+    ];
+    for (const { extra, named } of cases) {
+      const result = await run(root, extra);
+      expect(result.code).toBe(2);
+      expect(result.text).toMatch(/^BehaviourCoverageUsageError: /u);
+      expect(result.text).toContain(named);
+    }
   });
 });
