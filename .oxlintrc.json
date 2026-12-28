@@ -157,6 +157,7 @@
             "isAborted",
             "linkAbort",
             "monotonicNow",
+            "onAborted",
             "resolveContext"
           ],
           "packages/kernel/src/internal/ending.ts": [
@@ -419,9 +420,13 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
-          "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
-          "packages/stream/src/operators.ts": ["filter", "map", "tap"],
-          "packages/stream/src/source.ts": ["Operator", "Source"],
+          "packages/sync/src/gate.ts": [
+            "GATE_DEFAULTS",
+            "Gate",
+            "GateOptions",
+            "GateWaitOptions",
+            "gate"
+          ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -636,6 +641,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
@@ -903,9 +909,13 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
-              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
-              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
-              "packages/stream/src/source.ts": ["Operator", "Source"],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1055,6 +1065,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
@@ -1322,9 +1333,13 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
-              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
-              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
-              "packages/stream/src/source.ts": ["Operator", "Source"],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1360,7 +1375,6 @@
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",
-        "packages/stream/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
@@ -1451,6 +1465,17 @@
       ],
       "rules": {
         "local/no-reflect-get": "warn"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-pass-through-module": "warn"
       }
     },
     {
