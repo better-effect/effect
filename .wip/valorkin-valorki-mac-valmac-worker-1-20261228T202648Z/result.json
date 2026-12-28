@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T202648Z",
+  "outcome": "needs-input",
+  "requests": [
+    {
+      "kind": "scratch-worktree",
+      "base": "origin/main"
+    }
+  ],
+  "step": "pick-an-option",
+  "summary": "Two picks of two worker ids name merge-current-main, and this run holds the newer one. The older pick cites four files at 6a062344772cf27bef83f32bf0d9cc765b4fcddf. The main clone stands on an older commit, so the evidence check needs a snapshot of origin/main before the agreement is posted.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+      "ai-sdlc/inbox/unwired/common-knowledge/gates/a-new-jscpd-clone.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/decide/pick-an-option.md",
+        "missing": "The step names no process file for a decision about a gate failure outside the change; a search of ai-sdlc found the gate rule."
+      }
+    ]
+  }
+}
