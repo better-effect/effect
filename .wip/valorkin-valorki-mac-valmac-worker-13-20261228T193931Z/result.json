@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T193931Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 3, with two critical findings and one note. Main added the op batch in the cache package with the two-argument shape, and the plan lists neither its source nor its spec: a plan gap. BK-08 in check-boundaries-kernel.spec.ts conflicts with main, which already has that change. The three findings of round 2 are fixed.",
+  "verification": "Behavior before and after, with the public interfaces: I compared the old Op (deps, ctx?) with the planned one-object Op and CallOptions in the plan, in the source of the RED head and in inputs/plan-proof.patch. On origin/main 3e15cbb708 I read packages/cache/src/batch.ts and packages/cache/test/batch-aborts.spec.ts: batch still takes (_deps, ctx), so the one-object call would lose the signal and the clock of the caller. Revision of the tests: 23710300c0. inputs/test-report.md shows 45 spec files and 103 failed cases, all AssertionError; the ones that I read show values of the old call. inputs/failed-logs/52369808907.log is cut; it shows BK-08 as the failed case of Tools tests shard-4, and Unit tests failures that fit the old call shape. inputs/plan-proof.md shows seven cache specs that passed with the planned code at f97dc57f9b. Not run: the frozen specs merged with main, because the merge has a conflict in check-boundaries-kernel.spec.ts; and the kernel and core specs with the planned code on this head, because my patch was malformed (inputs/test-report-r1.md). Those I checked by reading only. The proposed fixes are not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/red/actualize-the-plan.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/review/reviews.md",
+        "missing": "which of the five round-3 classes fits a conflict in a frozen path that a new commit of main causes; I used latest-change"
+      }
+    ]
+  }
+}
