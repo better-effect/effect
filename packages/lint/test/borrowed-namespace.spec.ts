@@ -5,7 +5,8 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
@@ -93,7 +94,9 @@ describe('borrowed no-namespace in the user presets', () => {
   });
 
   it('[NS-03] [regression] migrate-from-effect holds no entry for the rule', () => {
-    for (const entry of configs['migrate-from-effect']) {
+    const entries = configs['migrate-from-effect'];
+    expect(entries).not.toHaveLength(0);
+    for (const entry of entries) {
       expect(Object.keys(entry.rules), entry.name).not.toContain(NAMESPACE_ID);
     }
   });

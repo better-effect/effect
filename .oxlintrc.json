@@ -290,6 +290,8 @@
           "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
           "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
           "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+          "packages/lint/src/compat/generated.ts": ["CompatRuleName"],
+          "packages/lint/src/compat/table.ts": ["compatTable"],
           "packages/lint/src/compiler-flags.ts": [
             "CompilerFlags",
             "FlagFilteredEntries",
@@ -797,6 +799,8 @@
               "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
               "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
               "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+              "packages/lint/src/compat/generated.ts": ["CompatRuleName"],
+              "packages/lint/src/compat/table.ts": ["compatTable"],
               "packages/lint/src/compiler-flags.ts": [
                 "CompilerFlags",
                 "FlagFilteredEntries",
@@ -1238,6 +1242,8 @@
               "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
               "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
               "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+              "packages/lint/src/compat/generated.ts": ["CompatRuleName"],
+              "packages/lint/src/compat/table.ts": ["compatTable"],
               "packages/lint/src/compiler-flags.ts": [
                 "CompilerFlags",
                 "FlagFilteredEntries",

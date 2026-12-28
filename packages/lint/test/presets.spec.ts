@@ -7,14 +7,15 @@ import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   PLUGIN_PREFIX,
-  borrowed,
   buildPresets,
   configs,
   plugin,
   presets,
   renderOxlintPreset,
 } from '../src/presets.ts';
-import type { BorrowedRule, FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
+import type { BorrowedRule } from '../src/presets/borrowed.ts';
 import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON, row } from './support/preset-rows.ts';
 import { sorted } from './support/preset-members.ts';
 
@@ -102,15 +103,18 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
+async function parsedText(text: string): Promise<unknown> {
+  const resolved = await Promise.resolve(text);
+  return JSON.parse(resolved);
+}
+
 async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
+  const [parsing] = await Promise.allSettled([parsedText(stdout)]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
@@ -320,7 +324,9 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
-    for (const name of PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined)) {
+    const plainTiers = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
+    expect(plainTiers).not.toHaveLength(0);
+    for (const name of plainTiers) {
       const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
@@ -381,6 +387,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
         'borrowed',
       ),
     ]);
+    expect(Object.keys(result)).not.toHaveLength(0);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
@@ -388,6 +395,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
+    expect(Object.keys(result)).not.toHaveLength(0);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }

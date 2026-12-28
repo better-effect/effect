@@ -1,3 +1,4 @@
+import type { CompatRuleName } from './compat/generated.ts';
 import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
 
 /**
@@ -5,6 +6,7 @@ import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
+  | CompatRuleName
   | 'airlock-needs-library-call'
   | 'no-unsafe-transient'
   | 'core-mcwa-only'

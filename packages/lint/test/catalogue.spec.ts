@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue/row-types.ts';
-import { borrowed } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   DOC_ROWS,
@@ -136,6 +136,7 @@ describe('catalogue rows', () => {
 
 describe('catalogue and the registered rules', () => {
   it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    expect([...registeredNames]).not.toHaveLength(0);
     for (const name of registeredNames) {
       const found = rowsOfRegistered(name);
       expect(found.length, name).toBeGreaterThan(0);

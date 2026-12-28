@@ -7,7 +7,9 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { compatTable } from '../src/compat/table.ts';
+import { configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { STRICT_TYPE_CHECKED_EXPECTED } from './support/strict-type-checked-expected.ts';
@@ -66,7 +68,7 @@ const STRICT_RULES = Object.fromEntries(
 );
 const OXLINT_PRESETS = [
   ['recommended', 66],
-  ['migrate-from-effect', 78],
+  ['migrate-from-effect', 78 + compatTable().length],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

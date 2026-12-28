@@ -11,6 +11,7 @@ export type {
 export { scopeRef } from '../repo/scopes.ts';
 export type { RepoLayout, Scope, ScopeRef, Scopes } from '../repo/scopes.ts';
 export { deepFreeze } from '../catalogue/freeze.ts';
+export { compatTable } from '../compat/table.ts';
 export { NAMING_OPTIONS } from '../catalogue/rows/naming.ts';
 export { STRICT_BOOLEAN_OPTIONS } from '../catalogue/strict-boolean.ts';
 export { findUndeclaredUses } from '../kit/undeclared-uses.ts';
