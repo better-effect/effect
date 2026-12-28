@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261228T154154Z",
+  "outcome": "needs-input",
+  "step": "write-the-backbone",
+  "summary": "The five conflicting files now take the text of main on the conflicting places, so the director can merge main. No new case and no run yet. After the merge: the rename in the two enforce modules, the two guide rows, the mapping pin, the generated files, then SPW-67 to SPW-87.",
+  "change": {
+    "base": "ecb0421f78a4f23532f3e5272c29d54128f50ea3",
+    "message": "test(lint): take the text of main on the conflicting lines before the merge (#768)"
+  },
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "inputs/main-conflicts.md",
+        "missing": "The order asks for typecheck and lint runs before the first change with edits. The conflict step sends the text of main first, on a tree that cannot compile before the merge. I sent the change with no run."
+      }
+    ]
+  }
+}
