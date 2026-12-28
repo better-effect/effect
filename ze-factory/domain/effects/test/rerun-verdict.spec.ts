@@ -135,19 +135,25 @@ function commentsChanged(
   deps: EffectDeps,
   when: () => boolean,
   change: (found: Comments) => Comments | TrackerError,
+  item: number = SAMPLE_ISSUE,
 ): EffectDeps {
   const { tracker } = deps;
   const comments = (itemNumber: number) =>
     op<{ errors: TrackerError }>('changed-comments')(async (ctx) => {
       const found = await ctx.use(tracker.comments(itemNumber));
-      const next = when() && itemNumber === SAMPLE_ISSUE ? change(found) : found;
+      const next = when() && itemNumber === item ? change(found) : found;
       return next instanceof TrackerError ? ctx.fail(next) : next;
     });
   return { ...deps, tracker: { ...tracker, comments } };
 }
 
-function approvedAgain(deps: EffectDeps, when: () => boolean, sha = FRESH): EffectDeps {
-  return commentsChanged(deps, when, (found) => [...found, newerApproval(sha)]);
+function approvedAgain(
+  deps: EffectDeps,
+  when: () => boolean,
+  sha = FRESH,
+  item: number = SAMPLE_ISSUE,
+): EffectDeps {
+  return commentsChanged(deps, when, (found) => [...found, newerApproval(sha)], item);
 }
 
 function onRead(wanted: number, counts: () => boolean = () => true): () => boolean {
@@ -642,6 +648,8 @@ function rerunAt(bench: Bench): number {
   return bench.input.result.effects.findIndex((effect) => effect.kind === 'rerun-verdict');
 }
 
+const APPROVAL_ITEMS = [SAMPLE_ISSUE, PULL] as const;
+
 function retryBenches(): readonly Bench[] {
   return [pairOf(), benchOf(), queueOf()];
 }
@@ -697,40 +705,48 @@ describe('evidence that a later check or a later read could hide', () => {
   });
 
   it('[RVD-40] a newer approval of another head stops the next try (exceptional)', async () => {
-    for (const cls of LOST) {
-      for (const bench of retryBenches()) {
-        const late = approvedAgain(bench.deps, () => countOf(bench) > 0);
-        const end = await endAfterLost(bench, cls, late);
-        expect(end).toMatchObject({ kind: 'failed', index: rerunAt(bench), cause: 'stale' });
-        expect(JSON.stringify(end)).toContain(`names ${FRESH}, not the checked ${SAMPLE_SHA}`);
-        expect(countOf(bench)).toBe(1);
-        expect(writes(bench)).not.toContain('queuePull');
+    for (const item of APPROVAL_ITEMS) {
+      for (const cls of LOST) {
+        for (const bench of retryBenches()) {
+          const after = () => countOf(bench) > 0;
+          const late = approvedAgain(bench.deps, after, FRESH, item);
+          const end = await endAfterLost(bench, cls, late);
+          expect(end).toMatchObject({ kind: 'failed', index: rerunAt(bench), cause: 'stale' });
+          expect(JSON.stringify(end)).toContain(`names ${FRESH}, not the checked ${SAMPLE_SHA}`);
+          expect(countOf(bench)).toBe(1);
+          expect(writes(bench)).not.toContain('queuePull');
+        }
       }
     }
   });
 
   it('[RVD-41] [regression] a newer approval of the same head permits the next try (valid)', async () => {
-    for (const cls of LOST) {
-      for (const bench of retryBenches()) {
-        const late = approvedAgain(bench.deps, () => countOf(bench) > 0, SAMPLE_SHA);
-        expect(await endAfterLost(bench, cls, late)).toMatchObject({ kind: 'done' });
-        expect(countOf(bench)).toBe(2);
+    for (const item of APPROVAL_ITEMS) {
+      for (const cls of LOST) {
+        for (const bench of retryBenches()) {
+          const after = () => countOf(bench) > 0;
+          const late = approvedAgain(bench.deps, after, SAMPLE_SHA, item);
+          expect(await endAfterLost(bench, cls, late)).toMatchObject({ kind: 'done' });
+          expect(countOf(bench)).toBe(2);
+        }
       }
     }
   });
 
   it('[RVD-42] a newer approval of another head after the first snapshot of a resume stops the re-run (exceptional)', async () => {
-    for (const bench of await intentBenches()) {
-      const second = onRead(2);
-      let seen = false;
-      const watched = changing(bench, second, (pull) => {
-        seen = true;
-        return pull;
-      });
-      const late = approvedAgain(watched, () => seen);
-      const end = await endOf(bench, { ...late, budgets: DEFAULT_RETRY });
-      expect(end).toMatchObject({ kind: 'failed', index: rerunAt(bench), cause: 'stale' });
-      expect(writes(bench)).toStrictEqual([]);
+    for (const item of APPROVAL_ITEMS) {
+      for (const bench of item === PULL ? await allBenches() : await intentBenches()) {
+        const second = onRead(2);
+        let seen = false;
+        const watched = changing(bench, second, (pull) => {
+          seen = true;
+          return pull;
+        });
+        const late = approvedAgain(watched, () => seen, FRESH, item);
+        const end = await endOf(bench, { ...late, budgets: DEFAULT_RETRY });
+        expect(end).toMatchObject({ kind: 'failed', index: rerunAt(bench), cause: 'stale' });
+        expect(writes(bench)).toStrictEqual([]);
+      }
     }
   });
 
@@ -739,13 +755,17 @@ describe('evidence that a later check or a later read could hide', () => {
       outage: { kind: 'kept', cause: 'outage' },
       stale: { kind: 'failed', cause: 'stale' },
     };
-    for (const cls of LOST) {
+    const losses = APPROVAL_ITEMS.flatMap((item) => LOST.map((cls) => ({ item, cls })));
+    for (const { item, cls } of losses) {
       for (const failure of ['outage', 'stale'] as const) {
-        const bench = queueOf();
-        const gone = () => readFailure(failure);
-        const late = commentsChanged(bench.deps, () => countOf(bench) > 0, gone);
-        expect(await endAfterLost(bench, cls, late)).toMatchObject(wanted[failure]);
-        expect(writes(bench)).toStrictEqual(['rerunVerdict']);
+        for (const bench of item === PULL ? retryBenches() : [queueOf()]) {
+          const after = () => countOf(bench) > 0;
+          const gone = () => readFailure(failure);
+          const late = commentsChanged(bench.deps, after, gone, item);
+          expect(await endAfterLost(bench, cls, late)).toMatchObject(wanted[failure]);
+          expect(countOf(bench)).toBe(1);
+          expect(writes(bench)).not.toContain('queuePull');
+        }
       }
     }
   });
@@ -860,12 +880,17 @@ describe('a PR read or a QUEUED marker that a new try could pass over', () => {
   it('[RVD-50] a QUEUED marker of this head stops a resumed re-run that was sent alone, in the first snapshot and in the second read, and never the pair (exceptional)', async () => {
     const late = [(bench: Bench) => queuedWhen(bench.deps, () => true), queuedInSecond];
     for (const depsOf of late) {
-      for (const bench of await allBenches()) {
+      const benches = await allBenches();
+      for (const bench of benches.filter((made) => rerunAt(made) === 0)) {
         const end = await endOf(bench, { ...depsOf(bench), budgets: DEFAULT_RETRY });
-        const paired = rerunAt(bench) === 1;
-        expect(end).toMatchObject({ kind: paired ? 'done' : 'failed' });
-        expect(JSON.stringify(end).includes(QUEUED_WHY)).toBe(!paired);
-        expect(countOf(bench)).toBe(paired ? 1 : 0);
+        expect(end).toMatchObject({ kind: 'failed', index: 0, cause: 'stale' });
+        expect(JSON.stringify(end)).toContain(QUEUED_WHY);
+        expect(writes(bench)).toStrictEqual([]);
+      }
+      for (const bench of benches.filter((made) => rerunAt(made) === 1)) {
+        const end = await endOf(bench, { ...depsOf(bench), budgets: DEFAULT_RETRY });
+        expect(end).toMatchObject({ kind: 'done' });
+        expect(rerunArgs(bench)).toStrictEqual([[PULL, SAMPLE_SHA]]);
       }
     }
     for (const bench of await queueBenches(1)) {
