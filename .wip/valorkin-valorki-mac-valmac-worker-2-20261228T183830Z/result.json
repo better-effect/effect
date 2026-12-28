@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T183830Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers the critical finding of plan review round 6 with one RED spec, stream-package-config.spec.ts (SPC-01 to SPC-04), for the shared config of packages/stream and its cache inputs. The six GREEN edits stay. The Base is refreshed after #5060 changed nx.json: only lintConfig changed, so the planned edit still fits.",
+  "verification": "Read: the issue, the round 6 verdict, the config specs, and nx.json on the new main: #5060 changed only lintConfig, so sharedGlobals, default, production and the build and test inputs are the same. User scenario for AC 17: a person changes a shared default, and the build and tests of stream run again with the needed options. Evidence, all on merge 6debfddfc, made before #5060: inputs/test-report-r2.md, the new spec without the edits: 5 tests, 3 failed (both SPC-01 rows, SPC-02), SPC-03 and SPC-04 pass. inputs/test-report-r2-4.md, with the edits: 5 of 5; lowered-using 16, declaration-build 4, nx-root-manifest-inputs 5, nx-inputs 20, dist-scan-gate 5, size-check 27, kit-reexports 12, 0 failed. inputs/test-report-r3.md: five of these again on the same merge, 0 failed. r2-2 typecheck with the spec alone: exit code 0. r2-3 changed-lint: 18 files, 0 findings. test-report-r1-3.md: clone probe 1 of 1. AC 1, 3-16, 18, 19, 21-24: the frozen stream specs, 29 of 29 in round 6 on 9f72d94ac, not run again. AC 7: stream:typecheck in that round. AC 2: kit-reexports. AC 20: code review at c77885acf. The section Evidence of the plan gives the expected result for each criterion. Not run: api-report, size, dist-scan, tools-repo-checks:lint, format, doc samples, full CI.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "work-order.md",
+        "missing": "The patch field takes the text of a diff. The only path that it resolves is inputs/plan-proof.patch. The order does not say that a path to another file of the run folder is refused."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/repository/knowledge/scope.md",
+        "missing": "What the red-files block must hold when a new RED round starts on top of GREEN commits. The check reads from the merge base to the RED commit, so the plan names the files that GREEN changed outside the default RED scope."
+      }
+    ]
+  }
+}
