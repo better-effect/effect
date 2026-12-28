@@ -46,7 +46,7 @@ describe('stream/edges', () => {
     expect(log).toStrictEqual(['pull 1', 'pull 2', 'close']);
   });
 
-  it('[STRM-15] toReadableStream passes a failure on and closes the source once on cancel', async () => {
+  it('[STRM-287-1] STRM-15 toReadableStream passes a failure on and closes the source once on cancel', async () => {
     const boom = new Error('boom');
     const failing = toReadableStream(map(() => throwNow(boom))([1])).getReader();
     await expect(failing.read()).rejects.toBe(boom);
@@ -99,7 +99,7 @@ describe('stream/edges', () => {
     expect(broken.locked).toBe(false);
   });
 
-  it('[STRM-16] a stop cancels the stream and keeps its lock until the cancel hook settles', async () => {
+  it('[STRM-287-2] STRM-16 a stop cancels the stream and keeps its lock until the cancel hook settles', async () => {
     const log: string[] = [];
     const gate = Promise.withResolvers<undefined>();
     const quiet = chunks(
@@ -136,7 +136,7 @@ describe('stream/edges', () => {
     }
   });
 
-  it('[STRM-24] a return at any step after a failure gives done or that same failure', async () => {
+  it('[STRM-287-3] STRM-24 a return at any step after a failure gives done or that same failure', async () => {
     const boom = new Error('boom');
     for (const count of STEPS) {
       const { returned, locked } = await stopAfter(count, (controller) => {

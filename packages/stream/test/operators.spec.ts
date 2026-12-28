@@ -31,7 +31,7 @@ describe('stream/operators', () => {
     expect(await collect(same([]))).toStrictEqual([]);
   });
 
-  it('[B-Stream-coreconc04-09] filter passes the promises of a sync iterable on as they are', async () => {
+  it('[STRM-287-6] B-Stream-coreconc04-09 filter passes the promises of a sync iterable on as they are', async () => {
     const promises = [Promise.resolve(1), Promise.resolve(2)];
     const kept = await collect(filter<Promise<number>>(() => true)(promises));
     expect(kept).toHaveLength(promises.length);
@@ -112,7 +112,7 @@ describe('stream/operators', () => {
     expect(order).toStrictEqual(['start 1', 'end 1', 'got 1', 'start 2', 'end 2', 'got 2']);
   });
 
-  it('[B-Stream-coreconc04-50] tap does not run ahead of a consumer that stops after three elements', async () => {
+  it('[STRM-287-7] B-Stream-coreconc04-50 tap does not run ahead of a consumer that stops after three elements', async () => {
     const log: string[] = [];
     const seen: number[] = [];
     for await (const value of tap((item: number) => seen.push(item))(counting(5, log))) {

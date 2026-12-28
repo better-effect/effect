@@ -197,7 +197,7 @@ describe('stream/iteration', () => {
     expect(closes()).toBe(1);
   });
 
-  it('[STRM-21] a failed close during an open pull rejects the return after the pull settles', async () => {
+  it('[STRM-287-4] STRM-21 a failed close during an open pull rejects the return after the pull settles', async () => {
     const closeBoom = new Error('close');
     const gate = Promise.withResolvers<number>();
     const unhandled = await collectUnhandled(async () => {
@@ -261,7 +261,7 @@ describe('stream/iteration', () => {
     expect(ended).toStrictEqual(['done']);
   });
 
-  it('[STRM-23] a result field that throws rejects next with that value and closes nothing', async () => {
+  it('[STRM-287-5] STRM-23 a result field that throws rejects next with that value and closes nothing', async () => {
     const boom = new Error('boom');
     for (const field of ['done', 'value']) {
       const hostile = watched([], (key) => (key === field ? throwNow(boom) : false));
