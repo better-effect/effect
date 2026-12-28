@@ -30,6 +30,7 @@ function constBinding(
   const id = declarator['id'];
   if (declarator['init'] !== call || !isRecord(id) || id['type'] !== 'Identifier') return undefined;
   if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
+  if (listOf(declaration['declarations'])[0] !== declarator) return undefined;
   return { declaration, id };
 }
 
