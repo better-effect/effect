@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T151331Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Refreshed #2025 against 53c0a9a2 with the Q507 migration, reproducible trials and 1,491 candidate paths. Proposed #4131 as the trailer and proof prerequisite and asked how to reconcile the director’s 100-path cap with DL-359. No PLAN READY or stage change.",
+  "cause": "The director rejects over 100 newly counted paths per edit and multiline commit subjects. #4131 covers trailers, TypeScript rename and parity evidence. Its scope leaves the path limit unresolved. Changing that guard or replacing the one-commit requirement of DL-359 requires an owner decision.",
+  "verification": "inputs/plan-base-check.txt exited 1 on the old body, listing 15 deleted paths. inputs/test-report-r3-2.md and its logs give 7,680 reports, no duplicate positions, 1,491 rename candidates and 127 raw vocabulary findings. inputs/test-report-r2.md logs give 83 config keys and 314 changed-lint findings across 198 of 1,579 candidates. inputs/test-report-r1-2.md gives 16 and 25 passing cases, and inputs/target-runs/r1-3-tools-changed-lint.log shows zero findings on two paths. inputs/test-report-r3.md gives 28 director and 20 PR-size cases passed. Read #2426's owner answer, #4131, #489, #4790, #4528 and #5051. No final diff or new plan-base result yet.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/inventory-1.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/inventory-2.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 4131
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 2025,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/common-knowledge/pipeline/rename-repair.md",
+      "ai-sdlc/responsibilities/plan/split-a-large-issue.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
