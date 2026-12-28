@@ -108,7 +108,7 @@ async function runUnchecked(
 }
 
 async function expectUsageError(args: readonly string[], text: string): Promise<void> {
-  expect(parseCheckArgs(args)).toMatchObject({ kind: 'failure' });
+  expect(parseCheckArgs(args).kind).toBe('failure');
   const { outcome, calls } = await runUnchecked(args);
   expect(outcome.exitCode).toBe(2);
   expect(outcome.lines.join('\n')).toContain(text);
@@ -273,10 +273,7 @@ describe('check agent mode', () => {
   });
 
   it('[FA-03] no arguments read as the text output', () => {
-    expect(parseCheckArgs([])).toStrictEqual({
-      kind: 'ok',
-      value: { strict: false, json: false },
-    });
+    expect(parseCheckArgs([])).toStrictEqual({ kind: 'ok', value: { strict: false, json: false } });
   });
 
   const invalidSizes: readonly (readonly [string, string | undefined])[] = [

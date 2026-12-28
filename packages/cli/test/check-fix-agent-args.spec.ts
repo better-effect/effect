@@ -105,10 +105,8 @@ afterAll(cleanupProjects);
 
 function problemOf(args: readonly string[]): string {
   const parsed = parseCheckArgs(args);
-  expect(parsed).toMatchObject({ kind: 'failure' });
-  return 'error' in parsed && typeof parsed.error === 'string'
-    ? (parsed.error.split('Usage:')[0] ?? '')
-    : '';
+  expect(parsed.kind).toBe('failure');
+  return parsed.kind === 'failure' ? (parsed.error.split('Usage:')[0] ?? '') : '';
 }
 
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
@@ -177,7 +175,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     await expectNoCheckRan(args);
   });
 
-  it('[AG-02] a bare --agent still names --format=agent', async () => {
+  it('[AG-02] [regression] a bare --agent still names --format=agent', async () => {
     expect(problemOf(['--agent'])).toContain('--agent is now --format=agent');
     await expectNoCheckRan(['--agent']);
   });
@@ -194,7 +192,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     await expectNoCheckRan(['src/a.ts']);
   });
 
-  it('[AG-03] --fix still conflicts with --format=json', () => {
+  it('[AG-03] [regression] --fix still conflicts with --format=json', () => {
     expect(problemOf(['--fix', '--format=json'])).toContain(
       '--fix cannot be combined with --format=json',
     );
