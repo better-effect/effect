@@ -142,7 +142,7 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     expect(others.every((group) => group.argsByEnv === undefined)).toBe(true);
   });
 
-  it('[PF-24] every target of pnpm check runs in a preflight group or stands in ciOnly with a reason, and never in both (valid)', () => {
+  it('[PF-384-01] every target of pnpm check runs in a preflight group or stands in ciOnly with a reason, and never in both (valid)', () => {
     const check = namesOf(CHECK_TARGETS.exec(checkScript())?.[1]);
     const groups = (settings()?.groups ?? []).flatMap((group) => targetsOfGroup(group.args));
     expect(check).toContain('jscpd');
