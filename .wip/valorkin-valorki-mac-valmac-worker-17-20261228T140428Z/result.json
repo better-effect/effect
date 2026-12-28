@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T140428Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "answer-plan-findings",
+  "summary": "Amended #2922 for three cache messages, own-property guards and a typed CLI test covering all six migrate families. The director verified the combined scratch patch. Request the existing mapping repair and a separate executable rewrite before refreshing AC 3 on main. Track single-class switch TS1360 separately.",
+  "cause": "Main still emits clear() on a memo. DL-230 requires invalidateAll(), while #2922 AC 3 preserves autofix output. Wait for the executable rewrite and its three assertions, plus #5174 for the mapping and digest. Refresh the plan on their merged Base before the RED freeze.",
+  "verification": "Read the round 2 plan verdict, PR #4480 diff, both #5316 contract paths, DL-230, DL-456, Memoized, cache-use, the mapping seed, generator and clock lookups, CLI site resolution and the bodies of #5174 and #4511. inputs/plan-base-check.txt exited 1 on the old Base for two #5316 files. Both fit dd1ded35e1870af1c2916e6449ae36d787c63de6. AC 1: a developer gets keyed, keyless and all-entry calls for Cache and C. inputs/test-report-r2-4.md shows cache 94, characterization 96, site guard 8, site keys 10, frozen mapping 8 and CLI 1 passed. AC 2: one exact action per location. inputs/test-report-r1-3.md shows message pins 25, contracts 24, catalogue 16 and format 6 passed. AC 3: unknown type members stay silent, unknown clock members get one fallback each. Generator 78, clock 62, keyless 18 and hostile variants 684 passed. Revised CLI checks 17 sites and pre-repair TypeScript. Syntax 38 passed. First single-class trial failed TS1360, tracked separately. AC 4: inputs/target-runs/r2-1-tools-changed-lint.log reports 48 files and 0 findings, r2-2-lint-test.log 15962 passed and r2-3-cli-test.log 2432 passed. TI-08 passed among 31 test-id tests. All results are director simulations including prerequisite changes. No full pnpm check or generated page proof.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cache-output",
+      "title": "fix(lint): rewrite Cache.invalidateAll to the memo handle’s invalidateAll() method (DL-230)",
+      "bodyFile": "bodies/cache-output.md",
+      "labels": [
+        "scope:lint",
+        "priority:P1"
+      ],
+      "parent": 2922
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "cache-output"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 5174
+    },
+    {
+      "kind": "file-issue",
+      "id": "single-switch",
+      "title": "fix(lint): avoid TS1360 when closing a migrated tag switch over a single failure class",
+      "bodyFile": "bodies/single-switch.md",
+      "labels": [
+        "scope:lint",
+        "priority:P2"
+      ],
+      "parent": 2922
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}

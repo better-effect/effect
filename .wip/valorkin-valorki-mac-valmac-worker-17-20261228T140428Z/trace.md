@@ -1,0 +1,7 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261228T140428Z outcome=blocked off-path=0 tokens=6057170 tokens-in=167686 tokens-cached=5860475 tokens-out=29009 cost=4.8304 price=2026-12-24 usage=reported issue=2922 stage=plan round=3 harness=codex stage-since=2026-12-28T14:02:12Z claimed=2026-12-28T14:05:15Z ended=2026-12-28T14:26:32Z agent-s=512 gates-s=0 heavy-wait-s=285 class=model-reported gate=none
+read: common-knowledge/review/round-number.md common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:190,in-plan:1087
+self-check: no worktree
+cause: Main still emits clear() on a memo. DL-230 requires invalidateAll(), while #2922 AC 3 preserves autofix output. Wait for the executable rewrite and its three assertions, plus #5174 for the mapping and digest. Refresh the plan on their merged Base before the RED freeze.
+summary: Amended #2922 for three cache messages, own-property guards and a typed CLI test covering all six migrate families. The director verified the combined scratch patch. Request the existing mapping repair and a separate executable rewrite before refreshing AC 3 on main. Track single-class switch TS1360 separately.
+worktree kept: <clone>/.worktrees/scratch/valorkin-valorki-mac-valmac-worker-17@20261228T140428Z/plan-2922-scratch (commits are not pushed)
