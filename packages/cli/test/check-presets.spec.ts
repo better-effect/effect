@@ -441,9 +441,9 @@ describe('check: presets by Effect in scope', () => {
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
     expect(shared).toHaveLength(60);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
-    const compatIDs: readonly string[] = compatTable().map((row) => row.ruleId);
+    const compatIds: readonly string[] = compatTable().map((row) => row.ruleId);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual(
-      ['no-effect-import', 'no-wire-deps', 'race-semantics', ...compatIDs].toSorted(),
+      ['no-effect-import', 'no-wire-deps', 'race-semantics', ...compatIds].toSorted(),
     );
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
       'airlock-at-edges',
@@ -456,12 +456,12 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(72 + compatIDs.length);
+    expect(asRuns(both)).toHaveLength(72 + compatIds.length);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
         .filter(([name]) => name !== 'preserve-caught-error')
-        .every(([name, level]) => level === (compatIDs.includes(name) ? 'warn' : 'error')),
+        .every(([name, level]) => level === (compatIds.includes(name) ? 'warn' : 'error')),
     ).toBe(true);
   });
 

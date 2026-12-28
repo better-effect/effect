@@ -32,11 +32,11 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
 
   it('[CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, then the compat rows in table order, and messagesOf, presets and the docs table read the legacy rows unchanged', () => {
     const folderNames = ruleFoldersWithRow(RULES_DIR);
-    const compatIDs = compatTable().map((piece) => piece.ruleId);
+    const compatIds = compatTable().map((piece) => piece.ruleId);
     expect(CATALOGUE.map((row) => row.id)).toStrictEqual([
       ...LEGACY_ROWS.map((row) => row.id),
       ...folderNames,
-      ...compatIDs,
+      ...compatIds,
     ]);
     for (const legacy of LEGACY_ROWS) {
       const expected = Object.fromEntries(
@@ -57,7 +57,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       expect(presetMembers(preset), preset).toStrictEqual([
         ...legacyMembers,
         ...folderMembers,
-        ...(preset === 'migrate-from-effect' ? compatIDs : []),
+        ...(preset === 'migrate-from-effect' ? compatIds : []),
       ]);
     }
     const page = sourceOf('docs/rules/lint-rules.md');

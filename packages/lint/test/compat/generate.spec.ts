@@ -146,10 +146,10 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
     const input = repositoryTableInput();
     const known = PIECES.map((entry) => entry.id);
     expect(generateCompat({ ...input, markerIds: known })).toStrictEqual(generateCompat(input));
-    for (const unknownID of ['no-such-piece', 'wire-tag-extra']) {
+    for (const unknownId of ['no-such-piece', 'wire-tag-extra']) {
       expectGenerateError(
-        { ...input, markerIds: ['wire-tag', unknownID] },
-        `the marker id \`${unknownID}\` names no row of the compat table`,
+        { ...input, markerIds: ['wire-tag', unknownId] },
+        `the marker id \`${unknownId}\` names no row of the compat table`,
       );
     }
   });

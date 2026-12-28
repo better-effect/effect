@@ -140,9 +140,9 @@ describe('repository lint rule hosts', () => {
   });
 
   it('[RH-02] [regression] each repository rule goes to the tool named by its type needs', () => {
-    const compatIDs = new Set(compatTable().map((piece) => piece.ruleId));
+    const compatIds = new Set(compatTable().map((piece) => piece.ruleId));
     const moduleOf = (id: string): string =>
-      compatIDs.has(id) ? 'packages/lint/src/compat/rule.ts' : `packages/lint/src/rules/${id}.ts`;
+      compatIds.has(id) ? 'packages/lint/src/compat/rule.ts' : `packages/lint/src/rules/${id}.ts`;
     const rows = CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
     );
