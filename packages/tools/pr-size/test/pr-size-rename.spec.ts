@@ -272,7 +272,7 @@ describe('[pr-size] rename-only commits', () => {
     expect(outcome.output).not.toContain('Rename-only');
   });
 
-  it('[PS-44] a rename commit with its regenerated report and a new changeset keeps the credit and counts the changeset', () => {
+  it('[PS-2848-1] [regression] a rename commit with its regenerated report and a new changeset keeps the credit and counts the changeset', () => {
     const repo = repository({
       '.gitattributes': GENERATED_LINE,
       'etc/a.api.md': usage(SMALL, 'messageId'),
@@ -293,7 +293,7 @@ describe('[pr-size] rename-only commits', () => {
     expect(outcome.output).not.toContain(NO_RENAME_CLAIM);
   });
 
-  it('[PS-45] a generated page that the rename moves to a new path does not refuse the commit', () => {
+  it('[PS-2848-2] [regression] a generated page that the rename moves to a new path does not refuse the commit', () => {
     const repo = repository({
       '.gitattributes': GENERATED_LINE,
       'etc/old.api.md': lines(SMALL, 'report'),
