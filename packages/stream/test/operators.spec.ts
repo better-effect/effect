@@ -4,6 +4,13 @@ import type { Operator, Source } from '../src/index.ts';
 import { flush, throwNow } from '../../kernel/test/support/ops.ts';
 import { DONE, chunks, collect, counting, start, stop } from './support/sources.ts';
 
+async function* oneToThree(): AsyncGenerator<number, undefined> {
+  for (const value of [1, 2, 3]) {
+    yield await Promise.resolve(value);
+  }
+  return undefined;
+}
+
 describe('stream/operators', () => {
   it('[STRM-01] [regression] the entry exports exactly the three operators and the two edges', async () => {
     const entry = await import('../src/index.ts');
@@ -27,6 +34,7 @@ describe('stream/operators', () => {
     expect(await collect(keep(plusOne([1, 2, 3, 4])))).toStrictEqual([3, 5]);
     expect(await collect(keep(plusOne(new Set([1, 2, 3, 4]))))).toStrictEqual([3, 5]);
     expect(await collect(same(counting(3, [])))).toStrictEqual([1, 2, 3]);
+    expect(await collect(same(oneToThree()))).toStrictEqual([1, 2, 3]);
     const hidden = chunks((controller) => {
       controller.enqueue(1);
       controller.enqueue(2);
