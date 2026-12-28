@@ -2,18 +2,19 @@ import { describe, expect, it } from '@rstest/core';
 import { NamedError } from '../src/named-error.ts';
 import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
-import type { RunContext } from '../src/types.ts';
+import type { Result } from '../src/result.ts';
+import type { Clock, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { flush, settledPlain, throwNow } from './support/ops.ts';
 import { settledProbe } from './support/unhandled.ts';
-import { asOp, callWith } from './support/call.ts';
+import { NONE } from './support/op-fixtures.ts';
 
 describe('core/op', () => {
   it('[B-Clock-coreconc01-01] the default now follows wall time', async () => {
     const main = op('main')(async (ctx) => Promise.resolve(ctx.now()));
     const before = Date.now();
-    const result = await callWith(main);
+    const result = await main(NONE);
     const after = Date.now();
     expect(result.kind === 'ok').toBe(true);
     const value = result.kind === 'ok' ? result.value : Number.NaN;
@@ -32,7 +33,7 @@ describe('core/op', () => {
       }
       return readings;
     });
-    const running = callWith(main, { clock });
+    const running = main(NONE, { clock });
     const jumps = [5000, 9000, 1000];
     for (const [index, wall] of jumps.entries()) {
       clock.setWall(wall);
@@ -46,9 +47,12 @@ describe('core/op', () => {
   });
 
   it('[B-Clock-coreconc01-02] the default clock has a monotonic reading that never decreases', async () => {
-    const probe = asOp(async (options) => Promise.resolve(ok(options?.clock)));
+    const probe = async (
+      _deps: object,
+      ctx?: RunContext,
+    ): Promise<Result<Clock | undefined, never>> => Promise.resolve(ok(ctx?.clock));
     const main = op('main')(async (ctx) => ctx.use(probe));
-    const result = await callWith(main);
+    const result = await main(NONE);
     const clock = result.kind === 'ok' ? result.value : undefined;
     expect(typeof clock?.monotonic).toBe('function');
     let previous = clock?.monotonic?.() ?? Number.NaN;
@@ -69,7 +73,7 @@ describe('core/op', () => {
       await deps.clock.advance(100);
       return [afterSet, deps.clock.monotonic(), deps.clock.now()];
     });
-    expect(await callWith(main, { deps: { clock } })).toEqual(ok([0, 100, 100]));
+    expect(await main({ clock })).toEqual(ok([0, 100, 100]));
   });
 
   it('[B-Effect-coreconc01-44] elapsed time is measured with the monotonic reading, not with now differences', async () => {
@@ -86,7 +90,7 @@ describe('core/op', () => {
       wallDifference = deps.clock.now() - n0;
       return m1 - m0;
     });
-    expect(await callWith(main, { deps: { clock } })).toEqual(ok(100));
+    expect(await main({ clock })).toEqual(ok(100));
     expect(wallDifference).toBeLessThan(0);
   });
 
@@ -94,8 +98,8 @@ describe('core/op', () => {
     const main = op('main')(async ({ signal }) =>
       Promise.resolve([signal.aborted, signal instanceof AbortSignal, signal] as const),
     );
-    const first = await callWith(main);
-    const second = await callWith(main);
+    const first = await main(NONE);
+    const second = await main(NONE);
     expect(first.kind === 'ok' && [first.value[0], first.value[1]]).toEqual([false, true]);
     expect(
       first.kind === 'ok' && second.kind === 'ok' && Object.is(first.value[2], second.value[2]),
@@ -107,12 +111,12 @@ describe('core/op', () => {
     const real = Math.random;
     Math.random = () => 0.25;
     try {
-      expect(await callWith(main)).toEqual(ok(0.25));
+      expect(await main(NONE)).toEqual(ok(0.25));
     } finally {
       Math.random = real;
     }
     for (let i = 0; i < 200; i += 1) {
-      const result = await callWith(main);
+      const result = await main(NONE);
       const value = result.kind === 'ok' ? result.value : Number.NaN;
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThan(1);
@@ -127,15 +131,17 @@ describe('core/op', () => {
       cursor += 1;
       return value;
     };
-    const sub = asOp(async (options) =>
-      Promise.resolve(ok([options?.random?.() ?? Number.NaN, options?.random === source] as const)),
-    );
+    const sub = async (
+      _deps: object,
+      ctx?: RunContext,
+    ): Promise<Result<readonly [number, boolean], never>> =>
+      Promise.resolve(ok([ctx?.random?.() ?? Number.NaN, ctx?.random === source] as const));
     const main = op('main')(async (ctx) => {
       const draws = [ctx.random(), ctx.random()];
       const [third, sameSource] = await ctx.use(sub);
       return [...draws, third, sameSource] as const;
     });
-    expect(await callWith(main, { random: source })).toEqual(ok([0.1, 0.9, 0.5, true]));
+    expect(await main(NONE, { random: source })).toEqual(ok([0.1, 0.9, 0.5, true]));
   });
 
   it('[S-core-30] an overriding clock drives now and sleep', async () => {
@@ -144,7 +150,7 @@ describe('core/op', () => {
       await ctx.sleep(50);
       return ctx.now();
     });
-    const running = callWith(main, { clock });
+    const running = main(NONE, { clock });
     const state = settledProbe(running);
     await flush();
     expect(state.isDone()).toBe(false);
@@ -157,12 +163,12 @@ describe('core/op', () => {
     const extra: object = { tracer: span };
     const ctx: RunContext = extra;
     let seen: unknown;
-    const inner = asOp(async (received) => {
+    const inner = async (_deps: object, received?: RunContext): Promise<Result<number, never>> => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
-    });
-    const outer = op('outer')(async (innerCtx) => innerCtx.use(inner));
-    expect(await callWith(outer, ctx)).toEqual(ok(1));
+    };
+    const outer = op('outer')(async (context) => context.use(inner));
+    expect(await outer(NONE, ctx)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
 
@@ -210,7 +216,7 @@ describe('core/op', () => {
           await ctx.sleep(5);
           return (await ctx.use(sub)) + 1;
         });
-        const running = callWith(main, { clock });
+        const running = main(NONE, { clock });
         await clock.advance(5);
         expect(await running).toEqual(ok(2));
       }
@@ -228,7 +234,7 @@ describe('core/op', () => {
       const failing = op<{ errors: Missing }>('failing')(async (ctx) =>
         Promise.resolve(ctx.fail(new Missing({ id: '1' }))),
       );
-      const failure = await callWith(failing);
+      const failure = await failing(NONE);
       expect(failure.kind === 'ok').toBe(false);
       expect(counting.count()).toBe(1);
       const throwing = op('throwing')<number>(() => throwNow(new Error('x')));
@@ -254,7 +260,7 @@ describe('core/op', () => {
       await sleep(1);
       return [draw, started] as const;
     });
-    const running = callWith(main, { clock, random: () => 0.75 });
+    const running = main(NONE, { clock, random: () => 0.75 });
     await flush();
     await clock.advance(1);
     expect(await running).toEqual(ok([0.75, 7]));
