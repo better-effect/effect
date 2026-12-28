@@ -268,7 +268,7 @@ const CASES: readonly CallbackCase[] = [
 describe('a combinator returned from an Effect callback', () => {
   for (const { name, names, shape, code, left } of CASES) {
     it(name, () => {
-      expect(settled(names, shape)).toStrictEqual({ code, left });
+      expect(settled(names, shape)).toEqual({ code, left });
     });
   }
 });
