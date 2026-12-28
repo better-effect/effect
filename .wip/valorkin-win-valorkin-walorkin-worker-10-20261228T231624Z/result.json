@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261228T231624Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 5: 1 critical finding [fix:bug] and 5 notes. The plan makes a service class wait with pendingInner, but staticFixes still renames the uses of its static layer, so the output names an undeclared constant when the class is never rewritten. statics.ts is missing from the file list. The round-4 finding is fixed.",
+  "verification": "Reproduction by reading, not by a run: in migrate-services.ts the Program handler calls staticFixes apart from checkClass; ownClassOf in statics.ts accepts a class when staticLayerNames and factoryConstants give a text, and the planned effectEntry gives a text for Effect.gen(...). So Delivery.alb becomes deliveryAlb while checkClass only reports pendingInner. Expected: nothing is written. The verdict holds the source to reproduce it and the RED cases that must fail before the fix and pass after it. Also read: the plan, its three new specs in the answer comment, both prototypes, layers.ts, layer-maps.ts, factory.ts, class-rewrite.ts, layer-types.ts, factory-ops.ts, emitted-names.ts, no-handle-in-op-body.ts, mapping.ts and the kit helpers that the prototypes import. Reports: inputs/plan-base-check.txt exit code 0, no listed file changed on main; inputs/changed-lint.txt exit code 1, 3 see-link-resolves findings in mapping.ts that the plan removes; inputs/plan-proof.md 2 tests, 0 failed, for mapping-table-repo.spec.ts only. The GREEN prototype was not run again in this review, and the verdict says so.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": []
+  }
+}
