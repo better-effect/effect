@@ -12,7 +12,6 @@
     "/packages/kit/src/**",
     ".oxlintrc.json",
     "packages/lint/src/catalogue/generated.ts",
-    "packages/lint/src/compat/generated.ts",
     "packages/*/etc/*.api.md",
     "/tools/tsconfig.lib.json",
     "/packages/*/tsconfig.lib.json",

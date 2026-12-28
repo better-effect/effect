@@ -45,8 +45,7 @@
   },
   "scripts": {
     "gen:presets": "node src/gen-oxlint-presets.ts",
-    "gen:catalogue": "node scripts/catalogue/gen-catalogue.ts",
-    "gen:compat": "node scripts/compat/gen-compat.ts"
+    "gen:catalogue": "node scripts/catalogue/gen-catalogue.ts"
   },
   "dependencies": {
     "@better-effect/kernel": "workspace:^",

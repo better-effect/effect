@@ -1,7 +1,6 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
-import { COMPAT_RULE_MARKERS } from './compat/generated.ts';
 import { BORDER_FOLDER } from './kit/airlock-border.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { hostSafe } from './kit/host-safe.ts';
@@ -10,6 +9,9 @@ import { borrowed } from './presets/borrowed.ts';
 import type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
+
+export { borrowed } from './presets/borrowed.ts';
+export type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 
 export type PresetRules = Readonly<Record<string, Severity>>;
 
@@ -71,12 +73,11 @@ function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
-function levelIn(preset: PresetName, id: string, severity: Severity): Severity {
+function levelIn(preset: PresetName, row: CatalogueRow): Severity {
   if (preset === 'adopt') return 'warn';
-  if (preset === 'migrate-from-effect' && Object.hasOwn(COMPAT_RULE_MARKERS, id)) return severity;
   return preset === 'strict' || preset === 'strict-type-checked' || preset === 'migrate-from-effect'
     ? 'error'
-    : severity;
+    : row.severity;
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
@@ -91,8 +92,7 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const shipped = catalogue.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
   for (const row of shipped) {
     for (const name of row.presets.filter(isPresetName)) {
-      const { id, severity } = row;
-      out[name][`${PLUGIN_PREFIX}/${id}`] = levelIn(name, id, severity);
+      out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
   for (const id of Object.keys(out.strict)) out.adopt[id] = 'warn';
@@ -144,7 +144,7 @@ function borrowedLevel(
   row: CatalogueRow,
   levelFromRow: boolean,
 ): Severity {
-  if (levelFromRow) return levelIn(name, row.id, row.severity);
+  if (levelFromRow) return levelIn(name, row);
   return name === 'adopt' ? 'warn' : rule.level;
 }
 

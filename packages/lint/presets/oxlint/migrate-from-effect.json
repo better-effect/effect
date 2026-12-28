@@ -82,14 +82,6 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
-    "@better-effect/no-legacy-sequential-concurrency": "warn",
-    "@better-effect/no-legacy-airlock-no-retry": "warn",
-    "@better-effect/no-legacy-build-not-retried": "warn",
-    "@better-effect/no-legacy-fixed-window": "warn",
-    "@better-effect/no-legacy-wire-tag": "warn",
-    "@better-effect/no-legacy-tag-kind-codec": "warn",
-    "@better-effect/no-legacy-unbounded-capacity": "warn",
-    "@better-effect/no-legacy-unbounded-retry": "warn",
     "no-empty": [
       "error",
       {
