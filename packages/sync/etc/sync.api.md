@@ -4,6 +4,38 @@
 
 ```ts
 
+// @public
+export interface Gate {
+    // (undocumented)
+    readonly close: () => void;
+    // (undocumented)
+    readonly closed: boolean;
+    // (undocumented)
+    readonly open: () => void;
+    // (undocumented)
+    readonly pulse: () => void;
+    // (undocumented)
+    readonly wait: (options?: GateWaitOptions) => Promise<void>;
+}
+
+// @public
+export function gate(options?: GateOptions): Gate;
+
+// @public
+export const GATE_DEFAULTS: Readonly<Required<GateOptions>>;
+
+// @public
+export interface GateOptions {
+    // (undocumented)
+    readonly startOpen?: boolean;
+}
+
+// @public
+export interface GateWaitOptions {
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
 // (No @packageDocumentation comment for this package)
 
 ```

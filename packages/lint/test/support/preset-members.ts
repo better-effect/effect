@@ -128,10 +128,14 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
+  'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
+  'no-ok-flag-union',
   'no-repo-paths',
+  'no-unchecked-path',
+  'airlock-needs-library-call',
 ];
 
 export const TYPES_ROWS: readonly string[] = [
@@ -157,6 +161,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIds(rulesOfPreset: PresetRules): string[] {
+export function plainIDs(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }

@@ -68,7 +68,7 @@ Target: better-effect site page "Not found". Reason: Every static site needs a 4
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 const outcome = await use(settle(findPage(location.pathname)));
 // outcome.kind === 'failure' → you are here
 ```
@@ -286,7 +286,7 @@ Target: better-effect site page "Playground and examples", section "Sharing code
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 // Platform way: no server. CompressionStream + base64url into the hash.
 export async function shareUrl(code: string): Promise<string> {
   const gz = new Blob([code]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -640,7 +640,7 @@ Target: better-effect site template "Docs page". Reason: The docs shell is neede
 - Layout: sidebar (from the Docs sidebar config), article, ToC for h2–h3, prev/next
 - Header actions: 'Copy as Markdown' and 'Open .md' (the machine-readable twin, CC-12), 'Edit on GitHub'
 - An `UpstreamNote` callout on migrated pages: the upstream concept name and the better-effect replacement side by side (user rule 'Show everything')
-- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `traced('name', op)`
+- All code blocks type-checked with Twoslash; snippets use valibot-style `v.`, curried `decode(schema)(input)`, `settle(op)` → `{ kind }`, `traced('loadUser', op)`
 - Mermaid diagrams rendered at build time (ST-18)
 - Version menu: see Q-P04-08
 - URL scheme and redirects (upstream: legacy /docs/api/<version> redirects): `/docs/<page>` and `/api/<package>/<entry>`; redirects only when a published URL moves, as `_redirects` lines on the static host
@@ -1204,7 +1204,7 @@ Target: better-effect site page "Home". Reason: A landing page is needed; the pi
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
 
 const getUser = (id: string) =>
@@ -1551,7 +1551,7 @@ Target: better-effect site page "Playground and examples". Reason: Whether to ho
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 import sdk from '@stackblitz/sdk';
 
 export const openExample = (title: string, code: string) =>
@@ -1566,7 +1566,7 @@ export const openExample = (title: string, code: string) =>
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | CodeEditor with live terminal | open | StackBlitz project per example (assumed) | Q-P04-05 |
-| trace viewer | standard | `traced('name', op)` + OpenTelemetry console exporter in the example | CC-07 |
+| trace viewer | standard | `traced('loadUser', op)` + OpenTelemetry console exporter in the example | CC-07 |
 | version toggle | not-needed | the example's package.json pins the version |  |
 | shareable links | platform | code in the URL hash (see shortener pages) |  |
 | COEP / COOP headers | not-needed | no self-hosted WebContainer |  |
@@ -1575,7 +1575,7 @@ export const openExample = (title: string, code: string) =>
 
 Open standards:
 
-- trace viewer → `traced('name', op)` + OpenTelemetry console exporter in the example (CC-07)
+- trace viewer → `traced('loadUser', op)` + OpenTelemetry console exporter in the example (CC-07)
 
 Gone by design:
 
