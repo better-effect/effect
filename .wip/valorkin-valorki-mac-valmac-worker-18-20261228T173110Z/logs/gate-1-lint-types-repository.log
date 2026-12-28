@@ -1,0 +1,58 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 230ms on 6808 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+changed-lint: <clone>/.worktrees/green-1471-2/eslint.config.ts did not load; nothing was linted
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: the repository settings name "no-legacy-sequential-concurrency", which is no catalogue row
+    at repoLint (file://<clone>/.worktrees/green-1471-2/packages/tools/lint-config/src/repo-lint.ts:82:5)
+    at file://<clone>/.worktrees/green-1471-2/eslint.config.ts:35:25
+    at ModuleJob.run (node:internal/modules/esm/module_job:447:25)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async node:internal/modules/esm/loader:646:26
+    at async load (file://<clone>/.worktrees/green-1471-2/tools/scripts/changed-lint.ts:105:27)
+    at async configOf (file://<clone>/.worktrees/green-1471-2/tools/scripts/changed-lint.ts:142:44)
+    at async lintRun (file://<clone>/.worktrees/green-1471-2/tools/scripts/changed-lint.ts:297:22)
+    at async changedRun (file://<clone>/.worktrees/green-1471-2/tools/scripts/changed-lint.ts:317:10)
+    at async main (file://<clone>/.worktrees/green-1471-2/tools/scripts/changed-lint.ts:333:10) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: undefined,
+  expected: undefined,
+  operator: 'fail',
+  diff: 'simple'
+}
+
+Node.js v26.4.0
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      2.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     2.6s (1 task)
+  Recoverable time:  <1ms

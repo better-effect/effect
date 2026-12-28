@@ -1,0 +1,39 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 196ms on 6808 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/compat/generate.ts:27:18 local/no-module-state Nothing shows that this module-level value is immutable. Fix: freeze the result with the built-in `Object.freeze`, keep the platform names unshadowed, or create the value inside a function, an op or a scope
+packages/lint/src/compat/generate.ts:149:17 unicorn/prefer-string-replace-all Prefer `String#replaceAll()` over `String#replace()`.
+packages/lint/src/compat/generate.ts:151:47 unicorn/prefer-string-replace-all Prefer `String#replaceAll()` over `String#replace()`.
+packages/lint/src/presets.ts:14:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./presets/borrowed.ts"
+packages/lint/src/presets.ts:15:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./presets/borrowed.ts"
+changed-lint: 26 files, 5 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      11.4s
+  Cache:             0/1 hit (0%)
+  Critical path:     11.4s (1 task)
+  Recoverable time:  <1ms
