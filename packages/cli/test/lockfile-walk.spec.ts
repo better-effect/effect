@@ -182,7 +182,7 @@ const V6_V9_KEYS: readonly (readonly [string, string, string])[] = [
 describe('lockfile walk', () => {
   it('[LW-01] an Effect package that only the second pnpm document holds is reported with its chain', () => {
     const lock = text('---', ...PNPM_SELF_ROWS, '---', ...PNPM_PROJECT_ROWS, '');
-    expect(lockfileChains('pnpm-lock.yaml', lock)).toEqual(['foo@1.0.0 > effect@3.10.0']);
+    expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual(['foo@1.0.0 > effect@3.10.0']);
   });
 
   it('[LW-02] the chains of both pnpm documents are joined, sorted and without duplicates', () => {
@@ -196,7 +196,7 @@ describe('lockfile walk', () => {
       ]),
       '',
     );
-    expect(lockfileChains('pnpm-lock.yaml', lock)).toEqual([
+    expect(lockfileChains('pnpm-lock.yaml', lock)).toStrictEqual([
       '@effect/platform@0.70.0',
       'effect@3.10.0',
     ]);
@@ -210,7 +210,7 @@ describe('lockfile walk', () => {
       ]),
       '',
     );
-    expect(lockfileChains('pnpm-lock.yaml', effectMetFirst)).toEqual([
+    expect(lockfileChains('pnpm-lock.yaml', effectMetFirst)).toStrictEqual([
       '@effect/platform@0.70.0',
       'effect@3.10.0',
     ]);
@@ -229,7 +229,7 @@ describe('lockfile walk', () => {
         'node_modules/foo/node_modules/plat': { name: '@effect/platform', version: '0.70.0' },
       },
     });
-    expect(lockfileChains('package-lock.json', lock)).toEqual([
+    expect(lockfileChains('package-lock.json', lock)).toStrictEqual([
       'effect@3.10.0',
       'foo@1.0.0 > @effect/platform@0.70.0',
     ]);
@@ -246,7 +246,7 @@ describe('lockfile walk', () => {
         },
       },
     });
-    expect(lockfileChains('package-lock.json', lock)).toEqual([
+    expect(lockfileChains('package-lock.json', lock)).toStrictEqual([
       'effect@3.10.0',
       'foo@1.0.0 > @effect/platform@0.70.0',
     ]);
@@ -268,14 +268,14 @@ describe('lockfile walk', () => {
       '  version "0.70.1"',
       '',
     );
-    expect(lockfileChains('yarn.lock', lock)).toEqual([
+    expect(lockfileChains('yarn.lock', lock)).toStrictEqual([
       '@effect/platform@0.70.1',
       'foo@1.0.0 > effect@3.10.0',
     ]);
   });
 
   it('[LW-06] aliases and quoted descriptor groups in a yarn berry lockfile are read', () => {
-    expect(lockfileChains('yarn.lock', BERRY_LOCK)).toEqual([
+    expect(lockfileChains('yarn.lock', BERRY_LOCK)).toStrictEqual([
       'effect@3.10.0',
       'effect@3.8.0',
       'foo@1.0.0 > effect@3.10.0',
@@ -284,7 +284,7 @@ describe('lockfile walk', () => {
 
   for (const [lockfile, file, lock] of ALIASES_AWAY_FROM_EFFECT) {
     it(`[LW-07] an alias named like Effect that points to another package is not reported (${lockfile})`, () => {
-      expect(lockfileChains(file, lock)).toEqual([]);
+      expect(lockfileChains(file, lock)).toStrictEqual([]);
     });
   }
 
@@ -297,12 +297,14 @@ describe('lockfile walk', () => {
         'node_modules/effect': { version: '3.10.0' },
       },
     });
-    expect(lockfileChains('pnpm-lock.yaml', text(...PNPM_PROJECT_ROWS, ''))).toEqual([
+    expect(lockfileChains('pnpm-lock.yaml', text(...PNPM_PROJECT_ROWS, ''))).toStrictEqual([
       'foo@1.0.0 > effect@3.10.0',
     ]);
-    expect(lockfileChains('package-lock.json', npmLock)).toEqual(['foo@1.0.0 > effect@3.10.0']);
+    expect(lockfileChains('package-lock.json', npmLock)).toStrictEqual([
+      'foo@1.0.0 > effect@3.10.0',
+    ]);
     expect(() => lockfileChains('package-lock.json', '{')).toThrow(SyntaxError);
-    expect(lockfileChains('package-lock.json', '[]')).toEqual([]);
+    expect(lockfileChains('package-lock.json', '[]')).toStrictEqual([]);
   });
 
   for (const [shape, root, key, parent] of V5_PEER_SUFFIXES) {
