@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T161808Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "approve-code",
+  "summary": "Approved PR #3612 at 630b1d033d975c01ea7d82f65662ad5cb96c75db. The duplicate changeset was removed. All seven fresh AC 15 checks passed. No open findings or threads. DL-183 and DL-211 require owner approval to merge. No agent may queue this PR.",
+  "verification": "Reviewed all 14 paths in inputs/diff.patch against the approved #466 text in body-history.json, including op, registry, manifest, probes, specs, ledger, docs, API and changeset. frozen-diff.md is empty. pr-checks.json run 52331995222 passed Unit, Static, Tools 1–4, Gates, CLI, e2e and smoke. gate-logs/index.md lists clean-room (0 shared lines), lint, API and sample reports. AC 1–12 map to LVR-01–12. 1 Held outer waits on running inner with linked ids and finite times. 2 Five endings clear all records. 3 Concurrent slow calls have distinct ids and clear. 4 Held abort settles with stop until release. 5 Both spawns link to outer. 6 Default snapshots stay empty with identical result. 7 Pack preserves exports and orders development before default only. 8 Frozen copies stay stable. 9 Hook re-entry records one linked pair. 10 Pre-abort leaves none. 11 Throwing signal getters are contained with conditional reads. 12 Each reason is captured once. 13 Existing callers retain three-tick ADHD-102 timing and signatures, Unit passed and kernel.api.md regenerated unchanged. 14 MS-04 and source confirm one tracker directive, stateless off and scoped import. Changed lint 0 in 7, warnings elsewhere. 15 inputs/test-report-r1.md and its log show 7/7 at 630b1d033d, private import preserved, kernel and core default off/0 and development tracker/1, Static covers dist-scan. 16 Tools shard 3 checks DP-15/24, Gates checks sample and sole kernel patch. 17 Owner approval pending, no queue. 18 LVR-13 detached child retains parent until sink completion. 19 LVR-14–17 all/race/any/timeout link children to outer, remove first, retain held sibling then clear on success. pr-threads.json shows the duplicate changeset thread resolved.",
+  "effects": [
+    {
+      "kind": "resolve-thread",
+      "pr": 3612,
+      "thread": "PRRT_kwDOV_i25c7JpsUe"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "success",
+      "description": "APPROVED round 2 by gpt-6.3-astra"
+    },
+    {
+      "kind": "rerun-verdict"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "merge",
+      "row": "code-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md"
+    ],
+    "offPath": []
+  }
+}
