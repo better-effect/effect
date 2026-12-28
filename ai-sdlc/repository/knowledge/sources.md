@@ -28,6 +28,9 @@
 - The start: the Drive doc "G0 Index" and the newest handoff.
 - The mirror: `docs/architecture/**`, one Markdown file for each doc.
 - The first line and the state paragraph of `docs/architecture/README.md` hold the handoff, the date and the highest decision id.
+- The decision index: `docs/decisions/`, a folder of this repository. It is no part of the mirror, and it is not `docs/architecture/decisions/`. The rules of a sync for the index apply only when the folder already exists on the base of the sync. A sync never creates it. The index keeps its own page and link conventions.
+- A new decision id: the id of a row of `docs/architecture/arc42/D1.md`, or a spec Q id in its source, that the sync introduces relative to its base. A reference in prose adds no id. The number of an owner question adds no id.
+- The project of the sync test: `tools`.
 - Code is not on Drive. Sync never writes `docs/conversion/` or `docs/specs/`.
 - The priority of new spec work: P0 for a break of `main` or CI. P1 for dogfood work and for lint work. Otherwise intake decides.
 
