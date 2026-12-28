@@ -30,9 +30,6 @@ import type {
   WalkStop,
 } from './lint-api-signals-sites.ts';
 
-export { MAX_RECURSIVE_EXPANSIONS } from './lint-api-signals-sites.ts';
-export type { SignalParameter, SignatureSite, SiteShape } from './lint-api-signals-sites.ts';
-
 function visitSignature(
   walk: Walk,
   place: Place,
