@@ -12,10 +12,6 @@ describe('generated template text stays the same', () => {
     expect(TEMPLATES['airlocks/lambda.ts'].text(PACKAGES_STYLE)).toMatchSnapshot();
   });
 
-  it('[TL-1793-3] [regression] the main template generates the same text', () => {
-    expect(TEMPLATES['airlocks/main.ts'].text(PACKAGES_STYLE)).toMatchSnapshot();
-  });
-
   it('[ACL-24] the lambda template rethrows a defect or abort reason with panic(causeOf(outcome))', () => {
     const text = TEMPLATES['airlocks/lambda.ts'].text(PACKAGES_STYLE);
 

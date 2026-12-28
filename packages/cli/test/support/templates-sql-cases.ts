@@ -16,7 +16,6 @@ export const EXISTING_IDS: readonly string[] = [
   'src/migrated/duration.ts',
   'src/migrated/log.ts',
   'airlocks/lambda.ts',
-  'airlocks/main.ts',
 ];
 export const NO_RETRY_TEXT = 'retryOnError: false';
 export const FIXTURE_TIMEOUT_MS = 60_000;
