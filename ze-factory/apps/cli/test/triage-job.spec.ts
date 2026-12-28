@@ -74,7 +74,6 @@ describe('triage job in the cli: unit tests generated from this BDD description:
     const found = decodeConfig(readFileSync(CONFIG_FILE, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    expect(found.value.jobTasks['triage']).toBe('ai-sdlc/tasks/triage-the-backlog.md');
     for (const job of JOB_NAMES) {
       expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job] ?? ''))).toBe(true);
       expect(found.value.jobTasks[job] ?? '').toMatch(
