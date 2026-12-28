@@ -25,7 +25,8 @@ import { strict as assert } from 'node:assert';
 import { rowOf } from '@better-effect/lint';
 import type { RuleName } from '@better-effect/lint';
 
-const name: RuleName = 'no-unreachable-rethrow';
+const id: RuleName = 'no-unreachable-rethrow';
 
-assert.ok(rowOf(name));
+assert.equal(rowOf(id)?.needs, 'types');
+assert.equal(rowOf(id)?.fix, 'suggestion');
 ```
