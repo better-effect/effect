@@ -224,6 +224,20 @@ interface ArrayShape {
   readonly length: number | undefined;
 }
 
+function arrayPartOf(
+  reading: FileReading,
+  element: unknown,
+  cache: Map<NodeRecord, ArrayShape | undefined>,
+  active: Set<NodeRecord>,
+): ArrayPart {
+  if (!isRecord(element) || element['type'] !== 'SpreadElement') {
+    return { element, length: 1, shape: undefined };
+  }
+  const inner = arrayOf(reading, element['argument']);
+  const shape = inner === undefined ? undefined : arrayShapeOf(reading, inner, cache, active);
+  return { element: element['argument'], length: shape?.length, shape };
+}
+
 function arrayShapeOf(
   reading: FileReading,
   array: NodeRecord,
@@ -236,22 +250,18 @@ function arrayShapeOf(
   const parts: ArrayPart[] = [];
   let length: number | undefined = 0;
   for (const element of listOf(array['elements'])) {
-    if (!isRecord(element) || element['type'] !== 'SpreadElement') {
-      parts.push({ element, length: 1, shape: undefined });
-      if (length !== undefined) length += 1;
-      continue;
-    }
-    const inner = arrayOf(reading, element['argument']);
-    const shape = inner === undefined ? undefined : arrayShapeOf(reading, inner, cache, active);
-    const partLength = shape?.length;
-    parts.push({ element: element['argument'], length: partLength, shape });
-    if (length !== undefined && partLength !== undefined) length += partLength;
-    else length = undefined;
+    const part = arrayPartOf(reading, element, cache, active);
+    parts.push(part);
+    length = addLength(length, part.length);
   }
   active.delete(array);
   const shape = { parts, length };
   cache.set(array, shape);
   return shape;
+}
+
+function addLength(length: number | undefined, part: number | undefined): number | undefined {
+  return length === undefined || part === undefined ? undefined : length + part;
 }
 
 function elementAt(shape: ArrayShape, index: number): unknown {
@@ -317,60 +327,42 @@ export function possibleArrayElementsAt(
   index: number,
 ): readonly unknown[] {
   const shape = arrayShapeOf(reading, array, new Map(), new Set());
-  if (shape === undefined) return possibleArrayElementsOf(reading, array);
-  let offset = index;
-  const candidates: unknown[] = [];
-  for (let partIndex = 0; partIndex < shape.parts.length; partIndex += 1) {
-    const part = shape.parts[partIndex];
-    if (part === undefined) continue;
-    if (part.length !== undefined) {
-      if (offset < part.length) {
-        return part.shape === undefined
-          ? [part.element]
-          : possibleArrayElementsAtShape(part.shape, offset);
-      }
-      offset -= part.length;
-      continue;
-    }
-    if (part.shape === undefined) candidates.push(part.element);
-    else
-      for (const element of possibleArrayElementsAtShape(part.shape, offset))
-        candidates.push(element);
-    for (const later of shape.parts.slice(partIndex + 1)) {
-      if (later.shape === undefined) candidates.push(later.element);
-      else for (const element of allArrayElements(later.shape)) candidates.push(element);
-    }
-    return candidates;
-  }
-  return candidates;
+  return shape === undefined
+    ? possibleArrayElementsOf(reading, array)
+    : possibleArrayElementsAtShape(shape, index);
 }
 
 function possibleArrayElementsAtShape(shape: ArrayShape, index: number): readonly unknown[] {
-  let offset = index;
-  const candidates: unknown[] = [];
+  let indexOffset = index;
+  let boundary = -1;
   for (let partIndex = 0; partIndex < shape.parts.length; partIndex += 1) {
     const part = shape.parts[partIndex];
-    if (part === undefined) continue;
-    if (part.length !== undefined) {
-      if (offset < part.length) {
-        return part.shape === undefined
-          ? [part.element]
-          : possibleArrayElementsAtShape(part.shape, offset);
-      }
-      offset -= part.length;
-      continue;
+    if (part === undefined || part.length === undefined || indexOffset < part.length) {
+      boundary = partIndex;
+      break;
     }
-    if (part.shape === undefined) candidates.push(part.element);
-    else
-      for (const element of possibleArrayElementsAtShape(part.shape, offset))
-        candidates.push(element);
-    for (const later of shape.parts.slice(partIndex + 1)) {
-      if (later.shape === undefined) candidates.push(later.element);
-      else for (const element of allArrayElements(later.shape)) candidates.push(element);
-    }
-    return candidates;
+    indexOffset -= part.length;
   }
+  if (boundary < 0) return [];
+  const part = shape.parts[boundary];
+  if (part === undefined) return [];
+  if (part.length !== undefined) return elementCandidates(part, indexOffset);
+  const candidates = [...elementCandidates(part, indexOffset)];
+  appendAllElements(shape.parts, boundary + 1, candidates);
   return candidates;
+}
+
+function elementCandidates(part: ArrayPart, index: number): readonly unknown[] {
+  return part.shape === undefined
+    ? [part.element]
+    : possibleArrayElementsAtShape(part.shape, index);
+}
+
+function appendAllElements(parts: readonly ArrayPart[], from: number, output: unknown[]): void {
+  for (const part of parts.slice(from)) {
+    if (part.shape === undefined) output.push(part.element);
+    else for (const element of allArrayElements(part.shape)) output.push(element);
+  }
 }
 
 function allArrayElements(shape: ArrayShape, seen = new Set<ArrayShape>()): readonly unknown[] {

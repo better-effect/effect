@@ -281,46 +281,82 @@ function followMember(walk: Walk, member: NodeRecord, keys: Keys): string | unde
 
 function followSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
   const length = arrayLengthOf(walk.reading, array);
-  if (length === undefined) {
-    let offset = 0;
-    let limit = Number.POSITIVE_INFINITY;
-    let at = 0;
-    let key = keys[at];
-    while (isSpan(key)) {
-      if (key.from < 0 || key.to < 0) {
-        return firstSource(walk, possibleArrayElementsOf(walk.reading, array));
-      }
-      offset += key.from;
-      limit = Math.min(limit, offset + key.to - key.from);
-      at += 1;
-      key = keys[at];
-    }
-    const rest = keys.slice(at + 1);
-    if (isIndex(key) && Number(key) >= 0 && Number(key) < limit - offset) {
-      return firstSource(
-        walk,
-        possibleArrayElementsAt(walk.reading, array, offset + Number(key)),
-        rest,
-      );
-    }
-    if (key !== undefined) return undefined;
-    return firstSource(walk, possibleArrayElementsOf(walk.reading, array), rest);
+  return length === undefined
+    ? followUnknownSliced(walk, array, keys)
+    : followKnownSliced(walk, array, keys, length);
+}
+
+function followUnknownSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
+  let offset = 0;
+  let limit = Number.POSITIVE_INFINITY;
+  let at = 0;
+  let key = keys[at];
+  while (isSpan(key)) {
+    if (key.from < 0 || key.to < 0)
+      return firstSource(walk, possibleArrayElementsOf(walk.reading, array));
+    offset += key.from;
+    limit = Math.min(limit, offset + key.to - key.from);
+    at += 1;
+    key = keys[at];
   }
+  return followUnknownSelection(walk, array, key, offset, limit, keys.slice(at + 1));
+}
+
+function followUnknownSelection(
+  walk: Walk,
+  array: NodeRecord,
+  key: Selector,
+  offset: number,
+  limit: number,
+  rest: Keys,
+): string | undefined {
+  if (isIndex(key) && Number(key) >= 0 && Number(key) < limit - offset) {
+    return firstSource(
+      walk,
+      possibleArrayElementsAt(walk.reading, array, offset + Number(key)),
+      rest,
+    );
+  }
+  if (key !== undefined) return undefined;
+  return firstSource(walk, possibleArrayElementsOf(walk.reading, array), rest);
+}
+
+function followKnownSliced(
+  walk: Walk,
+  array: NodeRecord,
+  keys: Keys,
+  length: number,
+): string | undefined {
   let start = 0;
   let end = length;
   let at = 0;
   let key = keys[at];
   while (isSpan(key)) {
-    const currentLength = end - start;
-    const from =
-      key.from < 0 ? Math.max(currentLength + key.from, 0) : Math.min(key.from, currentLength);
-    const to = key.to < 0 ? Math.max(currentLength + key.to, 0) : Math.min(key.to, currentLength);
-    start += from;
-    end = Math.max(start, start + to - from);
+    const window = sliceWindow(start, end, key);
+    start = window.start;
+    end = window.end;
     at += 1;
     key = keys[at];
   }
-  const rest = keys.slice(at + 1);
+  return followKnownSelection(walk, array, key, start, end, keys.slice(at + 1));
+}
+
+function sliceWindow(start: number, end: number, span: Span): { start: number; end: number } {
+  const length = end - start;
+  const from = span.from < 0 ? Math.max(length + span.from, 0) : Math.min(span.from, length);
+  const to = span.to < 0 ? Math.max(length + span.to, 0) : Math.min(span.to, length);
+  const nextStart = start + from;
+  return { start: nextStart, end: Math.max(nextStart, nextStart + to - from) };
+}
+
+function followKnownSelection(
+  walk: Walk,
+  array: NodeRecord,
+  key: Selector,
+  start: number,
+  end: number,
+  rest: Keys,
+): string | undefined {
   const selectedLength = end - start;
   if (isIndex(key)) {
     const position = Number(key);
