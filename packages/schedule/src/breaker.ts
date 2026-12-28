@@ -1,18 +1,10 @@
-import { NamedError, err, op, panic } from '@better-effect/core';
+import { NamedError, err, panic } from '@better-effect/core';
 import { isNonNegativeFinite, isPositiveSafeInteger } from '@better-effect/kernel/guards';
-import type {
-  AnyOp,
-  Deps,
-  ErrorOf,
-  KeyValueStore,
-  Op,
-  Result,
-  RunContext,
-  ValueOf,
-} from '@better-effect/core';
+import type { AnyOp, Deps, ErrorOf, KeyValueStore, Op, Result, ValueOf } from '@better-effect/core';
 import { memoryGate, storeGate } from './breaker-gate.ts';
 import type { Gate } from './breaker-gate.ts';
 import type { BreakerRecord, Ending, Limits } from './breaker-record.ts';
+import { withEnvironment } from './environment.ts';
 
 const INVALID_THRESHOLD_MESSAGE =
   'breaker needs a failureThreshold of 1 or more, as a whole number';
@@ -52,12 +44,6 @@ export class CircuitOpen extends NamedError('CircuitOpen')<{
   readonly key?: string;
   readonly message?: string;
 }> {}
-
-const readEnvironment = Object.freeze(
-  op('environment')(async function environment(c) {
-    return await Promise.resolve(c);
-  }),
-);
 
 function limitsOf(failureThreshold: number, open: number, halfOpenTrials: number): Limits {
   if (!isPositiveSafeInteger(failureThreshold)) {
@@ -114,10 +100,7 @@ export function breaker(
   } = options;
   const gate = gateOf(store, key, limitsOf(failureThreshold, open, halfOpenTrials));
   return <A, E, R>(target: Op<A, E, R>): Op<A, E | CircuitOpen, R> =>
-    async (deps: R, ctx?: RunContext) => {
-      const seen = await readEnvironment({}, ctx);
-      if (seen.kind !== 'ok') return seen;
-      const rc = seen.value;
+    withEnvironment<A, E | CircuitOpen, R>(async (deps, ctx, rc) => {
       rc.signal.throwIfAborted();
       const entry = await gate.admit({ ctx, now: () => rc.now() });
       if (rc.signal.aborted) await entry.record?.('abort');
@@ -131,5 +114,5 @@ export function breaker(
       } finally {
         await entry.record(ending ?? (rc.signal.aborted ? 'abort' : 'failure'));
       }
-    };
+    });
 }
