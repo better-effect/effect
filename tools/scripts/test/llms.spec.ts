@@ -266,11 +266,15 @@ function captureConsole(): { readonly out: () => string[]; readonly all: () => s
   return { out: () => out.join('\n').split('\n'), all: () => all.join('\n') };
 }
 
-function exportsOf(manifest: ApiManifest, name: string): ReadonlyMap<string, ManifestExport> {
+function exportListOf(manifest: ApiManifest, name: string): readonly ManifestExport[] {
   const entry = manifest.packages
     .find((found) => found.name === name)
     ?.entries.find((found) => found.subpath === '.');
-  return new Map((entry?.exports ?? []).map((found) => [found.name, found]));
+  return entry?.exports ?? [];
+}
+
+function exportsOf(manifest: ApiManifest, name: string): ReadonlyMap<string, ManifestExport> {
+  return new Map(exportListOf(manifest, name).map((found) => [found.name, found]));
 }
 
 const SHAPE_SOURCE = [
@@ -284,7 +288,7 @@ const SHAPE_SOURCE = [
 
 function wildcardExports(files: Readonly<Record<string, string>>): readonly ManifestExport[] {
   const root = createFixtureRoot({ alpha: { files, fields: { version: '0.1.0' } } });
-  return [...exportsOf(buildManifest(root), '@better-effect/alpha').values()];
+  return exportListOf(buildManifest(root), '@better-effect/alpha');
 }
 
 function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
