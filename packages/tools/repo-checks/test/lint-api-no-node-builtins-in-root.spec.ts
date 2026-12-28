@@ -241,14 +241,20 @@ describe('lint:api/no-node-builtins-in-root', () => {
       name: 'member',
       message: 'reported by the probe',
     };
-    const probe = { id: member.rule, check: () => [member] };
+    const probed = ['member', 'path', 'node:fs', 'fs/promises'].map((name) => ({
+      ...member,
+      name,
+    }));
+    const probe = { id: member.rule, check: () => probed };
     const { findings } = reportOk(root, [noNodeBuiltinsInRoot, probe], SOURCES);
     expect(placesOf(findings)).toStrictEqual(BUILTIN_PLACES);
+    expect(findings.map(({ exportName }) => exportName)).toStrictEqual(['', '', '']);
   });
 
   it.each([
     ['a named mirror', lines(MIRROR, SHAPE, 'export type { Shape as Named };')],
     ['an untagged empty name', lines(SHAPE, EMPTY_ALIAS)],
+    ['a mirror named like the root subpath', lines(MIRROR, SHAPE, 'export type { Shape as "." };')],
   ])('[NBR-1214-5] [regression] %s leaves all builtin findings (invalid)', (_kind, source) => {
     expect(places(aliasRoot(source))).toStrictEqual(BUILTIN_PLACES);
   });
