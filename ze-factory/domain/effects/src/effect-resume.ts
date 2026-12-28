@@ -34,9 +34,10 @@ export function resumedRerun(
     const effect = effects[pending];
     const seen: PullSnapshot[] = [];
     if (effect === undefined) return { d, seen };
-    const reader = staleOnce(d);
     const next = effects.findIndex((_each, n) => undone(n));
-    if (next !== pending || !entryFor(ledger, pending).intent) return { d: reader, seen, pending };
+    if (next !== pending) return { d, seen };
+    const reader = staleOnce(d);
+    if (!entryFor(ledger, pending).intent) return { d: reader, seen, pending };
     const step: Step = { d, i, index: pending, effect, ledger, run: currentRun(d, i) };
     const sawPull = (pull: PullSnapshot): void => {
       seen.push(pull);
