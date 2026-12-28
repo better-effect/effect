@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261228T165339Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 17 with two critical findings. Main moved under the plan: KEX-01 needs 28 names, onAborted needs docs, memo.ts lost waitFor, and memo-persist.ts is an unlisted two-argument caller. The compiled recipe docs/recipes/telemetry.md also uses the old call shape and has no block.",
+  "verification": "Compared the call shape before and after: Op goes from (deps, ctx?) to one options object, run and Clock stay. Read the plan, the round 16 verdict, the round 17 answers and the visible part of the three trial comments (the input cuts them). inputs/plan-base-check.txt: exit code 1, 7 listed files changed since the base. Read these files at origin/main b80aad526 in the scratch worktree: kernel internal/index.ts and internal/context.ts, entry-points.spec.ts (26 runtime names), cache memo.ts, memo-slots.ts, memo-persist.ts and package.json, clock-contract.ts, check-boundaries-kernel.spec.ts, doc-sample-model.ts, docs/recipes/telemetry.md. Searched packages, ze-factory, tools and docs for two-argument op calls and compared the hits with the file list. inputs/changed-lint.txt: not run. inputs/plan-proof.md: none. No test, build or rerun was requested, because the base is stale; the proposed fixes are marked not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
