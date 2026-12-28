@@ -5,7 +5,6 @@ import {
   FREEZE_CALLEE,
   GLOBAL_OBJECT_NAME,
   isGlobalObject,
-  keyOf,
   unwrap,
 } from './module-state-syntax.ts';
 
@@ -14,11 +13,14 @@ export type IdentifierNode = Extract<ESTree.Node, { type: 'Identifier' }>;
 export interface ImportedName {
   readonly name: string;
   readonly source: string;
+  readonly kind: 'named' | 'default' | 'namespace';
 }
 
 interface Value {
   readonly node: ESTree.Node | undefined;
   readonly seen: ReadonlySet<Variable>;
+  readonly items?: readonly (readonly Value[])[];
+  readonly row?: boolean;
 }
 
 interface Lookup {
@@ -52,6 +54,14 @@ export function bare(node: ESTree.Node): ESTree.Node {
   return inner.type === 'ChainExpression' || inner.type === 'TSNonNullExpression'
     ? bare(inner.expression)
     : inner;
+}
+
+export function keyOf(member: ESTree.MemberExpression): string | undefined {
+  const property = bare(member.property);
+  if (!member.computed) return property.type === 'Identifier' ? property.name : undefined;
+  return property.type === 'Literal' && typeof property.value === 'string'
+    ? property.value
+    : undefined;
 }
 
 function isTypeImport({ node, parent }: Definition): boolean {
@@ -94,9 +104,19 @@ export function importOf(node: IdentifierNode, sourceCode: SourceCode): Imported
   const { node: specifier, parent: declaration } = definition;
   if (declaration?.type !== 'ImportDeclaration') return undefined;
   const source = declaration.source.value;
-  if (specifier.type !== 'ImportSpecifier') return { name: node.name, source };
+  if (specifier.type !== 'ImportSpecifier') {
+    return {
+      name: node.name,
+      source,
+      kind: specifier.type === 'ImportNamespaceSpecifier' ? 'namespace' : 'default',
+    };
+  }
   const { imported } = specifier;
-  return { name: imported.type === 'Identifier' ? imported.name : imported.value, source };
+  return {
+    name: imported.type === 'Identifier' ? imported.name : imported.value,
+    source,
+    kind: 'named',
+  };
 }
 
 export function constDeclarator(
@@ -139,8 +159,10 @@ function propertyKey({
   computed,
   key,
 }: Pick<ESTree.ObjectProperty, 'computed' | 'key'>): string | undefined {
-  if (key.type === 'Literal') return typeof key.value === 'string' ? key.value : undefined;
-  return !computed && key.type === 'Identifier' ? key.name : undefined;
+  const target = bare(key);
+  if (computed)
+    return target.type === 'Literal' && typeof target.value === 'string' ? target.value : undefined;
+  return target.type === 'Identifier' ? target.name : undefined;
 }
 
 function partsOf(
@@ -258,13 +280,37 @@ function memberValues(
 }
 
 function elementValues(owner: Value, index: number, sourceCode: SourceCode): readonly Value[] {
+  if (owner.items !== undefined) {
+    return owner.items[index] ?? [{ node: undefined, seen: owner.seen }];
+  }
   const { node, seen } = owner;
   if (node?.type !== 'ArrayExpression') return memberValues(owner, undefined, sourceCode);
-  const before = node.elements.slice(0, index + 1);
-  if (before.some((element) => element?.type === 'SpreadElement')) {
+  const elements = expandedElements(node);
+  if (elements === undefined) {
     return memberValues(owner, undefined, sourceCode);
   }
-  return valuesOf({ node: node.elements[index] ?? undefined, seen }, sourceCode);
+  const element = elements[index];
+  return element === undefined || element === null
+    ? [{ node: undefined, seen }]
+    : itemValues(element, seen, sourceCode);
+}
+
+function expandedElements(
+  node: ESTree.ArrayExpression,
+): readonly ESTree.ArrayExpressionElement[] | undefined {
+  const elements: ESTree.ArrayExpressionElement[] = [];
+  for (const element of node.elements) {
+    if (element?.type !== 'SpreadElement') {
+      elements.push(element);
+      continue;
+    }
+    const spread = bare(element.argument);
+    if (spread.type !== 'ArrayExpression') return undefined;
+    const expanded = expandedElements(spread);
+    if (expanded === undefined) return undefined;
+    elements.push(...expanded);
+  }
+  return elements;
 }
 
 function heldValues(
@@ -276,12 +322,13 @@ function heldValues(
   const loop = declarator.parent.parent;
   if (loop?.type !== 'ForOfStatement') return [{ node: undefined, seen }];
   return valuesOf({ node: loop.right, seen }, sourceCode).flatMap((list) =>
-    memberValues(list, undefined, sourceCode),
+    list.row ? [list] : memberValues(list, undefined, sourceCode),
   );
 }
 
 function isBoundIn(pattern: ESTree.Node, name: ESTree.Node | undefined): boolean {
   if (pattern === name) return true;
+  if (pattern.type === 'AssignmentPattern') return isBoundIn(pattern.left, name);
   if (pattern.type === 'ArrayPattern') {
     return pattern.elements.some((element) => element !== null && isBoundIn(element, name));
   }
@@ -298,6 +345,9 @@ function patternValues(
   sourceCode: SourceCode,
 ): readonly Value[] {
   if (pattern === name) return held;
+  if (pattern.type === 'AssignmentPattern') {
+    return patternValues(pattern.left, name, held, sourceCode);
+  }
   if (pattern.type === 'ArrayPattern') {
     const index = pattern.elements.findIndex(
       (element) => element !== null && isBoundIn(element, name),
@@ -362,10 +412,75 @@ function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value
       valuesOf({ node: branch, seen }, sourceCode),
     );
   }
+  if (target.type === 'NewExpression' && builtInName(target.callee, sourceCode) === 'Set') {
+    const [input] = target.arguments;
+    return input === undefined || input.type === 'SpreadElement'
+      ? [{ node: undefined, seen }]
+      : valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
+          owner.node?.type === 'ArrayExpression'
+            ? contentsOf(owner, sourceCode).map((value) => ({ ...value, row: true }))
+            : [unknownValue(owner, sourceCode)],
+        );
+  }
+  if (target.type === 'CallExpression') {
+    const callee = bare(target.callee);
+    const [input] = target.arguments;
+    if (input !== undefined && input.type !== 'SpreadElement') {
+      const listing = builtInName(target.callee, sourceCode);
+      if (listing === 'Object.values' || listing === 'Object.entries') {
+        return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) => {
+          if (owner.node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
+          const values = keysOf(owner, sourceCode).flatMap((key) => {
+            const value = namedValues(owner, key, sourceCode);
+            return listing === 'Object.values'
+              ? value.map((entry) => ({ ...entry, row: true }))
+              : [
+                  {
+                    node: undefined,
+                    seen: owner.seen,
+                    row: true,
+                    items: [[{ node: undefined, seen: owner.seen }], value],
+                  },
+                ];
+          });
+          return hasUnknownObjectValue(owner, sourceCode)
+            ? [...values, { node: undefined, seen: owner.seen }]
+            : values;
+        });
+      }
+    }
+    if (
+      callee.type === 'MemberExpression' &&
+      (keyOf(callee) === 'values' || keyOf(callee) === 'entries')
+    ) {
+      return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) => {
+        if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
+        const elements = contentsOf(owner, sourceCode);
+        return keyOf(callee) === 'values'
+          ? elements.map((value) => ({ ...value, row: true }))
+          : elements.map((value) => ({
+              node: undefined,
+              seen: owner.seen,
+              row: true,
+              items: [[{ node: undefined, seen: owner.seen }], [value]],
+            }));
+      });
+    }
+  }
   const frozen = frozenArgument(target, sourceCode);
   return frozen === undefined
     ? [{ node: target, seen }]
     : valuesOf({ node: frozen, seen }, sourceCode);
+}
+
+function hasUnknownObjectValue(owner: Value, sourceCode: SourceCode): boolean {
+  if (owner.node?.type !== 'ObjectExpression') return true;
+  return owner.node.properties.some((part) => {
+    if (part.type !== 'SpreadElement') return propertyKey(part) === undefined;
+    return valuesOf({ node: part.argument, seen: owner.seen }, sourceCode).some(
+      (spread) => spread.node?.type !== 'ObjectExpression',
+    );
+  });
 }
 
 function firstHasRows(
@@ -412,7 +527,10 @@ function callHasRows(
 
 function isWrittenText(node: ESTree.Node): boolean {
   if (node.type === 'Literal') return typeof node.value === 'string' && node.value !== '';
-  return node.type === 'TemplateLiteral' && node.quasis.some((part) => part.value.raw !== '');
+  return (
+    node.type === 'TemplateLiteral' &&
+    node.quasis.some((part) => typeof part.value.cooked === 'string' && part.value.cooked !== '')
+  );
 }
 
 function hasRows({ node, seen }: Value, sourceCode: SourceCode): boolean {

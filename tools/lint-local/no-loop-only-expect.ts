@@ -6,10 +6,10 @@ import {
   importOf,
   isFixedList,
   isUnbound,
+  keyOf,
   variableOf,
 } from './fixed-list.ts';
 import type { IdentifierNode } from './fixed-list.ts';
-import { keyOf } from './module-state-syntax.ts';
 
 export const LOOP_ONLY_TEXT: string = [
   'Every expect of this test is in a loop over a computed list. The test passes when the list is empty.',
@@ -80,7 +80,9 @@ function isCase(callee: ESTree.Node, sourceCode: SourceCode, seen: ReadonlySet<V
   const root = callRoot(callee);
   if (root.type !== 'Identifier') return false;
   const imported = importOf(root, sourceCode);
-  if (imported !== undefined) return CASE_NAMES.includes(imported.name);
+  if (imported !== undefined) {
+    return imported.kind !== 'namespace' && CASE_NAMES.includes(imported.name);
+  }
   const variable = variableOf(root.name, root, sourceCode);
   if (variable === undefined || variable.defs.length === 0) return CASE_NAMES.includes(root.name);
   const alias = constDeclarator(definitionOf(variable));
