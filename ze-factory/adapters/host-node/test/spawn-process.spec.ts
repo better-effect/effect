@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fakeClock, panic, unwrap } from '@better-effect/kernel';
+import { fakeClock, panic } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   ProcessLaunchFailed,
@@ -12,8 +12,13 @@ import {
 } from '../src/airlocks/spawn-process.ts';
 import type { SpawnedProcess, SpawnProcessInput } from '../src/airlocks/spawn-process.ts';
 
+function launched(result: ReturnType<typeof spawnResult>): SpawnedProcess {
+  expect(result.kind).toBe('ok');
+  return result.kind === 'ok' ? result.value : panic(result);
+}
+
 function spawnProcess(input: SpawnProcessInput): SpawnedProcess {
-  return unwrap(spawnResult(input));
+  return launched(spawnResult(input));
 }
 
 describe('spawn process: unit tests generated from this BDD description: Given a child node process started in a temp folder, When it exits, is ended by a signal or is asked to stop, Then the end carries the code or the signal and the time it lived, and term reaches only that child', () => {
@@ -109,7 +114,7 @@ describe('process observation: unit tests generated from this BDD description: G
       return false;
     };
     let errors = 0;
-    const made = unwrap(
+    const made = launched(
       spawnResult(
         {
           ...input,
@@ -144,7 +149,7 @@ describe('process observation: unit tests generated from this BDD description: G
       kills += 1;
       return true;
     };
-    const made = unwrap(
+    const made = launched(
       spawnResult(
         {
           ...input,
@@ -178,7 +183,7 @@ describe('process observation: unit tests generated from this BDD description: G
         if (throws) return panic(new Error('denied'));
         return false;
       };
-      const made = unwrap(spawnResult(input, () => child));
+      const made = launched(spawnResult(input, () => child));
       child.emit('spawn');
       expect(made.term()).toBe(false);
       made.term();
@@ -190,7 +195,7 @@ describe('process observation: unit tests generated from this BDD description: G
 
   it('[ADSY-08] pre-spawn error is definitive even before close (invalid)', async () => {
     const child = new ChildProcess();
-    const made = unwrap(spawnResult(input, () => child));
+    const made = launched(spawnResult(input, () => child));
     child.emit('error', new Error('ENOENT'));
     const end = await made.done;
     expect(end.signal).toBe(SPAWN_FAILED);

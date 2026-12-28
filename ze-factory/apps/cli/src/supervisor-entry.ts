@@ -1,5 +1,5 @@
 import { any, resource } from '@better-effect/core';
-import { asResult, op, panic, scope, settle, unwrap } from '@better-effect/kernel';
+import { asResult, causeOf, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { listenSupervisorSignals } from '@better-effect/zf-host-node';
 import type { ChildEnd, SignalTarget, SupervisorSignals } from '@better-effect/zf-host-node';
@@ -136,11 +136,14 @@ export function supervisorEntry(input: SupervisorEntryInput): Op<number, Contrib
     const result = await ctx.use(
       scope(async (group) => {
         group.spawn(forwardTerm(input, signals, manager));
-        return unwrap(await group.spawn(asResult(policy)).done);
+        const observed = await group.spawn(asResult(policy)).done;
+        if (observed.kind !== 'ok') return panic(causeOf(observed));
+        return observed.value;
       }),
     );
     if (result.kind === 'failure') return ctx.fail(startError(input, result.error));
-    const code = unwrap(result);
+    if (result.kind !== 'ok') return panic(causeOf(result));
+    const code = result.value;
     return code === 0 ? 0 : ctx.fail(new ContributeExit({ code, line: '' }));
   });
 }
