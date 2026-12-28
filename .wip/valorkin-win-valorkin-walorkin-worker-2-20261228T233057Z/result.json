@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261228T233057Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 2: approved, 0 critical findings, 3 notes for the runs in green. The new section Delivery closes the critical finding of round 1. The plan lists no RED file, so the issue goes to green.",
+  "verification": "The request asks for each jscpd clone grouped by cause, with its lint rule and its dedup. The plan covers all 849 indexed pairs, and criteria 1 to 5 ask for the partition, the group comments, the lint issues, the dedup issues and the close. inputs/plan-base-check.txt: exit 0, no listed file changed since 4fe9bfa4. inputs/test-report-r1.md, on origin/main at 4fe9bfa4f49d376ab82eb32d3bbc658a0f150cb8 with the two specs of the plan as the patch: the partition check gave exit 0, 1 test, 0 failed, with sample groups; the inventory check gave exit 1, 4 tests, 2 failed, and its log shows only the pairs 23, 24 and 26, as the plan states. The delivery route was checked by reading transition-rows.ts, outcome-rules.ts, finish-gate-stage.ts, finish-state.ts, escalation.ts, marker-keys.ts, result-schema.ts and input-cut.ts, and the process files of green and of confirm-a-verification. No run has used this route yet. The count of 731 files is not in the report and was not confirmed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "green",
+      "row": "plan-approve-no-red"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/limits.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/plan/verify-without-a-change.md",
+      "ai-sdlc/routes/in-green.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/routes/in-plan-review.md"
+    ],
+    "offPath": []
+  }
+}
