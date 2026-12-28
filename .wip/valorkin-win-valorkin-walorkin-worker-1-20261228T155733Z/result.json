@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261228T155733Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers the finding of plan review round 9: a factory map in the deps of core runMain is built with wire, by one check in the new file run-main-factory.ts that covers both pass orders. Two new specs hold the cases of the reviewer. A list of layers gets a report in the direct form; run and provide get a follow-up issue.",
+  "verification": "User scenario of criterion 2: a developer migrates a Node entry file whose layer is a const, imported, merged, inline or provided in a pipe. Expected: the file type-checks and prints label=main. Evidence: RMC-240 to RMC-244 in inputs/test-report-r1.md, 5 of 5 passed. The same report: ten specs with the whole GREEN source change on the branch merged with main (7a82b6e9e4), 1153 cases, 0 failed, with the rule specs migrate-run-main-factory (48), migrate-run-main-shapes (292) and migrate-run-main (54). Criterion 1 (no airlocks/main.ts is written) and the unknown recipe of criterion 4: templates-no-main, 3 passed in the same report. Criterion 4, calls that only look the same: the regression cases of the three rule specs. Criterion 3 (the report names NodeRuntime.runMain): codemod-run-main, 2 passed in the same report; the site-key specs last ran in round 9. Criterion 5 (pnpm check) is not measured, and the plan says so. inputs/target-runs/r2-1-tools-changed-lint.log: 8 files, 0 findings at 53c0a9a2cc. r2-2-cli-typecheck.log and r2-3-lint-typecheck.log: exit code 0. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since the Base. inputs/search-1.json: one hit, #352, which is not about a list of layers. I read the issue, the verdict of round 9 and the code of migrate-run. Not measured: the new cases at RED, the type check of the three rule and shapes specs, the full cli and lint targets, the regenerated files.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "layer-list",
+      "title": "fix(lint): migrate-run writes a list of layers as the deps of run and provide",
+      "bodyFile": "bodies/layer-list-issue.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 2090
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/factory-code.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "the form of a patch, and whether two requests of one result can share one"
+      }
+    ]
+  }
+}
