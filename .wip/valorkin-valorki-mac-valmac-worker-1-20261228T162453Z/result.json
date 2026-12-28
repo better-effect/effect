@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T162453Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "in-plan",
+  "summary": "The plan of round 10 is posted with PLAN READY, but the issue still holds the label of the plan stage. This run writes no plan and only repairs the missed label swap from plan to plan-review.",
+  "verification": "Swap repair only: no plan was written and no test was run in this run. inputs/issue.md: the issue is open with the label stage:plan, and the body holds the plan with a Base: line at 53c0a9a2cc, the origin/main of this order. inputs/markers.txt: the newest marker that is no claim or released marker is PLAN READY round=10 (2026-12-28T16:19:57Z, comment 8156645076); it came after the CHANGES_REQUESTED verdict of 15:54:40Z, and no verdict, conflict or failed-check marker follows it. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since the plan base; its 4 points name new files of the plan that are not on main. inputs/issue-comments.json holds the three comments that the plan points to (8155429403, 8155431103, 8156643430). User scenario, expected result and evidence for each criterion: the plan body has them in the tables Acceptance criteria (Given, When, Then, Cases), Behaviour and Evidence. I did not check the content of these tables again: that is the work of the plan review. The Evidence table lists what is not measured, such as pnpm check and the RED state of the new cases.",
+  "effects": [
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff-swap-repair"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
