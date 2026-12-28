@@ -26,9 +26,66 @@ const PQ = 'p !== undefined && q !== undefined';
 const JOIN = same('declare function join(x: string, y: number): string;');
 const PICK = same('declare function pick(x: string, y: number): string | undefined;');
 const PAIR = same('declare function pair<X, Y>(x: X, y: Y): X;');
+const SAME = same('declare function same<T>(left: T, right: T): string;');
+const part = (variables: string): Declaration =>
+  same(`declare function part<${variables}>(x: X, y: Y): string;`);
+const CONSTRAINED: readonly (readonly [string, string])[] = [
+  ['X, Y extends X', 'a, b'],
+  ['X, Y extends X', 'b, a'],
+  ['X extends Y, Y', 'a, b'],
+];
 const TUPLE = '[string, number]';
+const WIDE = 'Cell<string | number>';
+const W: Declaration = [
+  'const w: Option.Option<string | number> = a;',
+  'const w: string | number | undefined = a;',
+];
+const CELL = same(
+  'interface Cell<T> { v: T; put: (x: T) => void }\ndeclare function cell<X, Y>(x: X, y: Y): Cell<X>;\ndeclare function both<T>(x: T, y: T): Cell<T>;',
+);
+const ALIKE = same('declare function alike<T>(x: T, y: T): boolean;');
+const UNPROVEN: readonly (readonly [name: string, call: string, value: string])[] = [
+  [
+    'type arguments and independent type parameters',
+    `Option.zipWith<string | number, number, ${WIDE}>(a, b, cell)`,
+    WIDE,
+  ],
+  [
+    'type arguments and a shared type parameter',
+    `Option.zipWith<string | number, string | number, ${WIDE}>(a, c, both)`,
+    WIDE,
+  ],
+  [
+    'type arguments and a bare result',
+    'Option.zipWith<string | number, number, string | number>(a, b, pair)',
+    'string | number',
+  ],
+  ['a result that holds a type parameter', 'Option.zipWith(w, b, cell)', WIDE],
+];
 
 const rewritten: readonly Sample[] = [
+  {
+    name: '[OP-60] a bare result of a wider operand still fits',
+    given: [A, B, W, PAIR],
+    body: 'export const r: Option.Option<string | number> = Option.zipWith(w, b, pair);',
+    result:
+      'export const r: string | number | undefined = w !== undefined && b !== undefined ? pair(w, b) : undefined;',
+    reports: ['autoType', 'autoCombine'],
+  },
+  {
+    name: '[OP-60] a shared type parameter with a boolean result is called',
+    given: [A, C, ALIKE],
+    body: 'export const r: Option.Option<boolean> = Option.zipWith(a, c, alike);',
+    result: `export const r: boolean | undefined = ${AC} ? alike(a, c) : undefined;`,
+    reports: ['autoType', 'autoCombine'],
+  },
+  {
+    name: '[OP-60] equal string inputs share a type parameter',
+    given: [A, C, SAME],
+    body: 'export const r: Option.Option<string> = Option.zipWith(a, c, same);',
+    result: `export const r: string | undefined = ${AC} ? same(a, c) : undefined;`,
+    reports: ['autoType', 'autoCombine'],
+  },
   {
     name: '[OP-38] product of two plain options becomes one conditional tuple',
     given: [A, B],
@@ -132,6 +189,29 @@ const rewritten: readonly Sample[] = [
     result: `export const r: ${tagged('unknown')} = ${AB} ? ${some('pair(a, b)')} : ${NONE};`,
     reports: ['autoType', 'autoCombine'],
   },
+  ...['x: string, y: number, z?: boolean', 'x: string, ...ys: number[]'].map(
+    (parameters): Sample => ({
+      name: `[OP-60] a combiner that takes (${parameters}) is called with two values`,
+      given: [A, B, same(`declare function f(${parameters}): string;`)],
+      body: 'export const r = Option.zipWith(a, b, f);',
+      result: `export const r = ${AB} ? f(a, b) : undefined;`,
+    }),
+  ),
+  ...['x: string, y?: number', '...xs: [string, number]', '...xs: (string | number)[]'].map(
+    (parameters): Sample => ({
+      name: `[OP-60] a combiner that takes (${parameters}) is called with both values`,
+      given: [A, B, same(`declare function f(${parameters}): string;`)],
+      body: 'export const r = Option.zipWith(a, b, f);',
+      result: `export const r = ${AB} ? f(a, b) : undefined;`,
+    }),
+  ),
+  {
+    name: '[OP-60] a declared result does not save a combiner with one parameter',
+    given: [A, B, same('declare function f(x: string): string;')],
+    body: 'export const r: Option.Option<string> = Option.zipWith(a, b, f);',
+    result: 'export const r: string | undefined = Option.zipWith(a, b, f);',
+    reports: ['autoType', 'fallbackShape'],
+  },
   {
     name: '[OP-46] a cast around a nullish chain keeps its parentheses',
     given: [A, C],
@@ -169,10 +249,52 @@ const shapes: readonly Sample[] = [
   shapeOf('product with one argument', 'Option.product(p)'),
   shapeOf('an inline combiner', 'Option.zipWith(p, q, (x, y) => [x, y])'),
   shapeOf('a member as the combiner', 'Option.zipWith(q, q, Math.max)'),
+  ...['x: string', '', '...xs: [string]', 'this: Date, x: string, y: number'].map((parameters) =>
+    shapeOf(`a combiner that takes (${parameters})`, 'Option.zipWith(p, q, f)', [
+      ...PLAIN,
+      same(`declare function f(${parameters}): string;`),
+    ]),
+  ),
+  shapeOf('an untyped combiner', 'Option.zipWith(p, q, f)', [
+    ...PLAIN,
+    same('declare const f: any;'),
+  ]),
+  shapeOf(
+    'a short combiner with type arguments',
+    'Option.zipWith<string, number, string>(p, q, f)',
+    [...PLAIN, same('declare function f(x: string): string;')],
+  ),
+  shapeOf('the global eval', 'Option.zipWith(p, q, eval)'),
   shapeOf('an operand that is assigned again', 'Option.product(t, q)', [
     Q,
     same('let t: string | undefined;\nt = String(q);'),
   ]),
+  ...['x: number, y: string', '...xs: [number, number]', 'x: string, y: number, z: boolean'].map(
+    (parameters) =>
+      shapeOf(
+        `an overload that takes (${parameters})`,
+        'Option.zipWith<string, number, string>(p, q, f)',
+        [
+          ...PLAIN,
+          same(
+            `declare function f(${parameters}): string;\ndeclare function f(x: string): string;`,
+          ),
+        ],
+      ),
+  ),
+  {
+    name: '[OP-43] a declared result does not save an overload of other types',
+    given: [
+      A,
+      B,
+      same(
+        'declare function f(x: boolean, y: number): string;\ndeclare function f(x: string): string;',
+      ),
+    ],
+    body: 'export const r: Option.Option<string> = Option.zipWith(a, b, f);',
+    result: 'export const r: string | undefined = Option.zipWith(a, b, f);',
+    reports: ['autoType', 'fallbackShape'],
+  },
 ];
 
 const X = (type: string): Declaration => same(`declare const x: ${type};`);
@@ -190,8 +312,54 @@ const undecided: readonly Sample[] = [
   undecidedOf('an unknown operand', 'Option.product(x, p)', [X('unknown'), P]),
   undecidedOf('an any operand', 'Option.product(x, p)', [X('any'), P]),
   undecidedOf('an operand without undefined', 'Option.product(x, p)', [X('string | null'), P]),
+  ...['a, b', 'b, a'].map((order): Sample => {
+    const call = `Option.zipWith<string | number, string | number, string>(${order}, same)`;
+    return {
+      name: `[OP-44] a shared type parameter cannot be inferred for ${order}`,
+      given: [A, B, SAME],
+      body: `export const r: Option.Option<unknown> = ${call};`,
+      result: `export const r: ${tagged('unknown')} = ${call};`,
+      reports: ['autoType', 'fallbackRepresentation'],
+    };
+  }),
   undecidedOf('a generic combiner', 'Option.zipWith(p, q, pair)', [P, Q, PAIR]),
   undecidedOf('an overloaded combiner', 'Option.zipWith(p, q, two)', [P, Q, TWO]),
+  undecidedOf(
+    'an overloaded combiner with type arguments',
+    'Option.zipWith<string, number, string>(p, q, two)',
+    [P, Q, TWO],
+  ),
+  {
+    name: '[OP-44] a declared result does not decide for an overloaded combiner',
+    given: [A, B, TWO],
+    body: 'export const r: Option.Option<string> = Option.zipWith(a, b, two);',
+    result: 'export const r: string | undefined = Option.zipWith(a, b, two);',
+    reports: ['autoType', 'fallbackRepresentation'],
+  },
+  ...CONSTRAINED.map(([variables, order]): Sample => {
+    const call = `Option.zipWith<string | number, string | number, string>(${order}, part)`;
+    return {
+      name: `[OP-44] the type parameters <${variables}> cannot be inferred for ${order}`,
+      given: [A, B, part(variables)],
+      body: `export const r: Option.Option<unknown> = ${call};`,
+      result: `export const r: ${tagged('unknown')} = ${call};`,
+      reports: ['autoType', 'fallbackRepresentation'],
+    };
+  }),
+  {
+    name: '[OP-44] equal string inputs do not decide for a constrained type parameter',
+    given: [A, C, part('X, Y extends X')],
+    body: 'export const r: Option.Option<string> = Option.zipWith(a, c, part);',
+    result: 'export const r: string | undefined = Option.zipWith(a, c, part);',
+    reports: ['autoType', 'fallbackRepresentation'],
+  },
+  ...UNPROVEN.map(([name, call, value]): Sample => ({
+    name: `[OP-44] a generic combiner with ${name} has no proven result`,
+    given: [A, B, C, W, PAIR, CELL],
+    body: `export const r: Option.Option<${value}> = ${call};`,
+    result: `export const r: ${value} | undefined = ${call};`,
+    reports: ['autoType', 'fallbackRepresentation'],
+  })),
 ];
 
 const commented = (name: string, body: string): Sample => ({

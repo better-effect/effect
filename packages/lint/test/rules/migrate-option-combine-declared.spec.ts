@@ -22,6 +22,8 @@ const plain = (text: string, value: string): Declaration => [
 const FIND = generic('declare function find<T>(x: T): #;');
 const BOX = generic('interface Box<T> { o: # }');
 const BOXED = same('declare const box: Box<string>;');
+const MAYBE = generic('type Maybe<T> = #;');
+const LABEL = same('type Label = Maybe<string>;');
 
 const unknownForm = (name: string, given: readonly Declaration[], body: string): Sample => ({
   name: `[OP-54] ${name} has another form than its declaration`,
@@ -133,6 +135,27 @@ const operands: readonly Sample[] = [
     body: lines('const o = Option.firstSomeOf([a, c]);', OB),
     result: lines('const o = a ?? c;', OB_PLAIN),
     reports: ['autoCombine', 'autoCombine'],
+  },
+  unknownForm(
+    'an alias of a generic alias',
+    [MAYBE, LABEL, same('declare const o: Label;'), B],
+    OB,
+  ),
+  unknownForm(
+    'the result of a function that calls a generic function',
+    [FIND, B],
+    lines("const load = () => find('x');", 'const o = load();', OB),
+  ),
+  {
+    name: '[OP-54] an alias of a concrete alias is rewritten',
+    given: [
+      plain('type Text = #;', 'string'),
+      same('type Label = Text;'),
+      same('declare const o: Label;'),
+      B,
+    ],
+    body: OB,
+    result: OB_PLAIN,
   },
 ].map((sample) => ({ header: WITH_EFFECT, ...sample }));
 
@@ -257,6 +280,24 @@ const places: readonly Sample[] = [
     body: "export const r = () => { let t = find('x'); t = Option.firstSomeOf([a]); return t; };",
     reports: ['fallbackRepresentation'],
   },
+  ...['Label', 'Maybe<string> | null'].map((target) => ({
+    name: `[OP-53] a place of the type ${target} has another form than its instance`,
+    given: [MAYBE, LABEL, A, C],
+    body: `export const r: ${target} = ${FIRST};`,
+    reports: ['fallbackRepresentation'],
+  })),
+  {
+    name: '[OP-53] an optional parameter of a generic alias has another form than its instance',
+    given: [MAYBE, same('declare function g(o?: Maybe<string>): void;'), A, C],
+    body: `export const r = () => g(${FIRST});`,
+    reports: ['fallbackRepresentation'],
+  },
+  ...['var x = x;', 'var x = y, y = x;'].map((cycle) => ({
+    name: `[OP-62] the cycle ${cycle} has no decided form`,
+    given: [A, C],
+    body: `export const r = () => { ${cycle} x = ${FIRST}; return x; };`,
+    reports: ['fallbackRepresentation'],
+  })),
 ];
 
 const JOIN = same('declare function join(x: string, y: number): string;');

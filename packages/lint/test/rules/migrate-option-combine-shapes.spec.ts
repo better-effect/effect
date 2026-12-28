@@ -73,7 +73,20 @@ const reads: readonly Sample[] = [
   readOf('a member of the text that getOrNull leaves', '(Option.product(p, q) ?? null)?.length'),
   readOf('a member of a sequence', '(f, Option.product(p, q)).pipe(f)'),
   readOf('a spread', '[...Option.product(p, q)]'),
+  readOf('a null fallback after all', 'Option.all([p, q]) ?? null'),
+  readOf('a null fallback after zipWith', 'Option.zipWith(p, q, join) ?? null'),
+  readOf('a null fallback after firstSomeOf', 'Option.firstSomeOf([p, s]) ?? null'),
   readOf('the operator in', "'value' in Option.product(p, q)"),
+  readOf('a nullish chain after firstSomeOf', 'Option.firstSomeOf([p, s]) ?? f()'),
+  readOf('a nullish chain after product', 'Option.product(p, q) ?? f()'),
+  readOf('a nullish chain after a cast', '(Option.product(p, q) as any) ?? f()'),
+  readOf('a nullish chain after a conditional', '(k ? Option.product(p, q) : f) ?? f()'),
+  readOf('a nullish chain that ends in undefined', 'Option.product(p, q) ?? undefined'),
+  unsafe(
+    '[OP-52] a nullish chain before a tagged value reads the result as an Option',
+    'export const r = Option.firstSomeOf([a]) ?? u;',
+    [A, U],
+  ),
   unsafe(
     '[OP-52] a destructured result reads an Option',
     'export const { value } = Option.product(p, q);',
@@ -99,6 +112,15 @@ const reads: readonly Sample[] = [
   inGenerator('a cast', '(Option.product(p, q) as never)'),
   inGenerator('a conditional', '(k ? Option.product(p, q) : [])'),
   readOf('another member of Option', 'Option.map(Option.product(p, q), f)'),
+  {
+    ...readOf('a pipe function with an assertion', 'pipe!(Option.product(p, q), f)'),
+    header: "import { Option, pipe } from 'effect';",
+  },
+  {
+    ...readOf('a cast pipe function', '(pipe as any)(Option.product(p, q), f)'),
+    header: "import { Option, pipe } from 'effect';",
+  },
+  readOf('a member of Option with an assertion', 'Option.map!(Option.product(p, q), f)'),
   {
     ...readOf('the function pipe', 'pipe(Option.product(p, q), f)'),
     header: "import { Option, pipe } from 'effect';",
@@ -149,16 +171,25 @@ const forms: readonly Sample[] = [
     reports: ['autoCombine', 'autoCombine'],
   },
   {
-    name: '[OP-49] a call inside getOrNull waits for the outer rewrite',
+    name: '[OP-49] a direct combination inside getOrNull keeps both calls',
     given: [A, B],
     body: 'export const r = Option.getOrNull(Option.product(a, b));',
-    result: 'export const r = Option.product(a, b) ?? null;',
-    reports: ['autoExtract', 'fallbackShape'],
+    reports: ['fallbackShape', 'fallbackShape'],
   },
-  rewritten(
-    'the call that getOrNull leaves',
+  unsafe(
+    '[OP-49] the call that getOrNull leaves has no proof of origin',
     'export const r = Option.product(p, q) ?? null;',
-    `export const r = (${PAIR}) ?? null;`,
+  ),
+  {
+    name: '[OP-49] [regression] a call inside getOrElse stays when the outer call is rewritten',
+    given: [A, B, S],
+    body: 'export const r = Option.getOrElse(Option.product(a, b), () => s);',
+    result: 'export const r = Option.product(a, b) ?? s;',
+    reports: ['autoGetOrElse', 'fallbackShape'],
+  },
+  unsafe(
+    '[OP-49] the call that getOrElse leaves has no safe rewrite',
+    'export const r = Option.product(p, q) ?? s;',
   ),
   {
     name: '[OP-49] options of a type parameter are read through their kind',
@@ -283,6 +314,17 @@ const generic: readonly Sample[] = [
     ),
     header: "import { Effect, Option } from 'effect';",
   },
+  ...["import { Option, pipe } from 'effect';", "import { Option, type pipe } from 'effect';"].map(
+    (header) => ({
+      ...certain(
+        `a local pipe under ${header}`,
+        'export function h(pipe: (o: Option.Option<[string, number]>) => void) { return pipe(Option.product(a, b)); }',
+        'export function h(pipe: (o: [string, number] | undefined) => void) { return pipe(a !== undefined && b !== undefined ? [a, b] : undefined); }',
+      ),
+      header,
+      reports: ['autoType', 'autoCombine'],
+    }),
+  ),
 ];
 
 const HEADER = "import { Option } from 'effect';";

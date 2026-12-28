@@ -18,6 +18,8 @@ const CELL = same(
 );
 const PAIRS = plain('declare const pairs: Cell<#>;', TUPLE);
 const ALIKE = same('declare function alike<T>(x: T, y: T): void;');
+const X = plain('declare const x: #;', 'Promise<string>');
+const PROMISED = 'Option.firstSomeOf([x])';
 
 const sample = (
   id: string,
@@ -147,9 +149,101 @@ const joined: readonly Sample[] = [
   ),
 ];
 
+const held = (name: string, body: string, given: readonly Declaration[] = [X]): Sample =>
+  sample('OP-61', 'fallbackRepresentation', `${name} stays`, given, body);
+
+const promises: readonly Sample[] = [
+  held('a promise in Promise.resolve', `export const r = Promise.resolve(${PROMISED});`),
+  held(
+    'a promise after await',
+    `export const r = async () => { const o = await ${PROMISED}; return [o]; };`,
+  ),
+  held(
+    'a promise returned by an async function',
+    `export async function f() { return ${PROMISED}; }`,
+  ),
+  held('a promise in a variable', `export const r = ${PROMISED};`),
+  held('a migrated promise', 'export const r = Option.firstSomeOf([y]);', [
+    same('declare const y: Promise<string> | undefined;'),
+  ]),
+  held('a thenable', 'export const r = Option.firstSomeOf([y]);', [
+    same('interface Later { then(f: (x: string) => void): void }'),
+    plain('declare const y: #;', 'Later'),
+  ]),
+  held('a promise of a combiner', 'export const r = Promise.resolve(Option.zipWith(a, b, load));', [
+    A,
+    B,
+    same('declare function load(x: string, y: number): Promise<string>;'),
+  ]),
+  {
+    ...held(
+      'a promise in a declared async result',
+      `export async function f(): Promise<Option.Option<Promise<string>>> { return ${PROMISED}; }`,
+    ),
+    result: `export async function f(): Promise<Promise<string> | undefined> { return ${PROMISED}; }`,
+    reports: ['autoType', 'fallbackRepresentation'],
+  },
+  {
+    ...rewritten(
+      'OP-61',
+      'a list',
+      [X, B],
+      'export const r = Promise.resolve(Option.product(x, b));',
+      'export const r = Promise.resolve(x !== undefined && b !== undefined ? [x, b] as const : undefined);',
+    ),
+    name: '[OP-61] [regression] a list that holds a promise is rewritten',
+  },
+  {
+    ...rewritten(
+      'OP-61',
+      'a tagged result',
+      [X],
+      `export const r: Option.Option<unknown> = ${PROMISED};`,
+      `export const r: ${tagged('unknown')} = x !== undefined ? { kind: 'some' as const, value: x } : { kind: 'none' as const };`,
+    ),
+    name: '[OP-61] [regression] a promise in a tagged result is rewritten',
+    reports: ['autoType', 'autoCombine'],
+  },
+];
+
+const PAIR = 'a !== undefined && b !== undefined ? [a, b] as const : undefined';
+const CELL_OF = plain('declare const cell: { v: # };', TUPLE);
+const ESCAPED = same('declare function put<T>(x: { v: \\u0054 }, y: T): void;');
+const references: readonly Sample[] = [
+  reported(
+    'product beside an escaped type parameter',
+    [A, B, CELL_OF, ESCAPED],
+    `export const r = () => put(cell, ${PRODUCT});`,
+  ),
+  reported(
+    'all beside an escaped type parameter',
+    [A, B, CELL_OF, ESCAPED],
+    'export const r = () => put(cell, Option.all([a, b]));',
+  ),
+  rewritten(
+    'OP-57',
+    'a type parameter with its name in a comment',
+    [A, B, same('declare function id<T>(v: /* T */ T): T;')],
+    `export const r = id(${PRODUCT});`,
+    `export const r = id(${PAIR});`,
+  ),
+  rewritten(
+    'OP-57',
+    'a property with the name of the type parameter',
+    [A, B, same('declare function id<T>(v: { T: T }): T;')],
+    `export const r = id({ T: ${PRODUCT} });`,
+    `export const r = id({ T: ${PAIR} });`,
+  ),
+];
+
 runRuleCases(
   'migrate-option',
   migrateOptionRule,
-  { valid: [], invalid: [...assignments, ...flat, ...shared, ...joined].map(sampleCase) },
+  {
+    valid: [],
+    invalid: [...assignments, ...flat, ...shared, ...joined, ...promises, ...references].map(
+      sampleCase,
+    ),
+  },
   { hosts: ['eslint'], typed: true },
 );
