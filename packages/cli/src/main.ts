@@ -58,7 +58,7 @@ const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
 const runUpgrade = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runUpgrade')(async (ctx): Promise<ExitCode> => {
     const parsed = parseUpgradeArgs(args);
-    if (!parsed.ok) {
+    if (parsed.kind === 'invalid') {
       io.err(`${parsed.message}\n`);
       return ExitCode.USAGE;
     }

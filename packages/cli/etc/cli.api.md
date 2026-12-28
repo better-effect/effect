@@ -937,11 +937,16 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 // @public (undocumented)
 export type ParsedCheckArgs = Result<CheckOptions, string>;
 
-// Warning: (ae-forgotten-export) The symbol "ReadUpgradeArgs" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "InvalidUpgradeArgs" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
-export type ParsedUpgradeArgs = ReadUpgradeArgs | InvalidUpgradeArgs;
+export type ParsedUpgradeArgs = {
+    readonly kind: 'ok';
+    readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
+        readonly polishHarness?: 'auto' | HarnessName;
+    };
+} | {
+    readonly kind: 'invalid';
+    readonly message: string;
+};
 
 // @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
