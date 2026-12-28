@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261228T173308Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "CI Gates fails on one new jscpd clone. The likely pair is limiter.ts and retry.ts. A shared helper needs files that the plan does not list, so the item goes back to plan. No file changed.",
+  "verification": "Read inputs/failed-logs/52344659516.log: tools:jscpd reports 855 clones, 1 new. The cut log part that I have does not name the new pair. Read limiter.ts and retry.ts in the worktree: limiter.ts:317-320 repeats retry.ts:180-183, and limiter.ts:294-298 repeats retry.ts:65-69. That this is the new clone is an inference; I ran no command. No file changed, so no acceptance criterion has new evidence.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": []
+  }
+}
