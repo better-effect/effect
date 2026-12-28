@@ -42,6 +42,16 @@ async function copyOf(source: ConfigRecord): Promise<object> {
   return objectOf(seen[0]);
 }
 
+function listWith(place: 'own' | 'hidden' | 'inherited', get: () => unknown): readonly unknown[] {
+  const list: unknown[] = [];
+  list.length = 1;
+  list.push('last');
+  const holder: object = place === 'inherited' ? {} : list;
+  Object.defineProperty(holder, '0', { enumerable: place !== 'hidden', get });
+  if (holder !== list) Reflect.setPrototypeOf(list, holder);
+  return list;
+}
+
 class Level {
   readonly value: number = 3;
 }
@@ -211,5 +221,84 @@ describe('config/snapshot', () => {
         second: withoutPrototype({ HOST: 'a.local' }),
       }),
     );
+  });
+
+  it('[CNFG-30] arrays skip inherited and hidden indices without calling getters', async () => {
+    const reads: string[] = [];
+    const give = (): string => {
+      reads.push('read');
+      return 'no';
+    };
+    const fail = (): never => throwNow(new Error('must not be read'));
+    const copy = await copyOf({
+      hidden: [listWith('hidden', give), listWith('hidden', fail)],
+      inherited: [listWith('inherited', give), listWith('inherited', fail)],
+      direct: listWith('inherited', give),
+    });
+    const skipped = [undefined, 'last'];
+    expect(copy).toStrictEqual(
+      withoutPrototype({
+        hidden: [skipped, skipped],
+        inherited: [skipped, skipped],
+        direct: skipped,
+      }),
+    );
+    expect(reads).toStrictEqual([]);
+  });
+
+  it('[CNFG-31] [regression] an own getter in an array is read once, and one that throws gives an issue at its index', async () => {
+    let reads = 0;
+    const copy = await copyOf({
+      list: listWith('own', () => {
+        reads += 1;
+        return reads;
+      }),
+    });
+    expect(copy).toStrictEqual(withoutPrototype({ list: [1, 'last'] }));
+    expect(reads).toBe(1);
+    const thrown = new Error('vault is sealed');
+    const { schema, seen } = recorder();
+    const list = listWith('own', () => throwNow(thrown));
+    const failure = failureOf(await run(config(schema, { list })));
+    expect(failure.issues).toStrictEqual([
+      { message: 'the config value cannot be read', path: ['list', 0] },
+    ]);
+    expect(failure.cause).toBe(thrown);
+    expect(seen).toStrictEqual([]);
+  });
+
+  it('[CNFG-32] an object key that an earlier getter deletes is left out, also when the prototype has that key', async () => {
+    const source: Record<string, unknown> = {};
+    Reflect.setPrototypeOf(source, { late: 'inherited' });
+    Object.defineProperty(source, 'first', {
+      enumerable: true,
+      get: () => {
+        Reflect.deleteProperty(source, 'late');
+        return 1;
+      },
+    });
+    source['late'] = 'own';
+    const copy = await copyOf(source);
+    expect(copy).toStrictEqual(withoutPrototype({ first: 1 }));
+  });
+
+  it('[CNFG-42] an own key of a nested array that is no index is copied as data, and an index is read once', async () => {
+    for (const key of ['meta', '01', '__proto__', '4294967295', '0']) {
+      const reads: string[] = [];
+      const list: unknown[] = [];
+      const get = (): object => {
+        reads.push(key);
+        return { field: 'a' };
+      };
+      Object.defineProperty(list, key, { enumerable: true, get });
+      const copied = objectOf(fieldOf(await copyOf({ list }), 'list'));
+      const child: unknown = Object.getOwnPropertyDescriptor(copied, key)?.value;
+      expect(child).toStrictEqual(withoutPrototype({ field: 'a' }));
+      expect(Reflect.getPrototypeOf(objectOf(child))).toBeNull();
+      expect(Array.isArray(copied)).toBe(true);
+      expect(Reflect.getPrototypeOf(copied)).toBe(Array.prototype);
+      expect(fieldOf(copied, 'length')).toBe(list.length);
+      expect(reads).toStrictEqual([key]);
+    }
   });
 });
