@@ -46,15 +46,6 @@ import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts'
 
 export { parseFlags, USAGE };
 
-export { CONFIG_MISSING, noDirectorLine } from './cli-modes.ts';
-export type {
-  ContributeDeps,
-  ContributeEnd,
-  ContributeError,
-  PriceSource,
-  SlotName,
-} from './cli-types.ts';
-
 function sourceOf(deps: ContributeDeps): HarnessSource {
   return {
     exec: deps.exec,
@@ -413,7 +404,14 @@ export function contribute(
       deps.prompter.say(USAGE);
       return ctx.fail(parsed.error);
     }
-    const flags = parsed.value;
+    return ctx.use(contributeParsed(parsed.value, deps));
+  });
+}
+export function contributeParsed(
+  flags: Flags,
+  deps: ContributeDeps,
+): Op<ContributeEnd, ContributeError> {
+  return op<{ errors: ContributeError }>('contribute-parsed')(async (ctx) => {
     if (flags.help) {
       deps.prompter.say(USAGE);
       return DONE;

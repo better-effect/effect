@@ -6,7 +6,7 @@ import type { CheckFailed, CoreError, DirectorState, SlotRecord } from '@better-
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FinishResult, Steps, StopSignal, WatchMemory, WatchOutcome } from '../src/steps.ts';
 import type { SendOutcome } from '@better-effect/zf-sessions';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
 import {
@@ -393,9 +393,28 @@ describe('loop', () => {
     parts.signals.send('SIGINT');
     const driven = drive(parts);
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    expect(parts.log.events.map(stepOf)).not.toContain('director-ready');
+    for (const step of ['claimForFreeSlots', 'tickJobs', 'sendOrder', 'finishRun']) {
+      expect(parts.steps.calls).not.toContain(step);
+    }
     expect(parts.steps.calls).toContain('stopNow');
     expect(driven.end()?.exit).toBe(130);
     expect(driven.end()?.reason).toBe('now');
+  });
+
+  it('[ADLP-09A] failed recovery ends the run before readiness or admission (exceptional)', async () => {
+    const parts = build({
+      recoverAll: () => async () =>
+        Promise.resolve(
+          err(new StateError({ message: 'no state', file: 'state.json', problems: ['denied'] })),
+        ),
+    });
+    const driven = drive(parts);
+    expect(await driven.until(() => driven.failure() !== undefined)).toBe(true);
+    expect(driven.failure()).toBe('failure');
+    expect(parts.log.events.map(stepOf)).toContain('adoption-checked');
+    expect(parts.log.events.map(stepOf)).not.toContain('director-ready');
+    expect(parts.steps.calls).not.toContain('claimForFreeSlots');
   });
 
   it('[ADLP-10] a hold of the state stops the claims', async () => {

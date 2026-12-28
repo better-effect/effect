@@ -14,7 +14,7 @@ import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { sampleState } from '@better-effect/zf-testkit';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
 
 function valueOf<A, E>(result: Result<A, E>): A {
   return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);

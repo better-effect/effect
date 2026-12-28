@@ -14,12 +14,21 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { followUpLine, launchMemory, orderLine, sendFollowUp, sendOrder } from '../src/launch.ts';
-import type { LaunchDeps } from '../src/launch.ts';
+import { followUpLine, orderLine } from '../src/launch-lines.ts';
+import { launchMemory } from '../src/launch-kit.ts';
+import { sendFollowUp, sendOrder } from '../src/launch.ts';
+import type { LaunchDeps } from '../src/launch-kit.ts';
 import type { FollowSend, Ownership } from '../src/launch-types.ts';
 import { lineMark } from '../src/launch-box.ts';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
-import { callsOf, drive, SERVER, sessionRig, valueOf } from '../src/testkit/session-kit.ts';
+import {
+  callsOf,
+  drive,
+  failure,
+  SERVER,
+  sessionRig,
+  valueOf,
+} from '../src/testkit/session-kit.ts';
 
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.md`;
 const ROUND_FILE = `${SAMPLE_RUN_DIR}/work-order-2.md`;
@@ -58,7 +67,9 @@ interface Setup {
   readonly afterSends?: readonly Look[];
   readonly afterKeys?: readonly Look[];
   readonly submitTries?: number;
+  readonly loseAck?: boolean;
   readonly failKeys?: boolean;
+  readonly replaceAfterKey?: boolean;
 }
 
 function lineText(made: ReturnType<typeof followUpLine>): string {
@@ -95,12 +106,14 @@ function scripted(setup: Setup): WrapCore {
         const result = await inner.send(name, text)(ctx);
         show(base, name, setup.afterSends?.[sends]);
         sends += 1;
+        if (setup.loseAck === true && result.kind === 'ok') return failure(CORE_CODES.noAnswer);
         return result;
       },
       keys: (name, pressed) => async (ctx) => {
         if (setup.failKeys === true) base.failNext('keys', CORE_CODES.noAnswer);
         const result = await inner.keys(name, pressed)(ctx);
         show(base, name, setup.afterKeys?.[keys]);
+        if (setup.replaceAfterKey === true) base.setInstanceID('replacement');
         keys += 1;
         return result;
       },
@@ -208,6 +221,110 @@ describe('verified send: unit tests generated from this BDD description: Given a
     expect(seen).toStrictEqual([{ turn: 0, sends: 0 }]);
     await follow(bed(), { onSend, ownership: 'unknown' });
     expect(seen).toHaveLength(1);
+  });
+
+  it('[SVF-11] a lost acknowledgement after acceptance survives a restart without another send (exceptional)', async () => {
+    const held = bed({ loseAck: true, afterSends: ['works'] });
+    const begun: { turn: number | undefined } = { turn: undefined };
+    const accepted = await follow(held, {
+      onSend: (turn) => {
+        begun.turn = turn;
+        return valueOp(undefined);
+      },
+    });
+    expect(valueOf(accepted)?.kind).toBe('started');
+    expect(begun.turn).toBe(0);
+    const restart = { ...held, deps: { ...held.deps, memory: launchMemory() } };
+    expect(valueOf(await follow(restart, { begun }))?.kind).toBe('started');
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, FOLLOW_LINE]]);
+    expect(keysOf(held)).toStrictEqual([]);
+  });
+
+  it('[SVF-15] a completed turn after a lost acknowledgement cannot authorize replay without the old turn counter (exceptional)', async () => {
+    for (const mode of ['order', 'follow']) {
+      const held = bed({
+        loseAck: true,
+        afterSends: [idleWith('loading')],
+        slot: mode === 'order' ? { phase: 'ordered', session: { ...USED, state: 'cleared' } } : {},
+      });
+      const first = mode === 'order' ? await order(held) : await follow(held);
+      expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      held.rig.core.setStatus(SAMPLE_SLOT, 'done');
+      held.rig.core.setScreen(SAMPLE_SLOT, boxed(''));
+      const restart = { ...held, deps: { ...held.deps, memory: launchMemory() } };
+      const recovered =
+        mode === 'order'
+          ? await order(restart)
+          : await follow(restart, { begun: { turn: undefined } });
+      expect(valueOf(recovered)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([
+        [SAMPLE_SLOT, mode === 'order' ? ORDER_LINE : FOLLOW_LINE],
+      ]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-16] a host replacement during submit wait gets no more Enter keys (invalid)', async () => {
+    const held = bed({
+      before: boxed(FOLLOW_LINE),
+      afterKeys: [idleWith(boxed(FOLLOW_LINE))],
+      replaceAfterKey: true,
+    });
+    expect(valueOf(await follow(held, { begun: { turn: 0 } }))?.kind).toBe('failed');
+    expect(keysOf(held)).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+  });
+
+  it('[SVF-17] a same-name agent at another address cannot receive the order (invalid)', async () => {
+    const held = bed({
+      slot: { terminal: { name: SAMPLE_SLOT, address: 'another' } },
+    });
+    expect(valueOf(await follow(held))?.kind).toBe('waiting');
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(keysOf(held)).toStrictEqual([]);
+  });
+
+  it('[SVF-12] neither a different run, a reused terminal nor another host instance can prove or resubmit a follow-up (invalid)', async () => {
+    const changed = bed({ before: boxed(FOLLOW_LINE) });
+    changed.rig.core.setInstanceID('replacement');
+    const moved = bed({
+      slot: { terminal: { name: SAMPLE_SLOT, address: 'another' } },
+      before: boxed(FOLLOW_LINE),
+    });
+    const stale = bed({ slot: { run: sampleRun({ runId: 'replacement' }) }, result: true });
+    for (const held of [changed, moved, stale]) {
+      expect(valueOf(await follow(held, { begun: { turn: 0 } }))?.kind).toBe('failed');
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-13] a restart with an ambiguous screen or a different round in the box never blindly replays a send (exceptional)', async () => {
+    for (const before of [
+      'loading',
+      boxed(FOLLOW_LINE.replace('round 2', 'round 1')),
+      [FOLLOW_LINE, boxed('')].join('\n'),
+    ]) {
+      const held = bed({ before });
+      const outcome = await follow(held, { begun: { turn: 0 } });
+      expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-14] an unconfirmed order with unknown ownership cannot send Enter or retype (invalid)', async () => {
+    const held = bed({
+      slot: { phase: 'launched', run: sampleRun({ promptAttempts: 1 }) },
+      before: boxed(ORDER_LINE),
+    });
+    const result = await drive(
+      sendOrder(held.deps, { slot: SAMPLE_SLOT, ownership: 'unknown', coreId: SERVER })({}),
+      held.rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'ownership unknown' });
+    expect(keysOf(held)).toStrictEqual([]);
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
   });
 
   it('[SVF-01] a follow-up whose turn starts at once gets no key and no send event (valid)', async () => {

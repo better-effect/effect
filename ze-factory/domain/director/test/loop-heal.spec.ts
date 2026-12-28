@@ -20,7 +20,7 @@ import { noteBase } from '../src/loop-base.ts';
 import { newMemory } from '../src/loop-context.ts';
 import type { LoopContext, LoopMemory } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import type { Steps } from '../src/steps.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';

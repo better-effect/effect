@@ -702,3 +702,28 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
     expect(takeDecision({ ...input(self.agentId), orphanUntil: undefined }).kind).toBe('standby');
   });
 });
+
+describe('job lease transfer during a delayed release', () => {
+  it('[JLS-57] a delayed release can delete a successor ref but its live comment still excludes another runner (exceptional)', async () => {
+    const first = sweepNode();
+    const { world } = first;
+    const second = jobNode(world, jobSlot('sweep', 'lap'));
+    expect((await take(first)).kind).toBe('held');
+    world.tracker.before('deleteRef', async () => {
+      expect(await take(second)).toStrictEqual({ kind: 'standby', why: 'ref-busy' });
+      await world.clock.advance(REF_WAIT_MS);
+      expect((await take(second)).kind).toBe('held');
+      expect(world.tracker.refs()).toStrictEqual([jobRef('sweep')]);
+    });
+    expect(await release(first)).toBe('released');
+    const creates = world.tracker.calls.filter((call) => call.method === 'createRef');
+    expect(creates.map((call) => call.args[1])).toStrictEqual([SAMPLE_SHA, SAMPLE_SHA, SAMPLE_SHA]);
+    expect(world.tracker.refs()).toStrictEqual([]);
+    const current = world.tracker.commentsOf(SAMPLE_SWEEP_LOG).at(-1);
+    expect(current?.id).toBe(second.cell.get().slots[0]?.run?.claimCommentId);
+    expect(parseJobLease(current?.body ?? '')?.holder).toBe(second.self.agentId);
+    expect(await take(first)).toStrictEqual({ kind: 'standby', why: 'held' });
+    expect((await beat(second, true)).kind).toBe('held');
+    expect(world.tracker.refs()).toStrictEqual([jobRef('sweep')]);
+  });
+});

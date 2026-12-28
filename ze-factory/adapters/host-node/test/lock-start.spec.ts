@@ -1,12 +1,22 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
+import { cancellation } from '@better-effect/kernel/internal';
+import { StateError } from '@better-effect/zf-model';
 import type { Result } from '@better-effect/kernel';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
 import { processStartOf } from '../src/airlocks/process-start.ts';
 import { startOfPid } from '../src/process-start.ts';
 
@@ -92,12 +102,66 @@ describe('lock with start time: unit tests generated from this BDD description: 
     expect(valueOf(await runOp(filesOf(FIRST_PID).state.lock()))).toBe('locked');
   });
 
-  it('[ADLK-06] unlock removes the lock of the own pid only, also when the text holds a start time (valid, invalid)', async () => {
-    await runOp(filesOf(FIRST_PID).state.lock());
-    await runOp(filesOf(SECOND_PID).state.unlock());
+  it('[ADLK-06] only the store which acquired a lock may release it even with the same pid and start (valid, invalid)', async () => {
+    const owner = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(owner.lock()))).toBe('locked');
+    const other = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(other.lock()))).toStrictEqual({ pid: FIRST_PID });
+    valueOf(await runOp(other.unlock()));
     expect(readFileSync(lockFile(), 'utf8')).toBe(`${String(FIRST_PID)} ${FIRST_START}`);
-    await runOp(filesOf(FIRST_PID).state.unlock());
-    expect(valueOf(await runOp(filesOf(SECOND_PID).state.holder()))).toBeUndefined();
+    valueOf(await runOp(owner.unlock()));
+    expect(valueOf(await runOp(other.lock()))).toBe('locked');
+    valueOf(await runOp(owner.unlock()));
+    expect(valueOf(await runOp(other.holder()))).toBe(FIRST_PID);
+  });
+
+  it('[ADLK-08] cleanup fails and preserves an in-place replacement with a different start time (exceptional)', async () => {
+    const owner = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(owner.lock()))).toBe('locked');
+    const replacement = `${String(FIRST_PID)} ${OTHER_START}`;
+    writeFileSync(lockFile(), replacement);
+    const result = await runOp(owner.unlock());
+    expect(result.kind).toBe('failure');
+    if (result.kind === 'failure') expect(result.error).toBeInstanceOf(StateError);
+    expect(readFileSync(lockFile(), 'utf8')).toBe(replacement);
+  });
+
+  it('[ADLK-09] cleanup fails and preserves a new lock even when the text matches (exceptional)', async () => {
+    const owner = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(owner.lock()))).toBe('locked');
+    renameSync(lockFile(), path.join(folder, 'original'));
+    const next = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(next.lock()))).toBe('locked');
+    expect((await runOp(owner.unlock())).kind).toBe('failure');
+    expect(valueOf(await runOp(next.holder()))).toBe(FIRST_PID);
+  });
+
+  it('[ADLK-10] interruption during tidy leaves the claim available to cleanup under a fresh context (exceptional)', async () => {
+    const cancel = cancellation();
+    const home = path.dirname(lockFile());
+    mkdirSync(home);
+    writeFileSync(path.join(home, 'state.json.tmp-5151-abcd'), 'old');
+    const owner = directorFiles({
+      home,
+      commonDir: folder,
+      scratchFolder: 'scratch',
+      pid: FIRST_PID,
+      isAlive: (pid) => {
+        if (pid === SECOND_PID) cancel.abort();
+        return false;
+      },
+    }).state;
+    expect((await runOp(owner.lock(), {}, { signal: cancel.signal })).kind).toBe('aborted');
+    expect(existsSync(lockFile())).toBe(true);
+    valueOf(await runOp(owner.unlock()));
+    expect(existsSync(lockFile())).toBe(false);
+  });
+
+  it('[ADLK-11] a missing owned lock fails release (exceptional)', async () => {
+    const owner = filesOf(FIRST_PID).state;
+    expect(valueOf(await runOp(owner.lock()))).toBe('locked');
+    rmSync(lockFile());
+    expect((await runOp(owner.unlock())).kind).toBe('failure');
   });
 
   it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', () => {

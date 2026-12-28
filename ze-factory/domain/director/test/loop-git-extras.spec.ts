@@ -5,7 +5,7 @@ import { TICK_MS } from '@better-effect/zf-model';
 import type { GitExtras } from '@better-effect/zf-model';
 import { realTables, sampleConfig, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { runDirector } from '../src/loop.ts';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { quietSteps } from './support/quiet-steps.ts';

@@ -16,7 +16,7 @@ import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { guardIsStale, TAKE_GUARD_MAX_AGE_MS, takeStale } from '../src/stale-take.ts';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
 
 const PID = 4242;
 const DEAD = 999_999;

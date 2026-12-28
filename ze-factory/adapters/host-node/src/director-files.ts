@@ -17,12 +17,14 @@ import {
   readTextFile,
   removePathOf,
   sizeOf,
+  unlinkOwnedFile,
   renamePath,
   writeAtomicFile,
   writeSyncedFile,
   writeSyncedOffLoop,
   writeStrayFile,
 } from './airlocks/files-io.ts';
+import type { FileIdentity } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
 import { listRunsOf, runDirsOf } from './airlocks/run-list.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
@@ -30,7 +32,6 @@ import { EVENTS_KEEP, EVENTS_ROTATE_BYTES, rotateEvents, tidyHome } from './home
 import { lockTextOf, pidOf, sameProcess } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
-export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
 import {
   StateError,
   HOME_FILES,
@@ -162,14 +163,21 @@ function stateStore(input: DirectorFilesInput): StateStore {
     const pid = pidOf(text);
     return pid !== undefined && input.isAlive(pid) && sameProcess(text, startOf);
   };
-  const claim = (): Op<boolean, StateError> =>
-    through(
+  let owned: { readonly identity: FileIdentity; readonly text: string } | undefined;
+  const claim = (): Op<boolean, StateError> => {
+    const text = lockTextOf(input.pid, startOf(input.pid));
+    return through(
       'lock-claim',
       createWithText,
       lockFile,
-      lockTextOf(input.pid, startOf(input.pid)),
+      text,
       input.pid,
+      undefined,
+      (identity) => {
+        owned = { identity, text };
+      },
     );
+  };
   const holderOf = (): Op<number | undefined, StateError> =>
     op<{ errors: StateError }>('lock-holder')(async (ctx) => {
       const text = await ctx.use(readTextFile(lockFile));
@@ -236,8 +244,12 @@ function stateStore(input: DirectorFilesInput): StateStore {
     holder: holderOf,
     unlock: () =>
       op<{ errors: StateError }>('state-unlock')(async (ctx) => {
-        const pid = pidOf(await ctx.use(readTextFile(lockFile)));
-        if (pid === input.pid) await ctx.use(removePathOf(lockFile, false));
+        if (owned === undefined) return;
+        const acquired = owned;
+        if (!(await ctx.use(unlinkOwnedFile(lockFile, acquired.identity, acquired.text)))) {
+          return ctx.fail(invalid(lockFile, ['lock ownership changed']));
+        }
+        if (owned === acquired) owned = undefined;
       }),
   };
 }

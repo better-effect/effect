@@ -13,6 +13,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -219,13 +220,23 @@ export function pathIsThere(target: string): Op<boolean, StateError> {
   })(() => settleSync(() => statSync(target)).kind === 'ok');
 }
 
-function linkOver(temp: string, file: string): Op<boolean, StateError> {
+export interface FileIdentity {
+  readonly dev: bigint;
+  readonly ino: bigint;
+  readonly birthtimeNs: bigint;
+}
+
+type OnLinked = (identity: FileIdentity) => void;
+
+function linkOver(temp: string, file: string, linked?: OnLinked): Op<boolean, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
   })(() => {
     const made = settleSync(() => {
+      const identity = linked === undefined ? undefined : lstatSync(temp, { bigint: true });
       linkSync(temp, file);
+      if (identity !== undefined) linked?.(identity);
     });
     rmSync(temp, { force: true });
     if (made.kind === 'ok') return true;
@@ -238,10 +249,33 @@ export function createWithText(
   text: string,
   pid: number,
   names?: () => string,
+  linked?: OnLinked,
 ): Op<boolean, StateError> {
   return op<{ errors: StateError }>('create-with-text')(async (ctx) => {
     const temp = await ctx.use(writeTempFile(file, text, pid, names));
-    return ctx.use(linkOver(temp, file));
+    return ctx.use(linkOver(temp, file, linked));
+  });
+}
+
+export function unlinkOwnedFile(
+  file: string,
+  identity: FileIdentity,
+  text: string,
+): Op<boolean, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const current = lstatSync(file, { bigint: true });
+    if (
+      current.dev !== identity.dev ||
+      current.ino !== identity.ino ||
+      current.birthtimeNs !== identity.birthtimeNs ||
+      readFileSync(file, 'utf8') !== text
+    )
+      return false;
+    unlinkSync(file);
+    return true;
   });
 }
 

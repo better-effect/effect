@@ -54,7 +54,7 @@ function withOddKey(value: unknown, at: readonly string[]): unknown {
 async function settingsFor(root: unknown): Promise<unknown> {
   const text = JSON.stringify(root);
   const read = () => op('fake-read')(async () => Promise.resolve(text));
-  const found = await run(settingsOf({ args: ['--config', 'c.json'], read })());
+  const found = await run(settingsOf({ config: 'c.json', read })());
   return found.kind === 'ok' ? found.value : undefined;
 }
 

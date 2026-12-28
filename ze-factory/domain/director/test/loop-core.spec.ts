@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
 import { TICK_MS } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
