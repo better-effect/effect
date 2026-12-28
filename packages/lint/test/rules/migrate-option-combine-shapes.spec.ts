@@ -181,7 +181,7 @@ const forms: readonly Sample[] = [
     'export const r = Option.product(p, q) ?? null;',
   ),
   {
-    name: '[OP-49] [regression] a call inside getOrElse stays when the outer call is rewritten',
+    name: '[OP-49] a call inside getOrElse stays when the outer call is rewritten',
     given: [A, B, S],
     body: 'export const r = Option.getOrElse(Option.product(a, b), () => s);',
     result: 'export const r = Option.product(a, b) ?? s;',

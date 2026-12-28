@@ -184,6 +184,17 @@ const promises: readonly Sample[] = [
     reports: ['autoType', 'fallbackRepresentation'],
   },
   {
+    ...sample(
+      'OP-61',
+      'fallbackRepresentation',
+      'a combiner whose result is any stays',
+      [A, B, same('declare function f(x: string, y: number): any;')],
+      'export const r: Option.Option<string> = Option.zipWith(a, b, f);',
+    ),
+    result: 'export const r: string | undefined = Option.zipWith(a, b, f);',
+    reports: ['autoType', 'fallbackRepresentation'],
+  },
+  {
     ...rewritten(
       'OP-61',
       'a list',
@@ -191,7 +202,7 @@ const promises: readonly Sample[] = [
       'export const r = Promise.resolve(Option.product(x, b));',
       'export const r = Promise.resolve(x !== undefined && b !== undefined ? [x, b] as const : undefined);',
     ),
-    name: '[OP-61] [regression] a list that holds a promise is rewritten',
+    name: '[OP-61] a list that holds a promise is rewritten',
   },
   {
     ...rewritten(
@@ -201,7 +212,7 @@ const promises: readonly Sample[] = [
       `export const r: Option.Option<unknown> = ${PROMISED};`,
       `export const r: ${tagged('unknown')} = x !== undefined ? { kind: 'some' as const, value: x } : { kind: 'none' as const };`,
     ),
-    name: '[OP-61] [regression] a promise in a tagged result is rewritten',
+    name: '[OP-61] a promise in a tagged result is rewritten',
     reports: ['autoType', 'autoCombine'],
   },
 ];
