@@ -71,7 +71,6 @@
       {
         "publicExports": {
           "packages/cache/src/memo-persist.ts": [
-            "KeyValueStore",
             "MemoPersistOptions",
             "StandardSchemaLike",
             "StoredEntry"
@@ -179,6 +178,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
             "NamedErrorConstructor",
@@ -365,6 +365,14 @@
             "RuleName",
             "RuleOptions",
             "Severity"
+          ],
+          "packages/schedule/src/limiter.ts": [
+            "DEFAULT_LIMITER_ALGORITHM",
+            "DEFAULT_LIMITER_WAIT",
+            "LimiterAlgorithm",
+            "LimiterOptions",
+            "RateLimitExceeded",
+            "limiter"
           ],
           "packages/schedule/src/policies.ts": [
             "DEFAULT_EXPONENTIAL_FACTOR",
@@ -555,7 +563,6 @@
           {
             "publicExports": {
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -663,6 +670,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -854,6 +862,14 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/limiter.ts": [
+                "DEFAULT_LIMITER_ALGORITHM",
+                "DEFAULT_LIMITER_WAIT",
+                "LimiterAlgorithm",
+                "LimiterOptions",
+                "RateLimitExceeded",
+                "limiter"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
@@ -979,7 +995,6 @@
           {
             "publicExports": {
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -1087,6 +1102,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -1278,6 +1294,14 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/limiter.ts": [
+                "DEFAULT_LIMITER_ALGORITHM",
+                "DEFAULT_LIMITER_WAIT",
+                "LimiterAlgorithm",
+                "LimiterOptions",
+                "RateLimitExceeded",
+                "limiter"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
