@@ -89,6 +89,31 @@ async function lostInSecond(hook: Partial<RunContext>): Promise<unknown> {
   return run(parent, {}, hook);
 }
 
+type Form = 'getter' | 'proxy';
+
+const FORMS: readonly Form[] = ['getter', 'proxy'];
+const TWICE = new Error('read twice');
+
+function readInTurn(
+  form: Form,
+  key: 'attempt' | 'signal',
+  reads: readonly (() => unknown)[],
+  hook: Partial<RunContext>,
+): RunContext {
+  let turn = 0;
+  const read = (): unknown => {
+    const current = reads[Math.min(turn, reads.length - 1)];
+    turn += 1;
+    return current?.();
+  };
+  const ctx: RunContext = { ...hook };
+  if (form === 'getter') return Object.defineProperty(ctx, key, { get: read });
+  return new Proxy(ctx, {
+    get: (target, name, receiver): unknown =>
+      name === key ? read() : Reflect.get(target, name, receiver),
+  });
+}
+
 describe('tracing-channel', () => {
   afterEach(() => {
     for (const each of undo.splice(0)) each();
@@ -160,7 +185,9 @@ describe('tracing-channel', () => {
       'asyncStart:loadUser:aborted',
       'asyncEnd:loadUser:aborted',
     ]);
-    expect(seen.at(-1)?.context.error).toBe(reason);
+    const failed = seen.slice(2);
+    expect(failed).toHaveLength(3);
+    for (const { context } of failed) expect(context.error).toBe(reason);
   });
 
   it('[TCH-05] a sub-op publishes its own events and ends before its parent', async () => {
@@ -180,13 +207,26 @@ describe('tracing-channel', () => {
   });
 
   it('[TCH-06] with no subscriber the hook reads nothing from the context', async () => {
-    let reads = 0;
-    const ctx: RunContext = {
-      get attempt() {
-        reads += 1;
-        return 3;
+    const touched: PropertyKey[] = [];
+    const held: RunContext = { attempt: 3 };
+    const ctx = new Proxy(held, {
+      get: (target, key, receiver): unknown => {
+        touched.push(key);
+        return Reflect.get(target, key, receiver);
       },
-    };
+      has: (target, key) => {
+        touched.push(key);
+        return Reflect.has(target, key);
+      },
+      getOwnPropertyDescriptor: (target, key) => {
+        touched.push(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+      ownKeys: (target) => {
+        touched.push('ownKeys');
+        return Reflect.ownKeys(target);
+      },
+    });
     const given = ok(1);
     const { runHook } = tracingChannel();
     const call = async (): Promise<unknown> =>
@@ -195,10 +235,10 @@ describe('tracing-channel', () => {
         return given;
       });
     expect(await call()).toBe(given);
-    expect(reads).toBe(0);
+    expect(touched).toStrictEqual([]);
     const seen = record(['start']);
     expect(await call()).toBe(given);
-    expect(reads).toBe(1);
+    expect(touched.filter((key) => key === 'attempt')).toHaveLength(1);
     expect(seen).toStrictEqual([{ event: 'start', context: { name: 'loadUser', attempt: 3 } }]);
   });
 
@@ -213,6 +253,22 @@ describe('tracing-channel', () => {
       { event: 'asyncStart', context: ended },
       { event: 'asyncEnd', context: ended },
     ]);
+    seen.length = 0;
+    const failing = op<{ deps: { secret: string }; errors: NotFound }>('loadUser')(async (ctx) => {
+      await Promise.resolve();
+      return ctx.fail(failure);
+    });
+    await run(failing, { secret: 'hidden' }, { attempt: 2, ...tracingChannel() });
+    const begun = { name: 'loadUser', attempt: 2 };
+    const failed = { ...begun, outcome: 'failure', error: failure };
+    expect(seen).toStrictEqual([
+      { event: 'start', context: begun },
+      { event: 'end', context: begun },
+      { event: 'error', context: failed },
+      { event: 'asyncStart', context: failed },
+      { event: 'asyncEnd', context: failed },
+    ]);
+    for (const { context } of seen.slice(2)) expect(context.error).toBe(failure);
   });
 
   it('[TCH-08] a subscriber of error alone gets the failure', async () => {
@@ -252,6 +308,7 @@ describe('tracing-channel', () => {
 
   it('[TCH-11] a sub-op that rejects with the abort reason is aborted, as its parent', async () => {
     const seen = record(['asyncEnd']);
+    const published = record(['error', 'asyncStart', 'asyncEnd']);
     const controller = cancellation();
     const reason = new Error('halt');
     const child = op('child')(async () => {
@@ -263,5 +320,60 @@ describe('tracing-channel', () => {
     const ctx = { signal: controller.signal, ...tracingChannel() };
     expect(await run(parent, {}, ctx)).toStrictEqual({ kind: 'aborted', reason });
     expect(timeline(seen)).toStrictEqual(['asyncEnd:child:aborted', 'asyncEnd:parent:aborted']);
+    expect(published).toHaveLength(6);
+    for (const { context } of published) expect(context.error).toBe(reason);
   });
+
+  it.each(FORMS)(
+    '[TCH-12] a context field that throws at a second read keeps the typed failure (%s)',
+    async (form) => {
+      const seen = record(['asyncEnd']);
+      const target = op<{ errors: NotFound }>('loadUser')(async (ctx) => {
+        await Promise.resolve();
+        return ctx.fail(failure);
+      });
+      const { signal } = cancellation();
+      const twice = (): unknown => panic(TWICE);
+      for (const hook of [{}, tracingChannel()]) {
+        const attempt = readInTurn(form, 'attempt', [() => 3, twice], hook);
+        const live = readInTurn(form, 'signal', [() => signal, twice], hook);
+        expect(await run(target, {}, attempt)).toStrictEqual({ kind: 'failure', error: failure });
+        expect(await run(target, {}, live)).toStrictEqual({ kind: 'failure', error: failure });
+      }
+      expect(seen.map(({ context }) => [context.outcome, context.attempt])).toStrictEqual([
+        ['failure', 3],
+        ['failure', 1],
+      ]);
+    },
+  );
+
+  it.each(FORMS)(
+    '[TCH-13] the events hold the attempt that the body gets when the field changes (%s)',
+    async (form) => {
+      const seen = record(['asyncEnd']);
+      const target = op('loadUser')(async (ctx) => Promise.resolve(ctx.attempt));
+      const ctx = readInTurn(form, 'attempt', [() => 3, () => 7], tracingChannel());
+      expect(await run(target, {}, ctx)).toStrictEqual({ kind: 'ok', value: 3 });
+      const context = { name: 'loadUser', attempt: 3, outcome: 'ok', result: 3 };
+      expect(seen).toStrictEqual([{ event: 'asyncEnd', context }]);
+    },
+  );
+
+  it.each(FORMS)(
+    '[TCH-14] a defect stays a defect when a later read gives a signal aborted with its value (%s)',
+    async (form) => {
+      const seen = record(['asyncEnd']);
+      const { signal } = cancellation();
+      const reads = [() => signal, () => AbortSignal.abort('changed')];
+      const target = op('loadUser')(async () => {
+        await Promise.resolve();
+        return panic('changed');
+      });
+      for (const hook of [{}, tracingChannel()]) {
+        const ctx = readInTurn(form, 'signal', reads, hook);
+        await expect(target({}, ctx)).rejects.toBe('changed');
+      }
+      expect(timeline(seen)).toStrictEqual(['asyncEnd:loadUser:defect']);
+    },
+  );
 });

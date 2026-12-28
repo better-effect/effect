@@ -17,6 +17,7 @@ const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
 const SQL_PG_ENTRY = 'packages/sql-pg/src/index.ts';
 const SYNC_ENTRY = 'packages/sync/src/index.ts';
 const TEST_ENTRY = 'packages/test/src/index.ts';
+const TRACING_CHANNEL_ENTRY = 'packages/tracing-channel/src/index.ts';
 const WIRE_ENTRY = 'packages/wire/src/index.ts';
 const CLI_FOLDER = 'packages/cli/';
 const SOURCE_CONDITION = '@better-effect/source';
@@ -492,7 +493,7 @@ describe('[repo-public-exports] the public exports of the package entries', () =
 });
 
 describe('[changed-lint-public] the public exports of this repository', () => {
-  it('[CLP-5] [regression] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sql-pg, sync, test and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] [regression] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sql-pg, sync, test, tracing-channel and wire, and a root without them lists nothing', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
       CORE_ENTRY,
@@ -504,6 +505,7 @@ describe('[changed-lint-public] the public exports of this repository', () => {
       SQL_PG_ENTRY,
       SYNC_ENTRY,
       TEST_ENTRY,
+      TRACING_CHANNEL_ENTRY,
       WIRE_ENTRY,
     ]);
     expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toEqual({});

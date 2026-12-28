@@ -55,6 +55,7 @@ const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
   'sql-pg',
   'sync',
   'test',
+  'tracing-channel',
   'wire',
 ]);
 
@@ -111,8 +112,6 @@ const RUN_SITES: readonly RunSite[] = Object.freeze([
   },
 ]);
 
-const NO_COUNT_PACKAGES_WITH_TRACING: readonly string[] = [...NO_COUNT_PACKAGES, 'tracing-channel'];
-
 const REFUSALS = RUN_SITES.flatMap((site) =>
   BAD_COUNTS.map(([name, count]) => [site, name, count] as const),
 );
@@ -120,12 +119,8 @@ const REFUSALS = RUN_SITES.flatMap((site) =>
 describe('[conformance] count and capacity bounds of the library packages', () => {
   it('[PC-042:1] [regression] every scope:lib package is classified once', () => {
     const counted = new Set(COUNT_SITES.map(({ packageName }) => packageName));
-    expect(
-      [...counted].filter((name) => NO_COUNT_PACKAGES_WITH_TRACING.includes(name)),
-    ).toStrictEqual([]);
-    expect([...counted, ...NO_COUNT_PACKAGES_WITH_TRACING].toSorted()).toStrictEqual(
-      libraryPackages(REPO_ROOT),
-    );
+    expect([...counted].filter((name) => NO_COUNT_PACKAGES.includes(name))).toStrictEqual([]);
+    expect([...counted, ...NO_COUNT_PACKAGES].toSorted()).toStrictEqual(libraryPackages(REPO_ROOT));
   });
 
   it('[PC-042:1] [regression] every count site names a spec file that exists', () => {
