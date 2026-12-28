@@ -57,7 +57,9 @@ describe('importSources', () => {
   it('agrees with importedNames on the module of every name', () => {
     const { program } = parse(`import a, { b as c } from 'm';\nimport * as d from 'n';`);
     const sources = importSources(program);
-    for (const [local, entry] of importedNames(program)) {
+    const names = importedNames(program);
+    expect(names).not.toHaveLength(0);
+    for (const [local, entry] of names) {
       expect(sources.get(local), local).toBe(entry.source);
     }
   });
