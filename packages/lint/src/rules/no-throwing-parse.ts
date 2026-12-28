@@ -1,7 +1,7 @@
 import type { Context, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { contextAccessOf, coreNames, opBodyAt } from '../kit/core-ops.ts';
+import { contextAccessOf, coreNames, isFunctionNode, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, isImportedCallee } from '../kit/imports.ts';
@@ -76,6 +76,21 @@ function plainParseArgs(call: NodeRecord): readonly [NodeRecord, NodeRecord] | u
   return schema === undefined || input === undefined ? undefined : [schema, input];
 }
 
+const CLASS_FIELDS: ReadonlySet<string> = new Set(['PropertyDefinition', 'AccessorProperty']);
+
+function canAwaitAt(call: NodeRecord): boolean {
+  let child = call;
+  let parent = parentOf(child);
+  while (parent !== undefined) {
+    if (isFunctionNode(parent)) return parent['async'] === true && parent['body'] === child;
+    if (parent['type'] === 'StaticBlock') return false;
+    if (CLASS_FIELDS.has(String(parent['type'])) && parent['value'] === child) return false;
+    child = parent;
+    parent = parentOf(child);
+  }
+  return false;
+}
+
 function decodeSuggestion(
   sourceCode: Context['sourceCode'],
   decodeLocal: string | undefined,
@@ -87,7 +102,7 @@ function decodeSuggestion(
   const parts = plainParseArgs(call);
   if (parts === undefined) return undefined;
   const use = contextAccessOf(body, 'use')?.text;
-  if (use === undefined) return undefined;
+  if (use === undefined || !canAwaitAt(call)) return undefined;
   const [schema, input] = parts;
   const text = `await ${use}(${decodeLocal}(${sourceCode.getText(asNode(schema))})(${sourceCode.getText(asNode(input))}))`;
   return (fixer) => fixer.replaceText(asNode(call), text);
