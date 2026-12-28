@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20261228T101318Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Completed the three round 5 shim fixes and handed the implementation to code review at the director-checked head.",
+  "verification": "Acceptance evidence: (1) A host missing only AbortSignal.any keeps its classes and joins with the real reason; SHIM-02/14 passed in the round 5 review evidence, and R501/R502 are addressed in the checked commit. (2) A complete host keeps all members on import/reload; SHIM-03/11 passed. (3) Without the shim, missing-feature use gives the named TypeError; SHIM-04/05/12/13 passed. (4) A reviewer gets current generated output and checks; work-order-5.md reports required checks at 7b946e9d5a9501f553d1b6bbe5abf08cb993800a. (5) With both classes absent, the shim installs the family and a scope cancels its sleeping child; SHIM-01/06/07/10/15 passed, and the R501 nested-reason defect is fixed. (6) A Node user without the shim retains existing behavior and root import side-effect isolation; the round 5 director report covers the checked implementation and runtime checks. (7) Listeners run once, removal suppresses delivery, and throws are isolated; SHIM-08/09 passed, and R505 is fixed with Reflect.apply. Review evidence is in inputs/pr-comments.json; the final checked head is named by work-order-5.md.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/findings.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/responsibilities/green/hand-off-an-implementation.md"
+    ],
+    "offPath": []
+  }
+}

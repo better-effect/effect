@@ -1,0 +1,31 @@
+
+ NX   Running target vocabulary for project tools and 4 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+packages/kernel/src/shim.ts(75,53): error TS2554: Expected 0 arguments, but got 1.
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly" exited with non-zero status code
+
+
+ NX   Running target vocabulary for project tools and 4 tasks it depends on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- tools:vocabulary
+- core:build
+- core:typecheck
+- kernel:build
+
+Failed tasks:
+
+- kernel:typecheck
+
+  Run duration:      487ms
+  Critical path:     470ms (1 task)
+  Recoverable time:  <1ms
