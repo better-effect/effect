@@ -26,7 +26,7 @@ export interface BetterEffectLintPlugin {
     readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
-// @public (undocumented)
+// @public
 export interface CallSpec {
     // (undocumented)
     readonly deps: string | undefined;
@@ -34,7 +34,7 @@ export interface CallSpec {
     readonly error: string;
 }
 
-// @public (undocumented)
+// @public
 export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
 
 // @public
@@ -406,7 +406,7 @@ export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 // @public
 export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
 
-// @public (undocumented)
+// @public
 export type TextOf = (node: NodeRecord) => string;
 
 // @public

@@ -77,7 +77,7 @@ describe('ze-factory layers: unit tests generated from this BDD description: Giv
   });
 
   it('[ZFL-06] no contracts package lists a support, domain, adapters, apps, harnesses or tools package under dependencies (valid)', () => {
-    expect(readPackages().filter((found) => found.group === 'contracts')).toHaveLength(4);
+    expect(readPackages().filter((found) => found.group === 'contracts')).toHaveLength(5);
     expect(contractDependencyProblems()).toStrictEqual([]);
   });
 
