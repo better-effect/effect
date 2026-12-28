@@ -36,10 +36,11 @@ Options:
 const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runCheck')(async (ctx): Promise<ExitCode> => {
     const parsed = parseCheckArgs(args);
-    if (!parsed.ok) {
-      io.err(`${parsed.message}\n`);
+    if (parsed.kind === 'failure') {
+      io.err(`${parsed.error}\n`);
       return ExitCode.USAGE;
     }
+    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const project = await ctx.use(loadProject(io.cwd, 'packages', io));
     const ask = io.ask;
     const hooks = {

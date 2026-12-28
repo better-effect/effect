@@ -932,16 +932,10 @@ export function nodeIo(cwd: string): Io;
 export const NOISE_CV = 0.05;
 
 // @public (undocumented)
-export const parseCheckArgs: (args: readonly string[]) => ParsedCheckArgs;
+export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public (undocumented)
-export type ParsedCheckArgs = Result<CheckOptions, string> & ({
-    readonly ok: true;
-    readonly options: CheckOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-});
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {

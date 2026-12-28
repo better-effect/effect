@@ -3,7 +3,7 @@ import { causeOf, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { idempotentCalls, retryCalls } from './idempotent-marks.ts';
+import { addedIdempotentCalls, idempotentCalls } from './idempotent-marks.ts';
 import type { Ports } from './ports.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome } from './tidy.ts';
@@ -35,31 +35,55 @@ export const textOrEmpty = (path: string, ports: Ports): Op<string> =>
     return read.kind === 'ok' ? read.value : '';
   });
 
+interface SourceRun {
+  readonly cwd: string;
+  readonly ports: Ports;
+}
+
+interface ChangedRun extends SourceRun {
+  readonly changed: ReadonlySet<string>;
+}
+
+type Fail = (file: string, cause: unknown) => void;
+
+export const readSources = (
+  run: SourceRun,
+  files: readonly string[],
+  fail: Fail,
+): Op<ReadonlyMap<string, string>> =>
+  op('readSources')(async (): Promise<ReadonlyMap<string, string>> => {
+    const texts = new Map<string, string>();
+    for (const file of files) {
+      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+      if (read.kind !== 'ok') fail(file, causeOf(read));
+      texts.set(file, read.kind === 'ok' ? read.value : '');
+    }
+    return texts;
+  });
+
+export function callsBefore(
+  texts: ReadonlyMap<string, string>,
+  unread: ReadonlyMap<string, unknown>,
+): ReadonlyMap<string, number> {
+  const read = [...texts].filter(([file]) => !unread.has(file));
+  return new Map(read.map(([file, text]) => [file, idempotentCalls(text).length]));
+}
+
 export const readMarks = (
-  cwd: string,
+  run: ChangedRun,
   before: ReadonlyMap<string, string>,
-  changed: ReadonlySet<string>,
-  ports: Ports,
+  fail: Fail,
 ): Op<readonly IdempotentMark[]> =>
-  op('readMarks')(async (ctx): Promise<readonly IdempotentMark[]> => {
+  op('readMarks')(async (): Promise<readonly IdempotentMark[]> => {
     const marks: IdempotentMark[] = [];
-    for (const file of [...changed].toSorted()) {
-      const text = await ctx.use(textOrEmpty(resolve(cwd, file), ports));
-      const calls = idempotentCalls(text);
-      if (calls.length === 0) continue;
-      const after = retryCalls(text);
-      const olds = retryCalls(before.get(file) ?? '');
-      const paired = after.length === olds.length;
-      const wrapped = after.flatMap((retry, index) =>
-        retry.marked ? [olds[index]?.text ?? ''] : [],
-      );
-      for (const [index, call] of calls.entries()) {
-        marks.push({
-          file,
-          line: call.line,
-          op: call.op,
-          oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
-        });
+    for (const file of [...run.changed].toSorted()) {
+      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+      if (read.kind !== 'ok') {
+        fail(file, causeOf(read));
+        continue;
+      }
+      for (const call of addedIdempotentCalls(before.get(file) ?? '', read.value)) {
+        marks.push({ file, ...call });
       }
     }
     return marks;
