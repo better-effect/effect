@@ -25,7 +25,7 @@ export type { FakeSessionHost, FakeTerminal, SessionHostSeed } from './fake-sess
 export { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 export type { ExecRule, FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 export { FIRST_COMMENT_ID, fakeTracker } from './fake-tracker.ts';
-export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker.ts';
+export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 export {
   KNOWN_PROGRAMS,
   SAMPLE_AGENT,
