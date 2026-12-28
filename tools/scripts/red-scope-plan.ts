@@ -102,12 +102,16 @@ export function redFilesOf(text: string): readonly string[] {
 
 interface OpenQuote {
   readonly mark: string;
-  readonly at: number;
+}
+
+interface QuoteState {
+  readonly marks: OpenQuote[];
+  readonly buffered: { readonly words: string[]; readonly text: string }[];
 }
 
 interface BlockScan {
   readonly words: string[];
-  readonly quotes: OpenQuote[];
+  readonly quotes: QuoteState;
   readonly open: string[];
   quoted: boolean;
 }
@@ -115,32 +119,37 @@ interface BlockScan {
 const shows = (scan: BlockScan): boolean => !scan.quoted && scan.open.length === 0;
 
 function keep(scan: BlockScan, text: string): void {
-  if (shows(scan)) scan.words.push(text);
+  if (!shows(scan)) return;
+  if (scan.quotes.marks.length > 0) {
+    scan.quotes.buffered.push({ words: scan.words, text });
+  } else {
+    scan.words.push(text);
+  }
 }
 
-function takeMark({ words, quotes }: BlockScan, match: RegExpExecArray): void {
+function takeMark(scan: BlockScan, match: RegExpExecArray): void {
   const [mark] = match;
   const { input, index } = match;
   const opener = OPENER_OF.get(mark);
-  const depth = quotes.findLastIndex((quote) => quote.mark === opener);
+  const depth = scan.quotes.marks.findLastIndex((quote) => quote.mark === opener);
   const beforeWord = WORD_CHARACTER.test(input.charAt(index + 1));
   if (depth >= 0 && !((mark === "'" || mark === '’') && beforeWord)) {
-    words.splice(quotes[depth]?.at ?? 0);
-    words.push(QUOTE_MARK);
-    quotes.splice(depth);
+    scan.quotes.marks.splice(depth);
+    if (scan.quotes.marks.length === 0) scan.quotes.buffered.length = 0;
+    keep(scan, QUOTE_MARK);
     return;
   }
   const afterWord = WORD_CHARACTER.test(input.charAt(index - 1));
   if (OPENING_MARKS.has(mark) && !(mark === "'" && afterWord)) {
-    quotes.push({ mark, at: words.length });
+    scan.quotes.marks.push({ mark });
   }
-  words.push(mark);
+  keep(scan, mark);
 }
 
 function takeTag(scan: BlockScan, match: RegExpExecArray): void {
   const element = match.groups?.['element']?.toLowerCase() ?? '';
   if (!QUOTATION_ELEMENTS.has(element)) {
-    keep(scan, match[0]);
+    keep(scan, QUOTE_MARK);
     return;
   }
   const opened = scan.open.lastIndexOf(element);
@@ -163,15 +172,15 @@ function takeToken(scan: BlockScan, match: RegExpExecArray): void {
     takeTag(scan, match);
   } else if (groups['comment'] !== undefined || groups['span'] !== undefined) {
     keep(scan, QUOTE_MARK);
-  } else if (groups['mark'] !== undefined && shows(scan)) {
+  } else if (groups['mark'] !== undefined) {
     takeMark(scan, match);
   } else {
     keep(scan, match[0]);
   }
 }
 
-function ownInlineWordsOf(source: string, open: string[]): string {
-  const scan: BlockScan = { words: [], quotes: [], open, quoted: false };
+function ownInlineWordsOf(source: string, open: string[], quotes: QuoteState): string[] {
+  const scan: BlockScan = { words: [], quotes, open, quoted: false };
   let end = 0;
   for (const match of source.matchAll(INLINE_TOKEN)) {
     keep(scan, source.slice(end, match.index));
@@ -179,28 +188,58 @@ function ownInlineWordsOf(source: string, open: string[]): string {
     end = match.index + match[0].length;
   }
   keep(scan, source.slice(end));
-  return scan.words.join('');
+  return scan.words;
 }
 
 function ownWordsOf(markdown: string): string {
-  const lines = markdown.split('\n');
+  const masked = maskReferenceDefinitions(markdown);
+  const lines: (string | readonly string[])[] = masked.split('\n');
   const open: string[] = [];
-  const walker = new Parser().parse(markdown).walker();
+  const quotes: QuoteState = { marks: [], buffered: [] };
+  const walker = new Parser().parse(masked).walker();
   for (let step = walker.next(); step !== null; step = walker.next()) {
     const { node, entering } = step;
     if (!entering || !MASKED_BLOCKS.has(node.type)) continue;
     const [[start, column], [end]] = node.sourcepos;
     const [head = '', ...tail] = lines.slice(start - 1, end);
-    let words = QUOTE_MARK;
+    let words: readonly string[] = [QUOTE_MARK];
     if (node.type === 'block_quote') {
       walker.resumeAt(node, false);
     } else if (node.type !== 'code_block') {
-      words = ownInlineWordsOf([head.slice(column - 1), ...tail].join('\n'), open);
+      words = ownInlineWordsOf([head.slice(column - 1), ...tail].join('\n'), open, quotes);
     } else if (node.info !== null && open.length === 0) {
-      words = [QUOTE_MARK, ownWordsOf(node.literal ?? ''), QUOTE_MARK].join('\n');
+      words = [QUOTE_MARK, ownWordsOf(node.literal ?? ''), QUOTE_MARK];
     }
     lines.fill('', start - 1, end);
-    lines[start - 1] = `${head.slice(0, column - 1)}${words}`;
+    lines[start - 1] = [head.slice(0, column - 1), ...words];
+  }
+  for (const { words, text } of quotes.buffered) words.push(text);
+  return lines.map((line) => (typeof line === 'string' ? line : line.join(''))).join('\n');
+}
+
+function maskReferenceDefinitions(markdown: string): string {
+  const lines = markdown.split('\n');
+  let fence: { readonly mark: string; readonly size: number } | undefined;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    const fenceLine = /^[ ]{0,3}(?<mark>`{3,}|~{3,})/u.exec(line)?.groups?.['mark'];
+    if (fence !== undefined) {
+      if (fenceLine?.[0] === fence.mark[0] && (fenceLine.length ?? 0) >= fence.size) {
+        fence = undefined;
+      }
+      continue;
+    }
+    if (fenceLine !== undefined) {
+      fence = { mark: fenceLine, size: fenceLine.length };
+      continue;
+    }
+    if (!/^[ ]{0,3}\[[^\]\n]+\]:/u.test(line)) continue;
+    lines[index] = '';
+    const next = lines[index + 1] ?? '';
+    if (/^[ \t]+\S/u.test(next)) {
+      index += 1;
+      lines[index] = '';
+    }
   }
   return lines.join('\n');
 }
