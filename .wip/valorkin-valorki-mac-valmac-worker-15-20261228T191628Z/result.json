@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20261228T191628Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Added the spec for the shared config of packages/stream. Both SPC-01 rows and SPC-02 fail with AssertionError; SPC-03 and SPC-04 are regression cases and pass. Frozen stream specs unchanged.",
+  "verification": "Scenario for criterion 17: a person changes a shared default, and stream build and tests must run again with the same effective options. inputs/test-report-r1.md: 5 tests, 3 failed with AssertionError. SPC-01 (rslib and rstest rows): each config lacks the import of its shared JSON file. SPC-02: 4 unwatched target and file pairs where none are expected. SPC-03 and SPC-04 [regression] pass. The logs in inputs/target-runs show exit code 0 for tools-repo-checks typecheck and lint (warnings name other files only) and 0 changed-lint findings in 18 files. Criteria 1 to 16 and 18 to 24: this round changes no stream source or stream spec, and they were not run again here; the plan maps them to the existing stream cases.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "5b07878bc6fa756f9628753e5d800ec8f68943df",
+    "message": "test(stream): check the shared package config of packages/stream and its cache inputs"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

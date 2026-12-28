@@ -1,0 +1,248 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T19:33:06.963Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-287-2/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 5,
+    "failedTests": 3,
+    "passedTests": 2,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 371,
+    "build": 31,
+    "tests": 340
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/stream-package-config.spec.ts :: the shared package config of packages/stream > [SPC-01] rslib.config.ts imports its shared options from tools/rslib/library.json
+
+repro:
+
+```bash
+pnpm exec rstest 'test/stream-package-config.spec.ts' --testNamePattern 'the shared package config of packages/stream > \[SPC-01\] rslib\.config\.ts imports its shared options from tools/rslib/library\.json'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/stream-package-config.spec.ts",
+  "project": "rstest",
+  "fullName": "the shared package config of packages/stream > [SPC-01] rslib.config.ts imports its shared options from tools/rslib/library.json",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'@rslib…' to contain 'import library from \\'../../tools/rsl…'",
+      "topFrame": {
+        "file": "test/stream-package-config.spec.ts",
+        "line": 62,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/stream-package-config.spec.ts",
+      "line": 62
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- import library from '../../tools/rslib/library.json' with { type: 'json' };
++ import { defineConfig } from '@rslib/core';
++ // workaround: #917
++ import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
++
++ export default defineConfig({
++   lib: [{ format: 'esm', bundle: false, syntax: 'es2022', dts: { bundle: false } }],
++   source: {
++     entry: { index: ['./src/**/*.ts'] },
++     tsconfigPath: './tsconfig.dts.json',
++     define: loweredUsing,
++   },
++   output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
++ });
++
+```
+
+codeFrame (error 1):
+
+```text
+60 |   ])('[SPC-01] %s imports its shared options from %s', (config, library) => {
+61 |     const text = readFileSync(path.join(ROOT, STREAM, config), 'utf8');
+62 |     expect(text).toContain(importOf(library));
+   |                  ^
+63 |   });
+64 | 
+```
+
+### [F02] test/stream-package-config.spec.ts :: the shared package config of packages/stream > [SPC-01] rstest.config.ts imports its shared options from tools/rstest/library.json
+
+repro:
+
+```bash
+pnpm exec rstest 'test/stream-package-config.spec.ts' --testNamePattern 'the shared package config of packages/stream > \[SPC-01\] rstest\.config\.ts imports its shared options from tools/rstest/library\.json'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/stream-package-config.spec.ts",
+  "project": "rstest",
+  "fullName": "the shared package config of packages/stream > [SPC-01] rstest.config.ts imports its shared options from tools/rstest/library.json",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import { defineConfig } from \\'@rstes…' to contain 'import library from \\'../../tools/rst…'",
+      "topFrame": {
+        "file": "test/stream-package-config.spec.ts",
+        "line": 62,
+        "column": 18,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/stream-package-config.spec.ts",
+      "line": 62
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- import library from '../../tools/rstest/library.json' with { type: 'json' };
++ import { defineConfig } from '@rstest/core';
++
++ export default defineConfig({
++   include: ['test/**/*.spec.ts'],
++   testEnvironment: 'node',
++   passWithNoTests: true,
++   resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
++ });
++
+```
+
+codeFrame (error 1):
+
+```text
+60 |   ])('[SPC-01] %s imports its shared options from %s', (config, library) => {
+61 |     const text = readFileSync(path.join(ROOT, STREAM, config), 'utf8');
+62 |     expect(text).toContain(importOf(library));
+   |                  ^
+63 |   });
+64 | 
+```
+
+### [F03] test/stream-package-config.spec.ts :: the shared package config of packages/stream > [SPC-02] both shared files are cache inputs of the build and of the tests
+
+repro:
+
+```bash
+pnpm exec rstest 'test/stream-package-config.spec.ts' --testNamePattern 'the shared package config of packages/stream > \[SPC-02\] both shared files are cache inputs of the build and of the tests'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/stream-package-config.spec.ts",
+  "project": "rstest",
+  "fullName": "the shared package config of packages/stream > [SPC-02] both shared files are cache inputs of the build and of the tests",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(4) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/stream-package-config.spec.ts",
+        "line": 71,
+        "column": 23,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/stream-package-config.spec.ts",
+      "line": 71
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "build: tools/rslib/library.json",
++   "build: tools/rstest/library.json",
++   "test: tools/rslib/library.json",
++   "test: tools/rstest/library.json",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+69 |         .map((library) => `${target}: ${library}`),
+70 |     );
+71 |     expect(unwatched).toStrictEqual([]);
+   |                       ^
+72 |   });
+73 | 
+```
+
