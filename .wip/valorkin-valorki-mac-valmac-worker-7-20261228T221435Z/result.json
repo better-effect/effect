@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T221435Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "The owner update requires a report entry and a generated migrate-preset warning for the deprecated jitter range. #498 delivered the table. #347 supplies the report reader and #1471 generates the warning. Both are open. Keep #844 in plan until those outputs can be tested.",
+  "cause": "At 322abd1393, CLI rowOf drops replacement, the report lacks a compat section and the migrate preset lacks generated warnings. DL-236 requires both outputs to come from the shared table. #844 needs #347 to read markers and render the report, and #1471 to generate the preset warning for the deprecated jitter range.",
+  "verification": "Read the 6 Dec update in inputs/issue-comments.json, the #473 and #357 plans, DL-371, DL-121, DL-236 and DL-603 in docs/architecture/arc42/D1.md, and S-schedule-05. A team migrating Schedule.jittered must see jitter(policy, { min: 0.8, max: 1.2 }), the deprecated range and the less-than-1-ms rounding difference in its report, plus a preset warning. jitteredWith preserves supplied bounds and fills missing bounds individually. packages/schedule/src/policies.ts implements the range. packages/lint/src/mapping/seed-module-entries.ts lacks both rows. packages/lint/src/compat/table.ts supplies metadata and compatMarker only. inputs/issue-498.md confirms the table landed. inputs/issue-347.md criteria 4–7 identify the missing report and warning consumers, and inputs/search-1.json confirms #1471 is open. inputs/plan-base-check.txt exited 1 on the stub's absent Base line. inputs/changed-lint.txt says it did not run. No tests or gates claimed.",
+  "effects": [
+    {
+      "kind": "add-dependency",
+      "blocker": 347
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 1471
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20261228T221435Z outcome=blocked off-path=0 tokens=1378844 tokens-in=64272 tokens-cached=1310276 tokens-out=4296 cost=1.1952 price=2026-12-24 usage=reported issue=844 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-28T22:14:58Z ended=2026-12-28T22:19:19Z agent-s=125 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/review/acceptance-criterion-rewording.md
+steps: claim-an-item:75,in-plan:186
+self-check: no worktree
+cause: At 322abd1393, CLI rowOf drops replacement, the report lacks a compat section and the migrate preset lacks generated warnings. DL-236 requires both outputs to come from the shared table. #844 needs #347 to read markers and render the report, and #1471 to generate the preset warning for the deprecated jitter range.
+summary: The owner update requires a report entry and a generated migrate-preset warning for the deprecated jitter range. #498 delivered the table. #347 supplies the report reader and #1471 generates the warning. Both are open. Keep #844 in plan until those outputs can be tested.
