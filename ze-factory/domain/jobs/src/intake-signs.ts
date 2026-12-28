@@ -30,7 +30,7 @@ const PLAIN_TEXT_BEFORE = Object.freeze(
   /(?:[*_]{0,3}[\p{L}\p{N}(](?:[^`<>"“”„‟«»‘’‚‛‹›~$|&\\[\]\t']|(?<=\p{L})['’](?=\p{L}))*[.!?][*_]{0,3} {1,4})?/u,
 );
 const EXACT_SENTENCE = Object.freeze(
-  /(?:\*\*|__|[*_])?(?:A person|The owner) builds this(?: issue\b(?![-'’]| *\?)|(?=[.!*_]|$))/u,
+  /(?:\*\*|__|[*_])?(?:A person|The owner) builds this(?: issue\b(?!-|'|’|[*_ ]*\?)|(?=[.!*_]|$)(?!(?:[*_ ]*\?)))/u,
 );
 const PERSON_LINE = Object.freeze(
   new RegExp(
@@ -44,7 +44,7 @@ const LONGEST_COMMAND = 1000;
 const START = Object.freeze(
   /^gh (?:api|pr view|pr checks|pr list|run view|run list|issue view|issue list)(?:\s|$)/u,
 );
-const PLAIN_COMMAND = Object.freeze(/^(?:[^'"\\;&|<>`$]|'[^']*'|"(?:[^"\\`$]|\\.)*")*$/u);
+const PLAIN_COMMAND = Object.freeze(/^(?:[^'"\\;&|<>`$~*?[()!]|'[^']*'|"(?:[^"\\`$]|\\.)*")*$/u);
 const words = (): RegExp => /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"])+/gu;
 const quoted = (): RegExp => /'([^']*)'|"((?:[^"\\]|\\.)*)"/gu;
 const substitutions = (): RegExp => /\$\(([^()`$]*)\)/gu;
