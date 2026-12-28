@@ -410,10 +410,6 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   });
 }
 
-function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
-  return placement.kind === 'library' ? placement.folder : undefined;
-}
-
 function rerunCommand(options: CheckOptions): string {
   const size = options.batchSize === undefined ? '' : ` --batch-size ${String(options.batchSize)}`;
   return `better-effect check --format=agent${size}`;
@@ -470,6 +466,10 @@ const withSites =
       if (sites.length === 0) return result;
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
+
+function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
+  return placement.kind === 'library' ? placement.folder : undefined;
+}
 
 async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
   const path = join(cwd, folder);
