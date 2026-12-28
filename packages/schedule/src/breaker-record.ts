@@ -31,8 +31,6 @@ export type Admission =
   | { readonly record: BreakerRecord; readonly ticket: Ticket; readonly retryAfter?: undefined }
   | { readonly record: BreakerRecord; readonly retryAfter: number; readonly ticket?: undefined };
 
-const HALF_GAP_AND_MORE = (Number.EPSILON / 2) * (1 + Number.EPSILON);
-
 export const FRESH_RECORD: BreakerRecord = Object.freeze({
   state: 'closed',
   period: 0,
@@ -76,15 +74,48 @@ function after(period: number): number {
   return period === Number.MAX_SAFE_INTEGER ? 0 : period + 1;
 }
 
+function twoSumError(left: number, right: number, sum: number): number {
+  const rightVirtual = sum - left;
+  const leftVirtual = sum - rightVirtual;
+  return left - leftVirtual + (right - rightVirtual);
+}
+
+function twoDiff(left: number, right: number): { readonly value: number; readonly error: number } {
+  const value = left - right;
+  const rightVirtual = left - value;
+  const leftVirtual = value + rightVirtual;
+  return {
+    value,
+    error: left - leftVirtual + (rightVirtual - right),
+  };
+}
+
+function nextUp(value: number): number {
+  if (value === 0) return Number.MIN_VALUE;
+  const bits = new DataView(new ArrayBuffer(8));
+  bits.setFloat64(0, value);
+  bits.setBigUint64(0, bits.getBigUint64(0) + (value > 0 ? 1n : -1n));
+  return bits.getFloat64(0);
+}
+
 function deadline(now: number, wait: number): number {
   const sum = now + wait;
-  const lost = Math.min(now, wait) - (sum - Math.max(now, wait));
-  if (lost <= 0) return sum;
-  return Math.min(sum + sum * HALF_GAP_AND_MORE, Number.MAX_VALUE);
+  if (!Number.isFinite(sum)) return Number.MAX_VALUE;
+  return twoSumError(now, wait, sum) > 0 ? nextUp(sum) : sum;
 }
 
 export function waitLeft(record: BreakerRecord, limits: Limits, now: number): number {
-  return Math.ceil(Math.max(limits.open - (now - record.openedAt), 0));
+  const elapsed = twoDiff(now, record.openedAt);
+  if (!Number.isFinite(elapsed.value)) {
+    return elapsed.value > 0 ? 0 : Number.MAX_VALUE;
+  }
+  const remaining = twoDiff(limits.open, elapsed.value);
+  const error = remaining.error - elapsed.error;
+  if (remaining.value < 0 || (remaining.value === 0 && error <= 0)) return 0;
+  const roundedUp = Math.ceil(remaining.value);
+  return Number.isInteger(remaining.value) && error > 0
+    ? Math.min(roundedUp + 1, Number.MAX_VALUE)
+    : roundedUp;
 }
 
 function admitTrial(record: BreakerRecord, limits: Limits, now: number): Admission {
