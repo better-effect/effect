@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T152240Z",
+  "outcome": "failed",
+  "releaseReason": "stopped",
+  "step": "write-the-backbone",
+  "summary": "The conflict with main is not cleared and no file of the worktree changed. Step one asks for main's text in each conflicted file, including a 12,384-line pnpm-lock.yaml, and this worker has no tool that copies a file.",
+  "cause": "environment: the conflict with main is NOT cleared. The worker has only read, search, write and edit tools. It would have to retype about 19,700 lines of copies plus 3 files with no copy, which it cannot do reliably. A copy by the director or a session with a shell can.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/write-the-backbone.md",
+        "missing": "a way to put main's text into large conflicted files, such as a file copy by the agent-director"
+      }
+    ]
+  }
+}
