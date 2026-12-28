@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import ts, {
+  ModuleKind,
   ModuleResolutionKind,
   findConfigFile,
   flattenDiagnosticMessageText,
@@ -137,10 +138,44 @@ function selectedCandidate({ path }: FoundConfig, file: string): boolean {
   return parsed.fileNames.some((name) => resolve(name) === candidate);
 }
 
+function nodeNextUsesEsm(folder: string): boolean {
+  let directory = resolve(folder);
+  while (true) {
+    const manifest = join(directory, 'package.json');
+    if (hasFile(manifest)) {
+      const text = readText(manifest);
+      if (text === undefined) return false;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        return (
+          typeof parsed === 'object' && parsed !== null && Reflect.get(parsed, 'type') === 'module'
+        );
+      } catch {
+        return false;
+      }
+    }
+    const parent = dirname(directory);
+    if (parent === directory) return false;
+    directory = parent;
+  }
+}
+
+function moduleAcceptsHelper(config: FoundConfig, folder: string): boolean {
+  const { module, verbatimModuleSyntax } = config.options;
+  if (
+    verbatimModuleSyntax !== true ||
+    (module !== ModuleKind.Node16 && module !== ModuleKind.NodeNext)
+  ) {
+    return true;
+  }
+  return nodeNextUsesEsm(dirname(join(folder, NO_RETRY_FILE)));
+}
+
 function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolean): boolean {
   const { options, files } = config;
   const isFixed = options.composite === true || files.length === 0;
   if (isFixed && !isDetected) return false;
+  if (!moduleAcceptsHelper(config, folder)) return false;
   if (options.composite === true && !selectedCandidate(config, join(folder, NO_RETRY_FILE))) {
     return false;
   }

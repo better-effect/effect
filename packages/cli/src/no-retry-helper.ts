@@ -17,19 +17,24 @@ import type {
   Statement,
   Type,
   TypeChecker,
+  TypeParameter,
+  TypeReference,
   TypeNode,
   VariableDeclaration,
   VariableStatement,
 } from 'typescript';
 import {
   NodeFlags,
+  ObjectFlags,
   ScriptTarget,
   SymbolFlags,
   SyntaxKind,
+  TypeFlags,
   createProgram,
   createSourceFile,
   forEachChild,
   isArrowFunction,
+  isArrayTypeNode,
   isBindingElement,
   isBlock,
   isCallExpression,
@@ -47,11 +52,9 @@ import {
   isNamedExports,
   isNamedImports,
   isNamedTupleMember,
-  isArrayTypeNode,
   isOptionalTypeNode,
   isParenthesizedExpression,
   isParenthesizedTypeNode,
-  isTupleTypeNode,
   isParameter,
   isRestTypeNode,
   isReturnStatement,
@@ -59,6 +62,7 @@ import {
   isTypeAliasDeclaration,
   isTypeOperatorNode,
   isTypeReferenceNode,
+  isTupleTypeNode,
   isVariableDeclaration,
   isVariableStatement,
   transpileModule,
@@ -176,10 +180,12 @@ function hasModifier(node: FunctionDeclaration | VariableStatement, kind: Syntax
 function constFunctions(statement: VariableStatement, name: string): readonly HelperFunction[] {
   const { declarations, flags } = statement.declarationList;
   if ((flags & NodeFlags.Const) === 0 || (flags & NodeFlags.Using) !== 0) return [];
-  return declarations.flatMap(({ name: binding, type, initializer }) => {
+  return declarations.flatMap(({ name: binding, initializer }) => {
     const isNamed = isIdentifier(binding) && binding.text === name;
-    if (!isNamed || type !== undefined || initializer === undefined) return [];
-    return isArrowFunction(initializer) || isFunctionExpression(initializer) ? [initializer] : [];
+    if (!isNamed || initializer === undefined) return [];
+    let value = initializer;
+    while (isParenthesizedExpression(value)) value = value.expression;
+    return isArrowFunction(value) || isFunctionExpression(value) ? [value] : [];
   });
 }
 
@@ -219,23 +225,31 @@ function unwrapped(type: TypeNode): TypeNode {
 const isOpenType = (type: Type, checker: TypeChecker): boolean =>
   type === checker.getUnknownType() || type === checker.getAnyType();
 
-function takesAnyResult(result: Type, helper: HelperFunction, checker: TypeChecker): boolean {
+function takesAnyResult(
+  result: Type,
+  parameters: readonly TypeParameter[],
+  checker: TypeChecker,
+): boolean {
   if (isOpenType(result, checker)) return true;
-  return (helper.typeParameters ?? []).some(
-    ({ name, constraint }) =>
-      constraint === undefined && checker.getTypeAtLocation(name) === result,
-  );
+  return parameters.some((parameter) => {
+    if (parameter !== result) return false;
+    const constraint = checker.getBaseConstraintOfType(parameter);
+    return constraint === undefined || isOpenType(constraint, checker);
+  });
 }
 
 function takesGeneratedClassifier(
   type: Type,
-  helper: HelperFunction,
+  parameters: readonly TypeParameter[],
   checker: TypeChecker,
 ): boolean {
   const signatures = type.getCallSignatures();
   const [signature] = signatures;
   if (signatures.length !== 1 || signature === undefined) return false;
   if (signature.typeParameters !== undefined || signature.thisParameter !== undefined) return false;
+  if (type.getProperties().some((property) => (property.flags & SymbolFlags.Optional) === 0)) {
+    return false;
+  }
   const [cause] = signature.parameters;
   if (cause === undefined || !isOpenType(checker.getTypeOfSymbol(cause), checker)) return false;
   const parameter = cause.valueDeclaration;
@@ -243,7 +257,7 @@ function takesGeneratedClassifier(
     parameter !== undefined &&
     isParameter(parameter) &&
     isPositional(parameter) &&
-    takesAnyResult(signature.getReturnType(), helper, checker)
+    takesAnyResult(signature.getReturnType(), parameters, checker)
   );
 }
 
@@ -255,31 +269,45 @@ function isClassifierParameter(helper: HelperFunction, checker: TypeChecker): bo
   const source = type ?? initializer;
   return (
     source === undefined ||
-    takesGeneratedClassifier(checker.getTypeAtLocation(source), helper, checker)
+    takesGeneratedClassifier(
+      checker.getTypeAtLocation(source),
+      (helper.typeParameters ?? []).map(
+        ({ name }) => checker.getTypeAtLocation(name) as TypeParameter,
+      ),
+      checker,
+    )
   );
 }
 
-function mayBeAbsent(element: TypeNode, allowsEmpty: (type: TypeNode) => boolean): boolean {
-  if (isNamedTupleMember(element)) {
-    if (element.questionToken !== undefined) return true;
-    return element.dotDotDotToken !== undefined && allowsEmpty(element.type);
+function semanticRestAllowsEmpty(type: Type, seen: readonly Type[] = []): boolean {
+  if (seen.includes(type)) return false;
+  const nested = [...seen, type];
+  if ((type.flags & TypeFlags.Union) !== 0) {
+    return (type as Type & { readonly types: readonly Type[] }).types.some((part) =>
+      semanticRestAllowsEmpty(part, nested),
+    );
   }
-  return isOptionalTypeNode(element) || (isRestTypeNode(element) && allowsEmpty(element.type));
+  if ((type.flags & TypeFlags.Object) === 0) return false;
+  const object = type as ObjectType;
+  if ((object.objectFlags & ObjectFlags.Tuple) !== 0) {
+    return (type as TypeReference).target.minLength === 0;
+  }
+  if ((object.objectFlags & ObjectFlags.Reference) !== 0) {
+    const target = (type as TypeReference).target;
+    const name = target.symbol?.getName();
+    return name === 'Array' || name === 'ReadonlyArray';
+  }
+  return false;
 }
 
-function referenceAllowsEmpty(
-  type: TypeNode,
-  checker: TypeChecker,
-  allowsEmpty: (type: TypeNode) => boolean,
-): boolean {
-  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
-  const { text } = type.typeName;
-  const local = checker.resolveName(text, type, SymbolFlags.Type | SymbolFlags.Alias, true);
-  if (local === undefined) {
-    return (text === 'Array' || text === 'ReadonlyArray') && type.typeArguments?.length === 1;
+function mayBeAbsent(type: TypeNode, checker: TypeChecker, seen: readonly TypeNode[]): boolean {
+  if (isNamedTupleMember(type)) {
+    if (type.questionToken !== undefined) return true;
+    return type.dotDotDotToken !== undefined && restAllowsEmpty(type.type, checker, seen);
   }
-  const alias = local.declarations?.find(isTypeAliasDeclaration);
-  return alias !== undefined && allowsEmpty(alias.type);
+  return (
+    isOptionalTypeNode(type) || (isRestTypeNode(type) && restAllowsEmpty(type.type, checker, seen))
+  );
 }
 
 function restAllowsEmpty(
@@ -287,15 +315,26 @@ function restAllowsEmpty(
   checker: TypeChecker,
   seen: readonly TypeNode[] = [],
 ): boolean {
+  if (semanticRestAllowsEmpty(checker.getTypeFromTypeNode(type))) return true;
   if (seen.includes(type)) return false;
-  const recur = (inner: TypeNode): boolean => restAllowsEmpty(inner, checker, [...seen, type]);
+  const nested = [...seen, type];
+  const recur = (inner: TypeNode): boolean => restAllowsEmpty(inner, checker, nested);
   if (isArrayTypeNode(type)) return true;
   if (isParenthesizedTypeNode(type)) return recur(type.type);
   if (isTypeOperatorNode(type)) {
     return type.operator === SyntaxKind.ReadonlyKeyword && recur(type.type);
   }
-  if (isTupleTypeNode(type)) return type.elements.every((element) => mayBeAbsent(element, recur));
-  return referenceAllowsEmpty(type, checker, recur);
+  if (isTupleTypeNode(type)) {
+    return type.elements.every((element) => mayBeAbsent(element, checker, nested));
+  }
+  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
+  const { text } = type.typeName;
+  const local = checker.resolveName(text, type, SymbolFlags.Type | SymbolFlags.Alias, true);
+  if (local === undefined) {
+    return (text === 'Array' || text === 'ReadonlyArray') && type.typeArguments?.length === 1;
+  }
+  const alias = local.declarations?.find(isTypeAliasDeclaration);
+  return alias !== undefined && recur(alias.type);
 }
 
 function isOptional(parameter: ParameterDeclaration, checker: TypeChecker): boolean {
@@ -309,6 +348,34 @@ function takesOneClassifier(helper: HelperFunction, checker: TypeChecker): boole
     isClassifierParameter(helper, checker) &&
     helper.parameters.slice(1).every((parameter) => isOptional(parameter, checker))
   );
+}
+
+function takesOneClassifierType(type: Type, checker: TypeChecker): boolean {
+  const signatures = type.getCallSignatures();
+  const [signature] = signatures;
+  if (signatures.length !== 1 || signature === undefined || signature.thisParameter !== undefined) {
+    return false;
+  }
+  const [classifier] = signature.parameters;
+  if (classifier === undefined) return false;
+  const classifierType = checker.getTypeOfSymbol(classifier);
+  const parameters = signature.typeParameters ?? [];
+  return (
+    takesGeneratedClassifier(classifierType, parameters, checker) &&
+    signature.parameters.slice(1).every((parameter) => {
+      const declaration = parameter.valueDeclaration;
+      return (
+        declaration !== undefined && isParameter(declaration) && isOptional(declaration, checker)
+      );
+    })
+  );
+}
+
+function exposedConstType(helper: HelperFunction, checker: TypeChecker): boolean {
+  let parent = helper.parent;
+  while (parent !== undefined && !isVariableDeclaration(parent)) parent = parent.parent;
+  if (parent === undefined || parent.type === undefined) return true;
+  return takesOneClassifierType(checker.getTypeAtLocation(parent.name), checker);
 }
 
 function isPlainFunction(helper: HelperFunction): boolean {
@@ -373,5 +440,9 @@ export function isUsableHelper(text: string): boolean {
   const helper = exportedHelper(file);
   if (helper?.body === undefined || !isPlainFunction(helper)) return false;
   const checker = checkerOf(file);
-  return takesOneClassifier(helper, checker) && givesAirlock(helper, helper.body, checker);
+  return (
+    takesOneClassifier(helper, checker) &&
+    exposedConstType(helper, checker) &&
+    givesAirlock(helper, helper.body, checker)
+  );
 }
