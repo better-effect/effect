@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T193320Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "The proposed bothShapes helper passed all three prototype cases. Adding its required page exposed a doc generator conflict with DL-608. Record the probes and wait for #5356 before plan review.",
+  "cause": "Open #5356 must filter shared kernel exports during generation and checking. Adding the DL-616 helper page triggers DP-15, which demands duplicate kernel pages for op and fakeClock in violation of DL-608. DL-217 requires the new export to have a page.",
+  "verification": "inputs/issue-comments.json records DL-616. inputs/issue-3180-comments.json confirms DL-608 and inputs/issue-5356.md identifies the open filter issue. At 60d0577fa71173c8acbb21cd72ef3b06c4af0225, inputs/test-report-r2.md shows DP-15 failed (1/8), and inputs/test-runs/r2-1-doc-pages-current.spec.ts.log lists op.md and fake-clock.md as missing in kernel despite existing core and test pages. inputs/test-report-r2-6.md shows RED failures of 4/26, 3/18 and 3/3. inputs/test-report-r2-5.md shows 3/3 passed for the helper prototype. On 6a062344772cf27bef83f32bf0d9cc765b4fcddf the r2-2, r2-3 and r2-4 logs in inputs/target-runs report kernel lint exit 0 with warnings, changed-lint 7 files and 0 findings, kernel typecheck exit 0. No full check or GREEN gate tests ran. The initial plan-base check exited 1 because the request lacks a Base line.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/prerequisite.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 5356
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
