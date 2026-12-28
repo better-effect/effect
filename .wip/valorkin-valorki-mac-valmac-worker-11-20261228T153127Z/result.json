@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T153127Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "Hand the frozen main conflicts to RED for rebaseline; preserve the worktree repairs for the next step.",
+  "verification": "Read main-conflicts.md and its refreshed main-side copies. Replaced packages/lint/docs/rule-name.md, packages/lint/etc/lint.api.md, and packages/lint/src/types.ts with those copies; left the three frozen files untouched. Fixed the reported TS2739 by narrowing messageParts to the fields it reads, and fixed TS2304 by returning the destructured severity. The director's logs show both API report targets failed on those diagnostics; gen:lint-config failed in the same round, and tools:rules-page is not an available Nx target. No tests or post-repair gates were run here. The dispute body names the three frozen paths and the required RED rebaseline, with the lack of merged-tree changed-lint measurements recorded explicitly.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute",
+      "bodyFile": "dispute.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "red",
+      "row": "green-dispute"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/codes.md",
+      "ai-sdlc/responsibilities/green/dispute-a-frozen-test.md"
+    ],
+    "offPath": []
+  }
+}
