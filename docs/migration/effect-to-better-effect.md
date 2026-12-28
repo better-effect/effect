@@ -428,6 +428,14 @@ The built rules of the preset migrate-from-effect.
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
 | `no-instant-network-retry` | A retry of a network call has no delay, so a failing service is hit again at once | Add `delay: <milliseconds>` to the retry options | warn | recommended, strict, migrate-from-effect |
 | `no-leaked-secret` | `reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret<br>`reveal(...)` is called in a file that is not listed in `allowRevealIn` | call `reveal` only at the last step, at the boundary that needs the raw value<br>move the `reveal(...)` call into a file listed in `allowRevealIn` | error | recommended, strict, migrate-from-effect |
+| `no-legacy-airlock-no-retry` | `retryOnError: false` keeps Effect's no-retry behaviour for this airlock | remove `retryOnError: false` to retry the failures marked transient | warn | migrate-from-effect |
+| `no-legacy-build-not-retried` | `onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again | remove `onBuildFailure: 'keep'` to build again on the next use | warn | migrate-from-effect |
+| `no-legacy-fixed-window` | `algorithm: 'fixed-window'` keeps Effect's rate-limit counting | remove `algorithm: 'fixed-window'` to use the token bucket | warn | migrate-from-effect |
+| `no-legacy-sequential-concurrency` | `concurrency: 1` keeps Effect's one-at-a-time default here | remove `concurrency: 1` when these calls may run in parallel | warn | migrate-from-effect |
+| `no-legacy-tag-kind-codec` | This `z.codec` maps Effect's `_tag` to `kind` at the edge | remove `z.codec` once both sides use `kind` | warn | migrate-from-effect |
+| `no-legacy-unbounded-capacity` | This large `capacity` stands in for Effect's unbounded size | replace `capacity` with the size the workload needs | warn | migrate-from-effect |
+| `no-legacy-unbounded-retry` | `times: Infinity` keeps Effect's endless retry | replace `times: Infinity` with a bounded number of tries | warn | migrate-from-effect |
+| `no-legacy-wire-tag` | This `_tag` field keeps Effect's wire shape for errors | replace `_tag` with `name` once every receiver reads `name` | warn | migrate-from-effect |
 | `no-manual-release` | `release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped<br>The block that declares the binding already releases it | Declare it with `await using` and let the scope release it<br>Delete the manual `release()` call | warn | recommended, strict, migrate-from-effect |
 | `no-mixed-breakers` | This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules | remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker | error | recommended, strict, migrate-from-effect |
 | `no-mixed-rate-limiters` | This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules | remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter | error | recommended, strict, migrate-from-effect |
@@ -1739,6 +1747,40 @@ Failure tags identify one class (G1). Severity: error. Fix: rename one class; th
 ### rule-fallible-returns-result
 
 A function that can fail says so in its return type, and airlock files return Results (DL-557). Severity: warn. Fix: declare `Result<T, E>` as the return type of `{{fn}}`
+
+<!-- generated:compat -->
+### rule-no-legacy-sequential-concurrency
+
+`concurrency: 1` keeps Effect's one-at-a-time default here (DL-59, SP-01). Severity: warn. Fix: remove `concurrency: 1` when these calls may run in parallel.
+
+### rule-no-legacy-airlock-no-retry
+
+`retryOnError: false` keeps Effect's no-retry behaviour for this airlock (DL-54, DL-169, SP-09, SP-12). Severity: warn. Fix: remove `retryOnError: false` to retry the failures marked transient.
+
+### rule-no-legacy-build-not-retried
+
+`onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again (DL-93, DL-271). Severity: warn. Fix: remove `onBuildFailure: 'keep'` to build again on the next use.
+
+### rule-no-legacy-fixed-window
+
+`algorithm: 'fixed-window'` keeps Effect's rate-limit counting (DL-81, DV-40). Severity: warn. Fix: remove `algorithm: 'fixed-window'` to use the token bucket.
+
+### rule-no-legacy-wire-tag
+
+This `_tag` field keeps Effect's wire shape for errors (DL-96, DL-115). Severity: warn. Fix: replace `_tag` with `name` once every receiver reads `name`.
+
+### rule-no-legacy-tag-kind-codec
+
+This `z.codec` maps Effect's `_tag` to `kind` at the edge (DL-118). Severity: warn. Fix: remove `z.codec` once both sides use `kind`.
+
+### rule-no-legacy-unbounded-capacity
+
+This large `capacity` stands in for Effect's unbounded size (DL-109, SP-27, DV-44). Severity: warn. Fix: replace `capacity` with the size the workload needs.
+
+### rule-no-legacy-unbounded-retry
+
+`times: Infinity` keeps Effect's endless retry (DL-242). Severity: warn. Fix: replace `times: Infinity` with a bounded number of tries.
+<!-- /generated:compat -->
 
 ## offline-install
 
