@@ -67,6 +67,12 @@ function cellsOf(line: string): readonly string[] {
     .map((cell) => cell.trim());
 }
 
+function isTableStart(line: string, next: string): boolean {
+  if (!line.startsWith('|') || !line.endsWith('|')) return false;
+  if (!next.startsWith('|') || !next.endsWith('|')) return false;
+  return cellsOf(next).every((cell) => DIVIDER_CELL.test(cell));
+}
+
 function tableStartsIn(section: string): readonly number[] {
   const lines = section.split('\n');
   const starts: number[] = [];
@@ -78,16 +84,7 @@ function tableStartsIn(section: string): readonly number[] {
       continue;
     }
     if (inFence) continue;
-    const next = lines[index + 1] ?? '';
-    if (
-      line.startsWith('|') &&
-      line.endsWith('|') &&
-      next.startsWith('|') &&
-      next.endsWith('|') &&
-      cellsOf(next).every((cell) => DIVIDER_CELL.test(cell))
-    ) {
-      starts.push(index);
-    }
+    if (isTableStart(line, lines[index + 1] ?? '')) starts.push(index);
   }
   return starts;
 }
