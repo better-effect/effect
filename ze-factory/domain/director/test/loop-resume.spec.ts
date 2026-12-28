@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
-import { op, run, scope, settle, unwrap } from '@better-effect/kernel';
+import { op, run, scope, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
 import { DEFAULT_ROOM_POOL, HOME_FILES, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -186,11 +186,14 @@ describe('loop resume stop', () => {
         });
         const ended = await tasks.spawn(watch.guard(tick)).done;
         watch.close();
-        return unwrap(unwrap(ended));
+        return ended;
       }),
     );
     expect(ticks).toBe(0);
-    expect(unwrap(result)).toMatchObject({ exit: 76, reason: 'resume' });
+    expect(result).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'ok', value: { kind: 'ok', value: { exit: 76, reason: 'resume' } } },
+    });
   });
 
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
