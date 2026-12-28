@@ -152,6 +152,19 @@ describe('files of the spool', () => {
   });
 
   it('[SP-05] a new reply rings, also when it came before the wait, and a removed reply does not (valid, invalid)', async () => {
+    const reused = await watched('reused');
+    const reusedWaiting = rings(reused.bell, LATE_MS);
+    writeFileSync(path.join(reused.spool, 'a.json'), '{}');
+    reused.notify('a.json');
+    expect(await reusedWaiting).toBe(true);
+    const reusedGone = path.join(reused.spool, 'a.json');
+    rmSync(reusedGone);
+    reused.notify('a.json');
+    expect(await rings(reused.bell, QUIET_MS)).toBe(false);
+    writeFileSync(path.join(reused.spool, 'b.json'), '{}');
+    reused.notify('b.json');
+    expect(await rings(reused.bell, QUIET_MS)).toBe(true);
+
     const during = await watched('during');
     const waiting = rings(during.bell, LATE_MS);
     writeFileSync(path.join(during.spool, 'b.json'), '{}');
