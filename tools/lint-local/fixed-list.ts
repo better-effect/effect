@@ -322,7 +322,7 @@ function heldValues(
   const loop = declarator.parent.parent;
   if (loop?.type !== 'ForOfStatement') return [{ node: undefined, seen }];
   return valuesOf({ node: loop.right, seen }, sourceCode).flatMap((list) =>
-    list.row ? [list] : memberValues(list, undefined, sourceCode),
+    list.row === true ? [list] : memberValues(list, undefined, sourceCode),
   );
 }
 
@@ -395,6 +395,96 @@ function frozenArgument(node: ESTree.Node, sourceCode: SourceCode): ESTree.Node 
   return builtInName(node.callee, sourceCode) === FREEZE_CALLEE ? argument : undefined;
 }
 
+function valuesFromSet(
+  node: ESTree.NewExpression,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] {
+  const [input] = node.arguments;
+  if (input === undefined || input.type === 'SpreadElement') return [{ node: undefined, seen }];
+  return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
+    owner.node?.type === 'ArrayExpression'
+      ? contentsOf(owner, sourceCode).map((value) => ({ ...value, row: true }))
+      : [unknownValue(owner, sourceCode)],
+  );
+}
+
+function objectListingRows(
+  owner: Value,
+  listing: 'Object.values' | 'Object.entries',
+  sourceCode: SourceCode,
+): readonly Value[] {
+  if (owner.node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
+  const values = keysOf(owner, sourceCode).flatMap((key) => {
+    const value = namedValues(owner, key, sourceCode);
+    if (listing === 'Object.values') return value.map((entry) => ({ ...entry, row: true }));
+    return [
+      {
+        node: undefined,
+        seen: owner.seen,
+        row: true,
+        items: [[{ node: undefined, seen: owner.seen }], value],
+      },
+    ];
+  });
+  return hasUnknownObjectValue(owner, sourceCode)
+    ? [...values, { node: undefined, seen: owner.seen }]
+    : values;
+}
+
+function valuesFromObjectListing(
+  input: ESTree.Node,
+  listing: 'Object.values' | 'Object.entries',
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] {
+  return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
+    objectListingRows(owner, listing, sourceCode),
+  );
+}
+
+function arrayMethodRows(
+  callee: ESTree.MemberExpression,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] {
+  const method = keyOf(callee);
+  if (method !== 'values' && method !== 'entries') return [];
+  return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) => {
+    if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
+    const elements = contentsOf(owner, sourceCode);
+    if (method === 'values') return elements.map((value) => ({ ...value, row: true }));
+    return elements.map((value) => ({
+      node: undefined,
+      seen: owner.seen,
+      row: true,
+      items: [[{ node: undefined, seen: owner.seen }], [value]],
+    }));
+  });
+}
+
+function valuesFromCall(
+  node: ESTree.CallExpression,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] | undefined {
+  const [input] = node.arguments;
+  const listing = builtInName(node.callee, sourceCode);
+  if (
+    input !== undefined &&
+    input.type !== 'SpreadElement' &&
+    (listing === 'Object.values' || listing === 'Object.entries')
+  ) {
+    return valuesFromObjectListing(input, listing, seen, sourceCode);
+  }
+  const callee = bare(node.callee);
+  if (callee.type === 'MemberExpression') {
+    const rows = arrayMethodRows(callee, seen, sourceCode);
+    if (rows.length > 0) return rows;
+  }
+  return undefined;
+}
+
 function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value[] {
   if (node === undefined) return [{ node, seen }];
   const target = bare(node);
@@ -404,68 +494,19 @@ function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value
       memberValues(owner, keyOf(target), sourceCode),
     );
   }
-  if (target.type === 'AwaitExpression') {
+  if (target.type === 'AwaitExpression')
     return valuesOf({ node: target.argument, seen }, sourceCode);
-  }
   if (target.type === 'ConditionalExpression') {
     return [target.consequent, target.alternate].flatMap((branch) =>
       valuesOf({ node: branch, seen }, sourceCode),
     );
   }
   if (target.type === 'NewExpression' && builtInName(target.callee, sourceCode) === 'Set') {
-    const [input] = target.arguments;
-    return input === undefined || input.type === 'SpreadElement'
-      ? [{ node: undefined, seen }]
-      : valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
-          owner.node?.type === 'ArrayExpression'
-            ? contentsOf(owner, sourceCode).map((value) => ({ ...value, row: true }))
-            : [unknownValue(owner, sourceCode)],
-        );
+    return valuesFromSet(target, seen, sourceCode);
   }
   if (target.type === 'CallExpression') {
-    const callee = bare(target.callee);
-    const [input] = target.arguments;
-    if (input !== undefined && input.type !== 'SpreadElement') {
-      const listing = builtInName(target.callee, sourceCode);
-      if (listing === 'Object.values' || listing === 'Object.entries') {
-        return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) => {
-          if (owner.node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
-          const values = keysOf(owner, sourceCode).flatMap((key) => {
-            const value = namedValues(owner, key, sourceCode);
-            return listing === 'Object.values'
-              ? value.map((entry) => ({ ...entry, row: true }))
-              : [
-                  {
-                    node: undefined,
-                    seen: owner.seen,
-                    row: true,
-                    items: [[{ node: undefined, seen: owner.seen }], value],
-                  },
-                ];
-          });
-          return hasUnknownObjectValue(owner, sourceCode)
-            ? [...values, { node: undefined, seen: owner.seen }]
-            : values;
-        });
-      }
-    }
-    if (
-      callee.type === 'MemberExpression' &&
-      (keyOf(callee) === 'values' || keyOf(callee) === 'entries')
-    ) {
-      return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) => {
-        if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
-        const elements = contentsOf(owner, sourceCode);
-        return keyOf(callee) === 'values'
-          ? elements.map((value) => ({ ...value, row: true }))
-          : elements.map((value) => ({
-              node: undefined,
-              seen: owner.seen,
-              row: true,
-              items: [[{ node: undefined, seen: owner.seen }], [value]],
-            }));
-      });
-    }
+    const rows = valuesFromCall(target, seen, sourceCode);
+    if (rows !== undefined) return rows;
   }
   const frozen = frozenArgument(target, sourceCode);
   return frozen === undefined
