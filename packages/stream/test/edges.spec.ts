@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { fromReadableStream, map, toReadableStream } from '../src/index.ts';
 import { flush, throwNow } from '../../kernel/test/support/ops.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
-import { DONE, chunks, collect, counting, start, stop } from './support/sources.ts';
+import { DONE, chunks, collect, counting, scripted, start, stop } from './support/sources.ts';
 
 type Controller = ReadableStreamDefaultController<number>;
 
@@ -11,25 +11,69 @@ const STEPS: readonly number[] = Array.from({ length: 31 }, (_value, index) => i
 interface Stopped {
   readonly returned: PromiseSettledResult<unknown>;
   readonly locked: boolean;
+  readonly readSettled: boolean;
 }
 
-async function microtasks(count: number): Promise<void> {
-  for (let index = 0; index < count; index += 1) await Promise.resolve();
+interface OpenedRead {
+  readonly controllers: readonly Controller[];
+  readonly stream: ReadableStream<number>;
+  readonly iterator: AsyncIterator<number, unknown>;
+  readonly reading: Promise<IteratorResult<number, unknown>>;
+  readonly settled: Promise<PromiseSettledResult<IteratorResult<number, unknown>>[]>;
+  readonly readSettled: () => boolean;
 }
 
-async function stopAfter(count: number, act: (controller: Controller) => void): Promise<Stopped> {
+function openRead(): OpenedRead {
   const controllers: Controller[] = [];
   const stream = chunks((controller) => {
     controllers.push(controller);
   });
   const iterator = start(fromReadableStream(stream));
-  const waiting = Promise.allSettled([iterator.next()]);
+  const reading = iterator.next();
+  const probe = settledProbe(reading);
+  return {
+    controllers,
+    stream,
+    iterator,
+    reading,
+    settled: Promise.allSettled([reading]),
+    readSettled: () => probe.isDone(),
+  };
+}
+
+async function stopAfter(count: number, act: (controller: Controller) => void): Promise<Stopped> {
+  const opened = openRead();
   await flush();
-  for (const controller of controllers) act(controller);
-  await microtasks(count);
-  const [returned] = await Promise.allSettled([stop(iterator)]);
-  await waiting;
-  return { returned, locked: stream.locked };
+  for (const controller of opened.controllers) act(controller);
+  for (let step = 0; step < count; step += 1) {
+    await Promise.resolve();
+  }
+  const readSettled = opened.readSettled();
+  const [returned] = await Promise.allSettled([stop(opened.iterator)]);
+  await opened.settled;
+  return { returned, locked: opened.stream.locked, readSettled };
+}
+
+async function stopAfterRead(act: (controller: Controller) => void): Promise<Stopped> {
+  const opened = openRead();
+  await flush();
+  for (const controller of opened.controllers) act(controller);
+  await opened.settled;
+  const [returned] = await Promise.allSettled([stop(opened.iterator)]);
+  return { returned, locked: opened.stream.locked, readSettled: true };
+}
+
+function expectFailureStop(stopped: Stopped, boom: Error, label: string): void {
+  expect(stopped.locked, label).toBe(false);
+  if (stopped.readSettled) {
+    expect(stopped.returned, label).toStrictEqual({ status: 'fulfilled', value: DONE });
+    return;
+  }
+  if (stopped.returned.status === 'rejected') {
+    expect(stopped.returned.reason, label).toBe(boom);
+    return;
+  }
+  expect(stopped.returned, label).toStrictEqual({ status: 'fulfilled', value: DONE });
 }
 
 describe('stream/edges', () => {
@@ -51,34 +95,58 @@ describe('stream/edges', () => {
     const failing = toReadableStream(map(() => throwNow(boom))([1])).getReader();
     await expect(failing.read()).rejects.toBe(boom);
     const log: string[] = [];
-    const reader = toReadableStream(counting(3, log)).getReader();
+    const source = counting(3, log);
+    const reader = toReadableStream(source).getReader();
     await reader.read();
     await reader.cancel();
     expect(log).toStrictEqual(['pull 1', 'close']);
+    expect(source.closes()).toBe(1);
   });
 
   it('[STRM-287-8] a cancel aborts the running callback at once and waits for it and the close', async () => {
     const log: string[] = [];
-    const gate = Promise.withResolvers<number>();
+    const callback = Promise.withResolvers<number>();
+    const cleanup = Promise.withResolvers<undefined>();
     const signals: AbortSignal[] = [];
+    let pulls = 0;
+    const source = scripted(
+      async () => {
+        pulls += 1;
+        log.push(`pull ${String(pulls)}`);
+        return Promise.resolve({ done: false, value: pulls });
+      },
+      async () => {
+        log.push('close');
+        await cleanup.promise;
+        return DONE;
+      },
+    );
     const unhandled = await collectUnhandled(async () => {
       const lookup = map(async (_value: number, _index, { signal }) => {
         signals.push(signal);
-        return gate.promise;
+        return callback.promise;
       });
-      const reader = toReadableStream(lookup(counting(3, log))).getReader();
+      const reader = toReadableStream(lookup(source.source)).getReader();
       const reading = reader.read();
       await flush();
       const cancelled = reader.cancel();
       expect(signals.map((signal) => signal.aborted)).toStrictEqual([true]);
-      const probe = settledProbe(cancelled);
+      const pending = [settledProbe(reading), settledProbe(cancelled)];
       await flush();
-      expect(probe.isDone()).toBe(false);
+      expect(pending.map((probe) => probe.isDone())).toStrictEqual([false, false]);
+      expect(source.closes()).toBe(0);
       expect(log).toStrictEqual(['pull 1']);
-      gate.resolve(1);
+      callback.resolve(1);
+      await flush();
+      const duringCleanup = [settledProbe(reading), settledProbe(cancelled)];
+      await flush();
+      expect(source.closes()).toBe(1);
+      expect(duringCleanup.map((probe) => probe.isDone())).toStrictEqual([false, false]);
+      cleanup.resolve(undefined);
       await cancelled;
       expect(log).toStrictEqual(['pull 1', 'close']);
       expect(await reading).toStrictEqual(DONE);
+      expect(source.closes()).toBe(1);
     });
     expect(unhandled).toStrictEqual([]);
   });
@@ -97,6 +165,22 @@ describe('stream/edges', () => {
     });
     await expect(collect(fromReadableStream(broken))).rejects.toBe(boom);
     expect(broken.locked).toBe(false);
+    const ordinary = new ReadableStream<number>({
+      start(controller) {
+        controller.enqueue(1);
+        controller.enqueue(2);
+        controller.close();
+      },
+    });
+    expect(await collect(fromReadableStream(ordinary))).toStrictEqual([1, 2]);
+    expect(ordinary.locked).toBe(false);
+    const ordinaryBroken = new ReadableStream<number>({
+      start(controller) {
+        controller.error(boom);
+      },
+    });
+    await expect(collect(fromReadableStream(ordinaryBroken))).rejects.toBe(boom);
+    expect(ordinaryBroken.locked).toBe(false);
   });
 
   it('[STRM-287-2] STRM-16 a stop cancels the stream and keeps its lock until the cancel hook settles', async () => {
@@ -129,23 +213,27 @@ describe('stream/edges', () => {
       const stopped = await stopAfter(count, (controller) => {
         controller.close();
       });
-      expect(stopped, `step ${String(count)}`).toStrictEqual({
-        returned: { status: 'fulfilled', value: DONE },
-        locked: false,
-      });
+      const label = `step ${String(count)}`;
+      expect(stopped.returned, label).toStrictEqual({ status: 'fulfilled', value: DONE });
+      expect(stopped.locked, label).toBe(false);
     }
   });
 
   it('[STRM-287-3] STRM-24 a return at any step after a failure gives done or that same failure', async () => {
     const boom = new Error('boom');
     for (const count of STEPS) {
-      const { returned, locked } = await stopAfter(count, (controller) => {
+      const stopped = await stopAfter(count, (controller) => {
         controller.error(boom);
       });
-      const label = `step ${String(count)}`;
-      if (returned.status === 'rejected') expect(returned.reason, label).toBe(boom);
-      else expect(returned.value, label).toStrictEqual(DONE);
-      expect(locked, label).toBe(false);
+      expectFailureStop(stopped, boom, `step ${String(count)}`);
     }
+    const late = await stopAfterRead((controller) => {
+      controller.error(boom);
+    });
+    expect(late.returned, 'after the read settled').toStrictEqual({
+      status: 'fulfilled',
+      value: DONE,
+    });
+    expect(late.locked, 'after the read settled').toBe(false);
   });
 });

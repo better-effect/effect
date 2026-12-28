@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { filter, map, tap, toReadableStream } from '../src/index.ts';
+import { filter, map, tap } from '../src/index.ts';
 import type { Operator, Source } from '../src/index.ts';
 import { flush, throwNow } from '../../kernel/test/support/ops.ts';
-import { DONE, collect, counting, start, stop } from './support/sources.ts';
+import { DONE, chunks, collect, counting, start, stop } from './support/sources.ts';
 
 describe('stream/operators', () => {
   it('[STRM-01] [regression] the entry exports exactly the three operators and the two edges', async () => {
@@ -24,9 +24,16 @@ describe('stream/operators', () => {
     );
     const same = map((value: number) => value);
     expect(await collect(keep(plusTen([1, 2, 3, 4])))).toStrictEqual([12, 14]);
+    expect(await collect(keep(plusOne([1, 2, 3, 4])))).toStrictEqual([3, 5]);
     expect(await collect(keep(plusOne(new Set([1, 2, 3, 4]))))).toStrictEqual([3, 5]);
     expect(await collect(same(counting(3, [])))).toStrictEqual([1, 2, 3]);
-    expect(await collect(same(toReadableStream([1, 2])))).toStrictEqual([1, 2]);
+    const hidden = chunks((controller) => {
+      controller.enqueue(1);
+      controller.enqueue(2);
+      controller.close();
+    });
+    expect(await collect(same(hidden))).toStrictEqual([1, 2]);
+    expect(hidden.locked).toBe(false);
     expect(await collect(map((letter: string) => letter)('abc'))).toStrictEqual(['a', 'b', 'c']);
     expect(await collect(same([]))).toStrictEqual([]);
   });
@@ -43,7 +50,7 @@ describe('stream/operators', () => {
     const source: Source<number> = {
       [Symbol.asyncIterator]: () => {
         log.push('open');
-        return counting(2, log);
+        return counting(2, log)[Symbol.asyncIterator]();
       },
     };
     const mapped = map((value: number) => value * 2)(source);
@@ -115,11 +122,13 @@ describe('stream/operators', () => {
   it('[STRM-287-7] B-Stream-coreconc04-50 tap does not run ahead of a consumer that stops after three elements', async () => {
     const log: string[] = [];
     const seen: number[] = [];
-    for await (const value of tap((item: number) => seen.push(item))(counting(5, log))) {
+    const source = counting(5, log);
+    for await (const value of tap((item: number) => seen.push(item))(source)) {
       if (value === 3) break;
     }
     expect(seen).toStrictEqual([1, 2, 3]);
     expect(log).toStrictEqual(['pull 1', 'pull 2', 'pull 3', 'close']);
+    expect(source.closes()).toBe(1);
   });
 
   it('[STRM-09] a failing callback passes its value on, closes the source once and ends', async () => {
@@ -133,10 +142,12 @@ describe('stream/operators', () => {
     ];
     for (const [name, operator] of failing) {
       const log: string[] = [];
-      const iterator = start(operator(counting(3, log)));
+      const source = counting(3, log);
+      const iterator = start(operator(source));
       await expect(iterator.next(), name).rejects.toBe(boom);
       expect(await iterator.next(), name).toStrictEqual(DONE);
       expect(log, name).toStrictEqual(['pull 1', 'close']);
+      expect(source.closes(), name).toBe(1);
     }
   });
 });
