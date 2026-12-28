@@ -21,16 +21,12 @@ import type { Result } from '@better-effect/kernel';
 import { directorFiles } from '../src/director-files.ts';
 import { EVENTS_ROTATED_FILE } from '../src/home-tidy.ts';
 import { StateError, HOME_FILES } from '@better-effect/zf-model';
-import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import { sampleAnswer, sampleSlot, sampleState, valueOf } from '@better-effect/zf-testkit';
 
 const OWN_PID = 4242;
 const OTHER_PID = 4343;
 const DEAD_PID = 999_999;
 const RUN_ID = 'octo/mbp/mbp-worker-1@20261218T100000Z';
-
-function valueOf<A, E>(result: Result<A, E>): A {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
 
 function errorOf<A, E>(result: Result<A, E>): E {
   return result.kind === 'failure'

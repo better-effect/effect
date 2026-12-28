@@ -12,13 +12,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
-import type { Result } from '@better-effect/kernel';
-import { sampleState } from '@better-effect/zf-testkit';
+import { sampleState, valueOf } from '@better-effect/zf-testkit';
 import { directorFiles } from '../src/director-files.ts';
-
-function valueOf<A, E>(result: Result<A, E>): A {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
 
 describe('state file: unit tests generated from this BDD description: Given a home folder with a state file, When the state is written and read, Then a write syncs a temp file and keeps the old file as state.json.bak, a state file that is missing, empty or invalid falls back to a valid backup with the event state-restored, both files broken fail naming both, and a failed write leaves the old file alone', () => {
   let folder = '';

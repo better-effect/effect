@@ -11,11 +11,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { unreachable } from '@better-effect/core';
+import { valueOf } from '@better-effect/zf-testkit';
 import { run as runOp } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
 import { StateError } from '@better-effect/zf-model';
-import type { Result } from '@better-effect/kernel';
 import { directorFiles } from '../src/director-files.ts';
 import { processStartOf } from '../src/airlocks/process-start.ts';
 import { startOfPid } from '../src/process-start.ts';
@@ -25,10 +24,6 @@ const FIRST_PID = 4242;
 const SECOND_PID = 5151;
 const FIRST_START = 'Tue Dec 22 10:00:00 2026';
 const OTHER_START = 'Wed Dec 23 08:30:00 2026';
-
-function valueOf<A, E>(result: Result<A, E>): A {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
 
 describe('lock with start time: unit tests generated from this BDD description: Given a home folder with a lock file, a liveness check and a reader of the start time of a pid, When a second runner takes the lock, Then the same pid with the same start time is held, the same pid with another start time is a reused pid and stale, a lock of the old form keeps the pid rule, and a reader that fails keeps the pid rule', () => {
   let folder = '';

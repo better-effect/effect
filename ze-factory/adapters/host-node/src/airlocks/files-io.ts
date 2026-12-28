@@ -228,11 +228,15 @@ export interface FileIdentity {
 
 type OnLinked = (identity: FileIdentity) => void;
 
-function linkOver(temp: string, file: string, linked?: OnLinked): Op<boolean, StateError> {
+function fileChange(file: string, change: () => boolean): Op<boolean, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
-  })(() => {
+  })(change);
+}
+
+function linkOver(temp: string, file: string, linked?: OnLinked): Op<boolean, StateError> {
+  return fileChange(file, () => {
     const made = settleSync(() => {
       const identity = linked === undefined ? undefined : lstatSync(temp, { bigint: true });
       linkSync(temp, file);
@@ -262,10 +266,7 @@ export function unlinkOwnedFile(
   identity: FileIdentity,
   text: string,
 ): Op<boolean, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileChange(file, () => {
     const current = lstatSync(file, { bigint: true });
     if (
       current.dev !== identity.dev ||
