@@ -709,8 +709,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 
