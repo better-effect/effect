@@ -11,9 +11,6 @@ import type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
 
-export { borrowed } from './presets/borrowed.ts';
-export type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
-
 export type PresetRules = Readonly<Record<string, Severity>>;
 
 export type RuleEntry = Severity | readonly [Severity, ...unknown[]];
