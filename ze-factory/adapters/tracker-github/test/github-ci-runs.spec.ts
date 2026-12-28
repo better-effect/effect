@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
@@ -67,7 +68,7 @@ function lowPort(remaining: number) {
   return { ciRuns, count, seen };
 }
 
-describe('github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07), a job has started only when a machine works on it or ended it (GCR-08), and the cancel of a run is a write that a low budget does not stop and a failed one gives its error (GCR-09)', () => {
+describe('github ci runs', () => {
   it('[GCR-01] the runs of a commit are read with its sha (valid)', async () => {
     const { port, seen } = portOf(`${JSON.stringify(RUN)}\n`);
     expect(await run(port.runsOf(SHA))).toMatchObject({
@@ -147,7 +148,7 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
       error: { refused: 'budget-low' },
     });
     const { must } = slow.ciRuns;
-    if (must === undefined) expect.unreachable('the port has no must reads');
+    assert(must !== undefined, 'the port has no must reads');
     expect((await run(must.runsOf(SHA), {}, { clock: CLOCK })).kind).toBe('ok');
     expect(slow.count.calls).toBe(2);
     const last = lowPort(10);
@@ -178,7 +179,7 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
     const { ciRuns, count, seen } = lowPort(10);
     await run(ciRuns.runsOf(SHA), {}, { clock: CLOCK });
     const { cancelRun } = ciRuns;
-    if (cancelRun === undefined) expect.unreachable('the port cannot cancel a run');
+    assert(cancelRun !== undefined, 'the port cannot cancel a run');
     expect((await run(cancelRun(41), {}, { clock: CLOCK })).kind).toBe('ok');
     expect(count.calls).toBe(2);
     expect(seen[1]).toContain('-X POST');

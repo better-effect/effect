@@ -247,7 +247,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
     const options = [{ airlockDirs: scopeRef('tools-border') }];
     const reason = 'warn for the repository; enforced on touched files';
-    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+    expect(settingsOfId('airlock-needs-library-call')).toStrictEqual([
       { gate: 'changed', level: 'error' },
       { gate: 'root', level: 'warn', options, reason },
       { gate: 'changed', level: 'error', options },
