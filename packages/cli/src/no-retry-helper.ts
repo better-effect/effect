@@ -14,6 +14,7 @@ import type {
   Node,
   ObjectType,
   ParameterDeclaration,
+  Signature,
   SourceFile,
   Statement,
   Type,
@@ -248,16 +249,27 @@ function takesGeneratedClassifier(
 ): boolean {
   const signatures = type.getCallSignatures();
   const [signature] = signatures;
-  if (signatures.length !== 1 || signature === undefined) return false;
+  return (
+    signatures.length === 1 &&
+    signature !== undefined &&
+    propertiesAreOptional(type) &&
+    hasGeneratedClassifierSignature(signature, parameters, checker)
+  );
+}
+
+function hasGeneratedClassifierSignature(
+  signature: Signature,
+  parameters: readonly TypeParameter[],
+  checker: TypeChecker,
+): boolean {
   if (signature.typeParameters !== undefined || signature.thisParameter !== undefined) return false;
-  if (!propertiesAreOptional(type)) return false;
   const [cause] = signature.parameters;
   if (cause === undefined || !isOpenType(checker.getTypeOfSymbol(cause), checker)) return false;
-  const parameter = cause.valueDeclaration;
+  const declaration = cause.valueDeclaration;
   return (
-    parameter !== undefined &&
-    isParameter(parameter) &&
-    isPositional(parameter) &&
+    declaration !== undefined &&
+    isParameter(declaration) &&
+    isPositional(declaration) &&
     takesAnyResult(signature.getReturnType(), parameters, checker)
   );
 }
@@ -286,8 +298,8 @@ function isClassifierParameter(helper: HelperFunction, checker: TypeChecker): bo
     takesGeneratedClassifier(
       checker.getTypeAtLocation(source),
       (helper.typeParameters ?? []).flatMap(({ name }) => {
-        const parameter = typeParameterAt(name, checker);
-        return parameter === undefined ? [] : [parameter];
+        const typeParameter = typeParameterAt(name, checker);
+        return typeParameter === undefined ? [] : [typeParameter];
       }),
       checker,
     )
