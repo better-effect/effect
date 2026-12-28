@@ -1,0 +1,34 @@
+plan-base-check: no listed file changed on main in a way that the plan must follow since the plan base 7b9dbf9f.
+note: packages/cache/src/index.ts changed, and the plan only cites it.
+note: packages/cache/src/memo-persist.ts changed, and the plan only cites it.
+note: packages/cache/test/memo-persist.spec.ts changed, and the plan only cites it.
+note: packages/core/src/index.ts changed, and the plan only cites it.
+note: packages/kernel/src/index.ts changed, and the plan only cites it.
+note: packages/kernel/src/key-value-store.ts changed, and the plan only cites it.
+note: packages/schedule/README.md changed, and the plan only cites it.
+note: packages/schedule/src/environment.ts changed, and the plan only cites it.
+note: packages/schedule/src/index.ts changed, and the plan only cites it.
+note: packages/schedule/src/retry.ts changed, and the plan only cites it.
+note: tools/scripts/test/conformance/counts.spec.ts changed, and the plan only cites it.
+note: tools/scripts/test/conformance/options-read-once.spec.ts changed, and the plan only cites it.
+note: .oxlintrc.json changed, and it is generated.
+note: packages/cache/docs/key-value-store.md changed, and it is generated.
+note: packages/cache/etc/cache.api.md changed, and it is generated.
+note: packages/core/docs/key-value-store.md changed, and it is generated.
+note: packages/core/etc/core.api.md changed, and it is generated.
+note: packages/kernel/etc/kernel.api.md changed, and it is generated.
+note: packages/kit/src/core.ts changed, and it is generated.
+note: packages/kit/src/schedule.ts changed, and it is generated.
+note: packages/schedule/etc/schedule.api.md changed, and it is generated.
+plan-measures: 10 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path .changeset/schedule-limiter.md is not on main
+- the path packages/schedule/docs/limiter.md is not on main
+- the path packages/schedule/docs/limiter-options.md is not on main
+- the path packages/schedule/docs/limiter-algorithm.md is not on main
+- the path packages/schedule/docs/rate-limit-exceeded.md is not on main
+- the path packages/schedule/docs/default-limiter-algorithm.md is not on main
+- the path packages/schedule/docs/default-limiter-wait.md is not on main
+- the path packages/schedule/test/limiter-wait.spec.ts is not on main
+- the path packages/schedule/test/limiter-options.spec.ts is not on main
+- the path packages/schedule/test/typetest-limiter-options.ts is not on main
+plan-readers: the plan lists every reader of 4 changed files.
