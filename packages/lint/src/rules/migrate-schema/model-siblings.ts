@@ -1,4 +1,4 @@
-import type { SourceCode } from '@oxlint/plugins';
+import type { Context, SourceCode } from '@oxlint/plugins';
 import {
   asRecord,
   isRecord,
@@ -134,75 +134,101 @@ function isTypeUse(parent: NodeRecord | undefined): boolean {
 }
 
 const LINT_DIRECTIVE = Object.freeze(
-  /^\s*(?:eslint|oxlint|rslint)-(disable-next-line|disable-line|disable|enable)(?:\s+([^]*))?$/u,
+  /^(eslint|oxlint|rslint)-(disable-next-line|disable-line|disable|enable)(?:\s+([^]*))?$/u,
 );
+const REASON_SEPARATOR = Object.freeze(/\s-{2,}\s/u);
+const QUOTED = Object.freeze(/^(["'])(.*)\1$/u);
 
-function directiveRules(text: string | undefined): readonly string[] {
-  const reason = text?.split(/\s--\s/u, 1)[0]?.trim();
-  return reason === undefined || reason === '' ? [] : reason.split(/\s*,\s*|\s+/u);
-}
-
-function targetsRule(rules: readonly string[], rule: string): boolean {
-  return rules.length === 0 || rules.includes(rule);
-}
-
-interface LintDirective {
+interface Directive {
+  readonly kind: string;
+  readonly start: number;
   readonly line: number;
-  readonly end: number;
-  readonly kind: string | undefined;
-  readonly rules: readonly string[];
 }
 
-function lintDirectiveOf(
+interface DirectiveHost {
+  readonly isOxlint: boolean;
+  readonly ruleNames: readonly string[];
+}
+
+interface ModelFile extends SchemaFile {
+  readonly directives: readonly Directive[];
+}
+
+function directiveHostOf(context: Context): DirectiveHost {
+  const options: unknown = context.languageOptions;
+  const parser = isRecord(options) ? options['parser'] : undefined;
+  const isOxlint = isRecord(parser) && parser['name'] === 'oxlint';
+  return { isOxlint, ruleNames: isOxlint ? [context.id, 'migrate-schema'] : [context.id] };
+}
+
+function namesRule(list: string, { isOxlint, ruleNames }: DirectiveHost): boolean {
+  const rules = list
+    .split(isOxlint ? /[\s,]+/u : ',')
+    .map((rule) => rule.trim().replace(QUOTED, '$2'))
+    .filter((rule) => rule !== '');
+  return rules.length === 0 || rules.some((rule) => ruleNames.includes(rule));
+}
+
+const isRegionKind = (kind: string): boolean => kind === 'disable' || kind === 'enable';
+
+function directiveKindOf(value: string, host: DirectiveHost): string | undefined {
+  const [text = ''] = value.split(REASON_SEPARATOR, 1);
+  const [, tool, kind, list = ''] = LINT_DIRECTIVE.exec(text.trim()) ?? [];
+  const ignoredTool = host.isOxlint ? 'rslint' : 'oxlint';
+  return tool !== ignoredTool && namesRule(list, host) ? kind : undefined;
+}
+
+function isValidForm(
+  kind: string,
+  isLineComment: boolean,
+  isOneLine: boolean,
+  { isOxlint }: DirectiveHost,
+): boolean {
+  if (isOxlint) return true;
+  if (isRegionKind(kind)) return !isLineComment;
+  return kind !== 'disable-line' || isOneLine;
+}
+
+function directiveOf(
   sourceCode: SourceCode,
   comment: ReturnType<SourceCode['getAllComments']>[number],
-): LintDirective {
+  host: DirectiveHost,
+): readonly Directive[] {
+  const kind = directiveKindOf(comment.value, host);
+  if (kind === undefined) return [];
   const [start, end] = rangeOf(asRecord(comment));
-  const [, kind, rawRules] = LINT_DIRECTIVE.exec(comment.value) ?? [];
-  return {
-    line: sourceCode.getLocFromIndex(start).line,
-    end,
-    kind,
-    rules: directiveRules(rawRules),
-  };
+  const first = sourceCode.getLocFromIndex(start).line;
+  const last = sourceCode.getLocFromIndex(end).line;
+  if (!isValidForm(kind, comment.type === 'Line', first === last, host)) return [];
+  return [{ kind, start, line: kind === 'disable-next-line' ? last + 1 : first }];
 }
 
-function disablesLine(comment: LintDirective, line: number, rule: string): boolean {
+function directivesOf(context: Context): readonly Directive[] {
+  const host = directiveHostOf(context);
+  const { sourceCode } = context;
+  return sourceCode.getAllComments().flatMap((comment) => directiveOf(sourceCode, comment, host));
+}
+
+function isDisabledAt({ sourceCode, directives }: ModelFile, offset: number): boolean {
+  const { line } = sourceCode.getLocFromIndex(offset);
+  const region = directives.findLast(({ kind, start }) => start <= offset && isRegionKind(kind));
   return (
-    targetsRule(comment.rules, rule) &&
-    ((comment.kind === 'disable-line' && comment.line === line) ||
-      (comment.kind === 'disable-next-line' && comment.line + 1 === line))
+    region?.kind === 'disable' ||
+    directives.some(
+      (found) =>
+        found.line === line &&
+        (found.kind === 'disable-line' || found.kind === 'disable-next-line'),
+    )
   );
 }
 
-function regionState(comments: readonly LintDirective[], offset: number, rule: string): boolean {
-  let disabled = false;
-  for (const comment of comments) {
-    if (comment.end > offset || !targetsRule(comment.rules, rule)) continue;
-    if (comment.kind === 'disable') disabled = true;
-    if (comment.kind === 'enable') disabled = false;
-  }
-  return disabled;
-}
-
-function isDisabledAt(sourceCode: SourceCode, offset: number, rule: string): boolean {
-  const line = sourceCode.getLocFromIndex(offset).line;
-  const comments = sourceCode
-    .getAllComments()
-    .map((comment) => lintDirectiveOf(sourceCode, comment));
-  return (
-    comments.some((comment) => disablesLine(comment, line, rule)) ||
-    regionState(comments, offset, rule)
-  );
-}
-
-function decoderIsMigrated(call: NodeRecord, file: SchemaFile): boolean {
+function decoderIsMigrated(call: NodeRecord, file: ModelFile): boolean {
   const callee = childOf(call, 'callee');
   if (callee === undefined) return false;
   const [start] = rangeOf(call);
   const [calleeStart, calleeEnd] = rangeOf(callee);
   return (
-    !isDisabledAt(file.sourceCode, start, 'migrate-schema') &&
+    !isDisabledAt(file, start) &&
     keepsFix(file.sourceCode, {
       range: [calleeStart, calleeEnd],
       text: emittedName(file.sourceCode, 'decode'),
@@ -210,7 +236,7 @@ function decoderIsMigrated(call: NodeRecord, file: SchemaFile): boolean {
   );
 }
 
-function isKeptUse(identifier: unknown, file: SchemaFile): boolean {
+function isKeptUse(identifier: unknown, file: ModelFile): boolean {
   const parent = isRecord(identifier) ? parentOf(identifier) : undefined;
   if (isTypeUse(parent)) return true;
   return (
@@ -223,7 +249,7 @@ function isKeptUse(identifier: unknown, file: SchemaFile): boolean {
   );
 }
 
-function hasKeptUsesOnly(file: SchemaFile, declaration: NodeRecord): boolean {
+function hasKeptUsesOnly(file: ModelFile, declaration: NodeRecord): boolean {
   return declaredVariablesAt(file.sourceCode, declaration).every(
     ({ defs, references }) =>
       defs.length === 1 && references.every(({ identifier }) => isKeptUse(identifier, file)),
@@ -265,10 +291,11 @@ function hasFreeNames(
 }
 
 export function siblingRewrite(
-  sourceCode: SourceCode,
+  context: Context,
   member: NodeRecord,
   bindings: Bindings,
 ): Edit | undefined {
+  const { sourceCode } = context;
   const model = modelClassAt(member);
   if (model === undefined) return undefined;
   const { name, declaration, fields } = model;
@@ -278,7 +305,8 @@ export function siblingRewrite(
   if (edits === undefined || parentOf(statement)?.['type'] !== 'Program') return undefined;
   const siblings = SIBLING_SUFFIXES.map((suffix) => `${name}${suffix}`);
   if (!hasFreeNames(sourceCode, statement, siblings)) return undefined;
-  if (!hasKeptUsesOnly({ sourceCode, bindings }, declaration)) return undefined;
+  const file: ModelFile = { sourceCode, bindings, directives: directivesOf(context) };
+  if (!hasKeptUsesOnly(file, declaration)) return undefined;
   const keyword = statement === declaration ? '' : 'export ';
   const rows = [
     `const ${name} = z.object(${applyEdits(sourceCode, rangeOf(fields), edits)});`,

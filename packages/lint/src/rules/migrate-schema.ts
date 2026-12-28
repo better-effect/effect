@@ -76,7 +76,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
       };
       const noteModelClass = (node: NodeRecord): void => {
         if (!isHostNode(node)) return;
-        const rewrite = siblingRewrite(context.sourceCode, node, bindings);
+        const rewrite = siblingRewrite(context, node, bindings);
         if (rewrite === undefined) {
           context.report({ node, messageId: 'fallbackModelClass' });
           return;
