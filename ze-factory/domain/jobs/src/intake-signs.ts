@@ -49,7 +49,7 @@ const WORD = Object.freeze(
   String.raw`(?:[\w./:=,@%+-]|'[^']*'|"(?:${QUOTED_CHARACTER}|${INNER_READ})*")+`,
 );
 const READ_COMMAND = Object.freeze(new RegExp(`^${READ}(?: ${WORD})*$`, 'u'));
-const words = (): RegExp => /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"])+/gu;
+const words = (): RegExp => /(?:'[^']*'|"[^"]*"|[^\s'"])+/gu;
 const substitutions = (): RegExp => /\$\(([^()`$]*)\)/gu;
 const WRITE_FLAG = Object.freeze(/^-(?:[a-zA-Z]*[XfF]|-(?:method|field|raw-field|input))/u);
 const CLOSES = Object.freeze(
@@ -70,7 +70,7 @@ export function saysPersonBuilds(body: string): boolean {
 
 function writes(command: string): boolean {
   const inner = [...command.matchAll(substitutions())].map(([, written = '']) => written);
-  return [command, ...inner].some((part) =>
+  return [command, command.replaceAll(substitutions(), ''), ...inner].some((part) =>
     (part.match(words()) ?? []).some((word) => WRITE_FLAG.test(word.replaceAll(/["']/gu, ''))),
   );
 }
