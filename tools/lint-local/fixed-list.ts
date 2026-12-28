@@ -485,6 +485,14 @@ function valuesFromCall(
   return undefined;
 }
 
+function valuesFromPossibleCall(
+  node: ESTree.Node,
+  seen: ReadonlySet<Variable>,
+  sourceCode: SourceCode,
+): readonly Value[] | undefined {
+  return node.type === 'CallExpression' ? valuesFromCall(node, seen, sourceCode) : undefined;
+}
+
 function valuesFromConditional(
   node: ESTree.ConditionalExpression,
   seen: ReadonlySet<Variable>,
@@ -511,10 +519,8 @@ function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value
   if (target.type === 'NewExpression' && builtInName(target.callee, sourceCode) === 'Set') {
     return valuesFromSet(target, seen, sourceCode);
   }
-  if (target.type === 'CallExpression') {
-    const rows = valuesFromCall(target, seen, sourceCode);
-    if (rows !== undefined) return rows;
-  }
+  const rows = valuesFromPossibleCall(target, seen, sourceCode);
+  if (rows !== undefined) return rows;
   const frozen = frozenArgument(target, sourceCode);
   return frozen === undefined
     ? [{ node: target, seen }]
