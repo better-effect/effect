@@ -570,10 +570,4 @@ describe('[changed-lint-public] the public exports of this repository', () => {
     const files = Object.keys(publicExportsOf(REPOSITORY));
     expect(files.filter((file) => file.startsWith(CLI_FOLDER))).toEqual([]);
   });
-
-  it('[CLP-941-1] tracing-channel is the sole public entry for its package', () => {
-    expect(
-      PUBLIC_ENTRIES.filter((entry) => entry === 'packages/tracing-channel/src/index.ts'),
-    ).toStrictEqual(['packages/tracing-channel/src/index.ts']);
-  });
 });

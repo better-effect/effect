@@ -101,11 +101,6 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
 
 const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
 
-const NO_OPTION_PACKAGES_WITH_TRACING: readonly string[] = [
-  ...NO_OPTION_PACKAGES,
-  'tracing-channel',
-];
-
 const quick = op('quick')(async () => {
   await Promise.resolve();
   return 1;
@@ -119,10 +114,8 @@ const slow = op('slow')(async (ctx) => {
 describe('[conformance] an options object is read once at the call (PC-019)', () => {
   it('[PC-019:1] [regression] every scope:lib package is classified once', () => {
     const named = new Set(OPTION_SITES.map(({ packageName }) => packageName));
-    expect([...named].filter((name) => NO_OPTION_PACKAGES_WITH_TRACING.includes(name))).toEqual([]);
-    expect([...named, ...NO_OPTION_PACKAGES_WITH_TRACING].toSorted()).toEqual(
-      libraryPackages(REPO_ROOT),
-    );
+    expect([...named].filter((name) => NO_OPTION_PACKAGES.includes(name))).toEqual([]);
+    expect([...named, ...NO_OPTION_PACKAGES].toSorted()).toEqual(libraryPackages(REPO_ROOT));
   });
 
   it('[PC-019:1] [regression] every option site names a spec file that exists', () => {
