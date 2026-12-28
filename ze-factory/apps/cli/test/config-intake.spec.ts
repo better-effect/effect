@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key intake: unit tests generated from this BDD description: Given the text of a config file with or without the key intake, When the start decodes the config, Then a missing key gives runnerTakes and skipIdlePass as false, each flag that is present must be a boolean and is kept, a flag with another value names intake.runnerTakes or intake.skipIdlePass, a section that is no object names intake, an unknown inner key is ignored, and the file of the repository gives both flags as true (AD-CIN-01 to AD-CIN-03), and batch is kept from 0 and any other value names intake.batch (AD-CIN-04)', () => {
+describe('config key intake', () => {
   it('[AD-CIN-01] a config with no intake key gives both flags false, and the file of the repository gives both true (valid)', () => {
     const bare = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'intake'),
@@ -47,16 +47,19 @@ describe('config key intake: unit tests generated from this BDD description: Giv
     );
   });
 
-  it('[AD-CIN-03] an empty section gives both false, one flag keeps the other at false, and an unknown inner key is ignored (exceptional)', () => {
+  it('[AD-CIN-03] an empty section gives both false, one flag keeps the other at false, and an unknown inner key is refused and named (exceptional)', () => {
     expect(intakeOf({ intake: {} })).toStrictEqual({ runnerTakes: false, skipIdlePass: false });
     expect(intakeOf({ intake: { runnerTakes: true } })).toStrictEqual({
       runnerTakes: true,
       skipIdlePass: false,
     });
-    expect(intakeOf({ intake: { skipIdlePass: true, other: 7 } })).toStrictEqual({
+    expect(intakeOf({ intake: { skipIdlePass: true } })).toStrictEqual({
       runnerTakes: false,
       skipIdlePass: true,
     });
+    expect(messageOf({ intake: { skipIdlePass: true, other: 7 } })).toBe(
+      'the config file has no valid intake.other (an unknown key)',
+    );
   });
 
   it('[AD-CIN-04] batch is a whole number from 0, and any other value is refused by name (valid, invalid)', () => {
