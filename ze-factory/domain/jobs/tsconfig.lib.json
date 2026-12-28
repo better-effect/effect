@@ -39,6 +39,9 @@
       "path": "../../support/pick/tsconfig.lib.json"
     },
     {
+      "path": "../../support/process-docs/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/tools/io/tsconfig.lib.json"
     },
     {

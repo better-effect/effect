@@ -35,7 +35,10 @@ export interface KindInput {
   readonly batch: number;
   readonly mayGoOn: () => boolean;
 }
-type End = { readonly kind: 'set' | 'left' } | { readonly kind: 'failed'; readonly why: string };
+type End = { readonly wrote: boolean } & (
+  | { readonly kind: 'set' | 'left' }
+  | { readonly kind: 'failed'; readonly why: string }
+);
 type Read<A> =
   | { readonly kind: 'got'; readonly value: A }
   | { readonly kind: 'failed'; readonly why: string };
@@ -43,11 +46,14 @@ interface Work {
   readonly number: number;
   readonly target: KindTarget;
 }
-const LEFT: End = Object.freeze({ kind: 'left' });
-const SET: End = Object.freeze({ kind: 'set' });
-const failed = (why: string): { readonly kind: 'failed'; readonly why: string } => ({
+const LEFT: End = Object.freeze({ kind: 'left', wrote: false });
+const failed = (
+  why: string,
+  wrote = false,
+): { readonly kind: 'failed'; readonly why: string; readonly wrote: boolean } => ({
   kind: 'failed',
   why,
+  wrote,
 });
 
 function freshIssue(
@@ -99,21 +105,24 @@ function writeKind(
   return op('intake-kind-write')(async (ctx): Promise<End> => {
     const { tracker, log } = ports;
     const { number } = fresh;
-    if (!fresh.labels.includes(label)) {
-      const wrote = await ctx.use(tried(tracker.addLabel(number, label)));
-      if (!wrote.ok) return failed(wrote.error.message);
+    const adds = !fresh.labels.includes(label);
+    const removed = drops.filter((each) => fresh.labels.includes(each));
+    const wrote = adds || removed.length > 0;
+    if (adds) {
+      const added = await ctx.use(tried(tracker.addLabel(number, label)));
+      if (!added.ok) return failed(added.error.message, wrote);
     }
-    for (const drop of drops.filter((each) => fresh.labels.includes(each))) {
-      const wrote = await ctx.use(tried(tracker.removeLabel(number, drop)));
-      if (!wrote.ok) return failed(wrote.error.message);
+    for (const drop of removed) {
+      const gone = await ctx.use(tried(tracker.removeLabel(number, drop)));
+      if (!gone.ok) return failed(gone.error.message, wrote);
     }
     const back = await ctx.use(tried(tracker.issue(number)));
-    if (!back.ok) return failed(back.error.message);
+    if (!back.ok) return failed(back.error.message, wrote);
     const { labels } = back.value;
     if (!labels.includes(label) || drops.some((each) => labels.includes(each)))
-      return failed('read-back');
+      return failed('read-back', wrote);
     log.event({ event: 'kind-set', detail: { issue: number, label, removed: drops } });
-    return SET;
+    return { kind: 'set', wrote };
   });
 }
 
@@ -125,12 +134,12 @@ function setOne(
 ): Op<End> {
   return op('intake-kind-one')(async (ctx): Promise<End> => {
     const issue = await ctx.use(freshIssue(ports, number, known));
-    if (issue.kind === 'failed') return issue;
+    if (issue.kind === 'failed') return failed(issue.why);
     const fresh = issue.value;
     if (!stillAsks(fresh, target)) return LEFT;
     if (!target.inPlan) return ctx.use(writeKind(ports, fresh, target.label, []));
     const comments = await ctx.use(freshComments(ports, number, known));
-    if (comments.kind === 'failed') return comments;
+    if (comments.kind === 'failed') return failed(comments.why);
     if (isHeld(comments.value, input.now)) return LEFT;
     const drops = input.clears ? dropsOf(fresh, comments.value) : [];
     return ctx.use(writeKind(ports, fresh, target.label, drops));
@@ -162,8 +171,14 @@ function workOf(
       const stands = labels.includes(target.label) && !(clears && target.inPlan);
       return stands || (target.inPlan && isTaken(number)) ? [] : [{ number, target }];
     })
-    .toSorted(byRank)
-    .slice(0, KINDS_PER_PASS);
+    .toSorted(byRank);
+}
+
+function failedInRow({ log }: KindPorts, issue: number, end: End, before: number): number {
+  if (end.kind !== 'failed') return 0;
+  const why = firstLineOf(end.why, ERROR_MAX);
+  log.event({ event: 'kind-failed', detail: { issue, why } });
+  return before + 1;
 }
 
 export function setKinds(ports: KindPorts, input: KindInput): Op<KindsSet> {
@@ -177,20 +192,18 @@ export function setKinds(ports: KindPorts, input: KindInput): Op<KindsSet> {
     const work = workOf(input, targets);
     let items: HeldItems = new Map();
     let labelled = 0;
+    let written = 0;
     let inRow = 0;
     for (const [at, each] of work.entries()) {
-      if (!input.mayGoOn() || inRow >= FAILED_IN_ROW) break;
+      if (!input.mayGoOn() || inRow >= FAILED_IN_ROW || written >= KINDS_PER_PASS) break;
       if (input.batch > 0 && at % input.batch === 0) {
         const numbers = work.slice(at, at + input.batch).map((next) => next.number);
         items = await ctx.use(itemsRead(ports, numbers));
       }
       const end = await ctx.use(setOne(ports, input, each, items.get(each.number)));
       if (end.kind === 'set') labelled += 1;
-      inRow = end.kind === 'failed' ? inRow + 1 : 0;
-      if (end.kind === 'failed') {
-        const why = firstLineOf(end.why, ERROR_MAX);
-        ports.log.event({ event: 'kind-failed', detail: { issue: each.number, why } });
-      }
+      if (end.wrote) written += 1;
+      inRow = failedInRow(ports, each.number, end, inRow);
     }
     return { signed: new Set(targets.keys()), labelled };
   });

@@ -3,7 +3,14 @@ import type { Clock, Op } from '@better-effect/kernel';
 import { LEASE_MS, NO_LIMIT } from '@better-effect/zf-model';
 import type { BoardIssue, DirectorState, StateError } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
-import { INTAKE_FILE, applyTake, logMissing, readIntake } from './job-intake.ts';
+import {
+  INTAKE_FILE,
+  applyTake,
+  candidatePoolOf,
+  intakeFileOf,
+  logMissing,
+  readIntake,
+} from './job-intake.ts';
 import type { IntakeFile, IntakePorts, IntakeRead } from './job-intake.ts';
 import {
   JOB_MEMORY_FOLDER,
@@ -85,20 +92,22 @@ function finishIntake(
     const signed = await ctx.use(
       signedOf(ports, policy, { board: read.board, now: start, mayGoOn }),
     );
-    if (!policy.runnerTakes) return { file: read.file, idle: false };
+    const issues = read.build.issues.filter((issue) => !signed.has(issue.number));
+    const shown = intakeFileOf({ ...read.build, issues });
+    if (!policy.runnerTakes) return { file: shown, idle: false };
     const dir = `${input.home}/${JOB_MEMORY_FOLDER}`;
-    const pool = read.pool.filter((issue) => !signed.has(issue.number));
+    const pool = candidatePoolOf(issues);
     const reads = policy.readsOnce === true ? await ctx.use(readsOf(ports, dir, pool)) : undefined;
     const take = await ctx.use(
       takeIntake(ports, {
         pool,
-        room: read.file.room ?? NO_LIMIT,
+        room: shown.room ?? NO_LIMIT,
         mayGoOn,
         batch: policy.batch ?? 0,
         isRead: (issue) => reads?.[String(issue.number)] === digestOf(issue),
       }),
     );
-    const file = applyTake(read.file, take);
+    const file = applyTake(shown, take);
     if (reads !== undefined) {
       const items = sentOf(file, pool);
       const sent = Object.keys(items).length === 0 ? null : { runId: input.runId, items };

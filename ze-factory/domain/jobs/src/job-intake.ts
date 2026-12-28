@@ -75,6 +75,7 @@ export type IntakeRead =
       readonly file: IntakeFile;
       readonly pool: readonly BoardIssue[];
       readonly board: Board;
+      readonly build: IntakeBuild;
     }
   | { readonly kind: 'missing'; readonly why: string };
 
@@ -205,12 +206,13 @@ export function readIntake(
     if (read.kind === 'ok') {
       const at = isoOf(input.now);
       const planners = plannersOf(input.state, ports.mayPlan);
-      const file = intakeFileOf({ ...read.value, at, limits, planners });
+      const build = { ...read.value, at, limits, planners };
       return {
         kind: 'file',
-        file,
-        pool: candidatePoolOf(read.value.issues),
+        file: intakeFileOf(build),
+        pool: candidatePoolOf(build.issues),
         board: read.value.board,
+        build,
       };
     }
     const why =

@@ -1,4 +1,5 @@
 export { readProcessDocs } from './files.ts';
+export { linesOutsideFences } from './form-checks.ts';
 export { LAYOUT_USAGE, layoutArgs } from './layout-args.ts';
 export type { LayoutArgs } from './layout-args.ts';
 export {

@@ -1,4 +1,5 @@
 import { PERSON_BUILT_LABEL } from '@better-effect/tools-pick';
+import { linesOutsideFences } from '@better-effect/tools-process-docs';
 import type { BoardIssue, TrackerComment } from '@better-effect/zf-model';
 import {
   EVENT_LABEL,
@@ -12,57 +13,109 @@ export interface KindTarget {
   readonly label: string;
   readonly inPlan: boolean;
 }
-const FENCE = Object.freeze(/^\s*(`{3,}|~{3,})(.*)$/u);
+const FENCE_EDGE = Object.freeze(/^\s*(`{3,}|~{3,})/u);
+const htmlComments = (): RegExp => /<!--[\s\S]*?(?:-->|$)/gu;
+const RAW_HTML = Object.freeze(/<(?:pre|code|script|style|textarea)\b/iu);
+const QUOTE = Object.freeze(/^([ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)*)(?:>[ \t]?)+/u);
+const NEW_BLOCK = Object.freeze(/^ {0,3}(?:[-+*][ \t]+\S|#{1,6}[ \t])/u);
+const UNSURE = Object.freeze(/[`<"“]|\]\(/u);
 const PERSON = Object.freeze(
   /(?:^|[.!?])[\s>*_-]*(?:A person|The owner) builds this(?: issue\b|(?=[.!*_]|$))/u,
 );
 const START = Object.freeze(
   /^gh (?:api|pr view|pr checks|pr list|run view|run list|issue view|issue list)(?:\s|$)/u,
 );
-const SIGNS = Object.freeze(
-  /[;&|<>`]|\$\(|(?:^|\s)(?:-X|--method|-f|-F|--field|--raw-field|--input)/u,
-);
+const PLAIN_COMMAND = Object.freeze(/^(?:[^'"\\;&|<>`$]|'[^']*'|"(?:[^"\\`$]|\\.)*")*$/u);
+const EXPANDS = Object.freeze(/\{\S*(?:,|\.\.)\S*\}/u);
+const words = (): RegExp => /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"])+/gu;
+const quoted = (): RegExp => /'([^']*)'|"((?:[^"\\]|\\.)*)"/gu;
+const substitutions = (): RegExp => /\$\(([^()`$]*)\)/gu;
+const WRITE_FLAG = Object.freeze(/^-(?:[a-zA-Z]*[XfF]|-(?:method|field|raw-field|input))/u);
 const CLOSES = Object.freeze(
   /^(?:ANSWER \(|SETTLED by |APPROVED BY A PERSON|REJECTED BY A PERSON)/u,
 );
 
-function split(body: string): {
-  readonly outside: readonly string[];
-  readonly blocks: readonly (readonly string[])[];
-} {
-  const outside: string[] = [];
-  const blocks: string[][] = [];
-  let open: string[] | undefined;
-  let fence = '';
-  for (const line of body.split(/\r?\n/u)) {
-    const [, mark = '', rest = ''] = FENCE.exec(line) ?? [];
-    if (open === undefined) {
-      if (mark === '') outside.push(line);
-      else {
-        open = [];
-        fence = mark;
-      }
-    } else if (mark.startsWith(fence) && rest.trim() === '') {
-      blocks.push(open);
-      open = undefined;
-    } else open.push(line);
-  }
-  return { outside, blocks };
+interface Lines {
+  readonly shown: readonly string[];
+  readonly live: ReadonlySet<number>;
+}
+
+function linesOf(body: string): Lines {
+  const shown = body
+    .replaceAll(htmlComments(), (comment) => comment.replaceAll(/[^\n]/gu, ''))
+    .split('\n')
+    .map((line) => line.replace(/\r$/u, ''));
+  return { shown, live: new Set(linesOutsideFences(body).map(({ at }) => at - 1)) };
+}
+
+function unquoted(line: string): string {
+  const next = line.replace(QUOTE, '$1');
+  return next === line ? line : unquoted(next);
 }
 
 export function saysPersonBuilds(body: string): boolean {
-  return split(body).outside.some((line) => PERSON.test(line));
+  if (RAW_HTML.test(body)) return false;
+  const { shown, live } = linesOf(body);
+  const bare = body.split('\n').map(unquoted).join('\n');
+  const alsoLive = new Set(linesOutsideFences(bare).map(({ at }) => at - 1));
+  let before = '';
+  return shown.some((line, index) => {
+    const prose = unquoted(line);
+    if (!live.has(index) || !alsoLive.has(index) || prose.trim() === '') {
+      before = '';
+      return false;
+    }
+    if (NEW_BLOCK.test(prose)) before = '';
+    const found = PERSON.exec(line);
+    const said = found !== null && !UNSURE.test(before + line.slice(0, found.index));
+    before += `${line}\n`;
+    return said;
+  });
 }
 
-function bare(line: string): string {
-  return line.replaceAll(/'[^']*'|"(?:[^"\\]|\\.)*"/gu, '');
+function fencedRuns({ shown, live }: Lines): readonly (readonly string[])[] {
+  const runs: string[][] = [[]];
+  for (const [index, line] of shown.entries()) {
+    if (live.has(index)) runs.push([]);
+    else runs.at(-1)?.push(line);
+  }
+  return runs;
+}
+
+function innerOf(run: readonly string[]): readonly string[] {
+  const [first = '', ...rest] = run;
+  const mark = FENCE_EDGE.exec(first)?.[1];
+  const last = rest.at(-1)?.trim() ?? '';
+  const closed =
+    mark !== undefined && last.startsWith(mark) && last.replaceAll(mark.charAt(0), '') === '';
+  return closed ? rest.slice(0, -1) : [];
+}
+
+function readsFolded(command: string): string {
+  return command.replaceAll(quoted(), (part) =>
+    part.startsWith('"')
+      ? part.replaceAll(substitutions(), (whole, inner: string) =>
+          onlyReads(inner.trim()) ? '_' : whole,
+        )
+      : part,
+  );
+}
+
+function onlyReads(written: string): boolean {
+  const command = readsFolded(written);
+  if (!START.test(command) || !PLAIN_COMMAND.test(command)) return false;
+  if (EXPANDS.test(command.replaceAll(quoted(), '_'))) return false;
+  const parts = command.match(words()) ?? [];
+  return !parts.some((word) => WRITE_FLAG.test(word.replaceAll(quoted(), '$1$2')));
 }
 
 export function holdsCheckCommand(body: string): boolean {
-  return split(body).blocks.some((block) => {
-    const lines = block.map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
-    const [line] = lines;
-    return line !== undefined && lines.length === 1 && START.test(line) && !SIGNS.test(bare(line));
+  return fencedRuns(linesOf(body)).some((run) => {
+    const commands = innerOf(run)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+    const [command] = commands;
+    return command !== undefined && commands.length === 1 && onlyReads(command);
   });
 }
 
