@@ -1,6 +1,5 @@
-import { causeOf, panic, run } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
 import { ensureAirlockLibrary } from '../airlock-library.ts';
+import { operationValue } from '../generate.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import type { UpgradeStages } from '../upgrade.ts';
 import type { ProjectInfo } from '../types.ts';
@@ -46,9 +45,4 @@ export async function regenerateAfterRepair(
   }
   const known = new Set(first.map((file) => file.module));
   return [...first, ...again.filter((file) => !known.has(file.module))];
-}
-
-async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
-  const result = await run(operation);
-  return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }

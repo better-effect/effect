@@ -235,7 +235,7 @@ async function rewriteMigratedImports(
   }
 }
 
-async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
+export async function operationValue<Value>(operation: Op<Value>): Promise<Value> {
   const result = await run(operation);
   return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }
