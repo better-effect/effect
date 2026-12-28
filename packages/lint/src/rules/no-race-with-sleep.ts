@@ -12,7 +12,7 @@ import {
   rangeOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { writtenApartFromDeclaration } from '../kit/core-callee.ts';
+import { replacesMember, writtenApartFromDeclaration } from '../kit/core-callee.ts';
 import type { ScopeVariable } from '../kit/core-callee.ts';
 import {
   accessOfParam,
@@ -25,7 +25,7 @@ import type { CoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { localBindingOf, unwrapped } from '../kit/local-binding.ts';
-import { listOf, scopeAt, visibleVariable } from '../kit/node-guards.ts';
+import { declaredVariablesAt, listOf, scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const RACE_EXPORT = 'race';
@@ -141,194 +141,103 @@ function isNeverReassigned(node: NodeRecord, { sourceCode }: Context): boolean {
   return variable !== undefined && !writtenApartFromDeclaration(variable);
 }
 
-function hasWriteBetween(variable: ScopeVariable, from: NodeRecord, to: NodeRecord): boolean {
-  const start = rangeOf(from)[1];
-  const end = rangeOf(to)[0];
-  return variable.references.some((reference) => {
-    if (!reference.isWrite() || !isRecord(reference.identifier)) return false;
-    const [writeAt] = rangeOf(reference.identifier);
-    return start < writeAt && writeAt < end;
-  });
-}
-
-function numericBinding(value: NodeRecord, context: Context): boolean {
+function numericBinding(
+  value: NodeRecord,
+  context: Context,
+  reading: ReadonlySet<ScopeVariable>,
+): boolean {
   const name = identifierName(value);
   if (name === undefined) return false;
   const variable = visibleVariable(scopeAt(context.sourceCode, value), name);
+  if (variable === undefined || reading.has(variable)) return false;
+  const next = new Set([...reading, variable]);
   return (
-    variable !== undefined &&
     isNeverReassigned(value, context) &&
     variable.defs.some(
-      (definition) => isRecord(definition.node) && numericPrimitive(definition.node.init, context),
+      (definition) =>
+        isRecord(definition.node) && numericPrimitive(definition.node.init, context, next),
     )
   );
 }
 
-function numericOperation(value: NodeRecord, context: Context): boolean {
+function numericOperation(
+  value: NodeRecord,
+  context: Context,
+  reading: ReadonlySet<ScopeVariable>,
+): boolean {
   const operator = String(value['operator']);
   if (value['type'] === 'UnaryExpression') {
-    return UNARY_ARITHMETIC.has(operator) && numericPrimitive(value['argument'], context);
+    return UNARY_ARITHMETIC.has(operator) && numericPrimitive(value['argument'], context, reading);
   }
   return (
     value['type'] === 'BinaryExpression' &&
     BINARY_ARITHMETIC.has(operator) &&
-    numericPrimitive(value['left'], context) &&
-    numericPrimitive(value['right'], context)
+    numericPrimitive(value['left'], context, reading) &&
+    numericPrimitive(value['right'], context, reading)
   );
 }
 
-function numericPrimitive(node: unknown, context: Context): boolean {
+function numericPrimitive(
+  node: unknown,
+  context: Context,
+  reading: ReadonlySet<ScopeVariable>,
+): boolean {
   const value = unwrapped(node);
   if (value?.['type'] === 'Literal') {
     return typeof value['value'] === 'number' || typeof value['value'] === 'bigint';
   }
   return value?.['type'] === 'Identifier'
-    ? numericBinding(value, context)
-    : value !== undefined && numericOperation(value, context);
+    ? numericBinding(value, context, reading)
+    : value !== undefined && numericOperation(value, context, reading);
 }
 
-function replayableCapture(argument: unknown, race: NodeRecord, context: Context): boolean {
+function replayableCapture(argument: unknown, context: Context): boolean {
   const value = unwrapped(argument);
   if (value === undefined) return false;
   if (value['type'] === 'Literal') return true;
   if (value['type'] === 'Identifier') {
     const name = identifierName(value);
     if (name === undefined) return false;
-    const variable = visibleVariable(scopeAt(context.sourceCode, value), name);
-    return variable !== undefined && !hasWriteBetween(variable, value, race);
+    return visibleVariable(scopeAt(context.sourceCode, value), name) !== undefined;
   }
-  if (value['type'] === 'UnaryExpression' || value['type'] === 'BinaryExpression') {
-    return numericPrimitive(value, context) && preservesCapture(value, context);
-  }
-  return false;
+  return numericPrimitive(value, context, new Set());
 }
 
-function memberWriteAfter(
-  node: NodeRecord,
-  member: NodeRecord,
-  variable: ScopeVariable,
-  race: NodeRecord,
-  context: Context,
-): boolean {
-  const name = identifierName(node);
-  if (name === undefined) return false;
+function memberName(member: NodeRecord): string | undefined {
   const property = member['property'];
-  const propertyName = isRecord(property)
-    ? (identifierName(property) ?? String(property['value']))
-    : '';
-  const after = rangeOf(race)[1];
-  return descendantNodes(asRecord(context.sourceCode.ast)).some((candidate) =>
-    memberWriteMatches(candidate, name, propertyName, member, variable, after, context),
-  );
+  if (!isRecord(property)) return undefined;
+  if (member['computed'] !== true) return identifierName(property);
+  return property['type'] === 'Literal' ? String(property['value']) : undefined;
 }
 
-function memberMatches(
-  candidate: NodeRecord,
-  name: string,
-  propertyName: string,
-  member: NodeRecord,
-  variable: ScopeVariable,
-  context: Context,
-): boolean {
-  if (candidate['type'] !== 'MemberExpression' || candidate['computed'] !== member['computed'])
-    return false;
-  const object = candidate['object'];
-  const property = candidate['property'];
-  if (!isRecord(object) || identifierName(object) !== name || !isRecord(property)) return false;
-  if (visibleVariable(scopeAt(context.sourceCode, object), name) !== variable) return false;
-  return (identifierName(property) ?? String(property['value'])) === propertyName;
-}
-
-function memberAssignedAfter(candidate: NodeRecord, after: number): boolean {
-  const parent = parentOf(candidate);
-  return (
-    ((parent?.['type'] === 'AssignmentExpression' && parent['left'] === candidate) ||
-      (parent?.['type'] === 'UpdateExpression' && parent['argument'] === candidate)) &&
-    rangeOf(candidate)[0] > after
-  );
-}
-
-function memberWriteMatches(
-  candidate: NodeRecord,
-  name: string,
-  propertyName: string,
-  member: NodeRecord,
-  variable: ScopeVariable,
-  after: number,
-  context: Context,
-): boolean {
-  return (
-    memberMatches(candidate, name, propertyName, member, variable, context) &&
-    memberAssignedAfter(candidate, after)
-  );
-}
-
-function writesAfter(node: NodeRecord, race: NodeRecord, context: Context): boolean {
-  const name = identifierName(node);
-  if (name === undefined) return false;
-  const variable = visibleVariable(scopeAt(context.sourceCode, node), name);
-  if (variable === undefined) return false;
-  const after = rangeOf(race)[1];
-  if (
-    variable.references.some((reference) => {
-      if (!reference.isWrite() || !isRecord(reference.identifier)) return false;
-      return rangeOf(reference.identifier)[0] > after;
-    })
-  )
-    return true;
-  const member = parentOf(node);
-  return member?.['type'] === 'MemberExpression' && member['object'] === node
-    ? memberWriteAfter(node, member, variable, race, context)
-    : false;
-}
-
-function stableAfterRace(delay: NodeRecord, race: NodeRecord, context: Context): boolean {
-  return [delay, ...descendantNodes(delay)].every((node) => {
-    if (node['type'] !== 'Identifier' || isMemberPropertyName(node, parentOf(node))) return true;
-    return !writesAfter(node, race, context);
-  });
-}
-
-function preservesCapture(argument: unknown, context: Context): boolean {
-  const value = unwrapped(argument);
-  if (value === undefined) return false;
-  const operator = String(value['operator']);
-  switch (value['type']) {
-    case 'Literal':
-      return true;
-    case 'UnaryExpression':
-      return UNARY_ARITHMETIC.has(operator) && preservesCapture(value['argument'], context);
-    case 'BinaryExpression':
-      return (
-        BINARY_ARITHMETIC.has(operator) &&
-        preservesCapture(value['left'], context) &&
-        preservesCapture(value['right'], context)
-      );
-    default:
-      return isNeverReassigned(value, context);
-  }
+function isKeptMember(member: NodeRecord, { sourceCode }: Context): boolean {
+  const object = member['object'];
+  if (!isRecord(object)) return false;
+  const name = identifierName(object);
+  if (name === undefined) return true;
+  const variable = visibleVariable(scopeAt(sourceCode, object), name);
+  if (variable === undefined) return true;
+  const property = memberName(member);
+  return property !== undefined && !replacesMember(variable, property);
 }
 
 function passedDelay(
   delay: NodeRecord,
   helper: NodeRecord,
   call: NodeRecord,
-  race: NodeRecord,
   stored: boolean,
   context: Context,
 ): Sleeper {
   const index = parameterIndexOf(delay, helper, context);
   if (index === -1) return { delay };
   const argument = argumentAt(call, index);
-  if (argument === undefined) return { delay: undefined };
+  if (argument === undefined || !isNeverReassigned(delay, context)) return { delay: undefined };
   if (!stored) return { delay: argument, directHelperCall: true };
-  const kept = isNeverReassigned(delay, context) && replayableCapture(argument, race, context);
-  return { delay: kept ? argument : undefined };
+  return { delay: replayableCapture(argument, context) ? argument : undefined };
 }
 
 function helperSleeperOf(
   call: NodeRecord,
-  race: NodeRecord,
   stored: boolean,
   { context, core }: RuleFile,
 ): Sleeper | undefined {
@@ -336,16 +245,16 @@ function helperSleeperOf(
   if (helper === undefined || !isFunctionNode(helper)) return undefined;
   const built = onlyValueOf(helper);
   const delay = built === undefined ? undefined : delayOfBuild(built, core);
-  return delay === undefined ? undefined : passedDelay(delay, helper, call, race, stored, context);
+  return delay === undefined ? undefined : passedDelay(delay, helper, call, stored, context);
 }
 
-function sleeperOf(racer: NodeRecord, race: NodeRecord, file: RuleFile): Sleeper | undefined {
+function sleeperOf(racer: NodeRecord, file: RuleFile): Sleeper | undefined {
   const binding = localBindingOf(file.context, racer)?.value;
   const value = binding ?? unwrapped(racer);
   if (value?.['type'] !== 'CallExpression') return undefined;
   const inline = delayOfBuild(value, file.core);
   return inline === undefined
-    ? helperSleeperOf(value, race, binding !== undefined, file)
+    ? helperSleeperOf(value, binding !== undefined, file)
     : { delay: inline };
 }
 
@@ -369,33 +278,8 @@ function constructedImmediately(fn: NodeRecord): boolean {
   return klass !== undefined && isCalleeOf(klass, 'NewExpression');
 }
 
-function methodCallOf(fn: NodeRecord): NodeRecord | undefined {
-  const parent = parentOf(fn);
-  if (parent?.['type'] !== 'MemberExpression' || parent['object'] !== fn) return undefined;
-  const call = parentOf(parent);
-  return call?.['type'] === 'CallExpression' && call['callee'] === parent ? call : undefined;
-}
-
-function isSynchronousCallback(fn: NodeRecord, call: NodeRecord): boolean {
-  const parent = parentOf(fn);
-  const callee = call['callee'];
-  if (parent?.['type'] !== 'CallExpression' || parent !== call || !isRecord(callee)) return false;
-  const method = identifierName(callee['property']);
-  return (
-    ['every', 'filter', 'find', 'flatMap', 'forEach', 'map', 'reduce', 'some'].includes(
-      String(method),
-    ) && nodesOf(call['arguments']).some((argument) => isInside(fn, argument))
-  );
-}
-
 function leavesImmediately(fn: NodeRecord): boolean {
-  if (isCalleeOf(fn, 'CallExpression') || constructedImmediately(fn)) return true;
-  const call = methodCallOf(fn);
-  const method = identifierName(parentOf(fn)?.['property']);
-  return (
-    (call !== undefined && (method === 'call' || method === 'apply')) ||
-    (call !== undefined && isSynchronousCallback(fn, call))
-  );
+  return isCalleeOf(fn, 'CallExpression') || constructedImmediately(fn);
 }
 
 function executionBarrier(node: NodeRecord): NodeRecord | undefined {
@@ -432,12 +316,47 @@ function boundAfter(parts: readonly NodeRecord[], name: unknown, race: NodeRecor
   return boundAfter(patternParts(holder), name, race);
 }
 
-function variableUnread(declarator: NodeRecord, name: unknown, race: NodeRecord): boolean {
+function outermostFunctionApart(declaration: NodeRecord, race: NodeRecord): NodeRecord | undefined {
+  let found: NodeRecord | undefined;
+  let current = enclosingFunction(race);
+  while (current !== undefined && !isInside(declaration, current)) {
+    found = current;
+    current = enclosingFunction(current);
+  }
+  return found;
+}
+
+function holderOfName(fn: NodeRecord): NodeRecord | undefined {
+  if (fn['type'] === 'FunctionDeclaration') return fn;
+  const holder = parentOf(fn);
+  if (holder?.['type'] !== 'VariableDeclarator' || holder['init'] !== fn) return undefined;
+  return parentOf(holder)?.['kind'] === 'const' ? holder : undefined;
+}
+
+function isCalledOnlyAfter(fn: NodeRecord, end: number, { sourceCode }: Context): boolean {
+  const holder = holderOfName(fn);
+  const name = identifierName(holder?.['id']);
+  if (holder === undefined || name === undefined) return false;
+  const variable = declaredVariablesAt(sourceCode, holder).find((found) => found.name === name);
+  if (variable === undefined) return false;
+  return variable.references.every(
+    (reference) =>
+      !reference.isRead() ||
+      (isRecord(reference.identifier) && rangeOf(reference.identifier)[0] >= end),
+  );
+}
+
+function outsideUnread(declaration: NodeRecord, race: NodeRecord, context: Context): boolean {
+  const [start, end] = rangeOf(declaration);
+  const later = rangeOf(race)[0] < start;
+  const fn = outermostFunctionApart(declaration, race);
+  if (fn === undefined) return later;
+  if (!later && fn['type'] !== 'FunctionDeclaration') return false;
+  return !isCalledOnlyAfter(fn, end, context);
+}
+
+function ownVariableUnread(declarator: NodeRecord, name: unknown, race: NodeRecord): boolean {
   if (executionBarrier(declarator) !== executionBarrier(race)) return false;
-  const [readAt] = rangeOf(race);
-  const [start, end] = rangeOf(declarator);
-  if (readAt >= end) return false;
-  if (readAt < start) return true;
   const init = declarator['init'];
   if (isRecord(init) && isInside(race, init)) return true;
   return boundAfter(nodesOf([declarator['id']]), name, race);
@@ -447,81 +366,43 @@ function parameterUnread(fn: NodeRecord, name: unknown, race: NodeRecord): boole
   return runsDuring(fn, race) && boundAfter(nodesOf(fn['params']), name, race);
 }
 
-function legacyUnread(node: NodeRecord, race: NodeRecord): boolean {
-  if (executionBarrier(node) !== executionBarrier(race)) return false;
-  return rangeOf(node)[1] > rangeOf(race)[0];
-}
-
-function bindingUnread(definition: ScopeVariable['defs'][number], race: NodeRecord): boolean {
+function bindingUnread(
+  definition: ScopeVariable['defs'][number],
+  race: NodeRecord,
+  context: Context,
+): boolean {
   const node: unknown = definition.node;
   if (!isRecord(node)) return false;
   if (definition.type === 'Parameter') return parameterUnread(node, definition.name, race);
-  if (definition.type === 'Variable') return variableUnread(node, definition.name, race);
   if (!LATE_DEFINITIONS.has(definition.type)) return false;
-  return legacyUnread(node, race);
+  if (!isInside(race, node)) return outsideUnread(node, race, context);
+  if (definition.type === 'Variable') return ownVariableUnread(node, definition.name, race);
+  return executionBarrier(node) === executionBarrier(race);
 }
 
-function isReadTooEarly(variable: ScopeVariable | undefined, race: NodeRecord): boolean {
-  return (variable?.defs ?? []).some((definition) => bindingUnread(definition, race));
-}
-
-function invocationOf(identifier: NodeRecord): NodeRecord | undefined {
-  const direct = parentOf(identifier);
-  const member =
-    direct?.['type'] === 'MemberExpression' && direct['object'] === identifier ? direct : undefined;
-  const invocation = member === undefined ? direct : parentOf(member);
-  return invocation?.['type'] === 'CallExpression' &&
-    (invocation['callee'] === identifier || invocation['callee'] === member)
-    ? invocation
-    : undefined;
-}
-
-function callReferenceBefore(
-  reference: ScopeVariable['references'][number],
-  definition: ScopeVariable['defs'][number],
-): boolean {
-  if (!reference.isRead() || !isRecord(reference.identifier)) return false;
-  const invocation = invocationOf(reference.identifier);
-  return invocation !== undefined && bindingUnread(definition, invocation);
-}
-
-function functionCallBefore(
-  fn: NodeRecord,
-  definition: ScopeVariable['defs'][number],
-  context: Context,
-): boolean {
-  const parent = parentOf(fn);
-  const id = fn['id'] ?? (parent?.['type'] === 'VariableDeclarator' ? parent['id'] : undefined);
-  const name = identifierName(id);
-  if (name === undefined) return false;
-  const variable = visibleVariable(scopeAt(context.sourceCode, fn), name);
-  return (variable?.references ?? []).some((reference) =>
-    callReferenceBefore(reference, definition),
-  );
-}
-
-function earlyLocalCall(
+function isReadTooEarly(
   variable: ScopeVariable | undefined,
   race: NodeRecord,
   context: Context,
 ): boolean {
-  const fn = enclosingFunction(race);
-  if (fn === undefined || variable === undefined) return false;
-  return variable.defs.some((definition) => {
-    return isRecord(definition.node) && functionCallBefore(fn, definition, context);
-  });
+  return (variable?.defs ?? []).some((definition) => bindingUnread(definition, race, context));
+}
+
+function isPortableName(node: NodeRecord, race: NodeRecord, context: Context): boolean {
+  const { sourceCode } = context;
+  const name = identifierName(node);
+  if (name === undefined || isMemberPropertyName(node, parentOf(node))) return true;
+  const here = visibleVariable(scopeAt(sourceCode, race), name);
+  if (here !== visibleVariable(scopeAt(sourceCode, node), name)) return false;
+  if (here !== undefined && writtenApartFromDeclaration(here)) return false;
+  return !isReadTooEarly(here, race, context);
 }
 
 function isPortable(delay: NodeRecord, race: NodeRecord, context: Context): boolean {
-  const { sourceCode } = context;
-  if (!stableAfterRace(delay, race, context)) return false;
   return [delay, ...descendantNodes(delay)].every((node) => {
     if (!PORTABLE_NODES.has(String(node['type']))) return false;
-    const name = identifierName(node);
-    if (name === undefined || isMemberPropertyName(node, parentOf(node))) return true;
-    const here = visibleVariable(scopeAt(sourceCode, race), name);
-    if (here !== visibleVariable(scopeAt(sourceCode, node), name)) return false;
-    return !isReadTooEarly(here, race) && !earlyLocalCall(here, race, context);
+    if (node['type'] === 'MemberExpression') return isKeptMember(node, context);
+    return isPortableName(node, race, context);
   });
 }
 
@@ -543,19 +424,32 @@ function stableWorkIdentifier(node: NodeRecord, context: Context): boolean {
   return node['type'] === 'Identifier' && isNeverReassigned(node, context);
 }
 
-function invalidMovedWork(left: Sleeper | undefined, work: NodeRecord, context: Context): boolean {
-  return left?.directHelperCall === true && !stableWorkIdentifier(work, context);
+function dependsOnOrder(delay: NodeRecord): boolean {
+  return [delay, ...descendantNodes(delay)].some(
+    (node) => node['type'] === 'CallExpression' || node['type'] === 'MemberExpression',
+  );
+}
+
+function invalidMovedWork(
+  left: Sleeper | undefined,
+  delay: NodeRecord,
+  work: NodeRecord,
+  context: Context,
+): boolean {
+  return (
+    left?.directHelperCall === true && dependsOnOrder(delay) && !stableWorkIdentifier(work, context)
+  );
 }
 
 function checkRace(call: NodeRecord, file: RuleFile): void {
   const racers = racersOf(call);
   if (racers === undefined) return;
   const [first, second] = racers;
-  const left = sleeperOf(first, call, file);
-  const right = sleeperOf(second, call, file);
+  const left = sleeperOf(first, file);
+  const right = sleeperOf(second, file);
   const delay = (left ?? right)?.delay;
   if ((left === undefined) === (right === undefined) || delay === undefined) return;
-  if (invalidMovedWork(left, second, file.context)) return;
+  if (invalidMovedWork(left, delay, second, file.context)) return;
   if (!isPortable(delay, call, file.context)) return;
   const { sourceCode } = file.context;
   const work = argumentText(left === undefined ? first : second, file.context);
