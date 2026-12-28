@@ -344,6 +344,76 @@ describe('[no-unreachable-rethrow] the exits before an initializer in the messag
       expectSilent(read('r: R, next: R, note: () => void', EARLY, attempt, 'return 0;'));
     });
   });
+
+  it('[NUR-152] a comparison on the left of && excludes ok', () => {
+    eachField(({ call }) => {
+      expectRepaired(read('r: R', `return r.kind !== 'ok' && ${call};`), call);
+    });
+  });
+
+  it('[NUR-153] a throw excludes the ok kind', () => {
+    eachField(({ call }) => {
+      const before = "if (r.kind === 'ok') throw new Error('ok');";
+      expectRepaired(returned('r: R', before, call), call);
+    });
+  });
+
+  it('[NUR-154] an exit in the else branch excludes ok', () => {
+    eachField(({ call }) => {
+      const before = "if (r.kind !== 'ok') note(); else return 0;";
+      expectRepaired(returned('r: R, note: () => void', before, call), call);
+    });
+  });
+
+  it('[NUR-155] a leaving default preserves the kinds of cases that stay', () => {
+    eachField(({ call }) => {
+      const before = "switch (r.kind) { case 'defect': break; default: return 0; }";
+      expectRepaired(returned('r: R', before, call), call, { kinds: 'defect' });
+    });
+  });
+
+  it('[NUR-156] [regression] a break at the end of a case keeps its kind', () => {
+    eachField(({ call }) => {
+      const before = "switch (r.kind) { case 'ok': break; case 'failure': return 0; }";
+      expectSilent(returned('r: R', before, call));
+    });
+  });
+
+  it('[NUR-157] [regression] a typed stored test gives no proof', () => {
+    eachField(({ call }) => {
+      const before = "const done: boolean = r.kind === 'ok'; if (done) return 0;";
+      expectSilent(returned('r: R', before, call));
+    });
+  });
+
+  it('[NUR-158] [regression] a stored test invalidated by a later write gives no proof', () => {
+    eachField(({ call }) => {
+      const before = "const done = r.kind === 'ok'; if (done) return 0;";
+      const after = `if (flag) return ${call}; r = next; return r.kind;`;
+      expectSilent(read('r: R, next: R, flag: boolean', before, after));
+    });
+  });
+
+  it('[NUR-159] [regression] a typed root with an initializer gives no proof', () => {
+    eachField(({ call }) => {
+      const parameters = "failed: Extract<Lost, { kind: 'failure' }>";
+      expectSilent(returned(parameters, 'const r: Lost = failed;', call));
+    });
+  });
+
+  it('[NUR-160] [regression] a root outside the static block gives no proof', () => {
+    eachField(({ call }) => {
+      const before = "if (r.kind === 'failure') return 0;";
+      expectSilent(read('r: Lost', before, `return class { static { ${call}; } };`));
+    });
+  });
+
+  it('[NUR-161] [regression] a root outside the initializer gives no proof', () => {
+    eachField(({ call }) => {
+      const before = "if (r.kind === 'failure') return 0;";
+      expectSilent(read('r: Lost', before, `return class { text: string = ${call}; };`));
+    });
+  });
 });
 
 function inside(field: string, value: string): string {
