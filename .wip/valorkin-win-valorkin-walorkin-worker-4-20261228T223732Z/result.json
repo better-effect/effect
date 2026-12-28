@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T223732Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "cause": "environment: pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @ctrl/tinycolor in ~/.cache/pnpm/v11/metadata-full. The change adds no external dependency: @ctrl/tinycolor@4.3.2 is in both the branch lockfile and main's lockfile. The pnpm metadata mirror of this machine needs that entry.",
+  "summary": "The conflict with main is not cleared: the offline lockfile update lacks pnpm metadata on this machine. The director reports no change left to commit, so this result holds no change. The next run takes the branch entries out of package.json, pnpm-lock.yaml, tools/project.json and tools/tsconfig.lib.json again. Also seen: the director ran pnpm run gen:lint-config, a script that main's package.json has and the branch's does not. No test written, nothing pushed.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
