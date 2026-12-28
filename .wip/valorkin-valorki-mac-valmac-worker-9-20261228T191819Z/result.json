@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T191819Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Prepared #1150 for plan review under Q499 A. The six-file process plan covers indexing new decisions on initial and returned sync PRs, checking exact coverage and preserving mirror-only behavior when the index is absent. The owner merges the process change.",
+  "verification": "Read inputs/issue.md, inputs/markers.txt, the trusted Q499 request and DL-623 answer in inputs/issue-comments.json, epic #974 and the amended #977 plan. Checked all six approved process files, the sync and review entry points, D1 decisions, the work-order request schema and the tools and tools-repo-checks targets. The current review instructions allow only the mirror. The scratch base has no docs/decisions/ and keeps specs in docs/specs/. The plan covers both presence and absence, includes a one-row paper walkthrough and requires independent detection of omitted links. inputs/measurements.md supplies Base e1c0941bc828933aae8c1ff141eb486f6704f1b0. inputs/plan-base-check.txt exited 1 on the original issue for a missing Base. The new body supplies it and addresses the numbering and When notes. inputs/changed-lint.txt reports no run because there were no lint inputs. No tests or builds were run by this worker. The director checks the new body at intake. inputs/transitions.md provides plan-handoff.",
+  "effects": [
+    {"kind": "edit-issue-body", "bodyFile": "bodies/plan.md"},
+    {"kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md"},
+    {"kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/responsibilities/improve/sync-the-spec-mirror.md",
+      "ai-sdlc/responsibilities/improve/open-the-sync-pr.md",
+      "ai-sdlc/responsibilities/improve/repair-a-returned-sync-pr.md",
+      "ai-sdlc/common-knowledge/review/sync-pr.md",
+      "ai-sdlc/responsibilities/code-review/check-a-sync-pr.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md",
+      "ai-sdlc/tasks/sync-the-specs.md",
+      "ai-sdlc/common-knowledge/commands/preflight.md",
+      "ai-sdlc/repository/setup/build.md",
+      "ai-sdlc/responsibilities/improve/tell-issues-what-changed.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/routes/in-code-review-by-kind-of-pr.md",
+      "ai-sdlc/responsibilities/code-review/check-the-mechanics.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/tracker/tracking-issues.md",
+      "ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md",
+      "ai-sdlc/responsibilities/code-review/write-findings-on-the-pr.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}
