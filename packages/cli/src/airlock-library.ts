@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { op } from '@better-effect/core';
+import { op, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { packageManager, writeManifest } from './deps-manifest.ts';
@@ -56,7 +56,7 @@ const addDependency = (path: string, name: string, spec: string, ports: Ports): 
     const absolute = join(path, 'package.json');
     const read = await attempt(async () => await ports.fs.readText(absolute));
     if (read.kind !== 'ok') return false;
-    const parsed = await attempt(async (): Promise<unknown> => JSON.parse(read.value));
+    const parsed = settleSync((): unknown => JSON.parse(read.value));
     if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return false;
     const manifest = parsed.value;
     if (alreadyDependsOn(manifest, name)) return false;
@@ -101,7 +101,7 @@ const rootManifestOf = (
       async () => await ports.fs.readText(join(project.cwd, 'package.json')),
     );
     if (read.kind !== 'ok') return project.packageJSON;
-    const parsed = await attempt(async (): Promise<unknown> => JSON.parse(read.value));
+    const parsed = settleSync((): unknown => JSON.parse(read.value));
     return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : project.packageJSON;
   });
 

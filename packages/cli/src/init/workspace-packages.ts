@@ -1,5 +1,5 @@
 import { join, matchesGlob, posix } from 'node:path';
-import { op } from '@better-effect/core';
+import { op, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
@@ -72,10 +72,11 @@ export const workspacePatterns = (
   workspaceText === undefined ? manifestPatterns(manifest) : textPatterns(workspaceText);
 
 function fixedPart(pattern: string): string {
-  const index = ['*', '!', '?', '{', '['].reduce((found, token) => {
+  let index = -1;
+  for (const token of ['*', '!', '?', '{', '[']) {
     const next = pattern.indexOf(token);
-    return next >= 0 && (found < 0 || next < found) ? next : found;
-  }, -1);
+    if (next >= 0 && (index < 0 || next < index)) index = next;
+  }
   return index < 0 ? pattern : pattern.slice(0, index).replace(/\/$/u, '');
 }
 
@@ -137,12 +138,12 @@ const walkWorkspace = (
     }
   });
 
-export const readWorkspacePackages = (
+const workspaceFolders = (
   cwd: string,
   patterns: readonly string[],
   ports: Ports,
-): Op<readonly WorkspacePackage[]> =>
-  op('readWorkspacePackages')(async (ctx): Promise<readonly WorkspacePackage[]> => {
+): Op<readonly string[]> =>
+  op('workspaceFolders')(async (ctx): Promise<readonly string[]> => {
     const folders = new Set<string>();
     for (const pattern of patterns) {
       if (pattern.startsWith('!') || !safePattern(pattern)) continue;
@@ -151,11 +152,21 @@ export const readWorkspacePackages = (
       if (root === '' || first.startsWith('.') || SKIPPED_DIRECTORIES.has(first)) continue;
       await ctx.use(walkWorkspace(cwd, patterns, folders, directoryPath(cwd, root), root, ports));
     }
+    return [...folders].toSorted();
+  });
+
+export const readWorkspacePackages = (
+  cwd: string,
+  patterns: readonly string[],
+  ports: Ports,
+): Op<readonly WorkspacePackage[]> =>
+  op('readWorkspacePackages')(async (ctx): Promise<readonly WorkspacePackage[]> => {
+    const folders = await ctx.use(workspaceFolders(cwd, patterns, ports));
     const result: WorkspacePackage[] = [];
-    for (const folder of [...folders].toSorted()) {
-      const parsed = await attempt(async (): Promise<unknown> =>
-        JSON.parse(await ports.fs.readText(join(directoryPath(cwd, folder), 'package.json'))),
-      );
+    for (const folder of folders) {
+      const manifestPath = join(directoryPath(cwd, folder), 'package.json');
+      const read = await attempt(async () => await ports.fs.readText(manifestPath));
+      const parsed = read.kind === 'ok' ? settleSync((): unknown => JSON.parse(read.value)) : read;
       const name =
         parsed.kind === 'ok' && isRecord(parsed.value) && typeof parsed.value['name'] === 'string'
           ? parsed.value['name']
