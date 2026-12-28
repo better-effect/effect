@@ -10,6 +10,7 @@ import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { Result } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
@@ -224,6 +225,8 @@ export interface CodemodResult {
     //
     // (undocumented)
     readonly formatter?: FormatterName;
+    // (undocumented)
+    readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -526,6 +529,8 @@ export interface FileRecord {
     // (undocumented)
     readonly file: string;
     // (undocumented)
+    readonly idempotentCallsBefore?: number;
+    // (undocumented)
     readonly sha256After: string;
     // (undocumented)
     readonly sha256Before: string;
@@ -602,7 +607,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'src/migrated/bun-sqlite.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {
@@ -930,13 +935,7 @@ export const NOISE_CV = 0.05;
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public (undocumented)
-export type ParsedCheckArgs = {
-    readonly ok: true;
-    readonly options: CheckOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
@@ -1184,6 +1183,7 @@ export interface ReportParts {
         readonly file: string;
         readonly sha256Before: string;
         readonly sha256After: string;
+        readonly idempotentCallsBefore?: number;
     }[];
     // (undocumented)
     readonly finishedAt: string;

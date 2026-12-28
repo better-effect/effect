@@ -2,6 +2,7 @@ import { op } from '@better-effect/core';
 import type { Op, OpContext } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { addAbortListener } from 'node:events';
+import { observe } from '../../kernel/test/support/probes.ts';
 import { memo } from '../src/index.ts';
 import { MINUTE, id } from './support/memo-fixtures.ts';
 import { always, blow, call, deferred, flush, loader, succeed, throwNow } from './support/ops.ts';
@@ -222,5 +223,33 @@ describe('cache/memo refresh abort', () => {
     await flush();
     expect(m.peek('1')).toStrictEqual(ok(GRACE));
     expect(recorded.map.get(USER_KEY)).toStrictEqual({ kind: 'ok', value: GRACE, expiresAt: null });
+  });
+
+  it('[MHD-267-1] a refresh that waits for its turn leaves after an abort event on its live signal', async () => {
+    const source = stubborn('ignores the signal');
+    const m = memo(source.factory, { key: id });
+    m.set('a', 'old');
+    const signals: AbortSignal[] = [];
+    const refresh = m.refresh('a');
+    const watched: Op<string> = async (deps, ctx) => {
+      if (ctx?.signal !== undefined) signals.push(ctx.signal);
+      return await refresh(deps, ctx);
+    };
+    const first = start(m.refresh('a'));
+    const second = start(watched);
+    const third = start(m.refresh('a'));
+    const seen = observe(second.done);
+    await flush();
+    await source.release(1, succeed('two'));
+    await source.release(2, succeed('three'));
+    expect(signals).toHaveLength(1);
+    for (const signal of signals) signal.dispatchEvent(new Event('abort'));
+    await flush();
+    expect(seen()).toStrictEqual({ state: 'pending' });
+    second.abort('left');
+    await flush();
+    expect(seen()).toStrictEqual({ state: 'resolved', value: left('left') });
+    await source.release(0, succeed('one'));
+    expect([await first.done, await third.done]).toStrictEqual([ok('one'), ok('three')]);
   });
 });
