@@ -3,7 +3,7 @@ import type { JobName } from '@better-effect/zf-model';
 import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
 import { INTAKE_FILE } from './job-intake.ts';
-import type { IntakeMention } from './job-intake.ts';
+import type { IntakeMention } from './intake-types.ts';
 
 export const JOB_PHRASE: Readonly<Record<JobName, string>> = Object.freeze({
   sweep: 'run a sweep',
