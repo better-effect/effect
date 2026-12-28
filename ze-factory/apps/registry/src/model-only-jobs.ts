@@ -1,32 +1,18 @@
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 
-export const sweepJob: JobPlugin = Object.freeze({
-  name: 'sweep',
-  fallbackMinutes: 5,
-  model: Object.freeze({ phrase: 'run a sweep' }),
-});
+function modelJob(
+  name: string,
+  fallbackMinutes: number,
+  phrase: string,
+  more?: Pick<JobPlugin, 'otherVendorThan'>,
+): JobPlugin {
+  return Object.freeze({ name, fallbackMinutes, ...more, model: Object.freeze({ phrase }) });
+}
 
-export const watchJob: JobPlugin = Object.freeze({
-  name: 'watch',
-  fallbackMinutes: 15,
-  otherVendorThan: 'sweep',
-  model: Object.freeze({ phrase: 'watch the team' }),
-});
-
-export const polishJob: JobPlugin = Object.freeze({
-  name: 'polish',
-  fallbackMinutes: 360,
-  model: Object.freeze({ phrase: 'polish the process' }),
-});
-
-export const healJob: JobPlugin = Object.freeze({
-  name: 'heal',
-  fallbackMinutes: 60,
-  model: Object.freeze({ phrase: 'heal the process' }),
-});
-
-export const triageJob: JobPlugin = Object.freeze({
-  name: 'triage',
-  fallbackMinutes: 10,
-  model: Object.freeze({ phrase: 'triage the backlog' }),
-});
+export const sweepJob: JobPlugin = Object.freeze(modelJob('sweep', 5, 'run a sweep'));
+export const watchJob: JobPlugin = Object.freeze(
+  modelJob('watch', 15, 'watch the team', { otherVendorThan: 'sweep' }),
+);
+export const polishJob: JobPlugin = Object.freeze(modelJob('polish', 360, 'polish the process'));
+export const healJob: JobPlugin = Object.freeze(modelJob('heal', 60, 'heal the process'));
+export const triageJob: JobPlugin = Object.freeze(modelJob('triage', 10, 'triage the backlog'));

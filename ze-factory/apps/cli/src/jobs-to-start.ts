@@ -1,6 +1,7 @@
 import type { JobsPlan, LeftOutJob } from '@better-effect/zf-director';
 import { offeredModel } from '@better-effect/zf-eligibility';
 import { partnerIn, vendorPairsOf } from '@better-effect/zf-job-contract';
+import type { VendorPair } from '@better-effect/zf-job-contract';
 import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import type { Answer, JobLine, JobName } from '@better-effect/zf-model';
 import type { UsableHarness } from './checks.ts';
@@ -27,13 +28,17 @@ function vendorIn(usable: readonly UsableHarness[], line: JobLine): string | und
   return found === undefined ? undefined : offeredModel(found.offer, line.model)?.vendor;
 }
 
-function clashOf(kept: readonly Kept[], flagged: readonly JobName[]): LeftOutJob | undefined {
-  const vendorOf = (job: JobName): string | undefined =>
-    kept.find((each) => each.job === job)?.vendor;
-  const pair = vendorPairsOf(JOBS).find(({ job, other }) => {
+export function vendorClash(kept: readonly Kept[]): VendorPair | undefined {
+  const vendorOf = (name: JobName): string | undefined =>
+    kept.find((each) => each.job === name)?.vendor;
+  return vendorPairsOf(JOBS).find(({ job, other }) => {
     const vendor = vendorOf(other);
     return vendor !== undefined && vendor === vendorOf(job);
   });
+}
+
+function clashOf(kept: readonly Kept[], flagged: readonly JobName[]): LeftOutJob | undefined {
+  const pair = vendorClash(kept);
   if (pair === undefined) return undefined;
   const onlyJob = flagged.includes(pair.job) && !flagged.includes(pair.other);
   const job = onlyJob ? pair.other : pair.job;

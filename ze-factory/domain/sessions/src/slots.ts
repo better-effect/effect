@@ -51,12 +51,16 @@ function failed(check: string, message: string): CheckFailed {
   return new CheckFailed({ message, check, fix: SETUP_FIX });
 }
 
+function noPrefix(): CheckFailed {
+  return failed('prefix', 'the prefix is necessary (epic §A1, decision 18)');
+}
+
 export function slotsOf(
   answer: Answer,
   vendorOf: (line: AnswerLine) => string | undefined,
 ): OpResult<readonly SlotPlan[], CheckFailed> {
   if (answer.prefix === '') {
-    return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
+    return err(noPrefix());
   }
   const plans: SlotPlan[] = [];
   for (const line of answer.lines) {
@@ -101,7 +105,7 @@ export function jobSlotsOf(input: {
   readonly jobs: readonly JobChoice[];
 }): OpResult<readonly SlotPlan[], CheckFailed> {
   if (input.prefix === '') {
-    return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
+    return err(noPrefix());
   }
   const plans: SlotPlan[] = [];
   for (const choice of input.jobs) {

@@ -4,13 +4,13 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { DEFAULT_JOB_MINUTES, vendorLineOf, vendorPairsOf } from '@better-effect/zf-job-contract';
+import { DEFAULT_JOB_MINUTES, vendorLineOf } from '@better-effect/zf-job-contract';
 import type { VendorPair } from '@better-effect/zf-job-contract';
 import { CheckFailed, isHarnessID, isoOf } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
-import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { JOB_NOT_OFFERED } from './jobs-to-start.ts';
+import { JOB_NOT_OFFERED, vendorClash } from './jobs-to-start.ts';
 
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
@@ -67,15 +67,6 @@ export function jobChoiceOf(
         everyMinutes: minutes[line.job] ?? line.everyMinutes,
         vendor: offered.vendor,
       };
-}
-
-export function vendorClash(choices: readonly JobChoice[]): VendorPair | undefined {
-  const vendorOf = (name: JobName): string | undefined =>
-    choices.find((choice) => choice.job === name)?.vendor;
-  return vendorPairsOf(JOBS).find(({ job, other }) => {
-    const vendor = vendorOf(other);
-    return vendor !== undefined && vendor === vendorOf(job);
-  });
 }
 
 export function vendorSay(pair: VendorPair): string {
