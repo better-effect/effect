@@ -2,6 +2,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { any, err, ok, op, shield } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { onAborted } from '@better-effect/kernel/internal';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { batch, memo } from '../src/index.ts';
@@ -265,13 +266,9 @@ describe('cache/batch aborts', () => {
       const retries: Promise<Result<string, Error>>[] = [];
       const retrying: Op<string, Error> = async (deps, ctx) => {
         const pending = get(1)(deps, ctx);
-        ctx?.signal?.addEventListener(
-          'abort',
-          () => {
-            retries.push(call(get(1), { clock }));
-          },
-          { once: true },
-        );
+        onAborted(ctx?.signal, () => {
+          retries.push(call(get(1), { clock }));
+        });
         return await pending;
       };
       const leaver = start(retrying, { clock });
@@ -299,7 +296,7 @@ describe('cache/batch aborts', () => {
       });
     const slow = (keys: readonly number[]): Op<readonly Result<string, Error>[]> =>
       op('slow')(async (ctx) => {
-        ctx.signal.addEventListener('abort', () => {
+        onAborted(ctx.signal, () => {
           slowAborts += 1;
         });
         started.resolve(undefined);
