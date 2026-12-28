@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261228T103933Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "commit-the-tests",
+  "summary": "RED is partly done: e4a6f43cce (not pushed) renames the two cases. package.json and tsconfig.lib.json of pr-size and pnpm-lock.yaml are not changed, so there is no hand-off. The missing edits are in bodies/red-edits.md of the run folder, items 2 to 4.",
+  "cause": "environment: the director's pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @clack/prompts in ~/Library/Caches/pnpm/v11/metadata-full/ whenever the pr-size manifest changes. The only added dependencies are @better-effect/core and @better-effect/kernel (workspace:*). Filling that metadata cache on this machine should clear it.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
