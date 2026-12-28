@@ -13,7 +13,9 @@ interface PassThrough {
 
 function passThroughsOf(body: ESTree.Program['body']): readonly PassThrough[] {
   return body.flatMap((statement) =>
-    statement.type === 'ExportNamedDeclaration' && statement.source !== null
+    statement.type === 'ExportNamedDeclaration' &&
+    statement.source !== null &&
+    statement.specifiers.length > 0
       ? [{ node: statement, module: statement.source.value }]
       : [],
   );
