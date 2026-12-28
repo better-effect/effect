@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T145400Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Froze both module-level directive regular expressions reported by lint-types; the implementation and guide changes remain ready for review.",
+  "verification": "Read work-order-5.md and logs/gate-2-lint-types.log plus logs/gate-2-lint-types-repository.log. The failed lint-types gate reports two local/no-module-state findings on MAY_DISABLE and REASON, each requiring Object.freeze; both expressions are now frozen. The code review scenario is a Model.Class decoded under an ESLint disable: the expected result is that the class and unchanged Effect decoder stay together. inputs/test-report-r2.md reports the scratch reproduction with 52 tests and the frozen model-class, model-siblings, and migrate-schema specs with 124, 48, and 86 tests, all with 0 failures. The new gate run has not happened yet.",
+  "change": {
+    "base": "7797a8a503cfe05f78787f58f365470242016146",
+    "message": "fix(lint): freeze decoder directive matchers"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "reply-thread",
+      "pr": 4414,
+      "thread": "PRRT_kwDOV_i25c7JoXjc",
+      "bodyFile": "bodies/review-reply.md"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 4414,
+      "thread": "PRRT_kwDOV_i25c7JoXjc"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
