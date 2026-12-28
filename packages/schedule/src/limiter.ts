@@ -83,8 +83,7 @@ type Rc = OpContext<never, object>;
 type Decide = (rc: Rc) => Decision | Promise<Decision>;
 
 interface Bucket {
-  readonly tokens: number;
-  readonly credit: number;
+  readonly used: number;
   readonly at: number;
 }
 
@@ -99,8 +98,7 @@ function isFiniteNumber(value: unknown): value is number {
 
 function isBucket(value: unknown): value is Bucket {
   return (
-    propertyOf(value, 'tokens', isNonNegativeSafeInteger) !== undefined &&
-    propertyOf(value, 'credit', isNonNegativeFinite) !== undefined &&
+    propertyOf(value, 'used', isNonNegativeSafeInteger) !== undefined &&
     propertyOf(value, 'at', isFiniteNumber) !== undefined
   );
 }
@@ -128,48 +126,43 @@ function elapsedBetween(from: number, to: number): number {
   return Math.abs(elapsed - whole) <= error ? whole : elapsed;
 }
 
+function isDue(from: number, span: number, now: number): boolean {
+  return now > from && now >= from + span;
+}
+
 function rejectedFor(ms: number, now: number, admits: (then: number) => boolean): Decision {
   const wait = Math.min(Number.MAX_VALUE, Math.max(1, Math.ceil(ms)));
   const short = !admits(now + wait) && admits(now + wait + 1);
   return { kind: 'rejected', retryAfter: short ? wait + 1 : wait };
 }
 
-interface Refill {
-  readonly whole: number;
-  readonly left: number;
-}
-
 function bucketRule(limit: number, window: number): Rule {
   const scale = window > LARGE_WINDOW ? LARGE_WINDOW_SCALE : 1;
   const cost = window * scale;
-  const refill = ({ tokens, credit, at }: Bucket, now: number): Refill => {
-    const elapsed = Math.max(0, elapsedBetween(at, now));
-    if (elapsed >= window) return { whole: limit, left: 0 };
-    const gained = credit * scale + elapsed * scale * limit;
-    const rest = gained % cost;
-    const whole = Math.min(limit, tokens + Math.round((gained - rest) / cost));
-    return { whole, left: whole === limit ? 0 : rest / scale };
-  };
+  const spanOf = (tokens: number): number => (tokens * cost) / limit / scale;
+  const hasEarned = (tokens: number, at: number, now: number): boolean =>
+    tokens <= 0 || isDue(at, spanOf(tokens), now);
   return (state, now) => {
-    const bucket = stateOf(state, isBucket, { tokens: limit, credit: 0, at: now });
-    const { whole, left } = refill(bucket, now);
-    if (whole < 1) {
-      const behind = Math.max(0, elapsedBetween(now, bucket.at));
-      const wait = behind + (window - left) / limit;
-      return rejectedFor(wait, now, (then) => refill(bucket, then).whole >= 1);
+    const { used, at } = stateOf(state, isBucket, { used: 0, at: now });
+    const missing = used - limit + 1;
+    if (!hasEarned(missing, at, now)) {
+      const span = Math.min(Number.MAX_VALUE, spanOf(missing));
+      const wait = span - elapsedBetween(at, now);
+      return rejectedFor(wait, now, (then) => hasEarned(missing, at, then));
     }
-    const next = { tokens: whole - 1, credit: left, at: Math.max(bucket.at, now) };
-    return { kind: 'admitted', state: next };
+    const isFull = hasEarned(used, at, now);
+    return { kind: 'admitted', state: isFull ? { used: 1, at: now } : { used: used + 1, at } };
   };
 }
 
 function periodRule(limit: number, window: number): Rule {
   return (state, now) => {
     const seen = stateOf(state, isPeriod, { count: 0, start: now });
-    const elapsed = elapsedBetween(seen.start, now);
-    const { count, start } = elapsed >= window ? { count: 0, start: now } : seen;
+    const isOver = isDue(seen.start, window, now);
+    const { count, start } = isOver ? { count: 0, start: now } : seen;
     if (count >= limit) {
-      return rejectedFor(window - elapsed, now, (then) => elapsedBetween(start, then) >= window);
+      const wait = window - elapsedBetween(start, now);
+      return rejectedFor(wait, now, (then) => isDue(start, window, then));
     }
     return { kind: 'admitted', state: { count: count + 1, start }, windowStart: start };
   };
@@ -185,10 +178,14 @@ interface Overlap {
 function overlapOf(rule: Rule, window: number): Overlap {
   let calls = 0;
   let spent: Admitted | undefined;
+  const opensWindow = (start: number, now: number): boolean => {
+    const held = spent?.windowStart;
+    if (held === undefined) return true;
+    return isDue(held, window, start) && now >= start;
+  };
   const sharedAt = (own: Decision, now: number): Decision => {
     const start = own.kind === 'admitted' ? own.windowStart : undefined;
-    const last = spent?.windowStart ?? Number.NEGATIVE_INFINITY;
-    if (start !== undefined && elapsedBetween(last, start) >= window) return rule(undefined, start);
+    if (start !== undefined && opensWindow(start, now)) return rule(undefined, start);
     return rule(spent?.state, now);
   };
   return {
@@ -211,9 +208,14 @@ function overlapOf(rule: Rule, window: number): Overlap {
   };
 }
 
+function stopWhenAborted({ signal }: Rc): void {
+  if (signal.aborted) panic(signal.reason);
+}
+
 function inMemory(rule: Rule, overlap?: Overlap): (rc: Rc) => Decision {
   let state: object | undefined;
   return (rc) => {
+    stopWhenAborted(rc);
     const now = rc.now();
     const own = rule(state, now);
     const decision = overlap?.narrow(own, now) ?? own;
@@ -234,10 +236,6 @@ interface Shared {
   readonly store: KeyValueStore<string>;
   readonly key: string;
   readonly window: number;
-}
-
-function stopWhenAborted({ signal }: Rc): void {
-  if (signal.aborted) panic(signal.reason);
 }
 
 function inStore(rule: Rule, { store, key, window }: Shared): Decide {
@@ -321,7 +319,8 @@ export function limiter(
       if (seen.kind !== 'ok') return seen;
       const rc = seen.value;
       for (;;) {
-        const decision = await decide(rc);
+        const asked = decide(rc);
+        const decision = 'kind' in asked ? asked : await asked;
         if (rc.signal.aborted) return panic(rc.signal.reason);
         if (decision.kind === 'admitted') return await target(deps, ctx);
         const { retryAfter } = decision;
