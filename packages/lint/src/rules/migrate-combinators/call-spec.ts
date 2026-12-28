@@ -33,14 +33,6 @@ function scopedParts(
   return scopedAt(both, site, hoisted) === undefined ? undefined : parts;
 }
 
-function statedSpec(parts: CallSpecParts | undefined): CallSpec | undefined {
-  return parts?.error === 'never' ? { error: '', deps: parts.deps } : parts;
-}
-
-function depsOnlySpec(inner: string | undefined): CallSpec {
-  return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
-}
-
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,
@@ -53,14 +45,15 @@ export function callSpecOf(
   const args = nodesOf(node['arguments']);
   const recovering = core !== undefined && RECOVERING.has(core);
   const recovered = recovering
-    ? statedSpec(scopedParts(recoveredParts(core, args, coreOf, text), site, hoisted))
+    ? scopedParts(recoveredParts(core, args, coreOf, text), site, hoisted)
     : undefined;
-  if (recovered !== undefined) return recovered;
+  if (recovered !== undefined) {
+    return { error: recovered.error === 'never' ? '' : recovered.error, deps: recovered.deps };
+  }
   const raw = readQuery(node, coreOf, text);
   const query = scopedAt(raw, site, hoisted);
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
   if (raw === undefined && (core === undefined || !COMBINATORS.has(core))) return undefined;
-  return depsOnlySpec(
-    recovering ? scopedAt(innerQuery(args, coreOf, text), site, hoisted) : undefined,
-  );
+  const inner = recovering ? scopedAt(innerQuery(args, coreOf, text), site, hoisted) : undefined;
+  return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
 }
