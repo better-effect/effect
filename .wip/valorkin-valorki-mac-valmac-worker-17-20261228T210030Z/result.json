@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T210030Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approve the four planned RED specs at dd2bd99e1d9925c5d03ae702b51d26e2273933a5 and hand #1292 to GREEN. Only WB-07 and WB-08 fail as expected. One non-critical follow-up covers bare parameters caught by the scratch probe.",
+  "verification": "I compared the approved issue body and RED READY marker with inputs/red-commit.patch, inputs/diff.patch, the four specs and all eight branch paths. inputs/test-report.md at dd2bd99e and inputs/test-report-r1-2.md at scratch merge c18d6719 agree. Budget 6/8, instantiated 16/16, callback 8/8, options 12/12. WB-07 and WB-08 alone threw AssertionError on [] instead of one member or two stops. inputs/test-report-r1.md reproduced the pre-GREEN failures at b6da6829 (three missing-stop assertions and WB-04 heap exhaustion). With the approved GREEN patch, inputs/test-report-r1-3.md shows 44/44 committed and 49/49 scratch cases passed. With just the sites change, inputs/test-report-r1-4.md shows 44/44 and 45/49. Four bare-parameter probes failed, supporting the follow-up. inputs/failed-logs/52381722232.log locates both changed-lint findings in GREEN-owned tools/scripts/lint-api-signals.ts:32–33. The verdict check awaits code review. No full pnpm check result is claimed. The PR body differs only on line 2.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "bare",
+      "title": "test(tools): cover bare type parameters in forwarding aliases of the lint:api signal walk",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": [
+        "scope:tools",
+        "priority:P2"
+      ],
+      "parent": 1292
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
