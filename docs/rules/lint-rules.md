@@ -444,6 +444,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 
 - Effect's runner rejects on failure, while `run` never rejects
   - Fix: Write `unwrap(await run(op, deps))` where the caller relied on the rejection; see `#running`
+- `NodeRuntime.runMain` is replaced by `runMain` from `@better-effect/core`, which takes the deps in its options
+  - Fix: Write `runMain(op, { deps })`; to set the exit code of a failure, add `exitCode`; see `#running`
+- This call of `runMain` has options or a shape without an automatic rewrite
+  - Fix: Write `runMain(op, { deps, report, exitCode })` by hand; see `#running`
 - The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`
   - Fix: Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`
 - A factory map is not a deps object
