@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { listEntries, readText } from '@better-effect/tools-io';
+import { entryKind, listEntries, readText } from '@better-effect/tools-io';
 import type { ToolIoError } from '@better-effect/tools-io';
 import path from 'node:path';
 import { JOB_DOCS } from './layout.ts';
@@ -11,21 +11,37 @@ const DOC_EXTENSION = '.md';
 
 type Step<A> = SyncResult<A, ToolIoError>;
 
-function listDocs(root: string, folder: string): Step<readonly string[]> {
+function listDocs(root: string, folder: string, linked = true): Step<readonly string[]> {
   const entries = listEntries(path.join(root, folder));
   if (entries.kind !== 'ok') return entries;
   const out: string[] = [];
   for (const entry of entries.value) {
     const relative = `${folder}/${entry.name}`;
     if (entry.kind === 'directory') {
-      const nested = listDocs(root, relative);
+      const nested = listDocs(root, relative, linked);
       if (nested.kind !== 'ok') return nested;
       out.push(...nested.value);
-    } else if (entry.name.endsWith(DOC_EXTENSION)) {
+    } else if (entry.name.endsWith(DOC_EXTENSION) && (linked || entry.kind === 'file')) {
       out.push(relative);
     }
   }
   return ok(out.toSorted());
+}
+
+function standsBehindLink(root: string, folder: string): Step<boolean> {
+  const parts = folder.split('/');
+  for (const end of parts.keys()) {
+    const kind = entryKind(path.join(root, ...parts.slice(0, end + 1)));
+    if (kind.kind !== 'ok') return kind;
+    if (kind.value === 'link') return ok(true);
+  }
+  return ok(false);
+}
+
+function listRealDocs(root: string, folder: string): Step<readonly string[]> {
+  const behind = standsBehindLink(root, folder);
+  if (behind.kind !== 'ok') return behind;
+  return behind.value ? ok([]) : listDocs(root, folder, false);
 }
 
 function listJobDocs(root: string, jobs: string | undefined): Step<readonly string[]> {
@@ -34,7 +50,7 @@ function listJobDocs(root: string, jobs: string | undefined): Step<readonly stri
   if (entries.kind !== 'ok') return entries;
   const out: string[] = [];
   for (const entry of entries.value.filter(({ kind }) => kind === 'directory')) {
-    const docs = listDocs(root, `${jobs}/${entry.name}/${JOB_DOCS}`);
+    const docs = listRealDocs(root, `${jobs}/${entry.name}/${JOB_DOCS}`);
     if (docs.kind !== 'ok') return docs;
     out.push(...docs.value);
   }

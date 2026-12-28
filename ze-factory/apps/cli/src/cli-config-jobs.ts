@@ -3,7 +3,7 @@ import { DEFAULT_JOBS } from '@better-effect/zf-model';
 import type { JobsConfig } from '@better-effect/zf-model';
 import { sectionRecordIn } from './cli-config-section.ts';
 
-const FOLDER = Object.freeze(/^[\w-]+(?:\/[\w-]+)*$/u);
+const FOLDER = Object.freeze(/^(?!-)[\w-]+(?:\/[\w-]+)*$/u);
 
 function jobsPartIn(root: unknown, problems: string[]): { readonly jobs?: JobsConfig } {
   const section = sectionRecordIn(root, 'jobs', problems);

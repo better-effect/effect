@@ -10,7 +10,7 @@ import {
   tableProblems,
   titleProblems,
 } from './form-checks.ts';
-import { jobPageKind, isTaskPage, pagePattern } from './layout.ts';
+import { escaped, isTaskPage, JOB_DOCS, jobPageKind, pagePattern } from './layout.ts';
 import type { JobPageKind, ProcessLayout } from './layout.ts';
 import { section } from './sections.ts';
 
@@ -188,12 +188,12 @@ const knowledgeFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
 
 const isReadme = (file: string): boolean => file.endsWith(`/${README}`);
 
-export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
-  [
-    ...under(docs, p.responsibilities),
-    ...under(docs, p.repositoryResponsibilities),
-    ...jobPages(docs, p, 'responsibility'),
-  ].filter((file) => !isReadme(file));
+export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...[...under(docs, p.responsibilities), ...under(docs, p.repositoryResponsibilities)].filter(
+    (file) => !isReadme(file),
+  ),
+  ...jobPages(docs, p, 'responsibility'),
+];
 
 const taskFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
   ...under(docs, p.tasks),
@@ -210,10 +210,12 @@ export const flowFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[
 
 export const liveFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
   ...flowFiles(docs, p),
-  ...knowledgeFiles(docs, p),
+  ...under(docs, p.knowledge),
   ...under(docs, p.setup),
+  ...under(docs, p.repositoryKnowledge),
   ...under(docs, p.repositoryConfig),
   ...under(docs, p.repositorySetup),
+  ...jobPages(docs, p, 'knowledge'),
 ];
 
 export function switchProblems(file: string, text: string): readonly string[] {
@@ -395,11 +397,23 @@ function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
     );
 }
 
+function namedJobFolders(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  if (p.jobs === undefined) return [];
+  const named = new RegExp(`\x60(${escaped(p.jobs)}/[\\w-]+/${JOB_DOCS})/`, 'gu');
+  const found = [...docs.values()].flatMap((text) =>
+    [...text.matchAll(named)].map(([, folder = '']) => folder),
+  );
+  return [...new Set(found)];
+}
+
 function brokenPaths(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   const files = [...docs.keys()];
+  const folders = [p.folder, ...namedJobFolders(docs, p)];
   return files
     .filter((file) => !file.startsWith(`${p.inbox}/`))
-    .flatMap((file) => pathProblems(file, textOf(docs, file), { folder: p.folder, files }));
+    .flatMap((file) =>
+      folders.flatMap((folder) => pathProblems(file, textOf(docs, file), { folder, files })),
+    );
 }
 
 function offFlow(docs: ProcessDocs, p: ProcessPlaces, flow: Edges): readonly string[] {
@@ -422,7 +436,11 @@ function agentsProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] 
   return [
     ...switchProblems(p.entry, text),
     ...itemsOf(section(text, 'switch') ?? '')
-      .filter((line) => !linksIn(line, p).some((link) => isTaskPage(link, p)))
+      .filter(
+        (line) =>
+          !line.includes(`\`${p.tasks}/`) &&
+          !linksIn(line, p).some((link) => jobPageKind(link, p) === 'task'),
+      )
       .map((line) => `${p.entry}: no task: ${line}`),
   ];
 }
