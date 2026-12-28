@@ -87,7 +87,7 @@ describe('full codemod over a method pipe that migrate-pipe does not recognise',
     async () => {
       const source = sourceOf([DURATION], 'Duration.toMillis');
       expect(await migrate(source)).toStrictEqual(
-        reportedOnly(source, ['migrate-imports/fallbackMember Duration.toMillis']),
+        reportedOnly(source, ['migrate-imports/fallbackBareMember Duration.toMillis']),
       );
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -110,7 +110,7 @@ describe('full codemod over a method pipe that migrate-pipe does not recognise',
     async () => {
       const source = sourceOf(["import { ignore } from 'effect/Effect';"], 'ignore');
       expect(await migrate(source)).toStrictEqual(
-        reportedOnly(source, ['migrate-imports/fallbackMember Effect.ignore']),
+        reportedOnly(source, ['migrate-imports/fallbackBareMember Effect.ignore']),
       );
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -121,11 +121,11 @@ describe('full codemod over a method pipe that migrate-pipe does not recognise',
     async () => {
       const mixed = sourceOf([DURATION], 'Effect.map(step), Duration.toMillis');
       expect(await migrate(mixed)).toStrictEqual(
-        reportedOnly(mixed, ['migrate-imports/fallbackMember Duration.toMillis']),
+        reportedOnly(mixed, ['migrate-imports/fallbackBareMember Duration.toMillis']),
       );
       const alone = sourceOf([], 'Effect.ignore');
       expect(await migrate(alone)).toStrictEqual(
-        reportedOnly(alone, ['migrate-imports/fallbackMember Effect.ignore']),
+        reportedOnly(alone, ['migrate-imports/fallbackBareMember Effect.ignore']),
       );
     },
     PIPELINE_TEST_TIMEOUT_MS,

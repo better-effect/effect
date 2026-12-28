@@ -188,7 +188,7 @@ it(
 
 const DURATION = "import { Duration } from 'effect';";
 const BOTH = "import { Duration, Effect } from 'effect';";
-const ON_DURATION = `${FALLBACK} Duration.toMillis`;
+const ON_DURATION = `${CALLABLE} Duration.toMillis`;
 
 const placeOf = (code: string, message: Linter.LintMessage): string =>
   `${idOf(message)} ${code.slice(message.column - 1, (message.endColumn ?? 1) - 1)}`;
@@ -209,8 +209,8 @@ it('[BMU-3760-9] a pipe that only an Effect with no import would recognise is re
   expect(placesOf(code, '')).toStrictEqual([ON_DURATION]);
 });
 
-it('[BMU-3760-10] a method pipe argument with no import gets one fallbackMember', () => {
-  expect(placesOf('job.pipe(Effect.ignore);', '')).toStrictEqual([`${FALLBACK} Effect.ignore`]);
+it('[BMU-3760-10] a method pipe argument with no import gets one fallbackBareMember', () => {
+  expect(placesOf('job.pipe(Effect.ignore);', '')).toStrictEqual([`${CALLABLE} Effect.ignore`]);
   expect(placesOf('job.pipe(Duration.toMillis);', '')).toStrictEqual([ON_DURATION]);
 });
 
@@ -226,7 +226,7 @@ const HIDERS: readonly ((name: string, body: string) => string)[] = [
 it('[BMU-3760-11] a local name that hides Effect leaves the pipe unrecognised', () => {
   for (const hide of HIDERS) {
     const code = `${BOTH} ${hide('Effect', 'job.pipe(Effect.map(f), Duration.toMillis)')}`;
-    expect(placesOf(code, FALLBACK), code).toStrictEqual([ON_DURATION]);
+    expect(placesOf(code, CALLABLE), code).toStrictEqual([ON_DURATION]);
   }
 });
 
@@ -234,17 +234,18 @@ it('[BMU-3760-12] [regression] a local name that hides Duration gets no fallback
   for (const hide of HIDERS) {
     const code = `${BOTH} ${hide('Duration', 'job.pipe(Duration.toMillis)')}`;
     expect(placesOf(code, FALLBACK), code).toStrictEqual([]);
+    expect(placesOf(code, CALLABLE), code).toStrictEqual([]);
   }
 });
 
 it('[BMU-3760-13] nested pipes get one report for each place', () => {
   const inner = `${BOTH} job.pipe(other.pipe(Duration.toMillis), Effect.map(f));`;
-  expect(placesOf(inner, FALLBACK)).toStrictEqual([ON_DURATION]);
+  expect(placesOf(inner, CALLABLE)).toStrictEqual([ON_DURATION]);
   expect(placesOf(inner, 'migrate-pipe/')).toStrictEqual([
     'migrate-pipe/manualPipeArg other.pipe(Duration.toMillis)',
   ]);
   const outer = `${BOTH} job.pipe(Duration.toMillis, other.pipe(Effect.map(f)));`;
-  expect(placesOf(outer, FALLBACK)).toStrictEqual([ON_DURATION]);
+  expect(placesOf(outer, CALLABLE)).toStrictEqual([ON_DURATION]);
   expect(placesOf(outer, 'migrate-pipe/')).toStrictEqual([
     'migrate-pipe/autoPipe other.pipe(Effect.map(f))',
   ]);
@@ -266,7 +267,7 @@ it('[BMU-3760-14] a wrapper around the pipe, its receiver or the member keeps th
   }
 });
 
-it('[BMU-3760-15] [regression] a wrapped argument or a computed pipe keeps its one fallbackMember', () => {
+it('[BMU-3760-15] [regression] a wrapped argument or a computed pipe keeps its one fallbackBareMember', () => {
   const uses = [
     'job.pipe(Duration.toMillis as Step);',
     'job.pipe(Duration.toMillis!);',
@@ -281,14 +282,14 @@ it('[BMU-3760-15] [regression] a wrapped argument or a computed pipe keeps its o
   ];
   for (const use of uses) {
     const member = use.includes('Duration?.') ? 'Duration?.toMillis' : 'Duration.toMillis';
-    expect(placesOf(`${DURATION} ${use}`, FALLBACK), use).toStrictEqual([`${FALLBACK} ${member}`]);
+    expect(placesOf(`${DURATION} ${use}`, CALLABLE), use).toStrictEqual([`${CALLABLE} ${member}`]);
   }
 });
 
 it('[BMU-3760-16] a pipe on an Effect call with no recognised argument is reported at the member', () => {
   const code = `${BOTH} Effect.succeed(1).pipe(Duration.toMillis);`;
   expect(placesOf(code, 'migrate-pipe/')).toStrictEqual([]);
-  expect(placesOf(code, FALLBACK)).toStrictEqual([ON_DURATION]);
+  expect(placesOf(code, CALLABLE)).toStrictEqual([ON_DURATION]);
 });
 
 it('[BMU-3760-17] [regression] a recognised pipe with a spread keeps its one manualPipeShape', () => {
@@ -296,6 +297,7 @@ it('[BMU-3760-17] [regression] a recognised pipe with a spread keeps its one man
   const code = `${BOTH} ${pipe};`;
   expect(placesOf(code, 'migrate-pipe/')).toStrictEqual([`migrate-pipe/manualPipeShape ${pipe}`]);
   expect(placesOf(code, FALLBACK)).toStrictEqual([]);
+  expect(placesOf(code, CALLABLE)).toStrictEqual([]);
 });
 
 const YIELDED = `${BOTH} export const u = Effect.gen(function* () { return yield* job.pipe(Duration.toMillis); });`;
@@ -305,8 +307,8 @@ it('[BMU-3760-18] [regression] a method pipe under yield* keeps the report of mi
   expect(ids).toStrictEqual(['migrate-gen/fallbackYield']);
 });
 
-it('[BMU-3760-19] a method pipe argument under yield* gets one fallbackMember', () => {
-  expect(placesOf(YIELDED, FALLBACK)).toStrictEqual([ON_DURATION]);
+it('[BMU-3760-19] a method pipe argument under yield* gets one fallbackBareMember', () => {
+  expect(placesOf(YIELDED, CALLABLE)).toStrictEqual([ON_DURATION]);
 });
 
 it('[BMU-08] a member passed to an Effect call is reported at that member', () => {
@@ -583,49 +585,49 @@ runRuleCases(
       {
         name: '[BMU-3760-6] method pipe argument',
         code: `${DURATION} job.pipe(Duration.toMillis);`,
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-7] optional method pipe argument',
         code: `${DURATION} job?.pipe(Duration.toMillis);`,
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-8] method pipe argument after a spread',
         code: `${DURATION} job.pipe(...steps, Duration.toMillis);`,
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-22] renamed import as a method pipe argument',
         code: "import { Duration as Span } from 'effect'; job.pipe(Span.toMillis);",
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-23] namespace import as a method pipe argument',
         code: "import * as Duration from 'effect/Duration'; job.pipe(Duration.toMillis);",
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-24] namespace of the root as a method pipe argument',
         code: "import * as Fx from 'effect'; job.pipe(Fx.Duration.toMillis);",
-        errors,
+        errors: callable,
         output: null,
       },
       {
         name: '[BMU-3760-25] two arguments of one method pipe',
         code: `${DURATION} job.pipe(Duration.toMillis, Duration.toMillis);`,
-        errors: [report('fallbackMember'), report('fallbackMember')],
+        errors: [report('fallbackBareMember'), report('fallbackBareMember')],
         output: null,
       },
       {
         name: '[BMU-3760-26] method pipe argument between comments',
         code: `${DURATION} job.pipe(/* first */ Duration.toMillis /* last */);`,
-        errors,
+        errors: callable,
         output: null,
       },
     ],
