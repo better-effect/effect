@@ -1,0 +1,4 @@
+plan-base-check: no listed file changed on main since the plan base 322abd13.
+plan-measures: 1 point to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/tools/repo-checks/test/research-jscpd-baseline.spec.ts is not on main
+plan-readers: no changed file.

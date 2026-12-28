@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T221831Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #2812 as tracker-only research. The plan indexes both ends of all 849 strict baseline pairs and sets criteria for cause comments, preventing lint rules, dependent dedup issues and closure. It flags existing work in #5350 and #5388. No repository changes or RED files.",
+  "verification": "Read #2812, #2810, closed #2811, #1299, merged PR #4163 and the director's searches and reports for #5350 and #5388. Checked .jscpd.json, the gate and slice specs, D1 decisions, existing copy rules and their scopes, and representative source pairs on 322abd13931505b300ab5a53a3ee2490dfd0bf25. inputs/plan-base-check.txt exited 1 on the original issue solely for missing Base, now supplied. inputs/changed-lint.txt was skipped because no repository files change. Director probes inputs/test-report-r1.md, inputs/test-report-r2.md and inputs/test-report-r3.md exited 0 with 1, 850 and 44 cases respectively, zero failures. The first log omitted the inventory and the second truncated it. inputs/test-runs/r3-1-research-jscpd-baseline.spec.ts.log shows 2441 scanned files, 849 clones, 849 distinct pairs and all batched paths. The index matches all 1698 source spans by ID, path and lines. The report measures the supplied post-merge origin/main, not a stored baseline. No rule execution on individual groups or full check claimed. The research outputs remain to be delivered after review.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
