@@ -127,7 +127,7 @@ Declared in `adapter-ai.mcp.d.ts`: 10 runtime names (`toMCPTool`, `toMcpFailure`
 
 The complete declarations, with JSDoc contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing), are `adapter-ai.d.ts` and `adapter-ai.mcp.d.ts`. They type-check with `tsc` 5.9.3 and 7.0.2 (`--strict --erasableSyntaxOnly`, lib checking on) against the real SDK types (§ Self-check). The essential shapes:
 
-```ts
+```ts reference
 import type { LanguageModel, EmbeddingModel, ToolSet, Tool, FlexibleSchema, GenerateTextResult, AsyncIterableStream, TextStreamPart } from "ai";
 import type { Op, NameOf } from "@better-effect/core";
 
@@ -528,7 +528,7 @@ Compiled in `adapter-ai.examples.ts` (with the real SDK types). Shortened here.
 
 **1. Structured output, retry by tag, history checked on the way in.**
 
-```ts
+```ts reference
 const Verdict = toStandardJsonSchema(z.object({ verdict: z.enum(["refund", "reject", "escalate"]), reason: z.string().check(z.maxLength(500)) }));
 
 const judgeOnce = (stored: unknown) =>
@@ -548,7 +548,7 @@ const judge = (stored: unknown) =>
 
 **2. A typed op as a tool.** Declared failures become text for the model; a defect aborts the call.
 
-```ts
+```ts reference
 const tools = {
   getInvoice: toTool(
     { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
@@ -560,7 +560,7 @@ const r = await use(generate({ prompt: question, tools, stopWhen: isStepCount(4)
 
 **3. Streaming.** The stream carries no `E`; the consuming op raises in-band errors.
 
-```ts
+```ts reference
 const parts = await use(stream({ prompt }));
 for await (const part of parts) {
   if (part.type === "text-delta") write(part.text);
@@ -575,7 +575,7 @@ if (outcome.kind === "failure") console.warn(outcome.error.name);
 
 **4. Embeddings coalesced across callers.**
 
-```ts
+```ts reference
 const embedOne = batch(async (texts: readonly string[], signal) => {
   const r = await run(embed(texts), { embedder }, { signal });
   return r.kind === "ok" ? ok(r.value.embeddings.map((vector) => ok(vector))) : r;
@@ -584,7 +584,7 @@ const embedOne = batch(async (texts: readonly string[], signal) => {
 
 **5. MCP recipe: serve an op as a tool** (⚑ D-14 / Q-C07-02).
 
-```ts
+```ts reference
 server.registerTool("get_invoice", { description: "Look up one invoice by id", inputSchema: toStandardJsonSchema(z.object({ id: z.string() })) },
   toMCPTool((input: { id: string }) => getInvoice(input.id), { deps: { billing }, failures: { InvoiceNotFound: (e) => "No invoice " + e.id }, name: "get_invoice" }));
 
@@ -598,7 +598,7 @@ export const fetchMcp = (request: Request) =>
 
 **6. MCP recipe: call a remote tool from an op.**
 
-```ts
+```ts reference
 const r = await use(airlock({ classify: toMcpFailure })((signal) => deps.mcp.callTool({ name: "get_invoice", arguments: { id } }, { signal })));
 if (r.isError) return fail(new McpToolError({ result: r }));
 ```
@@ -950,7 +950,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 
 The declarations below are `phase2/api/adapter-drizzle.d.ts` verbatim; the shared names are in common §3. They import `PgDatabase`, `MySqlDatabase` and `BaseSQLiteDatabase` from `drizzle-orm` and `Op` from `@better-effect/core`.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-drizzle — public type surface (API spec, phase 2 step 2; prose in
  * adapter-drizzle.md, shared contract in adapter-sql-common.md).
@@ -1145,7 +1145,7 @@ Type-checked in `phase2/api/adapter-sql.examples.ts`. Validator snippets use val
 
 ### 6.1 Wiring and a lookup
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 export const buildDrizzleDeps = () =>
   wire({
@@ -1165,7 +1165,7 @@ export const dGetUser = (id: number) =>
 
 ### 6.2 The same transfer with Drizzle
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 // `Transfer` and `InsufficientFunds` as in the Kysely example K2.
 const dMoveMoney = (t: Transfer) =>
@@ -1184,7 +1184,7 @@ export const dTransfer = (t: Transfer) => {
 
 ### 6.3 libSQL: declare the base type; take the write lock at BEGIN
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const notes = sqliteTable("notes", { id: sqliteInteger("id").primaryKey(), body: sqliteText("body").notNull() });
 type LibsqlDb = BaseSQLiteDatabase<"async", ResultSet, { notes: typeof notes }>;
@@ -1200,7 +1200,7 @@ export const addNote = (body: string) =>
 
 ### 6.4 D1 has no interactive transactions: the atomic form is one batch
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 type D1Db = DrizzleD1Database<{ notes: typeof notes }>;
 export const addTwoNotes = (a: string, b: string) =>
@@ -1358,7 +1358,7 @@ Runtime exports: **1** (budget 1, ⚑ D-54 option a / Q-C22-04). Type-only expor
 
 ## 3. Signatures
 
-```ts
+```ts reference
 export declare function opRoute<E, R, const I extends InputSchemas = {}, RG extends RouteGenericInterface = RouteGenericInterface>(
   make: (request: FastifyRequest<RG>, reply: FastifyReply<RG>, input: DecodedInput<I>) => Op<Response, E, R>,
   options: RouteOptions<E, R, I, FastifyRequest<RG>>,
@@ -1404,7 +1404,7 @@ No failure class of its own (adapter-http.md §C).
 
 ## 6. Examples
 
-```ts
+```ts reference
 // 1. One route; Fastify route generic gives typed params.
 import fastify from 'fastify';
 import { opRoute } from '@better-effect/adapter-fastify';
@@ -1417,7 +1417,7 @@ app.get<{ Params: { id: string } }>('/users/:id',
   ));
 ```
 
-```ts
+```ts reference
 // 2. Decoded input with valibot; ParseError mapped.
 import { z } from 'zod/mini';
 app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, input.body.name), {
@@ -1427,7 +1427,7 @@ app.put('/users/:id', opRoute((_req, _reply, input) => rename(input.params.id, i
 }));
 ```
 
-```ts
+```ts reference
 // 3. Defects are reported in one place, failures never reach it.
 app.setErrorHandler((error, request, reply) => {
   request.log.error({ err: error, route: request.routeOptions.url }, 'defect');
@@ -1435,7 +1435,7 @@ app.setErrorHandler((error, request, reply) => {
 });
 ```
 
-```ts
+```ts reference
 // 4. Tests without a socket.
 const res = await app.inject({ method: 'GET', url: '/users/1' });
 // res.statusCode, res.json()
@@ -1566,7 +1566,7 @@ Runtime exports: **1** (budget 1, ⚑ D-54 option a / Q-C22-04). Type-only expor
 
 The exact declarations are in `adapter-hono.d.ts`. The function:
 
-```ts
+```ts reference
 export declare function opRoute<E, R, const I extends InputSchemas = {}, HE extends Env = any, P extends string = any, HI extends Input = {}>(
   make: (c: Context<HE, P, HI>, input: DecodedInput<I>) => Op<Response, E, R>,
   options: RouteOptions<E, R, I, Context<HE, P, HI>>,
@@ -1622,7 +1622,7 @@ No failure class of its own. See adapter-http.md §C: `ParseError` (schema) when
 
 Validator snippets use valibot (any Standard Schema validator works).
 
-```ts
+```ts reference
 // 1. A route with deps from wire and two mapped failures.
 import { Hono } from 'hono';
 import { opRoute } from '@better-effect/adapter-hono';
@@ -1647,7 +1647,7 @@ app.get('/users/:id', opRoute((c) => getUser(c.req.param('id')!), {
 }));
 ```
 
-```ts
+```ts reference
 // 2. Decoded input: ParseError must be mapped, issue paths start with the slot.
 import { z } from 'zod/mini';
 const Params = z.object({ id: z.pipe(z.string(), z.transform(Number)) });
@@ -1663,7 +1663,7 @@ app.put('/users/:id', opRoute((_c, input) => rename(input.params.id, input.body.
 }));
 ```
 
-```ts
+```ts reference
 // 3. Result inspection and a span inside make: settle(op) gives { kind }.
 import { settle, map } from '@better-effect/core';
 import { withSpan } from '@better-effect/opentelemetry';
@@ -1673,7 +1673,7 @@ app.get('/health', opRoute(() => withSpan('GET /health', map(settle(pingDb()), (
 }));
 ```
 
-```ts
+```ts reference
 // 4. App recipe (not exported): RFC 9457 for ParseError, issues only when asked.
 const problem = (status: number, title: string, extra?: object) =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, ...extra }), {
@@ -1682,7 +1682,7 @@ const problem = (status: number, title: string, extra?: object) =>
 const failures = { ParseError: () => problem(400, 'Bad Request', { detail: 'Request validation failed' }) };
 ```
 
-```ts
+```ts reference
 // 5. A streamed body that owns the op's resource (S-http-08).
 const exportRows = op<{ deps: { db: Db } }>("exportRows")(async ({ deps, signal }) => {
   await using stack = new AsyncDisposableStack();
@@ -2003,7 +2003,7 @@ Every ledger row this package replaces is in §7. B-id counts are the statements
 
 The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared names are in common §3. They import `Kysely` and `IsolationLevel` from `kysely` and `Op` from `@better-effect/core`.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-kysely — public type surface (API spec, phase 2 step 2; prose in
  * adapter-kysely.md, shared contract in adapter-sql-common.md).
@@ -2176,7 +2176,7 @@ Type-checked in `phase2/api/adapter-sql.examples.ts`. Validator snippets use val
 
 ### 6.1 Wiring and a lookup with decoded rows
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 // `Kysely` is AsyncDisposable (0.29), so `wire` ends the pool on dispose.
 export const buildDeps = () => wire({ db: () => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL, max: 10 }) }) }) });
@@ -2194,7 +2194,7 @@ export const getUser = (id: number) =>
 
 ### 6.2 A transfer: one transaction, retried as a whole on transient failures, traced
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 class InsufficientFunds extends NamedError("InsufficientFunds")<{ account: string }> {}
 type Transfer = { from: string; to: string; amount: number };
@@ -2215,7 +2215,7 @@ export const transfer = (t: Transfer) =>
 
 ### 6.3 A unique violation becomes a domain failure; an optional savepoint never fails the outer
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
 
@@ -2242,7 +2242,7 @@ export const signUp = (email: string) =>
 
 ### 6.4 After-commit work is the next line; invalidation keys are returned, then published
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const invalidations = topic<string>({ capacity: 1_000, overflow: "drop" });
 
@@ -2260,7 +2260,7 @@ export const renameUser = (id: number, email: string) =>
 
 ### 6.5 A database per tenant through `keyed`; `run` reports the four kinds
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const tenants = keyed((tenant: string) => new Kysely<DB>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: `${env.DATABASE_URL}/${tenant}`, max: 2 }) }) }), { idleTtl: 60_000 });
 
@@ -2279,7 +2279,7 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 
 ### 6.6 Database failures on the wire: plain data, checked on the way in (D-24)
 
-```ts
+```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const DbFailureWire = z.discriminatedUnion("name", [
   z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
@@ -2503,7 +2503,7 @@ sequenceDiagram
 
 The declarations below are `phase2/api/adapter-lambda.d.ts` verbatim. They import `Op` from `@better-effect/core` (`core.d.ts`, closed). `NoInfer` keeps the deps type inferred from `deps` only.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-lambda — public type surface (API spec, phase 2 step 2).
  *
@@ -2690,7 +2690,7 @@ All snippets are in `adapter-lambda.examples.ts` and type-check (§10).
 
 ### 6.1 API Gateway: typed failures become responses, flush per invocation
 
-```ts
+```ts reference
 export const handler = lambdaHandler({
   deps: buildDeps, // async (signal) => the deps built by running a lazy `wire({ … })` wiring (DL-32); see `adapter-lambda.examples.ts`
   handle: (event: APIGatewayProxyEventV2) => placeOrder(event.body),
@@ -2704,7 +2704,7 @@ export const handler = lambdaHandler({
 
 ### 6.2 SQS with partial batch responses
 
-```ts
+```ts reference
 export const consumer = lambdaHandler({
   deps: async () => ({ db: await openDb(process.env.DB_URL ?? "") }),
   handle: (event: SQSEvent) =>
@@ -2892,7 +2892,7 @@ Subpath: `@better-effect/adapter-node/runMain` (⚑ D-26 option a).
 
 The declarations below are `phase2/api/adapter-node.d.ts` verbatim. They import `Op` and `Result` from `@better-effect/core` (`core.d.ts`, closed). Durations are milliseconds (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-node — public type surface (API spec, phase 2 step 2).
  *
@@ -3151,7 +3151,7 @@ All snippets are in `adapter-node.examples.ts` and type-check (§10). Validators
 
 ### 6.1 A batch job with wired deps and a telemetry flush
 
-```ts
+```ts reference
 const sdk = new NodeSDK({});
 sdk.start();
 
@@ -3169,7 +3169,7 @@ if (built.kind === "ok") await runMain(nightly, built.value, { onShutdown: async
 
 ### 6.2 A server that runs until a signal
 
-```ts
+```ts reference
 const serveHttp = op("serveHttp")(async ({ signal }) => {
   const server = createServer((_req, res) => res.end("ok"));
   await new Promise<void>((resolve) => server.listen(8080, resolve));
@@ -3183,7 +3183,7 @@ await runMain(serveHttp);
 
 ### 6.3 Exit codes chosen at the edge (⚑ D-35)
 
-```ts
+```ts reference
 const codes = { ConfigInvalid: 78, NotFound: 2 } as const satisfies Record<CliFailure["name"], number>;
 
 await runMain(cli, {}, {
@@ -3199,7 +3199,7 @@ await runMain(cli, {}, {
 
 ### 6.4 Recipe: file-system errors (⚑ D-14 / Q-C09-03)
 
-```ts
+```ts reference
 export const toFsFailure = (method: string, path: string) => (cause: unknown): FsFailure => {
   const raw: unknown = cause instanceof Error ? (cause as Error & { code?: unknown }).code : undefined;
   if (typeof raw !== "string") throw cause; // not a file-system failure: a defect
@@ -3219,7 +3219,7 @@ export const readText = (path: string): Op<string, FsFailure, {}> =>
 
 ### 6.5 Recipe: running a command (⚑ D-14 / Q-C30-01)
 
-```ts
+```ts reference
 const execFileAsync = promisify(execFile);
 
 export const exec = (file: string, args: readonly string[]): Op<{ stdout: string; stderr: string }, CommandFailed, {}> =>
@@ -3413,7 +3413,7 @@ Runtime exports: **3** (budget: 2 functions per ⚑ D-54 / D-56, +1 failure clas
 
 Exact declarations: `adapter-orpc.d.ts`. Key ones:
 
-```ts
+```ts reference
 export declare function opHandler<A, E, R, TCtx extends Context = Context, TInput = unknown, M extends ErrorMap = ErrorMap, TMeta extends Meta = Meta>(
   make: (options: ProcedureHandlerOptions<TCtx, TInput, ORPCErrorConstructorMap<M>, TMeta>) => Op<A, E, R>,
   options: { readonly deps: ProcedureDeps<R, TCtx>; readonly failures: NoInfer<ProcedureFailures<E, M>> },
@@ -3496,7 +3496,7 @@ Server side: oRPC's own `ORPCError` codes are the wire vocabulary; better-effect
 
 ## 6. Examples
 
-```ts
+```ts reference
 // 1. Contract and server: each procedure is an op; failures by tag.
 import { oc } from '@orpc/contract';
 import { implement } from '@orpc/server';
@@ -3523,7 +3523,7 @@ export const router = os.router({
 });
 ```
 
-```ts
+```ts reference
 // 2. Client: lift once at wiring, use inside bodies.
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
@@ -3544,7 +3544,7 @@ const profile = op<{ errors: UserNotFound | RateLimited | RpcUnavailable }>("pro
 });
 ```
 
-```ts
+```ts reference
 // 3. Retries on the transport failure only; spans by name.
 import { retry, exponential } from '@better-effect/schedule';
 import { withSpan } from '@better-effect/opentelemetry';
@@ -3555,7 +3555,7 @@ const getUserOp = withSpan('users.get', retry(api.users.get({ id }), {
 }));
 ```
 
-```ts
+```ts reference
 // 4. A streaming procedure that can end with an expected failure (⚑ Q-API-adapter-orpc-02).
 import { err, op } from '@better-effect/core';
 const prices = op<{ errors: MarketClosed; deps: { feed: Feed } }>("prices")(async ({ deps, signal }) =>
@@ -3568,7 +3568,7 @@ const prices = op<{ errors: MarketClosed; deps: { feed: Feed } }>("prices")(asyn
 // client side: for await (const item of iterable) { if (item.kind !== "ok") …; else item.value }
 ```
 
-```ts
+```ts reference
 // 5. Seeing every outcome of a lifted call: settle(op) gives { kind }.
 const outcome = await run(api.users.get({ id }), {});
 if (outcome.kind === 'defect') report(outcome.defect);
@@ -3813,7 +3813,7 @@ Stability is `beta` for the whole SQL surface until D-14 and D-57 are decided an
 
 The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each integration re-exports them; in the published packages they are bundled into each integration (no extra package, ⚑ Q-API-sql-01).
 
-```ts
+```ts reference
 /**
  * Shared SQL integration contract — declarations common to `@better-effect/adapter-kysely` and
  * `@better-effect/adapter-drizzle` (API spec, phase 2 step 2; prose in adapter-sql-common.md).
@@ -4181,7 +4181,7 @@ The integrations set no reason of their own: an aborted transaction or query set
 
 Per package: `adapter-kysely.md` §6 and `adapter-drizzle.md` §6 (type-checked in `adapter-sql.examples.ts`). One shared example, the wire check of S-sql-28:
 
-```ts
+```ts reference
 const DbFailureWire = z.discriminatedUnion("name", [
   z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
   z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
@@ -4421,7 +4421,7 @@ Stability is `beta` because the surface is proposed here, not taken from an acce
 
 The declarations below are `phase2/api/adapter-workers.d.ts` verbatim. They import `Op` from `@better-effect/core` (`core.d.ts`, closed). `NoInfer` (TypeScript ≥ 5.4; C-01 requires ≥ 5.8) keeps the deps type inferred from `deps` only, so a handler op that needs a dep the factory does not build is reported on that handler.
 
-```ts
+```ts reference
 /**
  * @better-effect/adapter-workers — public type surface (API spec, phase 2 step 2).
  *
@@ -4691,7 +4691,7 @@ All snippets are in `adapter-workers.examples.ts` and type-check against the Wor
 
 ### 6.1 `fetch` with Hono, a cron job and a per-invocation flush
 
-```ts
+```ts reference
 const provider = new TracerProvider({});
 const app = new Hono<{ Bindings: { deps: AppDeps } }>();
 
@@ -4713,7 +4713,7 @@ export default workerHandler({
 
 With `@better-effect/adapter-hono`, the route becomes an `opRoute(…)` call (⚑ D-54). Its `deps` function receives the request signal and the Hono context (`DepsSource<R, C>`, adapter-hono.d.ts; same shape as adapter-fastify and adapter-orpc since the consistency pass, ⚑ Q-API-adapter-workers-07), so a route reads the per-invocation view that `workerHandler` hands to `app.fetch`, and background tasks it spawns stay tracked by `waitUntil` (S-workers-04, S-workers-05). Hono does not pass the app's `Env` type into a generic handler, so the route names its context type once:
 
-```ts
+```ts reference
 // 6.1b The same route through @better-effect/adapter-hono: the deps function receives the Hono context,
 //      so it reads the per-invocation view that workerHandler passes to app.fetch (S-workers-04).
 type AppEnv = { Bindings: { deps: AppDeps } };
@@ -4728,7 +4728,7 @@ opApp.get("/users/:id", opRoute((c) => getUserResponse(c.req.param("id")!), {
 
 ### 6.2 Queue consumer: ack on `ok`, retry with a delay on a typed failure
 
-```ts
+```ts reference
 export const mailer = workerHandler({
   deps: (env: Env) => ({ db: drizzleD1(env.DB) }),
   queue: {
@@ -4741,7 +4741,7 @@ export const mailer = workerHandler({
 
 ### 6.3 Recipe: a Durable Object runs ops (⚑ Q-C15-01, Q-C37-01)
 
-```ts
+```ts reference
 export class Counter extends DurableObject<Env> {
   readonly deps: { db: DoDb };
   constructor(ctx: DurableObjectState, env: Env) {
@@ -4760,7 +4760,7 @@ export class Counter extends DurableObject<Env> {
 
 ### 6.4 Recipe: D1 has no interactive transaction; one atomic batch (⚑ Q-C36-02)
 
-```ts
+```ts reference
 export const renameAndCount = (id: string, name: string) =>
   op<{ errors: DbError; deps: { db: D1Db } }>("renameAndCount")(async ({ deps, use }) =>
     use(airlock({ classify: (cause) => new DbError({ cause }) })(() => deps.db.batch([
@@ -4771,7 +4771,7 @@ export const renameAndCount = (id: string, name: string) =>
 
 ### 6.5 The runtime's own custom span (no integration export; ⚑ Q-C24-02 candidate d not adopted)
 
-```ts
+```ts reference
 export const withRuntimeSpan = <A>(ctx: ExecutionContext, name: string, f: () => Promise<A>): Promise<A> =>
   ctx.tracing.enterSpan(name, () => f());
 ```
@@ -4983,7 +4983,7 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 The declarations below are `phase2/api/cache.d.ts` verbatim. They import `Clock`, `Op` and `Result` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/cache — public type surface (API spec, phase 2 step 2).
  *
@@ -5122,7 +5122,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry, in memory and in the store (DL-112). */
+  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
   invalidateAll(): void;
 }
 
@@ -5219,7 +5219,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 - **S-cache-04** `ok` values and typed failures are cached alike; later calls within the TTL get the same outcome without running the loader. An `aborted` ending is never cached and a defect is never cached: both go to the callers that were waiting, and the next call loads again (⚑ D-49 / Q-B-coreconc01-03). The TTL function is not called for them. B-ids: B-Cache-coreconc01-03, B-Cache-coreconc01-09, B-Cache-coreconc01-25, B-Request-coreother04-10, B-Request-coreother04-12, B-Request-coreother04-15, B-WorkloadIdentity-ai04-04.
 - **S-cache-05** `ttl(result, key)` is called exactly once per completed load (never on a hit), and its answer counts from the moment the load completed, not from when it started. Default `Infinity` (never expires). `0`, a negative number or `NaN` means "deliver to the waiting callers, do not keep": such a result does not count toward capacity once delivered and never evicts a live entry. An entry is served while `now < completedAt + ttl` and reloaded from that instant on. B-ids: B-Cache-coreconc01-04, B-Cache-coreconc01-05, B-Cache-coreconc01-06, B-Cache-coreconc01-07, B-Cache-coreconc01-12, B-Effect-coreconc01-93, B-WorkloadIdentity-ai04-01.
 - **S-cache-06** Expiry is read from the memo's `clock` option (default: the real clock; `monotonic()` when present, else `now()`), because entries outlive the run that created them (⚑ Q-API-cache-06). A test passes `fakeClock` there; `advance(ms)` and `setTime(date)` both move expiry. B-ids: B-Cache-coreconc01-04 (re-based).
-- **S-cache-07** `capacity` (default 1 000, ⚑ Q-API-cache-03; a positive integer or `Infinity`, otherwise `RangeError` when `memo(…)` is called) bounds the number of entries, completed and pending. When a completed entry is inserted and the count exceeds `capacity`, the least recently used other entries leave. A hit, a `set` and a completed load count as use; `peek`, `has` and `size` do not. An evicted pending load keeps serving its own callers and may still store its outcome if no newer write happened (S-cache-09). B-ids: B-Cache-coreconc01-21, B-Cache-coreconc01-14, B-Cache-coreconc01-18.
+- **S-cache-07** `capacity` (default 1 000, ⚑ Q-API-cache-03; a positive integer or `Infinity`, otherwise `RangeError` when `memo(…)` is called) bounds the number of entries, completed and pending. When a completed entry is inserted and the count exceeds `capacity`, the least recently used other entries leave. The pending entry of a `refresh` does not count toward `capacity`, so it evicts nothing at its start and `capacity` cannot evict it. A hit, a `set` and a completed load count as use; `peek`, `has` and `size` do not. An evicted pending load keeps serving its own callers and may still store its outcome if no newer write happened (S-cache-09). B-ids: B-Cache-coreconc01-21, B-Cache-coreconc01-14, B-Cache-coreconc01-18.
 
 ### Cancellation
 
@@ -5247,7 +5247,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Persistent tier (beta, ⚑ D-23)
 
-- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
+- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `invalidateAll` deletes the store key of each entry that memory holds, and no other; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). When a delete or a write of a handle member fails, the memo does not read that key from the store again until its own write or delete of the key succeeds; it remembers at most `capacity` such keys. Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
 - **S-cache-21** `KeyValueStore` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
 
 ### Not covered (why)
@@ -5306,7 +5306,7 @@ Type-checked in `phase2/api/cache.examples.ts` (imports there point at the local
 
 ### 6.1 memo with a result-dependent TTL (R3 B-02)
 
-```ts
+```ts reference
 // 1. memo with a result-dependent TTL (R3 B-02): users for an hour, failures for five seconds
 declare const loadUser: (id: string) => Op<User, NotFound | DbError, { db: Db }>;
 export const getUser = memo(loadUser, {
@@ -5318,7 +5318,7 @@ export const getUser = memo(loadUser, {
 
 ### 6.2 Token cache with conditional invalidation
 
-```ts
+```ts reference
 // 2. A token cache that drops a rejected token only if it is still the cached one (Q-B-ai04-10)
 class TokenExchangeFailed extends NamedError("TokenExchangeFailed")<{ status: number | undefined }> {}
 type Token = { accessToken: string; expiresIn: number }; // expiresIn in ms
@@ -5342,7 +5342,7 @@ export const authFetch = (fetchImpl: typeof fetch) =>
 
 ### 6.3 DataLoader-style batching with memo on top
 
-```ts
+```ts reference
 // 3. DataLoader-style batching built where the deps are known (⚑ D-49), with memo on top
 export const makeUserLoader = (db: Db) => {
   const load = batch(async (ids: readonly string[], signal) => {
@@ -5363,7 +5363,7 @@ export const makeUserLoader = (db: Db) => {
 
 ### 6.4 Op-shaped loader with a span
 
-```ts
+```ts reference
 // 4. An op-shaped loader with a span: run it inside the plain loader signature. `ctx` is the run context of
 //    the call that opened the window (its otelContext, clock, random), so the span nests under that caller's span.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
@@ -5373,7 +5373,7 @@ export const makeTracedLoader = (deps: { db: Db }) =>
 
 ### 6.5 Beta: a `KeyValueStore` second tier
 
-```ts
+```ts reference
 // 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
 export const makeProfileCache = (store: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
@@ -5385,7 +5385,7 @@ export const inTests = makeProfileCache(new Map<string, StoredEntry>());
 
 ### 6.6 A plain async lookup cached per process
 
-```ts
+```ts reference
 // 6. A plain async lookup brought in through an inline airlock (no transient list: no retry) and cached once per process
 type Flags = Record<string, boolean>;
 declare const fetchFlags: (signal: AbortSignal) => Promise<Flags>;
@@ -5867,7 +5867,7 @@ Import-level rows (outside the 2 077): `not-needed` 2 876 (delete the import, au
 
 ## 6. Examples
 
-```ts
+```ts reference
 // Output for a function that used patterns 1, 3, 5, 8 and 11 (the input is the user's own code and is not shown here).
 import { airlock, op, run, NamedError } from "@better-effect/core";
 import { retry, exponential, jitter } from "@better-effect/schedule";
@@ -6064,7 +6064,7 @@ Stability tags follow CC-11. All rows are proposed. "Upstream rows" counts conve
 
 The block below is `phase2/api/config.d.ts`, verbatim. In the spec its imports read `@better-effect/core` and `@better-effect/schema`.
 
-```ts
+```ts reference
 /**
  * @better-effect/config — public type surface (API spec, phase 2 step 2).
  *
@@ -6398,7 +6398,7 @@ All six are compiled with the declarations (§3) against real valibot 1.5.0. Any
 
 1. Typed config from the environment, with a nested secret:
 
-```ts
+```ts reference
 // 1. Typed config from the environment, loaded once at the composition root.
 const Port = z.pipe(z.pipe(z.string(), z.transform(Number)), z.int()).check(z.gte(1), z.lte(65_535));
 const AppConfig = z.object({
@@ -6426,7 +6426,7 @@ export async function main(env: EnvRecord) {
 
 2. Layering a JSON file and the environment:
 
-```ts
+```ts reference
 // 2. Layering is a spread of loaded records (the later layer wins per top-level key).
 export const layered = (env: EnvRecord): SourceFunction => async (signal) => ({
   ...(await jsonSource("./config.json")(signal)),
@@ -6437,7 +6437,7 @@ export const loadLayered = (env: EnvRecord) => config(AppConfig, layered(env));
 
 3. Mounted secrets (one file per value) and a standalone `secret(schema)`:
 
-```ts
+```ts reference
 // 3. Mounted secrets (one file per value) next to plain env values.
 const Mounted = z.object({ apiKey: z.pipe(z.string().check(z.minLength(20)), z.transform((s) => redacted(s, { label: "apiKey" }))), region: z.string() });
 export const loadMounted = (env: EnvRecord) =>
@@ -6452,7 +6452,7 @@ export const ApiToken = secret(z.string().check(z.minLength(20)), { label: "api 
 
 4. Recovering from an unreachable remote source only:
 
-```ts
+```ts reference
 // 4. Recovering: fall back to defaults only when the whole source is unusable; report everything else.
 const Flags = z.object({ beta: z.prefault(z.enum(["on", "off"]), "off") });
 export const loadFlags = (flagsUrl: string) => {
@@ -6465,7 +6465,7 @@ export const loadFlags = (flagsUrl: string) => {
 
 5. Secrets outside config (headers, tokens):
 
-```ts
+```ts reference
 // 5. Secrets outside config: wrap at the edge, reveal at the last moment.
 const SENSITIVE = new Set(["authorization", "cookie", "set-cookie", "x-api-key"]);
 export const loggableHeaders = (h: Headers): Record<string, string | Redacted> => {
@@ -6480,7 +6480,7 @@ export const callApi = (token: Redacted, url: string) =>
 
 6. Coercion in the schema; recovery with `recover`; every outcome with `settle`:
 
-```ts
+```ts reference
 // 6. Coercion is the validator's job: a boolean-from-text recipe (docs recipe, not an export; ⚑ D-51).
 const BoolText = z.pipe(z.pipe(z.string().check(z.toLowerCase()), z.enum(["true", "yes", "on", "1", "y", "false", "no", "off", "0", "n"], "expected one of true/yes/on/1/y or false/no/off/0/n")), z.transform((s) => ["true", "yes", "on", "1", "y"].includes(s)));
 export const loadDebug = (env: EnvRecord) =>
@@ -7206,27 +7206,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -7271,7 +7271,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -7837,7 +7837,7 @@ export declare function yieldNow(): Promise<void>;
 | `scope`: a child's undeclared failure or missing dep | 10 |
 | `all`: members' deps and failures are required of the parent; invalid `concurrency` | 11 |
 | A bare `timeout` adds `TimeoutLimitError` to `E`; durations are numbers | 12 |
-| `airlock` without a classifier; a transient class is not in the op's failures; `transient` takes classes; `release` with a second parameter | 13 |
+| `airlock` without a classifier; `transient` takes classes; `release` with a second parameter | 13 |
 | A fallback op's deps are required even when only one branch returns it | 14 |
 
 ## 4. Semantics
@@ -7977,9 +7977,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Config-coreother01-19; B-Effect-coreconc01-58; B-Effect-coreconc02-{11, 13}.
 - **S-core-34** **Cleanup on abort.** An aborted body runs its `finally` blocks and `using` disposals exactly once; no body code after the aborted `await` runs. Whoever awaits the aborted op resumes only after that cleanup has finished. A region entered just before an abort still closes exactly once, and code after it sees the caller's original deps.
   - Tested by: B-Effect-coreconc01-{03, 59}; B-Scope-coreconc02-02.
-- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again and the listed classes are removed from the op's failure type; the retry defaults and the opt-out are S-core-62.
-  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-13: how the op ends when transient tries are used up; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
-  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed).
+- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again; the listed classes stay in the op's failure type, because the last classified failure is the result when the retries run out (DL-201); the retry defaults and the opt-out are S-core-62.
+  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
+  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed); DL-201 (3 Dec): the last classified failure is a typed failure when the retries run out (Q-API-core-13 closed).
   - Tested by: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61}.
 - **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`group.spawn(shield(child))`) or a whole scope works the same way.
   - ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
@@ -8098,9 +8098,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ Q-API-core-16 (new): should pass-through combinators keep the marker (recommended, not decided).
   - Decided: DL-48 (29 Nov): idempotency is a type that `retry` and `timeout` check (G6 QS-45).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
-  - ⚑ Q-API-core-13: how the op ends when the tries are used up; Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
-  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`.
+- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). When the retries run out, the op returns the last classified failure as a typed failure (`err(last)`), exactly like `retry()`: no defect and no wrapper (DL-201). `retry: false` turns retry off. The listed classes are in the op's failure type in both cases. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
+  - ⚑ Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
+  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`; DL-201 (3 Dec): the typed ending when the retries run out (Q-API-core-13 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
 - **S-core-63** **Platform feature check.** The first time a core function needs a platform feature (`AbortController`, `AbortSignal` with `any`, `timeout` and `throwIfAborted`, `Symbol.asyncDispose`), it checks that the feature exists. A missing one is a `TypeError` thrown by that call, whose message names the feature, the function that needed it and the fix: `import '@better-effect/core/shim'` as the first import of the entry file. The check runs once per feature and costs nothing afterwards. Core fails closed: it never continues with a missing feature.
   - Decided: DL-62 (30 Nov): feature check with a fix message naming the shim (Q-P3-32 closed).
@@ -8220,7 +8220,7 @@ Core adds no other typed failure. Every other failure in an op's `E` is declared
 
 All six snippets are compiled by the same `tsc` command as the declarations (`core.examples.ts` against the real `schema.d.ts`, `otel.d.ts` and valibot 1.5.0; the stand-ins in `phase2/api/stubs/` were removed in the consistency pass). The validator is valibot (`v.`); any Standard Schema validator works.
 
-```ts
+```ts reference
 import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "@better-effect/core";
 import type { Clock } from "@better-effect/core";
 import { decode } from "@better-effect/schema";
@@ -8228,7 +8228,7 @@ import { withSpan } from "@better-effect/opentelemetry";
 import { z } from 'zod/mini';
 ```
 
-```ts
+```ts reference
 // 1. Declared errors and deps, checked by the compiler (DL-02)
 type Db = { query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<unknown[]> };
 
@@ -8260,7 +8260,7 @@ const adminPage = (id: string) =>
 const page = recover(adminPage("42"), { Forbidden: () => "/login" as const });
 ```
 
-```ts
+```ts reference
 // 2. Running: `run` never rejects; it resolves to one of four kinds (DL-27)
 export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
@@ -8271,7 +8271,7 @@ export async function handler(db: Db, request: { signal: AbortSignal }) {
 }
 ```
 
-```ts
+```ts reference
 // 3. Compensation: look at a sub-op's ending without ending the same way (⚑ D-01, D-02)
 type Payments = { charge(orderId: string, o: { signal: AbortSignal }): Promise<string>; refund(chargeId: string): Promise<void> };
 class ChargeFailed extends NamedError("ChargeFailed")<{ cause: unknown }> {}
@@ -8302,7 +8302,7 @@ const tryCharge = (orderId: string) =>
   });
 ```
 
-```ts
+```ts reference
 // 4. Concurrency: all (parallel by default, DL-59), a deadline (⚑ D-03), and a scope (RT-02)
 const dashboard = (ids: readonly string[]) =>
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("dashboard")(async ({ use }) => {
@@ -8326,7 +8326,7 @@ const dashboard = (ids: readonly string[]) =>
   });
 ```
 
-```ts
+```ts reference
 // 5. Resources: acquire and release as a pair; a lease hands back the resource itself (DL-110)
 type Conn = { query(sql: string): Promise<unknown[]>; close(): Promise<void> };
 class ConnectFailed extends NamedError("ConnectFailed")<{ cause: unknown }> {}
@@ -8346,7 +8346,7 @@ const countUsers = op<{ errors: ConnectFailed }>("countUsers")(async ({ use }) =
 });
 ```
 
-```ts
+```ts reference
 // 6. Time is ambient and overridable per run (DL-08; ⚑ D-11): no real waiting in tests
 const poll = op("poll")(async ({ now, sleep }) => {
   const started = now();
@@ -8604,7 +8604,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
-| Q-API-core-13 (new, propagation pass) | DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up? | A defect carrying the last classified transient error (the type has no room for it) | A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union); the ending after the last try is still open |
+| Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |
 | Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
 | Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
 | Q-API-core-16 (new, pass 4) | `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `withSpan` and the other pass-through combinators keep it too? | No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted | Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05) |
@@ -8633,7 +8633,8 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | D-01 field names of the result; D-02 `settle`; D-03 `TimeoutLimitError` | **open** (user-owned) | rows above |
 | Q-P3-14 inbound form of `airlock`; Q-P3-17 | **open** | `airlock` is outbound only here |
 | DL-19 `yieldNow`, DL-20 `liveOps` | decided 29 Nov, **not yet in this spec** (on neither propagation list) | reported as not done |
-| Q-API-core-13 to Q-API-core-20 | **open** (this spec's own) | rows above |
+| DL-201 the ending when the airlock retries run out (Q-API-core-13 closed) | decided 3 Dec, applied | `airlock` in §3, S-core-35, S-core-62 |
+| Q-API-core-14 to Q-API-core-20 | **open** (this spec's own) | rows above |
 
 ### 8.2a State after the propagation pass (29 Nov evening)
 
@@ -8757,7 +8758,7 @@ Design rule: write each rule as an ESLint-compatible `create(context)` visitor o
 
 Config example (ESLint flat config, TypeScript):
 
-```ts
+```ts reference
 // eslint.config.ts
 import tseslint from "typescript-eslint";
 import be from "@better-effect/lint";
@@ -8893,7 +8894,7 @@ Since DL-05 there is no package that depends on a library: `opRoute` and `opHand
 
 ## 6. Examples
 
-```ts
+```ts reference
 // no-floating-op: error
 async ({ use }) => {
   use(sendEmail(user));            // flagged: result dropped; fix inserts await
@@ -9076,7 +9077,7 @@ Every other type a user touches (`Span`, `SpanContext`, `SpanKind`, `Context`, `
 
 The block below is `phase2/api/otel.d.ts`, verbatim. Contracts (inputs, outputs, typed failures, defects, cancellation, cleanup, timing) are in the doc comments; §4 states the same rules as numbered, testable statements.
 
-```ts
+```ts reference
 /**
  * @better-effect/opentelemetry — public type surface (API spec, phase 2 step 2).
  *
@@ -9352,7 +9353,7 @@ Compiled by the same `tsc` command as the declarations (`otel-test.examples.ts` 
 
 1. One span per op; `NotFound` is an answer, not an error; a client span around the outgoing call.
 
-```ts
+```ts reference
 // O1. One span per op; NotFound is an answer, not an error; a client span for the outgoing call.
 const sendWelcome = (id: string) =>
   withSpan(
@@ -9375,7 +9376,7 @@ const sendWelcome = (id: string) =>
 
 2. At the edge: continue the caller's trace, record the route template and never the raw path; the outcome is read with `settle`.
 
-```ts
+```ts reference
 // O2. At the edge: continue the caller's trace; record the route template, never the raw path.
 const Hook = z.object({ event: z.string() });
 const handleHook = (body: unknown) =>
@@ -9402,7 +9403,7 @@ export async function onRequest(req: Request): Promise<Response> {
 
 3. The composition root: the stock SDK, flushed by the app at exit (⚑ D-25, user-owned).
 
-```ts
+```ts reference
 // O3. Composition root: the stock SDK, flushed by the app at exit (⚑ D-25). No helper from us.
 declare const sdk: { start(): void; shutdown(): Promise<void> }; // new NodeSDK({ resource, spanProcessors, … })
 declare const db: Db;
@@ -9414,7 +9415,7 @@ await runMain(sendWelcome("u1"), { db, mail }, { onShutdown: () => sdk.shutdown(
 
 4. Recipe, not an export (⚑ D-43): a duration histogram per op on the run's clock (works under `fakeClock`, B-Metric-coreother03-02, B-Effect-coreconc01-44).
 
-```ts
+```ts reference
 // O4. Recipe, not an export (⚑ D-43): a duration histogram per op, on the run's clock, so fakeClock drives it.
 const latency: Histogram = metrics.getMeter("billing").createHistogram("op.duration", { unit: "ms" });
 
@@ -9645,7 +9646,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (12 runtime, 19 type-only)
+### 2.1 Exports (15 runtime, 20 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9653,13 +9654,17 @@ flowchart TD
 | `repeat` | function | Runs an op again after each success until `until`, `times`, the policy, a failure or the signal stops it; returns the last value | stable | 13 (C01:114, C01:121, C04:90, C08:1222, C08:1223, C08:1226, … (+7)) | S-schedule-02, S-schedule-09, S-schedule-10, S-schedule-17 | 13 |
 | `fallback` | function | Tries the op under each step's deps in order, retrying inside each step; failover only after exhaustion (N-C09-01) | beta | 6 (C08:1152, C09:19, C09:23, C09:25, C09:689, C12:509) | S-schedule-13, S-schedule-14, S-schedule-15, S-schedule-16 | 9 |
 | `exponential` | function | `base * factor ** (attempt - 1)`, capped at `maxDelay`; never stops by itself | stable | 11 (C01:114, C01:122, C01:123, C01:150, C08:1147, C09:759, … (+5)) | S-schedule-05 | 3 |
-| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()` | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
+| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()`; an optional `range` (deprecated, kept for Effect behaviour) gives a band instead | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
 | `maxElapsed` | function | Stops when `elapsed` exceeds the limit (inclusive at the limit) | stable | 4 (C09:759, C11:220, C11:242, C11:254) | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_FACTOR` | const | Default `factor` of `exponential`: 2 (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_MAX_DELAY` | const | Default `maxDelay` of `exponential`: `Infinity`, no cap (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
 | `StepUnavailable` | class (NamedError) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
+| `DEFAULT_RETRY_AFTER` | const | Named default of `retryAfter`: reads the failure's own non-negative finite `retryAfter` field, in ms, else `undefined` (CC-15) | stable | 0 | S-schedule-04 | 4 |
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
-| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
+| `JitterRange` | type | `{ min, max }`, the multipliers of the `jitter` band; deprecated, kept for Effect behaviour (DL-371) | stable | 0 | S-schedule-05 | 3 |
+| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, retryAfter?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
 | `RepeatOptions` | type | `{ times?, delay? \| policy?, until?, onAttempt? }` | stable | 1 (C08:1220) | S-schedule-02, S-schedule-09 | 5 |
@@ -9678,18 +9683,18 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 12 | within budget, 0 to spare |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
+| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 15 | — |
+| Type-only exports | no limit (DL-356) | 20 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
+- Runtime list: `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY`, `exponential`, `jitter`, `maxElapsed`, `DEFAULT_RETRY_AFTER`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
 
 The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`, `Intersect`, `NameOf` and `TaggedError` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds everywhere (⚑ D-21).
 
-```ts
+```ts reference
 /**
  * @better-effect/schedule — public type surface (API spec, phase 2 step 2).
  *
@@ -9698,7 +9703,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 7 (proposed budget 12, Q-API-schedule-04). Type-only exports: 15.
+ * Runtime exports: 15 (no export limit, DL-356). Type-only exports: 20.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -9762,6 +9767,18 @@ export interface ExponentialOptions {
   readonly maxDelay?: number;
 }
 
+/** Default growth factor of `exponential`: each wait is twice the one before. */
+export declare const DEFAULT_EXPONENTIAL_FACTOR: 2;
+
+/** Default longest wait of `exponential`: `Infinity`, so there is no cap. */
+export declare const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
+/** A band of multipliers for `jitter`: deprecated, kept for Effect behaviour in migrated code. */
+export interface JitterRange {
+  readonly min: number;
+  readonly max: number;
+}
+
 /**
  * `base * factor ** (attempt - 1)`, capped at `maxDelay`. Never stops by itself: the number of
  * runs is bounded by `times` (⚑ Q-API-schedule-02: `max` in old snippets meant a count).
@@ -9770,11 +9787,11 @@ export interface ExponentialOptions {
 export declare function exponential(options: ExponentialOptions): Policy<unknown, unknown>;
 
 /**
- * Full jitter: each delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
- * a value in [0, d). A stop stays a stop; a delay never becomes a stop.
- * ⚑ D-52 / Q-B-coreconc03-11 (full jitter where PT-20 is silent; recommended, not decided).
+ * Full jitter: each valid delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
+ * a value in [0, d). A stop or unusable delay passes through unchanged. A supplied range keeps
+ * Effect's multiplier band for migrated code (DL-371, Q285 A).
  */
-export declare function jitter<E, A>(policy: Policy<E, A>): Policy<E, A>;
+export declare function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
 
 /**
  * Stops once `info.elapsed` is greater than `ms`; at `elapsed === ms` the wrapped policy still
@@ -9844,6 +9861,12 @@ export type Spacing<E, A> =
   | { readonly delay?: number; readonly policy?: never }
   | { readonly delay?: never; readonly policy?: Policy<E, A> };
 
+/**
+ * The default reader of the `retryAfter` option of `retry` (CC-15: a named default): the failure's
+ * own `retryAfter` field, in ms, when it is a non-negative finite number, else `undefined`.
+ */
+export declare const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
 /** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
 export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
@@ -9867,9 +9890,10 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
    * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
    * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
-   * to a retry with no policy. Default: the failure's own `retryAfter` field when it is a
-   * non-negative finite number, else no hint. `false` turns the hint off.
-   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfter`, and whether a hint is capped.
+   * to a retry with no policy. Default: `DEFAULT_RETRY_AFTER`, which reads the failure's own
+   * `retryAfter` field when it is a non-negative finite number, else gives no hint.
+   * `false` turns the hint off.
+   * ⚑ Q-API-schedule-08: DL-168 decided the field name `retryAfter`; whether a hint is capped is open.
    */
   readonly retryAfter?: false | ((error: E) => number | undefined);
   /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */
@@ -10120,7 +10144,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-schedule-03** A policy is called exactly once per decision, never before the first run, with `PolicyInfo`: `attempt` = runs made so far (1 at the first decision, ⚑ D-12 / Q-C08-13), `elapsed` = ms since the first run started (from `clock.monotonic()` when present, else `clock.now()`; both from the run's context clock, ⚑ D-11), `startedAt` = `clock.now()` at the first run (⚑ D-52 / Q-U-P02-40), `error` or `value` of the run just finished, and `random()` = the run's random source (⚑ D-09). The op body does not learn its attempt number from the library (⚑ D-12 / Q-C31-02). A recipe that drives a policy by hand passes the same fields (attempt from 1). B-ids: B-Schedule-coreconc03-02, B-Effect-coreconc01-43 (re-based), B-Stream-coreconc04-58 (re-based).
 - **S-schedule-04** Spacing: `delay: ms` is the constant policy `() => ms`. The wait starts when the previous run has ended (cleanup included), so it is measured from the end of a run, not from its start. `retry` without `delay` or `policy` does not wait: the next try starts at once (decided, DL-33, like Effect; PT-20 backoff is opt-in, `policy: jitter(exponential({ base: 100, maxDelay: 10_000 }))`). Lint `no-instant-network-retry` (warning) flags such a `retry` around an op that calls the network. `repeat` without them waits 0 ms (a yield, S-schedule-09). **`Retry-After` is honoured (DL-33):** when the failure of the run just finished carries a hint (`retryAfter` option; by default its own non-negative finite `retryAfter` field), the wait is the larger of the hint and the spacing's delay, also when no spacing is given; `retryAfter: false` turns this off. **Integer-millisecond timing (DL-33):** every wait is a whole number of ms; a fractional delay from a policy or a hint is rounded up before the wait. A policy result that is negative, `NaN` or `Infinity` is a defect (`RangeError`). B-ids: B-Schedule-coreconc03-08, B-Schedule-coreconc03-04, B-Resource-coreother04-02, B-Resource-coreother04-04.
-- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, ⚑ D-52 / Q-B-coreconc03-11); it never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
+- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. The two defaults are the exported constants `DEFAULT_EXPONENTIAL_FACTOR` and `DEFAULT_EXPONENTIAL_MAX_DELAY` (DL-356). `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, decided: DL-371, Q285 A; Q-B-coreconc03-11). `jitter(policy, { min, max })` replaces it with `Math.floor(d * (min + info.random() * (max - min)))`; this range is deprecated, kept for Effect behaviour in migrated code. A delay that is negative, `NaN` or infinite passes through unchanged, with no draw, so `retry` refuses it (S-schedule-04). `jitter` never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
 
 ### What is retried
 
@@ -10198,7 +10222,7 @@ These statements were written for another answer than the one used here. The beh
 | B-Effect-coreconc01-40 | `retryIf(error)` as the error predicate | `retryOnError: (error) => …`; `retryIf` takes the successful value (G2 §5.1, R3 B-01) | G2; ⚑ D-52 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-43 | Body-visible attempt, 0 for the first run | Attempt is not visible to the body; policy and events count from 1 | ⚑ D-12 / Q-C31-02 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-37 | `until` and `while` options | `until` only | ⚑ D-52 / Q-P03-07 | re-based (final pass, 29 Nov) |
-| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; band is a recipe | ⚑ D-52 / Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
+| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; the band is the deprecated `range` of `jitter`, kept for Effect behaviour | DL-371 (Q285 A); Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-01 | `times: 0` is misuse | `times: 0` is valid (one run); negative, fractional, `NaN` or `Infinity` throw `RangeError` | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-02 | Step `times: 3` = three runs | `times: 2` = three runs | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-03 | Steps with `times: 2` = two runs | `times: 1` per step for the same scenario | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
@@ -10236,7 +10260,7 @@ Type-checked in `phase2/api/schedule.examples.ts` (imports there point at the lo
 
 ### 6.1 Retry a transient failure with a server hint, one span per attempt
 
-```ts
+```ts reference
 // 1. Retry a transient failure; honour the server's hint; one span per attempt (G2 RT-03)
 class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfter: number | undefined }> {}
 class NetworkError extends NamedError("NetworkError")<{ cause: unknown }> {}
@@ -10262,7 +10286,7 @@ export const chargeWithRetry = (amount: number) =>
 
 ### 6.2 Retry on a value that is a failure in disguise (R3 B-01)
 
-```ts
+```ts reference
 // 2. Retry on a value that is a failure in disguise (R3 B-01): a 503 that came back as a Response
 declare const send: (url: string) => Op<Response, NetworkError, {}>;
 export const health = retry(send("https://api.example.test/health"), {
@@ -10274,7 +10298,7 @@ export const health = retry(send("https://api.example.test/health"), {
 
 ### 6.3 Poll until done
 
-```ts
+```ts reference
 // 3. Poll until done, bounded by the caller's deadline (repeat may be unbounded; the signal ends it)
 type Job = { id: string; status: "queued" | "running" | "done" };
 declare const getJob: (id: string) => Op<Job, NetworkError, {}>;
@@ -10284,7 +10308,7 @@ export const waitForJob = (id: string) =>
 
 ### 6.4 Fail over between providers with a declared logger
 
-```ts
+```ts reference
 // 4. Fail over between providers (N-C09-01); log every attempt through a declared logger (⚑ D-41)
 class ModelDown extends NamedError("ModelDown")<{ status: number }> {}
 type Model = { complete(prompt: string, o: { signal: AbortSignal }): Promise<string> };
@@ -10308,7 +10332,7 @@ export const answer = (prompt: string, log: Log) =>
 
 ### 6.5 Background refresh loop in a scope
 
-```ts
+```ts reference
 // 5. Background refresh of a lazy value (N-C09-05) inside a scope; a failed refresh must not stop the loop
 // `flags` is a `lazy` handle of @better-effect/wire: an op, with the op `refresh` (DL-61)
 declare class FlagsUnavailable extends Error { readonly name: "FlagsUnavailable"; }
@@ -10325,7 +10349,7 @@ export const app = scope(async (group) => {
 
 ### 6.6 At the edge: `settle` → `{ kind }`
 
-```ts
+```ts reference
 // 6. At the edge: `run` reports how a retried call ended; it never rejects (DL-27)
 export async function main(deps: { fetch: typeof fetch }) {
   const outcome = await run(chargeWithRetry(1_000), deps);
@@ -10451,7 +10475,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | D-52 | Q-P03-06, Q-P03-07, Q-C01-03, Q-U-P02-40, Q-U-P02-41, Q-B-coreconc01-08, Q-B-coreother02-06..10, Q-B-coreconc03-11 | Generic `Policy<E, A>`; `times` counts retries everywhere; `repeat` has `until` and may be unbounded; events carry `attempt`, `step`, `stepAttempt`, `delay` and a distinct `aborted`; non-retryable is final in `fallback`; full jitter | Option b (`times` = total runs): S-schedule-01, -02, -13 and every example change by one; option c: `PolicyInfo` loses its type parameters and recipes need casts |
 | D-12 | Q-C08-13, Q-C31-02 | `attempt` from 1; body cannot see it | 0-based: `exponential` formula becomes `base * factor ** attempt`; events and spans shift by one |
-| D-22 | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron, breaker or limiter in this package; recipes with docs-defined tags | Option b adds `breaker(op, …)` and `rateLimit(op, …)` with their failure classes (budget allows 5 more runtime exports); option c adds one cron policy |
+| D-22 | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron, breaker or limiter in this package; recipes with docs-defined tags | Option b adds `breaker(op, …)` and `rateLimit(op, …)` with their failure classes (no export limit, DL-356); option c adds one cron policy |
 | D-09 | Q-C10-05 | `info.random()` from the run's random source | Without ambient random, `jitter` needs a `random` option and seeded tests pass it explicitly |
 | D-11 | Q-P03-04, Q-C08-05 | Waits and `elapsed` use the context clock (`monotonic` when present) | Real timers only: `fakeClock` tests of every S rule with a delay need real waiting |
 | D-01 | Q-C08-12, Q-U-P02-03 | Event kinds mirror `Result` | Other outcome kinds rename the event kinds |
@@ -10473,7 +10497,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-schedule-08 (new, propagation pass) | How `retry` finds the `Retry-After` hint that DL-33 says it honours | The option `retryAfter?: false \| ((error) => number \| undefined)`; default: the failure's own `retryAfter` field (the name the HTTP client recipe and the AI recipe already use); the wait is the larger of hint and spacing; no cap | A cap (`maxRetryAfter`, named default) so a hostile or broken server cannot park a caller for an hour; or no default reader (the hint is honoured only when `retryAfter` is given) |
 | Q-API-schedule-02 | `exponential({ base, factor, max })` in older snippets: is `max` a count or a delay cap? | Drop `max`; the cap is `maxDelay`, the count is `times` | Keeping `max` as a count duplicates `times` (DL-04) |
 | Q-API-schedule-03 | G2 RT-03 says `withSpan('charge', retry(…))` yields one span per attempt. Should `retry` create spans (an optional dependency on `@opentelemetry/api`), or is the spelling `retry(withSpan('charge.attempt', op))` with the parent span outside? | The latter: zero dependencies; the attempt number reaches the span through `onAttempt` if wanted; RT-03 wording to fix | `retry` gains an optional peer and reads the active span from the context (⚑ D-42) |
-| Q-API-schedule-04 | QG-01 sets a 60-export budget for core only. What is the budget for S2 packages? | 12 runtime exports per package; type-only exports do not count (as ⚑ D-36 for core) | — |
+| Q-API-schedule-04 (**decided 6 Dec, DL-356**) | QG-01 sets a 60-export budget for core only. What is the budget for S2 packages? | None: no package has an export count limit (DL-356). The proposal before it was 12 runtime exports per package | — |
 | Q-API-schedule-05 | Where does an exception thrown by `onAttempt` go? | Dropped; the outcome is unchanged (B-ExecutionPlan-coreother02-05) | Reported through `globalThis.reportError` where it exists |
 | Q-API-schedule-06 | Tag of a failed step deps factory | `StepUnavailable { step, cause }`, added to `E` only when a factory is used | The rejection becomes a defect (no tag, simpler types) |
 | Q-API-schedule-07 | Is a defect reported to `onAttempt` as `failure` or as its own `defect` event? | `defect`, so dashboards do not mix bugs with provider failures (mirrors D-01 outcome kinds) | One `failure` kind with an unknown error |
@@ -10509,7 +10533,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - Out-of-package statements listed (§4): 35. B-ids cited that do not exist in a behaviour ledger: 0. S rules without a B-id: 1. References to an S rule that does not exist: 0. Statements marked "(re-base)": 10.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **18**.
-- Runtime exports in `schedule.d.ts`: **12** (proposed budget 12). Type-only exports: 19. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, KeyValueStore, BreakerOptions, LimiterOptions).
+- Runtime exports in `schedule.d.ts`: **15** (no export limit, DL-356). Type-only exports: 20. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, KeyValueStore, BreakerOptions, LimiterOptions).
 - `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 14.
 
 ---
@@ -10637,7 +10661,7 @@ The block below is `phase2/api/schema.d.ts`, verbatim. Contracts (inputs, output
 
 Cleanup and timing in one place: `decode` holds no resource and starts no timer; its only wait is the validator's promise, raced against the run's signal. `jsonSchema` is synchronous and holds nothing. Neither registers anything with a scope.
 
-```ts
+```ts reference
 /**
  * @better-effect/schema — public type surface (API spec, phase 2 step 2).
  *
@@ -11111,7 +11135,7 @@ That is the only typed failure of the package. Application failures that come fr
 
 All six snippets are compiled by `tsc` against real valibot 1.5.0 and `@valibot/to-json-schema` 1.8.0 (`schema.examples.ts`, `scripts/api-schema/tc/tsconfig.json`); `withSpan` comes from the real `otel.d.ts` (the stand-ins in `phase2/api/stubs/` were removed in the consistency pass). Any Standard Schema validator works; valibot is the example (`v.`).
 
-```ts
+```ts reference
 // Imports used by all six snippets
 import { NamedError, op, run, unwrap, asResult, recover, all } from "@better-effect/core";
 import { decode, formatIssues, jsonSchema, ParseError } from "@better-effect/schema";
@@ -11122,7 +11146,7 @@ import { toStandardJsonSchema } from "@valibot/to-json-schema";
 
 **1. Decode at the edge; the parent declares ParseError; the edge reads one outcome by `kind`**
 
-```ts
+```ts reference
 const CreateUser = z.object({
   email: z.email(),
   age: z.pipe(z.pipe(z.pipe(z.string(), z.transform(Number)), z.number()), z.int()).check(z.gte(0)), // form text → number
@@ -11154,7 +11178,7 @@ export async function handleCreateUser(req: Request, db: Db): Promise<Response> 
 
 **2. `decode(schema)` is a reusable function from input to op: map it over rows, run them with `all`**
 
-```ts
+```ts reference
 const Row = z.object({ id: z.uuid(), name: z.string() });
 
 const parseRows = (rows: readonly unknown[]) => all(rows.map(decode(Row))); // Op<Row[], ParseError, {}>
@@ -11174,7 +11198,7 @@ void report;
 
 **3. Showing the rejected input is an explicit, local choice (debug logs, never responses)**
 
-```ts
+```ts reference
 async function debugLine(body: unknown): Promise<string | undefined> {
   const o = await run(decode(CreateUser)(body));
   if (o.kind !== "failure") return undefined;
@@ -11185,7 +11209,7 @@ void debugLine;
 
 **4. JSON Schema for an OpenAPI body, an AI tool or an MCP tool: one object for decode and jsonSchema**
 
-```ts
+```ts reference
 const SearchInput = z.toJSONSchema(
   z.object({
     query: z.string().check(z.minLength(1), z.describe("Free text")),
@@ -11204,7 +11228,7 @@ void searchArgs;
 
 **5. No encode direction (⚑ D-07): the way out is a plain function next to the schema, pinned by a round-trip test**
 
-```ts
+```ts reference
 const Timestamp = {
   schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))),
   encode: (d: Date): string => d.toISOString(),
@@ -11219,7 +11243,7 @@ void roundTripHolds;
 
 **6. Model variants are sibling schemas (⚑ D-34); a failure crossing a process is rebuilt from its wire shape (⚑ D-24)**
 
-```ts
+```ts reference
 const User = z.object({ id: z.uuid(), email: z.email(), passwordHash: z.string() });
 const UserInsert = z.omit(User, { "id": true });
 const UserJson = z.omit(User, { "passwordHash": true });
@@ -11536,7 +11560,7 @@ Every function has its own subpath (`@better-effect/stream/map`, ⚑ D-26). An a
 
 The block below is `phase2/api/stream.d.ts`, verbatim. Contracts are in the doc comments; §4 states them as numbered, testable rules.
 
-```ts
+```ts reference
 /**
  * @better-effect/stream — public type surface (API spec, phase 2 step 2).
  *
@@ -12088,7 +12112,7 @@ All six are compiled with the declarations (§3). The validator is valibot (`v.`
 
 1. NDJSON upload with typed failures from `splitLines`, `decode` and the insert op:
 
-```ts
+```ts reference
 // 1. NDJSON upload: bytes → lines → JSON → validated rows → inserted in chunks of 500.
 //    Typed failures come from the body's own `fail` and `use`; the stream itself carries none (⚑ D-06).
 const LogEntry = z.object({ level: z.enum(["info", "warn", "error"]), msg: z.string(), at: z.iso.datetime() });
@@ -12112,7 +12136,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
 
 2. Bounded concurrency, one span per element (`withSpan('name', op)`), fail-fast:
 
-```ts
+```ts reference
 // 2. Bounded concurrency with a span per element; a failure aborts the other in-flight elements.
 class NotFound extends NamedError("NotFound")<{ id: string }> {}
 type Order = { id: string; total: number };
@@ -12135,7 +12159,7 @@ export const totalOf = (ids: AsyncIterable<string>) =>
 
 3. Merge two sources, debounce on the run's clock, stop on shutdown:
 
-```ts
+```ts reference
 // 3. Search box: merge two event sources, debounce on the run's clock, stop on shutdown.
 type Query = { text: string };
 export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Query>, shutdown: AbortSignal) =>
@@ -12150,7 +12174,7 @@ export const searchLoop = (typed: AsyncIterable<Query>, pasted: AsyncIterable<Qu
 
 4. `Result` elements for a mid-stream expected failure (⚑ D-06 convention):
 
-```ts
+```ts reference
 // 4. A producer that must report an expected failure mid-stream yields `Result` elements;
 //    the consuming op declares the failure and calls `fail` (⚑ D-06 convention).
 class FeedDown extends NamedError("FeedDown")<{ status: number }> {}
@@ -12172,7 +12196,7 @@ export const firstTen = (res: Response) =>
 
 5. Group-by recipe with the early-stop rule:
 
-```ts
+```ts reference
 // 5. Group-by recipe: one channel per key, all in one scope with onExit: 'join' (fail-fast, nobody hangs).
 //    Early-stop rule: a group whose consumer stops closes its channel; later items for it are dropped.
 type Ev = { user: string; n: number };
@@ -12201,7 +12225,7 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
 
 6. At the edge, every outcome (`settle(op)` → `{ kind }`):
 
-```ts
+```ts reference
 // 6. At the edge: drain a pipeline and look at every way it can end.
 const EXIT_CODES = { ok: 0, failure: 1, defect: 2, aborted: 130 } as const;
 export const main = async (src: AsyncIterable<number>) => {
@@ -12552,7 +12576,7 @@ QG-01's 60-export cap applies to core only; this package has no numeric cap in G
 
 Exact declarations; the same text is `phase2/api/sync.d.ts`. Imports from `core.d.ts`: `Op`, `Result`, `Scope`, `Task`.
 
-```ts
+```ts reference
 /**
  * @better-effect/sync — public type surface (API spec, phase 2 step 2).
  *
@@ -13062,7 +13086,7 @@ All snippets compile with the declarations (`sync-wire.examples.ts`). Imports re
 
 **Work queue with three workers; the end of the queue is a value.**
 
-```ts
+```ts reference
 const drainJobs = (jobs: Job[]) =>
   op<{ errors: DbError; deps: { db: Db } }>("drainJobs")(async ({ use, signal }) =>
     use(
@@ -13095,7 +13119,7 @@ const drainJobs = (jobs: Job[]) =>
 
 **Broadcast with replay: a late subscriber starts from the latest price.**
 
-```ts
+```ts reference
 const prices = topic<number>({ capacity: 64, overflow: "slide", replay: 1 });
 await prices.publish(101, signal);
 using sub = prices.subscribe(); // receives 101 first, then live prices
@@ -13105,7 +13129,7 @@ for await (const p of sub) seen.push(p);
 
 **Fair share of a database limit per tenant, with a span.**
 
-```ts
+```ts reference
 const dbSlots = semaphore(20);
 const tenantQuery = (tenant: string, sql: string) =>
   withSpan(
@@ -13119,14 +13143,14 @@ const tenantQuery = (tenant: string, sql: string) =>
 
 **At the edge, `run` reports how a run ended as `{ kind }`; it never rejects (DL-27).**
 
-```ts
+```ts reference
 const outcome = await run(drainJobs(jobs), deps, { signal });
 if (outcome.kind !== "ok") console.error(outcome.kind);
 ```
 
 **Release every waiter at once with a gate.**
 
-```ts
+```ts reference
 const go = gate();
 const ready = [1, 2, 3].map(async (n) => { await go.wait(signal); return n; });
 go.open();
@@ -13449,7 +13473,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 | Area | Exports | Design source |
 |---|---|---|
-| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
+| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending()` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
 | Repeatable randomness for a run | `seeded(seed)` | ⚑ D-09 / Q-C10-05 (user-owned), Q-B-coreother04-08 |
 | Fake deps | `fakeDeps<D>(partial)`, `Unimplemented` | G2 §5.1, CONVENTIONS ("throws on an unscripted member") |
 | Narrowing assertions | `assertOk(await run(x, deps))`, `assertFailure(await run(x, deps), name?)`: they take a `Result` (the one result type, four kinds, DL-62) | G2 §5.1, DL-27, ⚑ D-53 / Q-C40-03 |
@@ -13499,7 +13523,7 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids |
 |---|---|---|---|---|---|
 | `DEFAULT_FAKE_CLOCK_START` | const | Named default start of a `fakeClock`: epoch ms `0` (CC-15) | beta | 0 | none |
-| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
+| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending()` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
 | `seeded` | function | `() => number` in [0, 1), same seed same sequence ⚑ D-09 | beta | 0 direct; 3 open rows resolved by ⚑ D-09 (C10:585, C10:586, C10:594, §7) | 3: B-Random-coreother04-{01–03} |
 | `fakeDeps` | function | Full deps from scripted parts; unscripted members throw `Unimplemented` | stable | 14: FileSystem (2), Layer (2), chat/ChatTest (2), … | 1: B-Layer-coreconc02-10 |
 | `Unimplemented` | class (defect) | Thrown by a stand-in; `path` names the member ⚑ Q-API-test-04 | beta | 0 | B-Layer-coreconc02-10 |
@@ -13526,7 +13550,7 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 
 The block below is `phase2/api/test.d.ts`, verbatim.
 
-```ts
+```ts reference
 /**
  * @better-effect/test — public type surface (API spec, phase 2 step 2).
  *
@@ -13575,9 +13599,10 @@ export interface FakeClockOptions {
  * third-party libraries) are not affected.
  *
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
- * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
+ * the object keeps working (`pending()` on a spread copy reads the live timers of the clock).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided;
+ * DL-250 decided `pending` and `sleep(0)`).
  */
 export interface FakeClock extends Clock {
   /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
@@ -13588,17 +13613,18 @@ export interface FakeClock extends Clock {
    */
   monotonic(): number;
   /**
-   * Registers a sleeper with deadline `monotonic() + ms`. Resolves when a move of the clock
-   * reaches the deadline. `ms <= 0` (or `NaN`) resolves on its own at the next microtask, without
-   * a move. Rejects at once with `signal.reason` when `signal` is already aborted or aborts
-   * later; an aborted sleeper is removed and never stops a later move.
+   * Registers a sleeper with deadline `now() + ms` when `ms` is positive. Resolves when a move
+   * of the clock reaches the deadline. `ms === 0` resolves on the next settle turn (`setImmediate`,
+   * else a `MessageChannel` task), without a move, a virtual timer or `setTimeout`. `ms < 0` and
+   * `NaN` resolve on a host timer turn. Rejects at once with `signal.reason` when `signal` is
+   * already aborted or aborts later; an aborted sleeper is removed and never stops a later move.
    */
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /**
    * Moves the clock forward by `ms`, stepping through each due deadline in order: at each step
-   * `now()` and `monotonic()` read the deadline, the sleepers due then are resolved in the order
-   * they were registered, and woken code runs until it next waits (microtasks drained, one host
-   * macrotask turn). Sleepers registered by woken code during the move are honoured if their
+   * `now()` reads the absolute deadline and `monotonic()` has increased by the elapsed forward
+   * step, the sleepers due then are resolved in the order they were registered, and woken code
+   * runs until it next waits (microtasks drained, one host macrotask turn). Sleepers registered by woken code during the move are honoured if their
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
@@ -13612,10 +13638,11 @@ export interface FakeClock extends Clock {
    */
   setTime(time: Date | number): Promise<void>;
   /**
-   * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
-   * creation), soonest first; ties in registration order. A fresh snapshot on each read.
+   * Deadlines of the sleepers still waiting, as absolute `now()` readings in epoch ms, soonest
+   * first; ties in registration order. Each call returns a new array that later moves of the
+   * clock do not change (DL-250).
    */
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 /**
@@ -13741,7 +13768,7 @@ export declare function assertFailure<E, T extends NameOf<E>>(
 
 `otel-test.typetest.ts` sections 9 to 13:
 
-- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is read-only; durations are numbers (⚑ D-21, user-owned).
+- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is a read-only function property; durations are numbers (⚑ D-21, user-owned).
 - `seeded(…)` fits the `random` run option; a seed is a string or a number.
 - `fakeDeps<D>(…)` returns `D`; a scripted member must have the port's type; an unknown dep key and a primitive dep of the wrong type are errors; without a type argument the type comes from the call site (`run(op, fakeDeps({ … }))`).
 - `assertOk` returns the value type; `assertFailure(r, name)` narrows to the class with that `name`; a name that is not in the failure union is an error; passing a promise (a missing `await`) is an error.
@@ -13755,22 +13782,22 @@ Rules are numbered S-test-nn. "Tested by" lists behaviour statements whose `beTa
 - **S-test-01** **Start and isolation.** `fakeClock()` reads epoch 0 (1970-01-01T00:00:00Z) until moved; `fakeClock({ now })` starts at that instant, so `new Date(now())` inside an op is that `Date` and stays there until the clock is moved (advancing 1000 ms gives one second later). Each call creates an independent clock: moving one never moves another, so a test that creates its own clock always starts from the same reading. `monotonic()` starts at 0 for every clock, whatever the start time.
   - ⚑ D-53 / Q-B-coreother02-05 (recommended, not decided).
   - Tested by: B-DateTime-coreother02-01, B-DateTime-coreother02-02, B-fakeClock-misc02-03.
-- **S-test-02** **Waiting needs a move.** A `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
+- **S-test-02** **Waiting needs a move.** A virtual `sleep(0)` resolves on the next settle turn without `advance` or `setTime`. A positive `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
   - Tested by: B-TestClock-coreconc05-05, B-fakeClock-misc02-01.
-- **S-test-03** **Deadlines.** A sleeper's deadline is `monotonic() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` and `monotonic()` read that deadline, the sleepers due are woken, and their code runs to its next wait before the next step. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
+- **S-test-03** **Deadlines.** A sleeper's deadline is `now() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` reads that absolute deadline and `monotonic()` has increased by the elapsed forward step, the sleepers due are woken, and their code runs to its next wait before the next step. For example, on a clock that starts at 5 000, sleeps of 1 and 2 minutes wake at `now()` 65 000 and 125 000, with `monotonic()` 60 000 and 120 000. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
   - Tested by: B-TestClock-coreconc05-07, B-TestClock-coreconc05-08, B-TestClock-coreconc05-13, B-TestClock-coreconc05-14.
 - **S-test-04** **Aborts and cleared timers leave no trace.** A sleeper whose signal aborts is rejected with the signal's reason and removed at once, so a later move never stops at its deadline and code observing `now()` during the move never sees that value. The same holds for any timer its owner clears through the signal (for example the deadline of a `timeout` whose op finished first).
   - ⚑ D-11 / Q-P03-04 (`timeout` waits on the run's clock; user-owned).
   - Tested by: B-TestClock-coreconc05-03, B-TestClock-coreconc05-04.
-- **S-test-05** **`pending`.** `pending` lists the deadlines of the sleepers still waiting, as `monotonic()` readings (that is, offsets from the clock's creation), soonest first. Two sleeps of 2 minutes and 1 minute started on a fresh clock give `[60_000, 120_000]`. It is a fresh array on every read.
-  - ⚑ D-53 / Q-P03-05; ⚑ Q-API-test-05 (offsets, not wall times; new).
+- **S-test-05** **`pending`.** `pending()` returns a fresh snapshot of the deadlines of the sleepers still waiting, as absolute readings on the `now()` scale in ms, soonest first. On a clock that starts at 5 000, sleeps of 2 minutes and then 1 minute give `[65_000, 125_000]`.
+  - ⚑ D-53 / Q-P03-05; DL-250.
   - Tested by: B-TestClock-coreconc05-01.
 - **S-test-06** **`setTime` and the monotonic reading.** `setTime(time)` forward behaves as `advance(time - now())` and ends with `now()` exactly at `time`; it wakes every sleeper due on the way (a 10-hour sleep has run when `setTime(start + 11 h)` resolves). `setTime` backward moves `now()` back but not `monotonic()`, and wakes nothing; a later forward `setTime` moves `monotonic()` by the forward step only (`advance(2000)`, `setTime(500)`, `setTime(1000)` gives `monotonic()` 2000 then 2000 then 2500). A duration measured with `monotonic()` is therefore unaffected by wall-clock jumps (a one-hour sleep released by `advance(3_600_000)` measures exactly 3 600 000 ms).
   - ⚑ D-11 / Q-C08-05 (monotonic reading on the clock override; user-owned).
   - Tested by: B-TestClock-coreconc05-09, B-TestClock-coreconc05-11, B-DateTime-coreother02-01, B-Metric-coreother03-02.
-- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending` on a spread copy is the snapshot taken by the spread.
+- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending()` on a spread copy reads the live timers of the clock.
   - Tested by: B-TestClock-coreconc05-10.
-- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). `sleep(ms)` with `ms <= 0` or `NaN` resolves at the next microtask without a move (⚑ Q-API-test-06).
+- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). Only `sleep(0)` resolves on the next settle turn without a move; `sleep(ms)` with a negative or `NaN` `ms` resolves on a host timer turn (DL-250, Q-API-test-06).
   - ⚑ D-53 / Q-P03-05 (recommended, not decided).
   - Tested by: B-TestClock-coreconc05-12.
 - **S-test-09** **What a move waits for.** After waking the sleepers of a step, `advance` and `setTime` let the microtask queue drain and then yield one host macrotask turn before the next step, using the host timer captured when the module was loaded (so a runner's fake timers, `vi.useFakeTimers()`, cannot stall it). Woken code that keeps awaiting settled promises has finished when the move resolves. Woken code that yields to the macrotask queue (`setTimeout(0)`, `scheduler.yield()`) or never ends is not waited for: the move resolves anyway, and other sleepers due inside the move still run. Concurrent `advance` / `setTime` calls are queued and run one after the other.
@@ -13862,7 +13889,7 @@ Compiled by the same `tsc` command as the declarations (`otel-test.examples.ts`)
 
 1. A 30-second deadline tested in no real time.
 
-```ts
+```ts reference
 // T1. fakeClock: a 30 s deadline, tested in no real time (⚑ D-53, D-11).
 declare const slowDb: Db; // never answers
 declare function test(name: string, body: (ctx: { signal: AbortSignal }) => Promise<void>): void; // vitest `it`/`test`
@@ -13872,7 +13899,7 @@ test("gives up after 30 s", async () => {
   const clock = fakeClock();
   const p = run(timeout(loadUser("u1"), 30_000), { db: slowDb }, { clock });
   await clock.advance(29_999);
-  expect(clock.pending).toEqual([30_000]);
+  expect(clock.pending()).toEqual([30_000]);
   await clock.advance(1);
   expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });
@@ -13880,7 +13907,7 @@ test("gives up after 30 s", async () => {
 
 2. Fake deps: script only what the test needs; an unscripted member is a loud defect.
 
-```ts
+```ts reference
 // T2. fakeDeps: script only what the test needs; anything else is a loud defect.
 test("unknown user", async () => {
   const deps = fakeDeps<{ db: Db; mail: Mail }>({ db: { findUser: async () => undefined } });
@@ -13897,7 +13924,7 @@ test("mail is not scripted", async () => {
 
 3. Seeded randomness.
 
-```ts
+```ts reference
 // T3. Seeded randomness: same seed, same draws, in every run (⚑ D-09).
 const pickTwo = (items: readonly string[]) =>
   op("pickTwo")(async ({ random }) => [0, 1].map(() => items[Math.floor(random() * items.length)]));
@@ -13911,7 +13938,7 @@ test("sampling is repeatable", async () => {
 
 4. Pattern: tie the run to the runner's test signal and await it.
 
-```ts
+```ts reference
 // T4. Pattern, not an export (⚑ Q-B-misc02-04): tie the run to the runner's test signal and await it,
 // so cleanup has finished before the test (and the next one) ends.
 test("sends within the test timeout", async ({ signal }) => {
@@ -13924,7 +13951,7 @@ test("sends within the test timeout", async ({ signal }) => {
 
 5. Pattern: suite-shared deps by hand.
 
-```ts
+```ts reference
 // T5. Pattern, not an export (⚑ D-53 / Q-C40-05): suite-shared deps by hand, built once, disposed once.
 type AppDeps = { db: Db; mail: Mail };
 declare const app: Op<AppDeps, never, {}> & AsyncDisposable; // `wire({ … })` from @better-effect/wire: a lazy wiring (DL-32)
@@ -13965,7 +13992,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 | C30:299 | `testing/index` | package | `@better-effect/test`: `fakeClock` passed as the `clock` run option, `fakeDeps` for everything else; the test runner's own `expect` and spies |
 | C30:300 | `testing/index#TestClock` | package | `const clock = fakeClock(); const p = run(op, deps, { clock }); await clock.advance(60_000); const r = await p` |
 | C30:303 | `testing/TestClock` | package | `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05) |
-| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending` |
+| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()` |
 | C30:306 | `testing/TestClock#make` | package | `const clock = fakeClock()` |
 | C40:86 | `vitest/index#effect` | package | `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fak… |
 | C40:88 | `vitest/index#layer` | package | `let deps: Deps; beforeAll(async () => { deps = await buildDeps() }); afterAll(async () => { await deps.db[Symbol.asyncDispose]() })`; per test: `await using deps = await buildDeps()`; fake… |
@@ -13976,7 +14003,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 
 | Ledger row | Upstream export | Disposition now | Question | With the recommended answer |
 |---|---|---|---|---|
-| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending` |
+| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending()` |
 | C10:585 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core` + `package`: ambient `random()`; tests pass `{ random: seeded(seed) }` as a run option, not as a dep |
 | C10:586 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core`: `run(op, deps, { random: Math.random })` is the default; tests `{ random: seeded(seed) }` |
 | C10:594 | `Random#withSeed` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `package`: `run(op, deps, { random: seeded(42) })` (the ledger snippet spreads it into deps) |
@@ -14000,7 +14027,7 @@ Rows of the same upstream areas that need nothing from this package (counts by d
 
 | ⚑ | Question | Answer used in this spec | If the user decides otherwise |
 |---|---|---|---|
-| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
+| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending()`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
 | D-09 / Q-C10-05, Q-U-P03-02 (user-owned) | Ambient `random()` | On the run context; `seeded` here | Random as a declared dep: `seeded` stays, but is passed as `deps.random`; core S-core-31 moves here |
 | D-11 / Q-P03-04, Q-C08-05 (user-owned) | Clock for timeouts; monotonic reading | `timeout` and schedule delays wait on the run's clock; `monotonic()` on the fake | `AbortSignal.timeout` kept: `timeout` cannot be tested with `fakeClock` (S-test-04 second half goes); without `monotonic`, S-test-06 shrinks to wall time |
 | D-41 / Q-C09-06 | Logger | No `fakeLogger`; an array-backed fake through `fakeDeps` | (b) ambient logger: a `fakeLogger()` export here (+1), B-TestConsole-coreother04-01 holds as written |
@@ -14027,8 +14054,8 @@ Batch questions used that R5 does not cover:
 | Q-API-test-02 | What exactly does a move wait for between steps? | Microtasks drained plus one host macrotask turn per step, on a timer captured at module load | Microtasks only: faster, but woken code that crosses one I/O callback is not finished. Or a configurable `drain` hook |
 | Q-API-test-03 | Is the `seeded` sequence a public contract? | Yes, fixed within a major version (snapshots stay stable); number seeds read through `String` | Free to change in minors: tests may only compare runs with each other, never with literals |
 | Q-API-test-04 | Name and shape of the defect of an unscripted member, and which values `fakeDeps` wraps | `Unimplemented` class (runtime export) with `path`; plain-object ports wrapped, deeper stand-ins, `then` and symbols read `undefined` | Type-only name check (−1 export); or throw on read instead of on call (simpler, but breaks `expect` printing and `await`) |
-| Q-API-test-05 | Unit of `pending` | `monotonic()` readings (offsets from creation) | Wall-clock deadlines (`now()` scale): change after a backward `setTime` |
-| Q-API-test-06 | `sleep(0)` on the fake | Resolves without a move | Needs `advance(0)`: zero-delay retries would hang tests |
+| Q-API-test-05 | Unit of `pending` | Decided by DL-250: absolute deadlines in ms on the `now()` scale | `monotonic()` readings (offsets from creation) |
+| Q-API-test-06 | `sleep(0)` on the fake | Decided by DL-250: resolves on the next settle turn without a move | Needs `advance(0)`: zero-delay retries would hang tests |
 | Q-API-test-07 | Export the assertion error class? | No; `name === 'AssertionError'` (runner-neutral) | Export a class (+1); or use `node:assert`'s (not in browsers) |
 | Q-API-test-08 | New, propagation pass: since DL-27 `run` reports four kinds. Are `expectDefect` and `expectAborted` wanted next to `assertOk` and `assertFailure`? | No (as Q-B-misc02-13 assumed): `expect(await run(x)).toMatchObject({ kind: 'defect' })` is one line, and `assertOk` already shows a defect with its original stack as `cause` | +2 exports; S-test-17 changes |
 | Q-API-test-09 | New, pass 4: `unwrap` exists in core (DL-62). Is `assertOk` still needed beside it? | Yes: `assertOk` throws a `TestAssertionError` that names the failure and keeps the argument as `actual`; `unwrap` throws the failure itself. Tests use `assertOk`, edges use `unwrap` | Drop `assertOk` and let tests call `unwrap` (one export less, poorer messages) |
@@ -14164,7 +14191,7 @@ Exact declarations; the same text is `phase2/api/wire.d.ts`. Imports from `core.
 
 Since the propagation pass (DL-32) `wire` returns a `Wiring` at once, not a promise: `await using app = wire(map)` builds nothing, `await run(app, {}, { signal })` (or `await use(app)` inside an op) builds on first use and resolves to the deps. A factory declares a typed build failure on its second parameter, `ctx: FactoryContext<E>`, and raises it with `fail` or `use`.
 
-```ts
+```ts reference
 /**
  * @better-effect/wire — public type surface (API spec, phase 2 step 2).
  *
@@ -14768,7 +14795,7 @@ All snippets compile with the declarations (`sync-wire.examples.ts`); validator:
 
 **Composition root at the edge: one lazy wiring per warm container (DL-32), `decode`, `run` → `{ kind }`, and background mail.**
 
-```ts
+```ts reference
 const Signup = z.object({ email: z.string() });
 const signup = (input: unknown) =>
   op<{ errors: DbError | ParseError; deps: { db: Db; background: Background<{ mailer: Mailer }> } }>("signup")(
@@ -14803,7 +14830,7 @@ export async function fetchHandler(req: Request): Promise<Response> {
 
 **Factories that read deps declare them, or the whole map is typed with `satisfies`. A typed build failure is declared on the factory's context.**
 
-```ts
+```ts reference
 const usersRepo = ({ db }: { db: Db }) => ({ count: (signal: AbortSignal) => db.query("select 1", [], signal) });
 
 class ConfigMissing extends NamedError("ConfigMissing")<{ key: string }> {}
@@ -14823,7 +14850,7 @@ const b = await run(same);
 
 **One pool per tenant, leased through `lease.value` (removed by DL-110: a lease hands back the resource itself), with a typed "too many tenants" answer.**
 
-```ts
+```ts reference
 const tenantDbs = keyed((tenant: string) => openDb(`${env.DATABASE_URL}/${tenant}`), { idleTtl: 60_000, capacity: 50 });
 const countUsers = (tenant: string) =>
   recover(
@@ -14838,7 +14865,7 @@ const countUsers = (tenant: string) =>
 
 **A value refreshed in the background (recipe, S-wire-15).**
 
-```ts
+```ts reference
 use(scope(async (group) => {
   // a lazy handle is an op (DL-61); its build declares a typed failure through FactoryContext
       const flags = lazy(({ fail }: FactoryContext<FlagsUnavailable>) => fetchFlags().catch((cause) => fail(new FlagsUnavailable({ cause }))));
@@ -14849,7 +14876,7 @@ use(scope(async (group) => {
 
 **A value without `Symbol.asyncDispose` gets its cleanup at the factory (recipe, ⚑ Q-API-wire-03).**
 
-```ts
+```ts reference
 wire({
   db: () => {
     const k = new Kysely<DB>({ dialect });

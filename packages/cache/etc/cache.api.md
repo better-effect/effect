@@ -47,15 +47,34 @@ export interface KeyValueStore<V = unknown> {
 // @public
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {
     readonly key: (...args: Args) => K;
-}): Memoized<Args, A, E, R>;
+}): Memoized<Args, A, E, R, K>;
 
 // @public
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(factory: (...args: Args) => Op<A, E, R>, options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
-}): Memoized<Args, A, E, R>;
+}): Memoized<Args, A, E, R, DefaultKey<Args>>;
 
 // @public
-export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
+export interface Memoized<Args extends readonly unknown[], A, E, R, K extends MemoKey = Extract<DefaultKey<Args>, MemoKey>> {
+    // (undocumented)
+    (...args: Args): Op<A, E, R>;
+    // (undocumented)
+    readonly has: (...key: KeyArg<K>) => boolean;
+    // (undocumented)
+    readonly invalidate: (...key: KeyArg<K>) => void;
+    // (undocumented)
+    readonly invalidateAll: () => void;
+    // (undocumented)
+    readonly invalidateIf: (predicate: (key: K, result: Result<A, E>) => boolean) => void;
+    // (undocumented)
+    readonly peek: (...key: KeyArg<K>) => Result<A, E> | undefined;
+    // (undocumented)
+    readonly refresh: (...args: Args) => Op<A, E, R>;
+    // (undocumented)
+    readonly set: (key: K, value: A) => void;
+    // (undocumented)
+    readonly size: number;
+}
 
 // @public
 export type MemoKey = string | number | bigint | boolean | null | undefined;

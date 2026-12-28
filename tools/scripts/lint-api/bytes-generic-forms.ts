@@ -105,7 +105,22 @@ function admits(checker: ts.TypeChecker, member: ts.Type, property: ts.Symbol): 
   return keys === undefined || keys.some((key) => checker.isTypeAssignableTo(key, member));
 }
 
+function isTemplate(type: ts.Type): type is ts.TemplateLiteralType {
+  return (type.flags & ts.TypeFlags.TemplateLiteral) !== 0;
+}
+
+function isNumericTemplate(type: ts.Type): boolean {
+  if (!isTemplate(type) || type.types.length !== 1) return false;
+  const bare = type.texts.every((text) => text === '');
+  return bare && type.types.every(({ flags }) => (flags & ts.TypeFlags.Number) !== 0);
+}
+
+function readsAsNumber(member: ts.Type, info: ts.IndexInfo): boolean {
+  return (info.keyType.flags & ts.TypeFlags.Number) !== 0 && isNumericTemplate(member);
+}
+
 function appliesToKey(checker: ts.TypeChecker, member: ts.Type, info: ts.IndexInfo): boolean {
+  if (readsAsNumber(member, info)) return true;
   if (checker.isTypeAssignableTo(member, info.keyType)) return true;
   if (checker.isTypeAssignableTo(info.keyType, member)) return true;
   const numberKey = (member.flags & ts.TypeFlags.NumberLike) !== 0;
@@ -116,18 +131,26 @@ function isPlainString(info: ts.IndexInfo): boolean {
   return (info.keyType.flags & ts.TypeFlags.String) !== 0;
 }
 
+function yieldsTo(
+  checker: ts.TypeChecker,
+  member: ts.Type,
+  info: ts.IndexInfo,
+  other: ts.IndexInfo,
+): boolean {
+  if (checker.isTypeAssignableTo(member, other.keyType)) {
+    return isPlainString(info) || (readsAsNumber(member, info) && !isPlainString(other));
+  }
+  return isPlainString(info) && readsAsNumber(member, other);
+}
+
 function decisive(
   checker: ts.TypeChecker,
   member: ts.Type,
   applicable: readonly ts.IndexInfo[],
 ): readonly ts.IndexInfo[] {
-  const narrower = (info: ts.IndexInfo): boolean =>
-    applicable.some((other) => other !== info && checker.isTypeAssignableTo(member, other.keyType));
-  return applicable.filter((info) => !(isPlainString(info) && narrower(info)));
-}
-
-function isTemplate(type: ts.Type): type is ts.TemplateLiteralType {
-  return (type.flags & ts.TypeFlags.TemplateLiteral) !== 0;
+  return applicable.filter(
+    (info) => !applicable.some((other) => other !== info && yieldsTo(checker, member, info, other)),
+  );
 }
 
 function borrowedFrom(other: ts.Type): readonly string[] {
@@ -323,7 +346,7 @@ function signatureValues(walk: Walk, object: ts.Type, member: ts.Type): readonly
   const [only, ...rest] = decisive(walk.checker, member, applicable);
   const alone = only !== undefined && rest.length === 0 ? [only] : [];
   const overlapping = infos.filter(
-    (info) => !applicable.includes(info) && reachesAlone(walk.checker, object, info, member),
+    (info) => !alone.includes(info) && reachesAlone(walk.checker, object, info, member),
   );
   return [...alone, ...overlapping].map((info) => {
     noteAliases(walk, writtenType(info.declaration));

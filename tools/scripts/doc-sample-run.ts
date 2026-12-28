@@ -5,7 +5,13 @@ import type { SyncResult } from '@better-effect/core';
 import { readPages, runSample, runTsc, withScratch } from './airlocks/doc-sample-io.ts';
 import type { Scratch } from './airlocks/doc-sample-io.ts';
 import { samplesOfPage } from './doc-sample-blocks.ts';
-import { SAMPLE_PAGE_GLOBS, SAMPLE_TIMEOUT_MS, SETUP_FILE, USAGE } from './doc-sample-model.ts';
+import {
+  referenceLine,
+  SAMPLE_PAGE_GLOBS,
+  SAMPLE_TIMEOUT_MS,
+  SETUP_FILE,
+  USAGE,
+} from './doc-sample-model.ts';
 import type {
   DocSample,
   DocSampleOptions,
@@ -89,6 +95,7 @@ export function runDocSamples({
     pages: pages.size,
     samples: samples.length,
     problems: sortProblems([...found, ...checked, ...runProblems]),
+    references: scans.reduce((total, scan) => total + scan.references, 0),
   };
 }
 
@@ -102,6 +109,7 @@ export function main(args: readonly string[], cwd: string): number {
   const pageRoot = folder === undefined ? cwd : path.resolve(cwd, folder);
   const report = runDocSamples({ pageRoot, workspace: cwd });
   for (const problem of report.problems) console.error(formatProblem(problem));
+  if (report.references > 0) console.log(referenceLine(report.references));
   console.log(summaryLine(report));
   return report.problems.length === 0 ? 0 : 1;
 }

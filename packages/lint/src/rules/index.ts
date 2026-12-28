@@ -59,6 +59,7 @@ import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
+import { noOkFlagUnionRule } from './no-ok-flag-union.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
@@ -71,6 +72,7 @@ import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
 import { airlockAtEdgesRule } from './airlock-at-edges.ts';
+import { airlockNeedsLibraryCallRule } from './airlock-needs-library-call.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
@@ -83,6 +85,7 @@ import { noTracedSingleOpRule } from './no-traced-single-op.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
 import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
+import { noUncheckedPathRule } from './no-unchecked-path.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
@@ -161,6 +164,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
+  'no-ok-flag-union': noOkFlagUnionRule,
   'no-orphan-promise': noOrphanPromiseRule,
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
@@ -173,6 +177,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
   'airlock-at-edges': airlockAtEdgesRule,
+  'airlock-needs-library-call': airlockNeedsLibraryCallRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,
@@ -185,6 +190,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unannotated-factory': noUnannotatedFactoryRule,
   'no-unbounded-capacity': noUnboundedCapacityRule,
   'no-unbounded-repeat': noUnboundedRepeatRule,
+  'no-unchecked-path': noUncheckedPathRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
   'no-undeclared-use': noUndeclaredUseRule,

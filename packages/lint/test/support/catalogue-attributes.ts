@@ -253,6 +253,26 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
+  'no-unchecked-path': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
+  },
+  'no-ok-flag-union': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

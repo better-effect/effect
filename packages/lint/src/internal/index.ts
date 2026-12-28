@@ -21,3 +21,9 @@ export type {
   DepDeclaration,
   DepNameConflict,
 } from '../rules/no-conflicting-dep-names/conflicts.ts';
+
+export { PLUGIN_PREFIX, borrowed, presets } from '../presets.ts';
+export type { BorrowedRule, PresetRules } from '../presets.ts';
+export { checkFixMessages } from '../catalogue.ts';
+export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
+export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../mapping/site-keys.ts';
