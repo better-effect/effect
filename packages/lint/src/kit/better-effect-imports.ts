@@ -103,9 +103,8 @@ export function visibleBeCallee(
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
 ): BeName | undefined {
-  const found = beCallee(callee, names, namespaces);
-  if (found === undefined || !isRecord(callee)) return undefined;
-  return isImportedCallee(context, callee) ? found : undefined;
+  if (!isRecord(callee) || !isImportedCallee(context, callee)) return undefined;
+  return beCallee(callee, names, namespaces);
 }
 
 export function beCallee(
