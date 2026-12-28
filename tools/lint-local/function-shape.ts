@@ -1,28 +1,9 @@
 import path from 'node:path';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-
-interface BindingDefinition {
-  readonly type: string;
-  readonly node: unknown;
-  readonly parent?: unknown;
-}
-
-interface Binding {
-  readonly name: string;
-  readonly identifiers: readonly unknown[];
-  readonly defs: readonly BindingDefinition[];
-}
-
-interface BindingReference {
-  readonly identifier: unknown;
-  readonly resolved: Binding | null;
-}
-
-interface BindingScope {
-  readonly variables: readonly Binding[];
-  readonly references: readonly BindingReference[];
-}
+import { TRANSPARENT_WRAPPERS } from './module-state-syntax.ts';
+import { bindingsOf } from './scope-bindings.ts';
+import type { Binding, BindingDefinition } from './scope-bindings.ts';
 
 export interface SourceModule {
   readonly file: string;
@@ -43,12 +24,9 @@ export const MODULE_ALIASES: ReadonlyMap<string, string> = new Map([
 ]);
 
 const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
-  'ParenthesizedExpression',
-  'TSAsExpression',
+  ...TRANSPARENT_WRAPPERS,
   'TSInstantiationExpression',
   'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
 ]);
 
 const TYPE_DECLARATIONS: ReadonlySet<string> = new Set([
@@ -138,22 +116,6 @@ export function tokensOf(node: UnknownRecord, program: unknown): number {
   return isArray(tokens) ? tokens.filter((token) => isWithin(token, result)).length : 0;
 }
 
-function isBindingScope(value: unknown): value is BindingScope {
-  return isRecord(value) && isArray(value['variables']) && isArray(value['references']);
-}
-
-function bindingsOf(scopeManager: unknown): ReadonlyMap<unknown, Binding | null> {
-  const scopes = isRecord(scopeManager) ? scopeManager['scopes'] : undefined;
-  const found = new Map<unknown, Binding | null>();
-  for (const { variables, references } of isArray(scopes) ? scopes.filter(isBindingScope) : []) {
-    for (const variable of variables) {
-      for (const identifier of variable.identifiers) found.set(identifier, variable);
-    }
-    for (const { identifier, resolved } of references) found.set(identifier, resolved);
-  }
-  return found;
-}
-
 function nameOf(node: unknown): string {
   if (!isRecord(node)) return '';
   if (typeof node['name'] === 'string') return node['name'];
@@ -192,8 +154,17 @@ export function localName(
     : `declared:${file}#${name}`;
 }
 
+function isRuntimeDefinition({ type, node, parent }: BindingDefinition): boolean {
+  if (type === 'Type' || (isRecord(node) && TYPE_DECLARATIONS.has(typeOf(node)))) return false;
+  if (type !== 'ImportBinding') return true;
+  return (
+    !(isRecord(node) && node['importKind'] === 'type') &&
+    !(isRecord(parent) && parent['importKind'] === 'type')
+  );
+}
+
 function outerName(binding: Binding, { file, exported, aliases }: Reader): string {
-  const [definition] = binding.defs;
+  const definition = binding.defs.find(isRuntimeDefinition);
   if (definition === undefined) return `global:${binding.name}`;
   const imported =
     definition.type === 'ImportBinding' ? importedNameOf(definition, file) : undefined;
@@ -323,17 +294,37 @@ export function moduleFunctions(program: unknown): readonly ModuleFunction[] {
   return isArray(body) ? body.flatMap(declaredFunctions) : [];
 }
 
-function declaredNames(declaration: unknown): readonly string[] {
-  if (!isRecord(declaration)) return [];
-  const declarators = declaration['declarations'];
-  const declared = isArray(declarators) ? declarators : [declaration];
-  return declared
-    .map((item) => (isRecord(item) ? nameOf(item['id']) : ''))
-    .filter((name) => name !== '');
+function boundNames(pattern: unknown): readonly string[] {
+  if (!isRecord(pattern)) return [];
+  switch (typeOf(pattern)) {
+    case 'Identifier':
+      return [nameOf(pattern)];
+    case 'ObjectPattern':
+      return isArray(pattern['properties']) ? pattern['properties'].flatMap(boundNames) : [];
+    case 'ArrayPattern':
+      return isArray(pattern['elements']) ? pattern['elements'].flatMap(boundNames) : [];
+    case 'Property':
+      return boundNames(pattern['value']);
+    case 'RestElement':
+      return boundNames(pattern['argument']);
+    case 'AssignmentPattern':
+      return boundNames(pattern['left']);
+    default:
+      return [];
+  }
 }
 
-function defaultFunctionExport(declaration: unknown): readonly (readonly [string, string])[] {
-  if (!isRecord(declaration) || typeOf(declaration) !== 'FunctionDeclaration') return [];
+function declaredNames(declaration: unknown): readonly string[] {
+  if (!isRecord(declaration) || TYPE_DECLARATIONS.has(typeOf(declaration))) return [];
+  const declarators = declaration['declarations'];
+  const declared = isArray(declarators) ? declarators : [declaration];
+  return declared.flatMap((item) => (isRecord(item) ? boundNames(item['id']) : []));
+}
+
+function defaultValueExport(declaration: unknown): readonly (readonly [string, string])[] {
+  if (!isRecord(declaration)) return [];
+  const kind = typeOf(declaration);
+  if (kind !== 'FunctionDeclaration' && kind !== 'ClassDeclaration') return [];
   const name = nameOf(declaration['id']);
   return name === '' ? [] : [['default', name]];
 }
@@ -341,7 +332,7 @@ function defaultFunctionExport(declaration: unknown): readonly (readonly [string
 function valueExportsOf(statement: unknown): readonly (readonly [string, string])[] {
   if (!isRecord(statement)) return [];
   if (typeOf(statement) === 'ExportDefaultDeclaration') {
-    return defaultFunctionExport(statement['declaration']);
+    return defaultValueExport(statement['declaration']);
   }
   if (typeOf(statement) !== 'ExportNamedDeclaration') return [];
   const { declaration, specifiers, source, exportKind } = statement;
