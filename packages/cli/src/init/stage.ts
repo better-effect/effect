@@ -52,7 +52,8 @@ export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
   op('runInit')(async (ctx): Promise<InitResult> => {
     const manifest = await ctx.use(readPackageJSON(cwd, ports));
     const snapshot = await ctx.use(snapshotOf(cwd, manifest, ports));
-    const placement = await ctx.use(readAirlockPlacement(cwd, manifest, ports));
+    const workspaceProblems: string[] = [];
+    const placement = await ctx.use(readAirlockPlacement(cwd, manifest, ports, workspaceProblems));
     const { overrides, problems } = readInitOverrides(snapshot.manifest);
     const results = [detectLayout, detectPlatform, detectReact].map((detect) => {
       const found = detect(snapshot);
@@ -67,6 +68,7 @@ export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
         airlocksLine(placement),
         kitLine(snapshot.manifest),
         ...problems.map((problem) => `init: ${problem}`),
+        ...workspaceProblems.map((problem) => `init: ${problem}`),
       ],
     };
   });

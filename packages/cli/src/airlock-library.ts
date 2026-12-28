@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { op, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
@@ -87,7 +87,6 @@ const libraryManifestPath = (
   op('libraryManifestPath')(async (): Promise<string | undefined> => {
     const manifestPath = join(project.cwd, placement.folder, 'package.json');
     if (await ports.fs.exists(manifestPath)) return undefined;
-    if (ports.fs.createDir !== undefined) await ports.fs.createDir(dirname(manifestPath));
     await ports.fs.writeText(manifestPath, libraryManifest(placement.name));
     return `${placement.folder}/package.json`;
   });
@@ -125,6 +124,7 @@ const importerOwners = (
       }
     }
     for (const item of placement.packages) if (item.isApp) owners.add(item.folder);
+    owners.delete(placement.folder);
     return [...owners].toSorted();
   });
 

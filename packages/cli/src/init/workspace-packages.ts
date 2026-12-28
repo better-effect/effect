@@ -1,7 +1,8 @@
 import { join, matchesGlob, posix } from 'node:path';
-import { op, settleSync } from '@better-effect/core';
+import { causeOf, op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
+import { isMissingPath } from '../node-support.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -17,42 +18,95 @@ export const APP_FOLDERS: ReadonlySet<string> = new Set(['apps', 'app']);
 // oxlint-disable-next-line @better-effect/no-repo-paths -- a marker file that the user project may hold
 const PNPM_WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
-function unquote(value: string): string {
-  const trimmed = value.trim();
-  const quoted =
-    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
-    (trimmed.startsWith('"') && trimmed.endsWith('"'));
-  return quoted ? trimmed.slice(1, -1) : trimmed;
-}
-
-function inlinePatterns(inline: string): readonly string[] {
-  if (!inline.startsWith('[') || !inline.endsWith(']')) return [];
-  return inline
-    .slice(1, -1)
-    .split(',')
-    .map((entry) => unquote(entry.split('#', 1)[0]?.trim() ?? ''))
-    .filter((entry) => entry !== '');
-}
-
-function blockPatterns(text: string, start: number): readonly string[] {
-  const found: string[] = [];
-  for (const line of text.slice(start).split('\n')) {
-    if (/^\S/u.test(line) && line.trim() !== '') break;
-    const item = /^\s+-\s*(.*?)\s*(?:#.*)?$/u.exec(line)?.[1];
-    if (item !== undefined && item !== '') found.push(unquote(item));
+function withoutComment(line: string): string {
+  let quote = '';
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quote !== '') {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === '#' && (index === 0 || /\s/u.test(line[index - 1] ?? ''))) {
+      return line.slice(0, index).trimEnd();
+    }
   }
-  return found;
+  return line.trimEnd();
 }
 
-function textPatterns(text: string): readonly string[] {
-  const section = /^\s*packages\s*:\s*(.*)$/mu.exec(text);
-  if (section === null) return [];
-  const inline = section[1]?.trim() ?? '';
-  if (inline.startsWith('[')) return inlinePatterns(inline);
-  const direct =
-    inline === '' || inline.startsWith('#') ? [] : [unquote(inline.split('#', 1)[0]?.trim() ?? '')];
-  const start = section.index + section[0].length;
-  return [...direct, ...blockPatterns(text, start)];
+const ENTRY = Object.freeze(/^(?:'([^']+)'|"([^"]+)"|([^,'"[\]{}&|>]+))$/u);
+
+function entryOf(text: string): string | undefined {
+  const match = ENTRY.exec(text.trim());
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+}
+
+function flowPatterns(flow: string): readonly string[] | undefined {
+  if (!flow.endsWith(']')) return undefined;
+  const items = flow.slice(1, -1).trim().replace(/,$/u, '');
+  if (items === '') return [];
+  const token = /\s*('[^']+'|"[^"]+"|[^,'"]+)\s*(?:,|$)/uy;
+  const result: string[] = [];
+  while (token.lastIndex < items.length) {
+    const entry = entryOf(token.exec(items)?.[1] ?? '');
+    if (entry === undefined) return undefined;
+    result.push(entry);
+  }
+  return result;
+}
+
+function blockPatterns(lines: readonly string[], indent: number): readonly string[] | undefined {
+  const result: string[] = [];
+  let itemIndent: number | undefined;
+  for (const line of lines) {
+    const text = line.trim();
+    const spaces = line.length - line.trimStart().length;
+    if (spaces <= indent && !text.startsWith('-')) break;
+    itemIndent ??= spaces;
+    if (spaces !== itemIndent || !/^-\s/u.test(text)) return undefined;
+    const entry = entryOf(text.slice(1));
+    if (entry === undefined) return undefined;
+    result.push(entry);
+  }
+  return result;
+}
+
+function sectionPatterns(lines: readonly string[], start: number): readonly string[] | undefined {
+  const header = lines[start] ?? '';
+  const indent = header.length - header.trimStart().length;
+  const rest = lines.slice(start + 1).filter((line) => line !== '');
+  const inline = header.slice(header.indexOf(':') + 1).trim();
+  if (inline !== '' && !inline.startsWith('[')) return undefined;
+  if (inline === '' && rest[0]?.trimStart().startsWith('[') !== true) {
+    return blockPatterns(rest, indent);
+  }
+  const flow = [inline, ...rest];
+  const end = flow.findIndex((part) => part.endsWith(']'));
+  return end < 0
+    ? undefined
+    : flowPatterns(
+        flow
+          .slice(0, end + 1)
+          .join(' ')
+          .trim(),
+      );
+}
+
+function textPatterns(text: string, problems?: string[]): readonly string[] {
+  const lines = text.split(/\r?\n/u).map(withoutComment);
+  const first = lines.find((line) => line !== '' && line.trim() !== '---') ?? '';
+  const indent = first.length - first.trimStart().length;
+  const headers = lines.flatMap((line, index) =>
+    line.length - line.trimStart().length === indent && /^packages\s*:/u.test(line.trimStart())
+      ? [index]
+      : [],
+  );
+  const start = headers[0];
+  if (start === undefined) return [];
+  const entries = headers.length === 1 ? sectionPatterns(lines, start) : undefined;
+  if (entries !== undefined) return entries;
+  problems?.push(
+    `${PNPM_WORKSPACE_FILE}:${String(start + 1)}: invalid or unsupported packages list`,
+  );
+  return [];
 }
 
 function manifestPatterns(manifest: Readonly<Record<string, unknown>>): readonly string[] {
@@ -68,75 +122,99 @@ function manifestPatterns(manifest: Readonly<Record<string, unknown>>): readonly
 export const workspacePatterns = (
   manifest: Readonly<Record<string, unknown>>,
   workspaceText: string | undefined,
+  problems?: string[],
 ): readonly string[] =>
-  workspaceText === undefined ? manifestPatterns(manifest) : textPatterns(workspaceText);
+  workspaceText === undefined ? manifestPatterns(manifest) : textPatterns(workspaceText, problems);
 
-function fixedPart(pattern: string): string {
-  let index = -1;
-  for (const token of ['*', '!', '?', '{', '[']) {
-    const next = pattern.indexOf(token);
-    if (next >= 0 && (index < 0 || next < index)) index = next;
-  }
-  return index < 0 ? pattern : pattern.slice(0, index).replace(/\/$/u, '');
+function isSkipped(name: string): boolean {
+  return name === '' || name.startsWith('.') || SKIPPED_DIRECTORIES.has(name);
 }
 
-function safePattern(pattern: string): boolean {
+function normalizedPattern(value: string): string | undefined {
+  const negative = value.startsWith('!');
+  const raw = negative ? value.slice(1) : value;
+  const pattern = raw.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '');
+  if (/[\\:{}[\]()!]/u.test(pattern) || pattern.split('/').some(isSkipped)) return undefined;
+  return negative ? `!${pattern}` : pattern;
+}
+
+export function workspaceGlobs(patterns: readonly string[]): readonly string[] {
+  return patterns.flatMap((pattern) => normalizedPattern(pattern) ?? []);
+}
+
+export function coversFolder(folder: string, patterns: readonly string[]): boolean {
+  const included = patterns.some(
+    (pattern) => !pattern.startsWith('!') && matchesGlob(folder, pattern),
+  );
   return (
-    !pattern.startsWith('/') &&
-    !pattern.split('/').includes('..') &&
-    !pattern.includes('{') &&
-    !pattern.includes('}') &&
-    !pattern.includes('[') &&
-    !pattern.includes(']')
+    included &&
+    !patterns.some((pattern) => pattern.startsWith('!') && matchesGlob(folder, pattern.slice(1)))
   );
 }
 
 function isAppFolder(folder: string): boolean {
-  return APP_FOLDERS.has(posix.basename(posix.dirname(folder)));
+  return folder
+    .split('/')
+    .slice(0, -1)
+    .some((part) => APP_FOLDERS.has(part));
 }
 
 function directoryPath(cwd: string, folder: string): string {
   return join(cwd, ...folder.split('/'));
 }
 
-function matchesPattern(folder: string, patterns: readonly string[]): boolean {
-  const includes = patterns.some(
-    (pattern) => !pattern.startsWith('!') && safePattern(pattern) && matchesGlob(folder, pattern),
-  );
-  const excludes = patterns.some(
-    (pattern) =>
-      pattern.startsWith('!') &&
-      safePattern(pattern.slice(1)) &&
-      matchesGlob(folder, pattern.slice(1)),
-  );
-  return includes && !excludes;
+interface WorkspaceWalk {
+  readonly cwd: string;
+  readonly root: string;
+  readonly patterns: readonly string[];
+  readonly folders: Set<string>;
+  readonly ports: Ports;
 }
 
-function isSkipped(name: string): boolean {
-  return name.startsWith('.') || SKIPPED_DIRECTORIES.has(name);
-}
-
-const walkWorkspace = (
-  cwd: string,
+function isWorkspaceFolder(
+  folder: string,
+  names: readonly string[],
   patterns: readonly string[],
-  folders: Set<string>,
-  absolute: string,
-  relative: string,
-  ports: Ports,
-): Op<void> =>
+): boolean {
+  return folder !== '' && names.includes('package.json') && coversFolder(folder, patterns);
+}
+
+const walkWorkspace = (walk: WorkspaceWalk, folder: string, depth: number): Op<void> =>
   op('walkWorkspace')(async (ctx): Promise<void> => {
-    const listed = await attempt(async () => await ports.fs.list(absolute));
-    if (listed.kind !== 'ok') return;
-    for (const name of [...listed.value].toSorted()) {
-      if (isSkipped(name)) continue;
-      const folder = relative === '' ? name : posix.join(relative, name);
-      const path = directoryPath(cwd, folder);
-      if (matchesPattern(folder, patterns) && (await ports.fs.exists(join(path, 'package.json')))) {
-        folders.add(folder);
-      }
-      await ctx.use(walkWorkspace(cwd, patterns, folders, path, folder, ports));
+    const { cwd, root, ports, patterns, folders } = walk;
+    const path = directoryPath(cwd, folder);
+    const listed = await attempt(async () => await ports.fs.list(path));
+    if (listed.kind !== 'ok') {
+      const problem = causeOf(listed);
+      if (isMissingPath(problem)) return;
+      return panic(problem);
+    }
+    if (ports.fs.realpath !== undefined && (await ports.fs.realpath(path)) !== join(root, folder)) {
+      return;
+    }
+    if (isWorkspaceFolder(folder, listed.value, patterns)) {
+      folders.add(folder);
+    }
+    if (depth === 0) return;
+    for (const name of listed.value) {
+      if (isSkipped(name) || /[/\\]/u.test(name)) continue;
+      await ctx.use(walkWorkspace(walk, posix.join(folder, name), depth - 1));
     }
   });
+
+function walkStarts(globs: readonly string[]): ReadonlyMap<string, number> {
+  const starts = new Map<string, number>();
+  for (const pattern of globs) {
+    if (pattern.startsWith('!')) continue;
+    const parts = pattern.split('/');
+    const wildcard = parts.findIndex((part) => /[*?]/u.test(part));
+    const prefix = wildcard < 0 ? pattern : parts.slice(0, wildcard).join('/');
+    const depth = wildcard < 0 ? 0 : parts.length - wildcard;
+    const limit = parts.includes('**') ? Infinity : depth;
+    starts.set(prefix, Math.max(starts.get(prefix) ?? 0, limit));
+  }
+  return starts;
+}
 
 const workspaceFolders = (
   cwd: string,
@@ -145,13 +223,12 @@ const workspaceFolders = (
 ): Op<readonly string[]> =>
   op('workspaceFolders')(async (ctx): Promise<readonly string[]> => {
     const folders = new Set<string>();
-    for (const pattern of patterns) {
-      if (pattern.startsWith('!') || !safePattern(pattern)) continue;
-      const root = fixedPart(pattern);
-      const first = root.split('/')[0] ?? '';
-      if (root === '' || first.startsWith('.') || SKIPPED_DIRECTORIES.has(first)) continue;
-      await ctx.use(walkWorkspace(cwd, patterns, folders, directoryPath(cwd, root), root, ports));
-    }
+    const globs = workspaceGlobs(patterns);
+    const starts = walkStarts(globs);
+    if (starts.size === 0) return [];
+    const root = (await ports.fs.realpath?.(cwd)) ?? cwd;
+    const walk = { cwd, root, patterns: globs, ports, folders };
+    for (const [prefix, depth] of starts) await ctx.use(walkWorkspace(walk, prefix, depth));
     return [...folders].toSorted();
   });
 

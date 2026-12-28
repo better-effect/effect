@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { all, op } from '@better-effect/core';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import type { ProjectSnapshot } from './detect.ts';
@@ -21,11 +21,9 @@ export const snapshotOf = (
   ports: Ports,
 ): Op<ProjectSnapshot> =>
   op('snapshotOf')(async (ctx): Promise<ProjectSnapshot> => {
-    const present = await ctx.use(
-      all(SNAPSHOT_FILES.map((name) => fileExists(join(cwd, name), ports))),
-    );
-    return {
-      files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-      manifest,
-    };
+    const files: string[] = [];
+    for (const name of SNAPSHOT_FILES) {
+      if (await ctx.use(fileExists(join(cwd, name), ports))) files.push(name);
+    }
+    return { files, manifest };
   });

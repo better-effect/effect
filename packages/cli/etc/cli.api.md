@@ -10,6 +10,7 @@ import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { Result } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
@@ -930,13 +931,7 @@ export const NOISE_CV = 0.05;
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public (undocumented)
-export type ParsedCheckArgs = {
-    readonly ok: true;
-    readonly options: CheckOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {

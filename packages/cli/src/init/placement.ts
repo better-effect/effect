@@ -1,4 +1,4 @@
-import { matchesGlob, posix } from 'node:path';
+import { posix } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
@@ -9,8 +9,11 @@ import { MONOREPO_FILES, detectLayout } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
 import { snapshotOf } from './snapshot.ts';
 import {
+  APP_FOLDERS,
   PNPM_WORKSPACE_FILE,
+  coversFolder,
   readWorkspacePackages,
+  workspaceGlobs,
   workspacePatterns,
 } from './workspace-packages.ts';
 import type { WorkspacePackage } from './workspace-packages.ts';
@@ -75,30 +78,6 @@ function libraryName(
   return `${scope}/airlocks`;
 }
 
-function linked(folder: string, patterns: readonly string[]): boolean {
-  const included = patterns.some(
-    (pattern) => !pattern.startsWith('!') && safePattern(pattern) && matchesGlob(folder, pattern),
-  );
-  const excluded = patterns.some(
-    (pattern) =>
-      pattern.startsWith('!') &&
-      safePattern(pattern.slice(1)) &&
-      matchesGlob(folder, pattern.slice(1)),
-  );
-  return included && !excluded;
-}
-
-function safePattern(pattern: string): boolean {
-  return (
-    !pattern.startsWith('/') &&
-    !pattern.split('/').includes('..') &&
-    !pattern.includes('{') &&
-    !pattern.includes('}') &&
-    !pattern.includes('[') &&
-    !pattern.includes(']')
-  );
-}
-
 function library(
   folder: string,
   evidence: string,
@@ -126,22 +105,11 @@ function rootAirlocksExists(files: readonly string[]): boolean {
   return files.some((file) => /^airlocks\/[^/]+\.ts$/u.test(file));
 }
 
-function nxFolder(patterns: readonly string[]): boolean {
-  return (
-    patterns.length === 0 ||
-    patterns.some(
-      (pattern) =>
-        !pattern.startsWith('!') && safePattern(pattern) && matchesGlob('libs/airlocks', pattern),
-    )
-  );
-}
-
 function firstLibraryPattern(patterns: readonly string[]): string | undefined {
   return patterns.find((pattern) => {
-    if (pattern.startsWith('!') || !safePattern(pattern) || !/(?:\/\*|\/\*\*)$/u.test(pattern))
-      return false;
-    const first = pattern.split('/')[0] ?? '';
-    return first !== 'apps' && first !== 'app';
+    if (pattern.startsWith('!') || !/\/\*\*?$/u.test(pattern)) return false;
+    const parents = pattern.split('/').slice(0, -1);
+    return parents.every((part) => !APP_FOLDERS.has(part) && !/[*?]/u.test(part));
   });
 }
 
@@ -171,7 +139,7 @@ function placementForFolder(
     folder,
     evidence,
     valid,
-    valid !== undefined && linked(folder, facts.patterns),
+    valid !== undefined && coversFolder(folder, workspaceGlobs(facts.patterns)),
     facts.packages,
   );
 }
@@ -180,25 +148,28 @@ export function chooseAirlockPlacement(facts: AirlockPlacementFacts): AirlockPla
   if (facts.layout === 'single-app' || facts.override === 'single-app') return ROOT_AIRLOCKS;
   const found = existingAirlocks(facts.packages);
   if (found !== undefined) {
-    return placementForFolder(found.folder, 'existing airlocks package', facts, found);
+    return placementForFolder(found.folder, 'an existing airlocks package', facts, found);
   }
   if (rootAirlocksExists(facts.files))
     return { ...ROOT_AIRLOCKS, evidence: 'existing airlocks folder' };
-  if (facts.files.includes(NX_FILE) && nxFolder(facts.patterns)) {
+  const patterns = workspaceGlobs(facts.patterns);
+  const preferNx = patterns.length === 0 || coversFolder('libs/airlocks', patterns);
+  if (facts.files.includes(NX_FILE) && preferNx) {
     return placementForFolder('libs/airlocks', NX_FILE, facts, undefined);
   }
-  const pattern = firstLibraryPattern(facts.patterns);
+  const pattern = firstLibraryPattern(patterns);
   if (pattern !== undefined) {
     const folder = `${pattern.replace(/\/\*\*?$/u, '')}/airlocks`;
     return placementForFolder(folder, patternEvidence(facts), facts, undefined);
   }
-  return placementForFolder('libs/airlocks', 'default library folder', facts, undefined);
+  return placementForFolder('libs/airlocks', patternEvidence(facts), facts, undefined);
 }
 
 export const readAirlockPlacement = (
   cwd: string,
   manifest: Readonly<Record<string, unknown>>,
   ports: Ports,
+  problems?: string[],
 ): Op<AirlockPlacement> =>
   op('readAirlockPlacement')(async (ctx): Promise<AirlockPlacement> => {
     const base = await ctx.use(snapshotOf(cwd, manifest, ports));
@@ -213,12 +184,9 @@ export const readAirlockPlacement = (
       ],
     };
     const workspaceText = snapshot.files.includes(PNPM_WORKSPACE_FILE)
-      ? await attempt(async () => await ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`))
+      ? await ports.fs.readText(`${cwd}/${PNPM_WORKSPACE_FILE}`)
       : undefined;
-    const patterns = workspacePatterns(
-      manifest,
-      workspaceText?.kind === 'ok' ? workspaceText.value : undefined,
-    );
+    const patterns = workspacePatterns(manifest, workspaceText, problems);
     const packages = await ctx.use(readWorkspacePackages(cwd, patterns, ports));
     const override = readInitOverrides(manifest).overrides.layout;
     const layout = layoutOf(override, detectLayout(snapshot).value);

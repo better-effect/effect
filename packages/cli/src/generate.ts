@@ -76,7 +76,6 @@ function importedAirlock(
   specifier: string,
   placement: AirlockPlacement,
 ): GeneratedModuleId | undefined {
-  if (specifier.endsWith('.js') || specifier.endsWith('.mjs')) return undefined;
   const resolved = (
     specifier.startsWith('.')
       ? posix.normalize(posix.join(posix.dirname(file), specifier))
@@ -104,8 +103,14 @@ function isAirlockImport(
 
 function textRange(text: string, start: number, end: number): { start: number; end: number } {
   return text[start] === "'" || text[start] === '"'
-    ? { start: start + 1, end: end - 1 }
+    ? { start: start + 1, end: end + 1 }
     : { start, end };
+}
+
+function importExtension(specifier: string, fallback: ImportExtension): ImportExtension {
+  if (specifier.endsWith('.js')) return '.js';
+  if (specifier.endsWith('.ts')) return '.ts';
+  return fallback;
 }
 
 function replaceImports(
@@ -120,7 +125,8 @@ function replaceImports(
       const id = importedAirlock(file, specifier, placement);
       if (id === undefined) return [];
       const module = id.slice('airlocks/'.length, -'.ts'.length);
-      const replacement = airlockSpecifier(placement, file, module, extension);
+      const style = importExtension(specifier, extension);
+      const replacement = airlockSpecifier(placement, file, module, style);
       if (replacement === specifier) return [];
       return [{ ...textRange(text, start, end), replacement }];
     })
@@ -166,6 +172,9 @@ export async function generateModules(
   const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
+    for (const path of importedPaths(file, text)) {
+      if (isModuleID(path)) wanted.add(path);
+    }
     addWantedFromImports(wanted, file, text, placement);
   }
   addTemplateImports(wanted, project);
@@ -206,7 +215,6 @@ async function writeGeneratedModules(
       continue;
     }
     const text = textOfModule(id, project);
-    if (ports.fs.createDir !== undefined) await ports.fs.createDir(posix.dirname(target));
     await ports.fs.writeText(target, id.startsWith('airlocks/') ? withVersionLine(id, text) : text);
     result.push({ module: id, path: targetPath, status: 'written' });
   }

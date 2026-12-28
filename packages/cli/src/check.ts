@@ -1,5 +1,5 @@
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, err, ok, op, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -80,9 +80,7 @@ export interface CheckOptions {
   readonly presets?: readonly CheckPreset[];
 }
 
-export type ParsedCheckArgs =
-  | { readonly ok: true; readonly options: CheckOptions }
-  | { readonly ok: false; readonly message: string };
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 export interface CheckCommandOutcome {
   readonly exitCode: 0 | 1 | 2 | 7;
@@ -393,24 +391,21 @@ function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefin
 
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
-  if (typeof scanned === 'string') return { ok: false, message: scanned };
+  if (typeof scanned === 'string') return err(scanned);
   const { strict, batchSize, fix, yes, fixAgent, files } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
   const conflict = conflictOf(scanned, format);
-  if (conflict !== undefined) return { ok: false, message: conflict };
-  return {
-    ok: true,
-    options: {
-      strict,
-      json: format === 'json',
-      ...(format === 'agent' ? { agent: true } : {}),
-      ...(batchSize === undefined ? {} : { batchSize }),
-      ...(fix ? { fix: true } : {}),
-      ...(yes ? { yes: true } : {}),
-      ...(fixAgent === undefined ? {} : { fixAgent }),
-      ...(files.length === 0 ? {} : { files }),
-    },
-  };
+  if (conflict !== undefined) return err(conflict);
+  return ok({
+    strict,
+    json: format === 'json',
+    ...(format === 'agent' ? { agent: true } : {}),
+    ...(batchSize === undefined ? {} : { batchSize }),
+    ...(fix ? { fix: true } : {}),
+    ...(yes ? { yes: true } : {}),
+    ...(fixAgent === undefined ? {} : { fixAgent }),
+    ...(files.length === 0 ? {} : { files }),
+  });
 }
 
 function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
@@ -605,9 +600,10 @@ export const runCheckCommand = (
 ): Op<CheckCommandOutcome> =>
   op('runCheckCommand')(async (ctx): Promise<CheckCommandOutcome> => {
     const parsed = parseCheckArgs(args);
-    if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
+    if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
+    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const outcome = await attempt(async () =>
-      ctx.use(runParsed(parsed.options, project, ports, hooks)),
+      ctx.use(runParsed(parsed.value, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));
