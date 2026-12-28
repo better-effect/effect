@@ -15,7 +15,7 @@ function messageOf(cloneCare: unknown): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key cloneCare: unit tests generated from this BDD description: Given the text of a config file with or without the key cloneCare, When the start decodes the config, Then a missing key gives no care, an empty section gives zero hours, no pattern and 7 days, given values are kept, and the file of the repository gives 6 hours and no pattern (AD-CCC-01), a value of a wrong type or a pattern that git could read as an option names its key (AD-CCC-02), and zero hours are valid and an unknown inner key is ignored (AD-CCC-03)', () => {
+describe('config key cloneCare', () => {
   it('[AD-CCC-01] a missing key, an empty section, given values and the file of the repository (valid)', () => {
     const bare = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'cloneCare'),
@@ -48,7 +48,10 @@ describe('config key cloneCare: unit tests generated from this BDD description: 
     }
   });
 
-  it('[AD-CCC-03] zero hours turn the care off and are valid, and an unknown inner key is ignored (exceptional)', () => {
-    expect(careOf({ everyHours: 0, other: 1 })).toStrictEqual(DEFAULT_CLONE_CARE);
+  it('[AD-CCC-03] zero hours turn the care off and are valid, and an unknown inner key is refused and named (exceptional)', () => {
+    expect(careOf({ everyHours: 0 })).toStrictEqual(DEFAULT_CLONE_CARE);
+    expect(messageOf({ everyHours: 0, other: 1 })).toBe(
+      'the config file has no valid cloneCare.other (an unknown key)',
+    );
   });
 });
