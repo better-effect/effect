@@ -70,6 +70,15 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/batch.ts": [
+            "BatchLoader",
+            "BatchLoaderContext",
+            "BatchLoaderResult",
+            "BatchOptions",
+            "DEFAULT_BATCH_WINDOW",
+            "DEFAULT_MAX_BATCH",
+            "batch"
+          ],
           "packages/cache/src/memo-persist.ts": [
             "MemoPersistOptions",
             "StandardSchemaLike",
@@ -563,6 +572,15 @@
           "error",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "MemoPersistOptions",
                 "StandardSchemaLike",
@@ -995,6 +1013,15 @@
           "warn",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "MemoPersistOptions",
                 "StandardSchemaLike",
