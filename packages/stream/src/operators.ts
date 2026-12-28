@@ -26,6 +26,10 @@ export function map<T, B>(
 export function filter<T, S extends T>(
   predicate: (value: T, index: number) => value is S,
 ): Operator<T, S>;
+/**
+ * Keeps the elements for which `predicate` gives a truthy value.
+ * @see https://better-effect.dev/api/stream/filter
+ */
 export function filter<T>(predicate: (value: T, index: number) => unknown): Operator<T, T>;
 export function filter<T>(predicate: (value: T, index: number) => unknown): Operator<T, T> {
   return (source) =>
