@@ -153,8 +153,10 @@ const REWRITES: readonly Rewrite[] = [
       'const a = op()(async ({ use }) => {',
       '  await use(scope(async (s) => {',
       '    const f = s.spawn(poll);',
-      '    if (ready) await use(step); else f.abort();',
-      '    await f.done;',
+      '    if (ready) await use(step); else {',
+      '      f.abort();',
+      '      await f.done;',
+      '    }',
       "  }, { onExit: 'abort' }));",
       '});',
     ),
@@ -183,6 +185,21 @@ const REWRITES: readonly Rewrite[] = [
       "const c = op('c')(async () => 5);",
     ),
     filename: 'src/sample.ts',
+  },
+  {
+    name: '[WJ-33] [regression] migrate-services keeps await apart from a later edit of its spanned rewrite',
+    rule: 'migrate-services',
+    code: lines(
+      "import { ManagedRuntime } from 'effect';",
+      'const rt = ManagedRuntime.make(layer);',
+      'export async function shutdown() { await(rt).dispose(); }',
+    ),
+    errors: [reportAt('autoManagedRuntime', 2, 12)],
+    output: lines(
+      "import { ManagedRuntime } from 'effect';",
+      "const rt = wire(layer, { onBuildFailure: 'keep' });",
+      'export async function shutdown() { await rt[Symbol.asyncDispose](); }',
+    ),
   },
 ];
 

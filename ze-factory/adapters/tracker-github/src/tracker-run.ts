@@ -6,6 +6,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
+import { refusedToApp } from './gh-login.ts';
 import { BODY_FILE } from './gh-tools.ts';
 import { EVERY_BUCKET, PAUSE_MAX_MS, isSecondary, isWriteLimit } from './rate-pause.ts';
 import { newPause, resetWait } from './rate-pause.ts';
@@ -50,7 +51,8 @@ function failure(
   failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs' | 'refused'>,
   write: boolean,
 ): TrackerError {
-  const line = (detail.trim().split('\n')[0] ?? '').slice(0, LINE_LIMIT);
+  const lines = detail.trim().split('\n');
+  const line = (lines.find(refusedToApp) ?? lines[0] ?? '').slice(0, LINE_LIMIT);
   const head = `${program} ${args.join(' ')}`.slice(
     0,
     MESSAGE_LIMIT - line.length - SEPARATOR.length,

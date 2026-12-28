@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import type { FaultsConfig } from '@better-effect/zf-model';
+import type { TrackerBudget } from '@better-effect/zf-ports';
+import { SAMPLE_ISSUE, SAMPLE_SLOT } from '@better-effect/zf-testkit';
 import {
   finishBench,
   GREEN_HANDOFF,
@@ -9,7 +11,7 @@ import {
 } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import { endingOf } from '../src/finish-common.ts';
-import { parkedEnding, startCauseOf } from '../src/finish-infra.ts';
+import { parkedEnding, settledFault, startCauseOf } from '../src/finish-infra.ts';
 
 const TIMEOUT = 'git rev-list --count: timed out: git: no end after 60000 ms';
 const FAULTS = Object.freeze({
@@ -31,6 +33,31 @@ async function greenBench(patch: Partial<FinishSeed> = {}): Promise<FinishBench>
   return bench;
 }
 
+const LIMIT =
+  'gate-tool-fault: red-scope: the approved red-files list was not read: GET issues/7/comments: HTTP 403';
+
+type Low = Pick<TrackerBudget, 'low' | 'resetAt'>;
+
+function limitBench(bench: FinishBench, patch: Partial<FaultsConfig>): FinishBench {
+  return { ...bench, deps: { ...bench.deps, faults: { ...FAULTS, ...patch } } };
+}
+
+async function settledOf(
+  bench: FinishBench,
+  cause: string,
+  low: Low | undefined,
+): Promise<unknown> {
+  const budget = () => (low === undefined ? undefined : { limit: 5000, remaining: 0, ...low });
+  const d = { ...bench.deps, tracker: { ...bench.deps.tracker, budget } };
+  const ending = endingOf({ outcome: 'failed', releaseReason: 'stopped', cause });
+  const step = { kind: 'ending' as const, ending };
+  const result = await settledFault(
+    { d, r: { slot: SAMPLE_SLOT, from: 'result', stopping: 'none' } },
+    { stage: 'gates', step, seen: undefined },
+  )({});
+  return result.kind === 'ok' ? result.value : result.kind;
+}
+
 function failHead(bench: FinishBench, times: number, message = TIMEOUT): void {
   for (let at = 0; at < times; at += 1) bench.git.failNext('head', '', message);
 }
@@ -38,7 +65,7 @@ function failHead(bench: FinishBench, times: number, message = TIMEOUT): void {
 const slotOf = (bench: FinishBench) => bench.cell.get().slots[0];
 const eventsOf = (bench: FinishBench) => bench.log.events.map((event) => event.event);
 
-describe('a fault of the host in the finish: unit tests generated from this BDD description: Given a config with the key faults, When a git read of a gate fails with a fault of the host, Then a fault that passes changes nothing (INF-01), a fault that stays puts the step back in the queue with a time and keeps the claim (INF-02), a fault that outlasts the requeues parks the run as stopped with its work, a cooldown and no failure of the slot (INF-03), a stop now parks at once (INF-04), a failure of another kind and a config with no key keep the old ending (INF-05), and a failed start gets the cause only for a fault of the host (INF-06), and a fault that a stage saw does not hide another cause of its ending (INF-07)', () => {
+describe('a fault of the host in the finish: unit tests generated from this BDD description: Given a config with the key faults, When a git read of a gate fails with a fault of the host, Then a fault that passes changes nothing (INF-01), a fault that stays puts the step back in the queue with a time and keeps the claim (INF-02), a fault that outlasts the requeues parks the run as stopped with its work, a cooldown and no failure of the slot (INF-03), a stop now parks at once (INF-04), a failure of another kind and a config with no key keep the old ending (INF-05), and a failed start gets the cause only for a fault of the host (INF-06), and a fault that a stage saw does not hide another cause of its ending (INF-07), and with waitForLimit a gate that GitHub refused for its limit waits and never ends the run as failed (INF-20 to INF-22)', () => {
   it('[INF-01] one timeout is tried again inside the gate and the run goes on (valid)', async () => {
     const bench = await greenBench();
     failHead(bench, 1);
@@ -141,5 +168,46 @@ describe('a fault of the host in the finish: unit tests generated from this BDD 
     }
     const commit = failed('director-commit-failed');
     expect(parkedEnding(deps, commit)).toBe(commit);
+  });
+
+  it('[INF-20] with waitForLimit a gate that GitHub refused with a 403 waits until the reset, keeps the claim and leaves the count of the host faults alone (valid)', async () => {
+    const bench = limitBench(await greenBench(), { waitForLimit: true });
+    const until = bench.deps.clock.now() + 600_000;
+    const step = await settledOf(bench, LIMIT, { low: true, resetAt: until });
+    expect(step).toMatchObject({ kind: 'out', value: { kind: 'wait', until } });
+    expect(slotOf(bench)?.run).toMatchObject({ infraWaits: 0, infraSeen: [LIMIT] });
+    expect(slotOf(bench)?.run?.finish.released).toBe(false);
+  });
+
+  it('[INF-21] the same refusal waits again and again, a budget with room gives the short wait, a reset far away is cut to one hour, and after 12 waits the run is parked as stopped (valid, exceptional)', async () => {
+    const seen = (count: number) => Array.from({ length: count }, () => LIMIT);
+    const bench = limitBench(await greenBench({ run: { infraSeen: seen(11) } }), {
+      waitForLimit: true,
+    });
+    const now = bench.deps.clock.now();
+    expect(await settledOf(bench, LIMIT, { low: false, resetAt: now + 600_000 })).toMatchObject({
+      value: { kind: 'wait', until: now + 60_000 },
+    });
+    expect(await settledOf(bench, LIMIT, undefined)).toMatchObject({
+      kind: 'ending',
+      ending: { outcome: 'stopped', cause: `infra-fault: ${LIMIT}`, keepWorktree: true },
+    });
+    const far = limitBench(await greenBench(), { waitForLimit: true });
+    expect(await settledOf(far, LIMIT, { low: true, resetAt: now + 9_000_000 })).toMatchObject({
+      value: { until: far.deps.clock.now() + 3_600_000 },
+    });
+  });
+
+  it('[INF-22] with no waitForLimit, and for a tool fault of another kind, the ending stays failed (invalid)', async () => {
+    const old = limitBench(await greenBench(), {});
+    expect(await settledOf(old, LIMIT, undefined)).toMatchObject({
+      kind: 'ending',
+      ending: { outcome: 'failed', cause: LIMIT },
+    });
+    const other = 'gate-tool-fault: red-scope: exited with 2';
+    const on = limitBench(await greenBench(), { waitForLimit: true });
+    expect(await settledOf(on, other, undefined)).toMatchObject({
+      ending: { outcome: 'failed', cause: other },
+    });
   });
 });

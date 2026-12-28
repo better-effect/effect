@@ -67,4 +67,9 @@ describe('kinds of a change: unit tests generated from this BDD description: Giv
     expect(startKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
     expect(outOfPlaceKeysIn(['decide', 'flow'])).toStrictEqual(['decide']);
   });
+
+  it('[ADHK-09] a change of the key otel or gauges asks for a restart, because the start puts the hook and the timer in once (valid)', () => {
+    expect(startKeysIn(['disk', 'gauges', 'otel'])).toStrictEqual(['gauges', 'otel']);
+    expect(outOfPlaceKeysIn(['disk', 'gauges', 'otel'])).toStrictEqual(['gauges', 'otel']);
+  });
 });

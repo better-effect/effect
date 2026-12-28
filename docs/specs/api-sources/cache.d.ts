@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
+ * Runtime exports: 4 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
 import type { Clock, Op, Result, RunOptions } from "./core.js";
@@ -81,6 +81,12 @@ export interface MemoPersistOptions<A, E> {
   readonly failure?: StandardSchemaLike<E>;
 }
 
+/** Most entries one `memo` keeps when `capacity` is not given (CC-15: a named default). */
+export declare const DEFAULT_MEMO_CAPACITY: 1000;
+
+/** The `inFlight` value of `memo` when none is given: calls for one key share one load (CC-15). */
+export declare const DEFAULT_MEMO_IN_FLIGHT: "share";
+
 /** Options of `memo`. */
 export interface MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey> {
   /** Entry identity from the call's arguments. Default: the first argument (or `undefined` with no arguments). */
@@ -130,7 +136,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry, in memory and in the store (DL-112). */
+  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
   invalidateAll(): void;
 }
 

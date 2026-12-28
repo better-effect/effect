@@ -75,6 +75,22 @@ export type TreeCommit =
     }
   | { readonly kind: 'conflict'; readonly files: readonly string[] }
   | { readonly kind: 'refused'; readonly why: string };
+export interface KeptFile {
+  readonly path: string;
+  readonly text: string;
+}
+export interface KeptCommitAsk {
+  readonly tree: string;
+  readonly parents: readonly string[];
+  readonly files: readonly KeptFile[];
+  readonly message: string;
+}
+export interface CommitFacts {
+  readonly sha: string;
+  readonly tree: string;
+  readonly parents: readonly string[];
+  readonly message: string;
+}
 export interface BranchCount {
   readonly all: number;
   readonly merged: number;
@@ -178,6 +194,9 @@ export interface GitPort {
   branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
   maintain: () => Op<void, GitError>;
   removeMergedBranches: (ask: MergedBranches) => Op<readonly RemovedBranch[], GitError>;
+  snapshotCommit: (cwd: string, message: string) => Op<CommitFacts, GitError>;
+  commitFacts: (cwd: string, sha: string) => Op<CommitFacts, GitError>;
   treeCommit: (ask: TreeCommitAsk) => Op<TreeCommit, GitError>;
+  keptCommit: (ask: KeptCommitAsk) => Op<string, GitError>;
   mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }

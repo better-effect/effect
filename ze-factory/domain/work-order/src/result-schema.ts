@@ -264,6 +264,22 @@ function withCommentTarget(effect: unknown): unknown {
     : effect;
 }
 
+function stepNameOf(step: string): string {
+  return step
+    .trim()
+    .replace(/^.*[\\/]/u, '')
+    .replace(/\.md$/u, '');
+}
+
+export function withStepName(value: unknown): unknown {
+  return typeof value === 'object' &&
+    value !== null &&
+    'step' in value &&
+    typeof value.step === 'string'
+    ? { ...value, step: stepNameOf(value.step) }
+    : value;
+}
+
 function withDefaultComments(value: object): unknown {
   return 'effects' in value && Array.isArray(value.effects)
     ? { ...value, effects: value.effects.map(withCommentTarget) }

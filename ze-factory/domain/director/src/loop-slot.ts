@@ -18,8 +18,9 @@ import { heldFollow } from './loop-follow.ts';
 import { finishBeats, recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
-import { STUCK_REASONS } from './watch.ts';
-import { providerStep } from './holds.ts';
+import { STUCK_REASONS, memoryOf, runViewOf } from './watch.ts';
+import { providerStep, vendorAnswered } from './holds.ts';
+import { goodTurn, waitKindOf } from './vendor-faults.ts';
 import type { WatchMemory, StuckReason } from './watch.ts';
 import type { WatchOutcome } from './steps.ts';
 
@@ -51,6 +52,20 @@ function patchRun(
 
 function remember(memory: LoopMemory, run: RunRecord, watch: WatchMemory): void {
   memory.watch.set(run.runId, watch);
+}
+
+function keepErrorTime(
+  context: LoopContext,
+  slot: string,
+  run: RunRecord,
+  watch: WatchMemory,
+): Step {
+  return op<{ errors: StateError }>('slot-keep-error-time')(async (task) => {
+    const since = waitKindOf(watch) === 'session' ? watch.providerSince : undefined;
+    const lastWorkingAt = since === undefined ? null : isoOf(since);
+    if (lastWorkingAt === run.lastWorkingAt) return;
+    await task.use(patchRun(context, slot, (held) => ({ ...held, lastWorkingAt })));
+  });
 }
 
 function onOutcome(
@@ -143,10 +158,18 @@ function watchRun(context: LoopContext, memory: LoopMemory, record: SlotRecord):
         }),
       ),
     );
+    if (goodTurn(before, outcome)) await task.use(vendorAnswered(context, memory, record));
+    if (outcome.kind !== 'end') {
+      await task.use(keepErrorTime(context, record.slot, run, outcome.memory));
+    }
     await task.use(onOutcome(context, memory, record, run, outcome));
     if (outcome.kind !== 'end') {
       await task.use(
-        providerStep(context, memory, { slot: record, before, after: outcome.memory }),
+        providerStep(context, memory, {
+          slot: record,
+          before: before ?? memoryOf(runViewOf(run), now),
+          after: outcome.memory,
+        }),
       );
     }
   });

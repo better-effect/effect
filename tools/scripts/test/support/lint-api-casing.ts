@@ -2,7 +2,7 @@ import { expect } from '@rstest/core';
 import type { ApiFinding, PublicApi } from '../../lint-api.ts';
 import { casing } from '../../lint-api/casing.ts';
 import { publicNames } from '../../lint-api-casing-names.ts';
-import { createFixtureRoot } from './lint-api-root.ts';
+import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './lint-api-sources.ts';
 import { apiOk, reportOk } from './lint-api-entries.ts';
 

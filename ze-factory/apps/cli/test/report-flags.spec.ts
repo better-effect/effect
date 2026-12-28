@@ -88,4 +88,22 @@ describe('report flags: unit tests generated from this BDD description: Given th
       '--otlp-file needs the path of a new file',
     );
   });
+
+  it('[RPF-07] --otlp-all goes with a target of the spans and with nothing else (valid, invalid)', () => {
+    expect(parseFlags(['--report', '--otlp', '--otlp-all'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, otlp: true, otlpAll: true }),
+    });
+    expect(messageOf(['--report', '--otlp-all'])).toBe('--otlp-all needs --otlp or --otlp-file');
+    expect(messageOf(['--otlp-all'])).toBe('--otlp-all needs --report');
+  });
+
+  it('[RPF-08] --otel is a flag of a run, so it is refused beside a mode (valid, invalid, exceptional)', () => {
+    expect(parseFlags(['--otel'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ otel: true }),
+    });
+    expect(messageOf(['--report', '--otel'])).toBe('--report takes no run flag: --otel');
+    expect(messageOf(['--dry-start', '--otel'])).toBe('--dry-start takes no run flag: --otel');
+  });
 });

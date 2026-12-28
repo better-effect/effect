@@ -1,5 +1,5 @@
 import { heavyQueue, mostLanesOf } from '@better-effect/zf-heavy-queue';
-import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
+import type { HeavyQueue, HeavyQueueOptions } from '@better-effect/zf-heavy-queue';
 import { homeOf } from '@better-effect/zf-model';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneGroup } from '@better-effect/zf-ports';
@@ -31,6 +31,20 @@ function hostReadsOf(
   };
 }
 
+function lineRulesOf(
+  config: QueueConfig,
+): Pick<HeavyQueueOptions, 'backgroundAgeMs' | 'keepPlacesMs' | 'sharedLook' | 'upkeepLane'> {
+  const { backgroundAgeSeconds, keepPlacesMinutes, sharedLook, upkeepLane } = config;
+  return {
+    ...(backgroundAgeSeconds === undefined
+      ? {}
+      : { backgroundAgeMs: backgroundAgeSeconds * MS_PER_SECOND }),
+    ...(keepPlacesMinutes === undefined ? {} : { keepPlacesMs: keepPlacesMinutes * MS_PER_MINUTE }),
+    ...(sharedLook === undefined ? {} : { sharedLook }),
+    ...(upkeepLane === undefined ? {} : { upkeepLane }),
+  };
+}
+
 export function heavyQueueOf(
   config: Pick<DirectorConfig, 'heavyQueue' | 'detachedJobs'>,
   deps: Pick<LoopDeps, 'clock' | 'log' | 'lanes' | 'host' | 'env' | 'jobs'>,
@@ -40,7 +54,7 @@ export function heavyQueueOf(
   const prepareWidth = config.heavyQueue.prepareWidth ?? 0;
   const jobs = detachedOf(config, deps);
   const beside = { jobs, longGates, preparesApart: prepareWidth > 0 };
-  const { shortByCores, backgroundAgeSeconds } = config.heavyQueue;
+  const { shortByCores } = config.heavyQueue;
   const { cores } = deps.host;
   const { most, ...cpuTarget } = cpuRuleOf(config.heavyQueue, deps.host);
   const shortLanes =
@@ -72,9 +86,7 @@ export function heavyQueueOf(
       staggerMs: staggerSeconds * MS_PER_SECOND,
       ...(shortByCores === undefined ? {} : { shortByCores }),
       ...cpuTarget,
-      ...(backgroundAgeSeconds === undefined
-        ? {}
-        : { backgroundAgeMs: backgroundAgeSeconds * MS_PER_SECOND }),
+      ...lineRulesOf(config.heavyQueue),
       followWindowMs: (config.heavyQueue.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );

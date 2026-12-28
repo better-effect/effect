@@ -51,6 +51,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoSchemaError': 'Schema.SchemaError',
+  'migrate-schema/autoTaggedStruct': 'Schema.Struct',
+  'migrate-schema/autoTaggedUnion': 'Schema.Struct',
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',

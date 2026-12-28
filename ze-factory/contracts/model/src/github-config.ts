@@ -1,4 +1,6 @@
 export type GithubClient = 'gh' | 'http';
+export type ItemReads = 'rest' | 'graphql';
+export type QuestionScan = 'updated' | 'created';
 
 export interface GithubAppConfig {
   readonly appId: number;
@@ -15,6 +17,8 @@ export interface GithubConfig {
   readonly tokenEnv?: string;
   readonly client?: GithubClient;
   readonly writes?: GithubClient;
+  readonly itemReads?: ItemReads;
+  readonly questionScan?: QuestionScan;
   readonly app?: GithubAppConfig;
   readonly actsFor?: ActsFor;
 }

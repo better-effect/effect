@@ -45,10 +45,10 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     expect(entries.length).toBeGreaterThan(0);
     const names = ruleNamesOf(entries);
     expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((name) => name.endsWith(ID))).toEqual([]);
+    expect(names.filter((name) => name.endsWith(ID))).toStrictEqual([]);
     const listed = [...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id);
     expect(listed.length).toBeGreaterThan(0);
-    expect(listed.filter((id) => id.endsWith(ID))).toEqual([]);
+    expect(listed.filter((id) => id.endsWith(ID))).toStrictEqual([]);
     expect(ruleNamesOf([{ rules: { [ESLINT_ID]: 'error' } }])).toContain(ESLINT_ID);
   });
 
