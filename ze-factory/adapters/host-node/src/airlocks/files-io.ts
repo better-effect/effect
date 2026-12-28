@@ -32,11 +32,15 @@ const PRIVATE_EXEC = 0o700;
 const EXEC_BITS = 0o111;
 const PRIVATE_WRITE = Object.freeze({ mode: PRIVATE_FILE });
 
-export function readTextFile(file: string): Op<string | undefined, StateError> {
+function fileOperation<A>(file: string, perform: () => A | PromiseLike<A>): Op<A, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
-  })(() => {
+  })(perform);
+}
+
+export function readTextFile(file: string): Op<string | undefined, StateError> {
+  return fileOperation(file, () => {
     const read = settleSync(() => readFileSync(file, 'utf8'));
     if (read.kind === 'ok') return read.value;
     return errorCode(read.defect) === MISSING ? undefined : panic(read.defect);
@@ -54,10 +58,7 @@ export function writeTempFile(
   names: () => string = () => randomBytes(RANDOM_BYTES).toString('hex'),
   sync = false,
 ): Op<string, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     for (let attempt = 0; attempt < TEMP_TRIES; attempt += 1) {
       const temp = `${file}.tmp-${String(pid)}-${names()}`;
       const opened = settleSync(() => openSync(temp, TEMP_FLAGS, PRIVATE_FILE));
@@ -79,10 +80,7 @@ export function writeTempFile(
 }
 
 function moveOver(temp: string, file: string): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     const moved = settleSync(() => {
       renameSync(temp, file);
     });
@@ -105,10 +103,7 @@ export function writeAtomicFile(
 }
 
 function moveOverKeeping(temp: string, file: string, backup: string): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     const kept = settleSync(() => {
       renameSync(file, backup);
     });
@@ -150,10 +145,7 @@ function writeTempOffLoop(
   names: () => string = () => randomBytes(RANDOM_BYTES).toString('hex'),
 ): Op<string, StateError> {
   const temp = `${file}.tmp-${String(pid)}-${names()}`;
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(async () => {
+  return fileOperation(file, async () => {
     const opened = await open(temp, TEMP_FLAGS, PRIVATE_FILE);
     let isWhole = false;
     try {
@@ -187,37 +179,25 @@ export function writeSyncedOffLoop(
 }
 
 export function appendTextFile(file: string, text: string): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     appendFileSync(file, text, PRIVATE_WRITE);
   });
 }
 
 export function makeFolder(folder: string, mode: number): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(folder, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(folder, () => {
     mkdirSync(folder, { recursive: true, mode });
   });
 }
 
 export function removePathOf(target: string, recursive: boolean): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(target, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(target, () => {
     rmSync(target, { recursive, force: true });
   });
 }
 
 export function pathIsThere(target: string): Op<boolean, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(target, thrown),
-    retryOnError: false,
-  })(() => settleSync(() => statSync(target)).kind === 'ok');
+  return fileOperation(target, () => settleSync(() => statSync(target)).kind === 'ok');
 }
 
 export interface FileIdentity {
@@ -228,15 +208,8 @@ export interface FileIdentity {
 
 type OnLinked = (identity: FileIdentity) => void;
 
-function fileChange(file: string, change: () => boolean): Op<boolean, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(change);
-}
-
 function linkOver(temp: string, file: string, linked?: OnLinked): Op<boolean, StateError> {
-  return fileChange(file, () => {
+  return fileOperation(file, () => {
     const made = settleSync(() => {
       const identity = linked === undefined ? undefined : lstatSync(temp, { bigint: true });
       linkSync(temp, file);
@@ -266,7 +239,7 @@ export function unlinkOwnedFile(
   identity: FileIdentity,
   text: string,
 ): Op<boolean, StateError> {
-  return fileChange(file, () => {
+  return fileOperation(file, () => {
     const current = lstatSync(file, { bigint: true });
     if (
       current.dev !== identity.dev ||
@@ -281,10 +254,7 @@ export function unlinkOwnedFile(
 }
 
 export function linkBack(from: string, to: string): Op<boolean, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(to, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(to, () => {
     const made = settleSync(() => {
       linkSync(from, to);
     });
@@ -294,19 +264,13 @@ export function linkBack(from: string, to: string): Op<boolean, StateError> {
 }
 
 export function renamePath(from: string, to: string): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(from, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(from, () => {
     renameSync(from, to);
   });
 }
 
 export function listFolder(folder: string): Op<readonly string[], StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(folder, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(folder, () => {
     const read = settleSync(() => readdirSync(folder));
     if (read.kind === 'ok') return read.value;
     return errorCode(read.defect) === MISSING ? [] : panic(read.defect);
@@ -317,10 +281,7 @@ export function newestChangeOf(
   folder: string,
   ignore: readonly string[] = [],
 ): Op<number | undefined, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(folder, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(folder, () => {
     const newer = (left: number | undefined, right: number | undefined): number | undefined => {
       if (left === undefined) return right;
       if (right === undefined) return left;
@@ -347,10 +308,7 @@ function statNumber(
   file: string,
   pick: (stats: { readonly size: number; readonly mtimeMs: number }) => number,
 ): Op<number | undefined, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     const seen = settleSync(() => pick(statSync(file)));
     if (seen.kind === 'ok') return seen.value;
     return errorCode(seen.defect) === MISSING ? undefined : panic(seen.defect);
@@ -366,10 +324,7 @@ export function modifiedAtOf(file: string): Op<number | undefined, StateError> {
 }
 
 export function bytesOfFile(file: string): Op<Buffer, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(file, () => {
     const handle = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       return readFileSync(handle);
@@ -380,10 +335,7 @@ export function bytesOfFile(file: string): Op<Buffer, StateError> {
 }
 
 export function isExecutableFile(file: string): Op<boolean, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => (lstatSync(file).mode & EXEC_BITS) !== 0);
+  return fileOperation(file, () => (lstatSync(file).mode & EXEC_BITS) !== 0);
 }
 
 export function writeStrayFile(
@@ -391,10 +343,7 @@ export function writeStrayFile(
   bytes: Buffer,
   input: { readonly mode: number; readonly executable: boolean },
 ): Op<void, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(to, thrown),
-    retryOnError: false,
-  })(() => {
+  return fileOperation(to, () => {
     mkdirSync(path.dirname(to), { recursive: true, mode: input.mode });
     writeFileSync(to, bytes, PRIVATE_WRITE);
     chmodSync(to, input.executable ? PRIVATE_EXEC : PRIVATE_FILE);
