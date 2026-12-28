@@ -7,6 +7,7 @@ export const REPOSITORY_URL = 'https://github.com/better-effect/effect';
 export const RELEASES_FEED_URL = `${REPOSITORY_URL}/releases.atom`;
 
 const LINT_RULES_ENTRY = { label: 'Lint rules', link: '/docs/rules/lint-rules/' };
+const SIGNATURE_LANGUAGE = { dts: 'ts' };
 
 export default defineConfig({
   site: SITE_URL,
@@ -21,6 +22,7 @@ export default defineConfig({
         { label: 'Start here', items: [{ slug: 'docs' }] },
         { label: 'Reference', items: [LINT_RULES_ENTRY] },
       ],
+      expressiveCode: { shiki: { langAlias: SIGNATURE_LANGUAGE } },
     }),
   ],
 });
