@@ -13,12 +13,12 @@ One result for each key, and the same array wrapped in one result:
 ```ts
 import { strict as assert } from 'node:assert';
 import { err, ok } from '@better-effect/core';
-import type { BatchResult } from '@better-effect/cache';
+import type { BatchLoaderResult } from '@better-effect/cache';
 
 const rows = [ok('Ada'), err('no user 2')];
 
-const byKey: BatchResult<string, string> = rows;
-const wrapped: BatchResult<string, string> = ok(rows);
+const byKey: BatchLoaderResult<string, string> = rows;
+const wrapped: BatchLoaderResult<string, string> = ok(rows);
 
 assert.deepEqual(byKey, [
   { kind: 'ok', value: 'Ada' },

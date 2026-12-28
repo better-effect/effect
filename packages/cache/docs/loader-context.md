@@ -19,9 +19,9 @@ import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ok, run } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
-import type { LoaderContext } from '@better-effect/cache';
+import type { BatchLoaderContext } from '@better-effect/cache';
 
-const loadNames = async (ids: readonly number[], { signal }: LoaderContext) => {
+const loadNames = async (ids: readonly number[], { signal }: BatchLoaderContext) => {
   await delay(1, undefined, { signal });
   return ids.map((id) => ok(`user ${String(id)}`));
 };
