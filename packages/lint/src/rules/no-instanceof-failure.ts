@@ -1,4 +1,4 @@
-import type { Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames } from '../kit/core-ops.ts';
@@ -8,7 +8,7 @@ import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { quoteString } from '../kit/text.ts';
 import { failureClassesOf } from './no-instanceof-failure/classes.ts';
-import type { FailureClass } from './no-instanceof-failure/classes.ts';
+import type { FailureClass, FailureClasses } from './no-instanceof-failure/classes.ts';
 import { isTypedFailureOperand, needsParens } from './no-instanceof-failure/operand.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -30,6 +30,22 @@ function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean
   );
 }
 
+function declaringScopeOf(scope: Scope | null, name: string): Scope | null {
+  let current = scope;
+  while (current !== null && !current.set.has(name)) current = current.upper;
+  return current;
+}
+
+function isTypedOperand(
+  classes: FailureClasses | undefined,
+  scope: Scope | null,
+  name: string,
+): boolean {
+  if (classes === undefined) return false;
+  const declaring = declaringScopeOf(scope, name);
+  return isTypedFailureOperand(declaring, name, classes.visibleFrom(declaring));
+}
+
 export const noInstanceofFailureRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-instanceof-failure',
@@ -49,7 +65,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
     defaultOptions: [DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS],
     createOnce: (context) => {
       let listed: readonly string[] = DEFAULT_FAILURE_CLASSES;
-      let classes: ReadonlyMap<string, FailureClass> = new Map();
+      let classes: FailureClasses | undefined;
       const key = FAILURE_TAG_KEYS[0] ?? 'name';
 
       const rewrite = (
@@ -60,7 +76,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
         if (found.derived || found.tag === undefined) return undefined;
         if (left['type'] !== 'Identifier') return undefined;
         const name = String(left['name']);
-        if (!isTypedFailureOperand(scopeOf(context, left), name, classes)) return undefined;
+        if (!isTypedOperand(classes, scopeOf(context, left), name)) return undefined;
         const parent = parentOf(binary);
         const negated = isNegation(parent, binary);
         const outer = negated && parent !== undefined ? parent : binary;
@@ -90,7 +106,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
           const left = binary['left'];
           if (!isRecord(right) || right['type'] !== 'Identifier' || !isRecord(left)) return;
           const name = String(right['name']);
-          const found = classes.get(name);
+          const found = classes?.at(scopeOf(context, right), name);
           if (found === undefined) return;
           const edit = rewrite(binary, left, found);
           context.report({

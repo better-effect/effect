@@ -1,10 +1,12 @@
-import type { Context, Node } from '@oxlint/plugins';
+import type { Context, Node, Scope } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
 import { failureBaseOf } from '../../kit/const-base.ts';
 import type { BetterEffectImports, FailureBase } from '../../kit/const-base.ts';
-import { listOf } from '../../kit/node-guards.ts';
+import { resolvesToImport, scopeOf } from '../../kit/imports.ts';
+import { nodeKey } from '../../kit/local-binding.ts';
+import { listOf, visibleVariable } from '../../kit/node-guards.ts';
 
 export const TIMEOUT_TAG = 'TimeoutLimitError';
 
@@ -13,11 +15,17 @@ export interface FailureClass {
   readonly derived: boolean;
 }
 
+export interface FailureClasses {
+  readonly at: (scope: Scope | null, name: string) => FailureClass | undefined;
+  readonly visibleFrom: (scope: Scope | null) => ReadonlyMap<string, FailureClass>;
+}
+
 type BaseOf = (cls: NodeRecord) => FailureBase | undefined;
 
-function classId(node: NodeRecord): string | undefined {
-  const id = node['id'];
-  return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
+interface Registry {
+  readonly listed: ReadonlyMap<string, FailureClass>;
+  readonly imported: ReadonlyMap<string, FailureClass>;
+  readonly declared: Map<string, FailureClass>;
 }
 
 function declaredClasses(program: Node): readonly NodeRecord[] {
@@ -30,28 +38,74 @@ function declaredClasses(program: Node): readonly NodeRecord[] {
   return found;
 }
 
+function classDeclarationAt(scope: Scope | null, name: string): NodeRecord | undefined {
+  const definitions = visibleVariable(scope, name)?.defs ?? [];
+  const node: unknown = definitions.find(({ type }) => type === 'ClassName')?.node;
+  return isRecord(node) ? node : undefined;
+}
+
+function classAt(
+  { listed, imported, declared }: Registry,
+  scope: Scope | null,
+  name: string,
+): FailureClass | undefined {
+  const declaration = classDeclarationAt(scope, name);
+  if (declaration !== undefined) return declared.get(nodeKey(declaration)) ?? listed.get(name);
+  return resolvesToImport(scope, name) ? imported.get(name) : listed.get(name);
+}
+
 function addTaggedClasses(
-  found: Map<string, FailureClass>,
+  { declared }: Registry,
   classes: readonly NodeRecord[],
   baseOf: BaseOf,
 ): void {
   for (const cls of classes) {
-    const name = classId(cls);
     const base = baseOf(cls);
-    if (name === undefined || base === undefined) continue;
+    if (base === undefined) continue;
     const first: unknown = listOf(base.call['arguments'])[0];
-    found.set(name, { tag: base.shared ? undefined : stringTextOf(first), derived: false });
+    const tag = base.shared ? undefined : stringTextOf(first);
+    declared.set(nodeKey(cls), { tag, derived: false });
   }
 }
 
-function addDerived(found: Map<string, FailureClass>, cls: NodeRecord, baseOf: BaseOf): boolean {
-  const name = classId(cls);
+function addDerived(
+  context: Context,
+  registry: Registry,
+  cls: NodeRecord,
+  baseOf: BaseOf,
+): boolean {
+  const key = nodeKey(cls);
   const base = cls['superClass'];
-  if (name === undefined || found.get(name)?.derived === true) return false;
+  if (registry.declared.get(key)?.derived === true) return false;
   if (!isRecord(base) || base['type'] !== 'Identifier') return false;
-  if (!found.has(String(base['name'])) || baseOf(cls) !== undefined) return false;
-  found.set(name, { tag: undefined, derived: true });
+  const parent = classAt(registry, scopeOf(context, base), String(base['name']));
+  if (parent === undefined || baseOf(cls) !== undefined) return false;
+  registry.declared.set(key, { tag: undefined, derived: true });
   return true;
+}
+
+function registryOf(timeoutNames: readonly string[], listed: readonly string[]): Registry {
+  const plain: FailureClass = { tag: undefined, derived: false };
+  const timeout: FailureClass = { tag: TIMEOUT_TAG, derived: false };
+  const configured = new Map(listed.map((name) => [name, plain]));
+  const imported = new Map([
+    ...configured,
+    ...timeoutNames.map((name) => [name, timeout] as const),
+  ]);
+  return { listed: configured, imported, declared: new Map() };
+}
+
+function visibleClasses(
+  registry: Registry,
+  names: ReadonlySet<string>,
+  scope: Scope | null,
+): ReadonlyMap<string, FailureClass> {
+  const found = new Map<string, FailureClass>();
+  for (const name of names) {
+    const visible = classAt(registry, scope, name);
+    if (visible !== undefined) found.set(name, visible);
+  }
+  return found;
 }
 
 export function failureClassesOf(
@@ -59,23 +113,26 @@ export function failureClassesOf(
   program: Node,
   timeoutNames: readonly string[],
   listed: readonly string[],
-): ReadonlyMap<string, FailureClass> {
+): FailureClasses {
   const imports: BetterEffectImports = {
     names: betterEffectNames(program),
     namespaces: betterEffectNamespaces(program),
   };
   const baseOf: BaseOf = (cls) => failureBaseOf(context, cls, imports);
-  const found = new Map<string, FailureClass>();
-  for (const name of listed) found.set(name, { tag: undefined, derived: false });
-  for (const local of timeoutNames) found.set(local, { tag: TIMEOUT_TAG, derived: false });
+  const registry = registryOf(timeoutNames, listed);
   const classes = declaredClasses(program);
-  addTaggedClasses(found, classes, baseOf);
+  addTaggedClasses(registry, classes, baseOf);
   let changed = true;
   while (changed) {
     changed = false;
     for (const cls of classes) {
-      if (addDerived(found, cls, baseOf)) changed = true;
+      if (addDerived(context, registry, cls, baseOf)) changed = true;
     }
   }
-  return found;
+  const ids = classes.map((cls) => cls['id']).filter(isRecord);
+  const names = new Set([...registry.imported.keys(), ...ids.map((id) => String(id['name']))]);
+  return {
+    at: (scope, name) => classAt(registry, scope, name),
+    visibleFrom: (scope) => visibleClasses(registry, names, scope),
+  };
 }

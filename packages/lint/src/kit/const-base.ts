@@ -93,6 +93,31 @@ function isImportedFactory(context: Context, call: NodeRecord): boolean {
   return isRecord(callee) && isImportedCallee(context, callee);
 }
 
+function isTypeOnly({ type }: { readonly type: string }): boolean {
+  return type === 'Type';
+}
+
+function isGlobalFreeze(context: Context, callee: unknown): boolean {
+  if (!isRecord(callee) || callee['computed'] === true) return false;
+  const object = callee['object'];
+  if (!isRecord(object)) return false;
+  const variable = visibleVariable(scopeOf(context, object), 'Object');
+  return variable === undefined || variable.defs.every(isTypeOnly);
+}
+
+function hasTrustedWrappers(context: Context, node: NodeRecord): boolean {
+  const inner = wrappedBy(node);
+  if (inner === undefined) return true;
+  if (node['type'] === 'CallExpression' && !isGlobalFreeze(context, node['callee'])) return false;
+  return hasTrustedWrappers(context, inner);
+}
+
+function isTrustedHolder(context: Context, base: NodeRecord): boolean {
+  const variable = visibleVariable(scopeOf(context, base), String(base['name']));
+  const init = variable === undefined ? undefined : constInitOf(variable);
+  return init !== undefined && hasTrustedWrappers(context, init);
+}
+
 export function failureBaseOf(
   context: Context,
   cls: NodeRecord,
@@ -104,5 +129,6 @@ export function failureBaseOf(
   if (!isRecord(base) || identifierName(base) === undefined) return undefined;
   const held = constBaseOf(context, base, imports);
   if (held === undefined || !isImportedFactory(context, held.call)) return undefined;
+  if (!isTrustedHolder(context, base)) return undefined;
   return { ...held, heldAt: base };
 }
