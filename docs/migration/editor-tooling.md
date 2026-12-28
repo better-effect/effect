@@ -67,7 +67,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 
 ## Style and simplification
 
-Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Three rows are covered by a rule, and three open rows name the follow-up issue that carries their rule.
+Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Four rows are covered by a rule, and two open rows name the follow-up issue that carries their rule.
 
 | Upstream item                                 | Disposition | Our rule or reason                                                                                                                 | Follow-up |
 | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------- |
@@ -141,7 +141,7 @@ Most rows of this group rewrite one Effect combinator into another. Our API has 
 | `schemaUnionOfLiterals`                       | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `serviceNotAsClass`                           | not needed  | deps are plain objects; no service classes                                                                                         |           |
 | `sqlTaggedRowTypeToSqlSchema`                 | not needed  | SQL goes through user-owned airlocks (DL-05, DL-134)                                                                               |           |
-| `strictBooleanExpressions`                    | open        | `strict-boolean-expressions` joins the borrowed `strict-type-checked` list with the repository options (DL-464)                    | #2898     |
+| `strictBooleanExpressions`                    | covered by  | `strict-boolean-expressions` (borrowed, `error` in the strict-type-checked preset, DL-464) reports a condition that is not boolean |           |
 | `typeUnionToSchemaUnion`                      | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `unnecessaryArrowBlock`                       | not needed  | `arrow-body-style` is not borrowed (DL-464)                                                                                        |           |
 | `unnecessaryEffectGen`                        | not needed  | no generators                                                                                                                      |           |
