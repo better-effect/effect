@@ -57,8 +57,6 @@ import { readyStepOf } from './wiring-ready.ts';
 import { orderWithRedChecks } from './wiring-red-checks.ts';
 import { sessionChecksOf } from './session-checks.ts';
 
-export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
-
 const jobMemoryFor = Object.freeze(keptFor(jobMemory));
 const noticesFor = Object.freeze(keptFor(() => new Set<string>()));
 

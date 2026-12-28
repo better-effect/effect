@@ -35,7 +35,6 @@ export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'permission-denied',
   RUNNER_FAULT_CLASS,
 ]);
-export { STOP_CAUSE } from '@better-effect/zf-model';
 
 export const RANK: Readonly<Record<StopKind, number>> = Object.freeze({
   none: 0,
