@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261228T233631Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 1: all 849 pairs assigned to 23 groups; comments for G01, G03, G05, G07, G09, G10, G12 and G18, with their lint and dedup issues, and the group table. 15 groups stay open for later batches.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g01.md" },
+    { "kind": "file-issue", "id": "dedup-g01", "title": "refactor(tools): packages share one library build config and one test config", "bodyFile": "bodies/d-g01.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g03.md" },
+    { "kind": "file-issue", "id": "lint-g03", "title": "feat(lint): a repository rule reports a hand-written AST walk in a lint rule and names the kit function", "bodyFile": "bodies/l-g03.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup-g03", "title": "refactor(lint): the rules walk the AST through the kit", "bodyFile": "bodies/d-g03.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g05.md" },
+    { "kind": "file-issue", "id": "lint-g05", "title": "feat(lint): a repository rule reports a hand-written splice of text edits in a lint rule", "bodyFile": "bodies/l-g05.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup-g05", "title": "refactor(lint): the migration rules splice text edits through one kit helper", "bodyFile": "bodies/d-g05.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g07.md" },
+    { "kind": "file-issue", "id": "dedup-g07", "title": "refactor(tools): the CLI and the tool scripts each use one string comparator", "bodyFile": "bodies/d-g07.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g09.md" },
+    { "kind": "file-issue", "id": "lint-g09", "title": "feat(lint): a repository rule reports a hand-written option loop and names the shared reader", "bodyFile": "bodies/l-g09.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup-g09", "title": "refactor(tools): tool scripts read options through tools-io", "bodyFile": "bodies/d-g09.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g10.md" },
+    { "kind": "file-issue", "id": "lint-g10", "title": "feat(lint): a repository rule reports repeated airlock border options in one module", "bodyFile": "bodies/l-g10.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup-g10", "title": "refactor(tools): each airlock module declares its border options once", "bodyFile": "bodies/d-g10.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/c-g18.md" },
+    { "kind": "file-issue", "id": "lint-g18", "title": "feat(lint): a repository rule reports a hand-written key check in a factory config section", "bodyFile": "bodies/l-g18.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup-g18", "title": "refactor(ze-factory): config sections read their keys through shared readers", "bodyFile": "bodies/d-g18.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/questions/follow-up-work.md"],
+    "offPath": []
+  }
+}
