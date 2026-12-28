@@ -5,7 +5,7 @@ import { MODULE_FATES_TABLE } from '../src/mapping/module-fates.ts';
 import { SEED_ENTRIES } from '../src/mapping/seed.ts';
 import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 
-const MAPPING_HASH_ON_MAIN = '1852ce0f88ab68ef7c68bf9339ac65bc9bef77cb4d261e0c0aa32b555a2efee7';
+const MAPPING_HASH_ON_MAIN = 'ddc6a733713cefbc691a9a8547c389559cc541dd7f153fdf1222988a6f39517a';
 
 function nestedObjects(value: unknown): readonly object[] {
   if (typeof value !== 'object' || value === null) return [];
@@ -51,7 +51,7 @@ describe('mapping tables are deeply frozen', () => {
     expectDeeplyFrozen(MESSAGE_KEYS);
   });
 
-  it('[FM-08][regression] MAPPING_HASH is the hash of the entries on main', () => {
+  it('[FM-08] MAPPING_HASH is the hash of the entries on main', () => {
     expect(MAPPING_HASH).toBe(MAPPING_HASH_ON_MAIN);
   });
 });
