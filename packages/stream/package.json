@@ -1,0 +1,41 @@
+{
+  "name": "@better-effect/stream",
+  "version": "0.1.0-alpha.0",
+  "description": "Async iterables and Web Streams with curried operators, backpressure and cancellation.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md",
+    "docs"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^"
+  },
+  "devDependencies": {
+    "@better-effect/kernel": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -27,6 +27,7 @@ const PACKAGES: readonly string[] = [
   'schedule',
   'schema',
   'sql-pg',
+  'stream',
   'sync',
   'test',
   'wire',

@@ -465,6 +465,9 @@ importers:
       '@better-effect/sql-pg':
         specifier: workspace:^
         version: link:../sql-pg
+      '@better-effect/stream':
+        specifier: workspace:^
+        version: link:../stream
       '@better-effect/sync':
         specifier: workspace:^
         version: link:../sync
@@ -536,6 +539,12 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/stream:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
 
   packages/sync:
     dependencies:

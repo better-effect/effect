@@ -419,6 +419,9 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
+          "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+          "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+          "packages/stream/src/source.ts": ["Operator", "Source"],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -900,6 +903,9 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+              "packages/stream/src/source.ts": ["Operator", "Source"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1316,6 +1322,9 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/stream/src/edges.ts": ["fromReadableStream", "toReadableStream"],
+              "packages/stream/src/operators.ts": ["filter", "map", "tap"],
+              "packages/stream/src/source.ts": ["Operator", "Source"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1351,6 +1360,7 @@
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",
+        "packages/stream/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",

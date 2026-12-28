@@ -157,6 +157,18 @@
       "decision": "DL-174"
     },
     {
+      "meaning": "a function that turns a stream source into another stream",
+      "name": "Operator",
+      "banned": [],
+      "context": "The type of a curried stream operator; Transformer is a platform type of TransformStream.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-174"
+    },
+    {
       "meaning": "where not-yet-stable APIs live",
       "name": "experimental",
       "banned": [],
