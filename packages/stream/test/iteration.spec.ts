@@ -215,7 +215,7 @@ describe('stream/iteration', () => {
     expect(unhandled).toStrictEqual([]);
   });
 
-  it('[STRM-21] a failed close after a failed callback keeps both failures, the close first', async () => {
+  it('[STRM-287-9] a failed close after a failed callback keeps both failures, the close first', async () => {
     const boom = new Error('boom');
     const closeBoom = new Error('close');
     const { source, closes } = scripted(

@@ -57,7 +57,7 @@ describe('stream/edges', () => {
     expect(log).toStrictEqual(['pull 1', 'close']);
   });
 
-  it('[STRM-15] a cancel aborts the running callback at once and waits for it and the close', async () => {
+  it('[STRM-287-8] a cancel aborts the running callback at once and waits for it and the close', async () => {
     const log: string[] = [];
     const gate = Promise.withResolvers<number>();
     const signals: AbortSignal[] = [];
