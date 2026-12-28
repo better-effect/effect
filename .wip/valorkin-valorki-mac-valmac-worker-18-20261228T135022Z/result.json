@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20261228T135022Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Added valid targets to both stream spec rows in the behaviour ledger. The existing row-ID cases call map and filter for B-Stream-coreconc04-09 and tap for B-Stream-coreconc04-50; the open row needs no target.",
+  "verification": "The round 7 log reports a missing valid target for B-Stream-coreconc04-09. ai-plans/rows/README.md defines a spec row target as an exported name or names joined with +. The stream API report exports map, filter, and tap. packages/stream/test/operators.spec.ts has a [B-Stream-coreconc04-09] case that calls map and filter and a [B-Stream-coreconc04-50] case that calls tap. Added those targets; no test cases changed.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "e340d5f36bfdb0bc687d30acc6d172497d40bcf1",
+    "message": "test(stream): stream red"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/commit-messages.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}

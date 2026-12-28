@@ -1,0 +1,63 @@
+
+ NX   Running target behaviour-coverage for project tools and 2 tasks it depends on:
+
+- tools
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.50s
+ready   declaration files generated in 1.81 s (esm)
+
+32 files generated in dist, total: 54.6 kB (esm)
+
+
+> nx run tools:behaviour-coverage
+
+> nx run tools-behaviour-coverage:run --excludeTaskDependencies --output-style=static
+
+
+> nx run tools-behaviour-coverage:run
+
+> node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main
+
+RowParseError: ai-plans/rows/stream.jsonl:1: spec row B-Stream-coreconc04-09 needs a valid "target"
+Warning: command "node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main" exited with non-zero status code
+
+
+ NX   Running target run for project tools-behaviour-coverage failed
+
+Failed tasks:
+
+- tools-behaviour-coverage:run
+
+Hint: run the command with --verbose for more details.
+
+  Run duration:      6.2s
+  Critical path:     6.2s (1 task)
+  Recoverable time:  <1ms
+Warning: command "nx run tools-behaviour-coverage:run --excludeTaskDependencies --output-style=static" exited with non-zero status code
+
+
+ NX   Running target behaviour-coverage for project tools and 2 tasks it depends on failed
+
+Failed tasks:
+
+- tools:behaviour-coverage
+
+  Run duration:      8.0s
+  Cache:             2/2 hit (100%)
+  Critical path:     8.0s (3 tasks)
+  Recoverable time:  <1ms
