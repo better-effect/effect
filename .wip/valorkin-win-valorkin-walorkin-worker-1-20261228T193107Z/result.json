@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261228T193107Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan approved in round 8 with no critical finding. The round 7 finding is fixed. A rebuilt patch (the kernel hunks of the proof plus a probe with the hook written from the plan text) passed 150 of 150 cases in seven specs on main 60d0577f. Integrated CI and the generated files stay open for RED and GREEN.",
+  "verification": "Read: the plan in inputs/issue.md, the earlier verdicts and answers, the kernel sources, the lint and runtime-entries sources, and DL-202, DL-217, DL-226 and DL-527. inputs/plan-base-check.txt: exit code 0, no listed file changed since e1c0941b. inputs/changed-lint.txt: exit code 1 with two findings, both with a conversion in the plan. inputs/test-report-r1.md, on 60d0577f with my rebuilt patch: seven specs, 150 cases, 0 failed (probe 23, run-hook 8, run-hook-edges 7, entry-points 17, ending-state 11, op-abort 16, raw-sites 68). The verdict has a table with a user scenario, the expected result and the evidence for each of the 11 criteria. Criteria 1 to 7, 9 and 11 have evidence of this run. Criterion 8 rests on the run that the planner reports and on reading. Criterion 10 is open until the branch is integrated. Not seen: the tracing source of the linked proof, because the comment is cut in the inputs; the hook of the probe was written from the text of the plan.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
