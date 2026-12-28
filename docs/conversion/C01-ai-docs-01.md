@@ -17,7 +17,7 @@ Package fate: ai-docs is not a library: a private cookbook of runnable examples.
 ## Recipe in better-effect
 
 ```ts reference
-const processFile = traced("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
+const processFile = withSpan("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
   deps.log.info("Starting the file processing...");
   deps.log.info("Reading file...");
   return fail(new FileProcessingError({ message: "Failed to read the file" }));
