@@ -32,7 +32,7 @@ export interface RulesPageRow {
   readonly internal?: readonly RulesPageInternal[];
 }
 
-type RootWarning = Pick<RulesPageRow, 'id' | 'internal'>;
+export type RepositoryRow = Pick<RulesPageRow, 'id' | 'internal'>;
 
 interface OffAtRoot {
   readonly id: string;
@@ -121,7 +121,7 @@ function introOf(count: number): string {
   ].join('\n\n');
 }
 
-function byID(left: RootWarning, right: RootWarning): number {
+function byID(left: RepositoryRow, right: RepositoryRow): number {
   if (left.id === right.id) return 0;
   return left.id < right.id ? -1 : 1;
 }
@@ -132,7 +132,7 @@ function reasonOf(setting: RulesPageInternal): string {
   return `${setting.reason ?? ''}${where}`;
 }
 
-function warnAtRootOf(row: RootWarning): readonly OffAtRoot[] {
+function warnAtRootOf(row: RepositoryRow): readonly OffAtRoot[] {
   return (row.internal ?? [])
     .filter(
       (candidate) =>
@@ -196,12 +196,12 @@ function alignTables(text: string): string {
 
 export function renderRulesPage(
   rows: readonly RulesPageRow[],
-  borrowed: readonly RootWarning[] = [],
+  repositoryRows: readonly RepositoryRow[] = [],
 ): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const offAtRoot = [...built, ...borrowed].toSorted(byID).flatMap(warnAtRootOf);
+  const offAtRoot = [...built, ...repositoryRows].toSorted(byID).flatMap(warnAtRootOf);
   const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
