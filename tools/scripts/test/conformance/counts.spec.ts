@@ -18,6 +18,12 @@ interface CountSite {
 const COUNT_SITES: readonly CountSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    parameter: 'maxBatch',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     parameter: 'capacity',
     provedIn: 'packages/cache/test/counts.spec.ts',
