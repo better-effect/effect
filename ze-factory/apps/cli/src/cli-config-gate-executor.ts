@@ -1,6 +1,6 @@
 import { isBoolean, isString, propertyOf } from '@better-effect/kernel/guards';
 import {
-  CI_EXECUTOR_GATES,
+  CI_JUDGED_GATES,
   DEFAULT_GATE_EXECUTOR,
   DEFAULT_MAX_LOCAL_WAIT_SECONDS,
   GATE_EXECUTOR_KINDS,
@@ -61,7 +61,7 @@ function overflowIn(
   const seconds = wholeIn(section, 'maxLocalWaitSeconds', DEFAULT_MAX_LOCAL_WAIT_SECONDS, 0);
   const names = namesIn(section, 'alwaysCi', []);
   const alwaysCi =
-    names?.every((name) => CI_EXECUTOR_GATES.includes(name)) === true ? names : undefined;
+    names?.every((name) => CI_JUDGED_GATES.includes(name)) === true ? names : undefined;
   if (seconds === undefined) problems.push(`${KEY}.maxLocalWaitSeconds`);
   if (alwaysCi === undefined) problems.push(`${KEY}.alwaysCi`);
   return {
@@ -69,6 +69,25 @@ function overflowIn(
       ? { maxLocalWaitSeconds: seconds }
       : {}),
     ...(Object.hasOwn(section, 'alwaysCi') && alwaysCi !== undefined ? { alwaysCi } : {}),
+  };
+}
+
+function slowCiIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<GateExecutorConfig, 'startNeedsJob' | 'cancelLostRuns' | 'backOffMinutes'> {
+  const startNeedsJob = propertyOf(section, 'startNeedsJob', isBoolean);
+  const cancelLostRuns = propertyOf(section, 'cancelLostRuns', isBoolean);
+  const backOffMinutes = Object.hasOwn(section, 'backOffMinutes')
+    ? wholeIn(section, 'backOffMinutes', 0, 0)
+    : undefined;
+  for (const [key, found] of Object.entries({ startNeedsJob, cancelLostRuns, backOffMinutes })) {
+    if (found === undefined && Object.hasOwn(section, key)) problems.push(`${KEY}.${key}`);
+  }
+  return {
+    ...(startNeedsJob === undefined ? {} : { startNeedsJob }),
+    ...(cancelLostRuns === undefined ? {} : { cancelLostRuns }),
+    ...(backOffMinutes === undefined ? {} : { backOffMinutes }),
   };
 }
 
@@ -92,7 +111,7 @@ export function gateExecutorIn(
       kind: kept('kind', kindIn(section)),
       ciGates: kept(
         'ciGates',
-        listIn(section, 'ciGates', (name) => CI_EXECUTOR_GATES.includes(name)),
+        listIn(section, 'ciGates', (name) => CI_JUDGED_GATES.includes(name)),
       ),
       workflow: kept('workflow', workflowIn(section)),
       reuseWorkflows: kept(
@@ -103,6 +122,7 @@ export function gateExecutorIn(
       limitMinutes: whole('limitMinutes', 1),
       pollSeconds: whole('pollSeconds', GATE_POLL_MIN_SECONDS),
       ...readsIn(section, problems),
+      ...slowCiIn(section, problems),
       ...overflowIn(section, problems),
     },
   };

@@ -8,7 +8,7 @@ import { finishDepsOf } from '../src/wiring-finish.ts';
 import { orderConfigOf } from '../src/wiring-order-tuning.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
-describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, an absent order speed is left out, the session check reaches the order only with its switch on, the top models reach it only when the vendor policy holds them, and the allowed files reach the order and the finish as the config lists them', () => {
+describe('order config of the wiring: unit tests generated from this BDD description: Given the plan of a start with its config, When the wiring builds the prepare context and the request context of an order, Then both get the room prepare stages, the frozen path patterns, the plan-base command and the order speed of the config, an absent order speed is left out, the session check reaches the order only with its switch on, the top models reach it only when the vendor policy holds them, the allowed files reach the order and the finish as the config lists them, and the file of the public entries reaches the order only when the config names it', () => {
   it('[ADOC-01] the frozen path patterns and the room prepare stages come from the config as written (valid)', () => {
     const { plan } = testDeps();
     const config = { ...plan.config, frozenPaths: ['^only/'], roomPrepareStages: [] };
@@ -81,5 +81,14 @@ describe('order config of the wiring: unit tests generated from this BDD descrip
       expect(got).toHaveProperty('commitAllow', commitAllow);
     }
     for (const got of wired(base.plan.config)) expect(got).not.toHaveProperty('commitAllow');
+  });
+
+  it('[ADOC-07] the file of the public entries reaches the order, and a config without it leaves the key out (valid, exceptional)', () => {
+    const { plan } = testDeps();
+    const bare = { ...plan.config };
+    delete bare.publicEntries;
+    expect(orderConfigOf({ plan: { ...plan, config: bare } })).not.toHaveProperty('publicEntries');
+    const named = { ...plan.config, publicEntries: 'a/list.ts' };
+    expect(orderConfigOf({ plan: { ...plan, config: named } }).publicEntries).toBe('a/list.ts');
   });
 });

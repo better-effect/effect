@@ -16,20 +16,20 @@ import { pathMatcherOf } from './path-patterns.ts';
 export const API_REPORT_EXIT =
   'The director writes the report files again itself: run no generator and edit no report by hand. Fix the source that the finding names, for example a public export with no doc block, and send the change again. When the source is right, send `change` with no edited file, and the director writes the reports.';
 const LINT_TASK = 'tools:changed-lint';
-const FINDING: Readonly<RegExp> = Object.freeze(/^(\S+?):\d+:\d+ \S/u);
+const FINDING: Readonly<RegExp> = Object.freeze(/^([^\s:/]+\/[^\s:]+):\d+:\d+ \S/u);
 const LINT_SUMMARY: Readonly<RegExp> = Object.freeze(/^changed-lint: \d+ files, (\d+) findings$/u);
 const SWEEP_FAILURE: Readonly<RegExp> = Object.freeze(
   /^changed-lint: Mechanical-sweep .+ in a hand-edit commit without the trailer$/u,
 );
 const SHOWN = 10;
 
-interface Failure {
+export interface Failure {
   readonly ran: Ran;
   readonly text: string;
   readonly tasks: readonly string[];
 }
 
-function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
+export function failureOf(gate: CiGateName, ran: Ran): Failure | Step {
   const fault = faultOf(gate, ran);
   if (fault !== undefined) return fault;
   if (ran.code === 0) return { kind: 'ok' };

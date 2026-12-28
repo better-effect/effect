@@ -8,7 +8,6 @@ import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
 import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
-import type { PresetLevel } from './presets.ts';
 
 const NAMESPACE = '@better-effect';
 
@@ -45,34 +44,26 @@ function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }
 
-function levelsToRun(
-  plugin: ESLint.Plugin,
-  presets: readonly CheckPreset[],
-): ReadonlyMap<string, PresetLevel> {
-  const available = Object.keys(plugin.rules ?? {});
-  const enabled = new Map(
-    [...mergedLevels({ ...plugin }, presets)].filter(([, level]) => level !== 'off'),
-  );
-  const wanted = enabled.size > 0 ? [...enabled.keys()] : CK_SOURCE_RULES;
-  const levels = new Map<string, PresetLevel>();
-  for (const name of wanted) {
-    if (name.startsWith(CODEMOD_PREFIX) || !available.includes(name)) continue;
-    levels.set(`${FINDING_PREFIX}${name}`, enabled.get(name) ?? 'error');
-  }
-  return levels;
-}
-
 function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
+  const available = Object.keys(plugin.rules ?? {});
+  const fromPreset = [...mergedLevels({ ...plugin }, presets)]
+    .filter(([, level]) => level !== 'off')
+    .map(([name]) => name);
+  const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
+    (name) => !name.startsWith(CODEMOD_PREFIX),
+  );
   const options = mergedOptions({ ...plugin }, presets);
   const rules: Linter.RulesRecord = {};
-  for (const [rule, level] of levelsToRun(plugin, presets)) {
-    rules[rule] = [level, ...(options.get(rule.slice(FINDING_PREFIX.length)) ?? [])];
+  for (const name of wanted) {
+    if (!available.includes(name)) continue;
+    rules[`${NAMESPACE}/${name}`] = ['error', ...(options.get(name) ?? [])];
   }
   return rules;
 }
 
 export async function lintedRules(presets: readonly CheckPreset[]): Promise<ReadonlySet<string>> {
-  return new Set(levelsToRun(await loadDefaultPlugin(), presets).keys());
+  const plugin = await loadDefaultPlugin();
+  return new Set(Object.keys(sourceRules(plugin, presets)));
 }
 
 function fatalEntry(
@@ -179,7 +170,7 @@ export async function lintSources(
   presets: readonly CheckPreset[],
 ): Promise<LintOutcome> {
   const eslint = await sourceLinter(cwd, false, false, presets);
-  const levels = levelsToRun(await loadDefaultPlugin(), presets);
+  const linted = await lintedRules(presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -192,11 +183,9 @@ export async function lintSources(
         (warning ? warnings : findings).push(entry);
         continue;
       }
-      const level = message.ruleId === null ? undefined : levels.get(message.ruleId);
-      if (message.ruleId === null || level === undefined) continue;
+      if (message.ruleId === null || !linted.has(message.ruleId)) continue;
       withEffect.add(file);
-      const entry = ruleFinding(file, message, message.ruleId);
-      (level === 'warn' ? warnings : findings).push(entry);
+      findings.push(ruleFinding(file, message, message.ruleId));
     }
   }
   return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };

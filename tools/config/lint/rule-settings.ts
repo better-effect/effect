@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { compatTable, NAMING_OPTIONS } from '@better-effect/lint/internal';
+import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
 import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
@@ -12,7 +12,7 @@ import {
   on,
   rootOff,
 } from '@better-effect/tools-lint-config';
-import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY } from './settings.ts';
+import { RUNTIME_SOURCES_ONLY, SOURCES_ONLY, WARN_REASON } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
 
@@ -43,10 +43,9 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
-const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+export const PUBLIC_EXPORTS_OPTIONS: readonly unknown[] = Object.freeze([
   Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
 ]);
 
@@ -59,7 +58,6 @@ const LINE_LIMIT_OPTIONS = Object.freeze([
 ]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
-  ...Object.fromEntries(compatTable().map((row) => [row.ruleId, [ROOT_ERROR]])),
   'explicit-return-type': [on(SRC)],
   'no-duplicate-error-name': [
     on(SRC, [{ platformNames: 'all', namedErrorModules: ref('named-error-modules') }]),
@@ -74,7 +72,11 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [{ ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS }, CHANGED_ON],
+  'no-comments': [
+    { ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS },
+    on(SRC, PUBLIC_EXPORTS_OPTIONS),
+    CHANGED_ON,
+  ],
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
@@ -82,6 +84,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
   'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
+  'no-ok-flag-union': [ROOT_WARN, CHANGED_ON],
   'kernel-boundary': [
     ROOT_WARN_ALL,
     rootOff(KERNEL, 'the kernel is the one folder that may use raw primitives (DL-191)'),
@@ -89,6 +92,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'changed', level: 'off', files: KERNEL },
   ],
   'no-raw-throw': [on(TS)],
+  'no-unwrap-as-throw': [on(TS)],
   'no-weakmap-side-table': bothGates(SOURCES_ONLY),
   'airlock-at-edges': bothGates([
     changedError({
@@ -97,6 +101,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
       airlockModules: ref('airlock-modules'),
     }),
   ]),
+  'airlock-needs-library-call': [
+    { ...ROOT_WARN_ALL, options: [{ airlockDirs: TOOLS_BORDER }] },
+    changedError({ airlockDirs: TOOLS_BORDER }),
+  ],
   'fallible-returns-result': bothGates([
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ]),
@@ -142,7 +150,7 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
+    on(CHANGED_SOURCES),
     rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
   ],
   'no-repo-paths': [
