@@ -261,6 +261,7 @@
           ],
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
+          "packages/lint/src/airlocks/border-search.ts": ["findBorder"],
           "packages/lint/src/catalogue.ts": [
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
@@ -286,9 +287,11 @@
             "filterByCompilerFlags"
           ],
           "packages/lint/src/internal/define-row.ts": ["defineRow"],
+          "packages/lint/src/kit/airlock-border.ts": ["isInBorder"],
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/kit/edges.ts": ["isUnderRootDir"],
           "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
           "packages/lint/src/limits.ts": [
             "DEFAULT_RECOMMENDED_COMPLEXITY",
@@ -742,6 +745,7 @@
               ],
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
+              "packages/lint/src/airlocks/border-search.ts": ["findBorder"],
               "packages/lint/src/catalogue.ts": [
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
@@ -767,9 +771,11 @@
                 "filterByCompilerFlags"
               ],
               "packages/lint/src/internal/define-row.ts": ["defineRow"],
+              "packages/lint/src/kit/airlock-border.ts": ["isInBorder"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+              "packages/lint/src/kit/edges.ts": ["isUnderRootDir"],
               "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
               "packages/lint/src/limits.ts": [
                 "DEFAULT_RECOMMENDED_COMPLEXITY",
@@ -1158,6 +1164,7 @@
               ],
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
+              "packages/lint/src/airlocks/border-search.ts": ["findBorder"],
               "packages/lint/src/catalogue.ts": [
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
@@ -1183,9 +1190,11 @@
                 "filterByCompilerFlags"
               ],
               "packages/lint/src/internal/define-row.ts": ["defineRow"],
+              "packages/lint/src/kit/airlock-border.ts": ["isInBorder"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+              "packages/lint/src/kit/edges.ts": ["isUnderRootDir"],
               "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
               "packages/lint/src/limits.ts": [
                 "DEFAULT_RECOMMENDED_COMPLEXITY",

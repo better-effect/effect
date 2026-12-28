@@ -3,11 +3,16 @@ import ts, {
   ModuleResolutionKind,
   findConfigFile,
   flattenDiagnosticMessageText,
+  isImportDeclaration,
   parseJsonConfigFileContent,
   readConfigFile,
+  resolveModuleName,
   sys,
 } from 'typescript';
-import type { CompilerOptions, Diagnostic, ParseConfigHost } from 'typescript';
+import type { CompilerOptions, Diagnostic, ParseConfigHost, SourceFile } from 'typescript';
+import { styleOf } from './airlock-lift.ts';
+import { NO_RETRY_FILE } from './no-retry-helper.ts';
+import { relativeSpecifier } from './repair-spec-text.ts';
 import type { ImportExtension } from './types.ts';
 
 export type AirlockTarget =
@@ -136,7 +141,7 @@ function compilerAccepts(config: FoundConfig, folder: string, isDetected: boolea
   const { options, files } = config;
   const isFixed = options.composite === true || files.length === 0;
   if (isFixed && !isDetected) return false;
-  if (options.composite === true && !selectedCandidate(config, join(folder, 'no-retry.ts'))) {
+  if (options.composite === true && !selectedCandidate(config, join(folder, NO_RETRY_FILE))) {
     return false;
   }
   if (options.rootDir !== undefined) return isUnder(folder, slashed(options.rootDir));
@@ -163,22 +168,44 @@ function defaultStyle(config: ProjectConfig): ImportExtension {
   return moduleResolution === ModuleResolutionKind.Bundler ? '' : '.js';
 }
 
+function resolvesToHelper(
+  caller: string,
+  folder: string,
+  style: ImportExtension,
+  options: CompilerOptions,
+): boolean {
+  const helper = posix.join(folder, NO_RETRY_FILE);
+  const specifier = relativeSpecifier(caller, helper, style);
+  const { resolvedModule } = resolveModuleName(specifier, caller, options, {
+    fileExists: (name) => slashed(name) === helper || hasFile(name),
+    readFile: readText,
+  });
+  return resolvedModule !== undefined && slashed(resolvedModule.resolvedFileName) === helper;
+}
+
 export function airlockTargetOf(
   cwd: string,
   file: string,
   borders: readonly string[],
   known: Map<string, ProjectConfig> = new Map(),
+  source?: SourceFile,
 ): AirlockTarget {
-  const config = configOf(resolve(cwd, file), known);
+  const caller = slashed(resolve(cwd, file));
+  const config = configOf(caller, known);
   if (config.kind === 'unreadable') return { kind: 'inline', reason: config.reason };
   const [first] = borders;
   const detected = first === undefined ? undefined : insideProject(cwd, first);
-  const folder = candidatesOf(cwd, borders).find(
-    (candidate) =>
-      config.kind === 'missing' ||
-      compilerAccepts(config, slashed(resolve(cwd, candidate)), candidate === detected),
-  );
+  const imports = source?.statements.filter(isImportDeclaration) ?? [];
+  const style = styleOf(imports, defaultStyle(config));
+  const folder = candidatesOf(cwd, borders).find((candidate) => {
+    if (config.kind === 'missing') return true;
+    const path = slashed(resolve(cwd, candidate));
+    return (
+      compilerAccepts(config, path, candidate === detected) &&
+      resolvesToHelper(caller, path, style, config.options)
+    );
+  });
   return folder === undefined
     ? { kind: 'inline', reason: 'no airlock folder suits both the lint rule and tsconfig.json' }
-    : { kind: 'folder', folder, style: defaultStyle(config) };
+    : { kind: 'folder', folder, style };
 }

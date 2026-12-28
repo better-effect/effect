@@ -1,8 +1,12 @@
 import { dirname, posix, resolve } from 'node:path';
-import { causeOf, op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
+import type { IdSource, Op } from '@better-effect/core';
+import type { ESLint, Linter } from 'eslint';
+import type { SourceFile } from 'typescript';
 import type { AirlockPlacement } from './airlock-clashes.ts';
-import { liftAirlocks, unmarkAirlocks } from './airlock-lift.ts';
+import { liftAirlocks, parseCaller, unmarkAirlocks } from './airlock-lift.ts';
+import { markEntries, policyNotes } from './airlock-policy.ts';
+import type { AirlockPolicy } from './airlock-policy.ts';
 import { airlockTargetOf } from './airlock-target.ts';
 import type { ProjectConfig } from './airlock-target.ts';
 import { attempt } from './airlocks/attempt.ts';
@@ -10,7 +14,7 @@ import { writeAtomic } from './atomic-write.ts';
 import { NO_RETRY_FILE, NO_RETRY_TEXT, isUsableHelper } from './no-retry-helper.ts';
 import type { Ports } from './ports.ts';
 import type { AirlockClash } from './report-model.ts';
-import type { ImportExtension } from './types.ts';
+import type { ImportExtension, SiteDraft } from './types.ts';
 import { containmentOf, isInside, nearestReal } from './upgrade/guarded-ports.ts';
 
 export interface PlacementInput {
@@ -27,6 +31,7 @@ interface MarkedFile {
 }
 
 interface LiftedFile extends MarkedFile {
+  readonly source: SourceFile;
   readonly style: ImportExtension;
 }
 
@@ -65,14 +70,15 @@ function targetsOf(input: PlacementInput, marked: readonly MarkedFile[]): Target
   const inline: InlineFile[] = [];
   for (const entry of marked) {
     const borders = input.borders.get(entry.file) ?? [];
-    const found = airlockTargetOf(input.cwd, entry.file, borders, known);
+    const source = parseCaller(entry.file, entry.text);
+    const found = airlockTargetOf(input.cwd, entry.file, borders, known, source);
     if (found.kind === 'inline') {
       inline.push({ ...entry, reason: found.reason });
       continue;
     }
     const target = posix.join(found.folder, NO_RETRY_FILE);
     const group = groups.get(target) ?? [];
-    group.push({ ...entry, style: found.style });
+    group.push({ ...entry, source, style: found.style });
     groups.set(target, group);
   }
   return { groups, inline };
@@ -197,4 +203,49 @@ export const placeAirlocks = (
       }
     }
     return withNotes({ written, clashes, notes: inlineNotes(kept) }, []);
+  });
+
+interface AirlockRun {
+  readonly cwd: string;
+  readonly ports: Ports;
+  readonly plugin: ESLint.Plugin;
+  readonly rules: Linter.RulesRecord;
+  readonly perFile: readonly Linter.Config[];
+  readonly ruleOptions: Readonly<Record<string, unknown>>;
+  readonly changed: ReadonlySet<string>;
+}
+
+interface Fixed {
+  readonly applied: readonly SiteDraft[];
+}
+
+type Placed<Value> = Value & { readonly airlockPlacement: AirlockPlacement | undefined };
+
+export const fixAndPlace = <Run extends AirlockRun, Value extends Fixed>(
+  run: Run,
+  policy: AirlockPolicy,
+  fail: (file: string, cause: unknown) => void,
+  fix: (marked: Run) => Op<Value>,
+): Op<Placed<Value>, never, { ids: IdSource }> =>
+  op<{ deps: { ids: IdSource } }>('fixAndPlace')(async (ctx): Promise<Placed<Value>> => {
+    const { cwd, plugin, ports, rules, ruleOptions } = run;
+    const mark = `be-created-${ctx.deps.ids.randomUUID()}`;
+    const marks = markEntries(policy, { plugin, mark, ruleOptions, rules });
+    const marked: Run = { ...run, perFile: [...run.perFile, ...marks] };
+    const fixed = await attempt(async () => ctx.use(fix(marked)));
+    const input: PlacementInput = {
+      cwd,
+      mark,
+      files: [...run.changed].toSorted(),
+      borders: policy.borders,
+      fail,
+    };
+    if (fixed.kind !== 'ok') {
+      await ctx.use(unmarkFiles(input, ports));
+      return panic(causeOf(fixed));
+    }
+    const placement = await ctx.use(placeAirlocks(input, ports));
+    const applied = fixed.value.applied.filter((draft) => run.changed.has(draft.file));
+    const notes = policyNotes(policy, plugin, applied);
+    return { ...fixed.value, airlockPlacement: withNotes(placement, notes) };
   });
