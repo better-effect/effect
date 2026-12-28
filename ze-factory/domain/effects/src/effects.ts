@@ -16,33 +16,17 @@ import { carriedAfter, knownAfter, knownBefore, youngOf } from './effect-known.t
 import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
+import { resumedRerun, settleRerun, unreadFirst } from './effect-resume.ts';
 import { threadsOnce } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { upfront } from './effect-upfront.ts';
-import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
+import { isUnreadable } from './effect-unreadable.ts';
 import { headReceipt } from './effect-push-plan.ts';
 import { gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
 import type { FirstRun, Step } from './effect-step.ts';
 import { needsFreshOwner, ownerProven } from './owner-proof.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
-
-export { readBack } from './effect-back.ts';
-export { readLedger } from './ledger-safe.ts';
-export { ownershipGate } from './effect-own.ts';
-export { retryLine } from './effect-retry.ts';
-export { isGuarded } from './effect-step.ts';
-export type { AttemptLedger } from '@better-effect/zf-ports';
-export type { LedgerEntry, Receipt } from '@better-effect/zf-state';
-export type { Gate } from './effect-own.ts';
-export type {
-  EffectDeps,
-  EffectEnd,
-  EffectInput,
-  Eligibility,
-  PushPlan,
-  ReleaseOutcome,
-} from './effect-types.ts';
 
 interface Before {
   readonly end: EffectEnd | undefined;
@@ -155,6 +139,31 @@ interface Begun {
   readonly g?: Gathered | undefined;
 }
 
+type FirstRead = { readonly end: EffectEnd } | { readonly end?: undefined; readonly g: Gathered };
+
+function firstRead(
+  d: EffectDeps,
+  given: EffectInput,
+  start: number,
+  backed: Backed,
+): Op<FirstRead, StateError> {
+  return op<{ errors: StateError }>('effects-first-read')(async (ctx) => {
+    const rerun = await ctx.use(resumedRerun(d, given, start));
+    if (rerun.end !== undefined) return { end: rerun.end };
+    const g = await ctx.use(gathered(rerun.d, given));
+    const recheck = () => gateBefore(d, currentRun(d, given), start, backed, true);
+    if (isUnreadable(g)) {
+      return { end: (await ctx.use(recheck())) ?? unreadFirst(d, start, g, rerun.pending) };
+    }
+    if (ownerOf(claimMarkersOf(g.snapshot.issueComments), given.run.runId).kind === 'lost') {
+      const gone = await ctx.use(recheck());
+      if (gone !== undefined) return { end: gone };
+    }
+    const end = await ctx.use(settleRerun(rerun, g));
+    return end === undefined ? { g } : { end };
+  });
+}
+
 function begin(d: EffectDeps, given: EffectInput, backed: Backed): Op<Begun, StateError> {
   return op<{ errors: StateError }>('begin-effects')(async (ctx) => {
     const start = currentRun(d, given).effectsDone;
@@ -167,15 +176,9 @@ function begin(d: EffectDeps, given: EffectInput, backed: Backed): Op<Begun, Sta
       gateBefore(d, currentRun(d, given), start, backed, given.run.finish.released),
     );
     if (lost !== undefined) return stop(lost);
-    const g = await ctx.use(gathered(d, given));
-    if (isUnreadable(g)) {
-      const unknown = await ctx.use(gateBefore(d, currentRun(d, given), start, backed, true));
-      return stop(unknown ?? unreadableEnd(d, start, g, false));
-    }
-    if (ownerOf(claimMarkersOf(g.snapshot.issueComments), given.run.runId).kind === 'lost') {
-      const gone = await ctx.use(gateBefore(d, currentRun(d, given), start, backed, true));
-      if (gone !== undefined) return stop(gone);
-    }
+    const read = await ctx.use(firstRead(d, given, start, backed));
+    if (read.end !== undefined) return stop(read.end);
+    const { g } = read;
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };

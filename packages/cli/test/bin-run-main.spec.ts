@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ExitCode } from '../src/exit-codes.ts';
-import { REPORT_DIR } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');

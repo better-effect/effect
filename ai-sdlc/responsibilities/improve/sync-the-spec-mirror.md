@@ -13,6 +13,7 @@
 - Make the sync branch in a worktree.
 - Regenerate the mirror from the Drive sources, one file for each doc.
 - Update the first line and the state paragraph of the mirror.
+- When the decision index exists: compare the regenerated sources with the base. In the same sync PR, add the source link of each new decision id to the index, on the page of each module and under each feature that it applies to. When a decision issue is already there under its pending id, keep its link and add the link of the decision row beside it. Do not add a source link that the feature already holds.
 
 </do>
 

@@ -17,6 +17,12 @@ interface OptionSite {
 const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    field: 'key, maxBatch, window',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     field: 'key, capacity',
     provedIn: 'packages/cache/test/options-read-once.spec.ts',
@@ -48,6 +54,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     exportName: 'scope',
     field: 'onExit',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    field: 'failureThreshold, open, halfOpenTrials, store, key',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
   },
   {
     packageName: 'schedule',

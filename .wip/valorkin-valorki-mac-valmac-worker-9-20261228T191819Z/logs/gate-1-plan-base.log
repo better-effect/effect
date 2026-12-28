@@ -1,5 +1,0 @@
-plan-base-check: no listed file changed on main since the plan base e1c0941b.
-plan-measures: 2 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
-- the path docs/agent-guide/runbooks/sync.md is not on main
-- the path docs/agent-guide/runbooks/code-review.md is not on main
-plan-readers: the plan lists every reader of 6 changed files.
