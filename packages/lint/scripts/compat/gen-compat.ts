@@ -27,7 +27,11 @@ function generate(): void {
   });
   const guide = readFileSync(GUIDE_FILE, 'utf8');
   const region = /<!-- generated:compat -->[\s\S]*?<!-- \/generated:compat -->/u;
-  if (!region.test(guide)) throw new Error('the migration guide has no compat generation markers');
+  if (!region.test(guide)) {
+    process.stderr.write('the migration guide has no compat generation markers\n');
+    process.exitCode = 1;
+    return;
+  }
   const nextGuide = guide.replace(region, `${GUIDE_START}\n${output.guideBlock}\n${GUIDE_END}`);
   writeFileSync(GENERATED_FILE, output.generated);
   writeFileSync(GUIDE_FILE, nextGuide);

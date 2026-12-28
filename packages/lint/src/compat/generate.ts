@@ -45,7 +45,7 @@ const SHARED_FIELDS = [
 ];
 
 function quote(value: string): string {
-  return JSON.stringify(value);
+  return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 }
 
 function splitMessage(row: Pick<CompatPiece, 'id' | 'message' | 'written'>): {
@@ -117,7 +117,6 @@ export function generateCompat(input: CompatGenerateInput): CompatOutput {
         }),
       );
     }
-    // Validate before rendering so a failing message never leaves a partial output.
     splitMessage(row);
     return { row, texts: renderPiece(row), message };
   });

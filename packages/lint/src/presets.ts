@@ -147,7 +147,7 @@ function borrowedLevel(
   row: CatalogueRow,
   levelFromRow: boolean,
 ): Severity {
-  if (levelFromRow) return levelIn(name, row);
+  if (levelFromRow) return levelIn(name, row.id, row.severity);
   return name === 'adopt' ? 'warn' : rule.level;
 }
 
