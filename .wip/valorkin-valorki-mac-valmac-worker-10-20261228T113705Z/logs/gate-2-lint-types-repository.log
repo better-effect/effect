@@ -1,0 +1,48 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 329ms on 6770 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/cli/src/airlock-target.ts:143:10 @typescript-eslint/no-unnecessary-condition Unnecessary conditional, value is always truthy.
+packages/cli/src/airlock-target.ts:153:9 @better-effect/kernel-boundary a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
+packages/cli/src/no-retry-helper.ts:243:1 complexity Function 'takesGeneratedClassifier' has a complexity of 11. Maximum allowed is 10.
+packages/cli/src/no-retry-helper.ts:277:23 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/src/no-retry-helper.ts:277:23 @typescript-eslint/no-unnecessary-type-assertion This assertion is unnecessary since it does not change the type of the expression.
+packages/cli/src/no-retry-helper.ts:288:13 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/src/no-retry-helper.ts:293:18 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/src/no-retry-helper.ts:295:13 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/src/no-retry-helper.ts:298:21 @typescript-eslint/consistent-type-assertions Do not use any type assertions. Check the shape at run time with a type guard; `as const` stays allowed
+packages/cli/src/no-retry-helper.ts:299:31 @typescript-eslint/no-unnecessary-condition Unnecessary optional chain on a non-nullish value.
+packages/cli/src/no-retry-helper.ts:315:1 complexity Function 'restAllowsEmpty' has a complexity of 17. Maximum allowed is 10.
+packages/cli/src/no-retry-helper.ts:378:10 @typescript-eslint/no-unnecessary-condition Unnecessary conditional, the types have no overlap.
+packages/cli/src/no-retry-helper.ts:379:7 @typescript-eslint/prefer-optional-chain Prefer using an optional chain expression instead, as it's more concise and easier to read.
+packages/cli/src/no-retry-helper.ts:379:7 @typescript-eslint/no-unnecessary-condition Unnecessary conditional, the types have no overlap.
+changed-lint: 26 files, 14 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      12.3s
+  Cache:             0/1 hit (0%)
+  Critical path:     12.3s (1 task)
+  Recoverable time:  <1ms

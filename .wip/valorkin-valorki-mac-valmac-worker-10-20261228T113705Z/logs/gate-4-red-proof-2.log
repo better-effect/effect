@@ -1,0 +1,68 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T12:01:53.157Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-1412/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 19,
+    "failedTests": 0,
+    "passedTests": 19,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 2635,
+    "build": 265,
+    "tests": 2370
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-01] the manifest maps ./internal to src/internal/index.ts with the conditions and order of exports["."], and publishConfig.exports mirrors it without the source condition
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-02] the root entry exports no repoConfigs
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-03] ./internal exports the repository-only run-time names, the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findBorder, findConflictingDepNames, findUndeclaredUses, isInBorder and isUnderRootDir and nothing else at run time, and no scope name of a repository
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-09] the types BorrowedRule and PresetRules are exported by ./internal and not by the root entry
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-08][regression] the root entry exports no findUndeclaredUses
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-04] repoConfigs has one eslint key whose root-gate blocks carry the named plugin config
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-05][regression] repoConfigs has no internal key: the old shape is gone
+- test/internal-entry.spec.ts :: [internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal > [IE-06] repoConfigs and its entries are deeply frozen, so a caller cannot change them
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > valid > idempotent: output of [ALF-38] [regression] Effect.promise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > valid > idempotent: output of [ALF-38] [regression] the object form of Effect.tryPromise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > valid > idempotent: output of [ALF-38] [regression] the function form of Effect.tryPromise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > valid > idempotent: output of [ALF-38] [regression] Effect.callback without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > invalid > [ALF-38] [regression] Effect.promise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > invalid > [ALF-38] [regression] the object form of Effect.tryPromise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > invalid > [ALF-38] [regression] the function form of Effect.tryPromise without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > invalid > [ALF-38] [regression] Effect.try without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: migrate-promise-interop (eslint) > invalid > [ALF-38] [regression] Effect.callback without the option writes no mark
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: the createdMark option of migrate-promise-interop > [ALF-37] each airlock that the rule creates holds the mark after retryOnError
+- test/rules/migrate-promise-interop-created-mark.spec.ts :: the createdMark option of migrate-promise-interop > [ALF-39] the schema takes a mark of lower case letters, digits and hyphens and refuses a quote or a space
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
