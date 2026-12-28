@@ -15,6 +15,12 @@ const CALL = "(cache) => cache('a')";
 const inProvide = (operand: string): string =>
   lines(IMPORTS, `export const x = op('x')(async ({ use }) => use(provide(${operand}, deps)));`);
 
+const inCapture = (operand: string, provided = 'effect'): string =>
+  lines(
+    IMPORTS,
+    `export const x = ((effect) => op('x')(async ({ use }) => use(provide(${provided}, deps))))(${operand});`,
+  );
+
 const converted = (name: string, code: string, output: string): InvalidCase => ({
   name: `[migrate-cache] ${name}`,
   filename: 'src/sample.ts',
@@ -58,6 +64,15 @@ const invalid: InvalidCase[] = [
   fallback(
     'an Effect.map over a construction inside provide stays a fallback',
     inProvide(`Effect.map(${MAKE}, (cache) => cache)`),
+  ),
+  converted(
+    '[RTC-218] a flatMap that the wrapper captures and provides becomes the callback applied to the memo @DL-294',
+    inCapture(`Effect.flatMap(${MAKE}, ${CALL})`),
+    inCapture(`(${CALL})(${MEMO})`),
+  ),
+  fallback(
+    '[RTC-219][regression] a flatMap that a wrapper captures and does not provide stays a fallback @DL-294',
+    inCapture(`Effect.flatMap(${MAKE}, ${CALL})`, 'other'),
   ),
 ];
 

@@ -18,8 +18,10 @@ const errorsOf = (query: string): string => `<{ errors: ErrorOf<${query}> | Erro
 const wrapped = (operand: string, line: number, spec = '', runOptions = ''): string =>
   `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {}${runOptions})`;
 
-const captured = (operand: string, line: number, runOptions: string): string =>
-  `run(((effect) => op('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {}${runOptions})`;
+const CALL_ERRORS = errorsOf('typeof effect');
+
+const captured = (operand: string, line: number, runOptions = '', spec = ''): string =>
+  `run(((effect) => op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {}${runOptions})`;
 
 const memberAt = (member: string, line: number, column: number): ExpectedReport =>
   reportAt('fallbackRuntimeMember', line, column, { api: `ManagedRuntime.${member}` });
@@ -160,7 +162,7 @@ const wrapperErrors: readonly InvalidCase[] = [
     ['const q = (id: string) => make(id);', "export const out = rt.runPromise(q('a'));"],
     [
       'const q = (id: string) => make(id);',
-      `export const out = ${wrapped("q('a')", 4, errorsOf('ReturnType<typeof q>'))}.then(unwrap);`,
+      `export const out = ${captured("q('a')", 4, '', CALL_ERRORS)}.then(unwrap);`,
     ],
   ),
   rewritten(
@@ -168,18 +170,18 @@ const wrapperErrors: readonly InvalidCase[] = [
     ["import { q } from './q.ts';", "export const out = rt.runPromise(q('a'));"],
     [
       "import { q } from './q.ts';",
-      `export const out = ${wrapped("q('a')", 4, errorsOf('ReturnType<typeof q>'))}.then(unwrap);`,
+      `export const out = ${captured("q('a')", 4, '', CALL_ERRORS)}.then(unwrap);`,
     ],
   ),
   rewritten(
-    '[RTC-39][regression] a call of a function from a package keeps a wrapper without a spec',
+    '[RTC-39] a call of a function from a package keeps a wrapper without a spec',
     ["import { q } from 'q';", "export const out = rt.runPromise(q('a'));"],
-    ["import { q } from 'q';", `export const out = ${wrapped("q('a')", 4)}.then(unwrap);`],
+    ["import { q } from 'q';", `export const out = ${captured("q('a')", 4)}.then(unwrap);`],
   ),
   rewritten(
-    '[RTC-40][regression] a call of a member of a declared object keeps a wrapper without a spec',
+    '[RTC-40] a call of a member of a declared object keeps a wrapper without a spec',
     ['const q = { load: make };', "export const out = rt.runPromise(q.load('a'));"],
-    ['const q = { load: make };', `export const out = ${wrapped("q.load('a')", 4)}.then(unwrap);`],
+    ['const q = { load: make };', `export const out = ${captured("q.load('a')", 4)}.then(unwrap);`],
   ),
   rewritten(
     '[RTC-41][regression] a file that declares its own ErrorOf keeps a wrapper without a spec',
@@ -335,14 +337,14 @@ const operands: readonly InvalidCase[] = [
     [memberAt('runPromise', 3, 37)],
   ),
   rewritten(
-    '[RTC-14][regression] a yield of a function inside the operand moves with that function',
+    '[RTC-14] a yield of a function inside the operand moves with that function',
     ['export const out = rt.runPromise(make(function* () { yield* p; }));'],
-    [`export const out = ${wrapped('make(function* () { yield* p; })', 3)}.then(unwrap);`],
+    [`export const out = ${captured('make(function* () { yield* p; })', 3)}.then(unwrap);`],
   ),
   rewritten(
-    '[RTC-15][regression] a use that the operand declares itself moves with the operand',
+    '[RTC-15] a use that the operand declares itself moves with the operand',
     ['export const out = rt.runPromise(make(({ use }: Reader) => use(p)));'],
-    [`export const out = ${wrapped('make(({ use }: Reader) => use(p))', 3)}.then(unwrap);`],
+    [`export const out = ${captured('make(({ use }: Reader) => use(p))', 3)}.then(unwrap);`],
   ),
 ];
 

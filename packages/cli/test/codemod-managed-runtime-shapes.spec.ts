@@ -43,8 +43,9 @@ const KEPT_FINDING = ['migrate-services/fallbackLayer'];
 
 const wrapped = (operand: string, query: string, line: number): string =>
   `run(op<{ errors: ErrorOf<${query}> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {})`;
-const loaded = (id = 'a', line = 10): string =>
-  `${wrapped(`load('${id}')`, 'ReturnType<typeof load>', line)}.then(unwrap)`;
+const captured = (operand: string, line: number): string =>
+  `run(((effect) => op<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {})`;
+const loaded = (id = 'a', line = 10): string => `${captured(`load('${id}')`, line)}.then(unwrap)`;
 
 interface Shape {
   readonly name: string;
@@ -76,11 +77,11 @@ const NAMES: readonly Shape[] = [
     types: 'clean',
   },
   {
-    name: '[RTC-52][regression] parameters named run, op and ErrorOf give aliases and no spec, and tsc shows the gap',
+    name: '[RTC-52] parameters named run, op and ErrorOf give aliases and no spec, and tsc shows the gap',
     source: `${HEAD}export const a = (run: number, op: string, ErrorOf: string) => [run, op, ErrorOf, rt.runPromise(load('a'))];`,
     output: [
       WIRED,
-      "export const a = (run: number, op: string, ErrorOf: string) => [run, op, ErrorOf, runOp(opOp('sample_L10')(async ({ use }) => use(provide(load('a'), await use(rt)))), {}).then(unwrap)];",
+      "export const a = (run: number, op: string, ErrorOf: string) => [run, op, ErrorOf, runOp(((effect) => opOp('sample_L10')(async ({ use }) => use(provide(effect, await use(rt)))))(load('a')), {}).then(unwrap)];",
     ],
     types: 'gap',
   },
@@ -90,7 +91,7 @@ const NAMES: readonly Shape[] = [
     output: [
       WIRED,
       'export const unwrap = 1;',
-      `export const a = ${wrapped("load('a')", 'ReturnType<typeof load>', 11)}.then(unwrapOp);`,
+      `export const a = ${captured("load('a')", 11)}.then(unwrapOp);`,
     ],
     types: 'clean',
   },
@@ -183,11 +184,11 @@ const CALLS: readonly Shape[] = [
     types: 'clean',
   },
   {
-    name: '[RTC-61][regression] an operand with a type assertion carries no spec and tsc shows the gap',
+    name: '[RTC-61] an operand with a type assertion carries no spec and tsc shows the gap',
     source: `${HEAD}export const a = rt.runPromise(load('a') as Effect.Effect<number, Boom, Store>);`,
     output: [
       WIRED,
-      "export const a = run(op('sample_L10')(async ({ use }) => use(provide(load('a') as Op<number, Boom, { store: Store }>, await use(rt)))), {}).then(unwrap);",
+      "export const a = run(((effect) => op('sample_L10')(async ({ use }) => use(provide(effect, await use(rt)))))(load('a') as Op<number, Boom, { store: Store }>), {}).then(unwrap);",
     ],
     types: 'gap',
   },
@@ -224,7 +225,7 @@ const CALLS: readonly Shape[] = [
     output: [
       WIRED,
       "const pass = <A>(value: A) => op('pass')(async () => value);",
-      `export const a: Promise<number> = ${wrapped('pass(1)', 'ReturnType<typeof pass>', 11)}.then(unwrap);`,
+      `export const a: Promise<number> = ${captured('pass(1)', 11)}.then(unwrap);`,
     ],
     types: 'clean',
   },

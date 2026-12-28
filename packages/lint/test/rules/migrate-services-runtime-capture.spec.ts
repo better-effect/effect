@@ -17,13 +17,11 @@ import {
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
 const LOAD = 'const load = (id: string) => make(id);';
-const LOAD_ERRORS = '<{ errors: ErrorOf<ReturnType<typeof load>> | ErrorOf<typeof rt> }>';
+const EFFECT_ERRORS = '<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>';
 const NAME_ERRORS = '<{ errors: ErrorOf<typeof q> | ErrorOf<typeof rt> }>';
-const INFERRED_ERRORS =
-  '<{ errors: ErrorOf<typeof load extends (...args: never) => infer R ? R : never> | ErrorOf<typeof rt> }>';
 const ORDERED = { options: ', opts()', capture: 'effect' };
 
-const capturedName = (name: string, declaration: string, spec = NAME_ERRORS): InvalidCase =>
+const capturedName = (name: string, declaration: string, spec = EFFECT_ERRORS): InvalidCase =>
   rewritten(
     name,
     [MAKE, declaration, ...bothCalls('q, opts()')],
@@ -37,7 +35,7 @@ const captures: readonly InvalidCase[] = [
   rewritten(
     '[RTC-95] an operand is evaluated once and before the options @DL-294',
     [MAKE, LOAD, ...bothCalls('load(key), opts()')],
-    [WIRED, LOAD, ...bothRuns({ operand: 'load(key)', line: 4, spec: LOAD_ERRORS, ...ORDERED })],
+    [WIRED, LOAD, ...bothRuns({ operand: 'load(key)', line: 4, spec: EFFECT_ERRORS, ...ORDERED })],
   ),
   {
     name: '[RTC-96] a captured operand keeps the merge of the call options with the clock options @DL-294',
@@ -123,7 +121,7 @@ const names: readonly InvalidCase[] = [
       WIRED,
       LOAD,
       'type ReturnType = string;',
-      ...bothRuns({ operand: "load('a')", line: 5, spec: INFERRED_ERRORS }),
+      ...bothRuns({ operand: "load('a')", line: 5, spec: EFFECT_ERRORS, capture: 'effect' }),
     ],
   ),
 ];

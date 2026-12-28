@@ -109,6 +109,110 @@ const CLIENT = `export const build = () => ({
 });
 `;
 
+interface Ran {
+  readonly name: string;
+  readonly source: string;
+  readonly check: string;
+  readonly output: readonly string[];
+}
+
+const throwingSource = (operand: string): string => `${HEAD}const rt = ${CREATED};
+const get = (): Effect.Effect<number> => {
+  throw new Error('before');
+};
+const later = async (): Promise<Effect.Effect<number>> => {
+  throw new Error('before');
+};
+export const factories = [get, later];
+export const promised = async () => {
+  try {
+    const pending = rt.runPromise(${operand});
+    await pending.catch(() => undefined);
+    return 'lost';
+  } catch {
+    return 'before';
+  }
+};
+export const exited = async () => {
+  try {
+    await rt.runPromiseExit(${operand});
+    return 'lost';
+  } catch {
+    return 'before';
+  }
+};
+`;
+
+const CHECK_THROWING = `import { exited, promised } from './sample.ts';
+console.log(JSON.stringify([await promised(), await exited()]));
+`;
+
+const hiddenSymbol = (holder: string): string => `${HEAD}${holder}
+const Symbol = { asyncDispose: 'different' };
+export const label = Symbol.asyncDispose;
+export const first = async () => {
+  await rt.dispose();
+  return 'closed';
+};
+export const second = async (Symbol: string) => {
+  await rt.dispose();
+  return Symbol;
+};
+`;
+
+const CHECK_CLOSED = `import { first, second } from './sample.ts';
+console.log(JSON.stringify([await first(), await second('closed')]));
+`;
+
+const RAN: readonly Ran[] = [
+  {
+    name: '[RTC-207] a throw while the operand is built reaches the catch around both runs @DL-294',
+    source: throwingSource('get()'),
+    check: CHECK_THROWING,
+    output: ['before', 'before'],
+  },
+  {
+    name: '[RTC-208] a rejection while the operand is awaited reaches the catch around both runs @DL-294',
+    source: throwingSource('await later()'),
+    check: CHECK_THROWING,
+    output: ['before', 'before'],
+  },
+  {
+    name: '[RTC-209] a runtime closes where the file and a parameter hide Symbol @DL-294',
+    source: hiddenSymbol(`const rt = ${CREATED};`),
+    check: CHECK_CLOSED,
+    output: ['closed', 'closed'],
+  },
+  {
+    name: '[RTC-210] a handle of a local factory closes where Symbol is hidden @DL-294',
+    source: hiddenSymbol(`${FACTORY}\n${HOLDER}`),
+    check: CHECK_CLOSED,
+    output: ['closed', 'closed'],
+  },
+];
+
+const FAILING = 'declare function task(id: string): Effect.Effect<number, Boom>;';
+const SAFE = 'declare function task(id: number): Effect.Effect<number, never>;';
+const HIDDEN_TYPE = "type ReturnType = string;\nexport const label: ReturnType = 'a';";
+
+const overloaded = (...rows: readonly string[]): string =>
+  `${HEAD}${rows.join('\n')}\nconst rt = ${CREATED};\n${typedRuns('rt').replaceAll('load(id)', 'task(id)')}`;
+
+const OVERLOADED: readonly (readonly [name: string, source: string])[] = [
+  [
+    '[RTC-211] the errors come from the overload that the call selects @DL-294',
+    overloaded(FAILING, SAFE),
+  ],
+  [
+    '[RTC-216][regression] the errors of the last overload type-check @DL-294',
+    overloaded(SAFE, FAILING),
+  ],
+  [
+    '[RTC-217] the selected overload gives the errors in a file that declares ReturnType @DL-294',
+    overloaded(HIDDEN_TYPE, FAILING, SAFE),
+  ],
+];
+
 async function expectTyped(source: string): Promise<Migrated> {
   const migrated = await migrate(source);
   expect(migrated.text).not.toContain("from 'effect'");
@@ -122,15 +226,19 @@ async function expectTyped(source: string): Promise<Migrated> {
   return migrated;
 }
 
-async function expectFirstValue({ dir, text }: Migrated): Promise<void> {
-  expect(text).not.toContain('rt.runPromise');
-  await writeFile(join(dir, 'src/check.ts'), CHECK_ORDER);
+async function printed(dir: string, check: string): Promise<unknown> {
+  await writeFile(join(dir, 'src/check.ts'), check);
   const { stdout } = await run(
     process.execPath,
     ['--conditions=@better-effect/source', 'src/check.ts'],
     { cwd: dir, timeout: 20_000 },
   );
-  expect(JSON.parse(stdout)).toStrictEqual([1, 1]);
+  return JSON.parse(stdout);
+}
+
+async function expectFirstValue({ dir, text }: Migrated): Promise<void> {
+  expect(text).not.toContain('rt.runPromise');
+  expect(await printed(dir, CHECK_ORDER)).toStrictEqual([1, 1]);
 }
 
 describe('codemod over a managed runtime and its consumers', () => {
@@ -207,8 +315,31 @@ export const stop = (rt: { readonly dispose: () => void }) => {
       const { text } = await expectTyped(
         `${HEAD}type ReturnType = string;\nexport const label: ReturnType = 'a';\nconst rt = ${CREATED};\n${typedRuns('rt')}`,
       );
-      expect(text.split('infer R ? R : never')).toHaveLength(3);
+      expect(text.split('ErrorOf<typeof effect>')).toHaveLength(3);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  for (const { name, source, check, output } of RAN) {
+    it(
+      name,
+      async () => {
+        const { dir, text } = await expectTyped(source);
+        expect(text).not.toContain('rt.runPromise');
+        expect(await printed(dir, check)).toStrictEqual(output);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
+
+  for (const [name, source] of OVERLOADED) {
+    it(
+      name,
+      async () => {
+        const { text } = await expectTyped(source);
+        expect(text).not.toContain('rt.runPromise');
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
 });
