@@ -16,12 +16,13 @@ function stampOf(at: number): string {
 
 async function untilAborted(signal: AbortSignal | null | undefined): Promise<never> {
   const { promise, reject } = Promise.withResolvers<never>();
-  const unlink = linkAbort(signal ?? undefined, {
+  const child = {
     signal: signal ?? DEFAULT_SIGNAL,
     abort: () => {
       reject(new Error('aborted'));
     },
-  });
+  };
+  const unlink = linkAbort(signal ?? undefined, child);
   try {
     return await promise;
   } finally {
