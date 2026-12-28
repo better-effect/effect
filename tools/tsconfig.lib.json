@@ -11,9 +11,6 @@
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
-      "path": "../packages/tools/worker-report/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/io/tsconfig.lib.json"
     },
     {
@@ -24,6 +21,9 @@
     },
     {
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/worker-report/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/otel-report/tsconfig.lib.json"

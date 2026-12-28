@@ -1,15 +1,14 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { API_RULES, formatFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api.ts';
 import {
-  API_RULES,
   DATE_OBJECT_MESSAGE,
   NO_DATE_OBJECT_RULE,
   UNRESOLVED_TYPE_MESSAGE,
-  formatFinding,
   noDateObject,
   publicTypePositions,
-} from '@better-effect/tools-lint-api';
-import type { ApiFinding } from '@better-effect/tools-lint-api';
+} from '../lint-api/no-date-object.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
@@ -278,9 +277,7 @@ describe('lint:api/no-date-object', () => {
       expect(finding).toBeDefined();
       expect(finding?.name).toBe('lost');
       expect(finding?.message.startsWith('return type does not resolve: ')).toBe(true);
-      expect(finding?.message).toBe(
-        'return type does not resolve: `Missing`, the check cannot read it; fix the import or the name so lint:api sees the type',
-      );
+      expect(finding?.message).toContain('`Missing`');
       expect(finding?.message).toContain(UNRESOLVED_TYPE_MESSAGE);
     },
     CHECK_TIMEOUT_MS,
