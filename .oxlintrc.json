@@ -499,7 +499,6 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
-    "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/airlock-needs-library-call": [
       "warn",
       {
@@ -521,6 +520,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",

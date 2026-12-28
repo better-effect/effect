@@ -8,11 +8,14 @@ import {
   isRecord,
   nodesOf,
   parentOf,
+  rangeOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import type { ScopeVariable } from '../kit/core-callee.ts';
 import {
   contextAccessOf,
   createCoreImports,
+  enclosingFunction,
   isContextCallee,
   isFunctionNode,
 } from '../kit/core-ops.ts';
@@ -35,6 +38,7 @@ const PORTABLE_NODES: ReadonlySet<string> = new Set([
   'MemberExpression',
   'UnaryExpression',
 ]);
+const LATE_DEFINITIONS: ReadonlySet<string> = new Set(['ClassName', 'TSEnumName', 'Variable']);
 
 interface RuleFile {
   readonly context: Context;
@@ -81,10 +85,22 @@ function delayOfBuild(node: NodeRecord, core: CoreImports): NodeRecord | undefin
   return body !== undefined && isFunctionNode(body) ? sleepDelayIn(body) : undefined;
 }
 
-function passedDelay(delay: NodeRecord, helper: NodeRecord, call: NodeRecord): Sleeper {
+function parameterIndexOf(delay: NodeRecord, helper: NodeRecord, { sourceCode }: Context): number {
   const name = identifierName(delay);
-  const index = listOf(helper['params']).findIndex((param) => identifierName(param) === name);
-  if (name === undefined || index === -1) return { delay };
+  if (name === undefined) return -1;
+  const here = visibleVariable(scopeAt(sourceCode, delay), name);
+  if (here !== visibleVariable(scopeAt(sourceCode, helper), name)) return -1;
+  return listOf(helper['params']).findIndex((param) => identifierName(param) === name);
+}
+
+function passedDelay(
+  delay: NodeRecord,
+  helper: NodeRecord,
+  call: NodeRecord,
+  context: Context,
+): Sleeper {
+  const index = parameterIndexOf(delay, helper, context);
+  if (index === -1) return { delay };
   const passed = nodesOf(call['arguments']).slice(0, index + 1);
   const spread = passed.some((argument) => argument['type'] === 'SpreadElement');
   return { delay: spread ? undefined : passed[index] };
@@ -95,7 +111,7 @@ function helperSleeperOf(call: NodeRecord, { context, core }: RuleFile): Sleeper
   if (helper === undefined || !isFunctionNode(helper)) return undefined;
   const built = onlyValueOf(helper);
   const delay = built === undefined ? undefined : delayOfBuild(built, core);
-  return delay === undefined ? undefined : passedDelay(delay, helper, call);
+  return delay === undefined ? undefined : passedDelay(delay, helper, call, context);
 }
 
 function sleeperOf(racer: NodeRecord, file: RuleFile): Sleeper | undefined {
@@ -105,13 +121,23 @@ function sleeperOf(racer: NodeRecord, file: RuleFile): Sleeper | undefined {
   return inline === undefined ? helperSleeperOf(value, file) : { delay: inline };
 }
 
+function isReadTooEarly(variable: ScopeVariable | undefined, race: NodeRecord): boolean {
+  const [raceStart] = rangeOf(race);
+  return (variable?.defs ?? []).some((definition) => {
+    const node: unknown = definition.node;
+    if (!LATE_DEFINITIONS.has(definition.type) || !isRecord(node)) return false;
+    return rangeOf(node)[1] > raceStart && enclosingFunction(node) === enclosingFunction(race);
+  });
+}
+
 function isPortable(delay: NodeRecord, race: NodeRecord, { sourceCode }: Context): boolean {
   return [delay, ...descendantNodes(delay)].every((node) => {
     if (!PORTABLE_NODES.has(String(node['type']))) return false;
     const name = identifierName(node);
     if (name === undefined || isMemberPropertyName(node, parentOf(node))) return true;
     const here = visibleVariable(scopeAt(sourceCode, race), name);
-    return here === visibleVariable(scopeAt(sourceCode, node), name);
+    if (here !== visibleVariable(scopeAt(sourceCode, node), name)) return false;
+    return !isReadTooEarly(here, race);
   });
 }
 
@@ -124,6 +150,11 @@ function racersOf(call: NodeRecord): readonly [NodeRecord, NodeRecord] | undefin
   return first === undefined || second === undefined ? undefined : [first, second];
 }
 
+function argumentText(node: NodeRecord, { sourceCode }: Context): string {
+  const text = sourceCode.getText(asNode(node));
+  return node['type'] === 'SequenceExpression' ? `(${text})` : text;
+}
+
 function checkRace(call: NodeRecord, file: RuleFile): void {
   const racers = racersOf(call);
   if (racers === undefined) return;
@@ -134,7 +165,7 @@ function checkRace(call: NodeRecord, file: RuleFile): void {
   if ((left === undefined) === (right === undefined) || delay === undefined) return;
   if (!isPortable(delay, call, file.context)) return;
   const { sourceCode } = file.context;
-  const work = sourceCode.getText(asNode(left === undefined ? first : second));
+  const work = argumentText(left === undefined ? first : second, file.context);
   const race = sourceCode.getText(asNode(call));
   const replacement = `timeout(${work}, ${sourceCode.getText(asNode(delay))})`;
   file.context.report({

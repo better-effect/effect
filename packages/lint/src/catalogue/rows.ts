@@ -1,5 +1,4 @@
 import type { CatalogueRow } from './row-types.ts';
-import { plan } from './rows/factory.ts';
 import { BORROWED_ENFORCE_ROWS } from './rows/enforce/borrowed.ts';
 import { BOUNDARY_ROWS } from './rows/enforce/boundaries.ts';
 import { FAILURE_AND_DOC_ROWS } from './rows/enforce/failures-and-docs.ts';
@@ -23,24 +22,6 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...FAILURE_AND_DOC_ROWS,
   ...OP_AND_IMPORT_ROWS,
   ...BOUNDARY_ROWS,
-  Object.freeze(
-    plan({
-      id: 'no-race-with-sleep',
-      goal: 'A race against an op that only sleeps is written as `timeout` (DL-465)',
-      severity: 'warn',
-      needs: 'syntax',
-      fix: 'none',
-      letter: 'S',
-      docRow: 'D1 DL-465 and #2900',
-      messages: {
-        raceWithSleep: [
-          '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
-          "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
-        ],
-      },
-      status: 'built',
-    }),
-  ),
   ...BORROWED_ENFORCE_ROWS,
   ...NAMING_ROWS,
   ...STRICT_TYPE_CHECKED_ROWS,
