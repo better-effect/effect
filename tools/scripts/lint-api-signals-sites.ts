@@ -193,33 +193,45 @@ function namedTypesIn(node: ts.TypeNode): readonly NamedTypeNode[] {
   return node.types.flatMap(namedTypesIn);
 }
 
-function aliasDeclarationOf(
-  walk: Walk,
-  symbol: ts.Symbol | undefined,
-): ts.TypeAliasDeclaration | undefined {
-  if (symbol === undefined) return undefined;
-  const imported = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
-  const target = imported ? walk.checker.getAliasedSymbol(symbol) : symbol;
-  return target.declarations?.find(ts.isTypeAliasDeclaration);
+type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration;
+
+function isGenericDeclaration(node: ts.Declaration): node is GenericDeclaration {
+  return (
+    ts.isClassDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node)
+  );
 }
 
-function targetOf(walk: Walk, node: NamedTypeNode): ts.TypeAliasDeclaration | undefined {
+function genericDeclarationsOf(
+  walk: Walk,
+  symbol: ts.Symbol | undefined,
+): readonly GenericDeclaration[] {
+  if (symbol === undefined) return [];
+  const imported = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
+  const target = imported ? walk.checker.getAliasedSymbol(symbol) : symbol;
+  return (target.declarations ?? []).filter(isGenericDeclaration);
+}
+
+function targetsOf(walk: Walk, node: NamedTypeNode): readonly GenericDeclaration[] {
   const name = ts.isTypeReferenceNode(node) ? node.typeName : node.qualifier;
-  if (name === undefined) return undefined;
-  return aliasDeclarationOf(walk, walk.checker.getSymbolAtLocation(name));
+  if (name === undefined) return [];
+  return genericDeclarationsOf(walk, walk.checker.getSymbolAtLocation(name));
 }
 
 export function suppliedArgumentsOf(walk: Walk, whole: ts.Type): readonly ts.Type[] {
-  const own = aliasDeclarationOf(walk, whole.aliasSymbol);
-  const followed = new Set(own === undefined ? [] : [own]);
+  const own = genericDeclarationsOf(walk, whole.aliasSymbol);
+  const followed = new Set(own.filter(ts.isTypeAliasDeclaration));
   const supplied: ts.TypeNode[] = [];
   for (const declaration of followed) {
     for (const node of namedTypesIn(declaration.type)) {
       const written = node.typeArguments ?? [];
-      const target = targetOf(walk, node);
-      const omitted = target?.typeParameters?.slice(written.length) ?? [];
+      const targets = targetsOf(walk, node);
+      const omitted = targets.flatMap(
+        (target) => target.typeParameters?.slice(written.length) ?? [],
+      );
       supplied.push(...written, ...omitted.flatMap((parameter) => parameter.default ?? []));
-      if (target !== undefined) followed.add(target);
+      for (const target of targets.filter(ts.isTypeAliasDeclaration)) followed.add(target);
     }
   }
   return supplied.map((node) => walk.checker.getTypeFromTypeNode(node));
