@@ -408,36 +408,144 @@ function write(base: string, files: Files): void {
   });
 
   it(
-    '[NSC-13] the oxlint binary reports the same two copies as ESLint',
+    '[NSC-13] [regression] the oxlint binary reports the same two copies as ESLint',
     () => {
-      const folder = mkdtempSync(path.join(tmpdir(), 'shared-copy-'));
-      const config = path.join(folder, 'oxlintrc.json');
-      const sample = path.join(folder, DOMAIN_SPEC);
-      mkdirSync(path.dirname(sample), { recursive: true });
-      writeFileSync(sample, `${UNREACHABLE}${READ_VALUE}${IS_JSON}`);
-      writeFileSync(
-        config,
-        JSON.stringify({
-          categories: { correctness: 'off' },
-          jsPlugins: [path.join(ROOT, 'tools/lint-local/local.plugin.ts')],
-          rules: { [RULE]: 'error' },
-        }),
+      const found = oxlintReports([`${UNREACHABLE}${READ_VALUE}${IS_JSON}`]);
+      expect(found).toStrictEqual(DOMAIN_REPORTS.toSorted());
+    },
+    OXLINT_TIMEOUT_MS,
+  );
+
+  it('[NSC-14] imports match direct value bindings and named defaults but skip keys, initializers, types and forwards', () => {
+    const prefix = 'n + n + n + n + n + n + ';
+    const rows = [
+      'const fallback = 7',
+      'const { fallback } = { fallback: 7 }',
+      'const { key: fallback } = { key: 7 }',
+      'const { nest: { fallback } } = { nest: { fallback: 7 } }',
+      'const { fallback = 7 } = {}',
+      'const [fallback] = [7]',
+      'const [, fallback] = [1, 7]',
+      'const x = 1, { fallback } = { fallback: 7 }',
+      'const [...fallback] = [7]',
+      'const { ...fallback } = { x: 7 }',
+      'const { ["x"]: [fallback = 7] } = { x: [] }',
+    ];
+    const failures: string[] = [];
+    for (const from of ['./home.ts', '../src/home.ts', '@sample/home']) {
+      const match = (head: string, value: string, pick: string, use: string, yes = true): void => {
+        const home = `${head};${helperOf(`${prefix}${value}`)()}`;
+        const code = `import ${pick} from '${from}';${arrowOf(`${prefix}${use}`)}`;
+        const reports = withHome(() => home, code);
+        const missed = reports.length !== 1 || reports[0] !== HOME_COPY;
+        const unexpected = reports.length !== 0;
+        if (yes ? missed : unexpected) {
+          failures.push(`${home}${code}${JSON.stringify(reports)}`);
+        }
+      };
+      for (const row of rows) {
+        match(`export ${row}`, 'fallback', '{fallback}', 'fallback');
+        match(`export ${row}`, 'fallback', '{fallback as picked}', 'picked');
+      }
+      match(
+        'const fallback = 7; export {fallback as actual}',
+        'fallback',
+        '{actual as picked}',
+        'picked',
       );
-      const run = spawnSync(
-        path.join(ROOT, 'node_modules/.bin/oxlint'),
-        ['--disable-nested-config', '-c', config, '-f', 'json', 'ze-factory'],
-        {
-          cwd: folder,
-          encoding: 'utf8',
-          env: { ...process.env, NODE_OPTIONS: '--conditions=@better-effect/source' },
-        },
-      );
-      rmSync(folder, { recursive: true, force: true });
-      const parsed: unknown = run.stdout.startsWith('{') ? JSON.parse(run.stdout) : undefined;
-      const list = isRecord(parsed) && isArray(parsed['diagnostics']) ? parsed['diagnostics'] : [];
-      const found = list.filter(isRecord).map((item) => `${RULE} ${String(item['message'])}`);
-      expect(found.toSorted()).toStrictEqual(DOMAIN_REPORTS.toSorted());
+      for (const pick of ['picked', '{default as picked}']) {
+        match(
+          'export default class fallback { static value = 7 }',
+          'fallback.value',
+          pick,
+          'picked.value',
+        );
+        match('export default function fallback(){return 7}', 'fallback()', pick, 'picked()');
+      }
+      for (const other of [
+        "export {fallback} from './other.ts'",
+        "export * from './other.ts'",
+        "export {x as fallback} from './other.ts'",
+        'export type {fallback}',
+        'export const {fallback: x} = {fallback:7}',
+        'export const {x = fallback} = {}',
+      ]) {
+        match(`const fallback = 7;${other}`, 'fallback', '{fallback as picked}', 'picked', false);
+      }
+    }
+    expect(failures).toStrictEqual([]);
+  });
+
+  it(
+    '[NSC-15] ESLint and oxlint resolve the runtime import in either order with a type alias or interface',
+    () => {
+      const sources: string[] = [];
+      const expected: string[] = [];
+      const add = (prefix: string, matches: boolean): void => {
+        const name = `read${String(sources.length)}`;
+        sources.push(`${prefix}${READ_VALUE.replace('readValue', name)}`);
+        if (matches) expected.push(copyOf(name, 'valueOf', '@better-effect/zf-testkit'));
+      };
+      for (const type of ['type unreachable = string;', 'interface unreachable { x: number }']) {
+        add(`${type}${UNREACHABLE}`, true);
+        add(`${UNREACHABLE}${type}`, true);
+        add(`${type}import {unreachable} from './other.ts';`, false);
+        add(`${type}function unreachable(){}`, false);
+      }
+      add("import type {unreachable} from '@better-effect/core';", false);
+      add("import {type unreachable} from '@better-effect/core';", false);
+      add('namespace unreachable { export const x = 1 }', false);
+      add('if (true) {var unreachable = () => 1}', false);
+      const eslint = sources.flatMap((source) => reportsOf(source, DOMAIN_SPEC)).toSorted();
+      const oxlint = oxlintReports(sources);
+      const wanted = expected.toSorted();
+      expect({ eslint, oxlint }).toStrictEqual({ eslint: wanted, oxlint: wanted });
+      const body = `(input: unknown) => ${RECORD_BODY}`;
+      const pair = `const first = ${body}, second = ${body};`;
+      expect(reportsOf(pair, DOMAIN_SPEC)).toStrictEqual([
+        guardCopy('first', 'isRecord'),
+        guardCopy('second', 'isRecord'),
+      ]);
+      expect(reportsOf(`type Array = string;${IS_JSON}`, DOMAIN_SPEC)).toStrictEqual([
+        DOMAIN_REPORTS[1],
+      ]);
+      expect(reportsOf(`const Array = {};${IS_JSON}`, DOMAIN_SPEC)).toStrictEqual([]);
     },
     OXLINT_TIMEOUT_MS,
   );
 });
+
+function oxlintReports(sources: readonly string[]): readonly string[] {
+  const folder = mkdtempSync(path.join(tmpdir(), 'shared-copy-'));
+  try {
+    const config = path.join(folder, 'oxlintrc.json');
+    const sample = path.join(folder, DOMAIN_SPEC);
+    mkdirSync(path.dirname(sample), { recursive: true });
+    for (const [index, code] of sources.entries()) {
+      writeFileSync(path.join(path.dirname(sample), `case${String(index)}.spec.ts`), code);
+    }
+    writeFileSync(
+      config,
+      JSON.stringify({
+        categories: { correctness: 'off' },
+        jsPlugins: [path.join(ROOT, 'tools/lint-local/local.plugin.ts')],
+        rules: { [RULE]: 'error' },
+      }),
+    );
+    const run = spawnSync(
+      path.join(ROOT, 'node_modules/.bin/oxlint'),
+      ['--disable-nested-config', '-c', config, '-f', 'json', 'ze-factory'],
+      {
+        cwd: folder,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_OPTIONS: '--conditions=@better-effect/source' },
+      },
+    );
+    const parsed: unknown = run.stdout.startsWith('{') ? JSON.parse(run.stdout) : undefined;
+    const list = isRecord(parsed) && isArray(parsed['diagnostics']) ? parsed['diagnostics'] : [];
+    const found = list.filter(isRecord).map((item) => `${RULE} ${String(item['message'])}`);
+    return found.toSorted();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
