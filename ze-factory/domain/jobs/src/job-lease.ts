@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
+import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
 import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
 import type {
@@ -9,7 +10,7 @@ import type {
   RunRecord,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { LEASE_CAP_FACTOR, jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
+import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -205,8 +206,8 @@ export function newestLease(leases: readonly JobLease[], job: JobName): JobLease
 
 export function isLive(lease: JobLease | undefined, now: number): boolean {
   if (lease === undefined) return false;
-  const cap = Date.parse(lease.updatedAt) + LEASE_CAP_FACTOR * LEASE_MS;
-  return Math.min(Date.parse(lease.leaseUntil), cap) > now;
+  const { leaseUntil, updatedAt: editedAt } = lease;
+  return leaseEndOf({ leaseUntil, editedAt, leaseMs: LEASE_MS }) > now;
 }
 
 export function olderLease(a: JobLease, b: JobLease): boolean {

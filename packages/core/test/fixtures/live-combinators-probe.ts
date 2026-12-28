@@ -1,6 +1,7 @@
 import { op, panic, run } from '../../../kernel/src/index.ts';
 import { settle } from '../../../kernel/src/outcome.ts';
 import { deferred } from '../../../kernel/test/support/deferred.ts';
+import { flush } from '../../../kernel/test/support/ops.ts';
 import { all } from '../../src/index.ts';
 import { any, race } from '../../src/race-any.ts';
 import { timeout } from '../../src/timeout.ts';
@@ -55,6 +56,7 @@ const running = run(outer);
 await started.promise;
 const held = await records();
 firstGate.resolve(undefined);
+if (scenario === 'all') await flush();
 const afterFirst = await records();
 if (scenario !== 'timeout') secondGate.resolve(undefined);
 const result = await running;

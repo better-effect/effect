@@ -34,10 +34,13 @@ describe('config key claims: unit tests generated from this BDD description: Giv
     }
   });
 
-  it('[CCLM-04] a section that is no object, and an unknown key, are refused with claims named (invalid)', () => {
-    for (const claims of ['git', 3, null, [], { refBy: 'git' }]) {
+  it('[CCLM-04] a section that is no object is refused with claims named, and an unknown key is refused with its path (invalid)', () => {
+    for (const claims of ['git', 3, null, []]) {
       expect(messageOf({ claims })).toBe('the config file has no valid claims');
     }
+    expect(messageOf({ claims: { refBy: 'git' } })).toBe(
+      'the config file has no valid claims.refBy (an unknown key)',
+    );
   });
 
   it('[CCLM-05] the repository config writes the claim refs by git and creates them by the API (exceptional)', () => {

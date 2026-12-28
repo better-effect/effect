@@ -18,4 +18,10 @@ export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Re
 
 ## Examples
 
-No examples yet.
+```ts
+import { strict as assert } from 'node:assert';
+import { op, run } from '@better-effect/core';
+
+const greet = op('greet')(async () => 'hello');
+assert.deepEqual(await run(greet), { kind: 'ok', value: 'hello' });
+```
