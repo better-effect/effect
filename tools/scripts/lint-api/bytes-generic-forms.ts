@@ -346,7 +346,7 @@ function signatureValues(walk: Walk, object: ts.Type, member: ts.Type): readonly
   const [only, ...rest] = decisive(walk.checker, member, applicable);
   const alone = only !== undefined && rest.length === 0 ? [only] : [];
   const overlapping = infos.filter(
-    (info) => !applicable.includes(info) && reachesAlone(walk.checker, object, info, member),
+    (info) => !alone.includes(info) && reachesAlone(walk.checker, object, info, member),
   );
   return [...alone, ...overlapping].map((info) => {
     noteAliases(walk, writtenType(info.declaration));

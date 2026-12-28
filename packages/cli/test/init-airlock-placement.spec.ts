@@ -365,4 +365,122 @@ describe('airlock placement', () => {
       valueOfOp(readWorkspacePackages(dir, ['packages/*'], realPorts)),
     ).resolves.toStrictEqual([]);
   });
+
+  it('[APL-19] literal and wildcard starts find the same app exactly once', async () => {
+    for (const [pattern, folder] of [
+      ['apps/*', 'apps/web'],
+      ['apps/web', 'apps/web'],
+      ['apps/we*', 'apps/web'],
+      ['apps/w?b', 'apps/web'],
+      ['apps/*/', 'apps/web'],
+      ['*/*', 'apps/web'],
+      ['**', 'apps/web'],
+      ['apps/**', 'apps/group/web'],
+      ['./app/**/', 'app/group/web'],
+    ] as const) {
+      const files = { '/p/package.json': '{}', [`/p/${folder}/package.json`]: '{"name":"web"}' };
+      const world = fakeWorld({ files });
+      const packages = await valueOfOp(readWorkspacePackages('/p', [pattern], world.ports));
+      expect(packages, pattern).toStrictEqual([{ folder, name: 'web', isApp: true }]);
+    }
+    const dir = await makeProject({ 'apps/group/web/package.json': '{"name":"web"}' });
+    await expect(valueOfOp(readWorkspacePackages(dir, ['**'], realPorts))).resolves.toStrictEqual([
+      { folder: 'apps/group/web', name: 'web', isApp: true },
+    ]);
+  });
+
+  it('[APL-20] pnpm block and flow lists preserve all entries across comments', () => {
+    for (const text of [
+      'packages:\n  - apps/*\n  - libs/*\n',
+      'packages:\n- apps/*\n- libs/*\n',
+      'packages:\n  - apps/*\n# comment\n  - libs/*\nsettings:\n  - ignored',
+      'packages: [\r\n  \'apps/*\', # apps\r\n  "libs/*",\r\n] # end',
+      'packages: # folders\n  [apps/*,\n   libs/*]\n',
+      'packages:\n\n    - apps/*\n    - libs/*\n',
+    ]) {
+      expect(workspacePatterns({}, text), text).toStrictEqual(['apps/*', 'libs/*']);
+    }
+    expect(workspacePatterns({}, "packages: ['a # b/*', 'libs,one/*']")).toStrictEqual([
+      'a # b/*',
+      'libs,one/*',
+    ]);
+  });
+
+  it('[APL-21] placement never writes a wildcard directory or an app prefix', () => {
+    for (const patterns of [['packages/*/*'], ['packages/w?b/**'], ['./apps/*/'], ['*/libs/*']]) {
+      expect(chooseAirlockPlacement(facts({ files: [], patterns }))).toMatchObject({
+        folder: 'libs/airlocks',
+        isLinked: false,
+      });
+    }
+    expect(
+      chooseAirlockPlacement(
+        facts({ files: [], patterns: ['packages/*/*', './apps/*/', './team/libs/**/'] }),
+      ),
+    ).toMatchObject({ folder: 'team/libs/airlocks', isLinked: true });
+    expect(
+      chooseAirlockPlacement(facts({ patterns: ['./libs/*/', '!./libs/airlocks/'] })),
+    ).toMatchObject({ folder: 'libs/airlocks', isLinked: false });
+    expect(chooseAirlockPlacement(facts({ patterns: ['*/*'] }))).toMatchObject({
+      folder: 'libs/airlocks',
+      isLinked: true,
+    });
+  });
+
+  it('[APL-22] discovery and linking agree for normalized literals and exclusions', async () => {
+    const world = fakeWorld({
+      files: {
+        '/p/package.json': '{}',
+        '/p/team/airlocks/package.json': '{"name":"@team/doors"}',
+        '/p/apps/web/package.json': '{"name":"web"}',
+        '/p/apps/no/package.json': '{}',
+        '/p/apps/dist/hidden/package.json': '{}',
+        '/p/.private/package.json': '{}',
+      },
+    });
+    const workspaces = ['./team/airlocks/', 'apps/**', 'apps/web', '!./apps/no/', '.private'];
+    const placement = await valueOfOp(readAirlockPlacement('/p', { workspaces }, world.ports));
+    expect(placement).toMatchObject({
+      folder: 'team/airlocks',
+      name: '@team/doors',
+      isLinked: true,
+    });
+    if (placement.kind !== 'library') return;
+    expect(placement.packages).toStrictEqual([
+      { folder: 'apps/web', name: 'web', isApp: true },
+      { folder: 'team/airlocks', name: '@team/doors', isApp: false },
+    ]);
+  });
+
+  it('[APL-23] init reports the actual unnamed package selected from disk', async () => {
+    const world = fakeWorld({
+      files: {
+        '/p/package.json': '{"workspaces":["libs/airlocks"]}',
+        '/p/libs/airlocks/package.json': '{}',
+      },
+    });
+    const result = await valueOfOp(runInit('/p', world.ports));
+    expect(result.lines).toContain(
+      'init: airlocks = libs/airlocks (evidence: an existing airlocks package; its package.json has no valid name, so files import it by relative path)',
+    );
+  });
+
+  it('[APL-24] malformed or unsupported pnpm lists give no partial patterns and name the line', async () => {
+    for (const body of [
+      '[libs/*',
+      '&folders [libs/*]',
+      '\n  - libs/*\n  - {bad: true}',
+      '[libs/*]\npackages: [apps/*]',
+    ]) {
+      const text = `# workspace\npackages: ${body}`;
+      expect(workspacePatterns({ workspaces: ['libs/*'] }, text)).toStrictEqual([]);
+      const world = fakeWorld({
+        files: { '/p/package.json': '{}', '/p/pnpm-workspace.yaml': text },
+      });
+      const result = await valueOfOp(runInit('/p', world.ports));
+      expect(result.lines).toContain(
+        'init: pnpm-workspace.yaml:2: invalid or unsupported packages list',
+      );
+    }
+  });
 });

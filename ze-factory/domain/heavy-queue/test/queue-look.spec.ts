@@ -79,7 +79,7 @@ describe('shared look of the heavy queue: unit tests generated from this BDD des
     const { clock, asked, open, told, wait } = lookOf();
     const jobs = ['a', 'b', 'c'].map(wait);
     await clock.advance(0);
-    expect(clock.pending.filter(Number.isFinite)).toStrictEqual([POLL]);
+    expect(clock.pending().filter(Number.isFinite)).toStrictEqual([POLL]);
     await clock.advance(POLL);
     expect(asked).toStrictEqual([['a', 'b', 'c']]);
     for (const item of ['a', 'b', 'c']) open.add(item);
@@ -186,7 +186,7 @@ describe('shared look of the heavy queue: unit tests generated from this BDD des
     await clock.advance(0);
     await clock.advance(POLL);
     await job;
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending()).toStrictEqual([]);
   });
 
   it('[HQL-06] a cancelled job is dropped at the next look and a slow job is told once (invalid)', async () => {
