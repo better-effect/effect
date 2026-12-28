@@ -4,6 +4,7 @@ import { defineRow } from '../../internal/define-row.ts';
 export const row: CatalogueRow = Object.freeze(
   defineRow({
     id: 'no-unchecked-path',
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
     kind: 'enforce',
     severity: 'error',
     needs: 'syntax',
@@ -12,7 +13,6 @@ export const row: CatalogueRow = Object.freeze(
     presets: [],
     host: ['oxlint'],
     status: 'built',
-    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
     messages: {
       uncheckedPath: {
         what: '`{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder',

@@ -35,13 +35,15 @@ export const noUncheckedPathRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let reading: FileReading | undefined;
+      const onCallExpression = (node: Node): void => {
+        if (reading === undefined) return;
+        check(reading, asRecord(node));
+      };
       return {
         Program(program: Node): void {
           reading = readingOf(context, program);
         },
-        CallExpression(node: Node): void {
-          if (reading !== undefined) check(reading, asRecord(node));
-        },
+        CallExpression: onCallExpression,
       };
     },
   }),
