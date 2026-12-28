@@ -1,0 +1,40 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 197ms on 6843 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/rules/no-throwing-parse.ts:92:1 complexity Function 'valueDecodeLocal' has a complexity of 15. Maximum allowed is 10.
+packages/lint/src/rules/no-throwing-parse.ts:142:10 no-nested-ternary Do not nest ternary expressions.
+packages/lint/src/rules/no-throwing-parse.ts:144:7 no-nested-ternary Do not nest ternary expressions.
+packages/lint/src/rules/no-throwing-parse.ts:146:9 no-nested-ternary Do not nest ternary expressions.
+packages/lint/src/rules/no-throwing-parse.ts:148:11 no-nested-ternary Do not nest ternary expressions.
+packages/lint/src/rules/no-throwing-parse.ts:150:13 no-nested-ternary Do not nest ternary expressions.
+changed-lint: 44 files, 6 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      13.2s
+  Cache:             0/1 hit (0%)
+  Critical path:     13.2s (1 task)
+  Recoverable time:  <1ms
