@@ -22,9 +22,10 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { detailOf } from './effect-detail.ts';
+import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { lookBack } from './effect-look-back.ts';
+import { isFinalStale, lookBack, staleOnce } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
@@ -282,12 +283,25 @@ function usedUp(
   });
 }
 
-function unreadEnd(s: Step, read: Unread): EffectEnd {
+export function unreadEnd(s: Step, read: Unread): EffectEnd {
+  if (isFinalStale(s.effect, read.unreadable)) {
+    return { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) };
+  }
   const end = unreadableEnd(s.d, s.index, read, true);
   if (end.kind !== 'kept') return end;
   const budget = s.d.budgets[read.unreadable];
   const retry = retryLine(read.unreadable, 'read-back', budget, budget);
   return { ...end, cause: read.unreadable, retry };
+}
+
+function gatheredFor(s: Step): Op<Gathered | Unreadable> {
+  return gathered(s.effect.kind === 'rerun-verdict' ? staleOnce(s.d) : s.d, s.i);
+}
+
+function unreadStep(s: Step, read: Unreadable): EffectEnd {
+  return isFinalStale(s.effect, read.unreadable)
+    ? { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) }
+    : unreadableEnd(s.d, s.index, read, true);
 }
 
 function contentBlocked(s: Step, why: string): Op<EffectEnd> {
@@ -312,7 +326,8 @@ function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
 
-function intentReceiptOf(s: Step): Receipt {
+function intentReceiptOf(s: Step, prHead: string | undefined): Receipt {
+  if (s.effect.kind === 'verdict-status') return prHead === undefined ? {} : { head: prHead };
   const plan = s.i.push;
   return s.effect.kind === 'push' && plan?.kind === 'gated' ? { head: plan.sha } : {};
 }
@@ -336,7 +351,7 @@ function writeStep(
         phase: 'intent',
         kind: effect.kind,
         at,
-        receipt: intentReceiptOf(s),
+        receipt: intentReceiptOf(s, job.prHead),
         sig,
         ...(bodySig === undefined ? {} : { bodySig }),
       }),
@@ -381,7 +396,7 @@ function writeStep(
   });
 }
 
-function jobOf(
+export function jobOf(
   s: Step,
   g: Gathered,
   body: string,
@@ -397,6 +412,7 @@ function jobOf(
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
+    rerunHead: rerunHeadOf(g.markers, s.i.result.effects.slice(0, s.index), s.ledger),
     claimAt: claimAtOf(g, s.run),
     signed,
     backed: s.backed,
@@ -421,13 +437,20 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
+export function changedIntent(s: Step): Op<EffectEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('effect-changed-intent')(async (ctx) => {
+    const signed = intentSignOf(s.ledger, s.index);
+    if (signed === undefined) return undefined;
+    const same = signed === (await ctx.use(signatureOf(s.d, s.i, givenOf(s))));
+    return same ? undefined : keptEnd(s.index);
+  });
+}
+
 function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!wrote) return 'open';
-    const signed = intentSignOf(s.ledger, s.index);
-    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
-      return { end: keptEnd(s.index) };
-    }
+    const changed = await ctx.use(changedIntent(s));
+    if (changed !== undefined) return { end: changed };
     const looked = await ctx.use(lookBack(job));
     if (looked.kind === 'unread') return { end: unreadEnd(s, looked) };
     if (looked.receipt === undefined) return 'open';
@@ -444,7 +467,13 @@ function swapUnswept(s: Step, g: Gathered, wrote: boolean): boolean {
   return swapLanded(g.facts.labels, effect);
 }
 
+export function pairEnd(s: Step, g: Gathered): EffectEnd | undefined {
+  const why = pairProblem(g, s.i.result.effects.slice(0, s.index), s.ledger);
+  return why === undefined ? undefined : { ...failedEnd(s.index, 'stale'), ...detailed(why) };
+}
+
 function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
+  if (s.effect.kind === 'rerun-verdict') return pairEnd(s, g);
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
   const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
@@ -498,8 +527,8 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
     }
     const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
-    const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
-    if (isUnreadable(g)) return { end: unreadableEnd(s.d, s.index, g, true) };
+    const g = s.known ?? (await ctx.use(gatheredFor(s)));
+    if (isUnreadable(g)) return { end: unreadStep(s, g) };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
     const before = s.i.result.effects.slice(0, s.index);

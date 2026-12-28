@@ -70,6 +70,15 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/batch.ts": [
+            "BatchLoader",
+            "BatchLoaderContext",
+            "BatchLoaderResult",
+            "BatchOptions",
+            "DEFAULT_BATCH_WINDOW",
+            "DEFAULT_MAX_BATCH",
+            "batch"
+          ],
           "packages/cache/src/memo-persist.ts": [
             "KeyValueStore",
             "MemoPersistOptions",
@@ -157,6 +166,7 @@
             "isAborted",
             "linkAbort",
             "monotonicNow",
+            "onAborted",
             "resolveContext"
           ],
           "packages/kernel/src/internal/ending.ts": [
@@ -419,6 +429,13 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
+          "packages/sync/src/gate.ts": [
+            "GATE_DEFAULTS",
+            "Gate",
+            "GateOptions",
+            "GateWaitOptions",
+            "gate"
+          ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -512,6 +529,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -546,6 +564,15 @@
           "error",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
@@ -633,6 +660,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
@@ -899,6 +927,13 @@
                 "Deadlock",
                 "SerializationFailure",
                 "UniqueViolation"
+              ],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
               ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
@@ -962,6 +997,15 @@
           "warn",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
@@ -1049,6 +1093,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
@@ -1316,6 +1361,13 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1348,6 +1400,7 @@
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",
         "packages/lint/src/**/*.ts",
+        "packages/recipes/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sql-pg/src/**/*.ts",
@@ -1360,6 +1413,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/docs-ci-pins/src/**/*.ts",
         "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
@@ -1435,12 +1489,37 @@
     },
     {
       "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts",
+        "packages/*/test/**",
+        "tools/**/test/**",
+        "**/*.spec.ts"
+      ],
+      "rules": {
+        "local/no-shared-copy": "warn"
+      }
+    },
+    {
+      "files": [
         "packages/tools/*/src/**/*.ts",
         "ze-factory/*/*/src/**/*.ts",
         "tools/scripts/**/*.ts"
       ],
       "rules": {
         "local/no-reflect-get": "warn"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-pass-through-module": "warn"
       }
     },
     {

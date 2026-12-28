@@ -60,3 +60,25 @@ export function linkAbort(parent: AbortSignal | undefined, child: AbortControlle
     parent.removeEventListener('abort', onAbort);
   };
 }
+
+export function onAborted(signal: AbortSignal | undefined, callback: () => void): () => void {
+  if (signal === undefined) {
+    return () => undefined;
+  }
+  const stop = (): void => {
+    signal.removeEventListener('abort', listener);
+  };
+  const listener = (): void => {
+    if (!signal.aborted) {
+      return;
+    }
+    stop();
+    callback();
+  };
+  if (signal.aborted) {
+    callback();
+  } else {
+    signal.addEventListener('abort', listener);
+  }
+  return stop;
+}

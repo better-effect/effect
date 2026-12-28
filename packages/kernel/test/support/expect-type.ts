@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-unnecessary-type-parameters -- type parameters and arguments exist only for the compile-time check */
 
-export type Equal<X, Y> =
-  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
+export type Equal<Left, Right> =
+  (<Probe>() => Probe extends Left ? 'same' : 'other') extends <Probe>() => Probe extends Right
+    ? 'same'
+    : 'other'
+    ? true
+    : false;
 
 export type Mutual<X, Y> = [X] extends [Y] ? ([Y] extends [X] ? true : false) : false;
 

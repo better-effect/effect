@@ -145,7 +145,9 @@ function linesUnder(page: string, heading: RegExp, end: RegExp): readonly string
 
 function classificationFences(page: string): readonly string[] {
   const body = linesUnder(page, CLASSIFICATION_HEADING, HEADING).join('\n');
-  return [...body.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+  return [...body.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gm)].map(
+    (match) => match[1] ?? '',
+  );
 }
 
 interface StepLimits {

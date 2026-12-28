@@ -71,7 +71,7 @@ Nothing to install: `Deno.connect`, `Deno.startTls`, `WebSocket`.
 
 Recipe used by the rows (better-effect TypeScript, a sketch against the `@better-effect/core` prototype; the failure tag is the one from C30 `socket/Socket`):
 
-```ts
+```ts reference
 import { NamedError, op } from '@better-effect/core';
 
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}

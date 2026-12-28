@@ -25,6 +25,19 @@ function batchIn(
   return {};
 }
 
+const NEW_KEYS = Object.freeze(['setsKinds', 'readsOnce', 'clearsEvents'] as const);
+function newKeysIn(section: Record<string, unknown>, problems: string[]) {
+  return Object.fromEntries(
+    NEW_KEYS.flatMap((key) => {
+      if (!Object.hasOwn(section, key)) return [];
+      const found = section[key];
+      if (isBoolean(found)) return [[key, found]];
+      problems.push(`intake.${key}`);
+      return [];
+    }),
+  );
+}
+
 export function intakeConfigOf(root: unknown, problems: string[]): IntakeConfig {
   if (!isRecord(root) || !Object.hasOwn(root, 'intake')) return DEFAULT_INTAKE;
   const section = root['intake'];
@@ -36,5 +49,6 @@ export function intakeConfigOf(root: unknown, problems: string[]): IntakeConfig 
     runnerTakes: flagIn(section, 'runnerTakes', problems),
     skipIdlePass: flagIn(section, 'skipIdlePass', problems),
     ...batchIn(section, problems),
+    ...newKeysIn(section, problems),
   };
 }

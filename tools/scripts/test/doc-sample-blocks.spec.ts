@@ -12,6 +12,7 @@ const PAGE = 'packages/alpha/docs/page.md';
 const GUIDE = 'docs/agent-guide/zod-mini-cheat-sheet.md';
 const MODEL = 'docs/migration/exports/effect/schema/Model.md';
 const GUIDE_GLOB = 'docs/agent-guide/*.md';
+const DOCS_GLOB = 'docs/**/*.md';
 const FENCE_SCAN_GLOBS = [
   GUIDE_GLOB,
   'docs/conversion/*.md',
@@ -26,7 +27,6 @@ const VALIBOT_PATTERN = /\b(?:@valibot\/[^\s'"`]*|drizzle-valibot|valibot)\b|\bv
 interface CodeFence {
   readonly info: string;
   readonly code: string;
-  readonly openingLine: number;
 }
 
 function closeOf(line: string, marker: string): boolean {
@@ -55,7 +55,7 @@ function codeFences(markdown: string): readonly CodeFence[] {
       body.push(lines[index] ?? '');
       index += 1;
     }
-    fences.push({ info, code: body.join('\n'), openingLine: index - body.length });
+    fences.push({ info, code: body.join('\n') });
   }
   return fences;
 }
@@ -136,7 +136,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     );
     expect(scanned.problems.every(({ message }) => message.length > 0)).toBe(true);
     expect(scanned.problems[0]?.message).toBe(
-      'unknown word "skip"; use "fragment" or "exit=<1 to 255>", one of them at most',
+      'unknown word "skip"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
     );
   });
 
@@ -153,8 +153,39 @@ describe('doc sample blocks: reading samples from a page', () => {
     );
   });
 
+  it('[DOCI-09] acceptance DC-09: reference blocks are counted without samples or problems for supported languages', () => {
+    const scanned = scan([
+      ...fenced('ts reference', ['not valid TypeScript']),
+      ...fenced('typescript reference', ['not valid TypeScript']),
+      ...fenced('mts reference', ['not valid TypeScript']),
+      ...fenced('dts reference', ['export declare const value: number;']),
+      ...fenced('', ['plain text']),
+    ]);
+    expect(scanned).toStrictEqual({ samples: [], problems: [], references: 3 });
+  });
+
+  it('[DOCI-10] acceptance DC-10: reference cannot combine with another marker and does not change foreign language errors', () => {
+    const lines = [
+      ...fenced('ts reference exit=2', ['process.exitCode = 2;']),
+      ...fenced('ts reference fragment', ['const value = 1;']),
+      ...fenced('ts fragment reference', ['const value = 1;']),
+      ...fenced('tsx reference', ['const value = 1;']),
+    ];
+    const scanned = scan(lines);
+    expect(scanned.samples).toStrictEqual([]);
+    expect(scanned.problems.map(({ file, line, kind }) => ({ file, line, kind }))).toStrictEqual(
+      [1, 4, 7].map((line) => problem(line, 'marker')).concat(problem(10, 'language')),
+    );
+    expect(scanned.problems.map(({ message }) => message)).toStrictEqual([
+      'unknown word "reference exit=2"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'unknown word "reference fragment"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'unknown word "fragment reference"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'a tsx block is not a sample; write it as ts, or mark it "ts fragment"',
+    ]);
+  });
+
   it('[DX-06] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {
-    const empty = { samples: [], problems: [] };
+    const empty = { samples: [], problems: [], references: 0 };
     expect(scan(['# Page', '', 'Only text.'])).toStrictEqual(empty);
     expect(samplesOfPage(PAGE, '')).toStrictEqual(empty);
     expect(scan(fenced('ts', []))).toStrictEqual(empty);
@@ -197,34 +228,27 @@ describe('doc samples in the agent guide', () => {
     ).toBe(true);
   });
 
-  it('[DX-37] runnable and non-runnable documentation fences contain no Valibot snippets, except the example of the schema README', () => {
+  it('[DX-37] [regression] runnable and non-runnable documentation fences contain no Valibot snippets, except the example of the schema README', () => {
     const matches = sourceFiles(FENCE_SCAN_GLOBS).flatMap((file) => {
       const page = readFileSync(path.join(WORKSPACE, file), 'utf8');
-      const pageScan = samplesOfPage(file, page);
-      const sampleLines = new Set(pageScan.samples.map(({ line }) => line));
-      const problemLines = new Set(pageScan.problems.map(({ line }) => line));
-      return codeFences(page).flatMap(({ info, code, openingLine }) => {
-        const language = info.split(/\s+/u)[0] ?? '';
-        const isParsedSample = sampleLines.has(openingLine) || problemLines.has(openingLine);
-        const isNonRunLanguage = !['ts', 'typescript', 'mts'].includes(language);
-        if (!isParsedSample && !isNonRunLanguage) return [];
-        return VALIBOT_PATTERN.test(code) ? [`${file}: ${info}`] : [];
-      });
+      return codeFences(page).flatMap(({ info, code }) =>
+        VALIBOT_PATTERN.test(code) ? [`${file}: ${info}`] : [],
+      );
     });
     expect(matches).toStrictEqual(['packages/schema/README.md: ts']);
   });
 
   it('[DX-38] the real runner includes the cheat sheet and generated Model samples without problems', () => {
     const report = runDocSamples({ pageRoot: WORKSPACE, workspace: WORKSPACE });
-    const expectedPages = readPages(WORKSPACE, [...SAMPLE_PAGE_GLOBS, GUIDE_GLOB, MODEL]);
+    const expectedPages = readPages(WORKSPACE, SAMPLE_PAGE_GLOBS);
     expect(expectedPages.kind).toBe('ok');
     if (expectedPages.kind !== 'ok') return;
     const guide = expectedPages.value.get(GUIDE) ?? '';
     const model = expectedPages.value.get(MODEL) ?? '';
     const targetSamples =
       samplesOfPage(GUIDE, guide).samples.length + samplesOfPage(MODEL, model).samples.length;
-    expect(SAMPLE_PAGE_GLOBS).toContain(GUIDE_GLOB);
-    expect(SAMPLE_PAGE_GLOBS).toContain(MODEL);
+    expect(SAMPLE_PAGE_GLOBS).toContain(DOCS_GLOB);
+    expect([...expectedPages.value.keys()]).toStrictEqual(expect.arrayContaining([GUIDE, MODEL]));
     expect(report.pages).toBe(expectedPages.value.size);
     expect(report.samples).toBeGreaterThanOrEqual(targetSamples);
     expect(targetSamples).toBeGreaterThan(0);

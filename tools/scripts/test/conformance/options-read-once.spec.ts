@@ -17,6 +17,12 @@ interface OptionSite {
 const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    field: 'key, maxBatch, window',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     field: 'key, capacity',
     provedIn: 'packages/cache/test/options-read-once.spec.ts',
@@ -85,9 +91,15 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
