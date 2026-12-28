@@ -521,7 +521,14 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
+  "intake": {
+    "runnerTakes": true,
+    "skipIdlePass": true,
+    "batch": 10,
+    "setsKinds": true,
+    "readsOnce": true,
+    "clearsEvents": false
+  },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,
