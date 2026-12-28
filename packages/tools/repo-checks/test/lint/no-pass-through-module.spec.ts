@@ -12,6 +12,8 @@ const CANDIDATES = 'ze-factory/domain/claims/src/candidates.ts';
 const RELATIVE_LINE = "export { readSnapshot } from './candidate-snapshot.ts';";
 const PACKAGE_LINE = "export type { BoardRead } from '@better-effect/zf-ports';";
 const OWN_LINE = 'export const limit = 1;';
+const LOAD_LINE = "export {} from './register.ts';";
+const TYPE_LOAD_LINE = "export type {} from './register.ts';";
 const MIXED = [RELATIVE_LINE, OWN_LINE].join('\n');
 const ONLY_PASSES =
   'This file only passes names on: delete the file and import each name from the file that declares it';
@@ -20,12 +22,12 @@ const passThrough = (module: string): string =>
   `This line only passes names on: delete it and import them from "${module}"`;
 
 const findingsOf = (code: string, file: string, root = ROOT) =>
-  lintRule(RULE_NAME, code, path.join(root, file), root).map(
+  lintRule(RULE_NAME, code, path.join(root, file), [], root).map(
     ({ messageId, line, column, message }) => [messageId, line, column, message],
   );
 
 const reportsIn = (code: string, file: string, root = ROOT) =>
-  reportsOfRule(RULE_NAME, code, path.join(root, file), root);
+  reportsOfRule(RULE_NAME, code, path.join(root, file), [], root);
 
 const manifest = (fields: Readonly<Record<string, unknown>>): string => JSON.stringify(fields);
 
@@ -98,5 +100,55 @@ describe('local/no-pass-through-module', () => {
     expect(reportsIn(MIXED, 'outer.ts', root)).toStrictEqual([]);
     expect(reportsIn(MIXED, 'inner/src/inner-named.ts', root)).toStrictEqual([]);
     expect(findingsOf(MIXED, 'inner/src/outer-named.ts', root)).toStrictEqual(reportedLine);
+  });
+
+  it('[PTM-07] an empty list passes no name on, so it is silent alone, repeated and beside own code', () => {
+    for (const lines of [
+      [LOAD_LINE],
+      [TYPE_LOAD_LINE],
+      ["export { /* none */ } from './register.ts';"],
+      [LOAD_LINE, LOAD_LINE],
+      [LOAD_LINE, TYPE_LOAD_LINE],
+      [LOAD_LINE, OWN_LINE],
+      [OWN_LINE, TYPE_LOAD_LINE],
+    ]) {
+      expect(reportsIn(lines.join('\n'), CANDIDATES)).toStrictEqual([]);
+    }
+  });
+
+  it('[PTM-08] an empty list beside a re-export keeps the file, and each line that passes names on is reported', () => {
+    for (const load of [LOAD_LINE, TYPE_LOAD_LINE]) {
+      const after = findingsOf([RELATIVE_LINE, load].join('\n'), CANDIDATES);
+      const around = findingsOf([load, RELATIVE_LINE, load, PACKAGE_LINE].join('\n'), CANDIDATES);
+      expect(after).toStrictEqual(reportedLine);
+      expect(around).toStrictEqual([
+        ['passThrough', 2, 1, passThrough('./candidate-snapshot.ts')],
+        ['passThrough', 4, 1, passThrough('@better-effect/zf-ports')],
+      ]);
+    }
+  });
+
+  it('[PTM-09] a renamed, a default and an inline type name are names that the line passes on', () => {
+    const code = [
+      "export { read as load } from './read.ts';",
+      "export { default } from './main.ts';",
+      "export { type Board } from './board.ts';",
+      OWN_LINE,
+    ].join('\n');
+    expect(findingsOf(code, CANDIDATES)).toStrictEqual([
+      ['passThrough', 1, 1, passThrough('./read.ts')],
+      ['passThrough', 2, 1, passThrough('./main.ts')],
+      ['passThrough', 3, 1, passThrough('./board.ts')],
+    ]);
+  });
+
+  it('[PTM-10] a bare import beside a re-export keeps the file, and the line is reported', () => {
+    const code = [RELATIVE_LINE, "import './register.ts';"].join('\n');
+    expect(findingsOf(code, CANDIDATES)).toStrictEqual(reportedLine);
+  });
+
+  it('[PTM-11] the words of a re-export in a comment or a string are silent', () => {
+    const code = [`// ${RELATIVE_LINE}`, `export const text = "${RELATIVE_LINE}";`].join('\n');
+    expect(reportsIn(code, CANDIDATES)).toStrictEqual([]);
   });
 });
