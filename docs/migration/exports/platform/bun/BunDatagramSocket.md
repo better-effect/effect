@@ -55,7 +55,7 @@ Six hundred lines to send a packet that, by design, may not arrive.
 
 Bind, receive as an async iterator, send, and close with the op:
 
-```ts
+```ts reference
 import { createSocket } from "node:dgram";
 import { on } from "node:events";
 
