@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { HARNESS_ORDER } from '../src/polish/launchers.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 
 const DEFAULTS = {
   install: true,

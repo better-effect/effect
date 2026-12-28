@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { main } from '../src/main.ts';
 import type { Io } from '../src/ports.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { PACKAGES_DIR } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';

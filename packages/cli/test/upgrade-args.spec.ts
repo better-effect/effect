@@ -1,7 +1,8 @@
 import { panic } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { ExitCode } from '../src/exit-codes.ts';
-import { exitCodeOf, parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
+import { exitCodeOf } from '../src/upgrade/run.ts';
 
 describe('[upgrade args]', () => {
   it('[upgrade args] no flags give the defaults', () => {

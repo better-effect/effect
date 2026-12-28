@@ -79,8 +79,12 @@ const TAKEN_FILES = [
   'Deps.ts',
 ];
 
-const layoutAt = async (cwd: string, ports: Ports): Promise<AppLayoutResult> =>
-  valueOfOp(generateAppLayout({ cwd, layout: 'single-app', importStyle: 'packages' }, ports));
+const layoutAt = async (
+  cwd: string,
+  ports: Ports,
+  layout = 'single-app',
+): Promise<AppLayoutResult> =>
+  valueOfOp(generateAppLayout({ cwd, layout, importStyle: 'packages' }, ports));
 
 const appWorld = (files: readonly string[]): FakeWorld =>
   creatingWorld(
@@ -90,6 +94,25 @@ const appWorld = (files: readonly string[]): FakeWorld =>
       ),
     }),
   );
+
+const SIBLING_SOURCE = 'apps/a/src';
+
+async function projectWithEntry(
+  path: string,
+  link: boolean,
+): Promise<{ readonly dir: string; readonly target: string }> {
+  const files: Record<string, string> = {};
+  if (path === SIBLING_SOURCE) {
+    files['apps/a/tsconfig.json'] = '{}';
+    files['apps/b/tsconfig.json'] = '{}';
+    files['apps/b/src/index.ts'] = OWN_MODULE;
+  }
+  if (!link) files[path] = OWN_MODULE;
+  const dir = await makeProject(files);
+  const target = path === 'apps' ? 'apps' : 'src';
+  if (link) await symlink(target, join(dir, path));
+  return { dir, target };
+}
 
 async function problemsIn(dir: string): Promise<readonly string[]> {
   const args = [tscPath, '--noEmit', '-p', 'tsconfig.json'];
@@ -166,5 +189,45 @@ describe('[app-layout] a module of the user under another name', () => {
     expect(result.written).toStrictEqual(['src/config.ts', 'src/deps.ts']);
     expect(result.lines).toContain('init: kept src/Ops');
     expect(world.files.has(at(ROOT, 'src/ops/.gitkeep'))).toBe(false);
+  });
+
+  it('[AL-34] a file or a link without a folder at ops stays in place', async () => {
+    for (const target of [undefined, 'index.ts', 'missing', 'ops']) {
+      const dir = await makeProject(
+        target === undefined ? { ...INDEX, 'src/ops': OWN_MODULE } : INDEX,
+      );
+      const ops = join(dir, 'src', 'ops');
+      if (target !== undefined) await symlink(target, ops);
+      const result = await layoutAt(dir, realPorts);
+      expect(result.stopped).toBeUndefined();
+      expect(result.written).toStrictEqual(APP_FILES.slice(0, 2));
+      expect(result.lines).toStrictEqual([
+        'init: wrote src/config.ts',
+        'init: wrote src/deps.ts',
+        'init: kept src/ops',
+      ]);
+      if (target === undefined) expect(await readFileText(dir, 'src/ops')).toBe(OWN_MODULE);
+      else expect(await readlink(ops)).toBe(target);
+    }
+  });
+
+  it('[AL-35] a file or a self-link at apps or src leaves other apps eligible', async () => {
+    for (const path of ['src', 'apps', SIBLING_SOURCE]) {
+      for (const link of [true, false]) {
+        const { dir, target } = await projectWithEntry(path, link);
+        const layout = path === 'src' ? 'single-app' : 'monorepo';
+        const result = await layoutAt(dir, realPorts, layout);
+        const expected = path === SIBLING_SOURCE ? APP_FILES.map((file) => `apps/b/${file}`) : [];
+        expect(result.stopped, path).toBeUndefined();
+        expect(result.written, path).toStrictEqual(expected);
+        if (path !== SIBLING_SOURCE) {
+          expect(result.lines, path).toStrictEqual([
+            'init: no app layout written (no app folder found)',
+          ]);
+        }
+        if (link) expect(await readlink(join(dir, path))).toBe(target);
+        else expect(await readFileText(dir, path)).toBe(OWN_MODULE);
+      }
+    }
   });
 });

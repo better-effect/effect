@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { idempotentCalls, retryCalls } from '../src/idempotent-marks.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 
 function messageOf(args: readonly string[]): string | undefined {
   const parsed = parseUpgradeArgs(args);

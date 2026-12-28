@@ -129,8 +129,6 @@ export interface UpgradeRecord {
 }
 
 export { MAPPINGS_HASH_UNAVAILABLE };
-export { parseUpgradeArgs } from './upgrade/args.ts';
-export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
 export const upgrade = (
   options: UpgradeOptions,

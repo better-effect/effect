@@ -291,7 +291,9 @@ describe('[app-layout] the stage alone', () => {
     expect(result.lines).toStrictEqual([...WROTE_LINES.slice(0, 2), STOPPED_LINE]);
     expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, 2));
   });
+});
 
+describe('[app-layout] inside upgrade', () => {
   it('[AL-33] upgrade records an unusable ops listing after both writes', async () => {
     const world = pipelineWorld({ 'src/Ops/keep.ts': OWN_CONFIG });
     const { fs } = world.ports;
@@ -322,9 +324,7 @@ describe('[app-layout] the stage alone', () => {
     expect(world.files.get(at(ROOT, 'src/Ops/keep.ts'))).toBe(OWN_CONFIG);
     expect(world.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
   });
-});
 
-describe('[app-layout] inside upgrade', () => {
   it('[AL-09] upgrade notes and formats the files and adds wire to package.json', async () => {
     const world = pipelineWorld();
     const options = pipelineOptions({ stages: REAL_DEPENDENCIES });

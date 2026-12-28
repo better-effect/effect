@@ -163,6 +163,96 @@ describe('[app-layout] another writer', () => {
   });
 });
 
+const NO_FOLDER_CODES = ['ENOENT', 'ENOTDIR', 'ELOOP'];
+const NO_APP = 'init: no app layout written (no app folder found)';
+const INCOMPLETE =
+  'init: the app layout is not complete: the files above stay, and the next run adds the rest';
+
+async function checkFolder(
+  path: string,
+  fault: string,
+  code: string,
+  method = 'list',
+): Promise<void> {
+  const ops = path.endsWith('ops') || path.endsWith('Ops');
+  const held = ops ? `${path}/keep.ts` : 'apps/a/src/keep.ts';
+  const world = appWorld([
+    'apps/a/tsconfig.json',
+    held,
+    'apps/b/tsconfig.json',
+    'apps/b/src/index.ts',
+  ]);
+  const { fs } = world.ports;
+  const atFault = at(ROOT, path);
+  const label = `${method} ${path} ${fault} ${code}`;
+  let reads = 0;
+  const cause = new RangeError(label);
+  Object.defineProperty(cause, 'code', {
+    get: () => {
+      reads += 1;
+      if (fault === 'throwing') return panic(new RangeError('code unavailable'));
+      return fault === 'changing' && reads > 1 ? 'ENOENT' : code;
+    },
+  });
+  const copying = fault === 'length' || fault === '0';
+  const watched: Fs = {
+    ...fs,
+    exists: async (folder) =>
+      method === 'exists' && folder === atFault ? Promise.reject(cause) : fs.exists(folder),
+    list: async (folder) => {
+      if (method !== 'list' || folder !== atFault) return fs.list(folder);
+      if (!copying) return panic(cause);
+      return listAs(['keep.ts'], (_target, key) => (key === fault ? panic(cause) : undefined));
+    },
+  };
+  const result = await valueOfOp(
+    generateAppLayout(
+      { cwd: ROOT, layout: 'monorepo', importStyle: 'packages' },
+      { ...world.ports, fs: watched },
+    ),
+  );
+  expect(reads, label).toBe(copying ? 0 : 1);
+  const kept = fault === 'reject' && NO_FOLDER_CODES.includes(code);
+  checkProgress(world, result, { path, ops, held, label, kept, cause });
+}
+
+interface FolderTrial {
+  readonly path: string;
+  readonly ops: boolean;
+  readonly held: string;
+  readonly label: string;
+  readonly kept: boolean;
+  readonly cause: Error;
+}
+
+function checkProgress(world: FakeWorld, result: AppLayoutResult, trial: FolderTrial): void {
+  const { path, ops, held, label, kept, cause } = trial;
+  const before = ops ? ['apps/a/src/config.ts', 'apps/a/src/deps.ts'] : [];
+  const later = kept && path !== 'apps' ? APP_FILES.map((file) => `apps/b/${file}`) : [];
+  const writes = [...before, ...later];
+  expect(result.written, label).toStrictEqual(writes);
+  expect(world.writes, label).toStrictEqual(writes.map((file) => at(ROOT, file)));
+  expect(world.files.get(at(ROOT, held)), label).toBe(OWN_MODULE);
+  if (kept) {
+    expect(result.stopped, label).toBeUndefined();
+    if (ops) expect(result.lines, label).toContain(`init: kept ${path}`);
+    if (path === 'apps') expect(result.lines, label).toStrictEqual([NO_APP]);
+    return;
+  }
+  expect(result.stopped?.cause, label).toBe(cause);
+  expect(result.lines, label).toStrictEqual(
+    ops ? [...before.map((file) => `init: wrote ${file}`), INCOMPLETE] : [],
+  );
+  for (const file of before) expect(world.files.get(at(ROOT, file)), label).toBeDefined();
+}
+
+async function checkFolderReads(path: string): Promise<void> {
+  for (const code of [...NO_FOLDER_CODES, 'EACCES']) {
+    for (const fault of ['length', '0', 'reject']) await checkFolder(path, fault, code);
+  }
+  for (const fault of ['changing', 'throwing']) await checkFolder(path, fault, 'EACCES');
+}
+
 describe('[app-layout] unusable input', () => {
   it('[AL-26] a list that changes between two reads is read once', async () => {
     const own = ['src/config.tsx', 'src/deps.tsx', 'src/ops/a.ts'];
@@ -200,11 +290,41 @@ describe('[app-layout] unusable input', () => {
       expect(written, String(index)).toStrictEqual([]);
       expect(world.writes, String(index)).toStrictEqual([]);
     }
+    for (const path of ['apps', 'apps/a/src']) await checkFolderReads(path);
+    for (const path of ['apps', 'apps/a/src', 'apps/a/tsconfig.json']) {
+      for (const code of [...NO_FOLDER_CODES, 'EACCES']) {
+        await checkFolder(path, 'reject', code, 'exists');
+      }
+      await checkFolder(path, 'changing', 'EACCES', 'exists');
+      await checkFolder(path, 'throwing', 'EACCES', 'exists');
+    }
+    const repo = appWorld(['apps/a/tsconfig.json', 'apps/a/src/index.ts']);
+    const apps = at(ROOT, 'apps');
+    const repoFs: Fs = {
+      ...repo.ports.fs,
+      list: async (folder) =>
+        folder === apps
+          ? Promise.reject(new RangeError('unreadable apps'))
+          : repo.ports.fs.list(folder),
+    };
+    const result = await valueOfOp(
+      generateAppLayout(
+        { cwd: ROOT, layout: 'monorepo', importStyle: 'packages' },
+        { ...repo.ports, fs: repoFs },
+      ),
+    );
+    expect(errorMessage(result.stopped?.cause)).toBe('unreadable apps');
+    expect(result.written).toStrictEqual([]);
+    expect(repo.writes).toStrictEqual([]);
   });
 
   it('[AL-32] an unusable ops listing after two writes stops with the files kept', async () => {
     const unusable: readonly (readonly [string, () => unknown])[] = [
       ['a rejected read', () => panic(new RangeError('permission denied'))],
+      [
+        'a denied read',
+        () => panic(Object.assign(new RangeError('permission denied'), { code: 'EACCES' })),
+      ],
       ['a null result', () => null],
       [
         'an unreadable name',
@@ -216,6 +336,7 @@ describe('[app-layout] unusable input', () => {
       ],
     ];
     for (const opsName of ['ops', 'Ops']) {
+      await checkFolderReads(`apps/a/src/${opsName}`);
       for (const [title, failList] of unusable) {
         const world = appWorld([`src/${opsName}/keep.ts`]);
         const { fs } = world.ports;
@@ -237,16 +358,16 @@ describe('[app-layout] unusable input', () => {
         const label = `${opsName}: ${title}`;
         expect(faulted, label).toBe(true);
         expect(writesAtFault, label).toStrictEqual([
-          at(ROOT, 'src/deps.ts'),
           at(ROOT, 'src/config.ts'),
+          at(ROOT, 'src/deps.ts'),
         ]);
-        expect(result.written, label).toStrictEqual(['src/deps.ts', 'src/config.ts']);
+        expect(result.written, label).toStrictEqual(['src/config.ts', 'src/deps.ts']);
         expect(errorMessage(result.stopped?.cause), label).toMatch(
           /permission denied|unreadable|could not read/u,
         );
         expect(result.lines, label).toStrictEqual([
-          'init: wrote src/deps.ts',
           'init: wrote src/config.ts',
+          'init: wrote src/deps.ts',
           'init: the app layout is not complete: the files above stay, and the next run adds the rest',
         ]);
         expect(world.files.get(at(ROOT, 'src/deps.ts')), label).toBeDefined();
@@ -289,16 +410,35 @@ describe('[app-layout] unusable input', () => {
       },
     };
     const first = appWorld();
+    const watched: Fs = {
+      ...first.ports.fs,
+      get createText() {
+        reads.push('createText');
+        return first.ports.fs.createText;
+      },
+      get createDir() {
+        reads.push('createDir');
+        return first.ports.fs.createDir;
+      },
+    };
     const ports: Ports = {
       ...realPorts,
       get fs(): Fs {
         reads.push('fs');
-        return first.ports.fs;
+        return watched;
       },
     };
     const { written } = await valueOfOp(generateAppLayout(options, ports));
     expect(written).toStrictEqual(APP_FILES);
-    expect(reads.toSorted()).toStrictEqual(['cwd', 'fs', 'importStyle', 'layout', 'only']);
+    expect(reads.toSorted()).toStrictEqual([
+      'createDir',
+      'createText',
+      'cwd',
+      'fs',
+      'importStyle',
+      'layout',
+      'only',
+    ]);
     const world = appWorld();
     const throwing: AppLayoutOptions = {
       cwd: ROOT,
@@ -308,6 +448,13 @@ describe('[app-layout] unusable input', () => {
       },
     };
     await expect(valueOfOp(generateAppLayout(throwing, world.ports))).rejects.toThrow('unreadable');
+    const broken: Ports = {
+      ...world.ports,
+      get fs(): Fs {
+        return panic(new RangeError('unreadable fs'));
+      },
+    };
+    await expect(valueOfOp(generateAppLayout(options, broken))).rejects.toThrow('unreadable fs');
     expect(world.writes).toStrictEqual([]);
   });
 });
