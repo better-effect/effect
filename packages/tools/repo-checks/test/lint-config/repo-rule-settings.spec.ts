@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { borrowed } from '@better-effect/lint';
+import { borrowed } from '../../../../lint/src/presets.ts';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
@@ -192,7 +192,7 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and make it a warning at the root', () => {
+  it('[IOO-20] the no-io-outside-op settings make it an error at both gates on the sources without the kernel', () => {
     const settings = settingsOfID('no-io-outside-op');
     expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
@@ -202,9 +202,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       files: ['src', 'tool-package-src'],
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    expect(settings).toContainEqual(
-      expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
-    );
+    expect(settings).toContainEqual({
+      gate: 'root',
+      level: 'error',
+      files: ['src', 'tool-package-src'],
+    });
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
     );
@@ -219,12 +221,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
-    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
-      { gate: 'root', level: 'error' },
+  it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
+    expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['ts'] },
     ]);
-    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
   });
 
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
@@ -238,5 +239,16 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(typeImports).toStrictEqual(
       recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
     );
+  });
+
+  it('[NLC-07] airlock-needs-library-call is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
+    const options = [{ airlockDirs: scopeRef('tools-border') }];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
   });
 });
