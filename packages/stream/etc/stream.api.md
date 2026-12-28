@@ -5,18 +5,18 @@
 ```ts
 
 // @public
-export const filter: {
-    <T, S extends T>(predicate: (value: T, index: number) => value is S): Operator<T, S>;
-    <T>(predicate: (value: T, index: number) => unknown): Operator<T, T>;
-};
+export function filter<T, S extends T>(predicate: (value: T, index: number) => value is S): Operator<T, S>;
 
 // @public
-export const fromReadableStream: <T>(stream: ReadableStream<T>) => AsyncIterable<T>;
+export function filter<T>(predicate: (value: T, index: number) => unknown): Operator<T, T>;
 
 // @public
-export const map: <T, B>(project: (value: T, index: number, context: {
+export function fromReadableStream<T>(stream: ReadableStream<T>): AsyncIterable<T>;
+
+// @public
+export function map<T, B>(project: (value: T, index: number, context: {
     readonly signal: AbortSignal;
-}) => B | PromiseLike<B>) => Operator<T, B>;
+}) => B | PromiseLike<B>): Operator<T, B>;
 
 // @public
 export type Operator<T, B> = (source: Source<T>) => AsyncIterable<B>;
@@ -25,12 +25,12 @@ export type Operator<T, B> = (source: Source<T>) => AsyncIterable<B>;
 export type Source<T> = AsyncIterable<T> | Iterable<T> | ReadableStream<T>;
 
 // @public
-export const tap: <T>(effect: (value: T, index: number, context: {
+export function tap<T>(effect: (value: T, index: number, context: {
     readonly signal: AbortSignal;
-}) => unknown) => Operator<T, T>;
+}) => unknown): Operator<T, T>;
 
 // @public
-export const toReadableStream: <T>(source: Source<T>) => ReadableStream<T>;
+export function toReadableStream<T>(source: Source<T>): ReadableStream<T>;
 
 // (No @packageDocumentation comment for this package)
 
