@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isRecord } from '@better-effect/kernel/guards';
 import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
@@ -212,10 +213,6 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
       return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
     })
     .toSorted();
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function child(value: unknown, key: string): unknown {
