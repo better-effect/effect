@@ -1,8 +1,8 @@
 import path from 'node:path';
+import { isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
@@ -151,14 +151,12 @@ async function effective(
     overrideConfig: [HOST, ...set],
   });
   const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const found: unknown = Reflect.get(Object(config), 'rules');
-  return typeof found === 'object' && found !== null
-    ? Object.fromEntries(Object.entries(found))
-    : {};
+  const found = propertyOf(config, 'rules', isRecord);
+  return found === undefined ? {} : Object.fromEntries(Object.entries(found));
 }
 
 function severity(entry: unknown): unknown {
-  return Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+  return Array.isArray(entry) ? entry.at(0) : entry;
 }
 
 function options(entry: unknown): readonly unknown[] {
@@ -231,7 +229,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(severity((await rulesAt(KERNEL_FILE, sources))[`${OURS}/documented`])).toBe(OFF);
     for (const given of [
       { ...SOURCES, blocks },
-      { ...SOURCES, blocks, publicExports: NO_PUBLIC_EXPORTS },
+      { ...SOURCES, blocks, publicExports: {} },
     ]) {
       const plainRules = await rulesAt(CORE_FILE, given);
       expect(options(plainRules[`${OURS}/documented`])).toStrictEqual([border]);
