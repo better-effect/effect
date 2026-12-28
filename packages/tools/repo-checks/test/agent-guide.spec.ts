@@ -3,6 +3,7 @@ import { globSync } from 'node:fs';
 import path from 'node:path';
 import { GENERATED_NAMES, MAPPING } from '@better-effect/lint/internal';
 import { describe, expect, it } from '@rstest/core';
+import ts from 'typescript';
 import { pathExists, readText } from '../../../kernel/test/support/files.ts';
 import { fencedBlocks } from '../../../../tools/scripts/doc-sample-blocks.ts';
 import { SAMPLE_PAGE_GLOBS } from '../../../../tools/scripts/doc-sample-model.ts';
@@ -67,10 +68,35 @@ function cellsOf(line: string): readonly string[] {
 }
 
 function tableOf(heading: string, headers: readonly string[]): readonly (readonly string[])[] {
-  const paragraphs = sectionOf(heading).split(/\n{2,}/u);
-  const table = paragraphs[0] ?? '';
-  expect(paragraphs.filter((paragraph) => paragraph.startsWith('|'))).toStrictEqual([table]);
-  const [head = [], divider = [], ...rows] = table.split('\n').map(cellsOf);
+  const section = sectionOf(heading);
+  const lines = section.split('\n');
+  const starts: number[] = [];
+  let inFence = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    if (/^\s*```/u.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const next = lines[index + 1] ?? '';
+    if (
+      line.startsWith('|') &&
+      line.endsWith('|') &&
+      next.startsWith('|') &&
+      next.endsWith('|') &&
+      cellsOf(next).every((cell) => DIVIDER_CELL.test(cell))
+    ) {
+      starts.push(index);
+    }
+  }
+  expect(starts, `tables in ${heading}`).toHaveLength(1);
+  const tableLines: string[] = [];
+  for (const line of lines.slice(starts[0] ?? 0)) {
+    if (!line.startsWith('|') || !line.endsWith('|')) break;
+    tableLines.push(line);
+  }
+  const [head = [], divider = [], ...rows] = tableLines.map(cellsOf);
   expect(head).toStrictEqual(headers);
   expect(divider).toHaveLength(headers.length);
   expect(divider.filter((cell) => !DIVIDER_CELL.test(cell))).toStrictEqual([]);
@@ -93,6 +119,131 @@ function taskRows(): readonly TaskRow[] {
     const [name = '', packageName = '', example = ''] = cells.map(codeOf);
     return { task, name, packageName, example };
   });
+}
+
+function callsNameInStatement(text: string, name: string): boolean {
+  const source = ts.createSourceFile('agent-guide-example.ts', text, ts.ScriptTarget.Latest, true);
+  if (source.parseDiagnostics.length > 0 || source.statements.length !== 1) return false;
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const { expression } = node;
+      if (
+        (ts.isIdentifier(expression) && expression.text === name) ||
+        (ts.isPropertyAccessExpression(expression) && expression.name.text === name)
+      ) {
+        found = true;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source.statements[0]!);
+  return found;
+}
+
+function hasExport(statement: ts.Statement): boolean {
+  return (
+    (ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined)?.some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    ) ?? false
+  );
+}
+
+function namedCall(statement: ts.Expression, name: string): ts.CallExpression | undefined {
+  return ts.isCallExpression(statement) &&
+    ts.isIdentifier(statement.expression) &&
+    statement.expression.text === name
+    ? statement
+    : undefined;
+}
+
+function airlockSampleIsTyped(sample: string): boolean {
+  const source = ts.createSourceFile(
+    'agent-guide-airlocks.ts',
+    sample,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  if (source.parseDiagnostics.length > 0) return false;
+  const classes = new Map(
+    source.statements
+      .filter(ts.isClassDeclaration)
+      .filter((statement) => statement.name !== undefined)
+      .map((statement) => [statement.name!.text, statement]),
+  );
+  for (const name of ['UniqueViolation', 'DatabaseError']) {
+    const declaration = classes.get(name);
+    const heritage = declaration?.heritageClauses?.flatMap(({ types }) => types) ?? [];
+    const parent = heritage.map(({ expression }) => namedCall(expression, 'NamedError'))[0];
+    const literalName = parent?.arguments[0];
+    if (
+      declaration === undefined ||
+      !hasExport(declaration) ||
+      parent === undefined ||
+      literalName === undefined ||
+      !ts.isStringLiteral(literalName) ||
+      literalName.text !== name
+    ) {
+      return false;
+    }
+  }
+  const union = source.statements.find(
+    (statement): statement is ts.TypeAliasDeclaration =>
+      ts.isTypeAliasDeclaration(statement) && statement.name.text === 'PostgresFailure',
+  );
+  const unionNames =
+    union !== undefined && ts.isUnionTypeNode(union.type)
+      ? union.type.types.map((type) =>
+          ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) ? type.typeName.text : '',
+        )
+      : [];
+  if (
+    union === undefined ||
+    !hasExport(union) ||
+    [...unionNames].sort().join('|') !== 'DatabaseError|UniqueViolation'
+  ) {
+    return false;
+  }
+  const classifier = source.statements.find(
+    (statement): statement is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(statement) && statement.name?.text === 'toPostgresFailure',
+  );
+  const thrown = classifier?.parameters[0];
+  if (
+    classifier === undefined ||
+    thrown === undefined ||
+    !ts.isIdentifier(thrown.name) ||
+    thrown.name.text !== 'thrown' ||
+    thrown.type?.kind !== ts.SyntaxKind.UnknownKeyword ||
+    classifier.type?.getText(source) !== 'PostgresFailure'
+  ) {
+    return false;
+  }
+  const airlockCall = source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap(({ declarationList }) => declarationList.declarations)
+    .map(({ initializer }) =>
+      initializer === undefined ? undefined : namedCall(initializer, 'airlock'),
+    )
+    .find((call) => call !== undefined);
+  const options = airlockCall?.arguments[0];
+  if (options === undefined || !ts.isObjectLiteralExpression(options)) return false;
+  const property = (key: string): ts.Expression | undefined => {
+    const found = options.properties.find(
+      (member): member is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(member) &&
+        ((ts.isIdentifier(member.name) && member.name.text === key) ||
+          (ts.isStringLiteral(member.name) && member.name.text === key)),
+    );
+    return found?.initializer;
+  };
+  const classify = property('classify');
+  return (
+    classify !== undefined &&
+    ts.isIdentifier(classify) &&
+    classify.text === 'toPostgresFailure' &&
+    property('retryOnError')?.kind === ts.SyntaxKind.FalseKeyword
+  );
 }
 
 function samplesOf(text: string): readonly string[] {
@@ -136,7 +287,10 @@ describe('the agent guide', () => {
     expect(tasks).toStrictEqual([...new Set(tasks)]);
     const broken = rows.filter(
       ({ name, packageName, example }) =>
-        name === '' || !PACKAGE_NAME.test(packageName) || !hasWord(example, name),
+        name === '' ||
+        !PACKAGE_NAME.test(packageName) ||
+        !hasWord(example, name) ||
+        !callsNameInStatement(example, name),
     );
     expect(broken).toStrictEqual([]);
     expect(rows.map(({ name }) => name)).toStrictEqual(
@@ -148,7 +302,9 @@ describe('the agent guide', () => {
     const samples = samplesOf(guideText());
     expect(samples).toHaveLength(3);
     const lines = new Set(samples.flatMap((sample) => sample.split('\n')));
-    const missing = taskRows().filter(({ example }) => !lines.has(example));
+    const missing = taskRows().filter(
+      ({ example, name }) => !lines.has(example) || !callsNameInStatement(example, name),
+    );
     expect(missing).toStrictEqual([]);
   });
 
@@ -198,22 +354,14 @@ describe('the agent guide', () => {
     const recipe = sectionOf('Airlocks');
     const samples = samplesOf(recipe);
     expect(samples).toHaveLength(1);
+    expect(airlockSampleIsTyped(samples[0] ?? '')).toBe(true);
     for (const text of [
-      "export class UniqueViolation extends NamedError('UniqueViolation')",
-      "export class DatabaseError extends NamedError('DatabaseError')",
-      'export type PostgresFailure = UniqueViolation | DatabaseError;',
-      'function toPostgresFailure(thrown: unknown): PostgresFailure {',
-      'airlock({ classify: toPostgresFailure, retryOnError: false })',
-    ]) {
-      expect(samples[0]).toContain(text);
-    }
-    for (const text of [
-      '### Outbound calls',
-      '### Inbound calls',
+      /^### Outbound calls\s*$/mu,
+      /^### Inbound calls\s*$/mu,
       '`toDatabaseFailure`',
       '`run(page, { db }, { signal: request.signal })`',
     ]) {
-      expect(recipe).toContain(text);
+      expect(typeof text === 'string' ? recipe : text.test(recipe)).toBe(true);
     }
     const wording = sectionOf('Wording rules');
     for (const text of ['outbound airlock', 'inbound airlock', 'bare noun', 'Unix epoch']) {
