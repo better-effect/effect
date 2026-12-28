@@ -119,6 +119,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     }),
     { gate: 'root', level: 'error', options: [{ unwrapModules: ref('unwrap-modules') }] },
   ],
+  'no-unwrap-alias': bothGates([changedError({ unwrapModules: ref('unwrap-modules') })]),
   'no-floating-promises': [
     on(TS, [{ ignoreVoid: false, ignoreIIFE: false }]),
     changedError({ ignoreVoid: false, ignoreIIFE: false }),

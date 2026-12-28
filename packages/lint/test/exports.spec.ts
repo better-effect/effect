@@ -173,6 +173,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
   'transient-flag': true,
+  'no-unwrap-alias': true,
 };
 
 describe('lint public entry', () => {

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 195 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1588,6 +1588,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 
 - A variable, an import or a parameter is never used
   - Fix: Remove the unused name, as in `import { used }` instead of `import { used, unused }`
+
+## no-unwrap-alias
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `unwrap` is exported under the name `{{name}}`, so a call of `{{name}}` in another file throws the typed failure and `unwrap-at-edges` does not see it
+  - Fix: delete the export `{{name}}` and call `unwrap` from `@better-effect/core` in a border file
 
 ## no-unwrap-as-throw
 

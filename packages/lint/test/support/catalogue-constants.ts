@@ -200,6 +200,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
   'no-ok-flag-union': 'D1 DL-62 and #2702',
+  'no-unwrap-alias': '#2699 and #4408',
 };
 
 export function textsOf(id: string): readonly string[] {

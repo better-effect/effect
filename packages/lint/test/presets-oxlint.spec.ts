@@ -44,15 +44,18 @@ function ruleIdsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
+async function parsedJSON(text: string): Promise<unknown> {
+  const raw = await Promise.resolve(text);
+  return JSON.parse(raw);
+}
+
 async function oxlintRuleIds(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
+  const [parsing] = await Promise.allSettled([parsedJSON(stdout)]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIdsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
@@ -179,8 +182,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(66);
-    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(78);
+    expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(67);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(79);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
