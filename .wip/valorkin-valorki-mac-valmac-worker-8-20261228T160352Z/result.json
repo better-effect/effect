@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T160352Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Refreshed #3775 at 53c0a9a2, removed the completed panic change, preserved promise and telemetry handling, and added type-only import regressions and a value control. Stored all proof diffs and answered both plan review findings.",
+  "verification": "Read inputs/issue.md, issue-comments.json (plan review 5), markers, wip-branch, measurements and prior proof. inputs/plan-base-check.txt exited 1 on the old Base. Rechecked all six changed paths plus CLP-11 at 53c0a9a2ccad94916e4f14f0ec53d1692cfbc4fa. #4995 already fixed declared-panic. inputs/changed-lint.txt exited 0 on 36 baseline files. In inputs/test-report-r1.md, importing core op and calling a parameter op around a throw gave throwInOp instead of silence (ONB-221). Type-only aliases gave autoOpContext instead of silence (OSB-85/86/88/89), and CSB-03/04 wrote use2 instead of preserving use on both passes. Tests-only failures were 52/176, 23/29, 21/23, 15/17, 2/36, 20/23, 4/4 and 0/60. inputs/test-report-r1-2.md passed all 368. inputs/target-runs/r1-3 through r1-9 show both typechecks passed before and after, 16062 lint and 2435 CLI tests passed, and two dot-notation findings in 40 files. Factored out isTypeOnly. inputs/test-report-r2-6.md passed 176+29+23+17+36+23+4+60 with the final patch, preserving the real value control. inputs/target-runs/r2-1 through r2-5 exited 0, changed-lint 40 files/0 findings, both typechecks passed, lint 16062 and CLI 2435 passed. Full pnpm check remains for the PR.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/specs.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/source-a.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/source-b.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
