@@ -140,7 +140,7 @@ async function expectTypedGeneric(failure: string): Promise<void> {
 
 describe('codemod over the calls of a managed runtime', () => {
   it(
-    '[RTC-20] runPromiseExit, runPromise and dispose are rewritten, type-check and stay on a second run @DL-294',
+    '[RTC-20] [regression] runPromiseExit, runPromise and dispose are rewritten, type-check and stay on a second run @DL-294',
     async () => {
       const { dir, text, result } = await migrate(CALLS);
       expect(fromRuntime(text)).toBe(MIGRATED_CALLS);
@@ -154,7 +154,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-21] the migrated calls run, and a failure that is an Error rejects as that error',
+    '[RTC-21] [regression] the migrated calls run, and a failure that is an Error rejects as that error',
     async () => {
       const { dir, text } = await migrate(CALLS);
       expect(text).not.toContain("from 'effect'");
@@ -164,7 +164,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-22] a raw failure, a defect and an abort reject with the values that the guide lists',
+    '[RTC-22] [regression] a raw failure, a defect and an abort reject with the values that the guide lists',
     async () => {
       const { dir } = await migrate(THROWS);
       expect(await typecheck(dir)).toStrictEqual({ code: 0, output: '' });
@@ -178,7 +178,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-23] a runFork leaves the runtime as it is and the report names the call and the fix',
+    '[RTC-23] [regression] a runFork leaves the runtime as it is and the report names the call and the fix',
     async () => {
       const { text, result } = await migrate(`${HEAD}${FORK}\n`);
       expect(fromRuntime(text)).toBe(`${RUNTIME}\n${FORK}\n`);
@@ -197,7 +197,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-25] a generic parameter that can fail is run with no type error',
+    '[RTC-25] [regression] a generic parameter that can fail is run with no type error',
     async () => {
       await expectTypedGeneric('Boom');
     },

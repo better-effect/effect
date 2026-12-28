@@ -158,7 +158,7 @@ describe('mapping table', () => {
     }
   });
 
-  it('[RTC-30] the run and dispose members of a managed runtime have an automatic MAPPING row for migrate-services', () => {
+  it('[RTC-30] [regression] the run and dispose members of a managed runtime have an automatic MAPPING row for migrate-services', () => {
     for (const member of ['runPromise', 'runPromiseExit', 'dispose']) {
       const entry = lookup('ManagedRuntime', member);
       expect(entry?.fix, `ManagedRuntime.${member}`).toBe('auto');
