@@ -225,6 +225,8 @@ export interface CodemodResult {
     //
     // (undocumented)
     readonly formatter?: FormatterName;
+    // (undocumented)
+    readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -526,6 +528,8 @@ export interface FileRecord {
     readonly changed: boolean;
     // (undocumented)
     readonly file: string;
+    // (undocumented)
+    readonly idempotentCallsBefore?: number;
     // (undocumented)
     readonly sha256After: string;
     // (undocumented)
@@ -1179,6 +1183,7 @@ export interface ReportParts {
         readonly file: string;
         readonly sha256Before: string;
         readonly sha256After: string;
+        readonly idempotentCallsBefore?: number;
     }[];
     // (undocumented)
     readonly finishedAt: string;
