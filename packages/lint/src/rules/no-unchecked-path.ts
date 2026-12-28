@@ -9,8 +9,6 @@ import { readingOf } from './no-unchecked-path/user-sources.ts';
 import type { FileReading } from './no-unchecked-path/user-sources.ts';
 import { sourceReaching } from './no-unchecked-path/value-flow.ts';
 
-const RULE_NAME = 'no-unchecked-path';
-
 function check(reading: FileReading, call: NodeRecord): void {
   const found = pathArgumentsOf(reading, call);
   if (found === undefined) return;
@@ -27,12 +25,12 @@ function check(reading: FileReading, call: NodeRecord): void {
 
 export const noUncheckedPathRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: RULE_NAME,
+    name: 'no-unchecked-path',
     meta: {
       type: 'problem',
       schema: [],
       docs: { description: 'Report a user-supplied value that reaches a path argument of fs.' },
-      messages: messagesOf(RULE_NAME),
+      messages: messagesOf('no-unchecked-path'),
     },
     defaultOptions: [],
     createOnce: (context) => {
