@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T191437Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 8 answers review 7 on #941. RED replaces the duplicate isRecord in the kernel entry spec, GREEN keeps the readJSON rename, and the refreshed proof preserves #5073 and #3619. All ten requested suites and changed-lint passed on the planning patch.",
+  "verification": "I read #941, verdict 8161156787, branch and WIP records, the previous proof, the kernel entry and guard files, borrowed rules, rule settings, Node fixture and generated config references. inputs/plan-base-check.txt exited 1 on the old body, listing tools/config/lint/rule-settings.ts (#5073) and tools/lint-fixtures/test/node-rules-config.spec.ts (#3619). Both edits fit e1c0941bc828933aae8c1ff141eb486f6704f1b0. Base refreshed for the director's recheck. inputs/changed-lint.txt exited 1 with 2 findings in 12 files. inputs/target-runs/r1-1-tools-changed-lint.log exited 0 with 0 findings in 19 files on the complete proof.\ninputs/test-report-r1-2.md and case logs show 105 passes, 0 failures. AC1 a subscriber sees four ordered success events. AC2 failures and defects publish the same error once. AC3 an abort preserves its reason. AC4 idle returns the result without reading attempt, with the early return before publication verified in source. AC5 child ends first. AC6 deps stay private. AC7 an error-only listener receives the failure. AC11 changing getters, proxies and concurrent calls retain attempt and outcome. TCH-01–18 cover these in 17 tracing and 5 observer tests, with 7 kernel reader passes. AC8 tagged libraries alone leave portable builds, verified by 17 runtime-entry, 3 runtime-tag, 20 rule-setting and 9 generator tests. AC9 callers retain their contract, with 17 entry and 6 option passes plus prior core hook 8 and 7 in inputs/plan-proof.md. AC10 Node floors passed 4 cases and lint is clean on the proof. Full CI, generated parity, AR-09, samples, Node 24, performance, sizes and built globals remain open on dirty PR #5207.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
