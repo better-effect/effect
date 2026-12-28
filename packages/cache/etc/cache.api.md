@@ -5,7 +5,6 @@
 ```ts
 
 import type { Clock } from '@better-effect/core';
-import { KeyValueStore } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
@@ -70,7 +69,15 @@ export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly 
 // @public
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
-export { KeyValueStore }
+// @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
 
 // @public
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {

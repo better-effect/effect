@@ -18,7 +18,6 @@ import type {
 } from '@better-effect/zf-model';
 import { leasesOf, jobIntervals } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
-import { JOBS } from '@better-effect/zf-registry';
 import { DEFAULT_JOBS, agentIDOf } from '@better-effect/zf-model';
 import type { DirectorFiles, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { JobSummaryInput } from './summary.ts';
@@ -107,7 +106,7 @@ export function readJobs(start: JobStart, deps: JobDeps): Op<JobsRead, CheckFail
     const limits = await ctx.use(
       deps.files.readText(path.join(start.mainClone, start.config.limitsFile)),
     );
-    const { minutes } = jobIntervals(limits ?? '', JOBS);
+    const { minutes } = jobIntervals(limits ?? '');
     const asked: JobsAsked = await ctx.use(
       askJobs(
         {

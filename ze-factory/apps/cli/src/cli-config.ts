@@ -9,7 +9,6 @@ import {
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { JOBS } from '@better-effect/zf-registry';
 import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
@@ -324,12 +323,13 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     cleanRoom: list(root, 'cleanRoom'),
     attemptsFolder: text1(root, 'attemptsFolder', 'attemptsFolder'),
     questionQueue: count(root, 'questionQueue'),
-    jobTasks: Object.fromEntries(
-      JOBS.filter((job) => job.model !== undefined).map(({ name }) => [
-        name,
-        text1(jobs, name, `jobTasks.${name}`),
-      ]),
-    ),
+    jobTasks: {
+      sweep: text1(jobs, 'sweep', 'jobTasks.sweep'),
+      watch: text1(jobs, 'watch', 'jobTasks.watch'),
+      polish: text1(jobs, 'polish', 'jobTasks.polish'),
+      heal: text1(jobs, 'heal', 'jobTasks.heal'),
+      triage: text1(jobs, 'triage', 'jobTasks.triage'),
+    },
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),

@@ -24,9 +24,6 @@ export const SLOWEST_TOOLS = 5;
 export const DETAIL_LENGTH = 100;
 export const BRIEF_LENGTH = 80;
 export const WORKER_BRIEF = Object.freeze(/you are worker ([\w/-]+)/iu);
-export const JOB_BRIEF: Readonly<RegExp> = Object.freeze(
-  /^you are ([a-z][a-z0-9-]{0,19}) \S+, model \S+ job order /iu,
-);
 export const ROLE_PHRASES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   sweep: Object.freeze(['run a sweep', 'continue the sweep']),
   watch: Object.freeze(['watch the team']),
@@ -74,8 +71,6 @@ interface Fold {
 export function slotOf(brief: string): string | undefined {
   const worker = WORKER_BRIEF.exec(brief)?.[1];
   if (worker !== undefined) return worker;
-  const job = JOB_BRIEF.exec(brief)?.[1]?.toLowerCase();
-  if (job !== undefined) return job;
   const text = brief.toLowerCase();
   return Object.entries(ROLE_PHRASES).find(([, phrases]) =>
     phrases.some((phrase) => text.includes(phrase)),

@@ -6,10 +6,10 @@ import {
   UsageError,
   DEFAULT_BASE_REF,
   isHarnessID,
+  JOB_NAMES,
   WORK_STATE_NAMES,
 } from '@better-effect/zf-model';
 import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
-import { JOB_NAMES } from '@better-effect/zf-registry';
 import { reportFlagsOf } from './report-flags.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);

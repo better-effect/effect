@@ -1,5 +1,4 @@
 export { HARNESSES } from './harnesses.ts';
-export { JOB_NAMES, JOBS } from './jobs.ts';
 export { OTEL_ENTRIES, OTEL_PLUGINS, OTEL_TARGETS } from './otel-entries.ts';
 export { probeHost } from './probe.ts';
 export { deniedOfFactories, pluginsOf, targetsOf, telemetryOf } from './registry.ts';

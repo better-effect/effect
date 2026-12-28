@@ -1,17 +1,10 @@
+import { JOB_NAMES } from '@better-effect/zf-model';
 import type { JobName } from '@better-effect/zf-model';
 import { parseJobLease } from '@better-effect/zf-process-rules';
 import { given, newestFirst, timeOf } from './order.ts';
 import type { BoardComment, JobRow } from './types.ts';
 
 type JobLease = NonNullable<ReturnType<typeof parseJobLease>>;
-
-const LISTED_JOBS: readonly JobName[] = Object.freeze([
-  'sweep',
-  'watch',
-  'polish',
-  'heal',
-  'triage',
-]);
 
 export interface LeaseEntry {
   readonly lease: JobLease;
@@ -47,9 +40,5 @@ function rowOf(job: JobName, leases: readonly LeaseEntry[], now: number): JobRow
 
 export function jobRows(sweepComments: readonly BoardComment[], now: number): readonly JobRow[] {
   const leases = jobLeases(sweepComments);
-  const others = liveLeases(leases, now)
-    .map(({ lease }) => lease.job)
-    .filter((job) => !LISTED_JOBS.includes(job));
-  const names = [...LISTED_JOBS, ...new Set(others.toSorted((a, b) => a.localeCompare(b)))];
-  return names.map((job) => rowOf(job, leases, now));
+  return JOB_NAMES.map((job) => rowOf(job, leases, now));
 }

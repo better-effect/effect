@@ -1,4 +1,4 @@
-import type { MappingRow, ReportParts, SiteInput } from '../../src/report-model.ts';
+import type { MappingRow, ReportParts, SiteInput } from '../../src/report.ts';
 
 export const MAPPING: Readonly<Record<string, MappingRow>> = {
   'Effect.sleep': {

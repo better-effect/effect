@@ -15,7 +15,6 @@ export const ZF_TAGS: readonly string[] = Object.freeze([
   'zf:testkit',
   'zf:app',
   'zf:support',
-  'zf:job',
 ]);
 
 const SCOPE_TAG = 'scope:tooling';
@@ -29,7 +28,6 @@ const GROUP_TAGS: Readonly<Record<string, string>> = Object.freeze({
   domain: 'zf:domain',
   apps: 'zf:app',
   support: 'zf:support',
-  jobs: 'zf:job',
 });
 
 const FOLDER_TAGS: Readonly<Record<string, string>> = Object.freeze({

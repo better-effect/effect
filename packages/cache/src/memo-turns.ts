@@ -1,4 +1,4 @@
-import { waitOrAbort } from '@better-effect/kernel/internal';
+import { waitOrAbort } from './memo-persist.ts';
 import type { MemoKey } from './memo.ts';
 
 export interface Turn {

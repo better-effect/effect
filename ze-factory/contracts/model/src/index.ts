@@ -21,7 +21,6 @@ export type {
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
-export type { Independence } from './independence.ts';
 export {
   AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
@@ -326,7 +325,7 @@ export {
   RESTART_VARIABLE,
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
-  JOB_NAME_PATTERN,
+  JOB_NAMES,
   KILL_GRACE_MS,
   LEASE_MS,
   MACHINE_PATTERN,
@@ -452,9 +451,6 @@ export {
   privateRootOf,
   instanceIDOf,
   isHarnessID,
-  isJobName,
-  jobSlotPart,
-  ownValue,
   isoOf,
   leaseUntilOf,
   runFolderOf,
@@ -479,6 +475,7 @@ export type {
   Flags,
   HarnessID,
   HostInfo,
+  Independence,
   JSONValue,
   JobChoice,
   JobLine,

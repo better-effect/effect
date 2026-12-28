@@ -19,10 +19,12 @@ describe('wire sub-op deps', () => {
     });
     const sentinel = { sentinel: true };
 
-    expect(await run(app, sentinel)).toEqual({ kind: 'ok', value: { value: 1 } });
-    expect(received).toStrictEqual([{}, {}]);
+    expect(await run(app, sentinel)).toStrictEqual({ kind: 'ok', value: { value: 1 } });
+    expect(received).toHaveLength(2);
+    expect(received[0]).toStrictEqual({});
+    expect(received[1]).toStrictEqual({});
     expect(received[0]).not.toBe(sentinel);
     expect(received[1]).not.toBe(sentinel);
-    expect(received[1]).not.toBe(received[0]);
+    expect(received[0]).not.toBe(received[1]);
   });
 });

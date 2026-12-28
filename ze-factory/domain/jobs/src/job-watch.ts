@@ -1,12 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { MINUTE_MS, RUN_FILES, tried } from '@better-effect/zf-model';
+import { RUN_FILES, tried } from '@better-effect/zf-model';
 import type { ResultInvalid, StateError, RunRecord } from '@better-effect/zf-model';
 import {
   BLOCKED_PASS_MS,
   MAX_JOB_NUDGES,
+  MINUTE_MS,
   RESULT_PROBLEMS_FILE,
-  minutesOf,
   passLimitMs,
   passStartOf,
   recordOf,
@@ -169,7 +169,7 @@ function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
     const record = recordOf(ports, input.slot);
     const self = record === undefined ? undefined : leaseSelfOf(record);
     if (self === undefined) return;
-    if (overLimit(ports, run, minutesOf(ports.intervals, self.job))) {
+    if (overLimit(ports, run, ports.intervals.minutes[self.job])) {
       await ctx.use(escPass(ports, input.slot));
       await ctx.use(failPass(ports, { ...input, cause: 'pass-too-long' }));
       return;

@@ -4,9 +4,7 @@ import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
 import { Declined, DEFAULT_BASE_REF, WORK_STATE_NAMES } from '@better-effect/zf-model';
-import { vendorLineOf, vendorPairOf } from '@better-effect/zf-job-contract';
-import { isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
-import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
+import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
 import type {
   Answer,
@@ -147,14 +145,12 @@ function decideLines(input: SummaryInput): readonly string[] {
 
 function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
   const slot = jobSlotNameOf(input.prefix, choice.job);
-  const pair = vendorPairOf(JOBS, choice.job);
   const self = {
     slot,
     job: choice.job,
     agentId: input.agentIDOf(slot),
     model: choice.model,
     vendor: choice.vendor,
-    pair,
   };
   const leases = input.leases ?? [];
   const newest = newestLease(leases, choice.job);
@@ -164,17 +160,18 @@ function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
       ? `Lease ${choice.job}: held by this machine until ${newest.leaseUntil}; it keeps the lease after go.`
       : `Lease ${choice.job}: held by ${newest.holder} until ${newest.leaseUntil}; this machine waits as a standby.`;
   }
-  return twin === undefined || pair === undefined
+  return twin === undefined
     ? `Lease ${choice.job}: free; this machine takes it after go.`
-    : `WARN lease ${choice.job}: ${vendorLineOf(pair)} (${twin.holder} uses ${twin.vendor}).`;
+    : `WARN lease ${choice.job}: ${VENDOR_LINE} (${twin.holder} uses ${twin.vendor}).`;
 }
 
 export function jobSummaryLines(input: JobSummaryInput): readonly string[] {
   if (input.choices.length === 0) {
-    const held = input.saved.flatMap(({ job }) => (JOB_NAMES.includes(job) ? [job] : []));
-    return held.length === 0
+    return input.saved.length === 0
       ? []
-      : [`Jobs: off. A lease of this machine for ${held.join(', ')} is released after go.`];
+      : [
+          `Jobs: off. A lease of this machine for ${input.saved.map((line) => line.job).join(', ')} is released after go.`,
+        ];
   }
   return [
     ...input.choices.map(

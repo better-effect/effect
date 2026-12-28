@@ -1,6 +1,6 @@
 # CallSpec
 
-Holds the error and dependency type expressions inferred for a call.
+No summary yet.
 
 ```dts
 export interface CallSpec {

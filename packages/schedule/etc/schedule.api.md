@@ -8,63 +8,12 @@ import type { AnyOp } from '@better-effect/core';
 import type { Deps } from '@better-effect/core';
 import type { ErrorOf } from '@better-effect/core';
 import type { Idempotent } from '@better-effect/core';
-import type { KeyValueStore } from '@better-effect/core';
-import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { Policy } from '@better-effect/kernel';
 import { PolicyInfo } from '@better-effect/kernel';
 import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
-
-// @public
-export function breaker(options?: BreakerOptions): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
-
-// @public
-export const BREAKER_DEFAULTS: Readonly<{
-    readonly failureThreshold: 5;
-    readonly open: 30000;
-    readonly halfOpenTrials: 1;
-}>;
-
-// @public
-export type BreakerOptions = {
-    readonly failureThreshold?: number;
-    readonly open?: number;
-    readonly halfOpenTrials?: number;
-} & ({
-    readonly store?: undefined;
-    readonly key?: undefined;
-} | {
-    readonly store: KeyValueStore<BreakerRecord>;
-    readonly key: string;
-});
-
-// @public
-export interface BreakerRecord {
-    // (undocumented)
-    readonly failures: number;
-    // (undocumented)
-    readonly openedAt: number;
-    // (undocumented)
-    readonly period: number;
-    // (undocumented)
-    readonly state: 'closed' | 'open' | 'half-open';
-    // (undocumented)
-    readonly successes: number;
-    // (undocumented)
-    readonly trials: readonly number[];
-}
-
-// Warning: (ae-forgotten-export) The symbol "CircuitOpen_base" needs to be exported by the entry point index.d.ts
-//
-// @public
-export class CircuitOpen extends CircuitOpen_base<{
-    readonly retryAfter: number;
-    readonly key?: string;
-    readonly message?: string;
-}> {
-}
 
 // @public
 export const DEFAULT_EXPONENTIAL_FACTOR = 2;

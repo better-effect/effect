@@ -1,10 +1,5 @@
 import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import {
-  HARNESS_ID_PATTERN,
-  JOB_NAME_PATTERN,
-  STATE_VERSION,
-  WORK_STATE_NAMES,
-} from './constants.ts';
+import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
 import type { HoldBy } from './cooldown.ts';
@@ -82,8 +77,6 @@ const ENVIRONMENT_END = Object.freeze(
   record({ at: text(), cause: text(), issue: whole() }, ['issue']),
 );
 const HARNESS_ID = HARNESS_ID_PATTERN.source;
-const JOB_NAME = JOB_NAME_PATTERN.source;
-const ROLE = `^worker$|${JOB_NAME}`;
 
 const WORKTREE = Object.freeze(
   orNullRecord({
@@ -231,7 +224,7 @@ const SLOT = Object.freeze(
     {
       slot: { type: 'string', pattern: SLOT_NAME },
       agentId: text(),
-      role: { type: 'string', pattern: ROLE },
+      role: choice(['worker', ...JOB_NAMES]),
       harness: { type: 'string', pattern: HARNESS_ID },
       model: text(),
       vendor: text(),
@@ -340,7 +333,7 @@ export const ANSWER_SCHEMA = Object.freeze(
       ),
       jobs: listOf(
         record({
-          job: { type: 'string', pattern: JOB_NAME },
+          job: choice(JOB_NAMES),
           harness: { type: 'string', pattern: HARNESS_ID },
           model: text(),
           everyMinutes: whole(),

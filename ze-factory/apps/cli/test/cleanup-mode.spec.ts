@@ -14,7 +14,7 @@ import {
   sampleState,
 } from '@better-effect/zf-testkit';
 import { parseFlags } from '../src/cli.ts';
-import type { ContributeEnd } from '../src/cli-types.ts';
+import type { ContributeEnd } from '../src/cli.ts';
 import { cleanupLine } from '../src/cleanup-mode.ts';
 import { CONFIG_FILE, filesOf, started, USER_HOME, WITH_CONFIG } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';

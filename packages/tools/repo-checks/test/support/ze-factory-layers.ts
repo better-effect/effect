@@ -20,12 +20,11 @@ const DOMAIN_ORDER: readonly string[] = Object.freeze([
   'jobs',
   'director',
 ]);
-const SIBLING_GROUPS: readonly string[] = Object.freeze(['harnesses', 'adapters', 'jobs']);
+const SIBLING_GROUPS: readonly string[] = Object.freeze(['harnesses', 'adapters']);
 const DIRECTOR_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
   'adapters',
   'harnesses',
   'apps',
-  'jobs',
 ]);
 const CONTRACT_GROUP = 'contracts';
 const CONTRACT_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
@@ -34,7 +33,6 @@ const CONTRACT_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
   'adapters',
   'apps',
   'harnesses',
-  'jobs',
 ]);
 const TOOLS_PREFIX = '@better-effect/tools-';
 const NODE_IO = /^(?:node:)?(?:fs|child_process|net)(?:\/.*)?$/u;

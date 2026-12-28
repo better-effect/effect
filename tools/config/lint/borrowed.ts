@@ -287,14 +287,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
     },
     {
-      id: 'local/no-loop-only-expect',
-      host: ESLINT,
-      internal: [
-        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
-        { ...CHANGED_ON, files: SPEC_FILES },
-      ],
-    },
-    {
       id: 'local/no-constant-restatement',
       host: OXLINT,
       internal: [

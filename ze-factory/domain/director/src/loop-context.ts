@@ -53,7 +53,6 @@ import type { Result } from '@better-effect/kernel';
 import type { RunSummary, StopSignal, Steps } from './steps.ts';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
@@ -117,7 +116,6 @@ export interface LoopDeps {
   readonly host: HostInfo;
   readonly env: Environment;
   readonly harnesses: readonly HarnessPlugin[];
-  readonly jobPlugins: readonly JobPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (

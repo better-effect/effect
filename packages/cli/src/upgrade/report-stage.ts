@@ -10,9 +10,8 @@ import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
-import { buildReport, renderMarkdown } from '../report.ts';
-import { REPORT_DIR } from '../report-model.ts';
-import type { DependencyRecord, MappingRow, SiteInput } from '../report-model.ts';
+import { REPORT_DIR, buildReport, renderMarkdown } from '../report.ts';
+import type { DependencyRecord, MappingRow, SiteInput } from '../report.ts';
 import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
 import { followSites } from '../site-positions.ts';
@@ -135,13 +134,6 @@ function dependenciesOf(
   };
 }
 
-type CallsBefore = Pick<ReportOf['files'][number], 'idempotentCallsBefore'>;
-
-function callsBeforeOf(codemod: CodemodResult, file: string): CallsBefore {
-  const count = codemod.idempotentCallsBefore?.get(file);
-  return count === undefined ? {} : { idempotentCallsBefore: count };
-}
-
 function changedSources(inputs: ReportInputs): readonly string[] {
   return inputs.sourceAfter.filter(
     (file) => inputs.hashBefore.get(file) !== inputs.hashAfter.get(file),
@@ -200,7 +192,6 @@ const buildRunReport = (run: Run, inputs: ReportInputs): Op<ReturnType<typeof bu
         file,
         sha256Before: inputs.hashBefore.get(file) ?? '',
         sha256After: inputs.hashAfter.get(file) ?? '',
-        ...callsBeforeOf(inputs.codemod, file),
       })),
       sites,
       mapping: rows,

@@ -4,7 +4,7 @@ import { ok, run } from '@better-effect/kernel';
 import { contribute } from '../src/cli.ts';
 import { TEST_PRICES } from './support/prices.ts';
 import { NO_SPANS } from './support/start-rig.ts';
-import type { ContributeDeps, ContributeEnd } from '../src/cli-types.ts';
+import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { runPlan } from '../src/contribute-run.ts';
 import type { GoEnd } from '../src/contribute-run.ts';
@@ -30,7 +30,6 @@ import { memoryAttempts } from '@better-effect/zf-effects/testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';
 import { memoryLanes } from '@better-effect/zf-heavy-queue';
-import { JOBS } from '@better-effect/zf-registry';
 
 const CONFIG_FILE = '/cfg/agent-director.json';
 const CONFIG = sampleConfig();
@@ -150,7 +149,6 @@ async function dryMain(
     host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },
     env: {},
     harnesses: fakeHarnesses({}),
-    jobPlugins: JOBS,
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     attempts: () => memoryAttempts(),

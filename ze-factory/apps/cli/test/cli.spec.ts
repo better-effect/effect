@@ -11,7 +11,7 @@ import { mainCloneOf } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
 import { pricesChecked, TEST_PRICES } from './support/prices.ts';
 import { GIT_ENVIRONMENT, sh } from './support/git-fixture.ts';
-import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli-types.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
 import {

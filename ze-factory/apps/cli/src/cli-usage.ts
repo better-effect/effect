@@ -1,5 +1,3 @@
-import { JOB_NAMES } from '@better-effect/zf-registry';
-
 export const USAGE: string = Object.freeze(
   [
     'Usage: pnpm contribute [flags]',
@@ -23,7 +21,7 @@ export const USAGE: string = Object.freeze(
     '  --first <n,n>                work the listed items first',
     '  --only <n,n>                 work only the listed items',
     '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
-    `  --jobs <name,name>           also run the single-job slots: ${JOB_NAMES.join(', ')}`,
+    '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal, triage',
     '  --hc "<command>"             the command that reaches herdr-core (default: hc connect)',
     '  --space <id>                 the Herdr space where the slot terminals show as tabs (default: AGENT_DIRECTOR_SPACE, or the space of this terminal, or the name of the repository)',
     '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',

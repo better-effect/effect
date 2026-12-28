@@ -25,9 +25,10 @@ import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
-import type { ContributeDeps, ContributeError, PriceSource } from './cli-types.ts';
+import type { ContributeDeps, ContributeError } from './cli.ts';
 import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
+import type { PriceSource } from './cli-types.ts';
 
 export const NO_SCRATCH = 'scratch';
 

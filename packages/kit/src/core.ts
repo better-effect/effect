@@ -68,7 +68,6 @@ export type {
   IdSource,
   Idempotent,
   Intersect,
-  KeyValueStore,
   MainArgs,
   MainContext,
   MainOptions,

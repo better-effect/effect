@@ -37,9 +37,6 @@
     },
     {
       "path": "../../support/testkit/tsconfig.lib.json"
-    },
-    {
-      "path": "../../contracts/job/tsconfig.lib.json"
     }
   ]
 }

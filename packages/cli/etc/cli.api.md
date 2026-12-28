@@ -10,7 +10,6 @@ import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
-import type { Result } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
@@ -225,8 +224,6 @@ export interface CodemodResult {
     //
     // (undocumented)
     readonly formatter?: FormatterName;
-    // (undocumented)
-    readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -528,8 +525,6 @@ export interface FileRecord {
     readonly changed: boolean;
     // (undocumented)
     readonly file: string;
-    // (undocumented)
-    readonly idempotentCallsBefore?: number;
     // (undocumented)
     readonly sha256After: string;
     // (undocumented)
@@ -935,7 +930,13 @@ export const NOISE_CV = 0.05;
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public (undocumented)
-export type ParsedCheckArgs = Result<CheckOptions, string>;
+export type ParsedCheckArgs = {
+    readonly ok: true;
+    readonly options: CheckOptions;
+} | {
+    readonly ok: false;
+    readonly message: string;
+};
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
@@ -1183,7 +1184,6 @@ export interface ReportParts {
         readonly file: string;
         readonly sha256Before: string;
         readonly sha256After: string;
-        readonly idempotentCallsBefore?: number;
     }[];
     // (undocumented)
     readonly finishedAt: string;

@@ -9,7 +9,7 @@ import type { PriceCheck } from './price-check.ts';
 import { firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
-import type { AskDeps } from './ask-kit.ts';
+import type { AskDeps } from './choose.ts';
 import { earlyRun, readConfig } from './cli-modes.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
@@ -45,6 +45,15 @@ import { checkLine, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput, SummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
+
+export { CONFIG_MISSING, noDirectorLine } from './cli-modes.ts';
+export type {
+  ContributeDeps,
+  ContributeEnd,
+  ContributeError,
+  PriceSource,
+  SlotName,
+} from './cli-types.ts';
 
 function sourceOf(deps: ContributeDeps): HarnessSource {
   return {

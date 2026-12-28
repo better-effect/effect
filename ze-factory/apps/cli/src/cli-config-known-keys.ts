@@ -8,10 +8,7 @@ type KnownEntry<Value> = [Value] extends [Plain]
   : Value extends readonly (infer Item)[]
     ? 'own-reader' | { readonly each: KnownKeys<Item> }
     : string extends keyof Value
-      ?
-          | 'own-reader'
-          | { readonly each: KnownKeys<Value[keyof Value]> }
-          | { readonly keys: Readonly<Record<string, 'value'>> }
+      ? 'own-reader' | { readonly each: KnownKeys<Value[keyof Value]> }
       : 'own-reader' | { readonly keys: KnownKeys<Value> };
 
 export type KnownKeys<Section> = {

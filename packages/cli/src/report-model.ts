@@ -65,7 +65,6 @@ export interface FileRecord {
   readonly changed: boolean;
   readonly sha256Before: string;
   readonly sha256After: string;
-  readonly idempotentCallsBefore?: number;
   readonly sites: readonly SiteRecord[];
 }
 
@@ -151,7 +150,6 @@ export interface ReportParts {
     readonly file: string;
     readonly sha256Before: string;
     readonly sha256After: string;
-    readonly idempotentCallsBefore?: number;
   }[];
   readonly sites: readonly SiteInput[];
   readonly mapping: Readonly<Record<string, MappingRow>>;

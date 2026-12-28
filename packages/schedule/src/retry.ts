@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
@@ -15,9 +15,9 @@ import type {
   Op,
   OpContext,
   Result,
+  RunContext,
   ValueOf,
 } from '@better-effect/core';
-import { withEnvironment } from './environment.ts';
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
@@ -61,6 +61,12 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
     : O extends Idempotent
       ? []
       : [markTheOpIdempotent: never];
+
+const readEnvironment = Object.freeze(
+  op('environment')(async function environment(c) {
+    return await Promise.resolve(c);
+  }),
+);
 
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | PromiseLike<boolean> {
   if (on === undefined) return true;
@@ -171,7 +177,10 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
     return panic(new RangeError(INVALID_DELAY_MESSAGE));
   }
-  return withEnvironment<A, E, R>(async (deps, ctx, rc) => {
+  return async (deps: R, ctx?: RunContext) => {
+    const seen = await readEnvironment({}, ctx);
+    if (seen.kind !== 'ok') return seen;
+    const rc = seen.value;
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
@@ -184,5 +193,5 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }
-  });
+  };
 }

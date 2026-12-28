@@ -151,7 +151,7 @@ function unblockOf(c: WiringContext): Pick<JobPorts, 'unblock'> {
 }
 
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
-  const intervals = jobIntervals(c.knowledge.limitsText, c.deps.jobPlugins);
+  const intervals = jobIntervals(c.knowledge.limitsText);
   return {
     state: c.cell,
     tracker: c.tracker,
@@ -176,7 +176,6 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
     },
     ...unblockOf(c),
-    plugins: c.deps.jobPlugins,
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

@@ -1,5 +1,4 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
-import { JOBS } from '@better-effect/zf-registry';
 import type { KnownKeys } from './cli-config-known-keys.ts';
 
 type KnownKeyEntry =
@@ -100,9 +99,7 @@ export function knownKeys(): KeyTable {
     attemptsFolder: 'value',
     questionQueue: 'value',
     jobTasks: {
-      keys: Object.fromEntries(
-        JOBS.filter((job) => job.model !== undefined).map(({ name }) => [name, 'value' as const]),
-      ),
+      keys: { sweep: 'value', watch: 'value', polish: 'value', heal: 'value', triage: 'value' },
     },
     selfPaths: 'value',
     harnesses: 'value',

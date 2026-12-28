@@ -1,5 +1,5 @@
 import { ok } from '@better-effect/kernel';
-import type { PriceSource } from '../../src/cli-types.ts';
+import type { PriceSource } from '../../src/cli.ts';
 
 const RATES = Object.freeze({ input: 1, cachedInput: 0.1, output: 5 });
 

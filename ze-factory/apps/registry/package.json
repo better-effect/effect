@@ -22,7 +22,6 @@
     "@better-effect/zf-harness-contract": "workspace:*",
     "@better-effect/zf-harness-grok": "workspace:*",
     "@better-effect/zf-harness-opencode": "workspace:*",
-    "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-session-host-contract": "workspace:*",
     "@better-effect/zf-session-host-herdr": "workspace:*"

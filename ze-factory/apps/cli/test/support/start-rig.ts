@@ -15,7 +15,7 @@ import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testki
 import type { Command, GitExtras } from '@better-effect/zf-model';
 import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
-import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli-types.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
 import { HARNESSES } from '../../src/harnesses.ts';
 import { TEST_PRICES } from './prices.ts';
 import { world } from './check-world.ts';

@@ -26,6 +26,20 @@ import type {
 import type { ToolingChange } from './types.ts';
 import { projectBenchLines } from './report-project-benches.ts';
 
+export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
+export type {
+  Confidence,
+  DependencyRecord,
+  FileRecord,
+  MappingRow,
+  MigrationReport,
+  ReportParts,
+  SiteInput,
+  SiteOutcome,
+  SiteRecord,
+  TargetKind,
+} from './report-model.ts';
+
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
 
@@ -75,11 +89,6 @@ function siteProblems(
   return problems;
 }
 
-function callsBeforeOf(entry: ReportParts['files'][number] | undefined): Partial<FileRecord> {
-  const count = entry?.idempotentCallsBefore;
-  return count === undefined ? {} : { idempotentCallsBefore: count };
-}
-
 function fileRecords(
   scanned: ReportParts['files'],
   byFile: ReadonlyMap<string, SiteRecord[]>,
@@ -93,7 +102,6 @@ function fileRecords(
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
     sha256After: hashes.get(file)?.sha256After ?? '',
-    ...callsBeforeOf(hashes.get(file)),
     sites: byFile.get(file) ?? [],
   }));
 }

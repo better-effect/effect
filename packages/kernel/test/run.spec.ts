@@ -58,10 +58,8 @@ describe('core/run', () => {
       await Promise.resolve();
       return deps.n * 2;
     });
-    const signals: unknown[] = [];
     const spy = asOp<number, never, { n: number }>(async (options) => {
       seen.push(options);
-      signals.push(options?.signal);
       return callWith(doubled, options);
     });
     const controller = abortController();
@@ -73,8 +71,12 @@ describe('core/run', () => {
     expect(seen).toHaveLength(2);
     expect(seen[0]).toMatchObject({ deps: { n: 4 } });
     expect(seen[1]).toMatchObject({ deps: { n: 4 } });
-    expect(signals[0]).toBe(controller.signal);
-    expect(signals[1]).toBe(controller.signal);
+    expect(
+      typeof seen[0] === 'object' && seen[0] !== null ? Reflect.get(seen[0], 'signal') : undefined,
+    ).toBe(controller.signal);
+    expect(
+      typeof seen[1] === 'object' && seen[1] !== null ? Reflect.get(seen[1], 'signal') : undefined,
+    ).toBe(controller.signal);
   });
 
   it('[B-Effect-coreconc01-06] run without deps when none are required', async () => {
@@ -134,7 +136,7 @@ describe('core/run', () => {
     const one = op('one')(async () => await Promise.resolve(1));
     const [settled] = await Promise.allSettled([run(one, {}, context)]);
     expect(settled.status).toBe('fulfilled');
-    expectDefect(settled.status === 'fulfilled' ? settled.value : ok(settled.status), thrown);
+    if (settled.status === 'fulfilled') expectDefect(settled.value, thrown);
   });
 
   it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {

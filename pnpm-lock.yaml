@@ -1179,9 +1179,6 @@ importers:
       '@better-effect/zf-host-node':
         specifier: workspace:*
         version: link:../../adapters/host-node
-      '@better-effect/zf-job-contract':
-        specifier: workspace:*
-        version: link:../../contracts/job
       '@better-effect/zf-jobs':
         specifier: workspace:*
         version: link:../../domain/jobs
@@ -1310,9 +1307,6 @@ importers:
       '@better-effect/zf-harness-opencode':
         specifier: workspace:*
         version: link:../../harnesses/opencode
-      '@better-effect/zf-job-contract':
-        specifier: workspace:*
-        version: link:../../contracts/job
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1429,12 +1423,6 @@ importers:
         specifier: 'catalog:'
         version: 1.9.1
 
-  ze-factory/contracts/job:
-    dependencies:
-      '@better-effect/zf-model':
-        specifier: workspace:*
-        version: link:../model
-
   ze-factory/contracts/model:
     dependencies:
       '@better-effect/core':
@@ -1539,9 +1527,6 @@ importers:
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../heavy-queue
-      '@better-effect/zf-job-contract':
-        specifier: workspace:*
-        version: link:../../contracts/job
       '@better-effect/zf-jobs':
         specifier: workspace:*
         version: link:../jobs
@@ -1675,9 +1660,6 @@ importers:
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
-      '@better-effect/zf-job-contract':
-        specifier: workspace:*
-        version: link:../../contracts/job
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
