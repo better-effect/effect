@@ -4,6 +4,7 @@ import {
   asRecord,
   descendantNodes,
   identifierName,
+  isInside,
   isMemberPropertyName,
   isRecord,
   nodesOf,
@@ -13,7 +14,7 @@ import {
 import type { NodeRecord } from '../kit/ast.ts';
 import type { ScopeVariable } from '../kit/core-callee.ts';
 import {
-  contextAccessOf,
+  accessOfParam,
   createCoreImports,
   enclosingFunction,
   isContextCallee,
@@ -39,6 +40,14 @@ const PORTABLE_NODES: ReadonlySet<string> = new Set([
   'UnaryExpression',
 ]);
 const LATE_DEFINITIONS: ReadonlySet<string> = new Set(['ClassName', 'TSEnumName', 'Variable']);
+const CALLEE_WRAPPERS: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSInstantiationExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
 
 interface RuleFile {
   readonly context: Context;
@@ -66,8 +75,13 @@ function awaitedIn(statement: NodeRecord): unknown {
   return isRecord(expression) && expression['type'] === 'AwaitExpression' ? expression : undefined;
 }
 
+function runtimeParameters(fn: NodeRecord): readonly NodeRecord[] {
+  const params = nodesOf(fn['params']);
+  return identifierName(params[0]) === 'this' ? params.slice(1) : params;
+}
+
 function sleepDelayIn(body: NodeRecord): NodeRecord | undefined {
-  const access = contextAccessOf(body, SLEEP_MEMBER);
+  const access = accessOfParam(runtimeParameters(body)[0], SLEEP_MEMBER);
   const value = onlyValueOf(body);
   const call = value?.['type'] === 'AwaitExpression' ? value['argument'] : value;
   if (access === undefined || !isRecord(call) || call['type'] !== 'CallExpression')
@@ -85,49 +99,184 @@ function delayOfBuild(node: NodeRecord, core: CoreImports): NodeRecord | undefin
   return body !== undefined && isFunctionNode(body) ? sleepDelayIn(body) : undefined;
 }
 
+function plainParameter(param: NodeRecord, name: string): boolean {
+  return param['type'] === 'Identifier' && param['name'] === name;
+}
+
 function parameterIndexOf(delay: NodeRecord, helper: NodeRecord, { sourceCode }: Context): number {
   const name = identifierName(delay);
   if (name === undefined) return -1;
   const here = visibleVariable(scopeAt(sourceCode, delay), name);
   if (here !== visibleVariable(scopeAt(sourceCode, helper), name)) return -1;
-  return listOf(helper['params']).findIndex((param) => identifierName(param) === name);
+  return runtimeParameters(helper).findIndex((param) => plainParameter(param, name));
+}
+
+function argumentAt(call: NodeRecord, index: number): NodeRecord | undefined {
+  const passed = nodesOf(call['arguments']).slice(0, index + 1);
+  if (passed.some((argument) => argument['type'] === 'SpreadElement')) return undefined;
+  return passed[index];
+}
+
+function writeBetween(
+  reference: ScopeVariable['references'][number],
+  capturedAt: number,
+  raceAt: number,
+): boolean {
+  if (!reference.isWrite() || !isRecord(reference.identifier)) return false;
+  const [at] = rangeOf(reference.identifier);
+  return at > capturedAt && at < raceAt;
+}
+
+function writtenBetween(variable: ScopeVariable, capture: NodeRecord, race: NodeRecord): boolean {
+  const [, capturedAt] = rangeOf(capture);
+  const [raceAt] = rangeOf(race);
+  return variable.references.some((reference) => writeBetween(reference, capturedAt, raceAt));
+}
+
+function preservesCapture(
+  argument: NodeRecord,
+  capture: NodeRecord,
+  race: NodeRecord,
+  { sourceCode }: Context,
+): boolean {
+  const value = unwrapped(argument);
+  if (value?.['type'] === 'Literal') return true;
+  const name = value === undefined ? undefined : identifierName(value);
+  if (name === undefined) return false;
+  const variable = visibleVariable(scopeAt(sourceCode, value), name);
+  return variable !== undefined && !writtenBetween(variable, capture, race);
 }
 
 function passedDelay(
   delay: NodeRecord,
   helper: NodeRecord,
   call: NodeRecord,
+  race: NodeRecord,
   context: Context,
+  capture: NodeRecord | undefined,
 ): Sleeper {
   const index = parameterIndexOf(delay, helper, context);
   if (index === -1) return { delay };
-  const passed = nodesOf(call['arguments']).slice(0, index + 1);
-  const spread = passed.some((argument) => argument['type'] === 'SpreadElement');
-  return { delay: spread ? undefined : passed[index] };
+  const argument = argumentAt(call, index);
+  if (argument === undefined) return { delay: undefined };
+  if (capture !== undefined && !preservesCapture(argument, capture, race, context)) {
+    return { delay: undefined };
+  }
+  return { delay: argument };
 }
 
-function helperSleeperOf(call: NodeRecord, { context, core }: RuleFile): Sleeper | undefined {
+function helperSleeperOf(
+  call: NodeRecord,
+  race: NodeRecord,
+  capture: NodeRecord | undefined,
+  { context, core }: RuleFile,
+): Sleeper | undefined {
   const helper = localBindingOf(context, call['callee'])?.value;
   if (helper === undefined || !isFunctionNode(helper)) return undefined;
   const built = onlyValueOf(helper);
   const delay = built === undefined ? undefined : delayOfBuild(built, core);
-  return delay === undefined ? undefined : passedDelay(delay, helper, call, context);
+  return delay === undefined ? undefined : passedDelay(delay, helper, call, race, context, capture);
 }
 
-function sleeperOf(racer: NodeRecord, file: RuleFile): Sleeper | undefined {
-  const value = localBindingOf(file.context, racer)?.value ?? unwrapped(racer);
+function sleeperOf(racer: NodeRecord, race: NodeRecord, file: RuleFile): Sleeper | undefined {
+  const stored = localBindingOf(file.context, racer)?.value;
+  const value = stored ?? unwrapped(racer);
   if (value?.['type'] !== 'CallExpression') return undefined;
   const inline = delayOfBuild(value, file.core);
-  return inline === undefined ? helperSleeperOf(value, file) : { delay: inline };
+  const captured = stored?.['type'] === 'CallExpression' ? stored : undefined;
+  return inline === undefined ? helperSleeperOf(value, race, captured, file) : { delay: inline };
+}
+
+function isCalleeOf(node: NodeRecord, kind: string): boolean {
+  let current = node;
+  let parent = parentOf(current);
+  while (parent !== undefined && CALLEE_WRAPPERS.has(String(parent['type']))) {
+    current = parent;
+    parent = parentOf(current);
+  }
+  return parent?.['type'] === kind && parent['callee'] === current;
+}
+
+function constructedImmediately(fn: NodeRecord): boolean {
+  const method = parentOf(fn);
+  if (method === undefined) return false;
+  if (method['kind'] !== 'constructor' || method['value'] !== fn) return false;
+  const body = parentOf(method);
+  if (body?.['type'] !== 'ClassBody') return false;
+  const klass = parentOf(body);
+  return klass !== undefined && isCalleeOf(klass, 'NewExpression');
+}
+
+function leavesImmediately(fn: NodeRecord): boolean {
+  return isCalleeOf(fn, 'CallExpression') || constructedImmediately(fn);
+}
+
+function executionBarrier(node: NodeRecord): NodeRecord | undefined {
+  let current = enclosingFunction(node);
+  while (current !== undefined && leavesImmediately(current)) {
+    current = enclosingFunction(current);
+  }
+  return current;
+}
+
+function runsDuring(fn: NodeRecord, race: NodeRecord): boolean {
+  let current = enclosingFunction(race);
+  while (current !== undefined && current !== fn && leavesImmediately(current)) {
+    current = enclosingFunction(current);
+  }
+  return current === fn;
+}
+
+function elementContaining(elements: readonly NodeRecord[], name: unknown): NodeRecord | undefined {
+  if (!isRecord(name)) return undefined;
+  return elements.find((element) => isInside(name, element));
+}
+
+function patternElements(pattern: NodeRecord): readonly NodeRecord[] {
+  if (pattern['type'] === 'ArrayPattern') return nodesOf(pattern['elements']);
+  if (pattern['type'] === 'ObjectPattern') return nodesOf(pattern['properties']);
+  return [];
+}
+
+function patternUnread(pattern: unknown, name: unknown, readAt: number): boolean {
+  if (!isRecord(pattern) || pattern['type'] === 'Identifier') return false;
+  const element = elementContaining(patternElements(pattern), name);
+  return element !== undefined && readAt < rangeOf(element)[1];
+}
+
+function variableUnread(declarator: NodeRecord, name: unknown, race: NodeRecord): boolean {
+  if (executionBarrier(declarator) !== executionBarrier(race)) return false;
+  const [readAt] = rangeOf(race);
+  const [start, end] = rangeOf(declarator);
+  if (readAt >= end) return false;
+  if (readAt < start) return true;
+  const init = declarator['init'];
+  if (isRecord(init) && isInside(race, init)) return true;
+  return patternUnread(declarator['id'], name, readAt);
+}
+
+function parameterUnread(fn: NodeRecord, name: unknown, race: NodeRecord): boolean {
+  if (!runsDuring(fn, race)) return false;
+  const element = elementContaining(nodesOf(fn['params']), name);
+  return element !== undefined && rangeOf(race)[0] < rangeOf(element)[1];
+}
+
+function legacyUnread(node: NodeRecord, race: NodeRecord): boolean {
+  if (executionBarrier(node) !== executionBarrier(race)) return false;
+  return rangeOf(node)[1] > rangeOf(race)[0];
+}
+
+function bindingUnread(definition: ScopeVariable['defs'][number], race: NodeRecord): boolean {
+  const node: unknown = definition.node;
+  if (!isRecord(node)) return false;
+  if (definition.type === 'Parameter') return parameterUnread(node, definition.name, race);
+  if (definition.type === 'Variable') return variableUnread(node, definition.name, race);
+  if (!LATE_DEFINITIONS.has(definition.type)) return false;
+  return legacyUnread(node, race);
 }
 
 function isReadTooEarly(variable: ScopeVariable | undefined, race: NodeRecord): boolean {
-  const [raceStart] = rangeOf(race);
-  return (variable?.defs ?? []).some((definition) => {
-    const node: unknown = definition.node;
-    if (!LATE_DEFINITIONS.has(definition.type) || !isRecord(node)) return false;
-    return rangeOf(node)[1] > raceStart && enclosingFunction(node) === enclosingFunction(race);
-  });
+  return (variable?.defs ?? []).some((definition) => bindingUnread(definition, race));
 }
 
 function isPortable(delay: NodeRecord, race: NodeRecord, { sourceCode }: Context): boolean {
@@ -159,8 +308,8 @@ function checkRace(call: NodeRecord, file: RuleFile): void {
   const racers = racersOf(call);
   if (racers === undefined) return;
   const [first, second] = racers;
-  const left = sleeperOf(first, file);
-  const right = sleeperOf(second, file);
+  const left = sleeperOf(first, call, file);
+  const right = sleeperOf(second, call, file);
   const delay = (left ?? right)?.delay;
   if ((left === undefined) === (right === undefined) || delay === undefined) return;
   if (!isPortable(delay, call, file.context)) return;
