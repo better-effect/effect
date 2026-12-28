@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20261228T122031Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Hardened reusable helper validation and Node module placement, and split oversized helper and pipeline modules into EA-04 siblings.",
+  "verification": "Read the round 7 verdict in inputs/pr-comments.json and the project reports in inputs/target-runs/. r6-1-cli-test.log reports 236 files and 2,452 tests passed, with 0 failures; r6-2-cli-typecheck.log exits 0; r6-3-cli-lint.log exits 0 with 9 warnings; r6-4-tools-changed-lint.log reports 28 files and 0 findings. The focused round 7 H/F scratch cases were not rerun by these project reports; they are identified in bodies/ready.md for code review. The acceptance criteria scenarios and evidence are listed in that body. No gate result is claimed.",
+  "change": {
+    "base": "dc84ab65631d8fb3bace68ebb219a51220b9a7a6",
+    "message": "Harden strict airlock helper validation and placement"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "code-review",
+      "row": "green-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/tasks/work-a-work-order.md",
+        "missing": "The route file named by AGENTS.md is absent in this worktree; the work order contains the copied procedure and forbids reopening process files."
+      }
+    ]
+  }
+}
