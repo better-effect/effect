@@ -116,6 +116,7 @@
     "local/no-guard-copy": "3c63f8458cbb2267",
     "local/no-literal-expect": "1acb7687339c639f",
     "local/no-module-state": "dd3ca894b0694215",
+    "local/no-pass-through-module": "3c63f8458cbb2267",
     "local/no-reflect-get": "8d01f34edd7aae9c",
     "max-lines-per-function": "7037cca5c1ce0335",
     "no-async-promise-executor": "ed69d1d594309d2d",
