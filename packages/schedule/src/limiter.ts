@@ -7,16 +7,9 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import type {
-  AnyOp,
-  Deps,
-  ErrorOf,
-  KeyValueStore,
-  Op,
-  OpContext,
-  RunContext,
-  ValueOf,
-} from '@better-effect/core';
+import type { AnyOp, Deps, ErrorOf, KeyValueStore, Op, ValueOf } from '@better-effect/core';
+import { withEnvironment } from './environment.ts';
+import type { Rc } from './environment.ts';
 
 /**
  * How `limiter` counts calls: a token bucket, or the fixed window that code migrated from Effect uses.
@@ -79,7 +72,6 @@ interface Admitted {
 type Decision = Admitted | { readonly kind: 'rejected'; readonly retryAfter: number };
 
 type Rule = (state: unknown, now: number) => Decision;
-type Rc = OpContext<never, object>;
 type Decide = (rc: Rc) => Decision | Promise<Decision>;
 
 interface Bucket {
@@ -291,12 +283,6 @@ function ruleFor(limit: number, window: number, algorithm: unknown): Rule {
   return panic(new TypeError(`${INVALID_ALGORITHM_MESSAGE}${describeAlgorithm(algorithm)}`));
 }
 
-const readEnvironment = Object.freeze(
-  op('environment')(async function environment(context) {
-    return await Promise.resolve(context);
-  }),
-);
-
 /**
  * Limits how often an op runs: a call over the limit fails with `RateLimitExceeded`, or waits when `wait` is true.
  * @see https://better-effect.dev/api/schedule/limiter
@@ -314,10 +300,7 @@ export function limiter(
     target: O,
   ): Op<ValueOf<O>, ErrorOf<O> | RateLimitExceeded, Deps<O>>;
   function limited<A, E, R>(target: Op<A, E, R>): Op<A, E | RateLimitExceeded, R> {
-    return async (deps: R, ctx?: RunContext) => {
-      const seen = await readEnvironment({}, ctx);
-      if (seen.kind !== 'ok') return seen;
-      const rc = seen.value;
+    return withEnvironment<A, E | RateLimitExceeded, R>(async (rc, deps, ctx) => {
       for (;;) {
         const asked = decide(rc);
         const decision = 'kind' in asked ? asked : await asked;
@@ -330,7 +313,7 @@ export function limiter(
         }
         await rc.sleep(retryAfter, { signal: rc.signal });
       }
-    };
+    });
   }
 
   return limited;

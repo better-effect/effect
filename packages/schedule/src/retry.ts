@@ -1,4 +1,4 @@
-import { op, panic } from '@better-effect/core';
+import { panic } from '@better-effect/core';
 import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
@@ -7,17 +7,9 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import type {
-  AnyOp,
-  Deps,
-  ErrorOf,
-  Idempotent,
-  Op,
-  OpContext,
-  Result,
-  RunContext,
-  ValueOf,
-} from '@better-effect/core';
+import type { AnyOp, Deps, ErrorOf, Idempotent, Op, Result, ValueOf } from '@better-effect/core';
+import { withEnvironment } from './environment.ts';
+import type { Rc } from './environment.ts';
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
@@ -62,12 +54,6 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       ? []
       : [markTheOpIdempotent: never];
 
-const readEnvironment = Object.freeze(
-  op('environment')(async function environment(c) {
-    return await Promise.resolve(c);
-  }),
-);
-
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | PromiseLike<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
@@ -99,7 +85,6 @@ function tagsOf<E>(on: RetryOnError<E> | undefined): RetryOnError<E> | undefined
   return on === undefined || typeof on === 'string' || typeof on === 'function' ? on : [...on];
 }
 
-type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
 
 function isRetriable<A, E>(result: Result<A, E>): result is Retriable<A, E> {
@@ -177,10 +162,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
     return panic(new RangeError(INVALID_DELAY_MESSAGE));
   }
-  return async (deps: R, ctx?: RunContext) => {
-    const seen = await readEnvironment({}, ctx);
-    if (seen.kind !== 'ok') return seen;
-    const rc = seen.value;
+  return withEnvironment<A, E, R>(async (rc, deps, ctx) => {
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
@@ -193,5 +175,5 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }
-  };
+  });
 }
