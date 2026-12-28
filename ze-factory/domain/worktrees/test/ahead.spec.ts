@@ -99,7 +99,7 @@ function adoptInput(record: WorktreeRecord[] = []) {
 
 const TREE = { path: PATH, mark: MARK, instance: INSTANCE, branch: 'issue-12', sha: MAIN };
 
-describe('ahead worktrees: unit tests generated from this BDD description: Given a fake git, a scripted exec and an ahead run id, When a worktree is made ahead for a red or green item, then adopted by a claim, dropped, or found again by a scan after a restart, Then the ahead mark is a run id with the ahead slot that no slot run id can be mistaken for, only a clean new-branch or branch add (rows 3, 4, 8 and 9) of a free name is made, a branch that changes a manifest file is never installed, a failed prepare removes the tree with no force, a stop leaves it, an adopted tree is verified before the claim run id is written, is fast-forwarded to the remote branch and caught up to origin/main, and tells whether it is still fresh, a drop removes a clean tree with no force and never deletes a branch, resets, cleans, stashes or prunes, and a scan returns only the trees of this owner and instance and never throws', () => {
+describe('ahead worktrees', () => {
   it('[ADAH-01] the ahead mark passes the run id, owner and ahead checks, and a slot run id is not an ahead mark (valid, invalid)', () => {
     expect(MARK).toBe('octo/mbp/ahead@20261223T100000Z');
     expect(isRunID(MARK)).toBe(true);

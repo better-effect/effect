@@ -28,7 +28,7 @@ function filesOf(found: 'none' | 'broken'): UsageFiles {
   };
 }
 
-describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event, and a block whose keys are lost or changed fails the check until enable repairs it (GKO-09), and the block leaves each Grok home that had it, also when the home variable changed after the install (GKO-10), and a config that cannot be read is not written (GKO-11) (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08), and a block that lost a marker keeps its record until it is whole again (GKO-12), and a block with an unpaired marker fails the check (GKO-13), and keys that were moved outside the markers fail the removal (GKO-14), and two names of one session folder or config give one source and one removal (GKO-15), and the check asks for the keys inside the markers as the removal does, while a table of the person with no markers passes (GKO-16)', () => {
+describe('grok otel', () => {
   it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
     expect(grokTelemetry.harness).toBe('grok');
     expect(grokTelemetry.vendor).toBe('xai');

@@ -64,7 +64,7 @@ function decideIssue(number: number) {
   });
 }
 
-describe('agent-director final review routes: unit tests generated from this BDD description: Given a board whose items have no model route, a model that completes without moving the stage, and item caps, When the director runs on the e2e doubles, Then a no-model route ends as a clean outcome, an unmoved stage is not claimed again within the cooldown, and a cap stops only new claims', () => {
+describe('agent-director final review routes', () => {
   it('[FRR-01] a decide item whose route needs no model ends without work-order-missing and the slot stays healthy', async () => {
     const world = e2eWorld({
       issues: [SWEEP, decideIssue(200)],

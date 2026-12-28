@@ -34,7 +34,7 @@ function filesOf(rows: 'empty' | 'broken'): UsageFiles {
   };
 }
 
-describe('opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07)', () => {
+describe('opencode otel', () => {
   it('[OCO-01] the entry names the harness, its vendor and its trace service, and has no log reader (valid)', () => {
     expect(opencodeTelemetry.harness).toBe('opencode');
     expect(opencodeTelemetry.vendor).toBe('opencode');

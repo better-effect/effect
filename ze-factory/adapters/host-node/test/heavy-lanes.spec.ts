@@ -41,7 +41,7 @@ function holder(slot = 'one'): LaneHolder {
   };
 }
 
-describe('file lanes: unit tests generated from this BDD description: Given a lane folder in a temp folder, a width, a pid, a liveness check and a clock, When lanes are taken and released, Then a lane file is made with an exclusive create inside a private folder and holds readable JSON, all lanes held gives nothing, a lane of a dead pid, of an old heartbeat or of an unreadable file is taken over by one atomic rename so that exactly one taker wins, a live holder with a fresh heartbeat keeps its lane, a refresh moves the heartbeat of the own lane only, a release removes only the file that holds its own token, and nothing sends a signal to a process', () => {
+describe('file lanes', () => {
   let folder = '';
   let lanesFolder = '';
   let alive: number[] = [];

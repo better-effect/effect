@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { SKIPPED_KINDS } from '@better-effect/tools-pick';
 import { UNSTAGED_EXCLUDED_LABELS } from '../src/index.ts';
 
-describe('excluded labels of an issue with no stage: unit tests generated from this BDD description: Given the list, Then it holds every skipped kind and each wait, decision, release and queue label (valid), no stage label and no priority label (invalid), and it is frozen so that a push fails (exceptional)', () => {
+describe('excluded labels of an issue with no stage', () => {
   it('[ADUX-01] the list holds every skipped kind and the labels of a decision, a question queue, a sweep log, a release and a wait (valid)', () => {
     for (const kind of SKIPPED_KINDS) {
       expect(UNSTAGED_EXCLUDED_LABELS).toContain(kind);

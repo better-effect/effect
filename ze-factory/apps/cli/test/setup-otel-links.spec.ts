@@ -150,7 +150,7 @@ afterEach(() => {
   for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
 });
 
-describe('[setup-otel-links] unit tests generated from this BDD description: Given a Codex config with our block, a link to its folder, a link to the file or no link, its keys inside the markers or moved outside them, and one record, two equal records or two different records, When the telemetry is removed, Then an intact block leaves each file with its own saved settings and every link stays, a setting outside the markers keeps every file and record with a failure line, and two names of one file with different saved settings keep them with a failure line (OLK-01 to OLK-27), and a remove or an enable keeps the mode 0600 of a plain file, a linked file and a file in a linked folder and keeps every link (OLK-28 to OLK-33), and a config that setup created is left as an empty file at its path, and as a link and an empty target after the person moved it behind a link, with its mode and no creation record left (OLK-34, OLK-35), and a created config that the config of another home links to is emptied too (OLK-36)', () => {
+describe('[setup-otel-links] telemetry removal', () => {
   for (const [id, alias, keys, records, outcome] of ROWS) {
     it(`[${id}] alias ${alias}, keys ${keys}, records ${records}: ${outcome} (${outcome === 'removed' ? 'valid' : 'invalid'})`, async () => {
       const home = temp();

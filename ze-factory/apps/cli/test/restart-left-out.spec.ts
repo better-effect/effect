@@ -54,7 +54,7 @@ async function restartRead(answer: Answer, leftOut: readonly string[]) {
   return { read, said };
 }
 
-describe('restart with a harness that its checks left out: unit tests generated from this BDD description: Given a harness that is installed and reports its status but whose login check gives no answer, When the checks run for a first start and for a restart by the supervisor, Then a first start fails on no usable harness, a restart lists the harness as left out and turns the failure into a warning, and the saved answer keeps the lines of that harness so its slots wait and are probed instead of the start ending', () => {
+describe('restart with a harness that its checks left out', () => {
   it('[AD-RST-20] a first start names the harness as left out and fails with no usable harness (invalid)', async () => {
     const checked = await valueOf(checksFor(false));
     expect(checked.leftOut).toStrictEqual(['grok']);

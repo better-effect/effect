@@ -146,7 +146,7 @@ async function ranAll(
   }
 }
 
-describe('otel targets: unit tests generated from this BDD description: Given a temp home with each harness folder, When each target checks, enables and disables, Then the printed lines and the files match the old setup-otel (OTT-01, OTT-02, OTT-03, OTT-04, OTT-05, OTT-06, OTT-07)', () => {
+describe('otel targets', () => {
   let root = '';
   let bed: Bed = bedAt('/nonexistent');
 

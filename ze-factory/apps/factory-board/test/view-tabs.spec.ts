@@ -331,7 +331,7 @@ const HEADINGS: Readonly<Record<(typeof TABS)[number], string>> = {
   diagnostics: '<h2>FINDINGS (7)</h2>',
 };
 
-describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class and the colour of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with status at the bottom (FBT-03); the Overview shows the first five finding groups in order as links to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line that counts traces (FBT-04); an Overview with no finding says that nothing needs attention, 4 runners with 9 findings of 9 rules have no table and one line for each shown group, and 9 findings of one rule give one line (FBT-05); the Runs tab shows the totals table after the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows one block for each rule with its level, rule, group sentence and what to do once, and a table of its findings with an evidence link each (a group of one shows its own sentence and link), then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a group row, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10); while no read of the PRs has finished there is no wrong zero: no count on the PRs label, unknown on the Overview, the PRs and the stages views, and one line that the PR findings are not read (FBT-11); the ids of runs and stage links never collide and evidence links have ids (FBT-12); the started cell of a run of another day shows the date and the row carries data-run (FBT-13)', () => {
+describe('factory board tabs view', () => {
   it('[FBT-01] the six tab links have the hash addresses, the ids tab-*, the counts PRs 2, Runs 3 and Diagnostics 7, and aria-current on the tab of the route only (valid)', () => {
     const navigation = renderTabs(STATE, { tab: 'runs', card: '' });
     for (const text of [
@@ -1124,11 +1124,11 @@ it('indexes live AI SDLC tasks, routing conditions and their instructions', () =
   expect(docs.find((d) => d.file === 'ai-sdlc/tasks/run-a-sweep.md')?.steps.length).toBeGreaterThan(
     0,
   );
-  const triage = docs.find((d) => d.file === 'ai-sdlc/tasks/triage-the-backlog.md');
+  const triage = docs.find((d) => d.category === 'Task' && d.title === 'Triage the backlog');
   expect(triage?.steps.flatMap((s) => s.targets)).toContain(
     'ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md',
   );
-  expect(entry?.steps.flatMap((s) => s.targets)).toContain('ai-sdlc/tasks/triage-the-backlog.md');
+  expect(entry?.steps.flatMap((s) => s.targets)).toContain(triage?.file);
   expect(
     docs.some(
       (d) =>

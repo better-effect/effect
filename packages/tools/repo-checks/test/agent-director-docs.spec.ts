@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import {
   limitsOf,
   markerTextsOf,
@@ -38,6 +39,27 @@ const ROUTE_FILES = [
 
 function read(file: string): string {
   return readFileSync(path.join(REPO_ROOT, file), 'utf8');
+}
+
+const CONFIG: unknown = JSON.parse(read('ze-factory/config/ze-factory.json'));
+const TASKS = isRecord(CONFIG) && isRecord(CONFIG['jobTasks']) ? CONFIG['jobTasks'] : {};
+const JOBS = 'ze-factory/jobs';
+const JOB_TASKS = Object.values(TASKS)
+  .filter(isString)
+  .filter((file) => /\/(?:tasks\/|task\.md$)/u.test(file));
+const TRIAGE_TASK = String(TASKS['triage']);
+
+function jobPages(): readonly string[] {
+  if (!existsSync(path.join(REPO_ROOT, JOBS))) return [];
+  return readdirSync(path.join(REPO_ROOT, JOBS))
+    .map((job) => `${JOBS}/${job}/docs`)
+    .filter((folder) => existsSync(path.join(REPO_ROOT, folder)))
+    .flatMap((folder) =>
+      readdirSync(path.join(REPO_ROOT, folder), { recursive: true })
+        .map(String)
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => `${folder}/${name}`),
+    );
 }
 
 function effectsNeededBy(to: string, state: string): readonly string[] {
@@ -122,12 +144,13 @@ function itemsOf(text: string): readonly string[] {
 function processFiles(
   folders: readonly string[] = ['responsibilities', 'routes', 'tasks'],
 ): readonly string[] {
-  return folders.flatMap((folder) =>
+  const own = folders.flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function doSectionOf(text: string): string {
@@ -186,21 +209,14 @@ function blockedProblems(file: string, text: string): readonly string[] {
   });
 }
 
-const JOB_TASKS: readonly string[] = [
-  'run-a-sweep',
-  'triage-the-backlog',
-  'watch-the-team',
-  'heal-the-process',
-  'polish-the-process',
-];
-
 function stepsFiles(): readonly string[] {
-  return ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
+  const own = ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function withoutDoNot(text: string): string {
@@ -284,7 +300,7 @@ function problemsOf(
   });
 }
 
-describe('agent-director docs: unit tests generated from this BDD description: Given the route files, the markers file, the limits file and the inputs file of the process, When the agent-director code that mirrors them is compared with them, Then every switch line that the agent-director decides is in the inventory with the same words, no line of the inventory is stale, the marker prefixes come from the markers file, the limits file gives the watch limits, the inputs file names each input that the code requires, every row of the tables is named by a step, a swap names its row and its outcome, and a blocked end names its record', () => {
+describe('agent-director docs', () => {
   for (const routeFile of ['by-state', 'in-plan-review', 'in-code-review', 'in-merge'] as const) {
     it(`[ADDOC-01-${routeFile}] each switch line of ${routeFile}.md is in the inventory with the same condition and the same file to read, in the same order`, () => {
       expect(problemsOf(routeFile, read(`${ROUTES}/${routeFile}.md`))).toStrictEqual([]);
@@ -564,10 +580,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
-  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
-    const found = JOB_TASKS.flatMap((name) =>
-      leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
-    );
+  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the real tasks of the config pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+    expect(JOB_TASKS.length).toBeGreaterThan(0);
+    const found = JOB_TASKS.flatMap((file) => leaseStepProblems(file, read(file)));
     expect(found).toStrictEqual([]);
     expect(
       leaseStepProblems(
@@ -596,7 +611,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         }
         return entry.name.endsWith('.md') ? [`${folder}/${entry.name}`] : [];
       });
-    const found = folders.flatMap(filesOf).flatMap((file) =>
+    const found = [...folders.flatMap(filesOf), ...jobPages()].flatMap((file) =>
       read(file)
         .split('\n')
         .flatMap((line, at) => (order.test(line) ? [`${file}:${String(at + 1)}`] : [])),
@@ -621,9 +636,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(triage).toBeLessThan(line('When the prompt reports a bug'));
     expect(triage).toBeLessThan(line('Otherwise:'));
     expect(agents[triage]).toBe(
-      '- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.',
+      `- When the prompt asks for a triage of the backlog: read \`${TRIAGE_TASK}\`.`,
     );
-    const steps = read('ai-sdlc/tasks/triage-the-backlog.md')
+    const steps = read(TRIAGE_TASK)
       .split('\n')
       .filter((entry) => /^\d+\. /u.test(entry))
       .map((entry) => entry.replace(/^\d+\. /u, '').slice(0, 40));
@@ -634,7 +649,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(steps).toHaveLength(4);
     expect(read(LIMITS)).toContain('- `triage`: The triage runs every 5 minutes.');
     expect(read('AGENTS.md')).not.toContain(
-      'triage-the-backlog.md`.\n- When the prompt asks for a sweep',
+      `${TRIAGE_TASK}\`.\n- When the prompt asks for a sweep`,
     );
   });
 
@@ -697,6 +712,6 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       expect(take).toContain(word);
     }
     expect(doc).not.toContain('no prepared list');
-    expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');
+    expect(read(TRIAGE_TASK)).not.toContain('intake.json');
   });
 });

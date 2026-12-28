@@ -36,7 +36,7 @@ function rigOf(kind: 'ci' | 'local' | undefined, reads = true) {
   return { c, log: base.log };
 }
 
-describe('the wiring of the CI executor of session requests: unit tests generated from this BDD description: Given the config and the tracker of a loop, When the context of the requests is made, Then the executor is there only for the kind ci with a tracker that reads runs and logs (WRQ-01, WRQ-02), the slots of one loop share it, so they share the limit of runs (WRQ-03), and a fallback goes into the event log (WRQ-04)', () => {
+describe('the wiring of the CI executor of session requests', () => {
   it('[WRQ-01] the kind ci gives an executor with the free places of the config (valid)', () => {
     expect(requestExecutorOf(rigOf('ci').c).requestExecutor?.free()).toBe(
       DEFAULT_REQUEST_EXECUTOR.maxRuns,

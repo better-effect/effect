@@ -123,6 +123,25 @@
             "FakeClockOptions",
             "fakeClock"
           ],
+          "packages/kernel/src/guards.ts": [
+            "UnknownFunction",
+            "UnknownRecord",
+            "errorCode",
+            "errorMessage",
+            "isArray",
+            "isBoolean",
+            "isFunction",
+            "isNonNegativeFinite",
+            "isNonNegativeInteger",
+            "isNonNegativeSafeInteger",
+            "isNumber",
+            "isPositiveSafeInteger",
+            "isRecord",
+            "isRecordOrArray",
+            "isString",
+            "outcomeMessage",
+            "propertyOf"
+          ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
           "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
@@ -138,6 +157,7 @@
             "isAborted",
             "linkAbort",
             "monotonicNow",
+            "onAborted",
             "resolveContext"
           ],
           "packages/kernel/src/internal/ending.ts": [
@@ -249,12 +269,16 @@
             "checkFixMessages",
             "rowOf"
           ],
+          "packages/lint/src/catalogue/freeze.ts": ["deepFreeze"],
           "packages/lint/src/catalogue/row-types.ts": [
             "CatalogueRow",
             "CompilerFlag",
             "CompilerFlagNeed",
+            "LintHost",
             "RuleNeeds"
           ],
+          "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
+          "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
           "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
           "packages/lint/src/compiler-flags.ts": [
             "CompilerFlags",
@@ -262,9 +286,11 @@
             "LeftOutRule",
             "filterByCompilerFlags"
           ],
+          "packages/lint/src/internal/define-row.ts": ["defineRow"],
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+          "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
           "packages/lint/src/limits.ts": [
             "DEFAULT_RECOMMENDED_COMPLEXITY",
             "DEFAULT_RECOMMENDED_MAX_DEPTH",
@@ -294,24 +320,42 @@
           ],
           "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
           "packages/lint/src/presets.ts": [
-            "BORROWED_TYPESCRIPT_FILES",
             "FlatConfigEntry",
-            "OXLINT_PRESET_FILES",
             "PLUGIN_PREFIX",
             "PresetRules",
             "YagniPlugin",
-            "buildPresets",
-            "configs",
             "plugin",
-            "presetRowIds",
-            "presets",
-            "renderOxlintPreset"
+            "presets"
           ],
           "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
-          "packages/lint/src/rules/migrate-combinators/suggest.ts": [
-            "CallSpec",
-            "TextOf",
-            "callSpecOf"
+          "packages/lint/src/repo/repo-configs.ts": [
+            "RepoConfigs",
+            "RepoSettings",
+            "changedHints",
+            "gateBlocks",
+            "repoConfigsFor",
+            "rootBlocks"
+          ],
+          "packages/lint/src/repo/rule-blocks.ts": [
+            "HostBlock",
+            "InternalGate",
+            "InternalLevel",
+            "InternalSetting",
+            "RuleRow"
+          ],
+          "packages/lint/src/repo/scopes.ts": [
+            "RepoLayout",
+            "Scope",
+            "ScopeRef",
+            "Scopes",
+            "scopeRef"
+          ],
+          "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
+          "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+          "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+            "DepDeclaration",
+            "DepNameConflict",
+            "findConflictingDepNames"
           ],
           "packages/lint/src/types.ts": [
             "BetterEffectLintPlugin",
@@ -321,6 +365,15 @@
             "RuleName",
             "RuleOptions",
             "Severity"
+          ],
+          "packages/schedule/src/policies.ts": [
+            "DEFAULT_EXPONENTIAL_FACTOR",
+            "DEFAULT_EXPONENTIAL_MAX_DELAY",
+            "ExponentialOptions",
+            "JitterRange",
+            "exponential",
+            "jitter",
+            "maxElapsed"
           ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
@@ -349,14 +402,34 @@
             "StandardResult",
             "StandardSchema"
           ],
-          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
-          "packages/test/src/fake-clock.ts": [
-            "DEFAULT_FAKE_CLOCK_START",
-            "FakeClock",
-            "FakeClockOptions",
-            "fakeClock"
+          "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+          "packages/sql-pg/src/airlock/failures.ts": [
+            "ClassifyOptions",
+            "CommitOutcomeUnknown",
+            "ConnectionFailed",
+            "ConstraintFields",
+            "ConstraintKind",
+            "ConstraintViolation",
+            "ConstraintViolationFields",
+            "DatabaseError",
+            "DatabaseFailure",
+            "DatabaseFailureFields",
+            "DatabaseFailureJSON",
+            "DatabaseTimeout",
+            "Deadlock",
+            "SerializationFailure",
+            "UniqueViolation"
           ],
+          "packages/sync/src/gate.ts": [
+            "GATE_DEFAULTS",
+            "Gate",
+            "GateOptions",
+            "GateWaitOptions",
+            "gate"
+          ],
+          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+          "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -426,6 +499,12 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/airlock-needs-library-call": [
+      "warn",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"]
+      }
+    ],
     "@better-effect/fallible-returns-result": [
       "error",
       {
@@ -440,6 +519,7 @@
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
+    "@better-effect/no-ok-flag-union": "warn",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
     "oxc/no-accumulating-spread": "error",
@@ -469,43 +549,9 @@
             "platformNames": "all",
             "namedErrorModules": ["@better-effect/kernel", "packages/kernel/src/named-error"]
           }
-        ]
-      }
-    },
-    {
-      "files": [
-        "packages/*/src/**/*.ts",
-        "packages/tools/*/src/**/*.ts",
-        "ze-factory/*/*/src/**/*.ts"
-      ],
-      "rules": {
-        "@better-effect/core-mcwa-only": "error",
-        "@better-effect/no-top-level-await": "error",
-        "@better-effect/no-runtime-sniffing": "error",
-        "@better-effect/no-weakmap-side-table": "error",
-        "@better-effect/no-io-outside-op": "error",
-        "local/no-guard-copy": "error"
-      }
-    },
-    {
-      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**", "ze-factory/**"],
-      "rules": {
-        "@better-effect/core-mcwa-only": "off",
-        "@better-effect/no-runtime-sniffing": "off"
-      }
-    },
-    {
-      "files": ["packages/kernel/**"],
-      "rules": {
-        "@better-effect/kernel-boundary": "off",
-        "@better-effect/no-io-outside-op": "off"
-      }
-    },
-    {
-      "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
-      "rules": {
-        "local/no-constant-restatement": [
-          "warn",
+        ],
+        "@better-effect/no-comments": [
+          "error",
           {
             "publicExports": {
               "packages/cache/src/memo-persist.ts": [
@@ -561,6 +607,25 @@
                 "FakeClockOptions",
                 "fakeClock"
               ],
+              "packages/kernel/src/guards.ts": [
+                "UnknownFunction",
+                "UnknownRecord",
+                "errorCode",
+                "errorMessage",
+                "isArray",
+                "isBoolean",
+                "isFunction",
+                "isNonNegativeFinite",
+                "isNonNegativeInteger",
+                "isNonNegativeSafeInteger",
+                "isNumber",
+                "isPositiveSafeInteger",
+                "isRecord",
+                "isRecordOrArray",
+                "isString",
+                "outcomeMessage",
+                "propertyOf"
+              ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
@@ -576,6 +641,7 @@
                 "isAborted",
                 "linkAbort",
                 "monotonicNow",
+                "onAborted",
                 "resolveContext"
               ],
               "packages/kernel/src/internal/ending.ts": [
@@ -692,12 +758,16 @@
                 "checkFixMessages",
                 "rowOf"
               ],
+              "packages/lint/src/catalogue/freeze.ts": ["deepFreeze"],
               "packages/lint/src/catalogue/row-types.ts": [
                 "CatalogueRow",
                 "CompilerFlag",
                 "CompilerFlagNeed",
+                "LintHost",
                 "RuleNeeds"
               ],
+              "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
+              "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
               "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
               "packages/lint/src/compiler-flags.ts": [
                 "CompilerFlags",
@@ -705,9 +775,11 @@
                 "LeftOutRule",
                 "filterByCompilerFlags"
               ],
+              "packages/lint/src/internal/define-row.ts": ["defineRow"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+              "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
               "packages/lint/src/limits.ts": [
                 "DEFAULT_RECOMMENDED_COMPLEXITY",
                 "DEFAULT_RECOMMENDED_MAX_DEPTH",
@@ -737,24 +809,42 @@
               ],
               "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
               "packages/lint/src/presets.ts": [
-                "BORROWED_TYPESCRIPT_FILES",
                 "FlatConfigEntry",
-                "OXLINT_PRESET_FILES",
                 "PLUGIN_PREFIX",
                 "PresetRules",
                 "YagniPlugin",
-                "buildPresets",
-                "configs",
                 "plugin",
-                "presetRowIds",
-                "presets",
-                "renderOxlintPreset"
+                "presets"
               ],
               "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
-              "packages/lint/src/rules/migrate-combinators/suggest.ts": [
-                "CallSpec",
-                "TextOf",
-                "callSpecOf"
+              "packages/lint/src/repo/repo-configs.ts": [
+                "RepoConfigs",
+                "RepoSettings",
+                "changedHints",
+                "gateBlocks",
+                "repoConfigsFor",
+                "rootBlocks"
+              ],
+              "packages/lint/src/repo/rule-blocks.ts": [
+                "HostBlock",
+                "InternalGate",
+                "InternalLevel",
+                "InternalSetting",
+                "RuleRow"
+              ],
+              "packages/lint/src/repo/scopes.ts": [
+                "RepoLayout",
+                "Scope",
+                "ScopeRef",
+                "Scopes",
+                "scopeRef"
+              ],
+              "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
+              "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+              "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+                "DepDeclaration",
+                "DepNameConflict",
+                "findConflictingDepNames"
               ],
               "packages/lint/src/types.ts": [
                 "BetterEffectLintPlugin",
@@ -764,6 +854,15 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
@@ -792,14 +891,458 @@
                 "StandardResult",
                 "StandardSchema"
               ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
+              ],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
-              "packages/test/src/fake-clock.ts": [
+              "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+              "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/wire.ts": [
+                "BadInputs",
+                "Factories",
+                "FactoryContext",
+                "FactoryError",
+                "FactoryRecord",
+                "InputOf",
+                "WIRE_DEFAULTS",
+                "WireErrors",
+                "WireInputError",
+                "WireOptions",
+                "WireResult",
+                "WiredDeps",
+                "Wiring",
+                "wire"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts"
+      ],
+      "rules": {
+        "@better-effect/core-mcwa-only": "error",
+        "@better-effect/no-top-level-await": "error",
+        "@better-effect/no-runtime-sniffing": "error",
+        "@better-effect/no-weakmap-side-table": "error",
+        "@better-effect/no-io-outside-op": "error",
+        "local/no-guard-copy": "error",
+        "local/no-constant-copy": "warn"
+      }
+    },
+    {
+      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**", "ze-factory/**"],
+      "rules": {
+        "@better-effect/core-mcwa-only": "off",
+        "@better-effect/no-runtime-sniffing": "off"
+      }
+    },
+    {
+      "files": ["packages/kernel/**"],
+      "rules": {
+        "@better-effect/kernel-boundary": "off",
+        "@better-effect/no-io-outside-op": "off"
+      }
+    },
+    {
+      "files": ["packages/*/test/**", "tools/**/test/**", "**/*.spec.ts"],
+      "rules": {
+        "local/no-literal-expect": "error",
+        "local/no-constant-restatement": [
+          "warn",
+          {
+            "publicExports": {
+              "packages/cache/src/memo-persist.ts": [
+                "KeyValueStore",
+                "MemoPersistOptions",
+                "StandardSchemaLike",
+                "StoredEntry"
+              ],
+              "packages/cache/src/memo.ts": [
+                "BaseMemoOptions",
+                "DEFAULT_MEMO_CAPACITY",
+                "DEFAULT_MEMO_IN_FLIGHT",
+                "DefaultKey",
+                "KeyArg",
+                "MemoKey",
+                "MemoOptions",
+                "Memoized",
+                "memo"
+              ],
+              "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
+              "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
+              "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
+              "packages/core/src/provide.ts": ["provide"],
+              "packages/core/src/race-any.ts": ["RaceOptions", "any", "race"],
+              "packages/core/src/recover.ts": ["recover"],
+              "packages/core/src/resource.ts": ["DEFAULT_RELEASE_DEADLINE_MS", "resource"],
+              "packages/core/src/shield.ts": ["shield"],
+              "packages/core/src/timeout.ts": ["timeout"],
+              "packages/core/src/transform.ts": ["map", "mapError", "orElse", "tap"],
+              "packages/kernel/src/airlock-sync.ts": ["SyncResult", "airlockSync"],
+              "packages/kernel/src/airlock.ts": [
+                "AIRLOCK_RETRY_BASE",
+                "AIRLOCK_RETRY_FACTOR",
+                "AIRLOCK_RETRY_MAX_DELAY",
+                "AIRLOCK_RETRY_TIMES",
+                "Airlock",
+                "AirlockBaseOptions",
+                "AirlockOptions",
+                "FailureClass",
+                "airlock",
+                "isTransient"
+              ],
+              "packages/kernel/src/clock.ts": ["DEFAULT_CLOCK", "HOST_TIMER_LIMIT", "restOfWait"],
+              "packages/kernel/src/defaults.ts": [
+                "DEFAULT_ATTEMPT",
+                "DEFAULT_DETACH_GRACE",
+                "DEFAULT_RANDOM",
+                "DEFAULT_SIGNAL"
+              ],
+              "packages/kernel/src/fake-clock.ts": [
                 "DEFAULT_FAKE_CLOCK_START",
                 "FakeClock",
                 "FakeClockOptions",
                 "fakeClock"
               ],
+              "packages/kernel/src/guards.ts": [
+                "UnknownFunction",
+                "UnknownRecord",
+                "errorCode",
+                "errorMessage",
+                "isArray",
+                "isBoolean",
+                "isFunction",
+                "isNonNegativeFinite",
+                "isNonNegativeInteger",
+                "isNonNegativeSafeInteger",
+                "isNumber",
+                "isPositiveSafeInteger",
+                "isRecord",
+                "isRecordOrArray",
+                "isString",
+                "outcomeMessage",
+                "propertyOf"
+              ],
+              "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
+              "packages/kernel/src/internal/combine.ts": [
+                "CombinedEnding",
+                "NO_ENDINGS_MESSAGE",
+                "ObservedEnding",
+                "combineEndings",
+                "endWith"
+              ],
+              "packages/kernel/src/internal/context.ts": [
+                "ResolvedContext",
+                "checkMs",
+                "isAborted",
+                "linkAbort",
+                "monotonicNow",
+                "onAborted",
+                "resolveContext"
+              ],
+              "packages/kernel/src/internal/ending.ts": [
+                "ENDING_SINK",
+                "EndingContext",
+                "EndingKind",
+                "EndingRecord",
+                "EndingSink",
+                "reportEnding",
+                "rethrowDefect",
+                "withSink"
+              ],
+              "packages/kernel/src/internal/fail-signal.ts": ["FailSignal", "isFailSignal"],
+              "packages/kernel/src/internal/invoke.ts": ["MAX_SYNC_DEPTH", "invoke"],
+              "packages/kernel/src/internal/join.ts": [
+                "JOIN_LIST",
+                "detachedSignalOf",
+                "joinable",
+                "sinkOf"
+              ],
+              "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/named-error.ts": [
+                "NamedError",
+                "NamedErrorConstructor",
+                "TimeoutLimitError"
+              ],
+              "packages/kernel/src/not-implemented.ts": ["notImplemented"],
+              "packages/kernel/src/op.ts": ["op"],
+              "packages/kernel/src/outcome.ts": ["asResult", "settle"],
+              "packages/kernel/src/panic.ts": ["panic"],
+              "packages/kernel/src/result.ts": [
+                "Err",
+                "Ok",
+                "OpResult",
+                "Result",
+                "causeOf",
+                "err",
+                "ok",
+                "unwrap"
+              ],
+              "packages/kernel/src/retry.ts": [
+                "Policy",
+                "PolicyInfo",
+                "RetryDelay",
+                "RetryOnError"
+              ],
+              "packages/kernel/src/run-main.ts": [
+                "DEFAULT_EXIT_TIMEOUT",
+                "DEFAULT_SIGNALS",
+                "MainArgs",
+                "MainContext",
+                "MainOptions",
+                "MainSignal",
+                "runMain"
+              ],
+              "packages/kernel/src/run.ts": ["run"],
+              "packages/kernel/src/scope.ts": [
+                "AbandonedWork",
+                "DEFAULT_ABANDON_AFTER",
+                "DEFAULT_ON_EXIT",
+                "INVALID_ABANDON_AFTER_MESSAGE",
+                "INVALID_ON_EXIT_MESSAGE",
+                "ScopeOptions",
+                "scope"
+              ],
+              "packages/kernel/src/settle-sync.ts": ["settleSync"],
+              "packages/kernel/src/types.ts": [
+                "AllOptions",
+                "AnyOp",
+                "Clock",
+                "Deps",
+                "DepsOfAll",
+                "ErrorOf",
+                "HandlerReturn",
+                "Handlers",
+                "HookFields",
+                "Intersect",
+                "MemberOf",
+                "NameOf",
+                "Op",
+                "OpCollection",
+                "OpContext",
+                "OpSpec",
+                "Recovered",
+                "Resource",
+                "ResourceOptions",
+                "ResultsOf",
+                "ReturnedDeps",
+                "ReturnedError",
+                "ReturnedValue",
+                "RunArgs",
+                "RunContext",
+                "RunHook",
+                "RunnableOp",
+                "Scope",
+                "SleepOptions",
+                "SpawnOptions",
+                "SpecDeps",
+                "SpecErrors",
+                "Task",
+                "TimeoutOptions",
+                "UnknownTags",
+                "ValueHandlers",
+                "ValueOf",
+                "ValuesOf",
+                "Work"
+              ],
+              "packages/kernel/src/unreachable.ts": ["unreachable"],
+              "packages/kernel/src/yield-now.ts": ["yieldNow"],
+              "packages/lint/src/catalogue.ts": [
+                "FIX_MESSAGE_MISSING",
+                "FixMessageFinding",
+                "FixMessagePlugin",
+                "checkFixMessages",
+                "rowOf"
+              ],
+              "packages/lint/src/catalogue/freeze.ts": ["deepFreeze"],
+              "packages/lint/src/catalogue/row-types.ts": [
+                "CatalogueRow",
+                "CompilerFlag",
+                "CompilerFlagNeed",
+                "LintHost",
+                "RuleNeeds"
+              ],
+              "packages/lint/src/catalogue/rows/naming.ts": ["NAMING_OPTIONS"],
+              "packages/lint/src/catalogue/strict-boolean.ts": ["STRICT_BOOLEAN_OPTIONS"],
+              "packages/lint/src/check-defaults.ts": ["CHECK_DEFAULTS"],
+              "packages/lint/src/compiler-flags.ts": [
+                "CompilerFlags",
+                "FlagFilteredEntries",
+                "LeftOutRule",
+                "filterByCompilerFlags"
+              ],
+              "packages/lint/src/internal/define-row.ts": ["defineRow"],
+              "packages/lint/src/kit/ast.ts": ["NodeRecord"],
+              "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
+              "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
+              "packages/lint/src/kit/undeclared-uses.ts": ["UndeclaredUse", "findUndeclaredUses"],
+              "packages/lint/src/limits.ts": [
+                "DEFAULT_RECOMMENDED_COMPLEXITY",
+                "DEFAULT_RECOMMENDED_MAX_DEPTH",
+                "DEFAULT_RECOMMENDED_MAX_LINES_PER_FUNCTION",
+                "DEFAULT_STRICT_COMPLEXITY",
+                "DEFAULT_STRICT_MAX_DEPTH",
+                "DEFAULT_STRICT_MAX_LINES_PER_FUNCTION"
+              ],
+              "packages/lint/src/mapping.ts": [
+                "GENERATED_NAMES",
+                "KNOWN_NAMES",
+                "MAPPING",
+                "MAPPING_HASH"
+              ],
+              "packages/lint/src/mapping/entry-types.ts": [
+                "Confidence",
+                "FixKind",
+                "GeneratedModuleID",
+                "GeneratedName",
+                "GroupID",
+                "GuideAnchor",
+                "KnownName",
+                "MappingEntry",
+                "RuleID",
+                "SiteOutcome",
+                "TargetPackage"
+              ],
+              "packages/lint/src/mapping/site-keys.ts": ["MESSAGE_KEYS", "MESSAGE_KEY_WINS"],
+              "packages/lint/src/presets.ts": [
+                "FlatConfigEntry",
+                "PLUGIN_PREFIX",
+                "PresetRules",
+                "YagniPlugin",
+                "plugin",
+                "presets"
+              ],
+              "packages/lint/src/presets/borrowed.ts": ["BorrowedRule", "borrowed"],
+              "packages/lint/src/repo/repo-configs.ts": [
+                "RepoConfigs",
+                "RepoSettings",
+                "changedHints",
+                "gateBlocks",
+                "repoConfigsFor",
+                "rootBlocks"
+              ],
+              "packages/lint/src/repo/rule-blocks.ts": [
+                "HostBlock",
+                "InternalGate",
+                "InternalLevel",
+                "InternalSetting",
+                "RuleRow"
+              ],
+              "packages/lint/src/repo/scopes.ts": [
+                "RepoLayout",
+                "Scope",
+                "ScopeRef",
+                "Scopes",
+                "scopeRef"
+              ],
+              "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
+              "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+              "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+                "DepDeclaration",
+                "DepNameConflict",
+                "findConflictingDepNames"
+              ],
+              "packages/lint/src/types.ts": [
+                "BetterEffectLintPlugin",
+                "QualifiedRuleName",
+                "RuleMeta",
+                "RuleModule",
+                "RuleName",
+                "RuleOptions",
+                "Severity"
+              ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
+              ],
+              "packages/schedule/src/retry.ts": [
+                "DEFAULT_RETRY_AFTER",
+                "RetryOptions",
+                "RetrySafe",
+                "retry"
+              ],
+              "packages/schema/src/decode-json.ts": ["decodeJSON"],
+              "packages/schema/src/decode.ts": ["Decoder", "decode"],
+              "packages/schema/src/encode-json.ts": ["encodeJSON"],
+              "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
+              "packages/schema/src/json-schema.ts": ["jsonSchema"],
+              "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],
+              "packages/schema/src/types.ts": [
+                "FormatIssuesOptions",
+                "InferInput",
+                "InferOutput",
+                "Issue",
+                "JSONSchemaDocument",
+                "JSONSchemaOptions",
+                "JSONSchemaTarget",
+                "StandardIssue",
+                "StandardJSONSchema",
+                "StandardJSONSchemaOptions",
+                "StandardPathSegment",
+                "StandardResult",
+                "StandardSchema"
+              ],
+              "packages/sql-pg/src/airlock/classify.ts": ["toDatabaseFailure"],
+              "packages/sql-pg/src/airlock/failures.ts": [
+                "ClassifyOptions",
+                "CommitOutcomeUnknown",
+                "ConnectionFailed",
+                "ConstraintFields",
+                "ConstraintKind",
+                "ConstraintViolation",
+                "ConstraintViolationFields",
+                "DatabaseError",
+                "DatabaseFailure",
+                "DatabaseFailureFields",
+                "DatabaseFailureJSON",
+                "DatabaseTimeout",
+                "Deadlock",
+                "SerializationFailure",
+                "UniqueViolation"
+              ],
+              "packages/sync/src/gate.ts": [
+                "GATE_DEFAULTS",
+                "Gate",
+                "GateOptions",
+                "GateWaitOptions",
+                "gate"
+              ],
+              "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
+              "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -831,10 +1374,12 @@
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
+        "packages/sql-pg/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
         "packages/tools/banned-words/src/**/*.ts",
         "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/build-info-check/src/**/*.ts",
         "packages/tools/changed-files/src/**/*.ts",
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
@@ -846,6 +1391,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/plan-readers/src/**/*.ts",
@@ -909,6 +1455,16 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts"
+      ],
+      "rules": {
+        "local/no-reflect-get": "warn"
       }
     },
     {

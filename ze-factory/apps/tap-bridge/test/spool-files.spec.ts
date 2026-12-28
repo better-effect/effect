@@ -11,20 +11,40 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import type { FSWatcher, PathLike, WatchListener, WatchOptionsWithStringEncoding } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
-import { describe, expect, it, onTestFinished } from '@rstest/core';
+import { describe, expect, it, onTestFinished, rs } from '@rstest/core';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { linesFrom, writeSpoolFile } from '../src/airlocks/files.ts';
 import type { Bell } from '../src/airlocks/files.ts';
 import type { BridgeState } from '../src/model/types.ts';
 import { spoolBell, spoolPort } from '../src/spool.ts';
 
+type Watch = (
+  folder: PathLike,
+  options: WatchOptionsWithStringEncoding,
+  listener: WatchListener<string>,
+) => FSWatcher;
+
+const heard = rs.hoisted((): string[] => []);
+
+rs.mock('node:fs', () => {
+  const actual = rs.requireActual<{ readonly watch: Watch }>('node:fs');
+  const watch: Watch = (watchedFolder, options, listener) =>
+    actual.watch(watchedFolder, options, (event, name) => {
+      listener(event, name);
+      heard.push(path.join(String(watchedFolder), String(name)));
+    });
+  const observed = { ...actual, watch };
+  return { ...observed, default: observed };
+});
+
 const SESSION = '0b1c2d3e-aaaa-bbbb-cccc-1234567890ab';
-const LATE_MS = 10_000;
+const LATE_MS = 30_000;
 const QUIET_MS = 700;
-const TRIES = 10;
+const TRIES = 30;
 
 function folder(): string {
   return mkdtempSync(path.join(tmpdir(), 'chat-spool-'));
@@ -51,24 +71,37 @@ async function drained(bell: Bell): Promise<boolean> {
   return false;
 }
 
-async function watching(bell: Bell, probe: string): Promise<boolean> {
+async function delivered(file: string, change: () => void): Promise<boolean> {
+  const since = heard.length;
   for (let tries = 0; tries < TRIES; tries += 1) {
-    writeFileSync(probe, '{}');
-    if (await rings(bell, QUIET_MS)) return drained(bell);
+    change();
+    await DEFAULT_CLOCK.sleep(QUIET_MS);
+    if (heard.includes(file, since)) return true;
   }
   return false;
 }
 
-async function watched(spool = folder()): Promise<{ readonly spool: string; readonly bell: Bell }> {
+function writing(file: string): () => void {
+  return () => {
+    writeFileSync(file, '{}');
+  };
+}
+
+async function watched(scenario: string): Promise<{ readonly spool: string; readonly bell: Bell }> {
+  const spool = folder();
   const opened = await spoolBell(spool)({});
-  ok(opened.kind === 'ok', 'no bell');
+  ok(opened.kind === 'ok', `${scenario}: no bell`);
   const bell = opened.value;
   onTestFinished(bell.close);
-  ok(await watching(bell, path.join(spool, 'a.json')), 'the bell is not ready');
+  const probe = path.join(spool, 'probe.tmp');
+  ok(
+    await delivered(probe, writing(probe)),
+    `${scenario}: the watch reported no write of probe.tmp`,
+  );
   return { spool, bell };
 }
 
-describe('files of the spool: unit tests generated from this BDD description: Given a transcript that grows and a folder of replies, When the bridge reads a turn, waits for a reply or the hook writes one, Then only the new bytes are read, a cut or replaced transcript is read whole, a new reply rings at once, and a missing file or folder is never an exception', () => {
+describe('files of the spool', () => {
   it('[SP-01] a read from an offset gives the whole new lines only, and keeps a half line for later (valid)', async () => {
     const file = path.join(folder(), 't.jsonl');
     writeFileSync(file, 'one\ntwo\nha');
@@ -134,22 +167,25 @@ describe('files of the spool: unit tests generated from this BDD description: Gi
   });
 
   it('[SP-05] a new reply rings, also when it came before the wait, and a removed reply does not (valid, invalid)', async () => {
-    const during = await watched();
+    const during = await watched('during');
+    const live = path.join(during.spool, 'b.json');
     const waiting = rings(during.bell, LATE_MS);
-    await DEFAULT_CLOCK.sleep(200);
-    writeFileSync(path.join(during.spool, 'b.json'), '{}');
+    ok(await delivered(live, writing(live)), 'during: the watch reported no write of b.json');
     expect(await waiting).toBe(true);
-    const removal = await watched();
-    rmSync(path.join(removal.spool, 'a.json'));
+    const removal = await watched('removal');
+    const gone = path.join(removal.spool, 'a.json');
+    ok(await delivered(gone, writing(gone)), 'removal: the watch reported no write of a.json');
+    ok(await drained(removal.bell), 'removal: the bell is not quiet');
+    const remove = (): void => {
+      rmSync(gone, { force: true });
+    };
+    ok(await delivered(gone, remove), 'removal: the watch reported no removal of a.json');
     expect(await rings(removal.bell, QUIET_MS)).toBe(false);
-    const earlier = await watched();
-    const witness = await watched(earlier.spool);
-    ok(await drained(earlier.bell), 'the bell is not quiet');
-    writeFileSync(path.join(earlier.spool, 'b.json'), '{}');
-    ok(await rings(witness.bell, LATE_MS), 'the folder reported no write');
-    await DEFAULT_CLOCK.sleep(QUIET_MS);
+    const earlier = await watched('earlier');
+    const kept = path.join(earlier.spool, 'b.json');
+    ok(await delivered(kept, writing(kept)), 'earlier: the watch reported no write of b.json');
     expect(await rings(earlier.bell, QUIET_MS)).toBe(true);
-  }, 120_000);
+  }, 180_000);
 
   it('[SP-06] a bell of a missing folder is a failure, and the bridge then only polls (exceptional)', async () => {
     expect((await spoolBell(path.join(folder(), 'none'))({})).kind).toBe('failure');
