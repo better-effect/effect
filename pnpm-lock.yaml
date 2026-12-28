@@ -579,6 +579,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -591,6 +594,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -644,6 +650,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -999,6 +1008,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
 
   ze-factory/adapters/session-host-herdr:
     dependencies:
@@ -1500,6 +1512,9 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../support/pick
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims

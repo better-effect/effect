@@ -33,10 +33,12 @@ function start(target: Target, options: Options) {
   const clock = fakeClock();
   const host = abortable(retry(target.op, options), clock);
   let done = false;
-  const outcome = host.start().then((result) => {
+  async function settle() {
+    const result = await host.start();
     done = true;
     return result;
-  });
+  }
+  const outcome = settle();
   return {
     clock,
     outcome,
@@ -52,7 +54,7 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   try {
     await flush();
     expect(started.settled()).toBe(true);
-    expect(started.clock.pending).toEqual([]);
+    expect(started.clock.pending()).toEqual([]);
     expect(target.runs()).toBe(1);
     const outcome = await started.outcome;
     expect(outcome.kind).toBe('defect');
@@ -82,7 +84,7 @@ async function afterFlush(planned: number | undefined) {
   try {
     await flush();
     const settled = started.settled();
-    const pending = [...started.clock.pending];
+    const pending = started.clock.pending();
     const runs = target.runs();
     return { settled, pending, runs, outcome: settled ? await started.outcome : undefined };
   } finally {

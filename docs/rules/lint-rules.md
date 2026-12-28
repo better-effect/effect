@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 193 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,15 +18,17 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                                        |
-| `local/no-constant-copy` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`          |
-| `local/no-reflect-get`   | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts` |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                               |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                               |
-| `no-comments`            | warn for the repository; enforced on touched files                                        |
-| `suggest-extract`        | warn for the repository; enforced on touched files                                        |
+| Rule                           | Reason                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                               |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                               |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                 |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts` |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`        |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                      |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                      |
+| `no-comments`                  | warn for the repository; enforced on touched files                                               |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                               |
 
 ## airlock-at-edges
 
@@ -36,6 +38,13 @@ Severity: error. Autofix: none. Presets: strict.
   - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
 - `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
+
+## airlock-needs-library-call
+
+Severity: error. Autofix: none. Presets: none.
+
+- This file is in a border folder (`{{borders}}`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder
+  - Fix: move the code out of `{{borders}}` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
 
 ## await-thenable
 
@@ -701,8 +710,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 

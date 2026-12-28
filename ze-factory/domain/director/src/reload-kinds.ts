@@ -18,6 +18,7 @@ export const START_KEYS: readonly (keyof DirectorConfig)[] = Object.freeze([
   'harnesses',
   'heavyQueue',
   'jobs',
+  'jobsFolder',
   'modelsFile',
   'nxCacheFolder',
   'otel',

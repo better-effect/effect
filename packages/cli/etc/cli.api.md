@@ -6,6 +6,7 @@
 
 import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
+import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
@@ -44,6 +45,18 @@ export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>
 // @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
+// @public (undocumented)
+export interface BenchComparison {
+    // (undocumented)
+    readonly after?: BenchTask;
+    // (undocumented)
+    readonly before?: BenchTask;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ratio?: number;
+}
+
 // Warning: (ae-forgotten-export) The symbol "BenchError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -55,6 +68,27 @@ export class BenchError extends BenchError_base<{
     constructor(code: string, exitCode: 2 | 4 | 7, message: string);
     // (undocumented)
     toString(): string;
+}
+
+// @public (undocumented)
+export interface BenchFailure {
+    // (undocumented)
+    readonly path: string;
+    // (undocumented)
+    readonly reason: string;
+    // (undocumented)
+    readonly side: BenchSide;
+}
+
+// @public (undocumented)
+export type BenchSide = 'before' | 'after';
+
+// @public (undocumented)
+export interface BenchTask {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly series: Series;
 }
 
 // @public (undocumented)
@@ -624,6 +658,8 @@ export interface HarnessMeasures {
     // (undocumented)
     readonly measureTypecheck: typeof measureTypecheck;
     // (undocumented)
+    readonly measureWorkersBundle: typeof measureWorkersBundle;
+    // (undocumented)
     readonly readEntries: typeof readEntries;
     // (undocumented)
     readonly runTests: typeof runTests;
@@ -644,6 +680,8 @@ export interface HarnessOptions {
 
 // @public (undocumented)
 export interface HarnessResult {
+    // (undocumented)
+    readonly benches?: ProjectBenches;
     // (undocumented)
     readonly bundle: {
         readonly before: BundleSizes;
@@ -672,6 +710,11 @@ export interface HarnessResult {
     readonly typecheck: {
         readonly before: TypecheckSeries;
         readonly after: TypecheckSeries;
+    };
+    // (undocumented)
+    readonly workers?: {
+        readonly before: WorkersBundle;
+        readonly after: WorkersBundle;
     };
 }
 
@@ -779,6 +822,9 @@ export const measureRuntime: (side: Worktree, entry: RuntimeEntry, fixtures: rea
 
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
+
+// @public (undocumented)
+export const measureWorkersBundle: (side: Worktree, ports: Ports, ids?: IdSource) => Op<WorkersBundle>;
 
 // @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
@@ -1066,6 +1112,14 @@ export interface PreflightResult {
 
 // @public (undocumented)
 export const PROBE_SUFFIX = ".be-probe.ts";
+
+// @public (undocumented)
+export interface ProjectBenches {
+    // (undocumented)
+    readonly comparisons: readonly BenchComparison[];
+    // (undocumented)
+    readonly failures: readonly BenchFailure[];
+}
 
 // @public (undocumented)
 export interface ProjectInfo {
@@ -1620,6 +1674,20 @@ export interface UsedImport {
 
 // @public (undocumented)
 export function validateReport(report: MigrationReport): readonly string[];
+
+// @public (undocumented)
+export type WorkersBundle = {
+    readonly kind: 'measured';
+    readonly sizes: WorkersSizes;
+} | {
+    readonly kind: 'skipped';
+    readonly note: string;
+} | {
+    readonly kind: 'absent';
+};
+
+// @public (undocumented)
+export type WorkersSizes = Readonly<Record<string, Omit<BundleSize, 'minBrotli'>>>;
 
 // @public (undocumented)
 export interface Worktree {

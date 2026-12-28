@@ -104,6 +104,9 @@
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
         "{projectRoot}/scripts/llms.ts",
+        "{projectRoot}/scripts/changed-lint-pages.ts",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/vocabulary*",
         "{projectRoot}/scripts/test/lint-api*",
         "{projectRoot}/scripts/test/llms*",
@@ -188,7 +191,8 @@
         "{workspaceRoot}/packages/tools/dependencies-migration/src/**/*",
         "{workspaceRoot}/packages/tools/plan-base-check/src/**/*",
         "{workspaceRoot}/packages/tools/repo-checks/src/**/*",
-        "{workspaceRoot}/ze-factory/support/pick/src/**/*"
+        "{workspaceRoot}/ze-factory/support/pick/src/**/*",
+        "{workspaceRoot}/ze-factory/jobs/*/docs/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -467,7 +471,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
+        "command": "jscpd --config .jscpd.json || { echo 'Research why this code was copied and which lint rule would prevent it (DL-437).' >&2; exit 1; }"
       }
     },
     "api-changeset": {
