@@ -3,10 +3,10 @@ import { pathToFileURL } from 'node:url';
 import { ok, op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { Op, Result } from '@better-effect/kernel';
-import { parseJson, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
+import { parseJSON, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
 import { LintParityError } from './errors.ts';
-import { LINT_ENTRY, OXLINT_PRESET_DIR, PLUGIN_PREFIX, PRESET_OF, REPO_ROOT } from './model.ts';
-import type { FixtureName, HostName, ParityFinding } from './model.ts';
+import { PLUGIN_PREFIX, PRESET_OF } from './model.ts';
+import type { FixtureName, HostName, ParityFinding, ParityPlaces } from './model.ts';
 
 export interface HostCli {
   readonly lint: readonly string[];
@@ -49,12 +49,13 @@ export const relativeFile = (cwd: string, file: string): Op<Result<string, LintP
 
 export const oxlintRules = (
   fixture: FixtureName,
+  presetsDir: string,
 ): Op<Result<Readonly<Record<string, unknown>>, LintParityError>> =>
   op('oxlintRules')(async () => {
     const preset = PRESET_OF[fixture];
-    const text = await readTextFile(path.join(OXLINT_PRESET_DIR, `${preset}.json`));
+    const text = await readTextFile(path.join(presetsDir, `${preset}.json`));
     if (text.kind !== 'ok') return text;
-    const parsed = await parseJson(text.value, `${preset} preset`);
+    const parsed = await parseJSON(text.value, `${preset} preset`);
     if (parsed.kind !== 'ok') return parsed;
     if (!isRecord(parsed.value) || !isRecord(parsed.value['rules'])) {
       return {
@@ -69,25 +70,23 @@ export const hostConfig = (
   host: HostName,
   fixture: FixtureName,
   rules: unknown,
+  places: ParityPlaces,
 ): Op<Result<readonly [string, string], LintParityError>> =>
   op('hostConfig')(async () => {
-    const entry = JSON.stringify(pathToFileURL(LINT_ENTRY).href);
+    const entry = JSON.stringify(pathToFileURL(places.lintEntry).href);
     const preset = JSON.stringify(PRESET_OF[fixture]);
     const prefix = JSON.stringify(PLUGIN_PREFIX);
     if (host === 'oxlint') {
       const config = {
         plugins: [],
         categories: { correctness: 'off' },
-        jsPlugins: [{ name: PLUGIN_PREFIX, specifier: LINT_ENTRY }],
+        jsPlugins: [{ name: PLUGIN_PREFIX, specifier: places.lintEntry }],
         rules,
       };
       return ok(['.oxlintrc.json', `${JSON.stringify(config, null, 2)}\n`]);
     }
     if (host === 'eslint') {
-      const resolved = await resolveModule(
-        path.join(REPO_ROOT, 'package.json'),
-        'typescript-eslint',
-      );
+      const resolved = await resolveModule(places.manifest, 'typescript-eslint');
       if (resolved.kind !== 'ok') return resolved;
       const parser = JSON.stringify(pathToFileURL(resolved.value).href);
       return ok([
@@ -129,7 +128,7 @@ export const parseRslint = (
     const out: ParityFinding[] = [];
     for (const line of stdout.split('\n')) {
       if (!line.startsWith('{')) continue;
-      const entry = await parseJson(line, 'rslint output');
+      const entry = await parseJSON(line, 'rslint output');
       if (entry.kind !== 'ok') return entry;
       if (!isRecord(entry.value) || !isRecord(entry.value['range'])) continue;
       const start = entry.value['range']['start'];
@@ -151,7 +150,7 @@ export const parseEslint = (
   cwd: string,
 ): Op<Result<readonly ParityFinding[], LintParityError>> =>
   op('parseEslint')(async (ctx) => {
-    const parsed = await parseJson(stdout, 'eslint output');
+    const parsed = await parseJSON(stdout, 'eslint output');
     if (parsed.kind !== 'ok') return parsed;
     const out: ParityFinding[] = [];
     for (const file of asArray(parsed.value)) {
@@ -183,7 +182,7 @@ export const parseOxlint = (
   cwd: string,
 ): Op<Result<readonly ParityFinding[], LintParityError>> =>
   op('parseOxlint')(async (ctx) => {
-    const parsed = await parseJson(stdout, 'oxlint output');
+    const parsed = await parseJSON(stdout, 'oxlint output');
     if (parsed.kind !== 'ok') return parsed;
     const out: ParityFinding[] = [];
     const diagnostics = isRecord(parsed.value) ? parsed.value['diagnostics'] : [];

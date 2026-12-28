@@ -2,7 +2,7 @@ export {
   EXIT_ERROR,
   EXIT_FINDINGS,
   NODE_OPTIONS_VARIABLE,
-  PACKAGES_DIR,
+  USAGE,
   main,
 } from './check-built-globals.ts';
 export { GlobalProbeError } from './errors.ts';

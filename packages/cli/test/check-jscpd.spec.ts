@@ -12,6 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -105,7 +106,9 @@ async function run(
 ): Promise<{ result: CheckResult; world: Detector; dir: string }> {
   const dir = await makeProject(files);
   const world = detector(dir, behaviour);
-  const result = await check(await projectInfo(dir), { strict, json: false }, world.ports);
+  const result = await valueOfOp(
+    check(await projectInfo(dir), { strict, json: false }, world.ports),
+  );
   return { result, world, dir };
 }
 
@@ -140,9 +143,9 @@ describe('check jscpd step', () => {
       expect(entries).toHaveLength(1);
       expect(entries[0]?.file).toBe('src/a.ts');
       expect(entries[0]?.line).toBe(3);
-      expect(entries[0]?.message).toContain('src/a.ts:3-12');
-      expect(entries[0]?.message).toContain('src/b.ts:20-29');
-      expect(entries[0]?.message.toLowerCase()).toContain('shared function');
+      expect(entries[0]?.message).toBe(
+        'Duplicated code (10 lines): src/a.ts:3-12 repeats src/b.ts:20-29. Move the block into one shared function and call it from both places.',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -263,7 +266,9 @@ describe('check jscpd step', () => {
     async () => {
       const { result } = await run(SRC_ONLY, { kind: 'raw', code: 2, text: undefined });
       expect(result.warnings.map((entry) => entry.rule)).toStrictEqual(['jscpd/unavailable']);
-      expect(result.warnings[0]?.message).toContain('2');
+      expect(result.warnings[0]?.message).toBe(
+        'The duplicate-code scan did not run (jscpd exited with code 2 and wrote no report). Install jscpd in the project (pnpm add -D jscpd) to enable it.',
+      );
       expect(result.findings).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -295,7 +300,7 @@ describe('check jscpd step', () => {
     async () => {
       const dir = await makeProject(SRC_ONLY);
       const world = detector(dir, one);
-      const outcome = await runCheckCommand([], await projectInfo(dir), world.ports);
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), world.ports));
       expect(outcome.exitCode).toBe(0);
       expect(
         outcome.lines.some((line) => line.startsWith('warning: src/a.ts:3: jscpd/duplicate')),

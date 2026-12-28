@@ -1,6 +1,6 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asRecord, childNodes, isHostNode, isRecord, parentOf } from '../../kit/ast.ts';
+import { asRecord, isHostNode, isRecord, parentOf, pushChildNodes } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { scopeAt } from '../../kit/node-guards.ts';
 
@@ -21,7 +21,7 @@ function containsOpOrYield(node: NodeRecord): boolean {
     ) {
       return true;
     }
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return false;
 }

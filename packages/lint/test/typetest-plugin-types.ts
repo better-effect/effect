@@ -8,11 +8,11 @@ import type {
   RuleNeeds,
   RuleOptions,
   Severity,
-} from '../src/index.ts';
+} from '../src/lint.plugin.ts';
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-function assertType<_T extends true>(): void {}
+function assertType<Target extends true>(_proof?: Target): void {}
 
 export const registered: readonly RuleName[] = ['no-floating-op', 'name-your-ops', 'migrate-gen'];
 // @ts-expect-error -- not a registered rule
@@ -48,7 +48,7 @@ export const badTier: RuleMeta = { ...meta, tier: 3 };
 // @ts-expect-error -- a rule in the catalogue is never off
 export const offRule: RuleMeta = { ...meta, severity: 'off' };
 // @ts-expect-error -- unknown rule id
-export const badId: RuleMeta = { ...meta, id: 'no-such-rule' };
+export const badID: RuleMeta = { ...meta, id: 'no-such-rule' };
 // @ts-expect-error -- fixMessage is required
 export const noFixMessage: RuleMeta = {
   id: 'no-floating-op',
@@ -65,6 +65,13 @@ assertType<Equal<keyof RuleOptions extends RuleName ? true : false, true>>();
 export const clockOptions: RuleOptions['no-ambient-clock'] = {
   sources: ['Date.now', 'Math.random'],
 };
+export const cryptoSources: RuleOptions['no-ambient-clock'] = {
+  sources: ['setInterval', 'crypto.randomUUID', 'crypto.getRandomValues'],
+};
+export const wrongSource: RuleOptions['no-ambient-clock'] = {
+  // @ts-expect-error -- not an ambient source
+  sources: ['crypto.subtle'],
+};
 export const scopeOptions: RuleOptions['no-duplicate-error-name'] = { scope: 'workspace' };
 export const platformNamesOptions: RuleOptions['no-duplicate-error-name'] = {
   platformNames: 'all',
@@ -80,7 +87,7 @@ export type NoSuchOptions = RuleOptions['no-such-rule'];
 // @ts-expect-error -- unknown field
 export const extraField: RuleOptions['no-suspicious-duration'] = { maxMs: 5 };
 // @ts-expect-error -- wrong value type
-export const wrongType: RuleOptions['no-suspicious-duration'] = { minMs: '50' };
+export const wrongType: RuleOptions['no-suspicious-duration'] = { minimum: '50' };
 
 export const mod: RuleModule = {
   meta: {
@@ -92,7 +99,7 @@ export const mod: RuleModule = {
   create: () => ({}),
 };
 // @ts-expect-error -- docs.url is required
-export const noUrl: RuleModule = { ...mod, meta: { ...mod.meta, docs: { description: 'a rule' } } };
+export const noURL: RuleModule = { ...mod, meta: { ...mod.meta, docs: { description: 'a rule' } } };
 // @ts-expect-error -- meta.type is problem or suggestion
 export const badType: RuleModule = { ...mod, meta: { ...mod.meta, type: 'layout' } };
 

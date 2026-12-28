@@ -1,3 +1,4 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
@@ -5,6 +6,7 @@ import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -50,21 +52,29 @@ interface Scenario {
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   const isAfter = (side: Worktree): boolean => side.path === AFTER.path;
   return {
-    runTests: async (side) =>
-      Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
-    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: async (side) =>
-      isAfter(side) && scenario.bundleError !== undefined
-        ? Promise.reject(scenario.bundleError)
-        : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
+    runTests: (side) =>
+      op('fake-run-tests')(async () =>
+        Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
+      ),
+    readEntries: () =>
+      op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
+    measureBundles: (side) =>
+      op('fake-measure-bundles')(async () =>
+        isAfter(side) && scenario.bundleError !== undefined
+          ? Promise.reject(scenario.bundleError)
+          : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
+      ),
     measureTypecheck: async (side) =>
       Promise.resolve(typecheck(isAfter(side) ? (scenario.afterCheckMs ?? 100) : 100)),
-    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: (_side, entry) =>
+      op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
   };
 }
 
 const run = async (scenario: Scenario) =>
-  runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports);
+  valueOfOp(
+    runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports),
+  );
 
 describe('[harness]', () => {
   it('[harness] both sides are measured and the machine is recorded', async () => {
@@ -74,8 +84,8 @@ describe('[harness]', () => {
     expect(result.bundle.before['lambda']?.minGzip).toBe(100);
     expect(result.bundle.after['lambda']?.minGzip).toBe(100);
     expect(result.typecheck.after.files).toBe(3);
-    expect(result.runtime.before.map((r) => r.entry)).toEqual(['lambda']);
-    expect(result.runtime.after.map((r) => r.entry)).toEqual(['lambda']);
+    expect(result.runtime.before.map((r) => r.entry)).toStrictEqual(['lambda']);
+    expect(result.runtime.after.map((r) => r.entry)).toStrictEqual(['lambda']);
     expect(result.machine.node).toBe(process.version);
     expect(result.machine.platform).toBe(process.platform);
     expect(result.machine.gitBefore).toBe('aaa1111');
@@ -88,13 +98,15 @@ describe('[harness]', () => {
     const result = await run({ afterTests: 'failed' });
     expect(result.exitCode).toBe(4);
     expect(result.tests.comparison.equal).toBe(false);
-    expect(result.tests.comparison.differences.map((d) => d.id)).toEqual(['a.spec.ts > works']);
+    expect(result.tests.comparison.differences.map((d) => d.id)).toStrictEqual([
+      'a.spec.ts > works',
+    ]);
   });
 
   it('[harness][regression] a gate miss is recorded and the exit code stays 0', async () => {
     const result = await run({ afterBundle: 150 });
     expect(result.exitCode).toBe(0);
-    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toEqual([
+    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toStrictEqual([
       ['bundle', 'lambda'],
       ['bundle', 'lambda'],
     ]);
@@ -107,15 +119,15 @@ describe('[harness]', () => {
   });
 
   it('[harness][regression] the type-check limit is 1.30 times before and a miss keeps exit code 0', async () => {
-    expect((await run({ afterCheckMs: 125 })).gateMisses).toEqual([]);
+    expect((await run({ afterCheckMs: 125 })).gateMisses).toStrictEqual([]);
     const over = await run({ afterCheckMs: 140 });
     expect(over.exitCode).toBe(0);
-    expect(over.gateMisses.map((m) => m.gate)).toEqual(['typecheck']);
+    expect(over.gateMisses.map((m) => m.gate)).toStrictEqual(['typecheck']);
   });
 
   it('[harness] a bundle equal to before passes the gate', async () => {
     const result = await run({ afterBundle: 100 });
-    expect(result.gateMisses).toEqual([]);
+    expect(result.gateMisses).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 

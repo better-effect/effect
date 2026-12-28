@@ -1,6 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import type { ApiEntry } from './lint-api-model.ts';
+import type { ApiEntry } from './lint-api-types.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
@@ -9,17 +9,6 @@ export function relativeFile(root: string, file: string): string {
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
   const flags = ts.getCombinedModifierFlags(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
-}
-
-export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
-  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
 }
 
 interface Origin {
@@ -97,6 +86,7 @@ export function isValueExport(
 
 export interface EntryExport {
   readonly name: string;
+  readonly written: ts.Symbol;
   readonly target: ts.Symbol;
   readonly value: boolean;
 }
@@ -111,6 +101,7 @@ export function entryExports(
   if (moduleSymbol === undefined) return [];
   return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
     name: exported.name,
+    written: exported,
     target:
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
     value: isValueExport(checker, moduleSymbol, exported.name),

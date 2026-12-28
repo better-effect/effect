@@ -1,7 +1,7 @@
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
-export { nodeExec, nodeFs, nodeGit, nodeIo } from './airlocks/node.ts';
-export type { Exec, ExecResult, Fs, Git, Io } from './ports.ts';
+export { nodeExec, nodeFs, nodeGit, nodeIo } from './node-host.ts';
+export type { Exec, ExecOptions, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
@@ -77,6 +77,8 @@ export {
   readEntries,
 } from './bench/bundle.ts';
 export type { BundleSize, BundleSizes, EntryMap } from './bench/bundle.ts';
+export { measureWorkersBundle } from './bench/workers.ts';
+export type { WorkersBundle, WorkersSizes } from './bench/workers.ts';
 export { MAX_RERUNS, NOISE_CV, series } from './bench/stats.ts';
 export type { Series } from './bench/stats.ts';
 export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts';
@@ -92,6 +94,13 @@ export type {
   RuntimeOptions,
   RuntimeSeries,
 } from './bench/runtime.ts';
+export type {
+  BenchComparison,
+  BenchFailure,
+  BenchSide,
+  BenchTask,
+  ProjectBenches,
+} from './bench/project-benches.ts';
 export { LOCKFILE_NAMES, preflight, satisfiesRange } from './preflight.ts';
 export type { PreflightOptions, PreflightResult } from './preflight.ts';
 export { DEFAULT_HARNESS_RUNS, GATE_LIMITS, runHarness } from './harness.ts';

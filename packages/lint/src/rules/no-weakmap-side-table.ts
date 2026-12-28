@@ -112,9 +112,7 @@ function collectCandidates(
   const pending: { readonly node: NodeRecord; readonly globalName: string }[] = roots.map(
     (root) => ({ node: root.node, globalName: root.global }),
   );
-  for (let index = 0; index < pending.length; index += 1) {
-    const item = pending[index];
-    if (item === undefined) continue;
+  for (const item of pending) {
     const declarator = declaratorInitialisedBy(item.node);
     if (declarator === undefined) continue;
     for (const variable of declared(declarator)) {
@@ -191,9 +189,7 @@ function recordResolved(variable: ScopeVariable, found: Map<NodeRecord, ScopeVar
 function resolutions(globalScope: GlobalScope): ReadonlyMap<NodeRecord, ScopeVariable> {
   const found = new Map<NodeRecord, ScopeVariable>();
   const scopes: Scope[] = [globalScope];
-  for (let index = 0; index < scopes.length; index += 1) {
-    const scope = scopes[index];
-    if (scope === undefined) continue;
+  for (const scope of scopes) {
     scopes.push(...scope.childScopes);
     for (const variable of scope.variables) recordResolved(variable, found);
   }

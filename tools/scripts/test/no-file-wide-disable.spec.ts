@@ -5,7 +5,8 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
-import plugin from '../../lint-local/plugin.ts';
+import { FILE_WIDE_MESSAGE } from '../../lint-local/no-file-wide-disable.ts';
+import plugin from '../../lint-local/local.plugin.ts';
 
 const RULE_NAME = 'no-file-wide-disable';
 const RULE_ID = `local/${RULE_NAME}`;
@@ -146,8 +147,7 @@ describe('no-file-wide-disable', () => {
   it('[FW-10] the message names the next-line way out and no config override', () => {
     const [message] = lint('/* eslint-disable no-console */\nexport const a = 1;\n');
     expect(message?.ruleId).toBe(RULE_ID);
-    expect(message?.message).not.toContain('files override');
-    expect(message?.message).toContain('-next-line');
+    expect(message?.message).toBe(FILE_WIDE_MESSAGE);
   });
 
   it('[FW-11] no source file under packages/*/src or tools/scripts holds a file-wide directive', () => {

@@ -12,6 +12,12 @@ import { scenario as retryScenario } from '../../../docs/migration/examples/retr
 import { scenario as runnersScenario } from '../../../docs/migration/examples/runners/after.ts';
 import { scenario as servicesWireScenario } from '../../../docs/migration/examples/services-wire/after.ts';
 import { scenario as timeoutScenario } from '../../../docs/migration/examples/timeout/after.ts';
+import { scenario as buildFailureScenario } from '../../../docs/migration/examples/build-failure/after.ts';
+import { scenario as errorNameScenario } from '../../../docs/migration/examples/error-name/after.ts';
+import { scenario as unwrapEdgeScenario } from '../../../docs/migration/examples/unwrap-edge/after.ts';
+import { scenario as namedOpScenario } from '../../../docs/migration/examples/named-op/after.ts';
+import { scenario as idempotentRetryScenario } from '../../../docs/migration/examples/idempotent-retry/after.ts';
+import { scenario as airlockNoRetryScenario } from '../../../docs/migration/examples/airlock-no-retry/after.ts';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 
 const examplesDir = path.join(root, 'docs/migration/examples');
@@ -77,6 +83,43 @@ const EXAMPLES: readonly Example[] = [
     topic: 'logging',
     run: loggingScenario,
     expected: ['info:started', 'error:failed:boom'],
+  },
+  {
+    topic: 'build-failure',
+    run: buildFailureScenario,
+    expected: [
+      'kept:failure',
+      'kept:failure',
+      'builds:1',
+      'retried:failure',
+      'retried:ok',
+      'builds:2',
+    ],
+  },
+  {
+    topic: 'error-name',
+    run: errorNameScenario,
+    expected: ['failure:NotFound', 'recovered:guest'],
+  },
+  {
+    topic: 'unwrap-edge',
+    run: unwrapEdgeScenario,
+    expected: ['value:5', 'rejected:true'],
+  },
+  {
+    topic: 'named-op',
+    run: namedOpScenario,
+    expected: ['name:loadUser', 'value:ada'],
+  },
+  {
+    topic: 'idempotent-retry',
+    run: idempotentRetryScenario,
+    expected: ['unmarked:function', 'calls:2', 'value:row'],
+  },
+  {
+    topic: 'airlock-no-retry',
+    run: airlockNoRetryScenario,
+    expected: ['outcome:failure', 'calls:1'],
   },
 ];
 

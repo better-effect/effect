@@ -6,13 +6,13 @@ No summary yet.
 export interface OpContext<E, R> {
     readonly deps: R;
     readonly signal: AbortSignal;
-    use<A>(sub: Op<A, E, R>): Promise<A>;
-    fail(error: E): never;
-    now(): number;
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
-    random(): number;
+    readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
+    readonly fail: (error: E) => never;
+    readonly now: () => number;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+    readonly random: () => number;
     readonly attempt: number;
-    waitUntil(sub: Op<unknown, unknown, R>): void;
+    readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 ```
 

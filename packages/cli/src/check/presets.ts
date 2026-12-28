@@ -1,3 +1,5 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
@@ -46,16 +48,17 @@ export function choosePresets(
   return effectFiles.some((file) => isInScope(file, scope)) ? EFFECT_PRESETS : PLAIN_PRESETS;
 }
 
-export async function detectPresets(
+export const detectPresets = (
   cwd: string,
   ports: Ports,
   scope: readonly string[],
-): Promise<DetectedPresets> {
-  const listed = await listLintableFiles(cwd, ports);
-  const inside = listed.filter((file) => isInScope(file, scope));
-  const effectFiles = await filesImportingEffect(cwd, inside, ports);
-  return { presets: choosePresets(effectFiles, scope), effectFiles };
-}
+): Op<DetectedPresets> =>
+  op('detectPresets')(async (ctx): Promise<DetectedPresets> => {
+    const listed = await ctx.use(listLintableFiles(cwd, ports));
+    const inside = listed.filter((file) => isInScope(file, scope));
+    const effectFiles = await ctx.use(filesImportingEffect(cwd, inside, ports));
+    return { presets: choosePresets(effectFiles, scope), effectFiles };
+  });
 
 export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLevel {
   return LEVEL_RANK[left] >= LEVEL_RANK[right] ? left : right;
@@ -77,9 +80,31 @@ function entryRules(entry: unknown): readonly (readonly [string, PresetLevel])[]
   return named;
 }
 
+function entryOptions(entry: unknown): readonly (readonly [string, readonly unknown[]])[] {
+  const rules = isRecord(entry) ? entry['rules'] : undefined;
+  if (!isRecord(rules)) return [];
+  return Object.entries(rules).flatMap(([id, value]) =>
+    isArray(value) && value.length > 1
+      ? [[id.slice(id.lastIndexOf('/') + 1), value.slice(1)] as const]
+      : [],
+  );
+}
+
 function configEntries(plugin: Readonly<Record<string, unknown>>, preset: CheckPreset): unknown {
   const configs = plugin['configs'];
   return isRecord(configs) ? configs[preset] : undefined;
+}
+
+export function mergedOptions(
+  plugin: Readonly<Record<string, unknown>>,
+  presets: readonly CheckPreset[],
+): ReadonlyMap<string, readonly unknown[]> {
+  return new Map(
+    presets.flatMap((preset) => {
+      const entries = configEntries(plugin, preset);
+      return isArray(entries) ? entries.flatMap((entry) => entryOptions(entry)) : [];
+    }),
+  );
 }
 
 export function mergedLevels(

@@ -39,6 +39,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'kernel',
+    exportName: 'runMain',
+    field: 'deps, exitCode, exitTimeout, onShutdown, report, signals',
+    provedIn: 'packages/kernel/test/run-main-options.spec.ts',
+  },
+  {
+    packageName: 'kernel',
     exportName: 'scope',
     field: 'onExit',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
@@ -50,10 +56,28 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
   },
   {
+    packageName: 'sql-pg',
+    exportName: 'toDatabaseFailure',
+    field: 'commitSent',
+    provedIn: 'packages/sql-pg/test/classify.spec.ts',
+  },
+  {
     packageName: 'test',
     exportName: 'fakeClock',
     field: 'now',
     provedIn: 'packages/kernel/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeIds',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-ids.spec.ts',
+  },
+  {
+    packageName: 'test',
+    exportName: 'fakeRandom',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-random.spec.ts',
   },
   {
     packageName: 'wire',
@@ -61,9 +85,15 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();

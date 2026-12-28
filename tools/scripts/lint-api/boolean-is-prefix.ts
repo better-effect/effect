@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { isHidden, isValueExport, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const BOOLEAN_IS_PREFIX_RULE = 'boolean-is-prefix';
 

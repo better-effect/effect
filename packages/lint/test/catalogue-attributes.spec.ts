@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, presetMembers, rowOf } from '../src/catalogue.ts';
-import { GATES, HOSTS, PRESETS, REPO_ONLY_IDS, membersOf } from './support/catalogue-constants.ts';
+import { HOSTS, PRESETS, REPO_ONLY_IDS, membersOf } from './support/catalogue-constants.ts';
 import { ATTRIBUTES, CK05_IDS, RENAMES } from './support/catalogue-attributes.ts';
 
 const fieldOf = (found: object | undefined, key: string): unknown =>
@@ -14,11 +14,6 @@ const listOf = (value: unknown): readonly unknown[] => {
   return list;
 };
 
-const settingsOf = (found: object | undefined): readonly object[] =>
-  listOf(fieldOf(found, 'internal')).filter(
-    (entry): entry is object => typeof entry === 'object' && entry !== null,
-  );
-
 describe('catalogue row attributes', () => {
   for (const [id, expected] of Object.entries(ATTRIBUTES)) {
     it(`[catalogue] row ${id} has the attributes the plan lists`, () => {
@@ -30,15 +25,15 @@ describe('catalogue row attributes', () => {
     });
   }
 
-  it('[catalogue] repo-only rows are in no user preset and carry internal settings', () => {
+  it('[catalogue] repo-only rows are in no user preset and carry no repository settings', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
       expect(found?.presets, id).toStrictEqual([]);
-      expect(settingsOf(found).length, id).toBeGreaterThan(0);
+      expect(fieldOf(found, 'internal'), id).toBeUndefined();
     }
   });
 
-  it('[catalogue] every row lists known hosts and an ordered internal list, and a backlog row lists none; an L3 row lists none', () => {
+  it('[catalogue] every row lists known hosts and no repository settings; an L3 row lists no host', () => {
     for (const found of CATALOGUE) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, hosts: hosts.length > 0 }).toStrictEqual({
@@ -48,12 +43,7 @@ describe('catalogue row attributes', () => {
       for (const host of hosts) {
         expect(HOSTS, found.id).toContain(host);
       }
-      for (const setting of settingsOf(found)) {
-        expect(GATES, found.id).toContain(fieldOf(setting, 'gate'));
-      }
-      if (found.status === 'backlog') {
-        expect(settingsOf(found), found.id).toStrictEqual([]);
-      }
+      expect(fieldOf(found, 'internal'), found.id).toBeUndefined();
     }
   });
 
@@ -66,33 +56,6 @@ describe('catalogue row attributes', () => {
       if (found.needs === 'types')
         expect({ id: found.id, hosts }).toStrictEqual({ id: found.id, hosts: ['eslint'] });
     }
-  });
-
-  it('[catalogue] a recommended plugin row runs on all code at the root gate with its own severity first', () => {
-    const rows = CATALOGUE.filter(
-      (row) =>
-        row.kind !== 'borrowed' &&
-        row.status === 'built' &&
-        row.id !== 'explicit-return-type' &&
-        row.presets.includes('recommended'),
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    for (const found of rows) {
-      const first = settingsOf(found).find((setting) => fieldOf(setting, 'gate') === 'root');
-      expect({ id: found.id, level: fieldOf(first, 'level') }).toStrictEqual({
-        id: found.id,
-        level: found.severity,
-      });
-    }
-  });
-
-  it("[catalogue] a row's user presets and its internal settings are independent", () => {
-    expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
-    expect(settingsOf(rowOf('no-pipe-chains')).length).toBeGreaterThan(0);
-    expect(rowOf('kernel-boundary')?.presets).toStrictEqual([]);
-    expect(
-      settingsOf(rowOf('kernel-boundary')).map((setting) => fieldOf(setting, 'gate')),
-    ).toContain('changed');
   });
 
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {

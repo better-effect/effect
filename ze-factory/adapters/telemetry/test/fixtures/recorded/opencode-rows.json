@@ -1,0 +1,82 @@
+{
+  "messages": [
+    {
+      "session": "s-23",
+      "type": "user",
+      "created": 1797414537523,
+      "text": "redacted",
+      "completed": null,
+      "first_token": null,
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost": null
+    },
+    {
+      "session": "s-45",
+      "type": "user",
+      "created": 1797414527529,
+      "text": "redacted",
+      "completed": null,
+      "first_token": null,
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost": null
+    },
+    {
+      "session": "s-46",
+      "type": "user",
+      "created": 1797414502408,
+      "text": "redacted",
+      "completed": null,
+      "first_token": null,
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "cost": null
+    }
+  ],
+  "parts": [
+    {
+      "session": "s-56",
+      "id": "m-57:2",
+      "created": 1797249199197,
+      "name": "edit",
+      "status": "completed",
+      "input": "redacted",
+      "ran": 1797249201474,
+      "completed": 1797249201479
+    },
+    {
+      "session": "s-58",
+      "id": "m-59:1",
+      "created": 1797249195396,
+      "name": "shell",
+      "status": "completed",
+      "input": "redacted",
+      "ran": 1797249197736,
+      "completed": 1797249201185
+    },
+    {
+      "session": "s-58",
+      "id": "m-60:3",
+      "created": 1797249170042,
+      "name": "read",
+      "status": "completed",
+      "input": "redacted",
+      "ran": 1797249170258,
+      "completed": 1797249170262
+    },
+    {
+      "session": "s-62",
+      "id": "m-63:2",
+      "created": 1797249149891,
+      "name": "shell",
+      "status": "completed",
+      "input": "redacted",
+      "ran": 1797249151710,
+      "completed": 1797249204728
+    }
+  ]
+}

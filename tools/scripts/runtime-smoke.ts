@@ -18,7 +18,7 @@ import process, { argv, cwd, env } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_PACKAGES_ROOT, listPublishable } from './pack-offline.ts';
 import type { PackageDir } from './pack-offline.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
 import { isRecord } from '@better-effect/kernel/guards';
 
 export const SMOKE_TIMEOUT_MS = 60_000;

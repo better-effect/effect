@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const BROKEN_SOURCE = ["import { Effect } from 'effect';", 'export const broken = (;', ''].join(
   '\n',
@@ -32,7 +33,9 @@ describe('codemod failure messages', () => {
     async () => {
       const dir = await makeProject({});
       const plugin = await loadRealPlugin();
-      const result = await runCodemod({ cwd: dir, files: ['src/gone.ts'], plugin }, realPorts);
+      const result = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/gone.ts'], plugin }, realPorts),
+      );
       expect(result.errors).toStrictEqual([
         { file: 'src/gone.ts', message: 'file not found: src/gone.ts' },
       ]);
@@ -46,7 +49,9 @@ describe('codemod failure messages', () => {
     async () => {
       const dir = await makeProject({ 'src/broken.ts': BROKEN_SOURCE });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod({ cwd: dir, files: ['src/broken.ts'], plugin }, realPorts);
+      const result = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/broken.ts'], plugin }, realPorts),
+      );
       expect(result.errors.map((error) => error.file)).toStrictEqual(['src/broken.ts']);
       expect(result.errors[0]?.message).toMatch(PARSE_FAILURE);
       expect(result.changedFiles).toStrictEqual([]);
@@ -60,7 +65,7 @@ describe('codemod failure messages', () => {
       const dir = await makeProject({ 'src/a.ts': MIGRATABLE_SOURCE });
       const plugin = await loadRealPlugin();
       const ports = failingWritePorts((path) => path.includes('src/a.ts'));
-      const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, ports);
+      const result = await valueOfOp(runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, ports));
       expect(result.errors.map((error) => error.file)).toStrictEqual(['src/a.ts']);
       expect(result.errors[0]?.message).toMatch(WRITE_FAILURE);
       expect(await readFileText(dir, 'src/a.ts')).toBe(MIGRATABLE_SOURCE);

@@ -19,15 +19,15 @@ import {
   summaryLine,
   tscProblems,
 } from './doc-sample-report.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 const PAGES_OPTION = '--pages';
 const USAGE_EXIT = 2;
 
-function settled<T>(
+function settled<T, Empty>(
   result: SyncResult<T, ScriptIoError>,
-  empty: T,
-): readonly [T, readonly SampleProblem[]] {
+  empty: Empty,
+): readonly [T | Empty, readonly SampleProblem[]] {
   switch (result.kind) {
     case 'ok':
       return [result.value, []];
@@ -53,13 +53,16 @@ function checkSamples(
   samples: readonly DocSample[],
   timeoutMs: number,
 ): readonly SampleProblem[] {
-  const typed = tscProblems(runTsc(scratch), samples);
+  const [output, outputProblems] = settled(runTsc(scratch), undefined);
+  if (output === undefined) return outputProblems;
+  const typed = tscProblems(output, samples);
   if (typed.some(({ kind }) => kind === 'setup')) return typed;
-  const ran = samples.flatMap((sample, index) =>
-    sample.mode === 'fragment' || hasTypeProblem(sample, typed)
-      ? []
-      : (resultProblem(sample, runSample(scratch, index, timeoutMs), timeoutMs) ?? []),
-  );
+  const ran = samples.flatMap((sample, index) => {
+    if (sample.mode === 'fragment' || hasTypeProblem(sample, typed)) return [];
+    const [outcome, outcomeProblems] = settled(runSample(scratch, index, timeoutMs), undefined);
+    if (outcome === undefined) return outcomeProblems;
+    return resultProblem(sample, outcome, timeoutMs) ?? [];
+  });
   return [...typed, ...ran];
 }
 

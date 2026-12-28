@@ -5,6 +5,7 @@ import { panic } from '@better-effect/core';
 import { TEMPLATES } from '../../src/generate.ts';
 import type { Template } from '../../src/generate.ts';
 import { PROBE, HUNG } from './templates-main-programs.ts';
+import { isRecord } from './json-read.ts';
 import { linkWorkspace, makeProject, realPorts } from './project.ts';
 
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
@@ -14,10 +15,6 @@ export const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as c
 
 export function mainTemplate(): Template {
   return TEMPLATES[MAIN_ID];
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export interface Run {

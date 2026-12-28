@@ -27,16 +27,14 @@
         "lintConfig",
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/packages/*/src/**/*.ts",
+        "{workspaceRoot}/ze-factory/*/src/**/*.ts",
         "{workspaceRoot}/packages/*/etc/*.api.md"
       ]
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     },

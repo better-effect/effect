@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ModuleKind, ModuleResolutionKind, createProgram } from 'typescript';
 
-const ENTRY = join(import.meta.dirname, '../src/index.ts');
+const ENTRY = join(import.meta.dirname, '../src/lint.plugin.ts');
 
 describe('lint public severity type', () => {
   it('[LSV-01] the lint entry exports Severity as its only rule severity type', () => {

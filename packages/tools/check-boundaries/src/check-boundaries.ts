@@ -29,8 +29,6 @@ export interface BoundaryRule {
   readonly denyTags?: readonly string[];
 }
 
-export const DEFAULT_RULES_FILE = 'tools/scripts/boundaries.json';
-
 export const EXTERNAL_PREFIX = 'npm:';
 
 export const WORKSPACE_SCOPE_PREFIX = '@better-effect/';
@@ -250,7 +248,7 @@ export function checkRuntimeDependencies(
 
 function parseArgs(args: readonly string[]): { graph?: string; rules: string } | string {
   let graph: string | undefined;
-  let rules = DEFAULT_RULES_FILE;
+  let rules: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     const value = args[index + 1];
@@ -265,6 +263,7 @@ function parseArgs(args: readonly string[]): { graph?: string; rules: string } |
       return `invalid argument: ${arg ?? ''}`;
     }
   }
+  if (rules === undefined) return 'missing argument: --rules';
   return graph === undefined ? { rules } : { graph, rules };
 }
 

@@ -11,9 +11,22 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { causeOf, unreachable } from '@better-effect/core';
+import { causeOf, run, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { expect } from '@rstest/core';
+import {
+  releaseVersion,
+  treeArgs,
+  treeOf,
+} from '../../../../packages/tools/release-version/src/index.ts';
+import type {
+  ReleaseTree,
+  VersionRunner,
+} from '../../../../packages/tools/release-version/src/index.ts';
+import { nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
+
+export { isRecord };
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
@@ -21,7 +34,10 @@ export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
 export const DEPS = 'packages/cli/src/deps.ts';
 export const RUN = 'packages/cli/src/upgrade/run.ts';
 export const PRESETS = 'packages/lint/src/presets.ts';
-export const SCAFFOLD = 'tools/scripts/new-package.ts';
+export const TREE_ARGS: readonly string[] = nxRunArgs('packages/tools/release-version');
+export const SCAFFOLD: string =
+  treeArgs(TREE_ARGS)?.sites.find((site) => site.name === 'SCAFFOLD_VERSION')?.file ??
+  unreachable('the run target of release-version names no site of SCAFFOLD_VERSION');
 export const SITES: readonly string[] = [DEPS, RUN, PRESETS, SCAFFOLD];
 
 export const CONFIG = '.changeset/config.json';
@@ -74,10 +90,6 @@ export function write(root: string, file: string, content: string): void {
 
 export function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function readObject(root: string, file: string): Readonly<Record<string, unknown>> {
@@ -143,7 +155,7 @@ export function spelledLiterals(root: string): readonly string[] {
   const deps = read(root, DEPS);
   const start = deps.indexOf('const RELEASE_VERSIONS');
   expect(start).toBeGreaterThanOrEqual(0);
-  const block = deps.slice(start, deps.indexOf('};', start));
+  const block = deps.slice(start, deps.indexOf('\n}', start));
   const releases = [...block.matchAll(/': '([^']+)'/g)].map((match) => String(match[1]));
   expect(releases.length).toBeGreaterThan(0);
   const single = (file: string, name: string): string =>
@@ -250,14 +262,18 @@ export function stepValue<A>(step: Result<A, unknown>): A {
     : unreachable(`expected the step to be ok, got ${step.kind}`);
 }
 
-export function caughtFrom(action: () => Result<unknown, unknown>): unknown {
-  const outcome = action();
+export function caughtFrom(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): unknown {
+  const outcome = typeof action === 'function' ? action() : action;
   return outcome.kind === 'ok' ? unreachable('expected the call to fail') : causeOf(outcome);
 }
 
-export function errorOf(action: () => Result<unknown, unknown>): string {
+export function errorOf(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): string {
   const thrown = caughtFrom(action);
-  return thrown instanceof Error ? thrown.message : String(thrown);
+  return errorMessage(thrown);
 }
 
 export function raise(failure: unknown): never {
@@ -287,4 +303,19 @@ export function removeTempDirs(): void {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export function treeAt(root: string): ReleaseTree {
+  const parsed = treeArgs(TREE_ARGS);
+  return parsed === undefined
+    ? unreachable('the run target of release-version names no packages or sites')
+    : treeOf(root, parsed);
+}
+
+export async function releaseOf(
+  root: string,
+  runner?: VersionRunner,
+): Promise<Result<string, unknown>> {
+  const outcome = await run(releaseVersion(treeAt(root), runner));
+  return outcome.kind === 'ok' ? outcome.value : outcome;
 }

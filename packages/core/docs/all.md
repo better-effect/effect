@@ -1,6 +1,6 @@
 # all
 
-No summary yet.
+Runs a list or record of ops and returns the values in the same shape, or the first failure.
 
 ```dts
 export declare function all<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;

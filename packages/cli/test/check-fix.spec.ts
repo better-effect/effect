@@ -1,10 +1,11 @@
+import type { ValueOf } from '@better-effect/core';
 import { appendFile, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { parseCheckArgs, runCheckCommand } from '../src/check.ts';
 import type { CheckFixHooks, FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   FIXTURE_TSCONFIG,
@@ -17,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -60,8 +62,8 @@ async function run(
   args: readonly string[],
   hooks: CheckFixHooks = {},
   ports: Ports = quiet,
-): ReturnType<typeof runCheckCommand> {
-  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const source = async (dir: string): Promise<string> => readFileText(dir, 'src/a.ts');

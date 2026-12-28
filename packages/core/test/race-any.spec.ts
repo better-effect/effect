@@ -79,7 +79,7 @@ describe('core/race-any', () => {
     expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
   });
 
-  it('[B-Effect-coreconc01-29] race ends with the first typed failure, and ops not yet started never start', async () => {
+  it('[B-Effect-coreconc01-29] race ends with the first typed failure, and all started racers are aborted', async () => {
     const rec = recorder();
     const ops: Op<number, string>[] = [
       racer('a500', 500, 500, rec),
@@ -90,9 +90,8 @@ describe('core/race-any', () => {
     ];
     const started = await start(race(ops));
     expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
-    expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
-    expect(rec.bodies).not.toContain('a100');
-    expect(rec.bodies).toHaveLength(3);
+    expect(sorted(rec.bodies)).toStrictEqual(['a100', 'a200', 'a300', 'a500']);
+    expect(sorted(rec.aborted)).toStrictEqual(['a100', 'a200', 'a300', 'a500']);
   });
 
   it('[B-Effect-coreconc01-29] race first value wins and race inside shield aborts the slow loser', async () => {

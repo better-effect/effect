@@ -3,8 +3,11 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { bundleRootEntry, libraryPackages } from '../runtime-entries.ts';
 import type { LibraryPackage, RuntimeTarget } from '../runtime-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const TARGETS: readonly RuntimeTarget[] = ['browser', 'workers'];
@@ -154,7 +157,7 @@ describe('tools/runtime-entries', () => {
   it('[RB-11] an entry that only points at a build that does not exist fails both targets', async () => {
     const library = fixtureLibrary('unbuilt', {
       files: { 'src/index.ts': EMPTY_ENTRY },
-      packageJson: {
+      manifest: {
         name: '@better-effect/unbuilt',
         type: 'module',
         exports: { '.': { import: './dist/index.js' } },
