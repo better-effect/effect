@@ -465,22 +465,24 @@ function isReadTooEarly(variable: ScopeVariable | undefined, race: NodeRecord): 
   return (variable?.defs ?? []).some((definition) => bindingUnread(definition, race));
 }
 
+function invocationOf(identifier: NodeRecord): NodeRecord | undefined {
+  const direct = parentOf(identifier);
+  const member =
+    direct?.['type'] === 'MemberExpression' && direct['object'] === identifier ? direct : undefined;
+  const invocation = member === undefined ? direct : parentOf(member);
+  return invocation?.['type'] === 'CallExpression' &&
+    (invocation['callee'] === identifier || invocation['callee'] === member)
+    ? invocation
+    : undefined;
+}
+
 function callReferenceBefore(
   reference: ScopeVariable['references'][number],
   definition: ScopeVariable['defs'][number],
 ): boolean {
   if (!reference.isRead() || !isRecord(reference.identifier)) return false;
-  const identifier = reference.identifier;
-  const direct = parentOf(identifier);
-  const member =
-    direct?.['type'] === 'MemberExpression' && direct['object'] === identifier ? direct : undefined;
-  const invocation = member === undefined ? direct : parentOf(member);
-  if (
-    invocation?.['type'] !== 'CallExpression' ||
-    (invocation['callee'] !== identifier && invocation['callee'] !== member)
-  )
-    return false;
-  return bindingUnread(definition, invocation);
+  const invocation = invocationOf(reference.identifier);
+  return invocation !== undefined && bindingUnread(definition, invocation);
 }
 
 function functionCallBefore(
