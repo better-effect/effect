@@ -9,5 +9,6 @@ export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
   'packages/sql-pg/src/index.ts',
   'packages/sync/src/index.ts',
   'packages/test/src/index.ts',
+  'packages/tracing-channel/src/index.ts',
   'packages/wire/src/index.ts',
 ]);

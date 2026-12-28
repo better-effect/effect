@@ -1,3 +1,4 @@
+import { notImplemented } from '../not-implemented.ts';
 import type { Err, Ok } from '../result.ts';
 import type { HookFields, RunContext } from '../types.ts';
 import type { ResolvedContext } from './context.ts';
@@ -10,6 +11,22 @@ export const RUN_HOOK_OFF_BUDGET = 0.1;
 export const HOOKED: unique symbol = Symbol('hooked');
 export const DIRECT: unique symbol = Symbol('direct');
 export type HookEntry = typeof HOOKED | typeof DIRECT;
+
+interface ResolvedFields {
+  readonly attempt: number;
+  readonly aborted: (reason: unknown) => boolean;
+}
+
+/**
+ * Reads the attempt and abort classification of one hook invocation.
+ *
+ * @internal
+ * @see https://better-effect.dev/api/core/RunHook
+ */
+export const resolvedFieldsOf: (
+  next: object,
+  ctx?: RunContext,
+) => ResolvedFields | undefined | null = notImplemented;
 
 type Enter<A, E, R> = (
   deps: R,
