@@ -67,6 +67,8 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/fake-clock.ts`            | `settle`           | `setTimeout`            | 1     | c      | falls back to a host timer when the runtime has no setImmediate                                           |
 | `src/internal/context.ts`      | `linkAbort`        | `.addEventListener`     | 1     | b      | forwards the parent abort to the child controller of the cancellation graph                               |
 | `src/internal/context.ts`      | `linkAbort`        | `.removeEventListener`  | 1     | b      | unlinks the child from its parent once the child is done                                                  |
+| `src/internal/context.ts`      | `onAborted`        | `.addEventListener`     | 1     | b      | keeps listening until the signal is really aborted, then runs the callback of another package             |
+| `src/internal/context.ts`      | `onAborted`        | `.removeEventListener`  | 1     | b      | removes the listener on a real abort or when the caller stops listening                                   |
 | `src/internal/abandon.ts`      | `startAbandonable` | `.then`                 | 1     | b      | answers when the run ends, unless it was abandoned first                                                  |
 | `src/internal/abandon.ts`      | `startAbandonable` | `Promise.withResolvers` | 1     | b      | the answer that the deadline settles when it abandons the run                                             |
 | `src/internal/abandon.ts`      | `startAbandonable` | `new AbortController`   | 1     | b      | the own signal of the run, aborted when it is abandoned                                                   |
