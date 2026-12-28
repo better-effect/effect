@@ -15,7 +15,11 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, settleSync } from '@better-effect/kernel';
-import { pagePathsOf } from '../changed-lint-pages.ts';
+import {
+  FACTORY_LINES,
+  TYPE_WILDCARD_ROUTES,
+  VALUE_WILDCARD_ROUTES,
+} from './support/lint-api-spec-helpers.ts';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms, renderNameTable } from '../llms.ts';
@@ -28,6 +32,7 @@ import {
 } from '@better-effect/tools-test-support/lint-api-root';
 import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
+import { pagePathsOf } from '../changed-lint-pages.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GUIDE = 'docs/agent-guide/llms-migration.txt';
@@ -263,11 +268,29 @@ function captureConsole(): { readonly out: () => string[]; readonly all: () => s
   return { out: () => out.join('\n').split('\n'), all: () => all.join('\n') };
 }
 
-function exportsOf(manifest: ApiManifest, name: string): ReadonlyMap<string, ManifestExport> {
+function exportListOf(manifest: ApiManifest, name: string): readonly ManifestExport[] {
   const entry = manifest.packages
     .find((found) => found.name === name)
     ?.entries.find((found) => found.subpath === '.');
-  return new Map((entry?.exports ?? []).map((found) => [found.name, found]));
+  return entry?.exports ?? [];
+}
+
+function exportsOf(manifest: ApiManifest, name: string): ReadonlyMap<string, ManifestExport> {
+  return new Map(exportListOf(manifest, name).map((found) => [found.name, found]));
+}
+
+const SHAPE_SOURCE = [
+  'export class Box {}',
+  'export function open(): void {}',
+  'export const LIMIT = 3;',
+  'export interface Options {\n  readonly times: number;\n}',
+  "export type Mode = 'a' | 'b';",
+  '',
+].join('\n');
+
+function wildcardExports(files: Readonly<Record<string, string>>): readonly ManifestExport[] {
+  const root = createFixtureRoot({ alpha: { files, fields: { version: '0.1.0' } } });
+  return exportListOf(buildManifest(root), '@better-effect/alpha');
 }
 
 function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
@@ -471,6 +494,39 @@ describe('llms manifest', () => {
       '@better-effect/kernel-tools',
     ]);
   });
+
+  for (const [label, files] of TYPE_WILDCARD_ROUTES) {
+    it(`[LL-16] a name that only a type-only wildcard gives is listed as a type (invalid): ${label}`, () => {
+      expect(wildcardExports({ ...files, 'src/factory.ts': FACTORY_LINES })).toStrictEqual([
+        { name: 'Factory', kind: 'type', summary: '' },
+        { name: 'make', kind: 'type', summary: '' },
+      ]);
+    });
+  }
+
+  it('[LL-17] behind export type * only an interface keeps its own kind and no name has a value (valid and invalid)', () => {
+    expect(
+      wildcardExports({
+        'src/index.ts': "export type * from './shapes.ts';\n",
+        'src/shapes.ts': SHAPE_SOURCE,
+      }),
+    ).toStrictEqual([
+      { name: 'Box', kind: 'type', summary: '' },
+      { name: 'LIMIT', kind: 'type', summary: '' },
+      { name: 'Mode', kind: 'type', summary: '' },
+      { name: 'Options', kind: 'interface', summary: '' },
+      { name: 'open', kind: 'type', summary: '' },
+    ]);
+  });
+
+  for (const [label, files] of VALUE_WILDCARD_ROUTES) {
+    it(`[LL-18] [regression] a name with a value route stays a class or a function (valid): ${label}`, () => {
+      expect(wildcardExports({ ...files, 'src/factory.ts': FACTORY_LINES })).toStrictEqual([
+        { name: 'Factory', kind: 'class', summary: '' },
+        { name: 'make', kind: 'function', summary: '' },
+      ]);
+    });
+  }
 });
 
 describe('llms command', () => {
@@ -793,7 +849,7 @@ function listedFolders(manifestFile: string): readonly string[] {
   const packages = readRecord(manifestFile)['packages'];
   if (!Array.isArray(packages)) return panic(new TypeError(`${manifestFile} lists no package`));
   return packages.map((entry: unknown) => {
-    const name: unknown = isRecord(entry) ? Reflect.get(entry, 'name') : undefined;
+    const name: unknown = isRecord(entry) ? entry['name'] : undefined;
     if (typeof name !== 'string') return panic(new TypeError(`${manifestFile} has no name`));
     return path.basename(name);
   });
