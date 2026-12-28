@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T123542Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 2 closes the plan gap and answers red review round 2: hostile-variants.spec.ts joins RED, the harness call gets the literal rule id, S1 names the two rows/enforce files, the texts use clock.setTime and the typed rejectOrder example, and GREEN deletes two doc blocks with dead links in site-keys.ts.",
+  "verification": "Read: the issue, its comments, red review round 2, the failed CI log, the branch diff and the planned source files at origin/main 2a8c77f. inputs/plan-base-check.txt ended with 1 and listed 25 changed files for the old Base; the blocks were refreshed and the Base is now 2a8c77f. Runs on the branch merged with main (01d7fad) with patches. AC 1 and 3 (an agent lints a location and gets the one id for it; positions and output stay): target-runs/r1-1-lint-test.log, 15915 of 15915 tests passed with the RED edits and the planned source. RED state: test-report-r1-2.md, hostile-variants 3 of 679 failed (the three new [HOS-05] rows get autoEffectType), no-undisposed-handle 24 of 59 failed on the missing id requireAwaitUsing. AC 2 (an agent reads one action with exact code): test-report-r1-3.md, catalogue-fix-format-repo 6, message-per-location 24, catalogue-messages 47 and catalogue 16 all passed. AC 4 (a maintainer runs the gates): check-test-ids 31 of 31 passed; target-runs/r2-1-tools-changed-lint.log, 44 files with 2 findings, both dead @see links in site-keys.ts that the plan deletes. changed-lint did not run again after that planned deletion. Not run on the new Base: lint:typecheck, cli:test, the doc generators, tools:test-docs and tools:test-lint-rules; the plan gives them to GREEN.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "dead-doc-links",
+      "title": "fix(lint): doc blocks of internal exports link to pages that do not exist",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 2922
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
