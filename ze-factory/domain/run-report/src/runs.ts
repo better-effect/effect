@@ -1,14 +1,7 @@
+import { OUTCOME_COLUMNS } from '@better-effect/zf-model';
 import { detailNumber, detailText } from './events.ts';
 import type { ReportEvent } from './events.ts';
 
-export const OUTCOME_COLUMNS: readonly string[] = Object.freeze([
-  'handed-off',
-  'no-turn',
-  'completed',
-  'failed',
-  'blocked',
-  'stopped',
-]);
 export const UNKNOWN_STATE = 'unknown';
 export const CAUSE_WIDTH = 60;
 

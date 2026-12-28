@@ -19,7 +19,7 @@
     {
       "sourceTag": "zf:support",
       "allowTags": ["type:kernel", "type:core", "type:package", "zf:support"],
-      "allowProjects": ["tools-io"]
+      "allowProjects": ["tools-io", "tools-entry"]
     },
     {
       "sourceTag": "zf:model",
@@ -122,7 +122,7 @@
         "zf:testkit",
         "zf:app"
       ],
-      "allowProjects": ["tools-io"]
+      "allowProjects": ["tools-io", "tools-entry"]
     }
   ]
 }

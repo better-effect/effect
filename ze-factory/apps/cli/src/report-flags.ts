@@ -5,7 +5,7 @@ import type { Flags } from '@better-effect/zf-model';
 
 export type ReportFlags = Pick<
   Flags,
-  'sinceHours' | 'fromAt' | 'toAt' | 'json' | 'otlp' | 'otlpFile'
+  'sinceHours' | 'fromAt' | 'toAt' | 'json' | 'otlp' | 'otlpFile' | 'otlpAll'
 >;
 
 export interface ReportWords {
@@ -16,6 +16,7 @@ export interface ReportWords {
   readonly to: string | undefined;
   readonly otlp: boolean;
   readonly otlpFile: string | undefined;
+  readonly otlpAll: boolean;
 }
 
 type Parsed<A> = OpResult<A, UsageError>;
@@ -60,7 +61,7 @@ function timeOf(name: string, text: string | undefined): Parsed<number | undefin
 }
 
 function firstWord(words: ReportWords): string | undefined {
-  const { json, since, from, to, otlp, otlpFile } = words;
+  const { json, since, from, to, otlp, otlpFile, otlpAll } = words;
   const given: readonly (readonly [string, boolean])[] = [
     ['--since', since !== undefined],
     ['--from', from !== undefined],
@@ -68,16 +69,17 @@ function firstWord(words: ReportWords): string | undefined {
     ['--json', json],
     ['--otlp', otlp],
     ['--otlp-file', otlpFile !== undefined],
+    ['--otlp-all', otlpAll],
   ];
   return given.find(([, present]) => present)?.[0];
 }
 
-function spansMix({ json, otlp, otlpFile }: ReportWords): string | undefined {
+function spansMix({ json, otlp, otlpFile, otlpAll }: ReportWords): string | undefined {
+  const none = !otlp && otlpFile === undefined;
+  if (none) return otlpAll ? '--otlp-all needs --otlp or --otlp-file' : undefined;
   if (otlpFile?.trim() === '') return '--otlp-file needs the path of a new file';
   if (otlp && otlpFile !== undefined) return 'choose --otlp or --otlp-file';
-  return json && (otlp || otlpFile !== undefined)
-    ? 'choose --json, or the spans with --otlp or --otlp-file'
-    : undefined;
+  return json ? 'choose --json, or the spans with --otlp or --otlp-file' : undefined;
 }
 
 function misplaced(words: ReportWords): string | undefined {
@@ -115,6 +117,7 @@ export function reportFlagsOf(words: ReportWords): Parsed<ReportFlags> {
     ...window.value,
     ...(words.json ? { json: true } : {}),
     ...(words.otlp ? { otlp: true } : {}),
+    ...(words.otlpAll ? { otlpAll: true } : {}),
     ...(words.otlpFile === undefined ? {} : { otlpFile: words.otlpFile }),
   });
 }

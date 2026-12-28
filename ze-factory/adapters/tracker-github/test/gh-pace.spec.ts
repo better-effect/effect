@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { ok, panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { GhBudgetConfig, TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { ghPace, restCall } from '../src/gh-pace.ts';
 import { trackerPort } from '../src/tracker-port.ts';
@@ -49,7 +49,7 @@ interface Rig {
   readonly clock: { now: number };
 }
 
-function rigOf(folder: string): Rig {
+function rigOf(folder: string, budget: Partial<GhBudgetConfig> = {}): Rig {
   const spawned: ExecInput[] = [];
   const answers: ExecOutput[] = [];
   const clock = { now: START };
@@ -65,7 +65,7 @@ function rigOf(folder: string): Rig {
     bodyFolder: folder,
     exec,
     trustedLogins: [],
-    budget: { cacheEntries: 10, reservePercent: 15 },
+    budget: { cacheEntries: 10, reservePercent: 15, ...budget },
     now: () => clock.now,
   });
   return { port, spawned, answers, clock };
@@ -104,6 +104,17 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
     expect(pace.refuses('must', ISSUE, START)).toBe(false);
     expect(pace.refuses('may', ['api', 'graphql', '-f', 'query=q'], START)).toBe(false);
     expect(pace.refuses('may', ['issue', 'list'], START)).toBe(false);
+  });
+
+  it('[GHB-20] with claimCreates the budget tells how long the write lane has no room for a claim, and with 0 it never does (valid, invalid)', async () => {
+    for (const claimCreates of [3, 0]) {
+      const rig = rigOf(folder, { claimCreates, createsPerHour: 3, writeGapMs: 0 });
+      expect(await outcome(rig, rig.port.issue(1))).toBe('ok');
+      expect(rig.port.budget?.()).not.toHaveProperty('writesShutMs');
+      await outcome(rig, rig.port.postComment(1, 'x'));
+      rig.clock.now += 1000;
+      expect(rig.port.budget?.()?.writesShutMs).toBe(claimCreates === 0 ? undefined : HOUR - 1000);
+    }
   });
 
   it('[GHB-02] a spend that would empty the budget before the reset is low, and a slow spend is not (valid)', () => {

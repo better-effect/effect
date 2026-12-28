@@ -9,6 +9,8 @@ const WAITS_KEY = 'retryWaitsSeconds';
 const KEEP_KEY = 'keepMainOutputs';
 const MERGE_KEY = 'mergeMainInRun';
 const REPEAT_KEY = 'requeueUntilRepeat';
+const LIMIT_KEY = 'waitForLimit';
+const AFTER_MAIN_KEY = 'testsAfterMain';
 
 function waitsIn(source: Record<string, unknown>, problems: string[]): readonly number[] {
   if (!Object.hasOwn(source, WAITS_KEY)) return FAULTS_OFF.retryWaitsSeconds;
@@ -46,6 +48,12 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsC
     mergeMainInRun: flagIn(source, MERGE_KEY, problems),
     ...(Object.hasOwn(source, REPEAT_KEY)
       ? { requeueUntilRepeat: flagIn(source, REPEAT_KEY, problems) }
+      : {}),
+    ...(Object.hasOwn(source, LIMIT_KEY)
+      ? { waitForLimit: flagIn(source, LIMIT_KEY, problems) }
+      : {}),
+    ...(Object.hasOwn(source, AFTER_MAIN_KEY)
+      ? { testsAfterMain: flagIn(source, AFTER_MAIN_KEY, problems) }
       : {}),
   };
 }

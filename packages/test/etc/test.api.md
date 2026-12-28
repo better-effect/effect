@@ -12,15 +12,15 @@ import type { IdSource } from '@better-effect/core';
 import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-export { DEFAULT_FAKE_CLOCK_START }
-
-// @public (undocumented)
-export function expectFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
+// @public
+export function assertFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 
-// @public (undocumented)
-export function expectOk<A, E>(outcome: Result<A, E>): A;
+// @public
+export function assertOk<A, E>(outcome: Result<A, E>): A;
+
+export { DEFAULT_FAKE_CLOCK_START }
 
 export { FakeClock }
 
@@ -35,6 +35,15 @@ export function fakeIds(options: FakeIdsOptions): IdSource;
 export interface FakeIdsOptions {
     // (undocumented)
     readonly seed: number;
+}
+
+// @public
+export function fakeRandom(options: FakeRandomOptions): () => number;
+
+// @public
+export interface FakeRandomOptions {
+    // (undocumented)
+    readonly seed: string | number;
 }
 
 // (No @packageDocumentation comment for this package)

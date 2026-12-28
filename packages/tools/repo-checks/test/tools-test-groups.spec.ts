@@ -16,8 +16,11 @@ const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
   'author-trust',
+  'choose-started',
   'decide-rule',
+  'lease-end',
   'limits-file',
+  'main-entry',
   'model-family',
   'pick',
   'pick-access',
@@ -27,6 +30,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-cache',
   'pick-categories',
   'pick-checks',
+  'pick-confirm-blockers',
   'pick-decisions',
   'pick-details-fresh',
   'pick-gh',
@@ -40,7 +44,13 @@ const PICK_SUITES: readonly string[] = [
   'pickable-in',
   'workflows',
 ];
-const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
+const PROCESS_DOCS_SUITES: readonly string[] = [
+  'form-checks',
+  'layout',
+  'm2',
+  'process-doc',
+  'process-trace',
+];
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;

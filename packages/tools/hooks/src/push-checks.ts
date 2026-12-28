@@ -2,7 +2,7 @@ import { ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { Captured } from './airlocks/hook-io.ts';
 import { runCapturedOp, runInheritedOp, runTeedOp } from './airlocks/hook-io.ts';
-import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
+import { EXIT_CLEAN, EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import type { HookSettings } from './settings.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { ghAuthToken, issueOfRef, redCommitOfPush, redScopeEnvironment } from './push-red-scope.ts';

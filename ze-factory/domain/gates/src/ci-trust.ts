@@ -6,7 +6,7 @@ export const GATE_STEP_PREFIX = 'Runner gate ';
 export const GATE_LOG_MARK = 'runner-gate: ';
 export const GATE_ROOT_MARK = 'runner-gate-root: ';
 const ROOT_FORM: Readonly<RegExp> = Object.freeze(/^\/[^\s/]/u);
-const WORKFLOW_FOLDER = '.github/';
+const WORKFLOW_PATH: Readonly<RegExp> = Object.freeze(/^"?\.github\//u);
 const NX_COMMAND: Readonly<RegExp> = Object.freeze(
   /(?:^|\()pnpm nx (affected|run-many) -t ([\w,:-]+)((?: [^\s()]+)*)\)?$/u,
 );
@@ -16,7 +16,7 @@ export function gateBranchOf(ask: Pick<GateAsk, 'stage' | 'issue'>): string {
 }
 
 export function changesWorkflows(files: readonly string[]): boolean {
-  return files.some((file) => file.startsWith(WORKFLOW_FOLDER));
+  return files.some((file) => WORKFLOW_PATH.test(file));
 }
 
 export interface RunTrust {
@@ -81,6 +81,15 @@ export function covers(stepName: string, command: Command): boolean {
     step.flags === wanted.flags &&
     wanted.targets.every((target) => step.targets.includes(target))
   );
+}
+
+export function onlyOwnStep(command: Command): boolean {
+  return nxCallOf(command.join(' ')) === undefined;
+}
+
+export function holdsStep(workflow: string, step: string): boolean {
+  const name = `- name: ${GATE_STEP_PREFIX}${step}`;
+  return workflow.split(/\r?\n/u).some((line) => line.trim() === name);
 }
 
 export interface FoundStep {

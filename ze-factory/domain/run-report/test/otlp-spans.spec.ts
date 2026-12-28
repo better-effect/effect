@@ -1,5 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { otlpRequests } from '../src/otlp-json.ts';
+import { parseEvents } from '../src/events.ts';
+import { logSpans } from '../src/otlp-spans.ts';
+import { lineOf } from './support/events.ts';
 import type { EventSeed } from './support/events.ts';
 import { RUN, at, ended, opTimes } from './support/activity.ts';
 import { jobEvents, spansOf } from './support/spans.ts';
@@ -24,6 +27,7 @@ describe('the spans of a window: unit tests generated from this BDD description:
       spans: [],
       traces: 0,
       open: 0,
+      live: 0,
     });
     expect(spansOf([PASS], ['10:00:00', '10:29:00']).spans).toStrictEqual([]);
     expect(spansOf([]).spans).toStrictEqual([]);
@@ -73,5 +77,23 @@ describe('the spans of a window: unit tests generated from this BDD description:
     expect(text).toContain('"heavy-wait-turn"');
     expect(text).not.toContain('planted');
     expect(text).not.toContain('--flag');
+  });
+
+  it('[OTW-05] a trace that began while the director sent its spans live is left out and counted, until the next start, and with all it stays (valid, invalid)', () => {
+    const live = { at: at('10:20:00'), event: 'otel-started', detail: { sample: 1 } };
+    const next = { at: at('10:40:00'), event: 'supervisor-restart', detail: { restart: 1 } };
+    const later = { ...PASS, at: at('10:45:00') };
+    const seeds = [{ ...PASS, at: at('10:10:00') }, live, PASS, next, later];
+    const found = spansOf(seeds);
+    expect([found.traces, found.live]).toStrictEqual([2, 1]);
+    expect(spansOf([live, PASS]).spans).toStrictEqual([]);
+    const { events } = parseEvents(seeds.map(lineOf).join('\n'));
+    const window = { from: Date.parse(at('10:00:00')), to: Date.parse(at('11:00:00')) };
+    expect(logSpans({ events, ...window, all: true })).toMatchObject({ traces: 3, live: 0 });
+  });
+
+  it('[OTW-06] an SDK that did not load sent nothing, so its traces stay (exceptional)', () => {
+    const failed = { at: at('10:20:00'), event: 'otel-failed', detail: { why: 'x' } };
+    expect(spansOf([failed, PASS]).live).toBe(0);
   });
 });

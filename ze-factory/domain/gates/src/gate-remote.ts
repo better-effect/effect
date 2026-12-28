@@ -1,12 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
+import { afterMain } from './gate-after-main.ts';
 import { toolFault } from './gate-fault.ts';
 import { retriedRemote, unreachable } from './gate-remote-retry.ts';
 import type { Remote } from './gate-remote-retry.ts';
 import { failed, followUp } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
+import { pathMatcherOf } from './path-patterns.ts';
 
 const SHORT = 7;
 const NAMES_LIMIT = 30;
@@ -152,6 +154,31 @@ function mainText(g: Gate, files: readonly string[]): Op<string> {
   });
 }
 
+interface ConflictText {
+  readonly files: string;
+  readonly last: string;
+}
+
+const RED_LAST =
+  'Add your cases again on the text of main, and measure each pinned value again. GREEN may not edit these files after the review, so the review cannot pass them.';
+const DISPUTE_NOW =
+  'Send the dispute without the effect `push`: the comment `dispute` and the swap `green-dispute`. The runner then skips this gate, and RED takes the text of main. Do not end with `blocked`, and ask no question.';
+
+function greenLast(frozen: readonly string[]): string {
+  return frozen.length === 0
+    ? 'A frozen test: change nothing in it and dispute it.'
+    : `These files are frozen: ${namesOf(frozen)}. Change nothing in them and dispute them. ${DISPUTE_NOW}`;
+}
+
+function conflictOf(g: Gate, files: readonly string[]): ConflictText | undefined {
+  const own = files.filter(pathMatcherOf(g.i.commands.frozenPaths));
+  if (g.i.state === 'green') return { files: namesOf(files), last: greenLast(own) };
+  if (own.length === 0) return undefined;
+  const rest = files.filter((file) => !own.includes(file));
+  const also = rest.length === 0 ? '' : `, and also in: ${namesOf(rest)}`;
+  return { files: `${namesOf(own)}${also}`, last: RED_LAST };
+}
+
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
     const fetched = await ctx.use(fetchMain(g));
@@ -163,11 +190,16 @@ export function mainMerge(g: Gate): Op<Step> {
     if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
     const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
     if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
-    if (merge.value.kind === 'clean') return { kind: 'ok' };
+    if (merge.value.kind === 'clean') return ctx.use(afterMain(g));
+    const found = conflictOf(g, merge.value.files);
+    if (found === undefined) {
+      const left = `${namesOf(merge.value.files)}; GREEN clears it`;
+      return { kind: 'ok', notes: [`main-merge: the branch conflicts with main in ${left}`] };
+    }
     const text = await ctx.use(mainText(g, merge.value.files));
     return followUp(
       'main-merge',
-      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${text} A frozen test: change nothing in it and dispute it. Then send the files as \`change\`.`,
+      `Your branch conflicts with main in: ${found.files}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${text} ${found.last} Then send the files as \`change\`.`,
     );
   });
 }

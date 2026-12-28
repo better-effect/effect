@@ -32,6 +32,8 @@ export interface RulesPageRow {
   readonly internal?: readonly RulesPageInternal[];
 }
 
+export type RepositoryRow = Pick<RulesPageRow, 'id' | 'internal'>;
+
 interface OffAtRoot {
   readonly id: string;
   readonly reason: string;
@@ -65,6 +67,8 @@ const QUIET_WARNING =
   'Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.';
 const SPEC_RULES_NOTE =
   'The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.';
+const PRESETS_NOTE =
+  'The `Presets:` line of a rule names the presets that list it. `recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`, and `adopt` runs every rule of `strict` as a warning.';
 const CODE_SPAN = /(`[^`]*`)/;
 const FAILED = 1;
 const MISUSED = 2;
@@ -112,11 +116,12 @@ function introOf(count: number): string {
     `This page lists the ${String(count)} rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run \`${WRITE_COMMAND}\`.`,
     QUIET_WARNING,
     SPEC_RULES_NOTE,
+    PRESETS_NOTE,
     `\`\`\`sh\n${RUN_COMMANDS}\n\`\`\``,
   ].join('\n\n');
 }
 
-function byID(left: RulesPageRow, right: RulesPageRow): number {
+function byID(left: RepositoryRow, right: RepositoryRow): number {
   if (left.id === right.id) return 0;
   return left.id < right.id ? -1 : 1;
 }
@@ -127,7 +132,7 @@ function reasonOf(setting: RulesPageInternal): string {
   return `${setting.reason ?? ''}${where}`;
 }
 
-function warnAtRootOf(row: RulesPageRow): readonly OffAtRoot[] {
+function warnAtRootOf(row: RepositoryRow): readonly OffAtRoot[] {
   return (row.internal ?? [])
     .filter(
       (candidate) =>
@@ -189,11 +194,14 @@ function alignTables(text: string): string {
   return out.join('\n');
 }
 
-export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
+export function renderRulesPage(
+  rows: readonly RulesPageRow[],
+  repositoryRows: readonly RepositoryRow[] = [],
+): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const offAtRoot = built.flatMap(warnAtRootOf);
+  const offAtRoot = [...built, ...repositoryRows].toSorted(byID).flatMap(warnAtRootOf);
   const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
@@ -277,6 +285,7 @@ export async function runRulesPage(
   if (rows === undefined) return report(`${source} has no usable CATALOGUE array`, FAILED);
   const page = renderRulesPage(
     rows.map(withRepoSettings(repoLint(REPOSITORY_ROOT, LINT_CONFIG).settingsOf)),
+    LINT_CONFIG.borrowed,
   );
   if (page.kind === 'incomplete') {
     return report(`rules without a message or a fix: ${page.ids.join(', ')}`, FAILED);

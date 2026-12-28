@@ -1,6 +1,11 @@
-import { beforeAll, describe, it } from '@rstest/core';
-import { HOSTS, expectRowReported, loadRuns } from './expectations.ts';
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import { ESLint } from 'eslint';
+import { HOSTS, expectRowReported, fixturesRoot, loadRuns, repoRoot } from './expectations.ts';
 import type { HostRow } from './expectations.ts';
+
+const CAUSE_RULE = 'preserve-caught-error';
+const RETHROW_FILE = path.join(repoRoot, fixturesRoot, 'violations/preserve-caught-error.ts');
 
 const ROWS: readonly HostRow[] = [
   {
@@ -53,16 +58,9 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1798-03',
     file: 'let-never-reassigned.ts',
-    title: 'let that is never reassigned is reported by eslint',
+    title: '[regression] let that is never reassigned is reported by eslint',
     owner: 'eslint',
     rules: { eslint: 'prefer-const' },
-  },
-  {
-    id: 'LH-1792-1',
-    file: 'preserve-caught-error.ts',
-    title: 'a rethrow in catch without the cause is reported by eslint',
-    owner: 'eslint',
-    rules: { oxlint: 'eslint(preserve-caught-error)', eslint: 'preserve-caught-error' },
   },
   {
     id: 'LH-1792-2',
@@ -255,6 +253,28 @@ const ROWS: readonly HostRow[] = [
   },
 ];
 
+const rethrowText = (options: string): string =>
+  [
+    'export const readJson = (text: string): unknown => {',
+    '  try {',
+    '    return JSON.parse(text);',
+    '  } catch (error) {',
+    `    throw new TypeError('invalid json'${options});`,
+    '  }',
+    '};',
+    '',
+  ].join('\n');
+
+const causeFindings = async (text: string): Promise<readonly (string | null)[]> => {
+  const eslint = new ESLint({
+    cwd: repoRoot,
+    ruleFilter: ({ ruleId }) => ruleId === CAUSE_RULE,
+    overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+  });
+  const results = await eslint.lintText(text, { filePath: RETHROW_FILE });
+  return results.flatMap((result) => result.messages.map((message) => message.ruleId));
+};
+
 describe('lint hosts', () => {
   beforeAll(async () => {
     await loadRuns(HOSTS, ['violations']);
@@ -265,4 +285,12 @@ describe('lint hosts', () => {
       expectRowReported(row);
     });
   }
+
+  it('[LH-1792-1] [regression] a rethrow in catch without the cause is reported by eslint', async () => {
+    expect(await causeFindings(rethrowText(''))).toEqual([CAUSE_RULE]);
+  });
+
+  it('[LH-1792-4] [regression] a rethrow in catch with the cause is not reported', async () => {
+    expect(await causeFindings(rethrowText(', { cause: error }'))).toEqual([]);
+  });
 });

@@ -1,4 +1,5 @@
 import { isoOf } from './model.ts';
+import type { RunRecord } from './model.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -101,8 +102,8 @@ export function holdWaitMs(policy: HoldPolicy, attempt: number, scope: HoldScope
   return Math.max(WAIT_FLOOR_MS, Math.min(wait, Math.round(policy.maxMs * (1 + JITTER_SPAN))));
 }
 
-export function sameHold(a: HoldKey, b: HoldKey): boolean {
-  return a.scope === b.scope && a.cause === b.cause;
+export function sameHold(left: HoldKey, right: HoldKey): boolean {
+  return left.scope === right.scope && left.cause === right.cause;
 }
 
 interface StartInput extends HoldKey {
@@ -232,8 +233,6 @@ export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolea
   return heldIn(holds, vendorScopeOf(vendor));
 }
 
-export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {
-  if (record.escalatedAt !== null) return false;
-  const since = Date.parse(record.since);
-  return !Number.isNaN(since) && now - since >= escalateMs;
+export function sessionErrored(run: Pick<RunRecord, 'lastWorkingAt'> | null): boolean {
+  return run !== null && run.lastWorkingAt !== null;
 }
