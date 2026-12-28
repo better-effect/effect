@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T172933Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap of code review round 4. no-throwing-parse groups its awaited value and gives no suggestion where a name is hidden. max-wrapper-depth gives no suggestion when the edit would move a call before a span name that is no literal. Criteria 12 and 13 are reworded, 14 and 15 are new, with SPW-88 to SPW-124.",
+  "verification": "Behaviour before and after: both rules keep their reports, messages, ids, options and presets; only suggestions change, and the public interface of this round is unchanged. I read the issue, the round 4 review comments, and both rules and specs on the PR head merged with main. inputs/plan-base-check.txt: exit 0, no listed file changed. Before (tests only, inputs/test-report-r3.md): no-throwing-parse 116 tests, 48 failed; max-wrapper-depth 74 tests, 10 failed; all are new cases, in both hosts. After (tests and sources, inputs/test-report-r2.md): 116 and 74 tests, 0 failed. inputs/target-runs/r1-1-lint-test.log: 16,085 tests, 0 failed, with the sources and the older tests, before three property reads changed from brackets to dots. inputs/target-runs/r3-3-lint-typecheck.log: exit 0, tests and sources. Changed-lint: 44 files, 0 findings for the sources (r2-2) and for the tests (r3-2). Not run: lint:test with the new tests and sources together, cli:test, the full check, the criterion 1 search.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
