@@ -6,8 +6,6 @@ import type { DocSampleSettings } from '../../src/settings.ts';
 
 export const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
 
-export const SETTINGS_FILE = path.join(WORKSPACE, 'tools/config/doc-samples/doc-samples.json');
-
 export const SETTINGS: DocSampleSettings = {
   check: {
     pages: ['docs/**/*.md', 'packages/*/README.md', 'packages/*/docs/*.md'],
@@ -42,6 +40,11 @@ export function pageRootWith(pages: Readonly<Record<string, readonly string[]>>)
     writeFileSync(target, `${lines.join('\n')}\n`);
   }
   return root;
+}
+
+export function settingsFile(): string {
+  const root = pageRootWith({ 'settings.json': [JSON.stringify(SETTINGS)] });
+  return path.join(root, 'settings.json');
 }
 
 export const fenced = (info: string, lines: readonly string[]): readonly string[] => [

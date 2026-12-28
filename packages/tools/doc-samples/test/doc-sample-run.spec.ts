@@ -6,10 +6,10 @@ import type { DocSampleReport, SampleProblem } from '../src/doc-sample-model.ts'
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import {
   SETTINGS,
-  SETTINGS_FILE,
   WORKSPACE,
   fenced,
   pageRootWith,
+  settingsFile,
 } from './support/doc-sample-fixture.ts';
 
 const RUN_TIMEOUT_MS = 120_000;
@@ -319,8 +319,8 @@ describe('doc sample run: pages with nothing to run', () => {
     expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [] });
   });
 
-  it('[DX-31] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {
-    const config = ['--config', SETTINGS_FILE];
+  it('[DX-31] [regression] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {
+    const config = ['--config', settingsFile()];
     expect(main([...config, '--bogus'], WORKSPACE)).toBe(2);
     expect(capture.errors.join('\n')).toContain('--pages <dir>');
     capture.errors.splice(0);

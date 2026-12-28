@@ -10,6 +10,8 @@
   },
   "include": [
     "test/**/*.ts",
+    "../doc-samples/test/support/doc-sample-guide.ts",
+    "../doc-samples/test/support/doc-sample-fixture.ts",
     "rstest.config.ts",
     "../../../tools/config/**/*.ts",
     "../../lint/test/support/effective-rules.ts",

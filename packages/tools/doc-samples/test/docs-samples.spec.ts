@@ -6,7 +6,7 @@ import { execPath } from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { RULE_MESSAGES, checkDocSamples } from '../src/docs-samples.ts';
 import type { SampleFinding, SampleRule } from '../src/docs-samples.ts';
-import { SETTINGS, SETTINGS_FILE } from './support/doc-sample-fixture.ts';
+import { SETTINGS, settingsFile } from './support/doc-sample-fixture.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../src/docs-samples.ts');
 const SPAWN_TIMEOUT_MS = 60_000;
@@ -186,11 +186,11 @@ describe('docs sample check: the command', () => {
   };
   const command = (root: string, committed = false) => {
     prepare(root, committed);
-    return execute(['--config', SETTINGS_FILE, root, '--base', 'HEAD'], import.meta.dirname);
+    return execute(['--config', settingsFile(), root, '--base', 'HEAD'], import.meta.dirname);
   };
 
   it(
-    '[DS-16] a finding in a file that is not touched is a warning and the exit code is 0 (valid)',
+    '[DS-16] [regression] a finding in a file that is not touched is a warning and the exit code is 0 (valid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: fenced('ts', [CALL]) }), true);
 
@@ -201,7 +201,7 @@ describe('docs sample check: the command', () => {
   );
 
   it(
-    '[DS-10] a finding is printed with its place and fix, and the exit code is 1 (invalid)',
+    '[DS-10] [regression] a finding is printed with its place and fix, and the exit code is 1 (invalid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: fenced('ts', [CALL]) }));
 
@@ -217,7 +217,7 @@ describe('docs sample check: the command', () => {
   );
 
   it(
-    '[DS-10] a clean root prints the number of checked files and exits 0 (valid)',
+    '[DS-10] [regression] a clean root prints the number of checked files and exits 0 (valid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: ['# Page'], 'docs/sample.ts': ['export {};'] }));
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { docSampleSettingsOf } from '../src/settings.ts';
-import { SETTINGS, SETTINGS_FILE, WORKSPACE, pageRootWith } from './support/doc-sample-fixture.ts';
+import { pageRootWith } from './support/doc-sample-fixture.ts';
 
 const SPAWN_TIMEOUT_MS = 120_000;
 const FILE = 'settings.json';
@@ -114,14 +114,6 @@ const WRONG_SHAPES: readonly (readonly [string, unknown])[] = [
 ];
 
 describe('doc sample settings: the settings file', () => {
-  it('[DX-4076-1] the settings file of this repository gives its globs and folders, and a relative path is read from the given folder (valid)', () => {
-    expect(docSampleSettingsOf(SETTINGS_FILE, folderWith(''))).toStrictEqual(SETTINGS);
-    expect(read(JSON.stringify(VALID))).toStrictEqual(VALID);
-    expect(docSampleSettingsOf(path.relative(WORKSPACE, SETTINGS_FILE), WORKSPACE)).toStrictEqual(
-      SETTINGS,
-    );
-  });
-
   it(
     '[DX-4076-2] [regression] no --config, a form without a value, a second --config, a missing file and bad JSON print the usage and exit 2 in both commands (invalid)',
     () => {

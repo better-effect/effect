@@ -1,8 +1,10 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import { checkDocSamples } from '@better-effect/tools-doc-samples/docs-samples';
 import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
 import { REPOSITORY_ROOT } from '../src/index.ts';
+import { SETTINGS } from '../../doc-samples/test/support/doc-sample-fixture.ts';
 import {
   checkScript,
   readRepoFile,
@@ -12,6 +14,7 @@ import {
 } from './support/ci-workflow-test-support.ts';
 
 const SETTINGS_FILE = 'tools/config/doc-samples/doc-samples.json';
+const SETTINGS_PATH = path.join(REPOSITORY_ROOT, SETTINGS_FILE);
 const RUN_MAIN_PAGE = 'packages/core/docs/run-main.md';
 const SAMPLE_FENCE = /^```ts exit=78$/mu;
 const SIGNATURE_FENCE = /^```dts$/mu;
@@ -59,6 +62,13 @@ describe('doc sample gate: wiring', () => {
     });
   });
 
+  it('[DX-4076-1] the settings file of this repository gives its globs and folders from both path forms (valid)', () => {
+    expect(docSampleSettingsOf(SETTINGS_PATH, import.meta.dirname)).toStrictEqual(SETTINGS);
+    expect(
+      docSampleSettingsOf(path.relative(REPOSITORY_ROOT, SETTINGS_PATH), REPOSITORY_ROOT),
+    ).toStrictEqual(SETTINGS);
+  });
+
   it('[DX-42] [regression] the cheat sheet names the zod version pinned by the schema package', () => {
     const manifest: unknown = JSON.parse(readRepoFile('packages/schema/package.json'));
     const dependencies = isRecord(manifest) ? manifest['devDependencies'] : undefined;
@@ -68,15 +78,31 @@ describe('doc sample gate: wiring', () => {
     expect(page).toContain(`zod ${String(version)}`);
   });
 
-  it('[DX-43] [regression] tools:test-docs and tools-doc-samples:test depend on the build of core and of every package', () => {
-    const project: unknown = JSON.parse(readRepoFile('packages/tools/doc-samples/project.json'));
-    const targets = isRecord(project) ? project['targets'] : undefined;
+  it('[DX-43] [regression] all three test targets depend on the build of core then every package', () => {
+    const docSamplesProject: unknown = JSON.parse(
+      readRepoFile('packages/tools/doc-samples/project.json'),
+    );
+    const repoChecksProject: unknown = JSON.parse(
+      readRepoFile('packages/tools/repo-checks/project.json'),
+    );
+    const docSamplesTargets = isRecord(docSamplesProject)
+      ? docSamplesProject['targets']
+      : undefined;
+    const repoChecksTargets = isRecord(repoChecksProject)
+      ? repoChecksProject['targets']
+      : undefined;
     const dependsOn = [
       { projects: ['core'], target: 'build' },
       { projects: ['packages/*'], target: 'build' },
     ];
-    expect(targetOf('test-docs')).toMatchObject({ dependsOn });
-    expect(isRecord(targets) ? targets['test'] : undefined).toMatchObject({ dependsOn });
+    const dependsOnOf = (target: unknown) => (isRecord(target) ? target['dependsOn'] : undefined);
+    expect(dependsOnOf(targetOf('test-docs'))).toStrictEqual(dependsOn);
+    expect(
+      dependsOnOf(isRecord(docSamplesTargets) ? docSamplesTargets['test'] : undefined),
+    ).toStrictEqual(dependsOn);
+    expect(
+      dependsOnOf(isRecord(repoChecksTargets) ? repoChecksTargets['test'] : undefined),
+    ).toStrictEqual(dependsOn);
   });
 
   it('[DX-33] [regression] the check script of the root package.json runs doc-samples', () => {

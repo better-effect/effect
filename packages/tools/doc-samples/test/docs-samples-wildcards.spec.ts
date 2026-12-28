@@ -4,7 +4,7 @@ import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { RULE_MESSAGES, checkDocSamples } from '../src/docs-samples.ts';
 import type { SampleFinding } from '../src/docs-samples.ts';
-import { SETTINGS, SETTINGS_FILE, fenced, pageRootWith } from './support/doc-sample-fixture.ts';
+import { SETTINGS, fenced, pageRootWith, settingsFile } from './support/doc-sample-fixture.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../src/docs-samples.ts');
 const SPAWN_TIMEOUT_MS = 60_000;
@@ -128,13 +128,13 @@ describe('docs sample check: the command on a wildcard', () => {
     if (committed.length > 0) git(root, ['add', ...committed]);
     git(root, ['commit', '-q', '--allow-empty', '-m', 'base']);
     git(root, ['add', ...current]);
-    const args = [SCRIPT, '--config', SETTINGS_FILE, root, '--base', 'HEAD'];
+    const args = [SCRIPT, '--config', settingsFile(), root, '--base', 'HEAD'];
     const child = spawnSync(execPath, args, { encoding: 'utf8' });
     return { code: child.status, output: `${child.stdout}${child.stderr}` };
   };
 
   it(
-    '[DSW-07] a wildcard in a touched page is printed with its place, rule and fix, and the exit code is 1 (invalid)',
+    '[DSW-07] [regression] a wildcard in a touched page is printed with its place, rule and fix, and the exit code is 1 (invalid)',
     () => {
       const { code, output } = commandAfter([], ['.']);
 
@@ -146,7 +146,7 @@ describe('docs sample check: the command on a wildcard', () => {
   );
 
   it(
-    '[DSW-08] a wildcard in a page that is not touched is a warning, and the exit code is 0 (valid)',
+    '[DSW-08] [regression] a wildcard in a page that is not touched is a warning, and the exit code is 0 (valid)',
     () => {
       const { code, output } = commandAfter([PAGE], ['docs/other.md']);
 
