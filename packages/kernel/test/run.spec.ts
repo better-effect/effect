@@ -69,8 +69,14 @@ describe('core/run', () => {
     expect(viaRun).toStrictEqual({ kind: 'ok', value: 8 });
     expect(direct).toStrictEqual({ kind: 'ok', value: 8 });
     expect(seen).toHaveLength(2);
-    expect(seen[0]).toMatchObject({ deps: { n: 4 }, signal: ctx.signal });
-    expect(seen[1]).toMatchObject({ deps: { n: 4 }, signal: ctx.signal });
+    expect(seen[0]).toMatchObject({ deps: { n: 4 } });
+    expect(seen[1]).toMatchObject({ deps: { n: 4 } });
+    expect(
+      typeof seen[0] === 'object' && seen[0] !== null ? Reflect.get(seen[0], 'signal') : undefined,
+    ).toBe(controller.signal);
+    expect(
+      typeof seen[1] === 'object' && seen[1] !== null ? Reflect.get(seen[1], 'signal') : undefined,
+    ).toBe(controller.signal);
   });
 
   it('[B-Effect-coreconc01-06] run without deps when none are required', async () => {
@@ -129,10 +135,8 @@ describe('core/run', () => {
     });
     const one = op('one')(async () => await Promise.resolve(1));
     const [settled] = await Promise.allSettled([run(one, {}, context)]);
-    expect(settled).toStrictEqual({
-      status: 'fulfilled',
-      value: { kind: 'defect', defect: thrown },
-    });
+    expect(settled.status).toBe('fulfilled');
+    if (settled.status === 'fulfilled') expectDefect(settled.value, thrown);
   });
 
   it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {
