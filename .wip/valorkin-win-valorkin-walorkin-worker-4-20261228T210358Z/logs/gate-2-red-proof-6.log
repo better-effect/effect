@@ -1,0 +1,104 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T21:23:56.170Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-454/packages/wire"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 1,
+    "failedTests": 1,
+    "passedTests": 0,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 116,
+    "build": 49,
+    "tests": 67
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/sub-op-deps.spec.ts :: wire sub-op deps > [SOD-01] a sub-op run by use receives empty deps, not the deps of the wiring call @DL-182
+
+repro:
+
+```bash
+pnpm exec rstest 'test/sub-op-deps.spec.ts' --testNamePattern 'wire sub-op deps > \[SOD-01\] a sub-op run by use receives empty deps, not the deps of the wiring call @DL-182'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/sub-op-deps.spec.ts",
+  "project": "rstest",
+  "fullName": "wire sub-op deps > [SOD-01] a sub-op run by use receives empty deps, not the deps of the wiring call @DL-182",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ undefined, undefined ] to strictly equal [ {}, {} ]",
+      "topFrame": {
+        "file": "test/sub-op-deps.spec.ts",
+        "line": 23,
+        "column": 22,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/sub-op-deps.spec.ts",
+      "line": 23
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+-   {},
+-   {},
++   undefined,
++   undefined,
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+21 | 
+22 |     expect(await run(app, sentinel)).toEqual({ kind: 'ok', value: { value: 1 } });
+23 |     expect(received).toStrictEqual([{}, {}]);
+   |                      ^
+24 |     expect(received[0]).not.toBe(sentinel);
+25 |     expect(received[1]).not.toBe(sentinel);
+```
+

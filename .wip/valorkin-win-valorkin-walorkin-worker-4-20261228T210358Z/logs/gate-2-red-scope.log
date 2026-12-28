@@ -1,0 +1,5 @@
+RED scope (DL-423): allowed by the approved red-files list of #454:
+docs/specs/api-sources/core.d.ts
+docs/specs/api-sources/recipe-node.d.ts
+docs/specs/api-spec-all.md
+RED scope (Q42, Q43): all files changed since db2f16b are in scope

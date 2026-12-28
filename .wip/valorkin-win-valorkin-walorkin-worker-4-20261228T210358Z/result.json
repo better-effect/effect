@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T210358Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "Plan gap: code merged from main (schedule environment, breaker, breaker-gate and two specs) uses the two-argument op shape and the plan does not list it. Back to plan, no push.",
+  "verification": "Public behaviour: the last commit, db2f16bbc4, touches only two specs. inputs/test-report-r3.md, run on the same edits before the commit: entry-points.spec.ts 1 of 17 fails ([KEX-01], AssertionError, 27 names against 29 expected); retry-attempt.spec.ts 1 of 8 fails ([PC-053:11], AssertionError, 0 reads against 1). inputs/target-runs/r3-2 to r3-4: schedule typecheck and lint and kernel lint exit 0. work-order-8.md says the required checks passed at db2f16bbc4. The plan gap is from reading environment.ts, breaker.ts, breaker-gate.ts, the two specs and the file headings of the plan; no run used the planned types.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "plan-gap", "bodyFile": "bodies/plan-gap.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "plan", "row": "red-to-plan" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/red/hand-off-failing-tests.md",
+      "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+      "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md",
+        "missing": "How to commit work in progress with a plan-gap hand-off: the intake refuses a change with a hand-off that has no push."
+      }
+    ]
+  }
+}
