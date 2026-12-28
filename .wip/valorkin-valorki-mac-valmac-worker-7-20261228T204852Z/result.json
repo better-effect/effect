@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T204852Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 4 requests changes on PR #3733. Both round 3 findings are fixed. Four verified gaps remain in planned test files: the change-feed fixture fails the planned linkAbort type, the run assertions accept a replacement signal and copied error, and SOD-01 accepts a shared deps object. Return #454 to RED.",
+  "verification": "Reviewed 97d199406d2956ededc33f875b0ce66662796ed4 against the approved round 20 plan, prior verdict, latest commit and branch diff. Op changes from (deps, ctx?) to one options object with conditional deps. run keeps its current arguments. RED has no production changes. inputs/test-report.md shows 104/617 failed, all AssertionError, with the same cases across 45 specs at the RED commit and merged with main 7b9dbf9f38. The two batch-aborts retries got ok('v1') instead of aborted('left'). inputs/test-report-r1.md adds 3 clock-contract AssertionErrors for 107 failures and shows 11/11 boundary and 5/5 API copy checks passing. inputs/test-report-r1-2.md with the plan patch on main passed entry-points 17/17 and call-shape-types 2/2, checking 28 runtime and 10 type names, call arity and assignments. inputs/target-runs/r2-{1,2,3}-zf-director-typecheck.log show TS2353 at change-feed.spec.ts:20 with the planned Pick signature, then exit 0 with a local child under both signatures. inputs/test-report-r2-4.md shows the two run.spec.ts matcher probes accepted different signal and error instances and sub-op-deps.spec.ts passed with a reused empty object. CI run 52381872965 log retrieval failed while in progress. Follow-up 2 instructed a decision without that log.",
+  "effects": [
+    {"kind":"comment","on":"pr","marker":"verdict-changes-requested","bodyFile":"bodies/verdict.md"},
+    {"kind":"swap-state-label","from":"red-review","to":"red","row":"tests-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
