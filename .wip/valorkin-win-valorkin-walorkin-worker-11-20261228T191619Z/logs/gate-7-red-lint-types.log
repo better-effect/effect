@@ -1,0 +1,180 @@
+The affected projects might have not been identified properly. The package(s) @better-effect/tools-lint-api were not found. Please open an issue in GitHub including the package.json file.
+
+ NX   Running targets lint, typecheck, build for 28 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-global-changes
+- tools-io
+- tools-lint-api
+- tools-lint-parity
+- tools-otel-report
+- tools-pick
+- tools-plan-base-check
+- tools-process-docs
+- tools-release-version
+- tools-worker-report
+- tools
+- website
+- wire
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run tools-io:typecheck
+✔  nx run tools-otel-report:typecheck
+✔  nx run test:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run sync:typecheck
+✔  nx run schema:typecheck
+✔  nx run wire:typecheck
+✔  nx run cache:typecheck
+✔  nx run schedule:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run tools-lint-parity:typecheck
+
+> nx run tools-lint-api:typecheck
+
+> node node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly
+
+packages/tools/lint-api/src/index.ts(1,35): error TS2307: Cannot find module './lint-api-casing-allow-error.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(2,32): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(3,38): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(2,51): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(3,38): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(84,24): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/casing.ts(88,35): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+Warning: command "node node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly" exited with non-zero status code
+✔  nx run tools-banned-words:typecheck
+✔  nx run test:build
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run sync:build
+✔  nx run wire:build
+✔  nx run schema:build
+✔  nx run cache:build
+✔  nx run schedule:build
+✔  nx run cli:typecheck
+✔  nx run kit:typecheck
+✔  nx run website:sync
+✔  nx run website:typecheck
+✔  nx run tools-io:lint
+✔  nx run tools-pick:lint
+✔  nx run kernel:lint
+✔  nx run test:lint
+✔  nx run core:lint
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-otel-report:lint
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run tools-worker-report:typecheck
+✔  nx run sync:lint
+✔  nx run tools-global-changes:lint
+✔  nx run tools-lint-parity:lint
+✔  nx run schema:lint
+
+> nx run tools-lint-api:lint
+
+> oxlint --deny-warnings packages/tools/lint-api
+
+> eslint --max-warnings 0 packages/tools/lint-api
+
+
+<clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/casing.ts
+  30:16  error  Unsafe member access .file on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  30:45  error  Unsafe member access .name on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  35:10  error  'CasingException' is an 'error' type that acts as 'any' and overrides all other types in this union type              @typescript-eslint/no-redundant-type-constituents
+  43:22  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  45:62  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  45:68  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  45:80  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  45:86  error  Unsafe member access .reason on a type that cannot be resolved                                                        @typescript-eslint/no-unsafe-member-access
+  49:74  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  49:80  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  56:5   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  58:5   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  58:17  error  Unsafe member access .name on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  59:35  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  59:41  error  Unsafe member access .file on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  68:7   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  70:7   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  77:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  77:16  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  78:12  error  Unsafe member access .kind on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  78:60  error  Unsafe argument of type error typed assigned to a parameter of type `Result<unknown, { readonly message: string; }>`  @typescript-eslint/no-unsafe-argument
+  79:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  79:27  error  Unsafe member access .value on a type that cannot be resolved                                                         @typescript-eslint/no-unsafe-member-access
+  84:7   error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  84:18  error  Unsafe member access .find on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  88:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  88:16  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  88:27  error  Unsafe member access .filter on a type that cannot be resolved                                                        @typescript-eslint/no-unsafe-member-access
+  89:3   error  Unsafe return of a value of type `any[]`                                                                              @typescript-eslint/no-unsafe-return
+  89:24  error  Unsafe spread of an error typed value in an array                                                                     @typescript-eslint/no-unsafe-assignment
+  89:27  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  89:32  error  Unsafe member access .map on a type that cannot be resolved                                                           @typescript-eslint/no-unsafe-member-access
+
+✖ 32 problems (32 errors, 0 warnings)
+
+Warning: command "eslint --max-warnings 0 packages/tools/lint-api" exited with non-zero status code
+✔  nx run tools-banned-words:lint
+✔  nx run wire:lint
+✔  nx run tools-behaviour-coverage:lint
+✔  nx run tools-check-boundaries:lint
+✔  nx run tools-clean-room:lint
+✔  nx run tools-process-docs:lint
+✔  nx run tools-release-version:lint
+✔  nx run cache:lint
+✔  nx run tools-dependencies-migration:lint
+✔  nx run schedule:lint
+✔  nx run tools-plan-base-check:lint
+✔  nx run tools-worker-report:lint
+✔  nx run kit:lint
+✔  nx run cli:build
+✔  nx run kit:build
+✔  nx run website:lint
+✔  nx run lint:lint
+✔  nx run website:build
+✔  nx run cli:lint
+
+
+
+ NX   Running targets lint, typecheck, build for 28 projects and 1 task they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- tools:lint
+- tools:typecheck
+
+Failed tasks:
+
+- tools-lint-api:typecheck
+- tools-lint-api:lint
+
+Output of 65 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      1m 3s
+  Cache:             6/65 hit (9%)
+  Critical path:     34.8s (2 tasks)
+  Recoverable time:  27.8s (44% of the run)
+
+  Recommendation: Increase parallelism to recover up to 27.8s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

@@ -1,0 +1,643 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 87ms on 3174 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/lint-api/src/lint-api-casing-names.ts:26:23 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api/casing.ts:30:16 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:30:45 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:35:10 @typescript-eslint/no-redundant-type-constituents 'CasingException' is an 'error' type that acts as 'any' and overrides all other types in this union type.
+packages/tools/lint-api/src/lint-api/casing.ts:43:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:45:62 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:45:68 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:45:80 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:45:86 @typescript-eslint/no-unsafe-member-access Unsafe member access .reason on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:49:74 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:49:80 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:56:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:58:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:58:17 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:59:35 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:59:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:68:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:70:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:77:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:77:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:78:12 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:78:60 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Result<unknown, { readonly message: string; }>`.
+packages/tools/lint-api/src/lint-api/casing.ts:79:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:79:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .value on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:84:7 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:84:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .find on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:88:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:88:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:88:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:89:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+packages/tools/lint-api/src/lint-api/casing.ts:89:24 @typescript-eslint/no-unsafe-assignment Unsafe spread of an error typed value in an array.
+packages/tools/lint-api/src/lint-api/casing.ts:89:27 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:89:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:423:38 local/no-module-state Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+tools/scripts/lint-api-no-bare-unknown.ts:22:31 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api-no-bare-unknown.ts:22:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .typeText on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:25:31 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api-no-bare-unknown.ts:25:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:28:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:31:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:32:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:33:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:34:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:35:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:36:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:42:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:42:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:42:26 @typescript-eslint/no-unsafe-member-access Unsafe member access .parameters on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:43:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:43:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:43:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:44:53 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api-no-bare-unknown.ts:44:72 @typescript-eslint/no-unsafe-member-access Unsafe member access .guardedParameter on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:46:31 @typescript-eslint/no-unsafe-member-access Unsafe member access .returnTypeText on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:46:64 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api-no-bare-unknown.ts:46:74 @typescript-eslint/no-unsafe-member-access Unsafe member access .returnsNonOkResultCause on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:47:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:47:20 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:47:28 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:47:75 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/lint-api-no-bare-unknown.ts:47:85 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api-no-bare-unknown.ts:48:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api-no-bare-unknown.ts:48:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:48:24 @typescript-eslint/no-unsafe-assignment Unsafe spread of an error typed value in an array.
+tools/scripts/lint-api-no-bare-unknown.ts:48:75 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api-no-bare-unknown.ts:49:5 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api-no-bare-unknown.ts:49:26 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/lint-api-no-bare-unknown.ts:55:19 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any`.
+tools/scripts/lint-api-no-bare-unknown.ts:55:19 @typescript-eslint/no-unsafe-call Unsafe call of an `any` typed value.
+tools/scripts/lint-api-no-bare-unknown.ts:55:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .signatures on an `any` value.
+tools/scripts/lint-api.ts:95:29 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:95:40 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:121:13 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api.ts:121:13 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:139:43 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api.ts:139:43 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:181:18 @typescript-eslint/no-unsafe-argument Unsafe spread of an error array type.
+tools/scripts/lint-api.ts:467:62 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api.ts:467:62 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:473:20 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api.ts:479:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:480:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:480:13 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:499:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:501:29 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:509:38 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api.ts:509:38 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:526:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:530:5 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:550:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:550:11 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/lint-api.ts:550:24 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/lint-api.ts:565:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:565:17 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:566:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:567:5 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/lint-api.ts:567:9 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api.ts:570:5 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/lint-api.ts:570:9 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api.ts:578:5 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/lint-api.ts:579:48 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `boolean`.
+tools/scripts/lint-api.ts:579:48 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api.ts:589:40 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:589:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api.ts:592:65 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:592:71 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api.ts:594:32 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:594:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api.ts:594:60 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api.ts:594:60 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:594:85 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api.ts:608:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:609:52 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:609:65 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:613:30 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api.ts:626:28 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api.ts:626:34 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api.ts:634:20 @typescript-eslint/no-unsafe-argument Unsafe spread of an error array type.
+tools/scripts/lint-api.ts:637:23 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Pick<ApiFinding, "file" | "line">`.
+tools/scripts/lint-api.ts:637:29 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Pick<ApiFinding, "file" | "line">`.
+tools/scripts/lint-api.ts:637:55 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:637:60 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api.ts:637:66 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:637:72 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api.ts:651:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:654:24 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api.ts:654:24 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api.ts:654:29 @typescript-eslint/no-unsafe-member-access Unsafe member access .check on a type that cannot be resolved.
+tools/scripts/lint-api.ts:657:25 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Pick<ApiFinding, "file" | "line">`.
+tools/scripts/lint-api.ts:657:31 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Pick<ApiFinding, "file" | "line">`.
+tools/scripts/lint-api.ts:657:57 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:657:62 @typescript-eslint/no-unsafe-member-access Unsafe member access .rule on a type that cannot be resolved.
+tools/scripts/lint-api.ts:657:68 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api.ts:657:74 @typescript-eslint/no-unsafe-member-access Unsafe member access .rule on a type that cannot be resolved.
+tools/scripts/lint-api.ts:659:15 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:659:28 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api.ts:659:37 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:659:53 @typescript-eslint/no-unsafe-member-access Unsafe member access .signatures on a type that cannot be resolved.
+tools/scripts/lint-api.ts:663:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api.ts:664:13 @typescript-eslint/restrict-template-expressions Invalid type "ApiFinding" of template literal expression.
+tools/scripts/lint-api.ts:664:52 @typescript-eslint/restrict-template-expressions Invalid type "ApiFinding" of template literal expression.
+tools/scripts/lint-api.ts:664:60 @typescript-eslint/restrict-template-expressions Invalid type "ApiFinding" of template literal expression.
+tools/scripts/lint-api.ts:664:69 @typescript-eslint/restrict-template-expressions Invalid type "ApiFinding" of template literal expression.
+tools/scripts/lint-api/boolean-is-prefix.ts:50:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:50:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:50:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:51:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:51:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:51:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:51:50 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:52:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:52:59 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:52:67 @typescript-eslint/no-unsafe-member-access Unsafe member access .getSymbolAtLocation on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:54:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/boolean-is-prefix.ts:54:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:54:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:54:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .getExportsOfModule on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:54:51 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:55:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:55:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:56:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:56:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:57:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/boolean-is-prefix.ts:57:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api/boolean-is-prefix.ts:58:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:59:17 @typescript-eslint/no-unsafe-member-access Unsafe member access .flags on an `any` value.
+tools/scripts/lint-api/boolean-is-prefix.ts:59:66 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:59:74 @typescript-eslint/no-unsafe-member-access Unsafe member access .getAliasedSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:60:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:60:12 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:60:58 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api/boolean-is-prefix.ts:82:36 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/boolean-is-prefix.ts:82:36 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:114:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:114:11 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:114:33 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:120:43 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/boolean-is-prefix.ts:120:52 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:148:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:148:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:148:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:149:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/boolean-is-prefix.ts:149:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:149:14 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api/boolean-is-prefix.ts:153:15 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:153:28 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:154:25 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:154:38 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:155:22 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:155:27 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:156:34 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+tools/scripts/lint-api/boolean-is-prefix.ts:163:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:164:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:165:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:189:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:190:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/boolean-is-prefix.ts:191:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:11:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:11:17 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:11:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .signals on a type that cannot be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:11:48 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/callback-signal-last.ts:11:55 @typescript-eslint/no-unsafe-member-access Unsafe member access .last on an `any` value.
+tools/scripts/lint-api/callback-signal-last.ts:12:12 @typescript-eslint/no-unsafe-member-access Unsafe member access .shape on a type that cannot be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:13:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:16:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:17:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:18:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:19:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:20:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:21:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/callback-signal-last.ts:22:40 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/callback-signal-last.ts:22:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:29:19 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/callback-signal-last.ts:29:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:29:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/callback-signal-last.ts:29:45 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/casing.ts:12:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:15:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:16:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:17:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:18:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:19:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:20:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:28:32 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/casing.ts:28:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/casing.ts:29:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/casing.ts:29:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/casing.ts:29:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/casing.ts:29:39 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/casing.ts:30:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/casing.ts:30:17 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/casing.ts:30:33 @typescript-eslint/no-unsafe-member-access Unsafe member access .written on an `any` value.
+tools/scripts/lint-api/casing.ts:30:48 @typescript-eslint/no-unsafe-member-access Unsafe member access .casing on an `any` value.
+tools/scripts/lint-api/casing.ts:31:5 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/casing.ts:31:55 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/casing.ts:37:19 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/mirrors-tag.ts:55:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:58:9 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:58:9 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:58:13 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:58:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .getAliasedSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:59:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:59:24 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:59:24 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:59:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .declarations on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:60:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:61:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:61:30 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/mirrors-tag.ts:61:34 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:61:43 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Node`.
+tools/scripts/lint-api/mirrors-tag.ts:62:12 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:62:46 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:66:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:66:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:66:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:67:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:67:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:67:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:67:50 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:68:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:68:59 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:68:67 @typescript-eslint/no-unsafe-member-access Unsafe member access .getSymbolAtLocation on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:70:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/mirrors-tag.ts:70:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:70:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:71:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .getExportsOfModule on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:72:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:72:49 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/mirrors-tag.ts:76:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/mirrors-tag.ts:76:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:76:14 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:96:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:96:11 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:122:11 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:125:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:125:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:126:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:126:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:139:42 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/mirrors-tag.ts:139:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:142:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/mirrors-tag.ts:151:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:151:29 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:152:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/mirrors-tag.ts:152:25 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:160:62 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/mirrors-tag.ts:160:66 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:165:13 @typescript-eslint/no-unsafe-member-access Unsafe member access .rule on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:168:42 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:169:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/mirrors-tag.ts:170:35 @typescript-eslint/no-unsafe-member-access Unsafe member access .exportName on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:68:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:68:11 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:68:28 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:95:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:95:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:95:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:102:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:102:15 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:102:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeOfSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:104:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:104:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:117:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:117:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:156:55 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:156:64 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:164:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:164:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:164:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:166:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:166:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:167:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:167:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:168:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:168:26 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:170:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:170:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .target on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:170:68 @typescript-eslint/no-unsafe-member-access Unsafe member access .target on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:172:15 @typescript-eslint/no-unsafe-member-access Unsafe member access .target on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:177:11 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/no-date-object.ts:177:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:178:11 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Type`.
+tools/scripts/lint-api/no-date-object.ts:178:11 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:178:19 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeOfSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:178:44 @typescript-eslint/no-unsafe-member-access Unsafe member access .target on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:179:11 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Declaration | undefined`.
+tools/scripts/lint-api/no-date-object.ts:181:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:181:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:181:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:181:48 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:185:10 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api/no-date-object.ts:185:19 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:185:27 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api/no-date-object.ts:185:34 @typescript-eslint/no-unsafe-member-access Unsafe member access .member on an `any` value.
+tools/scripts/lint-api/no-date-object.ts:186:7 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Type`.
+tools/scripts/lint-api/no-date-object.ts:186:7 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:186:15 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeOfSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:186:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .symbol on an `any` value.
+tools/scripts/lint-api/no-date-object.ts:187:7 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Declaration`.
+tools/scripts/lint-api/no-date-object.ts:187:14 @typescript-eslint/no-unsafe-member-access Unsafe member access .declaration on an `any` value.
+tools/scripts/lint-api/no-date-object.ts:190:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-date-object.ts:190:22 @typescript-eslint/no-unsafe-assignment Unsafe spread of an error typed value in an array.
+tools/scripts/lint-api/no-date-object.ts:194:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/no-date-object.ts:194:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:194:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:194:33 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:194:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:194:55 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:199:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:199:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:200:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-date-object.ts:200:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:200:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:201:23 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Iterable<Symbol> | null | undefined`.
+tools/scripts/lint-api/no-date-object.ts:201:23 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:201:23 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:201:40 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/no-date-object.ts:201:54 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any`.
+tools/scripts/lint-api/no-date-object.ts:201:59 @typescript-eslint/no-unsafe-member-access Unsafe member access .target on an `any` value.
+tools/scripts/lint-api/no-date-object.ts:237:38 @typescript-eslint/strict-boolean-expressions Unexpected any value in array predicate return type. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-date-object.ts:238:7 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:315:8 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-date-object.ts:315:8 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:316:8 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-date-object.ts:316:8 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:353:37 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-date-object.ts:353:37 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-date-object.ts:406:5 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-date-object.ts:413:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-date-object.ts:414:5 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/no-date-object.ts:420:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-date-object.ts:420:57 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-negative-option.ts:56:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:56:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:56:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:57:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:57:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:57:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:57:50 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:58:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:58:59 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:58:67 @typescript-eslint/no-unsafe-member-access Unsafe member access .getSymbolAtLocation on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:60:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/no-negative-option.ts:60:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:60:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:60:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .getExportsOfModule on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:60:51 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:61:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:62:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/no-negative-option.ts:62:26 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api/no-negative-option.ts:63:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:64:17 @typescript-eslint/no-unsafe-member-access Unsafe member access .flags on an `any` value.
+tools/scripts/lint-api/no-negative-option.ts:64:66 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:64:74 @typescript-eslint/no-unsafe-member-access Unsafe member access .getAliasedSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:94:36 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/no-negative-option.ts:94:45 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:100:79 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-negative-option.ts:100:79 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:106:38 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/no-negative-option.ts:106:47 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:147:79 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/no-negative-option.ts:147:79 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:153:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:153:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:153:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:155:31 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+tools/scripts/lint-api/no-negative-option.ts:155:63 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:163:42 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/no-negative-option.ts:163:51 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:184:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:185:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:185:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:185:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:196:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/no-negative-option.ts:196:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/no-negative-option.ts:196:14 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api/no-negative-option.ts:219:11 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:220:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:225:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:226:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/no-negative-option.ts:237:19 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/no-negative-option.ts:237:60 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/signal-in-options.ts:22:12 @typescript-eslint/no-unsafe-member-access Unsafe member access .shape on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:25:36 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:26:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:27:35 @typescript-eslint/no-unsafe-member-access Unsafe member access .exportName on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:28:35 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:29:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .index on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:34:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/signal-in-options.ts:34:15 @typescript-eslint/no-unsafe-member-access Unsafe member access .shape on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:34:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .optional on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:38:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:39:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/signal-in-options.ts:39:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/signal-in-options.ts:39:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/signal-in-options.ts:39:15 @typescript-eslint/no-unsafe-member-access Unsafe member access .signals on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:41:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/signal-in-options.ts:44:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:45:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:46:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:47:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:48:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:49:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/signal-in-options.ts:50:41 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/lint-api/signal-in-options.ts:50:48 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/lint-api/signal-in-options.ts:58:19 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/signal-in-options.ts:58:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/signal-in-options.ts:58:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/signal-in-options.ts:58:45 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:69:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:69:11 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:79:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:79:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:79:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:81:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:81:22 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:81:22 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:82:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .getNonNullableType on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:82:25 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:82:33 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeOfSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:83:6 @typescript-eslint/no-unsafe-member-access Unsafe member access .getCallSignatures on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:84:47 @typescript-eslint/no-unsafe-member-access Unsafe member access .length on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:85:43 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/lint-api/sync-twin-naming.ts:85:47 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:85:67 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:195:41 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/sync-twin-naming.ts:195:41 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:196:12 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/sync-twin-naming.ts:196:12 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:218:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:218:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:218:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:223:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:223:17 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:223:25 @typescript-eslint/no-unsafe-member-access Unsafe member access .getNonNullableType on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:223:44 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:223:52 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeOfSymbol on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:224:51 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:225:22 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Type`.
+tools/scripts/lint-api/sync-twin-naming.ts:225:45 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+tools/scripts/lint-api/sync-twin-naming.ts:225:49 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:226:26 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+tools/scripts/lint-api/sync-twin-naming.ts:226:43 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:227:40 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:231:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:231:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:231:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:232:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:232:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:232:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:232:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .getPropertiesOfType on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:232:50 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:233:39 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:235:10 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/sync-twin-naming.ts:235:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:235:31 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:235:57 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/sync-twin-naming.ts:235:57 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:238:42 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:244:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:244:10 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/lint-api/sync-twin-naming.ts:244:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .flags on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:249:25 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:249:38 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:250:26 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:250:76 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:250:82 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:254:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:254:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:254:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:255:17 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:255:30 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:256:21 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:256:34 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:256:43 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:257:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:257:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:257:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:257:48 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:258:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:259:21 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:259:35 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:260:26 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+tools/scripts/lint-api/sync-twin-naming.ts:260:48 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:261:42 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:261:49 @typescript-eslint/no-unsafe-member-access Unsafe member access .symbol on an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:261:57 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Declaration`.
+tools/scripts/lint-api/sync-twin-naming.ts:261:64 @typescript-eslint/no-unsafe-member-access Unsafe member access .declaration on an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:263:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/lint-api/sync-twin-naming.ts:263:45 @typescript-eslint/no-unsafe-assignment Unsafe spread of an error typed value in an array.
+tools/scripts/lint-api/sync-twin-naming.ts:267:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:267:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:267:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:267:33 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:267:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:267:55 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:267:85 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any`.
+tools/scripts/lint-api/sync-twin-naming.ts:268:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:268:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:269:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:269:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on an `any` value.
+tools/scripts/lint-api/sync-twin-naming.ts:279:13 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:279:26 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:292:45 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:293:30 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Symbol`.
+tools/scripts/lint-api/sync-twin-naming.ts:339:11 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:339:24 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:348:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:348:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:348:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .slice on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:352:29 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:354:91 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:355:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:364:51 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/lint-api/sync-twin-naming.ts:369:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:369:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:369:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+tools/scripts/lint-api/sync-twin-naming.ts:372:30 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+tools/scripts/lint-api/sync-twin-naming.ts:373:35 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+tools/scripts/lint-api/sync-twin-naming.ts:375:13 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:375:26 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:376:23 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:376:45 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:385:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/lint-api/sync-twin-naming.ts:389:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+tools/scripts/llms.ts:265:59 @typescript-eslint/no-unsafe-member-access Unsafe member access .flags on a type that cannot be resolved.
+tools/scripts/llms.ts:266:7 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/llms.ts:267:7 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/llms.ts:268:7 @typescript-eslint/strict-boolean-expressions Unexpected any value in conditional. An explicit comparison or type conversion is required.
+tools/scripts/llms.ts:281:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:283:18 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:283:58 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Symbol`.
+tools/scripts/llms.ts:285:40 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Symbol`.
+tools/scripts/llms.ts:291:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:291:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+tools/scripts/llms.ts:292:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:292:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:292:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:292:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:293:8 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+tools/scripts/llms.ts:294:8 @typescript-eslint/no-unsafe-member-access Unsafe member access .toSorted on a type that cannot be resolved.
+tools/scripts/llms.ts:294:46 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/llms.ts:294:51 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/llms.ts:294:57 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/llms.ts:294:63 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on an `any` value.
+tools/scripts/llms.ts:300:49 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/llms.ts:300:55 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+tools/scripts/llms.ts:336:9 @typescript-eslint/no-unsafe-assignment Unsafe array destructuring of an `any` array value.
+tools/scripts/llms.ts:356:77 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/llms.ts:356:83 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/llms.ts:367:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:368:30 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:368:39 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/llms.ts:368:48 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:368:56 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeChecker on a type that cannot be resolved.
+tools/scripts/llms.ts:369:53 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/llms.ts:369:59 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+tools/scripts/llms.ts:371:48 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/llms.ts:371:54 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/llms.ts:372:54 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+tools/scripts/llms.ts:401:5 @typescript-eslint/no-unsafe-assignment Unsafe spread of an `any` value in an array.
+tools/scripts/llms.ts:401:36 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:468:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+tools/scripts/llms.ts:468:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:468:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/llms.ts:468:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+tools/scripts/llms.ts:468:56 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `string`.
+tools/scripts/llms.ts:468:61 @typescript-eslint/no-unsafe-member-access Unsafe member access .folder on an `any` value.
+changed-lint: 50 files, 608 findings
+changed-lint: listed 136 files, 0 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      19.0s
+  Cache:             0/1 hit (0%)
+  Critical path:     19.0s (1 task)
+  Recoverable time:  <1ms

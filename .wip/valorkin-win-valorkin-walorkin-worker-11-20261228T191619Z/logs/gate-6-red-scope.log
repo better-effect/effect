@@ -1,0 +1,10 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 9
+RED scope (DL-423): allowed by the approved red-files list of #2170:
+packages/tools/lint-api/tsconfig.json
+packages/tools/lint-api/tsconfig.lib.json
+RED scope (Q42, Q43): files outside RED scope since 1114017:
+tools/scripts/lint-api/no-date-object.ts
+A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.
+tools/scripts/lint-api/no-date-object.ts is not in the approved red-files list of #2170; add it to the plan or move it to GREEN
+red-scope: the stub shape is not checked: the branch has GREEN commits before 11140176.
+[ELIFECYCLE] Command failed with exit code 1.
