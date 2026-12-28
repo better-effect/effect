@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { readMarks, textOrEmpty, tidyChanged } from './codemod-files.ts';
+import { callsBefore, readMarks, readSources, textOrEmpty, tidyChanged } from './codemod-files.ts';
 import {
   DEFAULT_MAX_PASSES,
   buildRules,
@@ -29,9 +29,6 @@ import type { FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-export { DEFAULT_MAX_PASSES, hintRuleOptions } from './codemod-rules.ts';
-export type { CodemodWriteError, FileHintOptions } from './codemod-rules.ts';
-
 export interface CodemodOptions {
   readonly cwd: string;
   readonly files: readonly string[];
@@ -47,6 +44,7 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
@@ -89,6 +87,7 @@ interface CodemodRun {
   readonly channel: KeyChannel;
   readonly errors: Map<string, CodemodWriteError>;
   readonly changed: Set<string>;
+  readonly unread: Map<string, unknown>;
 }
 
 const passConfigs = (run: CodemodRun) =>
@@ -100,6 +99,10 @@ const passConfigs = (run: CodemodRun) =>
     );
     return [...run.perFile, ...late];
   });
+
+function fileKey(cwd: string, file: string): string {
+  return toRelative(cwd, resolve(cwd, file));
+}
 
 function failFile(run: CodemodRun, file: string, cause: unknown): void {
   run.errors.set(file, { file, message: errorMessage(cause) });
@@ -113,8 +116,9 @@ async function activeFiles(
   const active: string[] = [];
   for (const file of files) {
     if (only !== undefined && !matchesGlob(file, only)) continue;
-    if (await run.ports.fs.exists(resolve(run.cwd, file))) active.push(file);
-    else failFile(run, file, new ListedFileMissingError({ message: `file not found: ${file}` }));
+    const key = fileKey(run.cwd, file);
+    if (await run.ports.fs.exists(resolve(run.cwd, key))) active.push(key);
+    else failFile(run, key, new ListedFileMissingError({ message: `file not found: ${file}` }));
   }
   return active;
 }
@@ -234,6 +238,10 @@ const fixFile = (run: CodemodRun, result: ESLint.LintResult) =>
       }
       return { failed: true, fixed: false, residual: [] };
     }
+    if (run.unread.has(file)) {
+      failFile(run, file, run.unread.get(file));
+      return { failed: true, fixed: false, residual: [] };
+    }
     const residual = await ctx.use(residualOf(run, file, result));
     if (result.output === undefined) return { failed: false, fixed: false, residual };
     const written = await ctx.use(writeFixed(run, file, result.output));
@@ -328,9 +336,14 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       channel,
       errors: new Map(),
       changed: new Set(),
+      unread: new Map(),
     };
     const active = await activeFiles(run, options.files, options.only);
-    const before = await ctx.use(readAll(run, active));
+    const before = await ctx.use(
+      readSources(run, active, (file, cause) => {
+        run.unread.set(file, cause);
+      }),
+    );
 
     const { passes, applied, residual, texts, maxPassesReached } = await ctx.use(
       fixToFixpoint(run, before, options.maxPasses ?? DEFAULT_MAX_PASSES),
@@ -342,18 +355,24 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       }),
     );
     const tidied = await ctx.use(readAll(run, active));
-    const idempotentMarks = await ctx.use(readMarks(cwd, before, run.changed, ports));
+    const idempotentMarks = await ctx.use(
+      readMarks(run, before, (file, cause) => {
+        failFile(run, file, cause);
+      }),
+    );
+    const listed = new Set(options.files.map((file) => fileKey(cwd, file)));
 
     return {
       passes,
       formatter,
       idempotentMarks,
+      idempotentCallsBefore: callsBefore(before, run.unread),
       ...(formatError === undefined ? {} : { formatError }),
-      changedFiles: options.files.filter((file) => run.changed.has(file)),
+      changedFiles: options.files.filter((file) => run.changed.has(fileKey(cwd, file))),
       residual: followSites(residual, texts, tidied),
       applied: followSites(applied, texts, tidied).filter((draft) => run.changed.has(draft.file)),
       maxPassesReached,
-      errors: options.files.flatMap((file) => {
+      errors: [...listed].flatMap((file) => {
         const error = run.errors.get(file);
         return error === undefined ? [] : [error];
       }),
