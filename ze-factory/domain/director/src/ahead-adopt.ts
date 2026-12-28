@@ -50,6 +50,7 @@ function takeReady(
         instance: ports.instance,
         runId: ask.runId,
         preparedSha: input.sha,
+        ...(ask.holdHead === undefined ? {} : { holdHead: ask.holdHead }),
         record: ask.record,
       }),
     );
@@ -67,7 +68,8 @@ function takeReady(
         ageMs: ports.now() - entry.since,
       });
     }
-    return taken;
+    if (taken.kind !== 'made' || entry.room === undefined) return taken;
+    return { ...taken, made: { ...taken.made, room: entry.room } };
   });
 }
 

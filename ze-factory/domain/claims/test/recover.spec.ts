@@ -9,7 +9,7 @@ import type {
   SlotPhase,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
+import { keepsOnlyRef, recoverAll, recoverPlan, resolvePending } from '../src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../src/recover.ts';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { Claimed } from '../src/claim-types.ts';
@@ -124,23 +124,23 @@ async function setup(input: {
   return { r, ports, cleared, continued };
 }
 
-async function all(s: Setup): Promise<readonly RecoverAction[]> {
-  const result = await recoverAll(s.ports, { now: s.r.clock.now() })({});
+async function all(recovery: Setup): Promise<readonly RecoverAction[]> {
+  const result = await recoverAll(recovery.ports, { now: recovery.r.clock.now() })({});
   return result.kind === 'ok' ? result.value : [];
 }
 
-async function resolve(s: Setup): Promise<RecoverAction | undefined> {
-  const slot = s.r.cell.get().slots[0];
+async function resolve(recovery: Setup): Promise<RecoverAction | undefined> {
+  const slot = recovery.r.cell.get().slots[0];
   if (slot === undefined) return undefined;
-  const result = await resolvePending(s.ports, slot)({});
+  const result = await resolvePending(recovery.ports, slot)({});
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-function count(s: Setup, method: string): number {
-  return s.r.tracker.calls.filter((call) => call.method === method).length;
+function count(recovery: Setup, method: string): number {
+  return recovery.r.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('recover: unit tests generated from this BDD description: Given the state file of an earlier life of the agent-director, When recoverAll runs at the start, Then each recorded run continues, finishes or is dropped by the facts of the tracker and herdr-core, and an unclear read changes nothing', () => {
+describe('recover', () => {
   it('[ADRC-01] a live recorded claim in phase ordered continues with one beat and no new claim marker', async () => {
     const s = await setup({ slot: slotOf('ordered', {}) });
     expect(await all(s)).toStrictEqual([{ kind: 'continue', slot: SAMPLE_SLOT, phase: 'ordered' }]);
@@ -166,12 +166,12 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(await all(s)).toStrictEqual([{ kind: 'continue', slot: SAMPLE_SLOT, phase: 'running' }]);
   });
 
-  it('[ADRC-04] a run in phase finishing is finished again and writes nothing here', async () => {
+  it('[ADRC-04] a run in phase finishing is finished again and gets one beat', async () => {
     const s = await setup({ slot: slotOf('finishing', {}), agent: 'idle' });
     expect(await all(s)).toStrictEqual([
       { kind: 'finish', slot: SAMPLE_SLOT, outcome: undefined, cause: 'resume' },
     ]);
-    expect(count(s, 'editComment')).toBe(0);
+    expect(count(s, 'editComment')).toBe(1);
   });
 
   it('[ADRC-05] a released marker of the run with no trace note finishes the run', async () => {
@@ -421,7 +421,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     });
   });
 
-  it('[ADRC-22] the trace marker of the run gives its outcome to the finish', () => {
+  it('[ADRC-22] [regression] the trace marker of the run gives its outcome to the finish', () => {
     const slot = slotOf('running', {});
     const run = slot.run ?? sampleRun();
     const trace = `TRACE worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} run=${SAMPLE_RUN} outcome=completed off-path=0 tokens=1 cost=0\nread: x`;
@@ -439,7 +439,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
         createdAt: isoOf(SAMPLE_TIME),
       },
     ];
-    const action = recoverDecision(slot, run, {
+    const { action } = recoverPlan(slot, run, {
       markers,
       readFailed: false,
       agent: undefined,
@@ -495,17 +495,115 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     });
     expect(s.r.cell.get().slots[0]?.run).not.toBeNull();
   });
+
+  it('[ADRC-27] an own ref whose delete fails keeps the run record and its folder, and the next pass deletes the ref and drops the record (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: isoOf(SAMPLE_TIME) }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    const kept = { kind: 'wait', slot: SAMPLE_SLOT, why: 'the own claim ref is not deleted yet' };
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await all(s)).toStrictEqual([kept]);
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await resolve(s)).toStrictEqual(kept);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+    expect(s.r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
+    const folder = await s.ports.files.exists(sampleRun().runDir, 'ref-created')({});
+    expect(folder.kind === 'ok' ? folder.value : undefined).toBe(true);
+    expect(s.r.log.events.map((each) => each.event)).toStrictEqual([
+      'claim-ref-kept',
+      'run-recovered',
+    ]);
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.tracker.refs()).toStrictEqual([]);
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+  });
+
+  it('[ADRC-28] a kept record whose ref another run took in the meantime is dropped with no delete (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: isoOf(SAMPLE_TIME) }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect((await resolve(s))?.kind).toBe('wait');
+    const body = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LEASE });
+    s.r.tracker.addComment(ISSUE, comment(310, isoOf(SAMPLE_TIME + MIN), body));
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(count(s, 'deleteRef')).toBe(1);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+  });
+
+  it('[ADRC-29] an outage longer than the lease keeps a record whose ref was created, and the ref goes when the tracker answers again (exceptional)', async () => {
+    const lapsed = isoOf(SAMPLE_TIME - 31 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: lapsed }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    for (let n = 0; n < 20; n += 1) s.r.tracker.failNext('comments', 'outage');
+    expect((await resolve(s))?.kind).toBe('wait');
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
+    expect(count(s, 'deleteRef')).toBe(0);
+    const next = await setup({
+      slot: s.r.cell.get().slots[0] ?? sampleSlot(),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(next))?.kind).toBe('drop');
+    expect(next.r.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[ADRC-30] [regression] an outage longer than the lease drops a record that never created a ref, as before (invalid)', async () => {
+    const lapsed = isoOf(SAMPLE_TIME - 31 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: lapsed }),
+      comments: [],
+    });
+    for (let n = 0; n < 20; n += 1) s.r.tracker.failNext('comments', 'outage');
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+  });
+
+  it('[ADRC-31] a kept record whose own marker is found after all continues as a normal claim, with no kept mark (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, cause: 'claim-ref-kept' }),
+      comments: [comment(CLAIM_ID, isoOf(SAMPLE_TIME), ownBody())],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(s))?.kind).toBe('continue');
+    expect(s.r.cell.get().slots[0]?.run?.cause).toBeNull();
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(false);
+  });
+
+  it('[ADRC-32] a kept run with an older own marker yields to the newer claimant: the record is dropped with no delete (exceptional)', async () => {
+    const newer = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LEASE });
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, cause: 'claim-ref-kept' }),
+      comments: [
+        comment(CLAIM_ID, isoOf(SAMPLE_TIME), ownBody()),
+        comment(310, isoOf(SAMPLE_TIME + MIN), newer),
+      ],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+    expect(count(s, 'deleteRef')).toBe(0);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+  });
 });
 
-describe('the shared view of the recovery: unit tests generated from this BDD description: Given a tracker port with a shared view that answers from the snapshot of the held items taken just before the recovery, When recoverAll reads the markers of a recorded run, Then it reads them through the shared view, and the late beat and a port with no view keep their reads', () => {
+describe('the shared view of the recovery', () => {
   it('[SHR-14] the markers of a recorded run come from the shared view (valid)', async () => {
     const s = await setup({ slot: slotOf('ordered', {}) });
     let viewReads = 0;
     const shared = {
       ...s.r.tracker,
-      comments: (n: number, since?: string) => {
+      comments: (issueNumber: number, since?: string) => {
         viewReads += 1;
-        return s.r.tracker.comments(n, since);
+        return s.r.tracker.comments(issueNumber, since);
       },
     };
     const tracker = { ...s.r.tracker, shared };

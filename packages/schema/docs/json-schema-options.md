@@ -1,6 +1,6 @@
 # JSONSchemaOptions
 
-No summary yet.
+The options of `jsonSchema`: the target draft and whether a failed conversion throws.
 
 ```dts
 export interface JSONSchemaOptions {

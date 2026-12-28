@@ -27,6 +27,13 @@ export interface GhRate {
   readonly resource: string | undefined;
 }
 
+export interface GhThrottle {
+  readonly status: number;
+  readonly retryAfterMs: number | undefined;
+  readonly remaining: number | undefined;
+  readonly resetAt: number | undefined;
+}
+
 interface HeadAt {
   readonly head: GhHead;
   readonly next: number;
@@ -91,7 +98,17 @@ export function rateOf(head: GhHead): GhRate | undefined {
   return { limit, remaining, resetAt: reset * 1000, resource };
 }
 
-export function retryAfterOf(head: GhHead): number | undefined {
+function retryAfterOf(head: GhHead): number | undefined {
   const seconds = wholeOf(head, RETRY_AFTER);
   return seconds === undefined || seconds === 0 ? undefined : seconds * 1000;
+}
+
+export function throttleOf(head: GhHead): GhThrottle {
+  const reset = wholeOf(head, RATE_HEADERS.reset);
+  return {
+    status: head.status,
+    retryAfterMs: retryAfterOf(head),
+    remaining: wholeOf(head, RATE_HEADERS.remaining),
+    resetAt: reset === undefined ? undefined : reset * 1000,
+  };
 }

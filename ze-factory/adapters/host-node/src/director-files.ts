@@ -20,10 +20,11 @@ import {
   renamePath,
   writeAtomicFile,
   writeSyncedFile,
+  writeSyncedOffLoop,
   writeStrayFile,
 } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
-import { listRunsOf } from './airlocks/run-list.ts';
+import { listRunsOf, runDirsOf } from './airlocks/run-list.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_KEEP, EVENTS_ROTATE_BYTES, rotateEvents, tidyHome } from './home-tidy.ts';
 import { lockTextOf, pidOf, sameProcess } from './pid-text.ts';
@@ -62,6 +63,7 @@ export interface DirectorFilesInput {
   readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes?: number;
   readonly keep?: number;
+  readonly offLoop?: boolean;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -211,14 +213,9 @@ function stateStore(input: DirectorFilesInput): StateStore {
     write: (state) =>
       op<{ errors: StateError }>('state-write')(async (ctx) => {
         await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        await ctx.use(
-          writeSyncedFile(
-            stateFile,
-            backupFile,
-            `${JSON.stringify(state, null, JSON_INDENT)}\n`,
-            input.pid,
-          ),
-        );
+        const text = `${JSON.stringify(state, null, JSON_INDENT)}\n`;
+        const written = input.offLoop === true ? writeSyncedOffLoop : writeSyncedFile;
+        await ctx.use(written(stateFile, backupFile, text, input.pid));
       }),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {
@@ -299,6 +296,7 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
     newestChange: (dir, ignore) => through('run-folder-newest', newestChangeOf, dir, ignore ?? []),
     modifiedAt: (dir, name) => through('run-folder-modified', modifiedAtOf, path.join(dir, name)),
     listRuns: (root) => through('run-folder-list-runs', listRunsOf, root),
+    runDirs: (root) => through('run-folder-run-dirs', runDirsOf, root),
   };
 }
 

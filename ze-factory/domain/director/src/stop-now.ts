@@ -2,6 +2,7 @@ import type { CapReading } from '@better-effect/zf-process-rules';
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { CORE_LABELS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, EndReason, SlotRecord } from '@better-effect/zf-model';
 import {
@@ -10,6 +11,7 @@ import {
   SIGNAL_POLL_MS,
   endLineInputOf,
   exitCodeOf,
+  holdsWork,
   liveClaimLine,
   runTable,
 } from './stop-policy.ts';
@@ -83,14 +85,18 @@ function watching(ports: StopPorts, signalsAtStart: number): Op<NowDone> {
   });
 }
 
-function unreleasedClaims(ports: StopPorts): readonly LiveClaim[] {
+function unreleased(ports: StopPorts): readonly SlotRecord[] {
   return ports.state
     .get()
-    .slots.flatMap((slot) =>
-      slot.role !== 'worker' || slot.run === null || slot.run.finish.released
-        ? []
-        : [{ issue: slot.run.issue, ref: slot.run.claimRef, leaseUntil: slot.run.leaseUntil }],
+    .slots.filter(
+      (slot) => slot.role === 'worker' && holdsWork(slot) && slot.run?.finish.released === false,
     );
+}
+
+function unreleasedClaims(ports: StopPorts): readonly LiveClaim[] {
+  return unreleased(ports).flatMap(({ run }) =>
+    run === null ? [] : [{ issue: run.issue, ref: run.claimRef, leaseUntil: run.leaseUntil }],
+  );
 }
 
 export function stopNow(
@@ -100,7 +106,7 @@ export function stopNow(
   return op<{ errors: StateError }>('stop-now')(async (ctx) => {
     const slots = ports.state
       .get()
-      .slots.filter((slot) => slot.role === 'worker' && slot.run !== null);
+      .slots.filter((slot) => slot.role === 'worker' && holdsWork(slot));
     const winner = await ctx.use(
       any([working(ports, input.runs, slots), watching(ports, input.signalsAtStart)]),
     );
@@ -140,7 +146,7 @@ function postEnd(
     readonly cap?: CapReading;
     readonly counts?: ReadonlyMap<string, number>;
   },
-): Op<boolean> {
+): Op<void> {
   return op('stop-post-end')(async (ctx) => {
     const line = endLineInputOf(
       input.reason,
@@ -152,10 +158,9 @@ function postEnd(
     const posted = await ctx.use(
       settle(ports.endLine(input.cap ? { ...line, cap: input.cap } : line)),
     );
-    if (posted.kind === 'ok' && posted.value.kind === 'posted') return true;
+    if (posted.kind === 'ok' && posted.value.kind === 'posted') return;
     if (posted.kind === 'ok' && posted.value.kind === 'refused') ports.log.say(posted.value.line);
     ports.log.event({ event: 'end-line-not-posted', detail: { reason: input.reason } });
-    return false;
   });
 }
 
@@ -174,6 +179,13 @@ function markEnded(ports: StopPorts): Op<void> {
   });
 }
 
+function settledSlot(slot: SlotRecord): SlotRecord {
+  if (slot.role !== 'worker' || slot.run === null || slot.run.finish.released) {
+    return { ...slot, run: null, phase: 'free' };
+  }
+  return { ...slot, phase: keepsOnlyRef(slot.run) ? 'free' : 'finishing' };
+}
+
 function settleState(ports: StopPorts): Op<void> {
   return op('stop-settle-state')(async (ctx) => {
     await ctx.use(markEnded(ports));
@@ -181,11 +193,7 @@ function settleState(ports: StopPorts): Op<void> {
       settle(
         ports.state.update((state) => ({
           ...state,
-          slots: state.slots.map((slot) =>
-            slot.role !== 'worker' || slot.run === null || slot.run.finish.released
-              ? { ...slot, run: null, phase: 'free' }
-              : { ...slot, phase: 'finishing' },
-          ),
+          slots: state.slots.map(settledSlot),
         })),
       ),
     );
@@ -196,11 +204,7 @@ function settleState(ports: StopPorts): Op<void> {
 
 function releaseLeft(ports: StopPorts, runs: RunControls): Op<readonly LiveClaim[]> {
   return op('stop-release-left')(async (ctx) => {
-    const left = ports.state
-      .get()
-      .slots.filter(
-        (slot) => slot.role === 'worker' && slot.run !== null && !slot.run.finish.released,
-      );
+    const left = unreleased(ports);
     for (const slot of left) runs.beatOf(slot.slot)?.stop();
     const lives = await ctx.use(all(left.map((slot) => releaseWithin(ports, slot, 'now'))));
     return lives.flatMap((claim) => (claim === undefined ? [] : [claim]));
@@ -222,8 +226,20 @@ function paced<A>(
   step: Op<A>,
 ): Op<A> {
   return op('stop-paced')(async (ctx) => {
-    if (!input.hurry) return ctx.use(step);
+    const from = ports.clock.now();
+    const ended = (): void => {
+      ports.log.event({
+        event: 'stop-step-ended',
+        detail: { step: input.name, ms: ports.clock.now() - from },
+      });
+    };
+    if (!input.hurry) {
+      const value = await ctx.use(step);
+      ended();
+      return value;
+    }
     const done = await ctx.use(settle(timeout(step, HURRY_STEP_MS)));
+    ended();
     if (done.kind === 'ok') return done.value;
     ports.log.event({ event: 'stop-end-step-cut', detail: { step: input.name } });
     return input.fallback;
@@ -249,10 +265,10 @@ export function endAll(ports: StopPorts, input: EndAllInput): Op<EndReport> {
     const leftLeases = await ctx.use(
       paced(ports, { name: 'leases', hurry, fallback: [] }, leasesReleased(ports)),
     );
-    const posted = await ctx.use(
+    await ctx.use(
       paced(
         ports,
-        { name: 'end-line', hurry, fallback: false },
+        { name: 'end-line', hurry, fallback: undefined },
         postEnd(ports, { ...input, live }),
       ),
     );
@@ -271,6 +287,6 @@ export function endAll(ports: StopPorts, input: EndAllInput): Op<EndReport> {
       ...live.map(liveClaimLine),
       ...leftLeases.map(leaseLeftLine),
     ];
-    return { exit: exitCodeOf(input.reason), endPosted: posted, lines };
+    return { exit: exitCodeOf(input.reason), lines };
   });
 }

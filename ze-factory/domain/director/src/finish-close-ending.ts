@@ -22,10 +22,11 @@ function cut(text: string | undefined): string | undefined {
   return text?.slice(0, TEXT_MAX);
 }
 
-export function endingText(runID: string, ending: Ending): string {
+export function endingText(runID: string, ending: Ending, at?: string): string {
   return JSON.stringify({
     version: ENDING_VERSION,
     runId: runID,
+    at,
     ending: {
       ...ending,
       reason: cut(ending.reason),
@@ -34,6 +35,14 @@ export function endingText(runID: string, ending: Ending): string {
       stop: cut(ending.stop),
     },
   });
+}
+
+export function endingTimeOf(text: string | undefined, runID: string): number | undefined {
+  const parsed = parseJson(text ?? '');
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const { at, runId: owner } = parsed.value;
+  const time = isString(at) && owner === runID ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? undefined : time;
 }
 
 function textOf(row: UnknownRecord, key: string): string | undefined {

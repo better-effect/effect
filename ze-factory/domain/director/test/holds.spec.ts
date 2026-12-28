@@ -251,6 +251,34 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     ).toStrictEqual(holds);
   });
 
+  it('[ADHD-17] the end of a dead session proves nothing about the vendor: it leaves the probing vendor hold and the probing environment hold as they are, and provider-wait fails the vendor probe (invalid, valid)', () => {
+    const holds = [
+      record('vendor:openai', 'provider-limited', { probing: true }),
+      record('runner', 'environment', { probing: true }),
+    ];
+    const end = { slot: 'w1', vendor: 'openai', class: 'environment' } as const;
+    expect(settleHalfOpen(holds, { ...end, cause: 'agent-error' }, NOW, BREAKERS)).toBe(holds);
+    const failed = settleHalfOpen(holds, { ...end, cause: 'provider-wait' }, NOW, BREAKERS);
+    expect(failed[0]).toMatchObject({ attempt: 2, probing: false });
+  });
+
+  it('[ADHD-18] a dead session does not keep a probing vendor hold busy, and a run that works does (exceptional)', () => {
+    const stateWith = (lastWorkingAt: string | null) =>
+      sampleState({
+        slots: [
+          sampleSlot({ vendor: 'openai', phase: 'running', run: sampleRun({ lastWorkingAt }) }),
+        ],
+        holds: [
+          record('vendor:openai', 'provider-limited', {
+            probing: true,
+            nextProbeAt: isoOf(NOW - 40 * MINUTE),
+          }),
+        ],
+      });
+    expect(quietHolds(stateWith(isoOf(NOW - MINUTE)), NOW, BREAKERS)).toHaveLength(1);
+    expect(quietHolds(stateWith(null), NOW, BREAKERS)).toHaveLength(0);
+  });
+
   it('[ADHD-11] a record that waits (not probing) is not changed by any end (invalid)', () => {
     const holds = [record('runner', 'failed-runs')];
     for (const kind of ['none', 'model', 'environment'] as const) {

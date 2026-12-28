@@ -1,10 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
-import { planBaseGate } from '@better-effect/zf-gates';
+import { closedFoldersInPlan, planBaseGate } from '@better-effect/zf-gates';
 import type { GateDeps, GateStep } from '@better-effect/zf-gates';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
+import { planCopyOf } from './progress.ts';
 
 export const PLAN_BODY_LIMIT = 65_536;
 export const SAVED_BODY = 'inputs/issue.md';
@@ -48,6 +49,12 @@ function unreadable(
       );
 }
 
+function bothOf(base: GateStep, closed: GateStep): GateStep {
+  if (closed.kind !== 'follow-up') return base.kind === 'follow-up' ? base : closed;
+  if (base.kind !== 'follow-up') return closed;
+  return { ...base, findings: [...base.findings, ...closed.findings] };
+}
+
 export function planBaseStep(
   a: ActInput,
   held: Held,
@@ -62,14 +69,19 @@ export function planBaseStep(
     if (read.kind === 'missing') return unreadable(name, limit, 'missing');
     if (read.kind === 'refused') return unreadable(name, limit, read.why);
     const round = held.run.gateRounds + 1;
-    const copy = `plan-base-${String(round)}.md`;
+    const copy = planCopyOf(round);
     await ctx.use(a.d.files.write(`${runDir}/logs`, copy, read.text));
-    return ctx.use(
+    const base = await ctx.use(
       planBaseGate(
         deps,
         { runDir, round, mainClone: a.d.mainClone, commands: a.d.commands },
         `${runDir}/logs/${copy}`,
       ),
     );
+    if (base.kind === 'failed') return base;
+    const closed = await ctx.use(
+      closedFoldersInPlan({ git: deps.git, file: a.d.commands.closedFolders, text: read.text }),
+    );
+    return bothOf(base, closed);
   });
 }

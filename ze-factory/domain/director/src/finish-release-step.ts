@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { ReleaseLimited } from '@better-effect/zf-effects';
 import { SELF_CHECK_CAUSE } from '@better-effect/zf-model';
 import type { ResultFile, StateError } from '@better-effect/zf-model';
 import { endingOf, roundOrFail } from './finish-common.ts';
@@ -7,6 +8,7 @@ import type { Held } from './finish-common.ts';
 import { notCleanLines } from './finish-clean.ts';
 import { releaseClaim } from './finish-release.ts';
 import type { SelfCheck } from './finish-release.ts';
+import { limitWait } from './finish-owner-wait.ts';
 import { RELEASE_OF } from './finish-state.ts';
 import type { CloseInput, Ending, FinishResult } from './finish-types.ts';
 
@@ -16,6 +18,22 @@ export type Released =
   | { readonly kind: 'ok' }
   | { readonly kind: 'again'; readonly ending: Ending }
   | { readonly kind: 'out'; readonly value: FinishResult };
+
+function openRelease(c: CloseInput, outcome: 'unknown' | ReleaseLimited): Released {
+  const waiting =
+    outcome === 'unknown' ? undefined : limitWait(c, { cause: 'rate-limited', ...outcome });
+  return (
+    waiting ?? {
+      kind: 'again',
+      ending: endingOf({
+        outcome: 'failed',
+        cause: 'release-unknown',
+        noWrite: true,
+        keepWorktree: true,
+      }),
+    }
+  );
+}
 
 export function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
   return op<{ errors: StateError }>('finish-release')(async (ctx) => {
@@ -33,18 +51,7 @@ export function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Rel
     if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
     if (outcome === 'lost')
       return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };
-    if (outcome === 'unknown') {
-      return {
-        kind: 'again',
-        ending: endingOf({
-          outcome: 'failed',
-          cause: 'release-unknown',
-          noWrite: true,
-          keepWorktree: true,
-        }),
-      };
-    }
-    return ctx.use(notClean(c, held, check));
+    return outcome === 'not-clean' ? ctx.use(notClean(c, held, check)) : openRelease(c, outcome);
   });
 }
 

@@ -77,10 +77,15 @@ describe('local config and session files: unit tests generated from this BDD des
     });
   });
 
-  it('[SF-02] the settings file runs the command at the end of a turn and after each tool call (valid)', () => {
-    const parsed: unknown = JSON.parse(hookSettingsOf('node hook.ts /spool'));
-    const run = [{ hooks: [{ type: 'command', command: 'node hook.ts /spool' }] }];
+  it('[SF-02] the settings file runs the command at the end of a turn and after each tool call, and the tool hook does not hold the turn unless the option is off (valid)', () => {
+    const parsed: unknown = JSON.parse(hookSettingsOf('node hook.ts /spool', false));
+    const hook = { type: 'command', command: 'node hook.ts /spool' };
+    const run = [{ hooks: [hook] }];
     expect(parsed).toEqual({ hooks: { Stop: run, PostToolUse: run } });
+    const free: unknown = JSON.parse(hookSettingsOf('node hook.ts /spool', true));
+    expect(free).toEqual({
+      hooks: { Stop: run, PostToolUse: [{ hooks: [{ ...hook, async: true }] }] },
+    });
   });
 
   it('[SF-03] the first prompt names the repository and the rules of the session (valid)', () => {

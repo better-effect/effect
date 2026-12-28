@@ -90,9 +90,26 @@ function isPlainThunk(fn: NodeRecord): boolean {
   );
 }
 
+function typedSignature(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  body: NodeRecord,
+  type: string,
+): string | undefined {
+  const after =
+    fn['type'] === 'ArrowFunctionExpression'
+      ? sourceCode.getTokenBefore(asNode(body), { filter: (token) => token.value === '=>' })
+      : asNode(body);
+  const close = after === null ? null : sourceCode.getTokenBefore(after);
+  const next = close === null ? null : sourceCode.getTokenAfter(close, { includeComments: true });
+  if (close === null || next === null) return undefined;
+  const [start, end] = rangeOf(fn);
+  const { text } = sourceCode;
+  return `${text.slice(start, close.range[1])}: ${type} ${text.slice(next.range[0], end)}`;
+}
+
 function withReturnType(sourceCode: SourceCode, fn: NodeRecord, type: string): string | undefined {
   const body = fn['body'];
-  const isArrow = fn['type'] === 'ArrowFunctionExpression';
   if (
     !isPlainThunk(fn) ||
     !isRecord(body) ||
@@ -100,13 +117,7 @@ function withReturnType(sourceCode: SourceCode, fn: NodeRecord, type: string): s
   ) {
     return undefined;
   }
-  const [start, end] = rangeOf(fn);
-  const bodyStart = rangeOf(body)[0];
-  const head = sourceCode.text.slice(start, bodyStart);
-  const cut = isArrow ? head.lastIndexOf('=>') : head.length;
-  if (cut < 0) return undefined;
-  const typed = `${head.slice(0, cut).trimEnd()}: ${type} `;
-  return `${typed}${sourceCode.text.slice(start + cut, end)}`;
+  return typedSignature(sourceCode, fn, body, type);
 }
 
 export function typedEntry(

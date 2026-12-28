@@ -1,11 +1,13 @@
 import { NamedError } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
+import { EXIT } from './constants.ts';
 import type { ExitCode, FailureClass } from './model.ts';
 
 export class CheckFailed extends NamedError('CheckFailed')<{
   readonly message: string;
   readonly check: string;
   readonly fix: string;
+  readonly outage?: boolean;
 }> {}
 
 export class UsageError extends NamedError('UsageError')<{ readonly message: string }> {}
@@ -39,7 +41,8 @@ export class TrackerError extends NamedError('TrackerError')<{
   readonly status: number | undefined;
   readonly write: boolean;
   readonly retryAfterMs?: number | undefined;
-  readonly refused?: 'budget-low';
+  readonly refused?: 'budget-low' | 'lane' | 'local' | 'paused' | undefined;
+  readonly partSent?: boolean;
 }> {}
 
 export class GitError extends NamedError('GitError')<{
@@ -106,8 +109,9 @@ export type DirectorFailure =
 export function exitCodeOf(failure: DirectorFailure): ExitCode {
   switch (failure.name) {
     case 'CheckFailed':
+      return failure.outage === true ? EXIT.outage : EXIT.check;
     case 'PromptError':
-      return 1;
+      return EXIT.check;
     case 'UsageError':
       return 2;
     case 'Declined':

@@ -77,6 +77,7 @@ describe('housekeeping proof: unit tests generated from this BDD description: Gi
         removeOldRunFolders({
           runs: files.runs,
           root,
+          home: path.join(base, 'home'),
           live: liveRunDirs(state),
           now: NOW_S * 1000,
           days: 14,

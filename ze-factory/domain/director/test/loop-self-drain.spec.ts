@@ -36,6 +36,7 @@ function configOf(minutes: number | undefined): DirectorConfig {
     ...config,
     base: {
       ...config.base,
+      selfUpdateStop: 'drain',
       ...(minutes === undefined ? {} : { selfUpdateDrainMinutes: minutes }),
     },
   };

@@ -6,6 +6,7 @@ import { heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { fakeLog, SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeLog } from '@better-effect/zf-testkit';
+import { CLAIM_ID, claimComment } from '@better-effect/zf-effects/testkit';
 import { finishRun } from '../src/finish.ts';
 import {
   WORKTREE,
@@ -27,6 +28,8 @@ const GOOD = [
   'repository  1.0s  ok',
   'no-stubs  1.0s  ok',
 ].join('\n');
+const NEXT_RUN = 'octo/mbp/mbp-worker-1@20261219T100000Z';
+const OTHER_GATES: readonly string[] = ['vocabulary', 'lint-types', 'preflight'];
 const POLL_MS = 2;
 const TURNS = 1000;
 const HOLD_MS = 15;
@@ -182,20 +185,41 @@ async function hold(queue: HeavyQueue, log: FakeLog): Promise<Blocker> {
 }
 
 describe('finish gating: unit tests generated from this BDD description: Given a run that pushes and a heavy queue with a lane that another job holds, When the gates of the run wait for the lane, Then a reused pass of a gate shows in the trace, a stop now drops the waiting gate job and nothing is pushed, a drain keeps the waiting gate job and the run is gated and pushed, and two slots that finish together never run two heavy commands at once', () => {
-  it('[FIN-60] a gate that passed earlier on the same commit is not run again and the trace of the second run says when it passed (valid)', async () => {
+  it('[FIN-60] a new run on the same commit runs only the clean room again, and its trace says when the other gates passed (valid)', async () => {
     const passes = memoryPasses();
     const first = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(first)).toMatchObject({ kind: 'finished' });
-    expect(passes.all.map((pass) => pass.gate)).toStrictEqual(['vocabulary', 'preflight']);
-    const second = await started(pushSeed({ passes, runner: RUNNER }));
+    expect(passes.all.map((pass) => pass.gate)).toStrictEqual(['clean-room', ...OTHER_GATES]);
+    const seed = pushSeed({ passes, runner: RUNNER });
+    const second = await started({
+      ...seed,
+      run: { runId: NEXT_RUN },
+      result: { ...seed.result, runId: NEXT_RUN },
+      orderPatch: { runId: NEXT_RUN },
+      noClaim: true,
+      comments: [claimComment(CLAIM_ID, NEXT_RUN, 'green')],
+      git: { ...seed.git, marks: { [WORKTREE]: NEXT_RUN } },
+    });
     expect(await runFinish(second)).toMatchObject({ kind: 'finished' });
     expect(second.queued.map((request) => request.label)).toStrictEqual(['gate-1-clean-room.log']);
     const trace = second.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     const iso = new Date(passes.all[0]?.passedAt ?? 0).toISOString();
-    for (const gate of ['vocabulary', 'preflight']) {
+    for (const gate of OTHER_GATES) {
       expect(trace).toContain(`${gate}: passed earlier at ${iso}`);
     }
+    expect(trace).not.toContain('clean-room: passed earlier');
     expect(first.queued).toHaveLength(3);
+  });
+
+  it('[FIN-60B] a second round of the same run on the same commit runs no gate again, also not the clean room, and no job joins the heavy queue (valid)', async () => {
+    const passes = memoryPasses();
+    await runFinish(await started(pushSeed({ passes, runner: RUNNER })));
+    const again = await started(pushSeed({ passes, runner: RUNNER, run: { gateRounds: 1 } }));
+    expect(await runFinish(again)).toMatchObject({ kind: 'finished' });
+    expect(again.queued).toStrictEqual([]);
+    expect(again.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body).toContain(
+      'clean-room: passed earlier',
+    );
   });
 
   it('[FIN-61] a stop now drops the waiting gate job: nothing is pushed, the run ends stopped and the held lane is not touched (valid)', async () => {

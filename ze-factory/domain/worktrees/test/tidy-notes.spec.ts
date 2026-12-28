@@ -4,7 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
-import { pruneLeftovers } from '../src/leftover.ts';
+import { foreignReason, pruneLeftovers } from '../src/leftover.ts';
 import type { LeftoverScope } from '../src/leftover.ts';
 import { pruneRooms } from '../src/room-prune.ts';
 import { pruneScratches } from '../src/scratch-prune.ts';
@@ -65,7 +65,7 @@ function outcomes(seen: Seen): readonly string[] {
   return seen.notes.map((note) => `${note.outcome}:${note.name}`);
 }
 
-describe('tidy notes: unit tests generated from this BDD description: Given the worktrees of the director that the prune passes look at, When a pass keeps a worktree, Then the pass tells why with one note: a worktree with no mark, a mark of another owner, an old mark with no instance id, a mark of another instance and a run not known to have ended are not owned, a run that holds a slot and a process of a stranger are in use, a changed file or an ignored work file is dirty, a commit on no remote branch is unpushed, and a git error is unread, while a removal gives no kept note (ADTN-01 to ADTN-09)', () => {
+describe('tidy notes: unit tests generated from this BDD description: Given the worktrees of the director that the prune passes look at, When a pass keeps a worktree, Then the pass tells why with one note: a worktree with no mark, a mark of another owner, an old mark with no instance id, a mark of another instance and a run not known to have ended are not owned, a run that holds a slot and a process of a stranger are in use, a changed file or an ignored work file is dirty, a commit on no remote branch is unpushed, and a git error is unread, while a removal gives no kept note (ADTN-01 to ADTN-09), and the text of a mark alone tells whether another runner owns the worktree (ADTN-10)', () => {
   it('[ADTN-01] an owned, ended, clean worktree is removed and gives no kept note (valid)', async () => {
     const seen = seenOf();
     const git = world({ ranges: { [`${PATH} origin/main..HEAD`]: 0 } });
@@ -182,5 +182,20 @@ describe('tidy notes: unit tests generated from this BDD description: Given the 
     const rooms = world({ statuses: { [ROOM]: ['?? y'] } }, RUN, INSTANCE, ROOM);
     valueOf(await run(pruneRooms(rooms, room.scope, { root: ROOT, keep: new Set() })));
     expect(room.notes[0]).toMatchObject({ outcome: 'kept-dirty', name: 'room' });
+  });
+
+  it('[ADTN-10] the text of a mark gives a reason for each foreign or missing mark and none for a mark of this runner (valid, invalid)', () => {
+    const scope = { owner: OWNER, instance: INSTANCE };
+    expect(foreignReason(scope, `${RUN}\n${INSTANCE}\n`)).toBeUndefined();
+    expect(foreignReason(scope, undefined)).toBe('it has no run mark');
+    expect(foreignReason(scope, '\n')).toBe('it has no run mark');
+    expect(foreignReason(scope, 'someone/else/w@20261221T100000Z\ninst-a\n')).toBe(
+      'its mark names another login or machine, or is no run id',
+    );
+    expect(foreignReason(scope, `${RUN}\n`)).toBe(
+      'its mark is in the old form with no instance id',
+    );
+    expect(foreignReason(scope, `${RUN}\ninst-b\n`)).toBe('its mark names another runner instance');
+    expect(foreignReason({ owner: '', instance: '' }, `${RUN}\n\n`)).toBeDefined();
   });
 });

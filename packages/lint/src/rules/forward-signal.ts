@@ -7,7 +7,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
 import type { Insertion } from './forward-signal/insertion.ts';
@@ -75,7 +74,8 @@ function controllerFix(
   scope: Scope | null,
   run: string,
 ) {
-  if (signal === undefined || isShadowed(scope, place, signal.guardName, signal.adds)) return {};
+  if (signal?.writable !== true || isShadowed(scope, place, signal.guardName, signal.adds))
+    return {};
   return {
     fix: (fixer: Parameters<typeof signal.edits>[0]) => [
       linkEdit(found, run, fixer),
@@ -167,7 +167,8 @@ const createForwardSignalRule = (): YagniRule =>
         signal: Signal | undefined,
         insertion: Insertion | undefined,
       ) => {
-        if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
+        if (insertion?.kind !== 'fix' || signal?.writable !== true || place === undefined)
+          return {};
         if (isShadowed(scopeAt(context.sourceCode, call), place, signal.guardName, signal.adds))
           return {};
         return { suggest: [suggestion(signal, insertion)] };
@@ -221,6 +222,4 @@ const createForwardSignalRule = (): YagniRule =>
     },
   });
 
-export const forwardSignalRule: YagniRule = Object.freeze(
-  withEslintCreate('forward-signal', createForwardSignalRule()),
-);
+export const forwardSignalRule: YagniRule = Object.freeze(createForwardSignalRule());

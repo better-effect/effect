@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
+import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
-import { LEASE_MS, leaseUntilOf } from '@better-effect/zf-model';
+import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
 import type {
   TrackerComment,
   StateError,
@@ -9,7 +10,7 @@ import type {
   RunRecord,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { LEASE_CAP_FACTOR, jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
+import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -125,10 +126,10 @@ export function beatHeld(mem: SlotLeaseMemory, now: number): void {
   mem.nextBeatAt = undefined;
 }
 
-export function beatUnknown(mem: SlotLeaseMemory, now: number): void {
+export function beatUnknown(mem: SlotLeaseMemory, now: number, unsent: boolean): void {
   mem.unknownSince ??= now;
   mem.nextBeatAt = now + Math.min(LEASE_BEAT_MS, UNKNOWN_BACKOFF_MS * 2 ** mem.unknownCount);
-  mem.unknownCount = Math.min(mem.unknownCount + 1, MAX_UNKNOWN_COUNT);
+  if (!unsent) mem.unknownCount = Math.min(mem.unknownCount + 1, MAX_UNKNOWN_COUNT);
 }
 
 export function beatReset(mem: SlotLeaseMemory): void {
@@ -192,8 +193,7 @@ export function leasesOf(
 }
 
 function olderThan(a: JobLease, b: JobLease): boolean {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id < b.id : gap < 0;
+  return oldestFirst(a, b) < 0;
 }
 
 export function newestLease(leases: readonly JobLease[], job: JobName): JobLease | undefined {
@@ -206,8 +206,8 @@ export function newestLease(leases: readonly JobLease[], job: JobName): JobLease
 
 export function isLive(lease: JobLease | undefined, now: number): boolean {
   if (lease === undefined) return false;
-  const cap = Date.parse(lease.updatedAt) + LEASE_CAP_FACTOR * LEASE_MS;
-  return Math.min(Date.parse(lease.leaseUntil), cap) > now;
+  const { leaseUntil, updatedAt: editedAt } = lease;
+  return leaseEndOf({ leaseUntil, editedAt, leaseMs: LEASE_MS }) > now;
 }
 
 export function olderLease(a: JobLease, b: JobLease): boolean {

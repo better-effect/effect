@@ -23,10 +23,10 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   stoppingOnGate,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 function neverWithLog(log: string[], label = 'never'): Op<void> {
   return op('timeout-440')(async (ctx) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { heldOf, mayOf, sharedOf } from '../src/index.ts';
+import { heldAtOf, heldOf, isPacingMember, mayOf, sharedOf, watchedOf } from '../src/index.ts';
+import type { TrackerPacing } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -77,6 +78,7 @@ describe('the held view of a tracker port: unit tests generated from this BDD de
   it('[SHR-17] a port with a full held view gives it, and the held read does not count as a missing method (valid)', () => {
     const port = {
       ...reads('must'),
+      first: reads('first'),
       shared: reads('shared'),
       held: reads('held'),
       heldItems: () => 'snapshot',
@@ -93,5 +95,73 @@ describe('the held view of a tracker port: unit tests generated from this BDD de
   it('[SHR-19] a held view that is no object gives the port itself (exceptional)', () => {
     const port = { ...reads('must'), held: undefined };
     expect(heldOf(port)).toBe(port);
+  });
+
+  it('[SHR-20] the time of the held comments comes from the port, a port with none or a broken one gives no time (valid, invalid)', () => {
+    const port = { ...reads('must'), held: reads('held'), heldAt: (n: number) => n * 2 };
+    expect(heldAtOf(port, 21)).toBe(42);
+    expect(heldOf(port).comments()).toBe('held-comments');
+    expect(heldAtOf(reads('must'), 21)).toBeUndefined();
+    expect(heldAtOf({ heldAt: 7 }, 21)).toBeUndefined();
+  });
+});
+
+describe('the watched view of a tracker port: unit tests generated from this BDD description: Given a port that may carry a watched view of the change feed, When a reader that may take an unchanged answer asks for it, Then it gets the watched view, or the shared view when there is none or it lacks a method, or the port itself', () => {
+  it('[SHR-21] a port with a full watched view gives it (valid)', () => {
+    const port = { ...reads('must'), shared: reads('shared'), watched: reads('watched') };
+    expect(watchedOf(port).issue()).toBe('watched-issue');
+    expect(sharedOf(port).issue()).toBe('shared-issue');
+  });
+
+  it('[SHR-22] a watched view that lacks a method gives the shared view (invalid)', () => {
+    const port = { ...reads('must'), shared: reads('shared'), watched: { issue: () => 'x' } };
+    expect(watchedOf(port).issue()).toBe('shared-issue');
+  });
+
+  it('[SHR-23] a port with no view gives itself (exceptional)', () => {
+    const port = reads('must');
+    expect(watchedOf(port)).toBe(port);
+  });
+});
+
+const PACING: Readonly<Record<keyof TrackerPacing, true>> = {
+  may: true,
+  first: true,
+  shared: true,
+  watched: true,
+  held: true,
+  heldAt: true,
+  budget: true,
+  laneReport: true,
+  heldItems: true,
+  prefetch: true,
+  flush: true,
+  ghRead: true,
+  pausedUntil: true,
+  pauseUntil: true,
+  ciRuns: true,
+  ciTexts: true,
+  changes: true,
+};
+
+describe('the names of the optional members of a tracker port', () => {
+  it('[GHP-06] every optional member of the port is a pacing member (valid)', () => {
+    const names = Object.keys(PACING);
+    expect(names.filter((name) => isPacingMember(name))).toStrictEqual(names);
+  });
+
+  it('[GHP-07] a method, an unknown name and a name that every object has are no pacing members (invalid)', () => {
+    const names = [
+      'issue',
+      'heldIssue',
+      'comments',
+      'Flush',
+      'unknown',
+      '',
+      'toString',
+      'constructor',
+      '__proto__',
+    ];
+    expect(names.filter((name) => isPacingMember(name))).toStrictEqual([]);
   });
 });

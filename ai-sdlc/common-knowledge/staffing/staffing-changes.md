@@ -15,7 +15,7 @@
   - It has pickable work, and no eligible session can take it.
   - Fewer eligible sessions run than its target.
   - The targets call for one more session.
-- A full WIP limit is no shortage.
+- A stage that holds many issues is no shortage by itself.
 - A shortage is an observation. It changes zero slots, starts no session and wakes no session. A person adds capacity with the runner of a machine.
 - Write one shortage line for each short stage in your sweep note or watch note: the stage, the pickable count, the eligible sessions that run, and your recommendation. The count of items does not change the count of lines.
 - When the list of slots or sessions does not load in full (a page is missing), the count of sessions is unknown. Write `unknown` for it. Start nothing, and base no recommendation on it.

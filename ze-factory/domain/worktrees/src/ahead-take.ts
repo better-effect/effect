@@ -31,6 +31,7 @@ export interface AdoptInput {
   readonly instance: string;
   readonly runId: string;
   readonly preparedSha: string;
+  readonly holdHead?: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
 }
 export interface AdoptAsk {
@@ -39,6 +40,7 @@ export interface AdoptAsk {
   readonly branch: string;
   readonly runId: string;
   readonly signal: StopSignal;
+  readonly holdHead?: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
 }
 export type AheadTaken =
@@ -186,7 +188,7 @@ export function adoptAhead(
     await ctx.use(input.record(record));
     const refused = await ctx.use(forwardRemote(git, input));
     if (refused !== undefined) return { kind: 'failed', detail: refused, record };
-    const caught = await ctx.use(catchUpOf(git, input.path, MAIN_REF));
+    const caught = await ctx.use(catchUpOf(git, input.path, MAIN_REF, input.holdHead));
     const head = await ctx.use(attemptGit(git.head(input.path)));
     if (!head.ok) return { kind: 'failed', detail: head.detail, record };
     const made: MadeTree = {

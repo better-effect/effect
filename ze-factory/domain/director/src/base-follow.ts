@@ -1,23 +1,15 @@
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
+import { isProcessPath, processLayoutOf, processRoots } from '@better-effect/tools-process-docs';
+import { pageReadersOf, readersOf } from './base-readers.ts';
 import type { WiringContext } from './loop-context.ts';
 import { followsBase } from './self-update.ts';
 
-const READING_PHASES: readonly string[] = Object.freeze(['ordered', 'launched', 'running']);
-
-function readsMain(slot: SlotRecord): boolean {
-  if (slot.phase === 'finishing') return true;
-  if (slot.role !== 'worker') return slot.phase !== 'free';
-  const reading = READING_PHASES.includes(slot.phase);
-  return reading && slot.run !== null && slot.run.worktree === null;
-}
-
-export function readersOf(state: DirectorState): number {
-  return state.slots.filter(readsMain).length;
-}
+export { pageReadersOf, readersOf } from './base-readers.ts';
 
 export interface FollowInput {
   readonly follow: boolean;
   readonly mayMove: boolean;
+  readonly pages: readonly string[];
+  readonly isPage?: (path: string) => boolean;
   readonly watched: readonly string[];
   readonly ignored: (path: string) => boolean;
 }
@@ -28,5 +20,11 @@ export function followOf(
   ignored: (path: string) => boolean,
 ): FollowInput {
   const follow = followsBase(c.plan);
-  return { follow, mayMove: readersOf(c.cell.get()) === 0, watched, ignored };
+  const state = c.cell.get();
+  const layout = processLayoutOf(c.plan.config);
+  const pages = pageReadersOf(state) === 0 ? [] : processRoots(layout);
+  const found = { follow, mayMove: readersOf(state) === 0, pages, watched, ignored };
+  return layout.jobs === undefined
+    ? found
+    : { ...found, isPage: (path) => isProcessPath(path, layout) };
 }

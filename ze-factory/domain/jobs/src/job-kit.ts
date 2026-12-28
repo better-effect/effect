@@ -74,6 +74,16 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly usageOf: (input: JobUsageInput) => Op<Usage>;
   readonly tracePosted: (trace: PostedTrace) => Op<void>;
   readonly standOnBase: () => Op<string, GitError>;
+  readonly unblock?: UnblockPolicy;
+}
+export interface UnblockPolicy {
+  readonly perPass: number;
+  readonly stalledAt: () => number | undefined;
+}
+export interface UnblockMemory {
+  doneAt: number | undefined;
+  saidAt: number | undefined;
+  retryAt: number;
 }
 export interface JobUsageInput {
   readonly slot: string;
@@ -108,11 +118,17 @@ export interface JobTraceState {
   readonly costUnknown: Set<string>;
   newest: NewestPass | undefined;
 }
+export interface OwedTrace {
+  readonly facts: JobTraceFacts;
+  readonly usage: Usage;
+}
 export interface JobMemory {
   readonly lease: LeaseMemory;
   readonly running: Set<string>;
   readonly traces: Map<string, JobTraceState>;
+  readonly owed: Map<string, OwedTrace>;
   readonly blocked: Map<string, number>;
+  readonly unblock: UnblockMemory;
 }
 export interface EndInput {
   readonly slot: string;
@@ -125,6 +141,10 @@ export interface EndInput {
 
 export function isJobSlot(slot: SlotRecord): boolean {
   return slot.role !== 'worker';
+}
+
+export function holdsLease(slot: SlotRecord, now: number): boolean {
+  return slot.run?.state === 'job' && Date.parse(slot.run.leaseUntil) > now;
 }
 
 export function passStartOf(runID: string): number | undefined {

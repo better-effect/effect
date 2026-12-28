@@ -6,6 +6,7 @@ export interface ExecInput {
   readonly args: readonly string[];
   readonly cwd?: string;
   readonly env?: Environment;
+  readonly ownEnv?: Environment;
   readonly timeout: number;
   readonly stdin?: string;
   readonly logFile?: string;
@@ -13,6 +14,7 @@ export interface ExecInput {
   readonly heavy?: boolean;
   readonly gate?: string;
   readonly follows?: boolean;
+  readonly prepares?: boolean;
   readonly hang?: { readonly checkMs: number };
 }
 export interface ExecOutput {

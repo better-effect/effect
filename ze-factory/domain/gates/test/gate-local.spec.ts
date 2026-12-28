@@ -10,6 +10,7 @@ const GREEN_LOCAL = [
   'frozen-paths',
   'clean-room',
   'vocabulary',
+  'lint-types',
 ];
 const RED = {
   state: 'red',

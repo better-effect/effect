@@ -12,6 +12,7 @@ export interface SetupSystem {
   readonly fileState: (target: string) => Answer<FileState>;
   readonly executableState: (target: string) => Answer<boolean>;
   readonly readText: (file: string) => Answer<string>;
+  readonly realPath: (target: string) => Answer<string>;
   readonly writeText: (file: string, content: string, mode?: number) => Answer<void>;
   readonly removePath: (target: string) => Answer<void>;
   readonly parseSettings: (file: string, text: string | undefined) => Answer<Settings>;

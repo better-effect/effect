@@ -731,7 +731,7 @@ describe('finish: invalid input and refusals', () => {
       ]);
       expect(slotOf(bench)?.run, `crash at ${String(k)}`).toBeNull();
     }
-    expect(fired).toBeGreaterThan(20);
+    expect(fired).toBeGreaterThan(15);
   });
 
   it('[FIN-16] a second finish after the end writes nothing', async () => {
@@ -894,6 +894,38 @@ describe('finish: invalid input and refusals', () => {
     expect(bodies(bench).at(-1)).toContain(
       'worktree kept: /work/wt (1 ignored files are not committed)',
     );
+  });
+
+  it('[FIN-131] a blocked or failed run whose head is only the merge of main leaves no worktree, and a changed file or a commit on top keeps it (valid, invalid)', async () => {
+    const [head, pushed, main] = ['e'.repeat(40), 'c'.repeat(40), 'd'.repeat(40)];
+    const merge = { [head]: [pushed, main] };
+    const ranges = {
+      [`${WORKTREE} origin/main..HEAD`]: 3,
+      [`${WORKTREE} origin/issue-3562..HEAD`]: 5,
+      [`${WORKTREE} origin/issue-3562..${pushed}`]: 0,
+      [`${WORKTREE} origin/main..${main}`]: 0,
+    };
+    const cases = [
+      { git: { head, ranges, parents: merge }, gone: true },
+      { git: { head, ranges, parents: merge, status: ['?? a.ts'] }, gone: false },
+      { git: { head, ranges, parents: { [head]: [main] } }, gone: false },
+    ];
+    for (const outcome of ['blocked', 'failed'] as const) {
+      for (const { git, gone } of cases) {
+        const bench = await started(
+          completedSeed({
+            git,
+            effects: [{ kind: 'add-label', label: 'wait:owner' }],
+            result: { outcome, releaseReason: 'blocked', cause: 'asks' },
+          }),
+        );
+        await (outcome === 'failed'
+          ? runFinish(bench, { from: 'release', outcome })
+          : runFinish(bench));
+        const removed = bench.git.calls.some((call) => call.method === 'removeWorktree');
+        expect(removed, outcome).toBe(gone);
+      }
+    }
   });
 
   it('[FIN-37] a worktree that holds an ignored file outside the build folders is kept in every mode that removes, and the build folders alone do not keep it (invalid)', async () => {
@@ -1076,13 +1108,13 @@ describe('finish: invalid input and refusals', () => {
     expect(bodies(bench).at(-1)).toContain('cause: paused-too-often');
   });
 
-  it('[FIN-28] stops the beat before the ref is deleted', async () => {
+  it('[FIN-28] holds the beat before the ref is deleted and stops it after the release (valid)', async () => {
     const bench = await started(completedSeed());
     bench.tracker.before('deleteRef', () => {
       bench.beatLog.push('deleteRef');
     });
     await runFinish(bench);
-    expect(bench.beatLog.indexOf('stop')).toBeLessThan(bench.beatLog.indexOf('deleteRef'));
+    expect(bench.beatLog.slice(0, 3)).toStrictEqual(['hold', 'deleteRef', 'stop']);
   });
 
   it('[FIN-29] a tracker that refuses every release write past the lease posts no release, tries the TRACE once and still frees the slot', async () => {

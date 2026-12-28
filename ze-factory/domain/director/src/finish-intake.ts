@@ -12,7 +12,9 @@ import type {
 import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
+import { settledOf } from './change-handoff.ts';
 import { quorumIntake } from './finish-quorum.ts';
+import { questionsNumbered } from './question-number.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
@@ -25,20 +27,23 @@ export type Intake =
   | Exclude<Step, { readonly kind: 'go' }>;
 
 export function orderOf(
-  d: Pick<FinishDeps, 'files'>,
+  deps: Pick<FinishDeps, 'files'>,
   runDir: string,
 ): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('read-order')(async (ctx) => {
-    const text = await ctx.use(runnerFileOf(d, runDir, RUN_FILES.order));
+    const text = await ctx.use(runnerFileOf(deps, runDir, RUN_FILES.order));
     if (text === undefined) return undefined;
     const parsed = parseJson(text);
     return parsed.kind === 'ok' && isWorkOrder(parsed.value) ? parsed.value : undefined;
   });
 }
 
-function acceptedPrefix(d: FinishDeps, run: Held['run']): Op<readonly ResultEffect[], StateError> {
+function acceptedPrefix(
+  deps: FinishDeps,
+  run: Held['run'],
+): Op<readonly ResultEffect[], StateError> {
   return op<{ errors: StateError }>('accepted-prefix')(async (ctx) => {
-    const text = await ctx.use(runnerFileOf(d, run.runDir, ACCEPTED_FILE));
+    const text = await ctx.use(runnerFileOf(deps, run.runDir, ACCEPTED_FILE));
     if (text === undefined) return [];
     const parsed = parseJson(text);
     const result = parsed.kind === 'ok' ? decodeResult(parsed.value) : undefined;
@@ -46,8 +51,8 @@ function acceptedPrefix(d: FinishDeps, run: Held['run']): Op<readonly ResultEffe
   });
 }
 
-function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined {
-  const made = r.made;
+function madeResult(request: FinishRequest, run: Held['run']): ResultFile | undefined {
+  const made = request.made;
   return made === undefined
     ? undefined
     : {
@@ -62,9 +67,9 @@ function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined 
       };
 }
 
-function storedEnding(d: FinishDeps, held: Held): Op<Intake, StateError> {
+function storedEnding(deps: FinishDeps, held: Held): Op<Intake, StateError> {
   return op<{ errors: StateError }>('stored-ending')(async (ctx) => {
-    const text = await ctx.use(attempt(runnerFileOf(d, held.run.runDir, ENDING_FILE)));
+    const text = await ctx.use(attempt(runnerFileOf(deps, held.run.runDir, ENDING_FILE)));
     const kept = storedEndingOf(text.kind === 'ok' ? text.value : undefined, held.run);
     return {
       kind: 'ending',
@@ -80,34 +85,34 @@ function storedEnding(d: FinishDeps, held: Held): Op<Intake, StateError> {
   });
 }
 
-function directEnding(r: FinishRequest): Intake {
-  const outcome = r.outcome ?? 'failed';
+function directEnding(request: FinishRequest): Intake {
+  const outcome = request.outcome ?? 'failed';
   return {
     kind: 'ending',
     ending: endingOf({
       outcome,
       releaseReason: RELEASE_REASON_OF[outcome],
-      cause: r.cause,
-      reason: r.reason,
-      keepWorktree: r.keepWorktree ?? outcome === 'failed',
-      extra: r.traceExtra ?? [],
+      cause: request.cause,
+      reason: request.reason,
+      keepWorktree: request.keepWorktree ?? outcome === 'failed',
     }),
   };
 }
 
 function checked(
-  d: FinishDeps,
+  deps: FinishDeps,
   held: Held,
   result: ResultFile,
   state: WorkState,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
-    const problems = checkSequence(result.effects, d.table, result, state, held.run.effectsDone);
+    const problems = checkSequence(result.effects, deps.table, result, state, held.run.effectsDone);
     if (problems.length > 0) {
       const step = await ctx.use(
-        roundOrFail(d, held.slot.slot, held.run, {
+        roundOrFail(deps, held.slot.slot, held.run, {
           cause: 'result-invalid',
           budget: 'intake',
+          facts: problems.map((problem) => JSON.stringify(problem)),
           lines: [problemsText(problems, (held.run.intakeRounds ?? 0) + 1)],
           files: [],
           effectsDone: held.run.effectsDone,
@@ -115,16 +120,16 @@ function checked(
       );
       return step;
     }
-    await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
+    await ctx.use(deps.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
     return { kind: 'result', result };
   });
 }
 
-function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, StateError> {
+function readStep(deps: FinishDeps, held: Held, order: WorkOrder): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-read')(async (ctx) => {
-    const done = await ctx.use(acceptedPrefix(d, held.run));
+    const done = await ctx.use(acceptedPrefix(deps, held.run));
     const read = await ctx.use(
-      readResult(d.files, {
+      readResult(deps.files, {
         runId: held.run.runId,
         state: order.state,
         issue: held.run.issue,
@@ -132,6 +137,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         runDir: held.run.runDir,
         allowed: order.allowedEffects,
         done,
+        ...settledOf(held.run),
         pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
         prefixes: [order.mainClone, ...(order.worktree === null ? [] : [order.worktree.path])],
       }),
@@ -148,13 +154,15 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
       };
     }
     if (read.kind === 'ok') {
-      const result = await ctx.use(quorumIntake(d, held, order, read.result));
-      return ctx.use(checked(d, held, result, order.state));
+      await ctx.use(questionsNumbered(deps, held, read.result));
+      const result = await ctx.use(quorumIntake(deps, held, order, read.result));
+      return ctx.use(checked(deps, held, result, order.state));
     }
     const step = await ctx.use(
-      roundOrFail(d, held.slot.slot, held.run, {
+      roundOrFail(deps, held.slot.slot, held.run, {
         cause: 'result-invalid',
         budget: 'intake',
+        facts: read.problems.map((problem) => JSON.stringify(problem)),
         lines: [problemsText(read.problems, (held.run.intakeRounds ?? 0) + 1)],
         files: [],
         effectsDone: held.run.effectsDone,
@@ -165,14 +173,14 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
 }
 
 export function intakeOf(
-  d: FinishDeps,
-  r: FinishRequest,
+  deps: FinishDeps,
+  request: FinishRequest,
   held: Held,
   order: WorkOrder | undefined,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('finish-intake')(async (ctx) => {
-    if (held.run.outcome !== null) return ctx.use(storedEnding(d, held));
-    if (r.from === 'release') return directEnding(r);
+    if (held.run.outcome !== null) return ctx.use(storedEnding(deps, held));
+    if (request.from === 'release') return directEnding(request);
     if (order === undefined) {
       return {
         kind: 'ending',
@@ -184,11 +192,11 @@ export function intakeOf(
         }),
       };
     }
-    const made = r.from === 'made' ? madeResult(r, held.run) : undefined;
+    const made = request.from === 'made' ? madeResult(request, held.run) : undefined;
     if (made !== undefined) return { kind: 'result', result: made };
-    const intake = await ctx.use(readStep(d, held, order));
+    const intake = await ctx.use(readStep(deps, held, order));
     if (intake.kind !== 'result') return intake;
-    const stoppedPause = intake.result.outcome === 'paused' && r.stopping !== 'none';
+    const stoppedPause = intake.result.outcome === 'paused' && request.stopping !== 'none';
     return stoppedPause
       ? {
           kind: 'ending',

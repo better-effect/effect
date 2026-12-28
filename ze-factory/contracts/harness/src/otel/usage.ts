@@ -24,6 +24,7 @@ export interface UsageFiles {
     name: string,
     since: number,
   ) => SyncResult<readonly NestedFile[], OtelReportError>;
+  readonly realPath: (target: string) => SyncResult<string, OtelReportError>;
   readonly readLines: (
     file: string,
     onLine: (line: string) => void,
@@ -71,6 +72,7 @@ export interface HarnessTelemetry {
   readonly services: readonly string[];
   readonly processNames: readonly string[];
   readonly sessionDirectory: SessionDirectory;
+  readonly sessionRoots?: (env: Env, userHome: string) => readonly string[];
   readonly quirks: HarnessQuirks;
   readonly tokens: TokenReports;
   readonly logs: LogReader | undefined;

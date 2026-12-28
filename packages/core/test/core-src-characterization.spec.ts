@@ -41,7 +41,7 @@ function throwingProducer(before: readonly Op<never>[]): Iterable<Op<never>> {
 }
 
 describe('core/src characterization (T-1241)', () => {
-  it('airlock checks the abort before the retry count', async () => {
+  it('[CSC-01] [regression] airlock checks the abort before the retry count', async () => {
     const controller = abortController();
     let asked = 0;
     const random = (): number => {
@@ -64,7 +64,7 @@ describe('core/src characterization (T-1241)', () => {
     expect(asked).toBe(0);
   });
 
-  it('race and any treat a producer that throws first as a defect', async () => {
+  it('[CSC-02] [regression] race and any treat a producer that throws first as a defect', async () => {
     expect(await run(race(throwingProducer([])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
@@ -75,7 +75,7 @@ describe('core/src characterization (T-1241)', () => {
     });
   });
 
-  it('any aborts the started op when the producer throws later', async () => {
+  it('[CSC-03] [regression] any aborts the started op when the producer throws later', async () => {
     const aborted: unknown[] = [];
     const watched: Op<never> = op('characterization-watched')<never>(async (ctx) => {
       onAbort(ctx.signal, () => {
@@ -90,7 +90,7 @@ describe('core/src characterization (T-1241)', () => {
     expect(aborted).toHaveLength(1);
   });
 
-  it('any stops starting ops once the caller is aborted', async () => {
+  it('[CSC-04] [regression] any stops starting ops once the caller is aborted', async () => {
     const controller = abortController();
     const startedB: string[] = [];
     const unguardedB: Op<never> = async (_deps, ctx) => {
@@ -122,7 +122,7 @@ describe('core/src characterization (T-1241)', () => {
     expect(startedB).toStrictEqual([]);
   });
 
-  it('a race that started nothing because the caller aborted is aborted, not empty', async () => {
+  it('[CSC-05] [regression] a race that started nothing because the caller aborted is aborted, not empty', async () => {
     const abortingEmpty = (controller: AbortController): Iterable<Op<never>> => ({
       [Symbol.iterator]: () => ({
         next: (): IteratorResult<Op<never>> => {
@@ -143,7 +143,7 @@ describe('core/src characterization (T-1241)', () => {
     });
   });
 
-  it('settle trusts an aborted ending the op recorded for the value it throws', async () => {
+  it('[CSC-06] [regression] settle trusts an aborted ending the op recorded for the value it throws', async () => {
     const recorded: Op<never> = async (_deps, ctx) => {
       reportEnding(ctx, { kind: 'aborted', value: gone, errors: ['lost'] });
       return Promise.reject(gone);
@@ -154,7 +154,7 @@ describe('core/src characterization (T-1241)', () => {
     });
   });
 
-  it('resource keeps the abort reason when the shielded acquire throws after the abort', async () => {
+  it('[CSC-07] [regression] resource keeps the abort reason when the shielded acquire throws after the abort', async () => {
     const controller = abortController();
     const gate = deferred<undefined>();
     const thrown = new Error('acquire');
@@ -176,7 +176,7 @@ describe('core/src characterization (T-1241)', () => {
     });
   });
 
-  it('resource keeps the abort reason when the release after an aborted acquire throws', async () => {
+  it('[CSC-08] [regression] resource keeps the abort reason when the release after an aborted acquire throws', async () => {
     const controller = abortController();
     const gate = deferred<undefined>();
     const thrown = new Error('release');

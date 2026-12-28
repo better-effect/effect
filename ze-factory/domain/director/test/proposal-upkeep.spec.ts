@@ -161,11 +161,11 @@ describe('workspace upkeep of an edit: unit tests generated from this BDD descri
       [LOCKFILE],
     ]);
     expect(committed(b)).toBe(1);
-    const jobs = b.queued.filter((job) => job.kind === 'prepare');
+    const jobs = b.queued.filter((job) => job.kind === 'upkeep');
     expect(jobs).toHaveLength(3);
     expect(jobs.every((job) => job.gate === undefined)).toBe(true);
     expect(
-      b.queued.filter((job) => job.kind === 'prepare' && job.label.includes('--offline')),
+      b.queued.filter((job) => job.kind === 'upkeep' && job.label.includes('--offline')),
     ).toHaveLength(2);
   });
 

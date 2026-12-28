@@ -9,9 +9,7 @@ export const GATE_TOOL_FAULT = 'gate-tool-fault';
 const WHY_LIMIT = 300;
 const TAIL_LINES = 3;
 const USAGE_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>> = Object.freeze({
-  'clean-room': Object.freeze(
-    /^(?:unknown option: |missing option: |missing value for |missing roots: ).*$/mu,
-  ),
+  'clean-room': Object.freeze(/^CleanRoomUsageError: .*$/mu),
   'red-scope': Object.freeze(/^usage: node .*$/mu),
 });
 const VERDICT_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>> = Object.freeze({
@@ -86,6 +84,13 @@ export function nxFailedIn(text: string): boolean {
 
 const NX_HEADLINE: Readonly<RegExp> = Object.freeze(/^\s*NX\s+\S/u);
 const HEADLINE_LINES = 6;
+const NX_OUT_OF_SYNC: Readonly<RegExp> = Object.freeze(
+  /^\s*NX\s+The workspace is out of sync\s*$/mu,
+);
+
+export function nxOutOfSync(text: string): boolean {
+  return NX_OUT_OF_SYNC.test(uncolored(text));
+}
 
 export function nxHeadlineOf(text: string): readonly string[] | undefined {
   const lines = uncolored(text)

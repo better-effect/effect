@@ -6,7 +6,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { priceAgeDays } from '@better-effect/zf-pricing';
-import { telemetryStep } from './telemetry-check.ts';
+import { checkProfile, telemetryFilesOf } from '@better-effect/zf-otel-setup';
+import { telemetryRoster, telemetrySkips, telemetryStep } from './telemetry-check.ts';
 import type { PriceSource } from './cli-types.ts';
 
 export const DAILY_PROBES = 4;
@@ -19,6 +20,7 @@ export interface DailyChecksInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly tracker: Pick<TrackerPort, 'login'>;
+  readonly telemetryFolder?: string;
 }
 
 function versionOf(plugin: HarnessPlugin): Op<readonly [string, string] | undefined> {
@@ -37,8 +39,23 @@ function versionsOf(input: DailyChecksInput): Op<Readonly<Record<string, string>
   });
 }
 
+function profilesKept(plugins: readonly HarnessPlugin[]): Op<boolean> {
+  return op('daily-profiles')(async (task) => {
+    for (const plugin of plugins) {
+      const { profile, profileHome } = plugin.session;
+      if (profile === undefined || profileHome === undefined) continue;
+      const read = await task.use(
+        settle(checkProfile({ folder: profileHome, profile, target: plugin.telemetry })),
+      );
+      if (read.kind !== 'ok' || read.value !== undefined) return false;
+    }
+    return true;
+  });
+}
+
 function telemetryOf(input: DailyChecksInput): Op<DailyReport['telemetry']> {
   return op('daily-telemetry')(async (task) => {
+    if (!(await task.use(profilesKept(input.plugins)))) return 'down';
     const names = input.plugins.map((plugin) => plugin.displayName);
     const read = await task.use(
       settle(
@@ -47,8 +64,9 @@ function telemetryOf(input: DailyChecksInput): Op<DailyReport['telemetry']> {
             config: input.config,
             mainClone: input.mainClone,
             dryRun: true,
-            roster: names,
+            roster: telemetryRoster(input.plugins),
             known: names,
+            skips: telemetrySkips(input.plugins),
           },
           input.exec,
         ),
@@ -67,6 +85,13 @@ function loginOf(input: DailyChecksInput): Op<string | undefined> {
   });
 }
 
+function filesPart(input: DailyChecksInput): Pick<DailyReport, 'telemetryFiles'> {
+  const { telemetryFolder: folder } = input;
+  if (folder === undefined) return {};
+  const removeAfterDays = input.config.otel?.removeFilesAfterDays ?? 0;
+  return { telemetryFiles: telemetryFilesOf({ folder, now: input.now(), removeAfterDays }) };
+}
+
 export function dailyChecksOf(input: DailyChecksInput): () => Op<DailyReport> {
   return () =>
     op('daily-report')(async (task) => {
@@ -76,6 +101,7 @@ export function dailyChecksOf(input: DailyChecksInput): () => Op<DailyReport> {
         harnessVersions: await task.use(versionsOf(input)),
         telemetry: await task.use(telemetryOf(input)),
         login: await task.use(loginOf(input)),
+        ...filesPart(input),
       };
     });
 }

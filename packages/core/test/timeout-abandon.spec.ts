@@ -8,15 +8,15 @@ import type { HookFields, Op, RunHook } from '../../kernel/src/types.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { flushAll, onAbort, returning } from '../../kernel/test/support/ops.ts';
-import { abandonedOf } from './support/scope.ts';
+import { abandonedOf } from '../../kernel/test/support/scope.ts';
 import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   stoppingOnGate,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 const DEADLINE_MS = 30;
 const ABANDON_AFTER_MS = 100;

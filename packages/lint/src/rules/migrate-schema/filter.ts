@@ -2,6 +2,10 @@ import { childNodes, isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/
 import type { NodeRecord } from '../../kit/ast.ts';
 import { childOf, listOf } from '../../kit/node-guards.ts';
 
+const ARROW_AND_OPENING = Object.freeze(
+  /=>(?:[\s(]|\/\*[^*]*\*+(?:[^*/][^*]*\*+)*\/|\/\/[^\n\r\u2028\u2029]*[\n\r\u2028\u2029])*$/u,
+);
+
 export interface FilterParts {
   readonly fn: string;
   readonly message: string;
@@ -57,7 +61,7 @@ export function filterParts(text: string, fn: unknown): FilterParts | undefined 
   const [fnStart] = rangeOf(fn);
   const [bodyStart] = rangeOf(body);
   const [testStart, testEnd] = rangeOf(parts.test);
-  const head = text.slice(fnStart, bodyStart).replace(/\(\s*$/, '');
+  const head = text.slice(fnStart, bodyStart).replace(ARROW_AND_OPENING, '=> ');
   return {
     fn: `${head}${text.slice(testStart, testEnd)}`,
     message: parts.message,
