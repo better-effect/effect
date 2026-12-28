@@ -337,7 +337,7 @@ function possibleArrayElementsAtShape(shape: ArrayShape, index: number): readonl
   let boundary = -1;
   for (let partIndex = 0; partIndex < shape.parts.length; partIndex += 1) {
     const part = shape.parts[partIndex];
-    if (part === undefined || part.length === undefined || indexOffset < part.length) {
+    if (part?.length === undefined || indexOffset < part.length) {
       boundary = partIndex;
       break;
     }
