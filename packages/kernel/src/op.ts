@@ -135,6 +135,7 @@ export function op<Spec extends OpSpec = {}>(
         return panic(resolved.signal.reason);
       }
       const live = enter(name, parentOf(resolved), resolved.signal);
+      // one async function: a second one would settle every op call a microtask turn later
       try {
         const { attempt } = resolved;
         const raised: FailSignal<E>[] = [];
