@@ -1,0 +1,20 @@
+{
+  "lib": {
+    "bundle": false,
+    "dts": {
+      "bundle": false
+    }
+  },
+  "source": {
+    "entry": {
+      "index": ["./src/**/*.ts"]
+    },
+    "tsconfigPath": "./tsconfig.dts.json"
+  },
+  "output": {
+    "distPath": {
+      "root": "./dist"
+    },
+    "cleanDistPath": true
+  }
+}

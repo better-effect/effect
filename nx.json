@@ -9,7 +9,9 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/tools/rslib/lowered-using.json"
+      "{workspaceRoot}/tools/rslib/lowered-using.json",
+      "{workspaceRoot}/tools/rslib/library.json",
+      "{workspaceRoot}/tools/rstest/library.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
