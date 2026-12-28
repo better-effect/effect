@@ -146,6 +146,11 @@ describe('doc sample settings: the settings file', () => {
   it(
     '[DX-4076-3] a wrong shape, an empty list and an empty string are refused and print the usage, and an extra field is ignored (invalid, valid)',
     () => {
+      const validFolder = folderWith(JSON.stringify(VALID));
+      expect(docSampleSettingsOf(path.join(validFolder, FILE), import.meta.dirname)).toStrictEqual(
+        VALID,
+      );
+      expect(docSampleSettingsOf(FILE, validFolder)).toStrictEqual(VALID);
       expect(
         Object.fromEntries(
           WRONG_SHAPES.map(([form, value]) => [form, read(JSON.stringify(value))]),

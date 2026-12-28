@@ -1,14 +1,15 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
 import {
   readPages,
   runDocSamples,
   samplesOfPage,
 } from '../../doc-samples/test/support/doc-sample-guide.ts';
-import { SETTINGS } from '../../doc-samples/test/support/doc-sample-fixture.ts';
 import { REPOSITORY_ROOT } from '../src/index.ts';
 
+const SETTINGS_FILE = 'tools/config/doc-samples/doc-samples.json';
 const GUIDE = 'docs/agent-guide/zod-mini-cheat-sheet.md';
 const MODEL = 'docs/migration/exports/effect/schema/Model.md';
 const GUIDE_GLOB = 'docs/agent-guide/*.md';
@@ -27,7 +28,6 @@ const RUN_TIMEOUT_MS = 120_000;
 interface CodeFence {
   readonly info: string;
   readonly code: string;
-  readonly openingLine: number;
 }
 
 function closeOf(line: string, marker: string): boolean {
@@ -56,7 +56,7 @@ function codeFences(markdown: string): readonly CodeFence[] {
       body.push(lines[index] ?? '');
       index += 1;
     }
-    fences.push({ info, code: body.join('\n'), openingLine: index - body.length });
+    fences.push({ info, code: body.join('\n') });
   }
   return fences;
 }
@@ -83,16 +83,9 @@ describe('doc samples in the agent guide', () => {
   it('[DX-37] [regression] runnable and non-runnable documentation fences contain no Valibot snippets, except the example of the schema README', () => {
     const matches = sourceFiles(FENCE_SCAN_GLOBS).flatMap((file) => {
       const page = readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8');
-      const pageScan = samplesOfPage(file, page);
-      const sampleLines = new Set(pageScan.samples.map(({ line }) => line));
-      const problemLines = new Set(pageScan.problems.map(({ line }) => line));
-      return codeFences(page).flatMap(({ info, code, openingLine }) => {
-        const language = info.split(/\s+/u)[0] ?? '';
-        const isParsedSample = sampleLines.has(openingLine) || problemLines.has(openingLine);
-        const isNonRunLanguage = !['ts', 'typescript', 'mts'].includes(language);
-        if (!isParsedSample && !isNonRunLanguage) return [];
-        return VALIBOT_PATTERN.test(code) ? [`${file}: ${info}`] : [];
-      });
+      return codeFences(page).flatMap(({ info, code }) =>
+        VALIBOT_PATTERN.test(code) ? [`${file}: ${info}`] : [],
+      );
     });
     expect(matches).toStrictEqual(['packages/schema/README.md: ts']);
   });
@@ -100,7 +93,9 @@ describe('doc samples in the agent guide', () => {
   it(
     '[DX-38] the real runner includes the cheat sheet and generated Model samples without problems',
     () => {
-      const run = SETTINGS.run;
+      const run = docSampleSettingsOf(SETTINGS_FILE, REPOSITORY_ROOT)?.run;
+      expect(run).toBeDefined();
+      if (run === undefined) return;
       const report = runDocSamples({
         pageRoot: REPOSITORY_ROOT,
         workspace: REPOSITORY_ROOT,
