@@ -66,6 +66,7 @@ import type { GhNoteMemory } from './gh-note.ts';
 import { newReloadMemory } from './reload-types.ts';
 import type { ReloadedRules, ReloadMemory, ReloadPort } from './reload-types.ts';
 import type { AheadMemory } from './ahead-state.ts';
+import type { OldTelemetry, UnreadTelemetry } from './daily-telemetry.ts';
 import { newPoolMemory } from './pool-state.ts';
 import type { PoolMemory } from './pool-state.ts';
 import { newQuestionRows } from '@better-effect/zf-work-order';
@@ -150,6 +151,7 @@ export interface DailyReport {
   readonly priceAgeDays: number | undefined;
   readonly harnessVersions: Readonly<Record<string, string>>;
   readonly telemetry: 'ok' | 'down' | 'unknown';
+  readonly telemetryFiles?: OldTelemetry | UnreadTelemetry | undefined;
   readonly login: string | undefined;
 }
 
