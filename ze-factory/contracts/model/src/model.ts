@@ -8,41 +8,6 @@ import type { HoldRecord } from './hold-record.ts';
 import { RUN_ID_TIME_PATTERN } from './run-id-time.ts';
 import type { RunTiming } from './run-timing.ts';
 
-export {
-  HARNESS_ID_PATTERN,
-  JOB_NAMES,
-  WORK_STATE_NAMES,
-  FAILURE_CLASSES,
-  EXIT,
-  TICK_MS,
-  BEAT_EVERY_MS,
-  BEAT_RETRY_MS,
-  LEASE_MS,
-  CHECK_LIMIT_MS,
-  KILL_GRACE_MS,
-  RETRY_START_EVERY_MS,
-  PICK_WAIT_MS,
-  ITEM_COOLDOWN_MS,
-  HEAL_EVERY_MS,
-  POLISH_EVERY_MS,
-  TEAM_STOP_READ_EVERY_MS,
-  SWEEP_LOG_WINDOW_MS,
-  MAX_INPUT_ROUNDS,
-  MAX_GATE_ROUNDS,
-  MAX_PAUSED_ROUNDS,
-  MAX_NUDGES,
-  DEFAULT_BASE_REF,
-  HOME_FOLDER,
-  HOME_VARIABLE,
-  SLOT_VARIABLE,
-  NO_PUSH_URL,
-  HOME_FILES,
-  RUN_FILES,
-  SLOT_NAME_PATTERN,
-  MACHINE_PATTERN,
-  PREFIX_PATTERN,
-} from './constants.ts';
-
 export type Environment = Readonly<Record<string, string | undefined>>;
 export type JSONValue =
   | null
@@ -90,7 +55,6 @@ export type EndReason =
 export type StopKind = 'none' | 'drain' | 'resume' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
-export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;

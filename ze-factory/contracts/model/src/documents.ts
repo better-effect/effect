@@ -1,5 +1,6 @@
 import type { Blocker } from './board.ts';
-import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
+import type { Independence } from './independence.ts';
+import type { ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
 export interface TrackerComment {
   readonly id: number;

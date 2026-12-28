@@ -4,7 +4,7 @@ import { ok, run } from '@better-effect/kernel';
 import { contribute } from '../src/cli.ts';
 import { TEST_PRICES } from './support/prices.ts';
 import { NO_SPANS } from './support/start-rig.ts';
-import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
+import type { ContributeDeps, ContributeEnd } from '../src/cli-types.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { runPlan } from '../src/contribute-run.ts';
 import type { GoEnd } from '../src/contribute-run.ts';

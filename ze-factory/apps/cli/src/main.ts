@@ -72,7 +72,7 @@ import { programLookup } from './cli-harnesses.ts';
 import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
-import type { ContributeDeps, ContributeEnd } from './cli.ts';
+import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
 import { claimRefsWiring } from './claim-refs-wiring.ts';
 import type { ClaimRefsParts } from './claim-refs-wiring.ts';
 import { runPlan, traceSwitch } from './contribute-run.ts';

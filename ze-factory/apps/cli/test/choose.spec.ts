@@ -4,18 +4,14 @@ import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { UsableHarness } from '../src/checks.ts';
 import {
-  vendorSay,
   answerProblem,
-  askJobs,
   decodeAnswer,
-  decodeJobLines,
   defaultMachine,
   PREFIX_QUESTION,
-  STAGES_QUESTION,
   readOrAsk,
-  stagesParser,
 } from '../src/choose.ts';
-import { jobChoiceOf } from '../src/choose-jobs.ts';
+import { askJobs, decodeJobLines, jobChoiceOf, vendorSay } from '../src/choose-jobs.ts';
+import { STAGES_QUESTION, stagesParser } from '../src/choose-stages.ts';
 import { vendorLineOf } from '@better-effect/zf-job-contract';
 import { CheckFailed, MACHINE_PATTERN } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobName } from '@better-effect/zf-model';

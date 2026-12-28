@@ -439,11 +439,11 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(team.state.slots).toHaveLength(1);
     expect(team.events).toHaveLength(EVENTS_TAIL);
     expect(team.reports.workers).toStrictEqual({
-      ok: true,
+      kind: 'read',
       text: '{"workers":1}',
       json: { workers: 1 },
     });
-    expect(team.reports.otel.ok).toBe(true);
+    expect(team.reports.otel).toMatchObject({ kind: 'read' });
     expect(team.sweepLog.lines).toHaveLength(3);
     expect(team.sweepLog.leases).toHaveLength(1);
   });
@@ -538,17 +538,17 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     });
     await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
     const team = teamOf(w);
-    expect(team.reports.workers).toStrictEqual({ ok: false, error: 'exit 1: boom' });
-    expect(team.reports.otel).toStrictEqual({ ok: false, error: 'timeout' });
+    expect(team.reports.workers).toStrictEqual({ kind: 'unread', error: 'exit 1: boom' });
+    expect(team.reports.otel).toStrictEqual({ kind: 'unread', error: 'timeout' });
     expect(w.files.runFiles()[`${RUN_DIR}/job-order.md`]).toContain('# Job order');
   });
 
   it('[JOR-11] otel-report prints no JSON: json is null and the text is kept (exceptional)', async () => {
     const w = world({ rules: [{ match: ['node', 'otel.ts'], output: { stdout: 'plain text' } }] });
     const out = await value(runReport(w.ports.exec, ['node', 'otel.ts'], '/work/effect'));
-    expect(out).toStrictEqual({ ok: true, text: 'plain text', json: null });
+    expect(out).toStrictEqual({ kind: 'read', text: 'plain text', json: null });
     const none = await value(runReport(w.ports.exec, [], '/work/effect'));
-    expect(none).toStrictEqual({ ok: false, error: 'no command' });
+    expect(none).toStrictEqual({ kind: 'unread', error: 'no command' });
   });
 
   it('[JOR-12] no events.jsonl: events is empty (exceptional)', async () => {

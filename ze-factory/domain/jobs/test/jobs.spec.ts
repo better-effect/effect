@@ -3,7 +3,8 @@ import { panic } from '@better-effect/kernel';
 import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
 import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
-import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
+import { dueJobs, jobIntervals, jobMemory, tickJobs } from '../src/jobs.ts';
+import { passLimitMs } from '../src/job-kit.ts';
 import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import {

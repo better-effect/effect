@@ -10,7 +10,7 @@ import {
 } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { jobMemory } from '../jobs.ts';
-import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
+import type { JobMemory, JobPorts, PassView } from '../job-kit.ts';
 import type { JobConfig } from '../job-order.ts';
 import type { SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
 import { patchSlot } from '@better-effect/zf-state';

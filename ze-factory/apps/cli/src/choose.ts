@@ -20,18 +20,6 @@ import {
 import type { Prompter } from '@better-effect/zf-ports';
 import { offeredModel } from '@better-effect/zf-eligibility';
 
-export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
-export type { AskDeps } from './ask-kit.ts';
-export {
-  JOB_VENDOR_SAY,
-  askJobs,
-  decodeJobLines,
-  jobChoiceOf,
-  mergeJobLines,
-  vendorClash,
-  vendorSay,
-} from './choose-jobs.ts';
-
 export const MACHINE_LENGTH = 16;
 export const HASH_LENGTH = 4;
 const FNV_OFFSET = 0x81_1c_9d_c5;
@@ -39,14 +27,6 @@ const FNV_PRIME = 0x01_00_01_93;
 export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
-
-export {
-  ALL_STAGES,
-  STAGES_QUESTION,
-  STAGE_OPTION_LINES,
-  askStages,
-  stagesParser,
-} from './choose-stages.ts';
 
 export interface AskInput {
   readonly setup: boolean;

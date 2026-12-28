@@ -25,11 +25,6 @@ import { escPass, watchPass } from './job-watch.ts';
 import { noteNoLease, unblockStage } from './unblock-tick.ts';
 import { limitOf } from '@better-effect/zf-process-rules';
 
-export { isJobSlot, nextPickAfter, passLimitMs, passStartOf } from './job-kit.ts';
-export type { JobIntervals, JobMemory, JobPorts, PassCause, PassView } from './job-kit.ts';
-export { abandonPass } from './job-pass.ts';
-export { runJob } from './job-run.ts';
-
 type Mode = 'normal' | 'pass-only';
 interface TickInput {
   readonly slot: string;

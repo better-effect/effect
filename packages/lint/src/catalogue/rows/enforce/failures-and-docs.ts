@@ -246,8 +246,12 @@ export const FAILURE_AND_DOC_ROWS: readonly CatalogueRow[] = Object.freeze([
           'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
         ],
         docShape: [
-          'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-          'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+          'This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}',
+          'Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page',
+        ],
+        mirrorsShape: [
+          'The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}',
+          'Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`',
         ],
       },
       status: 'built',
