@@ -11,16 +11,10 @@ import {
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
-import {
-  canFallThrough,
-  containsSwitchBreak,
-  groupOf,
-  hasSwitchBreak,
-  isExitStatement,
-} from './guard.ts';
+import { canFallThrough, groupOf, hasSwitchBreak, isExitStatement } from './guard.ts';
 import { anchorOf, merged, testFacts, touches } from './entry-tests.ts';
 import type { Fact, Facts, Subject } from './entry-tests.ts';
-import { rootVariableOf, variablesUsedIn } from './related-names.ts';
+import { rootVariableOf } from './related-names.ts';
 
 type Group = readonly NodeRecord[];
 
@@ -39,12 +33,6 @@ const LIST_KEYS: ReadonlyMap<string, string> = new Map([
   ['Program', 'body'],
   ['StaticBlock', 'body'],
   ['SwitchCase', 'consequent'],
-  ['VariableDeclaration', 'declarations'],
-]);
-
-const DECLARATION_TYPES: ReadonlySet<string> = new Set([
-  'VariableDeclaration',
-  'VariableDeclarator',
 ]);
 
 const TARGET_PARENTS: ReadonlySet<string> = new Set([
@@ -93,38 +81,25 @@ function isWriteTarget(node: NodeRecord): boolean {
   return isPatternValue(parent, node);
 }
 
-function writesMember(identifier: NodeRecord, path: string | undefined): boolean {
+function writesMember(identifier: NodeRecord, path: string): boolean {
   let current = identifier;
   let parent = parentOf(current);
   while (parent !== undefined && isStep(parent, current)) {
     current = parent;
     parent = parentOf(current);
     const target = entityPath(current);
-    if (isOnPath(path, target) && isWriteTarget(current)) return true;
+    const isOnPath = target === undefined || path === target || path.startsWith(`${target}.`);
+    if (isOnPath && isWriteTarget(current)) return true;
   }
   return false;
 }
 
-function isOnPath(path: string | undefined, target: string | undefined): boolean {
-  if (path === undefined || target === undefined) return true;
-  return path === target || path.startsWith(`${target}.`);
-}
-
-function writesThrough(variable: Variable, node: NodeRecord, path: string | undefined): boolean {
-  return variable.references.some((reference) => {
+function writesInside({ root, path }: Subject, node: NodeRecord): boolean {
+  return root.references.some((reference) => {
     const identifier: unknown = reference.identifier;
     if (!isRecord(identifier) || !isInside(identifier, node)) return false;
     return (reference.isWrite() && !reference.init) || writesMember(identifier, path);
   });
-}
-
-function writesInside(subject: Subject, node: NodeRecord): boolean {
-  const related = variablesUsedIn(subject.context, [node])
-    .filter((use) => touches(subject, [use.node]))
-    .map((use) => use.variable);
-  return [...new Set([subject.root, ...related])].some((variable) =>
-    writesThrough(variable, node, variable === subject.root ? subject.path : undefined),
-  );
 }
 
 function factsPast(subject: Subject, test: unknown, truth: boolean, stays?: NodeRecord): Facts {
@@ -156,35 +131,14 @@ function hasUnknownLabel(clauses: Group): boolean {
   return clauses.some((clause) => !isDefault(clause) && stringTextOf(clause['test']) === undefined);
 }
 
-function evaluatedTests(cases: Group, group: Group, clause: NodeRecord): readonly NodeRecord[] {
-  const end = group.some(isDefault) ? cases.length : cases.indexOf(clause) + 1;
-  return cases.slice(0, end).flatMap((one) => (isRecord(one['test']) ? [one['test']] : []));
-}
-
-function isFallenInto(cases: Group, at: number): boolean {
-  const before = cases[at - 1];
-  return before !== undefined && canFallThrough(before);
-}
-
-function fallenStatements(cases: Group, at: number): readonly NodeRecord[] {
-  let start = at;
-  while (isFallenInto(cases, start)) start -= 1;
-  return cases.slice(start, at).flatMap((clause) => nodesOf(clause['consequent']));
-}
-
 function caseFacts(subject: Subject, switchNode: NodeRecord, clause: NodeRecord): Facts {
   const anchor = anchorOf(subject, switchNode['discriminant']);
   const cases = nodesOf(switchNode['cases']);
   const group = groupOf(cases, clause);
   const first = group[0];
-  if (first === undefined) return undefined;
-  const at = cases.indexOf(first);
-  const tests = evaluatedTests(cases, group, clause);
-  if (anchor === undefined) {
-    const passed = [switchNode['discriminant'], ...tests, ...fallenStatements(cases, at)];
-    return touches(subject, passed.filter(isRecord)) ? undefined : [];
-  }
-  if (isFallenInto(cases, at) || touches(subject, tests)) return undefined;
+  if (anchor === undefined || first === undefined) return undefined;
+  const before = cases[cases.indexOf(first) - 1];
+  if (before !== undefined && canFallThrough(before)) return undefined;
   const keeps = !group.some(isDefault);
   const named = keeps ? group : cases.filter((entry) => !group.includes(entry));
   return hasUnknownLabel(named) ? undefined : [{ anchor, literals: labelsOf(named), keeps }];
@@ -201,19 +155,6 @@ function isStaying(group: Group): boolean {
   return hasSwitchBreak(final) || !exits(nodesOf(final?.['consequent']).at(-1));
 }
 
-function hasInnerBreak(clause: NodeRecord): boolean {
-  const statements = nodesOf(clause['consequent']);
-  const isFinalBreak = statements.at(-1)?.['type'] === 'BreakStatement';
-  return statements.slice(0, isFinalBreak ? -1 : undefined).some(containsSwitchBreak);
-}
-
-function isUnfollowed(cases: Group, groups: readonly Group[]): boolean {
-  const fallsOn = groups.some(
-    (group) => group.at(-1) !== cases.at(-1) && canFallThrough(group.at(-1)),
-  );
-  return fallsOn || cases.some(hasInnerBreak);
-}
-
 function touchesAny(subject: Subject, groups: readonly Group[]): boolean {
   const statements = groups.flat().flatMap((clause) => nodesOf(clause['consequent']));
   return touches(subject, statements);
@@ -224,8 +165,11 @@ function switchFacts(subject: Subject, statement: NodeRecord): Facts {
   const cases = nodesOf(statement['cases']);
   if (anchor === undefined || cases.length === 0 || hasUnknownLabel(cases)) return undefined;
   const groups = groupsOf(cases);
+  const fallsOn = groups.some(
+    (group) => group.at(-1) !== cases.at(-1) && canFallThrough(group.at(-1)),
+  );
   const staying = groups.filter(isStaying);
-  if (isUnfollowed(cases, groups) || touchesAny(subject, staying)) return undefined;
+  if (fallsOn || touchesAny(subject, staying)) return undefined;
   const leaving = groups.filter((group) => !isStaying(group));
   if (leaving.flat().some(isDefault)) {
     return [{ anchor, literals: labelsOf(staying.flat()), keeps: true }];
@@ -241,7 +185,7 @@ function earlierFacts(subject: Subject, statements: readonly NodeRecord[]): Fact
       if (statement['type'] === 'IfStatement') return survivingIf(subject, statement);
       if (statement['type'] === 'SwitchStatement') return switchFacts(subject, statement);
       const isHarmless =
-        DECLARATION_TYPES.has(String(statement['type'])) && !writesInside(subject, statement);
+        statement['type'] === 'VariableDeclaration' && !writesInside(subject, statement);
       return isHarmless ? [] : undefined;
     }),
   );
@@ -271,7 +215,7 @@ function earlierStatements(parent: NodeRecord, child: NodeRecord): readonly Node
 
 function declarationAt(root: Variable, statements: readonly NodeRecord[]): number {
   return statements.findIndex(
-    (statement) => DECLARATION_TYPES.has(String(statement['type'])) && ownsRoot(root, statement),
+    (statement) => statement['type'] === 'VariableDeclaration' && ownsRoot(root, statement),
   );
 }
 
@@ -290,8 +234,7 @@ function loopFacts(subject: Subject, loop: NodeRecord): Facts {
 }
 
 function logicalPath(subject: Subject, parent: NodeRecord, child: NodeRecord): Facts {
-  const isDecided = parent['right'] === child && parent['operator'] !== '??';
-  return isDecided
+  return parent['right'] === child
     ? testFacts(subject, parent['left'], parent['operator'] === '&&')
     : priorFacts(subject, parent, child);
 }
@@ -334,7 +277,6 @@ function pathFacts(subject: Subject, parent: NodeRecord, child: NodeRecord): Fac
   if (parent['type'] === 'ConditionalExpression' || parent['type'] === 'IfStatement') {
     return conditionalPath(subject, parent, child);
   }
-  if (parent['type'] === 'VariableDeclarator' && parent['init'] === child) return [];
   return structuralPath(subject, parent, child);
 }
 
