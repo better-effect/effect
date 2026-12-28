@@ -133,8 +133,11 @@ function isTypeUse(parent: NodeRecord | undefined): boolean {
   return parent['exportKind'] === 'type' || parentOf(parent)?.['exportKind'] === 'type';
 }
 
-const MAY_DISABLE = /^\s*(?:eslint|oxlint|rslint)-disable(?:-next-line|-line)?(?:\s+([^]*))?$/u;
-const REASON = /(?:^|\s)-{2,}\s[^]*$/u;
+const MAY_DISABLE = Object.freeze(
+  /^\s*(?:eslint|oxlint|rslint)-disable(?:-next-line|-line)?(?:\s+([^]*))?$/u,
+);
+const REASON = Object.freeze(/(?:^|\s)-{2,}\s[^]*$/u);
+
 function mayBeDisabled(sourceCode: SourceCode): boolean {
   return sourceCode.getAllComments().some(({ value }) => {
     const found = MAY_DISABLE.exec(value);
