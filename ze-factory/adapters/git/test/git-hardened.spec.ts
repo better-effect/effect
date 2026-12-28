@@ -61,7 +61,8 @@ function enableMaintenance({ lab, main }: World): void {
 
 function buildForMerge(lab: Lab): World {
   const world = build(lab);
-  enableMaintenance(world);
+  sh(lab, world.main, 'config', 'gc.auto', '0');
+  sh(lab, world.main, 'config', 'maintenance.auto', 'false');
   return world;
 }
 
@@ -243,6 +244,7 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
       const third = commit(lab, world.main, 'h.txt', 'three\n', 'third');
       sh(lab, world.main, 'reset', '-q', '--hard', world.first);
       sh(lab, world.main, 'branch', '-f', 'pending', second);
+      enableMaintenance(world);
       expect(packs(objects)).toStrictEqual([]);
       const merged = await run(world.git.merge(world.main, 'pending', 'ff-only'));
       expect(merged.kind === 'ok' ? merged.value : merged.kind).toBe('merged');
