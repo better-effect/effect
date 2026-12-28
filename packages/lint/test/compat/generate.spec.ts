@@ -196,7 +196,7 @@ describe('[compat-generate][DL-236] the compat table generates one rule row and 
     expect([...reads.keys()]).toContain('row0.ruleId');
   });
 
-  it('[CPG-09] a row getter that throws makes the generator fail with that error (exceptional)', () => {
+  it('[CPG-1471-1] a row getter that throws makes the generator fail with that error (exceptional)', () => {
     const original = new Error('the message getter failed');
     const broken = PIECES.map((entry, index) =>
       index === 1
