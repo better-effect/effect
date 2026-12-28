@@ -2,6 +2,7 @@ import type { SourceCode, Variable } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
+  identifierName,
   isHostNode,
   isRecord,
   nodesOf,
@@ -12,6 +13,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { isImportedOpBody } from '../../kit/core-callee.ts';
 import { isFunctionNode, isOpBody } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
+import { isEffectBinding } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
@@ -34,10 +36,6 @@ export interface TidyEnv {
   readonly sourceCode: SourceCode;
   readonly bindings: Bindings;
   readonly names: CoreNames;
-}
-
-function identifierName(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
 }
 
 function plainProperty(property: NodeRecord): { key: string; local: string } | undefined {
@@ -85,10 +83,11 @@ function isNameOnly(node: NodeRecord): boolean {
 }
 
 function readsEffect(root: NodeRecord, bindings: Bindings): boolean {
-  return descendantsOf(root).some(
-    (node) =>
-      node['type'] === 'Identifier' && bindings.has(String(node['name'])) && !isNameOnly(node),
-  );
+  return descendantsOf(root).some((node) => {
+    if (node['type'] !== 'Identifier' || isNameOnly(node)) return false;
+    const binding = bindings.get(String(node['name']));
+    return binding !== undefined && isEffectBinding(binding);
+  });
 }
 
 function outermostOpBody(fn: NodeRecord, names: CoreNames): NodeRecord {

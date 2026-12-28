@@ -9,6 +9,7 @@ export { checkNewCode } from './self-update-check.ts';
 export { watchedPaths } from './watched-paths.ts';
 export type { JobsPlan, LeftOutJob, ReloadPort } from './reload-types.ts';
 export { stepsOf } from './wiring.ts';
+export { earlierRuleOf, runRootsOf } from './earlier-names.ts';
 export { instanceHomeOf } from './wiring-leftovers.ts';
 export { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 export { PRICE_OLD_DAYS } from './daily-checks.ts';

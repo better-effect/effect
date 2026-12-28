@@ -43,7 +43,7 @@ function isNamespace(definition: Definition): boolean {
   return kind === NAMESPACE_DEFINITION;
 }
 
-function isErased(definition: Definition): boolean {
+export function isErased(definition: Definition): boolean {
   const kind: string = definition.type;
   if (kind === TYPE_ONLY_DEFINITION) return true;
   return (

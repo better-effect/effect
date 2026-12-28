@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,14 +18,17 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                     | Reason                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `kernel-boundary`        | warn for the repository; enforced on touched files                               |
-| `max-lines-per-function` | warn for the repository; enforced on touched files; in `ts`                      |
-| `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
-| `no-comments`            | warn for the repository; enforced on touched files                               |
-| `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
-| `suggest-extract`        | warn for the repository; enforced on touched files                               |
+| Rule                           | Reason                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                               |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                               |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                 |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts` |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`        |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                      |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                      |
+| `no-comments`                  | warn for the repository; enforced on touched files                                               |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                               |
 
 ## airlock-at-edges
 
@@ -35,6 +38,13 @@ Severity: error. Autofix: none. Presets: strict.
   - Fix: move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used
 - `airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON; comments are allowed in it
+
+## airlock-needs-library-call
+
+Severity: error. Autofix: none. Presets: none.
+
+- This file is in a border folder (`{{borders}}`) but wraps no library or platform call and has no out door (`unwrap(...)`), so it only uses the privileges of the folder
+  - Fix: move the code out of `{{borders}}` into the module that uses it; a border file imports a library, and a platform call such as `JSON.parse` and an out door that calls `unwrap(...)` also count
 
 ## await-thenable
 
@@ -160,6 +170,14 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
+- `{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+- `.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)
+  - Fix: move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain
+- `{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)
+  - Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
 
 ## max-depth
 
@@ -309,6 +327,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove `{{name}}` from the import
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
+- `{{api}}` is used as a value, and only a call of it migrates automatically
+  - Fix: Write an arrow function that calls `{{api}}` with all its arguments, then run `better-effect check --fix` again; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
@@ -511,8 +531,16 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `formatIssues(error.issues, { includeInput: true })` and check that the input is not secret; see `#rule-migrate-schema`
 - This formatter is used as a value
   - Fix: Call `formatIssues(issues)` by hand; see `#rule-migrate-schema`
-- A transformation, class, brand or tagged struct has no automatic rewrite
+- A transformation, class or brand has no automatic rewrite
   - Fix: Write a `z.codec` by hand and read the report entry; see `#rule-migrate-schema`
+- A tagged struct schema is an object schema with a `kind` literal
+  - Fix: Write `z.object({ kind: z.literal('Circle'), ... })` from `zod/mini`; see `#rule-migrate-schema`
+- A tagged union schema is a discriminated union on `kind`
+  - Fix: Write `z.discriminatedUnion('kind', [Circle, Square])` from `zod/mini`; see `#rule-migrate-schema`
+- This tagged schema has no automatic rewrite: it needs a different literal tag for each member, and plain fields with no `kind` and no `_tag`
+  - Fix: Write `z.object({ kind: z.literal('Circle'), ... })` by hand, and `z.discriminatedUnion('kind', [...])` for a union; see `#rule-migrate-schema`
+- This tagged schema keeps `_tag`, because `kind` is not safe here: it, or a schema of the same union, is exported, decoded, encoded, used as a value or not mapped, or a comment or another `z` is in the way
+  - Fix: Write the `kind` schema by hand, with a `z.codec` that maps `_tag` to `kind` where the other side still sends `_tag`; see `#rule-migrate-schema`
 - A `Model.Class` has no automatic rewrite yet
   - Fix: Write the sibling schemas by hand: `User = z.object({ ... })`, `UserInsert = z.omit(User, { id: true })`, `UserUpdate = z.partial(UserInsert)`, `UserJson = z.omit(User, { passwordHash: true })`, from `zod/mini`; see `#rule-migrate-schema`
 
@@ -585,7 +613,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
 - TestClock moves with async mover calls
-  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`
+  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
   - Fix: Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`
 - This duration has no automatic rewrite
@@ -682,8 +710,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: none.
   - Fix: Add `-- <why the directive applies here>` after it
 - This doc comment is not on an exported declaration of the public entry
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
-- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
-  - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+- This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}
+  - Fix: Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page
+- The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}
+  - Fix: Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`
 
 ## no-conflicting-dep-names
 
@@ -1103,6 +1133,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 - A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently
   - Fix: add `default: return x satisfies never;`
+
+## no-ok-flag-union
+
+Severity: warn. Autofix: none. Presets: none.
+
+- The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`
+  - Fix: use `Result` from `@better-effect/core`
 
 ## no-orphan-promise
 
@@ -1555,6 +1592,15 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 - A variable, an import or a parameter is never used
   - Fix: Remove the unused name, as in `import { used }` instead of `import { used, unused }`
 
+## no-unwrap-as-throw
+
+Severity: error. Autofix: applied by `--fix`. Presets: none.
+
+- `unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see
+  - Fix: call `panic(<error>)` with the value itself
+- `unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is
+  - Fix: replace the call with `panic(<value>)`
+
 ## no-use-in-stream-callback
 
 Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
@@ -1792,6 +1838,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 - `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
+- `unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost
+  - Fix: check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it
 - `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
   - Fix: move the call into a file under `{{borders}}` and export that function from there
 - `unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}

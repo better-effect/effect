@@ -12,6 +12,9 @@ export interface GateExecutorConfig {
   readonly pollSeconds: number;
   readonly readPriority?: GateReadPriority;
   readonly shareReads?: boolean;
+  readonly startNeedsJob?: boolean;
+  readonly cancelLostRuns?: boolean;
+  readonly backOffMinutes?: number;
   readonly maxLocalWaitSeconds?: number;
   readonly alwaysCi?: readonly string[];
 }
@@ -32,6 +35,11 @@ export const CI_EXECUTOR_GATES: readonly string[] = Object.freeze([
   'red-lint-types',
   'red-repository',
   'api-report',
+]);
+
+export const CI_JUDGED_GATES: readonly string[] = Object.freeze([
+  ...CI_EXECUTOR_GATES,
+  'clean-room',
 ]);
 
 export const GATE_POLL_MIN_SECONDS = 5;

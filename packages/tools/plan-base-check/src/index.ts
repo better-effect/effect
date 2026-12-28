@@ -5,6 +5,7 @@ export {
   LINE_PREFIX,
   parseOptions,
   planBaseCheck,
+  SOURCE,
   USAGE,
 } from './plan-base-check.ts';
 export type { Options, Outcome, PlanInput, PlanSource } from './plan-base-check.ts';
