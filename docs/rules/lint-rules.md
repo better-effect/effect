@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 195 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1174,6 +1174,13 @@ Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
 
 - The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
   - Fix: Call `resolve(value)` inside a block body and return nothing
+
+## no-race-with-sleep
+
+Severity: warn. Autofix: none. Presets: strict.
+
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`
 
 ## no-raw-library-call
 

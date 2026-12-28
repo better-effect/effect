@@ -110,6 +110,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   ]),
   'no-wire-deps': [ROOT_ERROR],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
+  'no-race-with-sleep': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [
     changedError({
       allowDirs: BORDER,

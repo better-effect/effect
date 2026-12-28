@@ -1,14 +1,173 @@
-import { notImplemented } from '@better-effect/kernel';
+import type { Context, Node } from '@oxlint/plugins';
+import {
+  asNode,
+  asRecord,
+  descendantNodes,
+  identifierName,
+  isMemberPropertyName,
+  isRecord,
+  nodesOf,
+  parentOf,
+} from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import {
+  contextAccessOf,
+  createCoreImports,
+  isContextCallee,
+  isFunctionNode,
+} from '../kit/core-ops.ts';
+import type { CoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { localBindingOf, unwrapped } from '../kit/local-binding.ts';
+import { listOf, scopeAt, visibleVariable } from '../kit/node-guards.ts';
+import { messagesOf } from '../catalogue.ts';
+
+const RACE_EXPORT = 'race';
+const OP_EXPORT = 'op';
+const SLEEP_MEMBER = 'sleep';
+const RACER_COUNT = 2;
+const PORTABLE_NODES: ReadonlySet<string> = new Set([
+  'BinaryExpression',
+  'CallExpression',
+  'Identifier',
+  'Literal',
+  'MemberExpression',
+  'UnaryExpression',
+]);
+
+interface RuleFile {
+  readonly context: Context;
+  readonly core: CoreImports;
+}
+
+interface Sleeper {
+  readonly delay: NodeRecord | undefined;
+}
+
+function valueOfOnly(statements: readonly NodeRecord[]): NodeRecord | undefined {
+  const [only, ...others] = statements;
+  if (only === undefined || others.length > 0) return undefined;
+  const value = only['type'] === 'ReturnStatement' ? only['argument'] : awaitedIn(only);
+  return isRecord(value) ? value : undefined;
+}
+
+function onlyValueOf(fn: NodeRecord): NodeRecord | undefined {
+  const [body] = nodesOf([fn['body']]);
+  return body?.['type'] === 'BlockStatement' ? valueOfOnly(nodesOf(body['body'])) : body;
+}
+
+function awaitedIn(statement: NodeRecord): unknown {
+  const expression = statement['expression'];
+  return isRecord(expression) && expression['type'] === 'AwaitExpression' ? expression : undefined;
+}
+
+function sleepDelayIn(body: NodeRecord): NodeRecord | undefined {
+  const access = contextAccessOf(body, SLEEP_MEMBER);
+  const value = onlyValueOf(body);
+  const call = value?.['type'] === 'AwaitExpression' ? value['argument'] : value;
+  if (access === undefined || !isRecord(call) || call['type'] !== 'CallExpression')
+    return undefined;
+  if (!isContextCallee(call['callee'], access, SLEEP_MEMBER)) return undefined;
+  const args = nodesOf(call['arguments']);
+  return args.length === 1 && args[0]?.['type'] !== 'SpreadElement' ? args[0] : undefined;
+}
+
+function delayOfBuild(node: NodeRecord, core: CoreImports): NodeRecord | undefined {
+  const factory = node['callee'];
+  if (!isRecord(factory) || factory['type'] !== 'CallExpression') return undefined;
+  if (!core.isImported(factory['callee'], OP_EXPORT)) return undefined;
+  const [body] = nodesOf(node['arguments']);
+  return body !== undefined && isFunctionNode(body) ? sleepDelayIn(body) : undefined;
+}
+
+function passedDelay(delay: NodeRecord, helper: NodeRecord, call: NodeRecord): Sleeper {
+  const name = identifierName(delay);
+  const index = listOf(helper['params']).findIndex((param) => identifierName(param) === name);
+  if (name === undefined || index === -1) return { delay };
+  const passed = nodesOf(call['arguments']).slice(0, index + 1);
+  const spread = passed.some((argument) => argument['type'] === 'SpreadElement');
+  return { delay: spread ? undefined : passed[index] };
+}
+
+function helperSleeperOf(call: NodeRecord, { context, core }: RuleFile): Sleeper | undefined {
+  const helper = localBindingOf(context, call['callee'])?.value;
+  if (helper === undefined || !isFunctionNode(helper)) return undefined;
+  const built = onlyValueOf(helper);
+  const delay = built === undefined ? undefined : delayOfBuild(built, core);
+  return delay === undefined ? undefined : passedDelay(delay, helper, call);
+}
+
+function sleeperOf(racer: NodeRecord, file: RuleFile): Sleeper | undefined {
+  const value = localBindingOf(file.context, racer)?.value ?? unwrapped(racer);
+  if (value?.['type'] !== 'CallExpression') return undefined;
+  const inline = delayOfBuild(value, file.core);
+  return inline === undefined ? helperSleeperOf(value, file) : { delay: inline };
+}
+
+function isPortable(delay: NodeRecord, race: NodeRecord, { sourceCode }: Context): boolean {
+  return [delay, ...descendantNodes(delay)].every((node) => {
+    if (!PORTABLE_NODES.has(String(node['type']))) return false;
+    const name = identifierName(node);
+    if (name === undefined || isMemberPropertyName(node, parentOf(node))) return true;
+    const here = visibleVariable(scopeAt(sourceCode, race), name);
+    return here === visibleVariable(scopeAt(sourceCode, node), name);
+  });
+}
+
+function racersOf(call: NodeRecord): readonly [NodeRecord, NodeRecord] | undefined {
+  const [list] = nodesOf(call['arguments']);
+  if (list?.['type'] !== 'ArrayExpression') return undefined;
+  const racers = nodesOf(list['elements']).filter((node) => node['type'] !== 'SpreadElement');
+  const [first, second] = racers;
+  if (listOf(list['elements']).length !== RACER_COUNT) return undefined;
+  return first === undefined || second === undefined ? undefined : [first, second];
+}
+
+function checkRace(call: NodeRecord, file: RuleFile): void {
+  const racers = racersOf(call);
+  if (racers === undefined) return;
+  const [first, second] = racers;
+  const left = sleeperOf(first, file);
+  const right = sleeperOf(second, file);
+  const delay = (left ?? right)?.delay;
+  if ((left === undefined) === (right === undefined) || delay === undefined) return;
+  if (!isPortable(delay, call, file.context)) return;
+  const { sourceCode } = file.context;
+  const work = sourceCode.getText(asNode(left === undefined ? first : second));
+  const race = sourceCode.getText(asNode(call));
+  const replacement = `timeout(${work}, ${sourceCode.getText(asNode(delay))})`;
+  file.context.report({
+    node: asNode(call),
+    messageId: 'raceWithSleep',
+    data: { race, replacement },
+  });
+}
+
+function createRaceWithSleep(context: Context) {
+  const core = createCoreImports(context);
+  const file: RuleFile = { context, core };
+  return {
+    Program(program: Node): void {
+      core.read(program);
+    },
+    CallExpression(node: Node): void {
+      const call = asRecord(node);
+      if (core.isImported(call['callee'], RACE_EXPORT)) checkRace(call, file);
+    },
+  };
+}
 
 export const noRaceWithSleepRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-race-with-sleep',
-    meta: { type: 'suggestion', schema: [], messages: {} },
-    defaultOptions: [],
-    createOnce() {
-      return notImplemented();
+    meta: {
+      type: 'suggestion',
+      schema: [],
+      docs: { description: 'Report a core `race` between an op and an op that only sleeps.' },
+      messages: messagesOf('no-race-with-sleep'),
     },
+    defaultOptions: [],
+    createOnce: createRaceWithSleep,
   }),
 );
