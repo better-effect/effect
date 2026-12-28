@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T120702Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "The lint API pages required by the touched public exports are missing from the approved plan.",
+  "verification": "Read logs/gate-4-lint-types-repository.log and inputs/issue.md. The gate reports missing pages for MESSAGE_KEYS and MESSAGE_KEY_WINS; the approved plan lists no generated lint API page output and says packages/lint/etc/lint.api.md should not change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "plan-gap.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "plan",
+      "row": "green-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

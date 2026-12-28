@@ -1,0 +1,1700 @@
+
+ NX   Running targets lint, typecheck for 77 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run tools-entry:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/entry --emitDeclarationOnly
+
+
+> nx run tools-lint-parity:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-parity --emitDeclarationOnly
+
+
+> nx run tools-global-changes:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/global-changes --emitDeclarationOnly
+
+
+> nx run tools-test-support:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/test-support --emitDeclarationOnly
+
+
+> nx run test:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/test --emitDeclarationOnly
+
+
+> nx run schema:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/schema --emitDeclarationOnly
+
+
+> nx run sql-pg:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/sql-pg --emitDeclarationOnly
+
+
+> nx run tools-io:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/io --emitDeclarationOnly
+
+
+> nx run tools-changed-files:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/changed-files --emitDeclarationOnly
+
+
+> nx run tools-check-boundaries:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/check-boundaries --emitDeclarationOnly
+
+
+> nx run tools-new-package:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/new-package --emitDeclarationOnly
+
+
+> nx run tools-preflight:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/preflight --emitDeclarationOnly
+
+
+> nx run tools-queue-verdict:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/queue-verdict --emitDeclarationOnly
+
+
+> nx run tools-banned-words:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/banned-words --emitDeclarationOnly
+
+
+> nx run tools-release-version:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/release-version --emitDeclarationOnly
+
+
+> nx run tools-clean-room:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/clean-room --emitDeclarationOnly
+
+
+> nx run tools-package-check:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/package-check --emitDeclarationOnly
+
+
+> nx run tools-hooks:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/hooks --emitDeclarationOnly
+
+
+> nx run tools-pr-size:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/pr-size --emitDeclarationOnly
+
+
+> nx run schedule:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/schedule --emitDeclarationOnly
+
+
+> nx run cache:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cache --emitDeclarationOnly
+
+
+> nx run lint:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+packages/lint/src/rules/migrate-run/run-main-calls.ts(5,3): error TS2305: Module '"../../kit/imports.ts"' has no exported member 'declaredVariablesAt'.
+packages/lint/src/rules/migrate-run/run-main-calls.ts(108,11): error TS4104: The type 'readonly [number, number]' is 'readonly' and cannot be assigned to the mutable type '[number, number]'.
+packages/lint/src/rules/migrate-run/run-main-calls.ts(207,25): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'Readonly<Record<string, unknown>>'.
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly" exited with non-zero status code
+> nx run zf-model:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/model --emitDeclarationOnly
+
+
+> nx run tools-pick:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/pick --emitDeclarationOnly
+
+
+> nx run zf-ports:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/ports --emitDeclarationOnly
+
+
+> nx run zf-eligibility:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/eligibility --emitDeclarationOnly
+
+
+> nx run zf-session-host-contract:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/contracts/session-host --emitDeclarationOnly
+
+
+> nx run kernel:lint
+
+> oxlint packages/kernel
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/kernel" exited with non-zero status code
+> nx run tools-plan-readers:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/plan-readers --emitDeclarationOnly
+
+
+> nx run zf-testkit:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/testkit --emitDeclarationOnly
+
+
+> nx run core:lint
+
+> oxlint packages/core
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/core" exited with non-zero status code
+> nx run zf-state:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/state --emitDeclarationOnly
+
+
+> nx run zf-process-rules:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/process-rules --emitDeclarationOnly
+
+
+> nx run tools-test-support:lint
+
+> oxlint packages/tools/test-support
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/test-support" exited with non-zero status code
+> nx run zf-gates:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/gates --emitDeclarationOnly
+
+
+> nx run zf-claims:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/claims --emitDeclarationOnly
+
+
+> nx run zf-worktrees:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/worktrees --emitDeclarationOnly
+
+
+> nx run tools-io:lint
+
+> oxlint packages/tools/io
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/io" exited with non-zero status code
+> nx run test:lint
+
+> oxlint packages/test
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/test" exited with non-zero status code
+> nx run schedule:lint
+
+> oxlint packages/schedule
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/schedule" exited with non-zero status code
+> nx run website:sync
+
+> astro sync
+
+13:17:45 [content] Syncing content
+13:17:45 [content] Synced content
+13:17:45 [types] Generated 423ms
+
+> nx run cache:lint
+
+> oxlint packages/cache
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/cache" exited with non-zero status code
+> nx run zf-model:lint
+
+> oxlint ze-factory/contracts/model
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/contracts/model" exited with non-zero status code
+> nx run tools-entry:lint
+
+> oxlint --deny-warnings packages/tools/entry
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint --deny-warnings packages/tools/entry" exited with non-zero status code
+> nx run tools-pick:lint
+
+> oxlint ze-factory/support/pick
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/support/pick" exited with non-zero status code
+> nx run zf-ports:lint
+
+> oxlint ze-factory/contracts/ports
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/contracts/ports" exited with non-zero status code
+> nx run zf-session-host-contract:lint
+
+> oxlint ze-factory/contracts/session-host
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/contracts/session-host" exited with non-zero status code
+> nx run zf-testkit:lint
+
+> oxlint ze-factory/support/testkit
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/support/testkit" exited with non-zero status code
+> nx run zf-harness-contract:lint
+
+> oxlint ze-factory/contracts/harness
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/contracts/harness" exited with non-zero status code
+> nx run zf-state:lint
+
+> oxlint ze-factory/domain/state
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/state" exited with non-zero status code
+> nx run zf-eligibility:lint
+
+> oxlint ze-factory/domain/eligibility
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/eligibility" exited with non-zero status code
+> nx run zf-process-rules:lint
+
+> oxlint ze-factory/domain/process-rules
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/process-rules" exited with non-zero status code
+> nx run tools-process-docs:lint
+
+> oxlint ze-factory/support/process-docs
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/support/process-docs" exited with non-zero status code
+> nx run tools-process-docs:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/support/process-docs --emitDeclarationOnly
+
+
+> nx run zf-claims:lint
+
+> oxlint ze-factory/domain/claims
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/claims" exited with non-zero status code
+> nx run zf-worktrees:lint
+
+> oxlint ze-factory/domain/worktrees
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/worktrees" exited with non-zero status code
+> nx run zf-gates:lint
+
+> oxlint ze-factory/domain/gates
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/gates" exited with non-zero status code
+> nx run zf-work-order:lint
+
+> oxlint ze-factory/domain/work-order
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/work-order" exited with non-zero status code
+> nx run tools-changed-files:lint
+
+> oxlint packages/tools/changed-files
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/changed-files" exited with non-zero status code
+> nx run schema:lint
+
+> oxlint packages/schema
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/schema" exited with non-zero status code
+> nx run zf-work-order:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build ze-factory/domain/work-order --emitDeclarationOnly
+
+
+> nx run sql-pg:lint
+
+> oxlint packages/sql-pg
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/sql-pg" exited with non-zero status code
+> nx run zf-session-host-herdr:lint
+
+> oxlint ze-factory/adapters/session-host-herdr
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/session-host-herdr" exited with non-zero status code
+> nx run lint:lint
+
+> oxlint packages/lint
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/lint" exited with non-zero status code
+> nx run zf-harness-opencode:lint
+
+> oxlint ze-factory/harnesses/opencode
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/harnesses/opencode" exited with non-zero status code
+> nx run zf-harness-claude:lint
+
+> oxlint ze-factory/harnesses/claude
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/harnesses/claude" exited with non-zero status code
+> nx run zf-harness-codex:lint
+
+> oxlint ze-factory/harnesses/codex
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/harnesses/codex" exited with non-zero status code
+> nx run zf-sessions:lint
+
+> oxlint ze-factory/domain/sessions
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/sessions" exited with non-zero status code
+> nx run zf-harness-grok:lint
+
+> oxlint ze-factory/harnesses/grok
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/harnesses/grok" exited with non-zero status code
+> nx run tools-check-boundaries:lint
+
+> oxlint packages/tools/check-boundaries
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/check-boundaries" exited with non-zero status code
+> nx run zf-host-node:lint
+
+> oxlint ze-factory/adapters/host-node
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/host-node" exited with non-zero status code
+> nx run tools-plan-readers:lint
+
+> oxlint packages/tools/plan-readers
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/plan-readers" exited with non-zero status code
+> nx run tools-lint-config:lint
+
+> oxlint packages/tools/lint-config
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/lint-config" exited with non-zero status code
+> nx run tools-new-package:lint
+
+> oxlint packages/tools/new-package
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/new-package" exited with non-zero status code
+> nx run zf-pricing:lint
+
+> oxlint ze-factory/support/pricing
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/support/pricing" exited with non-zero status code
+> nx run tools-preflight:lint
+
+> oxlint packages/tools/preflight
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/preflight" exited with non-zero status code
+> nx run zf-registry:lint
+
+> oxlint ze-factory/apps/registry
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/registry" exited with non-zero status code
+> nx run tools-pr-size:lint
+
+> oxlint packages/tools/pr-size
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/pr-size" exited with non-zero status code
+> nx run tools-hooks:lint
+
+> oxlint packages/tools/hooks
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/hooks" exited with non-zero status code
+> nx run cli:lint
+
+> oxlint packages/cli
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/cli" exited with non-zero status code
+> nx run zf-tracker-github:lint
+
+> oxlint ze-factory/adapters/tracker-github
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/tracker-github" exited with non-zero status code
+> nx run tools-plan-base-check:lint
+
+> oxlint packages/tools/plan-base-check
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/plan-base-check" exited with non-zero status code
+> nx run tools-otel-report:lint
+
+> oxlint ze-factory/adapters/telemetry
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/telemetry" exited with non-zero status code
+> nx run zf-heavy-queue:lint
+
+> oxlint ze-factory/domain/heavy-queue
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/heavy-queue" exited with non-zero status code
+> nx run tools-repo-checks:lint
+
+> oxlint packages/tools/repo-checks
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/repo-checks" exited with non-zero status code
+> nx run zf-effects:lint
+
+> oxlint ze-factory/domain/effects
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/effects" exited with non-zero status code
+> nx run tools-plan-base-check:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/plan-base-check --emitDeclarationOnly
+
+
+> nx run zf-git:lint
+
+> oxlint ze-factory/adapters/git
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/git" exited with non-zero status code
+> nx run zf-jobs:lint
+
+> oxlint ze-factory/domain/jobs
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/jobs" exited with non-zero status code
+> nx run tools-dependencies-migration:lint
+
+> oxlint packages/tools/dependencies-migration
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/dependencies-migration" exited with non-zero status code
+> nx run tools-behaviour-coverage:lint
+
+> oxlint packages/tools/behaviour-coverage
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/behaviour-coverage" exited with non-zero status code
+> nx run tools-release-version:lint
+
+> oxlint packages/tools/release-version
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/release-version" exited with non-zero status code
+> nx run tools-global-changes:lint
+
+> oxlint packages/tools/global-changes
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/global-changes" exited with non-zero status code
+> nx run tools-worker-report:lint
+
+> oxlint ze-factory/apps/worker-report
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/worker-report" exited with non-zero status code
+> nx run zf-otel-setup:lint
+
+> oxlint ze-factory/adapters/otel-setup
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/otel-setup" exited with non-zero status code
+> nx run tools-package-check:lint
+
+> oxlint packages/tools/package-check
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/package-check" exited with non-zero status code
+> nx run tools-queue-verdict:lint
+
+> oxlint packages/tools/queue-verdict
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/queue-verdict" exited with non-zero status code
+> nx run zf-run-report:lint
+
+> oxlint ze-factory/domain/run-report
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/run-report" exited with non-zero status code
+> nx run tools-banned-words:lint
+
+> oxlint packages/tools/banned-words
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/banned-words" exited with non-zero status code
+> nx run zf-tracing:lint
+
+> oxlint ze-factory/adapters/tracing
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/adapters/tracing" exited with non-zero status code
+> nx run tools-lint-parity:lint
+
+> oxlint packages/tools/lint-parity
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/lint-parity" exited with non-zero status code
+> nx run zf-director:lint
+
+> oxlint ze-factory/domain/director
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/domain/director" exited with non-zero status code
+> nx run sync:lint
+
+> oxlint packages/sync
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/sync" exited with non-zero status code
+> nx run tools-clean-room:lint
+
+> oxlint packages/tools/clean-room
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/clean-room" exited with non-zero status code
+> nx run tools-dependencies-migration:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/dependencies-migration --emitDeclarationOnly
+
+
+> nx run wire:lint
+
+> oxlint packages/wire
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/wire" exited with non-zero status code
+> nx run tools-build-info-check:lint
+
+> oxlint --deny-warnings packages/tools/build-info-check
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint --deny-warnings packages/tools/build-info-check" exited with non-zero status code
+> nx run zf-factory-board:lint
+
+> oxlint ze-factory/apps/factory-board
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/factory-board" exited with non-zero status code
+> nx run zf-session-check:lint
+
+> oxlint ze-factory/apps/session-check
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/session-check" exited with non-zero status code
+> nx run zf-tap-bridge:lint
+
+> oxlint ze-factory/apps/tap-bridge
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/tap-bridge" exited with non-zero status code
+> nx run tools-docs-nav:lint
+
+> oxlint packages/tools/docs-nav
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/docs-nav" exited with non-zero status code
+> nx run tools-plan-shape:lint
+
+> oxlint packages/tools/plan-shape
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/tools/plan-shape" exited with non-zero status code
+> nx run zf-cli:lint
+
+> oxlint ze-factory/apps/cli
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint ze-factory/apps/cli" exited with non-zero status code
+> nx run kit:lint
+
+> oxlint packages/kit
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint packages/kit" exited with non-zero status code
+> nx run website:lint
+
+> oxlint apps/website
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint apps/website" exited with non-zero status code
+> nx run tools:lint
+
+> oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+Failed to parse oxlint configuration file.
+
+  x Failed to load JS plugin: @better-effect/lint
+  |   file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  |   declaredVariablesAt,
+  |   ^^^^^^^^^^^^^^^^^^^
+  | SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+  |     at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+  |     at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+  |     at async node:internal/modules/esm/loader:646:26
+  |     at async loadPlugin (file://<clone>/.worktrees/green-2090-2/node_modules/.pnpm/oxlint@1.95.0/node_modules/oxlint/dist/lint.js:15830:17)
+
+Warning: command "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck for 77 projects and 1 task they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- cli:typecheck
+- tools-behaviour-coverage:typecheck
+- tools-lint-config:typecheck
+- tools-repo-checks:typecheck
+- tools:typecheck
+
+Failed tasks:
+
+- lint:typecheck
+- kernel:lint
+- core:lint
+- tools-test-support:lint
+- tools-io:lint
+- test:lint
+- schedule:lint
+- cache:lint
+- zf-model:lint
+- tools-entry:lint
+- tools-pick:lint
+- zf-ports:lint
+- zf-session-host-contract:lint
+- zf-testkit:lint
+- zf-harness-contract:lint
+- zf-state:lint
+- zf-eligibility:lint
+- zf-process-rules:lint
+- tools-process-docs:lint
+- zf-claims:lint
+- zf-worktrees:lint
+- zf-gates:lint
+- zf-work-order:lint
+- tools-changed-files:lint
+- schema:lint
+- sql-pg:lint
+- zf-session-host-herdr:lint
+- lint:lint
+- zf-harness-opencode:lint
+- zf-harness-claude:lint
+- zf-harness-codex:lint
+- zf-sessions:lint
+- zf-harness-grok:lint
+- tools-check-boundaries:lint
+- zf-host-node:lint
+- tools-plan-readers:lint
+- tools-lint-config:lint
+- tools-new-package:lint
+- zf-pricing:lint
+- tools-preflight:lint
+- zf-registry:lint
+- tools-pr-size:lint
+- tools-hooks:lint
+- cli:lint
+- zf-tracker-github:lint
+- tools-plan-base-check:lint
+- tools-otel-report:lint
+- zf-heavy-queue:lint
+- tools-repo-checks:lint
+- zf-effects:lint
+- zf-git:lint
+- zf-jobs:lint
+- tools-dependencies-migration:lint
+- tools-behaviour-coverage:lint
+- tools-release-version:lint
+- tools-global-changes:lint
+- tools-worker-report:lint
+- zf-otel-setup:lint
+- tools-package-check:lint
+- tools-queue-verdict:lint
+- zf-run-report:lint
+- tools-banned-words:lint
+- zf-tracing:lint
+- tools-lint-parity:lint
+- zf-director:lint
+- sync:lint
+- tools-clean-room:lint
+- wire:lint
+- tools-build-info-check:lint
+- zf-factory-board:lint
+- zf-session-check:lint
+- zf-tap-bridge:lint
+- tools-docs-nav:lint
+- tools-plan-shape:lint
+- zf-cli:lint
+- kit:lint
+- website:lint
+- tools:lint
+
+  Run duration:      11.2s
+  Cache:             21/40 hit (53%)
+  Critical path:     2.9s (2 tasks)
+  Recoverable time:  8.3s (74% of the run)

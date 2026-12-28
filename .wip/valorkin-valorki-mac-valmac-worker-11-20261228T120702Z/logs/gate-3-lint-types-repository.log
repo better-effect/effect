@@ -1,0 +1,36 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 268ms on 6761 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/mapping/site-keys.ts:3:1 @better-effect/no-comments This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: it has no @see link. Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+packages/lint/src/mapping/site-keys.ts:62:1 @better-effect/no-comments This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: it has no @see link. Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+changed-lint: 20 files, 2 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      11.7s
+  Cache:             0/1 hit (0%)
+  Critical path:     11.7s (1 task)
+  Recoverable time:  <1ms

@@ -1,0 +1,42 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 203ms on 6761 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/mapping/site-keys.ts:3:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/lint/MESSAGE_KEYS. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+packages/lint/src/mapping/site-keys.ts:63:1 @better-effect/see-link-resolves This @see link points to a doc page that does not exist: https://better-effect.dev/api/lint/MESSAGE_KEY_WINS. Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+packages/lint/src/rules/migrate-run/run-main-calls.ts:39:8 complexity Function 'runMainLocal' has a complexity of 18. Maximum allowed is 10.
+packages/lint/src/rules/migrate-run/run-main-calls.ts:62:1 complexity Function 'pipeCallback' has a complexity of 16. Maximum allowed is 10.
+packages/lint/src/rules/migrate-run/run-main-calls.ts:92:1 complexity Function 'removableImport' has a complexity of 11. Maximum allowed is 10.
+packages/lint/src/rules/migrate-run/run-main-calls.ts:101:7 @typescript-eslint/prefer-optional-chain Prefer using an optional chain expression instead, as it's more concise and easier to read.
+packages/lint/src/rules/migrate-run/run-main-calls.ts:110:1 complexity Function 'optionsReport' has a complexity of 14. Maximum allowed is 10.
+packages/lint/src/rules/migrate-run/run-main-calls.ts:180:19 complexity Arrow function has a complexity of 17. Maximum allowed is 10.
+changed-lint: 20 files, 8 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      10.7s
+  Cache:             0/1 hit (0%)
+  Critical path:     10.7s (1 task)
+  Recoverable time:  <1ms

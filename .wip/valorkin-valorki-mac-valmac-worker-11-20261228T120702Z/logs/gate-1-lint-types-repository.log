@@ -1,0 +1,44 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+file://<clone>/.worktrees/green-2090-2/packages/lint/src/rules/migrate-run/run-main-calls.ts:5
+  declaredVariablesAt,
+  ^^^^^^^^^^^^^^^^^^^
+SyntaxError: The requested module '../../kit/imports.ts' does not provide an export named 'declaredVariablesAt'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:335:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:439:5)
+    at async node:internal/modules/esm/loader:646:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v26.4.0
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 179ms on 6761 files using 16 threads.
+
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      1.1s
+  Cache:             0/1 hit (0%)
+  Critical path:     1.1s (1 task)
+  Recoverable time:  <1ms
