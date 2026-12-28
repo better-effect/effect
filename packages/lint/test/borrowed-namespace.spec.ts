@@ -94,7 +94,9 @@ describe('borrowed no-namespace in the user presets', () => {
   });
 
   it('[NS-03] [regression] migrate-from-effect holds no entry for the rule', () => {
-    for (const entry of configs['migrate-from-effect']) {
+    const entries = configs['migrate-from-effect'];
+    expect(entries).not.toHaveLength(0);
+    for (const entry of entries) {
       expect(Object.keys(entry.rules), entry.name).not.toContain(NAMESPACE_ID);
     }
   });
