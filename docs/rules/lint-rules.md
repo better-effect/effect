@@ -1186,6 +1186,8 @@ Severity: warn. Autofix: none. Presets: strict.
 
 - `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
   - Fix: Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`
 
 ## no-raw-library-call
 

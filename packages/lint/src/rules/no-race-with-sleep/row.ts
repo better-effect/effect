@@ -18,6 +18,10 @@ export const row: CatalogueRow = Object.freeze(
         what: '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
         fix: "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
       },
+      raceWithUnnamedDelay: {
+        what: '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+        fix: "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
+      },
     },
     docRow: 'D1 DL-465 and #2900',
   }),
