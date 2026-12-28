@@ -1,10 +1,19 @@
 import type { Context, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nameOrValueOf,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { contextAccessOf, coreNames, isFunctionNode, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importedNames, isImportedCallee } from '../kit/imports.ts';
+import { importDeclarations, importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { separateWords } from '../kit/separate-words.ts';
@@ -89,35 +98,20 @@ const TIGHT_SLOTS: ReadonlySet<string> = new Set([
   'TSNonNullExpression',
 ]);
 
-function isSchemaValueImport(statement: NodeRecord): boolean {
-  const source = statement['source'];
-  return (
-    statement['type'] === 'ImportDeclaration' &&
-    statement['importKind'] !== 'type' &&
-    isRecord(source) &&
-    source['value'] === '@better-effect/schema'
-  );
-}
-
-function decodeLocalOf(specifier: NodeRecord): string | undefined {
-  if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type')
-    return undefined;
-  const imported = specifier['imported'];
-  const local = specifier['local'];
-  if (!isRecord(imported) || !isRecord(local)) return undefined;
-  const importedName = imported['name'] ?? imported['value'];
-  const localName = local['name'];
-  return importedName === 'decode' && typeof localName === 'string' ? localName : undefined;
-}
-
 function valueDecodeLocal(program: Node): string | undefined {
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return undefined;
-  for (const statement of nodesOf(body)) {
-    if (!isSchemaValueImport(statement)) continue;
+  for (const statement of importDeclarations(program)) {
+    if (
+      nameOrValueOf(statement['source']) !== '@better-effect/schema' ||
+      statement['importKind'] === 'type'
+    )
+      continue;
     for (const specifier of nodesOf(statement['specifiers'])) {
-      const local = decodeLocalOf(specifier);
-      if (local !== undefined) return local;
+      if (
+        specifier['type'] === 'ImportSpecifier' &&
+        specifier['importKind'] !== 'type' &&
+        nameOrValueOf(specifier['imported']) === 'decode'
+      )
+        return nameOrValueOf(specifier['local']);
     }
   }
   return undefined;
