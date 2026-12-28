@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T143028Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #5323 at 1ba3825671. Eight findings cover the missing R8 package classification and gaps in stop timing, close counts, overlapping reads, hostile results and Web Stream inputs. All repairs fit the approved RED files.",
+  "verification": "At RED READY 1ba38256716c27dec51f25a64ce9ef29a8711ad5 and merged 9d13190e83, inputs/test-report.md and inputs/test-report-r1.md show 7/7 edges, 13/13 iteration and 8/9 operators failing only with NotImplemented. AC1 entry exposes five values (STRM-01 passed). AC2 kit mirrors exports (KR-07 passed on merge). operators.spec.ts covers AC3 ordered map/filter and promise identity, 4 lazy reopening, 5 zero-based reset, 6 sequential awaited results, 8 tap sum 20 and stop at three, 9 five callback failures preserve identity. AC7 typetest-operators.ts checks guards and signal contexts, stream:typecheck passed in gate-8-red-lint-types.log. iteration.spec.ts covers AC10 exact pulls, 11 ordered overlap, 12 one close, 13 both calls wait through callback, 14 read failure without close, 18 synchronous AbortError, 19 pending chained stop, 21 close failure and suppression order, 22 independent signals, 23 single field reads and field failures via proxies. edges.spec.ts covers AC15 demand, failure and cancellation, 16 chunk order and lock lifetime, 24 return around end/error without a released-reader error. Verdict identifies missing input, order, close count and timing assertions. AC17 tools specs passed 4+84+24 on both, but inputs/test-runs/r1-7-options-read-once.spec.ts.log shows 1/6 failed, AssertionError at line 112 missing stream. CI failed log unavailable. AC20 seven public blocks, pages and report match R3. Doc pages passed 8/8 on merge. Examples due in GREEN. No independent API check shown.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/pipeline/one-line-additions.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
