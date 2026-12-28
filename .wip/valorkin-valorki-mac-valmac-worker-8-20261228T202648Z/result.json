@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T202648Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Record #658 and #935 as direct dependencies of #474. They supply the shared attempt events and delay-or-policy type required by repeat. #3464 is a later consolidation. For plan review, flag that AC1 says three runs for times: 3 while S-schedule-02 specifies one initial run plus three repeats.",
+  "cause": "At 6a062344772cf27bef83f32bf0d9cc765b4fcddf, packages/schedule/src/index.ts exports neither AttemptEvent nor Spacing. In packages/schedule/src/retry.ts the hook still receives PolicyInfo and the options allow delay and policy together. DL-375 and #2295 require the events from open #658, which explicitly lists #474 as blocked. Open #935 supplies Spacing<E, A> for reuse by repeat as required by #474. Both merges are needed before the backbone can compile against main.",
+  "effects": [
+    {
+      "kind": "add-dependency",
+      "blocker": 658
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 935
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
