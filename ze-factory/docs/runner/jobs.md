@@ -1,6 +1,6 @@
 # Runner: jobs and the sweep log
 
-Package: `ze-factory/domain/jobs`. It does the job lease, the team state and the sweep log.
+Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-factory/domain/team-log` does the start, beat and end lines of the runner in the sweep log.
 
 ## The list of the jobs
 
