@@ -1,13 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import {
-  REPORT_DIR,
-  UNKNOWN_GROUP,
-  buildReport,
-  renderMarkdown,
-  validateReport,
-  writeReport,
-} from '../src/report.ts';
-import type { MigrationReport, SiteInput } from '../src/report.ts';
+import { buildReport, renderMarkdown, validateReport, writeReport } from '../src/report.ts';
+import { REPORT_DIR, UNKNOWN_GROUP } from '../src/report-model.ts';
+import type { MigrationReport, SiteInput } from '../src/report-model.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
