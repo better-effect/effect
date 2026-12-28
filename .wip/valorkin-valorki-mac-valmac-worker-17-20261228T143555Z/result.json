@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T143555Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests three plan changes for #3435. Resolve the frozen mapping hash conflict from #5253, preserve absence for handwritten nullish chains ending in null, and verify shared generic parameters together before rewriting zipWith.",
+  "verification": "The verdict maps OP-38 through OP-62 and COM-01 through COM-06 individually to user scenarios, expected outcomes and evidence. I compared the original request, issue plan, available comments and answers, #1230, C10, SP-07, G0/G8, PR #5248 head 8361d869c7 and frozen tests, both test diffs and visible source diffs including combine-callback.ts and combine-place.ts. The issue export cuts the first source diff and omits the first two verdict bodies. inputs/plan-base-check.txt exited 1 with four changed paths. work-order-2.md and the scratch merge show a single conflict in packages/lint/test/mapping-frozen.spec.ts at the FM-08 pin, 1852ce0f versus ddc6a733. Both Option.getOrNull anchors and generated guide markers remain. inputs/changed-lint.txt exited 0 with 9 files and 0 findings. inputs/plan-proof.patch matches the additions of test part 2. inputs/plan-proof.md shows 6/73 Combine, 7/85 Shapes and 1/5 Codemod failures on the branch without the source edits. No rerun because of the stale base. The two new correctness examples are static analysis only. No merged digest, GREEN run or full check claimed.",
+  "effects": [
+    {"kind":"comment","on":"issue","marker":"verdict-changes-requested","bodyFile":"bodies/verdict.md"},
+    {"kind":"swap-state-label","from":"plan-review","to":"plan","row":"plan-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
