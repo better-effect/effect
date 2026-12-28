@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261228T194945Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested: six critical correctness findings in initializer-flow.ts and guard.ts. 20 of 21 probes fail on the head and the control passes: false reports, edits that break with TS2345, and missed reports. All fixes stay in GREEN files, so the issue goes to green.",
+  "verification": "Read: all rule sources of the diff, the initializer and base specs, result-lint.ts, and the catalogue, settings, docs and registry changes; parts of the other frozen specs. AC 1, 2 and 5 are not met: inputs/test-report-r1.md and inputs/test-runs/r1-1-zz-entry-probe.spec.ts.log show 20 of 21 probes failing on 1beb45f488, for example a return on ok with a write in the else (false report, edit TS2345) and a local const result (no report). AC 3 and 4: NUR-12, 18, 20, 119 in the Unit tests job, which passes in inputs/pr-checks.json. AC 6 and 7: read in inputs/diff.patch, one typed row, root warn and changed error, no preset. AC 8: every job in inputs/pr-checks.json passes except Verdict and the CI job that waits for it. inputs/frozen-diff.md lists no changed frozen path. inputs/gate-logs/index.md has no logs.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5096,
+      "thread": "PRRT_kwDOV_i25c7Jj_lg"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5096,
+      "thread": "PRRT_kwDOV_i25c7Jj_ln"
+    },
+    {
+      "kind": "resolve-thread",
+      "pr": 5096,
+      "thread": "PRRT_kwDOV_i25c7Jj_lr"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 7 by claude-opus-5-6"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
