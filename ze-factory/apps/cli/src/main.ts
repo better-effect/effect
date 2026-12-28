@@ -51,6 +51,7 @@ import {
   HEAVY_LANES_FOLDER,
   HOME_FILES,
   homeOf,
+  MINUTE_MS,
 } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
@@ -106,7 +107,6 @@ import {
   trackerInputOf,
 } from './main-wiring.ts';
 
-const MINUTE_MS = 60_000;
 const WORKER_PACKAGE = '@better-effect/tools-worker-report';
 
 function workerEntry(resolve: (specifier: string) => string): string {
@@ -412,6 +412,7 @@ function entryOf(orphan: OrphanWatch): Op<number, ContributeExit> {
                   now: () => DEFAULT_CLOCK.now(),
                   exec,
                   tracker,
+                  env: base,
                 }),
                 probe: loopProbe(),
                 calls,

@@ -1,5 +1,5 @@
-import { escaped } from './model.ts';
-import type { ProcessLayout } from './model.ts';
+import { escaped, pagePattern } from './layout.ts';
+import type { ProcessLayout } from './layout.ts';
 
 const PATH_CHARACTER = Object.freeze(/[\w./@~+-]/u);
 const RELATIVE_STEPS = Object.freeze(/^(?:\.{1,2}\/)*$/u);
@@ -7,7 +7,7 @@ const ESCAPE = '\\';
 const ABSOLUTE_STARTS: readonly string[] = Object.freeze(['/', '~/']);
 
 const processPath = (layout: ProcessLayout): RegExp =>
-  new RegExp(`${escaped(layout.folder)}/[\\w./-]+\\.md|${escaped(layout.entry)}`, 'gu');
+  new RegExp(`${pagePattern(layout, '[\\w./-]+\\.md')}|${escaped(layout.entry)}`, 'gu');
 
 function tokenBefore(text: string, at: number): string {
   let start = at;
