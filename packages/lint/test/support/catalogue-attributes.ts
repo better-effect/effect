@@ -28,6 +28,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
   },
+  'no-unwrap-as-throw': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A throw is written as `panic`, never as `unwrap` of a failed `Result` built in place (#2593)',
+  },
   'no-foreign-fail': {
     severity: 'error',
     needs: 'syntax',
@@ -243,6 +252,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
+  'no-ok-flag-union': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
   },
 };
 

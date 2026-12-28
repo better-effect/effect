@@ -38,7 +38,8 @@ import { orderConfigOf, orderTimesOf, wipPushOf } from './wiring-order-tuning.ts
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
-import type { ProcessLayout } from '@better-effect/zf-process-rules';
+import { processLayoutOf } from '@better-effect/tools-process-docs';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import { runFilesOf, patchSlot } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkSlotNames, postEndLine } from '@better-effect/zf-jobs';
@@ -79,7 +80,7 @@ export interface Owned {
 }
 
 export function layoutOf(c: WiringContext): ProcessLayout {
-  return { folder: c.plan.config.processFolder, entry: c.plan.config.processEntry };
+  return processLayoutOf(c.plan.config);
 }
 
 function shellPathOf(env: WiringContext['deps']['env']): string {
@@ -417,7 +418,12 @@ export function prepareContextOf(
     ...orderTimesOf(c),
     ...orderConfigOf(c),
     wip: wipPushOf(c.plan.config),
-    ...takeRoomOf(c),
+    ...takeRoomOf(c, {
+      slot: input.claimed.slot,
+      issue: input.claimed.issue,
+      follows: false,
+      noteWait: waitNoted(c, input.claimed.slot),
+    }),
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
@@ -433,6 +439,8 @@ function requestExecOf(c: WiringContext, slot: string): Exec {
       issue: recordOf(c, slot)?.run?.issue ?? 0,
       cancelled: () => false,
       beside: runsParallel(c),
+      endsWithRunner: true,
+      stepsApart: c.plan.config.heavyQueue.prepareStepsApart === true,
       noteWait: waitNoted(c, slot),
     },
     c.deps.exec,
@@ -467,7 +475,12 @@ export function requestContextOf(
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
-    ...takeRoomOf(c),
+    ...takeRoomOf(c, {
+      slot,
+      issue: run?.issue ?? 0,
+      follows: true,
+      noteWait: waitNoted(c, slot),
+    }),
     ...requestExecutorOf(c),
   };
 }
