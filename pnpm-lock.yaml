@@ -396,13 +396,14 @@ importers:
         version: 5.9.3
 
   packages/cache:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       '@better-effect/test':
         specifier: workspace:*
         version: link:../test
