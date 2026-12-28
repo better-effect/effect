@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T105051Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #1292 for code review round 4 and the plan gap on PR #4533. RED updates four growing IGS expectations. GREEN preserves forwarding-alias arguments in both skip decisions. The plan includes the measured patch and the scratch probe.",
+  "verification": "Read #1292, PR #4533, the round 4 thread, Q545, the plan gap, branch and WIP diffs, DL-348, the walk, rules, readers and IGS cases at 6b4aaf607ce43634bd501821939efcc833093123. inputs/plan-base-check.txt exited 0 on the saved plan. Reviewed all three citation changes and added missing readers. inputs/test-report-r1.md shows 16/16 IGS on main. inputs/test-report-r1-2.md and inputs/test-runs/r1-2-1-lint-api-signals-instantiated.spec.ts.log show 12 passed and four failures on 56a20619 with only the unchanged IGS spec added. Each diff adds two '2 create' reports after '1 create.send'. inputs/test-report-r1-3.md on patched main shows IGS 16/16, WB 6/6 including the 25-method fixture, and 49/49 scratch cases covering aliases and both stop ids. Under inputs/target-runs/, r1-4-tools-test-lint-api.log shows 342/342 and r1-5-tools-repo-checks-test.log shows 632/632. r1-6-tools-repo-checks-typecheck.log exited 0. r1-7-tools-changed-lint.log supersedes the skipped initial lint scan with 6 files, 0 findings, exit 0. No full pnpm check was reported. The fixes were tested in scratch and remain to be applied on the PR.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
