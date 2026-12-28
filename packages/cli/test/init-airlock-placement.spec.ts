@@ -262,7 +262,7 @@ describe('airlock placement', () => {
       },
     };
     const loaded = await valueOfOp(loadProject('/p', 'packages', broken));
-    expect(loaded.packageJson).toStrictEqual({ name: '@acme/root' });
+    expect(loaded.packageJSON).toStrictEqual({ name: '@acme/root' });
     await expect(valueOfOp(airlockPlacementOf(loaded, broken))).resolves.toStrictEqual(
       ROOT_AIRLOCKS,
     );

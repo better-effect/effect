@@ -45,7 +45,7 @@ const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const project: ProjectInfo = {
   cwd: '/p',
   tsconfig: 'tsconfig.json',
-  packageJson: { name: '@acme/root' },
+  packageJSON: { name: '@acme/root' },
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
@@ -179,7 +179,7 @@ describe('airlock library', () => {
   it('[ALB-02] each app gets the dependency in the form of its package manager', async () => {
     const workspace: ProjectInfo = {
       ...project,
-      packageJson: { name: '@acme/root', workspaces: ['apps/*', 'libs/*'] },
+      packageJSON: { name: '@acme/root', workspaces: ['apps/*', 'libs/*'] },
     };
     for (const [lockfile, dependency] of [
       ['pnpm-lock.yaml', 'workspace:*'],
@@ -196,7 +196,7 @@ describe('airlock library', () => {
         },
       });
       const written = await generateLibrary(workspace, [APP_MAIN], world.ports);
-      expect(written).toEqual(
+      expect(written).toStrictEqual(
         expect.arrayContaining(['apps/api/package.json', 'apps/web/package.json']),
       );
       for (const app of ['api', 'web']) {
@@ -335,7 +335,9 @@ describe('airlock library', () => {
     });
     await expect(
       generateLibrary(project, ['main.ts', consumer, quiet], world.ports),
-    ).resolves.toEqual(expect.arrayContaining(['package.json', 'packages/consumer/package.json']));
+    ).resolves.toStrictEqual(
+      expect.arrayContaining(['package.json', 'packages/consumer/package.json']),
+    );
     for (const manifest of ['/p/package.json', '/p/packages/consumer/package.json']) {
       expect(world.files.get(manifest)).toContain('"@acme/airlocks": "workspace:*"');
     }
@@ -379,7 +381,7 @@ describe('airlock library', () => {
       ExitCode.OK,
     );
     expect(installs).toStrictEqual([{ hasManifest: true, hasModule: true, isListedByApp: true }]);
-    expect(formattedArgs(world).flat()).toEqual(
+    expect(formattedArgs(world).flat()).toStrictEqual(
       expect.arrayContaining([
         inSrc('apps/api/package.json'),
         inSrc('libs/airlocks/package.json'),
@@ -463,7 +465,7 @@ describe('airlock library', () => {
     );
     const { ports } = scriptedTsc([out, '']);
     const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
-    expect(result.unknownFailureSites).toEqual([{ file: APP_MAIN, line: 3 }]);
+    expect(result.unknownFailureSites).toStrictEqual([{ file: APP_MAIN, line: 3 }]);
     expect(await readFileText(dir, APP_MAIN)).toContain("from '@acme/airlocks/unknown'");
   });
 });

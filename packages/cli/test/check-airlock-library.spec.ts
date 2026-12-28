@@ -28,7 +28,7 @@ const PLAIN_TSCONFIG: string = JSON.stringify({
 const PROJECT: ProjectInfo = {
   cwd: '/p',
   tsconfig: 'tsconfig.json',
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
