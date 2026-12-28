@@ -194,13 +194,14 @@ interface Started {
   readonly result: Promise<Final>;
   readonly settled: Promise<void>;
   readonly abort: (reason: unknown) => void;
+  readonly succeeded: () => boolean;
+  readonly departed: unknown[];
 }
 interface Build extends Started {
   readonly eager: boolean;
   waiters: number;
   final?: Final;
   received: boolean;
-  abandoned: boolean;
   reported: boolean;
 }
 type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
@@ -252,13 +253,14 @@ function startBuild(
   const late: unknown[] = [];
   const known: unknown[] = [];
   const echoes: unknown[] = [];
+  const departed: unknown[] = [];
   const cleanupErrors: unknown[] = [];
   const reportLate = (error: unknown): void => {
     if (!state.collected) {
       late.push(error);
       return;
     }
-    if (holds(known, error)) return;
+    if (holds(known, error) || holds(departed, error)) return;
     known.push(error);
     report(error);
   };
@@ -368,15 +370,14 @@ function startBuild(
       );
       const [attempt] = await captured(() => factory(deps, contextFor(touched)));
       if (touched.length > 0) {
+        const arrivedClosed = state.closed;
         if (attempt.status === 'fulfilled') keepForLater(attempt.value);
         const cycle = await park(
           key,
           touched.find((name) => !built.has(name)),
         );
-        if (cycle !== undefined) {
-          reportDefect(cycle);
-          return;
-        }
+        if (cycle !== undefined) reportDefect(cycle);
+        if (cycle !== undefined && !arrivedClosed) return;
         if (state.closed) return abandon(attempt);
         continue;
       }
@@ -441,7 +442,9 @@ function startBuild(
     return { ...ended, unreceived: unreceivedOf(carried, [...inside, ...echoes], endings), stack };
   })();
 
-  return { result, settled, abort };
+  const succeeded = (): boolean => state.finished && !state.closed;
+
+  return { result, settled, abort, succeeded, departed };
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -505,16 +508,13 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     if (final === undefined || build.received || build.reported) return;
     if (build.waiters > 0 || current === build) return;
     build.reported = true;
-    for (const error of final.unreceived) report(error);
+    for (const error of final.unreceived) {
+      if (!holds(build.departed, error)) report(error);
+    }
   };
 
   const forget = (build: Build): void => {
     if (current === build) current = undefined;
-  };
-
-  const forgetDeserted = (build: Build, final: Final): void => {
-    if (build.eager || build.received || build.waiters > 0 || final.kind === 'ok') return;
-    forget(build);
   };
 
   const leave = async (
@@ -522,10 +522,11 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     ctx: RunContext | undefined,
     reason: unknown,
   ): Promise<Result<DepsRecord, unknown>> => {
+    build.departed.push(reason);
     if (build.waiters === 0) {
-      build.abandoned = build.final === undefined;
+      if (!build.eager && !build.received && !build.succeeded()) forget(build);
       build.abort(reason);
-      forgetDeserted(build, await build.result);
+      await build.result;
       reportUnreceived(build);
     }
     return conclude(ctx, abortedBy(reason));
@@ -534,8 +535,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   const settle = (build: Build, final: Final): void => {
     build.final = final;
     if (build.eager) build.waiters -= 1;
-    const discarded =
-      final.kind !== 'ok' && (build.abandoned || (!keepFailedBuild && !build.eager));
+    const discarded = final.kind !== 'ok' && !keepFailedBuild && !build.eager;
     if (discarded || final.kind === 'aborted') forget(build);
     reportUnreceived(build);
   };
@@ -551,7 +551,6 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
       eager: held,
       waiters: held ? 1 : 0,
       received: false,
-      abandoned: false,
       reported: false,
     };
     current = fresh;
