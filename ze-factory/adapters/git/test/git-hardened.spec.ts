@@ -196,26 +196,26 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
       sh(lab, world.main, 'config', 'gc.autoDetach', 'false');
       sh(lab, world.main, 'config', 'maintenance.auto', 'true');
       sh(lab, world.main, 'config', 'maintenance.gc.enabled', 'true');
-      const second = commit(lab, world.main, 'g.txt', 'two\n', 'second');
-      const third = commit(lab, world.main, 'h.txt', 'three\n', 'third');
-      sh(lab, world.main, 'reset', '-q', '--hard', world.first);
       const objects = path.join(world.main, '.git', 'objects');
       const files = Array.from({ length: 3000 }, (_, count) => {
         const file = path.join(lab.root, `blob-${String(count)}`);
         writeFileSync(file, `blob ${String(count)}\n`);
         return file;
       });
-      spawnSync('git', ['hash-object', '-w', '--stdin-paths'], {
+      const hashed = spawnSync('git', ['hash-object', '-w', '--stdin-paths'], {
         cwd: world.main,
         input: files.join('\n'),
         env: { ...lab.env },
       });
-      expect(existsSync(path.join(objects, '17'))).toBe(true);
+      expect(hashed.status).toBe(0);
+      expect(readdirSync(path.join(objects, '17')).length).toBeGreaterThan(1);
+      const second = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      const third = commit(lab, world.main, 'h.txt', 'three\n', 'third');
+      sh(lab, world.main, 'reset', '-q', '--hard', world.first);
       sh(lab, world.main, 'branch', '-f', 'pending', second);
       const packs = (): readonly string[] =>
-        existsSync(path.join(objects, 'pack'))
-          ? readdirSync(path.join(objects, 'pack')).filter((name) => name.endsWith('.pack'))
-          : [];
+        readdirSync(path.join(objects, 'pack')).filter((name) => name.endsWith('.pack'));
+      expect(packs()).toStrictEqual([]);
       const merged = await run(world.git.merge(world.main, 'pending', 'ff-only'));
       expect(merged.kind === 'ok' ? merged.value : merged.kind).toBe('merged');
       expect(packs()).toStrictEqual([]);
