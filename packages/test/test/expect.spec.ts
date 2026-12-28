@@ -22,7 +22,7 @@ class BusyEmptyMessage extends BusyBase<{ readonly message?: string }> {
     super({ message: '' });
   }
 }
-class Busy extends NamedError('Busy') {}
+class Overloaded extends NamedError('Overloaded') {}
 
 class SecretWriteFailed extends NamedError('SecretWriteFailed') {}
 
@@ -72,7 +72,7 @@ describe('test/expect', () => {
 
   it('[new] the message is the tag alone when the message is empty or equals the tag', async () => {
     expect((await caught(() => assertOk(failed(new BusyEmptyMessage())))).message).toBe('Busy');
-    expect((await caught(() => assertOk(failed(new Busy())))).message).toBe('Busy');
+    expect((await caught(() => assertOk(failed(new Overloaded())))).message).toBe('Overloaded');
   });
 
   it('[new] assertOk keeps the failure message for rejects.toThrow matchers', async () => {
