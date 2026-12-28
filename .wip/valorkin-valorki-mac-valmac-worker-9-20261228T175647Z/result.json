@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T175647Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two eligible workers agreed on reuse-test-commit for #3908, subject to the RED checks. Issue #5315 already carries decided-by:models. Move it to approval for owner review.",
+  "verification": "inputs/issue-comments.json is complete. Trusted picks 8158963717 and 8159360781 from valmac-worker-8 and valmac-worker-9 agree. Both are first picks from distinct astra workers, allowed by the work order's top-models rule. inputs/issue.md identifies worker 18 as the asker and shows decided-by:models. Both picks have valid confidence and cite #3908, verified in inputs/linked-issues.json and inputs/linked-issues/3908.md. inputs/markers.txt confirms my pick is newer. This choice preserves history, requires the existing RED checks and leaves the process change for human merge. No owner answer was present. inputs/transitions.md specifies agreed-pick for owner approval.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "decided-by-models", "bodyFile": "bodies/agreement.md" },
+    { "kind": "swap-state-label", "from": "decide", "to": "approval", "row": "agreed-pick" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
