@@ -304,6 +304,22 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
+  it('[BR-4599-1] local/no-shared-copy is an oxlint-only row that warns at the root and is an error on touched sources, scripts and specs', () => {
+    const found = rowOf('local/no-shared-copy');
+    const files = [...SRC, ...TOOL_PACKAGE_SRC, 'tools/scripts/**/*.ts', ...SPEC_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      {
+        gate: 'root',
+        level: 'warn',
+        reason: 'warn for the repository; enforced on touched files',
+        files,
+      },
+      { gate: 'changed', level: 'error', files },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
   it('[BR-3836-1] unicorn/throw-new-error is an eslint-only row at error for every ts file, with no file left out', () => {
     const found = rowOf(NEW_ERROR);
     expect(found?.host).toStrictEqual(['eslint']);

@@ -339,6 +339,23 @@ describe('render-rules-page command', () => {
     ]);
   });
 
+  it('[RP-4599-1] the written page holds the root warning of the borrowed row local/no-shared-copy', () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    expect(runScript(['--write', '--file', target], folder).status).toBe(0);
+    const rows = tableLinesOf(readFileSync(target, 'utf8'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => cells[1] === '`local/no-shared-copy`');
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-shared-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files`',
+        '',
+      ],
+    ]);
+  });
+
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
     const edited = `${committedPage()}A line added by hand.\n`;
     const folder = temporaryFolder();
