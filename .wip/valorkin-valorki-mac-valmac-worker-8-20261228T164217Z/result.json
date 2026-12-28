@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T164217Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 10 requests changes on #2090. Five new factory rewrite bugs violate criteria 2 and 4. Working function deps and shadowed hints are misclassified, moved expressions lose their bindings, type-only helpers are called and unsafe forms get partial edits. Return to plan before RED.",
+  "verification": "Read inputs/issue.md, earlier verdicts and answers, Q522, DL-240/294/325, the frozen 54b61a4777 diff, generate.ts, types.ts, site-keys.ts, provide-calls.ts, factory-deps.ts and the three linked code comments. inputs/plan-base-check.txt exited 0 with no listed change. inputs/plan-proof.md said none. I reconstructed the source edits, changeset and four specs for the director on b10cf3f279. inputs/test-report-r1.md shows 1,153 passed in ten specs. inputs/test-report-r1-2.md shows 55 passed in six existing specs, 34/46 rule probes and 13/15 CLI probes failed. AC1 upgrading an old main import writes no file or key, NM-01/02 and TR-13 passed. AC2 provided layers should run with built deps and unsafe calls stay intact. RMC-240–244 passed but C01/02/04/05 broke compilation and execution and C10–13 lost the old call. AC3 report.json should name NodeRuntime.runMain, RMC-32 and the key and hash specs passed. AC4 unknown recipe and existing calls should be unchanged. NM-03 passed but F01–03/F06 and C06–08 failed. Working programs printed value=37 before migration and threw afterward. AC5 all gates should pass. inputs/target-runs/r1-3-tools-changed-lint.log shows 27 files, 0 findings. r1-4-lint-typecheck.log and r1-5-cli-typecheck.log both exited 0. No full check or regeneration ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
