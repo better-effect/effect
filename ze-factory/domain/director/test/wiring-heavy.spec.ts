@@ -514,7 +514,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         );
       const first = ask('busy', 'request');
       await clock.advance(0);
-      const looks = (): number => clock.pending.filter(Number.isFinite).length;
+      const looks = (): number => clock.pending().filter(Number.isFinite).length;
       const atStart = looks();
       const others = ['a', 'b', 'c'].map(async (slot) => ask(slot, 'request'));
       await clock.advance(0);
