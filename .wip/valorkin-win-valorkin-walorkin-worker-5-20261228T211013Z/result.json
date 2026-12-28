@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261228T211013Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "cause": "environment: the director's pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @ctrl/tinycolor, which the lockfile already holds, because ~/.cache/pnpm/v11/metadata-full has no metadata for it. An online pnpm install on this machine should fill the cache.",
+  "step": "write-the-backbone",
+  "summary": "No commit: the director reports that the files hold the text of 646d81d09b again. To redo once the cache is filled: take the lint-api entries out of package.json, pnpm-lock.yaml and tools/tsconfig.lib.json, and add the lost space after scripts/test/check-boundaries in tools/project.json, to clear the conflict with main. The director also reported a missing script gen:lint-config in this worktree.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "work-order.md",
+        "missing": "A way to commit a lockfile change when the director's offline lockfile update cannot run on this machine."
+      }
+    ]
+  }
+}
