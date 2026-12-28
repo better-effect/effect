@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T230349Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan of the clone research has a delivery section: batches of at most nine groups in green, one group table, and a final hand-off with plan-verify that lets plan review close the issue. The pair index stays in the body in a shorter form. The Base is refreshed, and three pairs that main changed are listed.",
+  "verification": "Read: the issue, the round 1 verdict, #5388, parts of #1214, and on origin/main 4fe9bfa4 transition-rows.ts, outcome-rules.ts, finish-gate-stage.ts, result-schema.ts, result.ts and input-cut.ts. They confirm the critical finding and show that handed-off with waiting needs no swap, that a result without a push skips the green gates, and that plan-verify starts in green. inputs/plan-base-check.txt: exit 0, no listed file changed since 322abd13. inputs/changed-lint.txt: not run, because the plan names no file that the lint reads. inputs/test-report-r1.md at 4fe9bfa4: the partition check passed with sample groups (exit 0, 1 test, 0 failed). The inventory check failed (exit 1, 4 tests, 2 failed): pairs 23 and 24 moved and pair 26 is gone, and my entries for them equal the round 1 index, so main changed and the retyped index did not. The other 846 pairs match the scan. The plan records this and keeps the 849 IDs. Not run: a batch that ends with waiting, and the final hand-off; both rest on a read of the code.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/responsibilities/plan/verify-without-a-change.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/routes/in-green.md",
+      "ai-sdlc/routes/in-plan-review.md",
+      "ai-sdlc/routes/in-plan-review-by-conclusion.md",
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/limits.md",
+      "ai-sdlc/common-knowledge/tracker/markers.md",
+      "ai-sdlc/responsibilities/any-stage/research-a-question.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+        "missing": "a line for a research plan with no RED file, no GREEN file and no merged PR: how its runs post the results in batches and how the issue closes"
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/team-tools/work-order.md",
+        "missing": "the outcome of a run that posted effects, keeps the stage label and leaves the next batch to a later run; the plan uses handed-off with waiting, which the rule code accepts"
+      }
+    ]
+  }
+}
