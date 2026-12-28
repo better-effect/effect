@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261228T230939Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Dispute round 1 accepted. The three non-empty assertions are already on the branch (d98a2270bc); the three specs pass and changed-lint has 0 findings. No file changed. Pushes the merge of main and hands off to red review.",
+  "verification": "Read the three assertions at catalogue.spec.ts:140, kit/imports.spec.ts:61 and rule-renames.spec.ts:57. test-report-r1-2.md at d743adcbfb: 16, 12 and 21 tests, 0 failed. r1-1-tools-changed-lint.log: exit 0, 43 files, 0 findings. Behavior and public interfaces: this run changed no file, and the repair adds test assertions by its description; I did not read the diff of d98a2270bc alone.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "dispute-accepted", "bodyFile": "bodies/accepted.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
