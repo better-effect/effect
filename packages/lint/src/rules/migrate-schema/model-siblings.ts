@@ -142,8 +142,17 @@ function mayBeDisabled(sourceCode: SourceCode): boolean {
   return sourceCode.getAllComments().some(({ value }) => {
     const found = MAY_DISABLE.exec(value);
     if (found === null) return false;
-    const rules = (found[1] ?? '').replace(REASON, '').trim();
-    return rules === '' || rules.includes('migrate-schema');
+    const rules = (found[1] ?? '')
+      .replace(REASON, '')
+      .split(',')
+      .map((rule) =>
+        rule
+          .trim()
+          .replace(/^(['"])(.*)\1$/u, '$2')
+          .trim(),
+      )
+      .filter((rule) => rule !== '');
+    return rules.length === 0 || rules.some((rule) => rule.includes('migrate-schema'));
   });
 }
 
