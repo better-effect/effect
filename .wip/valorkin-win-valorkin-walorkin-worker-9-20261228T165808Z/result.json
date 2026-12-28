@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261228T165808Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 11 answers all five findings. The rule now decides at the NodeRuntime.runMain call, before its first edit, whether the layer is plain deps, a factory map, still a layer, or unclear. It never edits a finished core runMain call. RED gets two new factory specs and three import changes. One follow-up covers the older run and provide paths.",
+  "verification": "Scenario: a developer runs upgrade on a Node service whose entry file calls NodeRuntime.runMain(Effect.provide(program, layer)). Expected: core runMain, layers built, the program runs; an unsafe form keeps its text with one report.\nAC1 (no airlocks/main.ts): NM-01, NM-02, TR-13 passed in plan review round 10 with the template deleted; not rerun here.\nAC2 (rewrite): with the handler and CLI edits, test-report-r4-2.md: factory specs 106 and 20, migrate-run-main 54, codemod-run-main 2, 0 failed; migrated programs print label=main. test-report-r2.md: shapes specs and eight others, 1048 tests, 0 failed. With no source change, test-report-r4.md: 66 of 106 and 18 of 20 fail; the listed failures are assertion errors.\nAC3 (report): site-keys, mapping-frozen, mapping-table, run-provide-site-key passed in test-report-r2.md, RMC-32 in codemod-run-main; site-key-guard last ran in round 9.\nAC4 (other calls stay): the regression cases pass before and after the change; RMC-280 and 282 print value=37.\nAC5 (pnpm check): not run. lint:typecheck and cli:typecheck passed on the sources; the last changed-lint had 11 files, 0 findings.\nNot measured: shapes specs at RED, type check of the four new specs, changed-lint on the last small edits of the factory specs, the whole GREEN change in one tree, regenerated files, full cli and lint targets, pnpm check.\nplan-base-check.txt: exit 0, no listed file changed since 53c0a9a2; Base is now b80aad52, the commit it ran on. I read the verdict, the issue body and the code at that commit.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "run-guards",
+      "title": "fix(lint): migrate-run builds the deps of run and provide only when they are a factory map",
+      "bodyFile": "bodies/run-guards-issue.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 2090
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/green-code.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/red-specs.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
