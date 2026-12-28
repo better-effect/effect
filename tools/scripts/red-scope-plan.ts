@@ -191,9 +191,27 @@ function ownInlineWordsOf(source: string, open: string[], quotes: QuoteState): s
   return scan.words;
 }
 
+function ownBlockWordsOf(
+  type: NodeType,
+  info: string | null,
+  literal: string | null,
+  source: string,
+  open: string[],
+  quotes: QuoteState,
+): string[] {
+  if (type === 'block_quote') return [QUOTE_MARK];
+  if (type === 'code_block') {
+    return info !== null && open.length === 0
+      ? [QUOTE_MARK, ownWordsOf(literal ?? ''), QUOTE_MARK]
+      : [QUOTE_MARK];
+  }
+  return ownInlineWordsOf(source, open, quotes);
+}
+
 function ownWordsOf(markdown: string): string {
   const masked = maskReferenceDefinitions(markdown);
-  const lines: (string | readonly string[])[] = masked.split('\n');
+  const sourceLines = masked.split('\n');
+  const lines: string[][][] = sourceLines.map((line) => [[line]]);
   const open: string[] = [];
   const quotes: QuoteState = { marks: [], buffered: [] };
   const walker = new Parser().parse(masked).walker();
@@ -201,42 +219,55 @@ function ownWordsOf(markdown: string): string {
     const { node, entering } = step;
     if (!entering || !MASKED_BLOCKS.has(node.type)) continue;
     const [[start, column], [end]] = node.sourcepos;
-    const [head = '', ...tail] = lines.slice(start - 1, end);
-    let words: readonly string[] = [QUOTE_MARK];
-    if (node.type === 'block_quote') {
-      walker.resumeAt(node, false);
-    } else if (node.type !== 'code_block') {
-      words = ownInlineWordsOf([head.slice(column - 1), ...tail].join('\n'), open, quotes);
-    } else if (node.info !== null && open.length === 0) {
-      words = [QUOTE_MARK, ownWordsOf(node.literal ?? ''), QUOTE_MARK];
-    }
-    lines.fill('', start - 1, end);
-    lines[start - 1] = [head.slice(0, column - 1), ...words];
+    const [head = '', ...tail] = sourceLines.slice(start - 1, end);
+    if (node.type === 'block_quote') walker.resumeAt(node, false);
+    const source = [head.slice(column - 1), ...tail].join('\n');
+    const words = ownBlockWordsOf(node.type, node.info, node.literal, source, open, quotes);
+    lines.fill([[]], start - 1, end);
+    lines[start - 1] = [[head.slice(0, column - 1)], words];
   }
   for (const { words, text } of quotes.buffered) words.push(text);
-  return lines.map((line) => (typeof line === 'string' ? line : line.join(''))).join('\n');
+  return lines.map((line) => line.flatMap((part) => part).join('')).join('\n');
+}
+
+interface Fence {
+  readonly mark: string;
+  readonly size: number;
+}
+
+function fenceMarkOf(line: string): string | undefined {
+  return /^[ ]{0,3}(?<mark>`{3,}|~{3,})/u.exec(line)?.groups?.['mark'];
+}
+
+function closesFence(mark: string | undefined, fence: Fence): boolean {
+  return mark !== undefined && mark[0] === fence.mark[0] && mark.length >= fence.size;
+}
+
+function referenceDefinitionContinues(line: string | undefined): boolean {
+  return line !== undefined && /^[ \t]+\S/u.test(line);
+}
+
+function isReferenceDefinition(line: string): boolean {
+  return /^[ ]{0,3}\[[^\]\n]+\]:/u.test(line);
 }
 
 function maskReferenceDefinitions(markdown: string): string {
   const lines = markdown.split('\n');
-  let fence: { readonly mark: string; readonly size: number } | undefined;
+  let fence: Fence | undefined;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
-    const fenceLine = /^[ ]{0,3}(?<mark>`{3,}|~{3,})/u.exec(line)?.groups?.['mark'];
+    const fenceLine = fenceMarkOf(line);
     if (fence !== undefined) {
-      if (fenceLine?.[0] === fence.mark[0] && (fenceLine.length ?? 0) >= fence.size) {
-        fence = undefined;
-      }
+      if (closesFence(fenceLine, fence)) fence = undefined;
       continue;
     }
     if (fenceLine !== undefined) {
       fence = { mark: fenceLine, size: fenceLine.length };
       continue;
     }
-    if (!/^[ ]{0,3}\[[^\]\n]+\]:/u.test(line)) continue;
+    if (!isReferenceDefinition(line)) continue;
     lines[index] = '';
-    const next = lines[index + 1] ?? '';
-    if (/^[ \t]+\S/u.test(next)) {
+    if (referenceDefinitionContinues(lines[index + 1])) {
       index += 1;
       lines[index] = '';
     }
