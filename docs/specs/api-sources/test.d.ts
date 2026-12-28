@@ -46,9 +46,10 @@ export interface FakeClockOptions {
  * third-party libraries) are not affected.
  *
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
- * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
+ * the object keeps working (`pending()` on a spread copy reads the live timers of the clock).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided;
+ * DL-250 decided `pending` and `sleep(0)`).
  */
 export interface FakeClock extends Clock {
   /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
@@ -59,17 +60,18 @@ export interface FakeClock extends Clock {
    */
   monotonic(): number;
   /**
-   * Registers a sleeper with deadline `monotonic() + ms`. Resolves when a move of the clock
-   * reaches the deadline. `ms <= 0` (or `NaN`) resolves on its own at the next microtask, without
-   * a move. Rejects at once with `signal.reason` when `signal` is already aborted or aborts
-   * later; an aborted sleeper is removed and never stops a later move.
+   * Registers a sleeper with deadline `now() + ms` when `ms` is positive. Resolves when a move
+   * of the clock reaches the deadline. `ms === 0` resolves on the next settle turn (`setImmediate`,
+   * else a `MessageChannel` task), without a move, a virtual timer or `setTimeout`. `ms < 0` and
+   * `NaN` resolve on a host timer turn. Rejects at once with `signal.reason` when `signal` is
+   * already aborted or aborts later; an aborted sleeper is removed and never stops a later move.
    */
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /**
    * Moves the clock forward by `ms`, stepping through each due deadline in order: at each step
-   * `now()` and `monotonic()` read the deadline, the sleepers due then are resolved in the order
-   * they were registered, and woken code runs until it next waits (microtasks drained, one host
-   * macrotask turn). Sleepers registered by woken code during the move are honoured if their
+   * `now()` reads the absolute deadline and `monotonic()` has increased by the elapsed forward
+   * step, the sleepers due then are resolved in the order they were registered, and woken code
+   * runs until it next waits (microtasks drained, one host macrotask turn). Sleepers registered by woken code during the move are honoured if their
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
@@ -83,10 +85,11 @@ export interface FakeClock extends Clock {
    */
   setTime(time: Date | number): Promise<void>;
   /**
-   * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
-   * creation), soonest first; ties in registration order. A fresh snapshot on each read.
+   * Deadlines of the sleepers still waiting, as absolute `now()` readings in epoch ms, soonest
+   * first; ties in registration order. Each call returns a new array that later moves of the
+   * clock do not change (DL-250).
    */
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 /**

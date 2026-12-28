@@ -62,6 +62,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
   },
   {
+    packageName: 'sql-pg',
+    exportName: 'toDatabaseFailure',
+    field: 'commitSent',
+    provedIn: 'packages/sql-pg/test/classify.spec.ts',
+  },
+  {
     packageName: 'test',
     exportName: 'fakeClock',
     field: 'now',
@@ -74,14 +80,26 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/test/test/fake-ids.spec.ts',
   },
   {
+    packageName: 'test',
+    exportName: 'fakeRandom',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-random.spec.ts',
+  },
+  {
     packageName: 'wire',
     exportName: 'wire',
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();

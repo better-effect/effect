@@ -20,6 +20,7 @@ import {
   renamePath,
   writeAtomicFile,
   writeSyncedFile,
+  writeSyncedOffLoop,
   writeStrayFile,
 } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
@@ -62,6 +63,7 @@ export interface DirectorFilesInput {
   readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes?: number;
   readonly keep?: number;
+  readonly offLoop?: boolean;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -211,14 +213,9 @@ function stateStore(input: DirectorFilesInput): StateStore {
     write: (state) =>
       op<{ errors: StateError }>('state-write')(async (ctx) => {
         await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        await ctx.use(
-          writeSyncedFile(
-            stateFile,
-            backupFile,
-            `${JSON.stringify(state, null, JSON_INDENT)}\n`,
-            input.pid,
-          ),
-        );
+        const text = `${JSON.stringify(state, null, JSON_INDENT)}\n`;
+        const written = input.offLoop === true ? writeSyncedOffLoop : writeSyncedFile;
+        await ctx.use(written(stateFile, backupFile, text, input.pid));
       }),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {

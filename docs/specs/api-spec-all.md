@@ -5122,7 +5122,7 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
    * `invalidate_entries_if`). There is no general key listing (D-23 decided 1 Dec, DL-112).
    */
   invalidateIf(predicate: (key: K, result: Result<A, E>) => boolean): void;
-  /** Removes every entry, in memory and in the store (DL-112). */
+  /** Removes every entry in memory and deletes the store key of each; an entry that only the store holds (evicted by `capacity`, or written by another process) stays until it expires or `invalidate(key)` deletes it (DL-112). */
   invalidateAll(): void;
 }
 
@@ -5219,7 +5219,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 - **S-cache-04** `ok` values and typed failures are cached alike; later calls within the TTL get the same outcome without running the loader. An `aborted` ending is never cached and a defect is never cached: both go to the callers that were waiting, and the next call loads again (⚑ D-49 / Q-B-coreconc01-03). The TTL function is not called for them. B-ids: B-Cache-coreconc01-03, B-Cache-coreconc01-09, B-Cache-coreconc01-25, B-Request-coreother04-10, B-Request-coreother04-12, B-Request-coreother04-15, B-WorkloadIdentity-ai04-04.
 - **S-cache-05** `ttl(result, key)` is called exactly once per completed load (never on a hit), and its answer counts from the moment the load completed, not from when it started. Default `Infinity` (never expires). `0`, a negative number or `NaN` means "deliver to the waiting callers, do not keep": such a result does not count toward capacity once delivered and never evicts a live entry. An entry is served while `now < completedAt + ttl` and reloaded from that instant on. B-ids: B-Cache-coreconc01-04, B-Cache-coreconc01-05, B-Cache-coreconc01-06, B-Cache-coreconc01-07, B-Cache-coreconc01-12, B-Effect-coreconc01-93, B-WorkloadIdentity-ai04-01.
 - **S-cache-06** Expiry is read from the memo's `clock` option (default: the real clock; `monotonic()` when present, else `now()`), because entries outlive the run that created them (⚑ Q-API-cache-06). A test passes `fakeClock` there; `advance(ms)` and `setTime(date)` both move expiry. B-ids: B-Cache-coreconc01-04 (re-based).
-- **S-cache-07** `capacity` (default 1 000, ⚑ Q-API-cache-03; a positive integer or `Infinity`, otherwise `RangeError` when `memo(…)` is called) bounds the number of entries, completed and pending. When a completed entry is inserted and the count exceeds `capacity`, the least recently used other entries leave. A hit, a `set` and a completed load count as use; `peek`, `has` and `size` do not. An evicted pending load keeps serving its own callers and may still store its outcome if no newer write happened (S-cache-09). B-ids: B-Cache-coreconc01-21, B-Cache-coreconc01-14, B-Cache-coreconc01-18.
+- **S-cache-07** `capacity` (default 1 000, ⚑ Q-API-cache-03; a positive integer or `Infinity`, otherwise `RangeError` when `memo(…)` is called) bounds the number of entries, completed and pending. When a completed entry is inserted and the count exceeds `capacity`, the least recently used other entries leave. The pending entry of a `refresh` does not count toward `capacity`, so it evicts nothing at its start and `capacity` cannot evict it. A hit, a `set` and a completed load count as use; `peek`, `has` and `size` do not. An evicted pending load keeps serving its own callers and may still store its outcome if no newer write happened (S-cache-09). B-ids: B-Cache-coreconc01-21, B-Cache-coreconc01-14, B-Cache-coreconc01-18.
 
 ### Cancellation
 
@@ -5247,7 +5247,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Persistent tier (beta, ⚑ D-23)
 
-- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
+- **S-cache-20** With `persist: { store, namespace, value, failure? }` a miss in memory reads the store before loading. A caller that aborts while the store is read or written settles `aborted` at once (S-cache-08); the store call is not cancelled, and a finished load stays in memory. The store key is `JSON.stringify([namespace, typeof key, String(key)])`, so two memos never alias whatever their names contain (⚑ Q-B-misc01-04). A stored entry is used only if it is not past its `expiresAt` and passes `value` (or `failure`) validation; otherwise it is a miss and is overwritten by the next load (⚑ Q-B-misc01-06). After a load, the outcome is written as a `StoredEntry` (`{ kind: 'ok', value, expiresAt }` or `{ kind: 'failure', error, expiresAt }`, the same `kind` field as `Result`, DL-62), with `ttl` passed to `store.set` as a hint; typed failures are written only when a `failure` validator is given (wire form `{ name, ...fields }` via `toJSON`, ⚑ D-24); defects and aborts are never written. A second memo over the same store and namespace reads the entry without loading. `invalidate` deletes the store key; `invalidateAll` deletes the store key of each entry that memory holds, and no other; `clear()` does not touch the store (no listing in `KeyValueStore`; store entries expire) (⚑ Q-B-misc01-04). A store read that throws is a miss and a store write that throws is ignored (⚑ Q-API-cache-09). When a delete or a write of a handle member fails, the memo does not read that key from the store again until its own write or delete of the key succeeds; it remembers at most `capacity` such keys. Stale-while-revalidate is not part of this spec (⚑ Q-API-cache-07). B-ids: B-PersistedCache-misc01-01, B-PersistedCache-misc01-02, B-Persistence-misc01-01 (re-based), B-Request-coreother04-18, B-Cache-coreconc01-25.
 - **S-cache-21** `KeyValueStore` contract (shared check for any implementation): `get` of a missing key gives `undefined`; `set` then `get` returns the stored value; a second `set` replaces it; `delete` makes the next `get` `undefined`; deleting a missing key is not an error; values come back unchanged (strings are never decoded, bytes stay bytes when the store holds bytes) (⚑ D-23 / Q-C25-01, Q-B-misc01-05). A `Map` satisfies it as it stands. B-ids: B-KeyValueStore-misc01-01, B-KeyValueStore-misc01-02.
 
 ### Not covered (why)
@@ -7206,27 +7206,27 @@ export interface AirlockOptions<C> {
 export interface TransientAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   /**
    * Classes of classified errors that are safe to repeat. A call that ends in one of them is
-   * tried again, and these classes are removed from the returned op's failure type (DL-16).
+   * tried again (DL-16). These classes stay in the returned op's failure type.
    * Only classes whose instances carry `transient: true` are accepted (compile error otherwise);
    * lint `no-unsafe-transient` (error) checks the call sites. A SQL deadlock or serialization
    * failure is transient only on the airlock that wraps the whole transaction, never on a
    * statement-level one (DL-54, Q-P3-19 closed).
-   * ⚑ Q-API-core-13 (open): how the op ends when the tries are used up. The classes are gone
-   *   from `E`, so this spec reports the last transient error as a defect (the original
-   *   classified object); a typed "exhausted" failure is the alternative.
+   * When the retries run out, the op returns the last classified failure as a typed failure
+   * (`err(last)`), exactly like `retry()`: no defect and no wrapper.
+   * Decided: DL-201 (Q-API-core-13 closed).
    */
   readonly transient: T;
   /**
    * How the transient classes are retried. Default: on, with the `AIRLOCK_RETRY_*` constants
    * (3 extra tries, 100 ms base, ×2 with jitter, cap 2 s; DL-54, Q-P3-08 closed).
-   * `false` turns retry off: the listed classes then stay in the failure type, as if no list
+   * `false` turns retry off: the first classified failure is the result, as if no list
    * were given. Code migrated from Effect is written with `retry: false` (DL-56), because
    * Effect's promise wrapper does not retry.
    */
   readonly retry?: AirlockRetry;
 }
 
-/** The same list with retry switched off: nothing is repeated and nothing leaves the failure type. */
+/** The same list with retry switched off: nothing is repeated. */
 export interface NoRetryAirlockOptions<C, T extends readonly TransientClass[]> extends AirlockOptions<C> {
   readonly transient: T;
   readonly retry: false;
@@ -7271,7 +7271,7 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
 ): Airlock<C>;
 export declare function airlock<C, const T extends readonly TransientClass[]>(
   options: TransientAirlockOptions<C, T>,
-): Airlock<Exclude<C, InstanceType<T[number]>>>;
+): Airlock<C>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. NamedError failures
@@ -7837,7 +7837,7 @@ export declare function yieldNow(): Promise<void>;
 | `scope`: a child's undeclared failure or missing dep | 10 |
 | `all`: members' deps and failures are required of the parent; invalid `concurrency` | 11 |
 | A bare `timeout` adds `TimeoutLimitError` to `E`; durations are numbers | 12 |
-| `airlock` without a classifier; a transient class is not in the op's failures; `transient` takes classes; `release` with a second parameter | 13 |
+| `airlock` without a classifier; `transient` takes classes; `release` with a second parameter | 13 |
 | A fallback op's deps are required even when only one branch returns it | 14 |
 
 ## 4. Semantics
@@ -7977,9 +7977,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - Tested by: B-Config-coreother01-19; B-Effect-coreconc01-58; B-Effect-coreconc02-{11, 13}.
 - **S-core-34** **Cleanup on abort.** An aborted body runs its `finally` blocks and `using` disposals exactly once; no body code after the aborted `await` runs. Whoever awaits the aborted op resumes only after that cleanup has finished. A region entered just before an abort still closes exactly once, and code after it sees the caller's original deps.
   - Tested by: B-Effect-coreconc01-{03, 59}; B-Scope-coreconc02-02.
-- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again and the listed classes are removed from the op's failure type; the retry defaults and the opt-out are S-core-62.
-  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-13: how the op ends when transient tries are used up; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
-  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed).
+- **S-core-35** **`airlock`.** `airlock({ classify })(call)` is the one way to bring a promise-returning or throwing call into an op (DL-29; the promise-lifting helper is removed). `call` receives the run's own signal (no new controller). A resolved promise is `ok` and the classifier is not called; a rejection, or a synchronous throw inside `call`, goes through `classify` and becomes the typed failure; a classifier that throws is a defect. Without a `transient` list nothing is retried: one call, one result. On abort the op ends with the reason at once, without waiting for the promise and without calling `classify`; the abandoned promise's later result is ignored and its rejection is swallowed. With `transient: [ClassA, …]` (DL-16) a classified error of a listed class is tried again; the listed classes stay in the op's failure type, because the last classified failure is the result when the retries run out (DL-201); the retry defaults and the opt-out are S-core-62.
+  - ⚑ D-61 / Q-B-coreconc01-10; Q-API-core-18 (new): an airlock call builds an op without a name (recommended, not decided).
+  - Decided: DL-29 (29 Nov evening): an inline airlock with a classifier and no transient list replaces the removed helper; DL-54 (30 Nov): transient retry is on by default (DV-14, Q-P3-08, Q-P3-09 closed); DL-201 (3 Dec): the last classified failure is a typed failure when the retries run out (Q-API-core-13 closed).
   - Tested by: B-Deferred-coreconc01-{03, 04}; B-Effect-coreconc01-{12, 13, 61}.
 - **S-core-36** **`shield`.** Inside `shield(op)` the signal never aborts: the op runs to completion, including later steps, recovery inside it and releases. If the caller is aborted meanwhile, the caller stays pending until the shielded op finishes and then ends `aborted` with the caller's reason; the shielded value or typed failure is dropped, and recovery placed outside the shield does not run. A defect raised inside the shield wins over the abort. Shielding a spawned child (`group.spawn(shield(child))`) or a whole scope works the same way.
   - ⚑ D-38 / Q-B-coreconc01-06 (recommended, not decided).
@@ -8098,9 +8098,9 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
   - ⚑ Q-API-core-16 (new): should pass-through combinators keep the marker (recommended, not decided).
   - Decided: DL-48 (29 Nov): idempotency is a type that `retry` and `timeout` check (G6 QS-45).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
-- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). `retry: false` turns retry off, and then the listed classes stay in the op's failure type. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
-  - ⚑ Q-API-core-13: how the op ends when the tries are used up; Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
-  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`.
+- **S-core-62** **Airlock transient retry.** With a `transient` list an airlock retries by default: `AIRLOCK_RETRY_TIMES` (3) extra tries; before each, a wait of at most `AIRLOCK_RETRY_BASE_MS` (100) × `AIRLOCK_RETRY_FACTOR` (2) per try, capped at `AIRLOCK_RETRY_MAX_DELAY_MS` (2 000), with full jitter, on the run's clock and random source. `retry: { times, base, factor, maxDelay }` replaces any of the four (the object lives in the user's shared `policies` module, DL-42: the airlock says which errors are transient, the policy says how to retry). When the retries run out, the op returns the last classified failure as a typed failure (`err(last)`), exactly like `retry()`: no defect and no wrapper (DL-201). `retry: false` turns retry off. The listed classes are in the op's failure type in both cases. Only classes whose instances carry `transient: true` may be listed (compile error otherwise; lint `no-unsafe-transient`). A SQL deadlock or serialization failure is transient only on the airlock around the whole transaction. An abort during a wait ends the op at once. Code migrated from Effect is written with `retry: false`.
+  - ⚑ Q-API-core-17 (new): the flag is an instance field (recommended, not decided).
+  - Decided: DL-54 (30 Nov): defaults, opt-out, `transient` flag (Q-P3-08, Q-P3-09, Q-P3-19 closed); DL-42 (29 Nov): shared policies module; DL-56 (30 Nov): the migration writes `retry: false`; DL-201 (3 Dec): the typed ending when the retries run out (Q-API-core-13 closed).
   - Tested by: no behaviour statement yet (conformance test to be written from this rule).
 - **S-core-63** **Platform feature check.** The first time a core function needs a platform feature (`AbortController`, `AbortSignal` with `any`, `timeout` and `throwIfAborted`, `Symbol.asyncDispose`), it checks that the feature exists. A missing one is a `TypeError` thrown by that call, whose message names the feature, the function that needed it and the fix: `import '@better-effect/core/shim'` as the first import of the entry file. The check runs once per feature and costs nothing afterwards. Core fails closed: it never continues with a missing feature.
   - Decided: DL-62 (30 Nov): feature check with a fix message naming the shim (Q-P3-32 closed).
@@ -8604,7 +8604,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
-| Q-API-core-13 (new, propagation pass) | DL-16 removes `transient` classes from the op's failure type. How does the op end when the transient tries are used up? | A defect carrying the last classified transient error (the type has no room for it) | A typed `TransientExhausted { last, attempts }` failure added to the airlock's union (+1 export, visible to `recover`); or the transient classes stay in the union and only the retry is automatic. DV-14 and Q-P3-08 are decided (DL-54: retry on by default, `retry: false` keeps the classes in the union); the ending after the last try is still open |
+| Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |
 | Q-API-core-14 (new, pass 4) | DL-62 gives one result type with four kinds. An op called directly, `settle` and `allSettled` can only produce `ok` and `failure` (a defect or an abort rejects there). Should their types say so? | No: they are typed `Result<A, E>` like everything else (one type to learn); code branches with `r.kind === 'failure'` | Type them `Ok<A> \| Err<E>`: `if (r.kind !== 'ok') r.error` then compiles without a second check, at the price of a second spelling in hovers |
 | Q-API-core-15 (new, pass 4) | DL-46: for a logger the `errors` list becomes a native `AggregateError` (siblings) or `SuppressedError` (cleanup). Which function does the conversion, and does `unwrap` throw that native error when the result carries `errors`? | No new export yet. `unwrap` throws the primary ending unchanged and attaches nothing; the conversion is written out in the logging recipe (`@better-effect/opentelemetry` records one event per entry, S-otel-13) | A core `toError(result)` (+1 export) that `unwrap` also uses: the thrown value then differs from the original defect object when `errors` is present |
 | Q-API-core-16 (new, pass 4) | `idempotent(op)` marks one op; `timeout` keeps the marker. Should `map`, `tap`, `provide`, `shield`, `withSpan` and the other pass-through combinators keep it too? | No: only `timeout` keeps it; the op that is retried is marked (`retry(idempotent(…))`). An unmarked op is refused, never silently accepted | Keep it through every combinator that does not add a call: fewer re-marks, 10 more overloads, slower hovers (QG-05) |
@@ -8633,7 +8633,8 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | D-01 field names of the result; D-02 `settle`; D-03 `TimeoutLimitError` | **open** (user-owned) | rows above |
 | Q-P3-14 inbound form of `airlock`; Q-P3-17 | **open** | `airlock` is outbound only here |
 | DL-19 `yieldNow`, DL-20 `liveOps` | decided 29 Nov, **not yet in this spec** (on neither propagation list) | reported as not done |
-| Q-API-core-13 to Q-API-core-20 | **open** (this spec's own) | rows above |
+| DL-201 the ending when the airlock retries run out (Q-API-core-13 closed) | decided 3 Dec, applied | `airlock` in §3, S-core-35, S-core-62 |
+| Q-API-core-14 to Q-API-core-20 | **open** (this spec's own) | rows above |
 
 ### 8.2a State after the propagation pass (29 Nov evening)
 
@@ -9645,7 +9646,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (12 runtime, 19 type-only)
+### 2.1 Exports (15 runtime, 20 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9653,13 +9654,17 @@ flowchart TD
 | `repeat` | function | Runs an op again after each success until `until`, `times`, the policy, a failure or the signal stops it; returns the last value | stable | 13 (C01:114, C01:121, C04:90, C08:1222, C08:1223, C08:1226, … (+7)) | S-schedule-02, S-schedule-09, S-schedule-10, S-schedule-17 | 13 |
 | `fallback` | function | Tries the op under each step's deps in order, retrying inside each step; failover only after exhaustion (N-C09-01) | beta | 6 (C08:1152, C09:19, C09:23, C09:25, C09:689, C12:509) | S-schedule-13, S-schedule-14, S-schedule-15, S-schedule-16 | 9 |
 | `exponential` | function | `base * factor ** (attempt - 1)`, capped at `maxDelay`; never stops by itself | stable | 11 (C01:114, C01:122, C01:123, C01:150, C08:1147, C09:759, … (+5)) | S-schedule-05 | 3 |
-| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()` | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
+| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()`; an optional `range` (deprecated, kept for Effect behaviour) gives a band instead | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
 | `maxElapsed` | function | Stops when `elapsed` exceeds the limit (inclusive at the limit) | stable | 4 (C09:759, C11:220, C11:242, C11:254) | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_FACTOR` | const | Default `factor` of `exponential`: 2 (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_MAX_DELAY` | const | Default `maxDelay` of `exponential`: `Infinity`, no cap (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
 | `StepUnavailable` | class (NamedError) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
+| `DEFAULT_RETRY_AFTER` | const | Named default of `retryAfter`: reads the failure's own non-negative finite `retryAfter` field, in ms, else `undefined` (CC-15) | stable | 0 | S-schedule-04 | 4 |
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
-| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
+| `JitterRange` | type | `{ min, max }`, the multipliers of the `jitter` band; deprecated, kept for Effect behaviour (DL-371) | stable | 0 | S-schedule-05 | 3 |
+| `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, retryAfter?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
 | `RepeatOptions` | type | `{ times?, delay? \| policy?, until?, onAttempt? }` | stable | 1 (C08:1220) | S-schedule-02, S-schedule-09 | 5 |
@@ -9678,11 +9683,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 12 | within budget, 0 to spare |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
+| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 15 | — |
+| Type-only exports | no limit (DL-356) | 20 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
+- Runtime list: `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY`, `exponential`, `jitter`, `maxElapsed`, `DEFAULT_RETRY_AFTER`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -9698,7 +9703,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 7 (proposed budget 12, Q-API-schedule-04). Type-only exports: 15.
+ * Runtime exports: 15 (no export limit, DL-356). Type-only exports: 20.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -9763,6 +9768,18 @@ export interface ExponentialOptions {
   readonly maxDelay?: number;
 }
 
+/** Default growth factor of `exponential`: each wait is twice the one before. */
+export declare const DEFAULT_EXPONENTIAL_FACTOR: 2;
+
+/** Default longest wait of `exponential`: `Infinity`, so there is no cap. */
+export declare const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
+/** A band of multipliers for `jitter`: deprecated, kept for Effect behaviour in migrated code. */
+export interface JitterRange {
+  readonly min: number;
+  readonly max: number;
+}
+
 /**
  * `base * factor ** (attempt - 1)`, capped at `maxDelay`. Never stops by itself: the number of
  * runs is bounded by `times` (⚑ Q-API-schedule-02: `max` in old snippets meant a count).
@@ -9771,11 +9788,11 @@ export interface ExponentialOptions {
 export declare function exponential(options: ExponentialOptions): Policy<unknown, unknown>;
 
 /**
- * Full jitter: each delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
- * a value in [0, d). A stop stays a stop; a delay never becomes a stop.
- * ⚑ D-52 / Q-B-coreconc03-11 (full jitter where PT-20 is silent; recommended, not decided).
+ * Full jitter: each valid delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
+ * a value in [0, d). A stop or unusable delay passes through unchanged. A supplied range keeps
+ * Effect's multiplier band for migrated code (DL-371, Q285 A).
  */
-export declare function jitter<E, A>(policy: Policy<E, A>): Policy<E, A>;
+export declare function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
 
 /**
  * Stops once `info.elapsed` is greater than `ms`; at `elapsed === ms` the wrapped policy still
@@ -9845,6 +9862,12 @@ export type Spacing<E, A> =
   | { readonly delay?: number; readonly policy?: never }
   | { readonly delay?: never; readonly policy?: Policy<E, A> };
 
+/**
+ * The default reader of the `retryAfter` option of `retry` (CC-15: a named default): the failure's
+ * own `retryAfter` field, in ms, when it is a non-negative finite number, else `undefined`.
+ */
+export declare const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
 /** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
 export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
@@ -9868,9 +9891,10 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
    * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
    * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
-   * to a retry with no policy. Default: the failure's own `retryAfter` field when it is a
-   * non-negative finite number, else no hint. `false` turns the hint off.
-   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfter`, and whether a hint is capped.
+   * to a retry with no policy. Default: `DEFAULT_RETRY_AFTER`, which reads the failure's own
+   * `retryAfter` field when it is a non-negative finite number, else gives no hint.
+   * `false` turns the hint off.
+   * ⚑ Q-API-schedule-08: DL-168 decided the field name `retryAfter`; whether a hint is capped is open.
    */
   readonly retryAfter?: false | ((error: E) => number | undefined);
   /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */
@@ -10129,7 +10153,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-schedule-03** A policy is called exactly once per decision, never before the first run, with `PolicyInfo`: `attempt` = runs made so far (1 at the first decision, ⚑ D-12 / Q-C08-13), `elapsed` = ms since the first run started (from `clock.monotonic()` when present, else `clock.now()`; both from the run's context clock, ⚑ D-11), `startedAt` = `clock.now()` at the first run (⚑ D-52 / Q-U-P02-40), `error` or `value` of the run just finished, and `random()` = the run's random source (⚑ D-09). The op body does not learn its attempt number from the library (⚑ D-12 / Q-C31-02). A recipe that drives a policy by hand passes the same fields (attempt from 1). B-ids: B-Schedule-coreconc03-02, B-Effect-coreconc01-43 (re-based), B-Stream-coreconc04-58 (re-based).
 - **S-schedule-04** Spacing: `delay: ms` is the constant policy `() => ms`. The wait starts when the previous run has ended (cleanup included), so it is measured from the end of a run, not from its start. `retry` without `delay` or `policy` does not wait: the next try starts at once (decided, DL-33, like Effect; PT-20 backoff is opt-in, `policy: jitter(exponential({ base: 100, maxDelay: 10_000 }))`). Lint `no-instant-network-retry` (warning) flags such a `retry` around an op that calls the network. `repeat` without them waits 0 ms (a yield, S-schedule-09). **`Retry-After` is honoured (DL-33):** when the failure of the run just finished carries a hint (`retryAfter` option; by default its own non-negative finite `retryAfter` field), the wait is the larger of the hint and the spacing's delay, also when no spacing is given; `retryAfter: false` turns this off. **Integer-millisecond timing (DL-33):** every wait is a whole number of ms; a fractional delay from a policy or a hint is rounded up before the wait. A policy result that is negative, `NaN` or `Infinity` is a defect (`RangeError`). B-ids: B-Schedule-coreconc03-08, B-Schedule-coreconc03-04, B-Resource-coreother04-02, B-Resource-coreother04-04.
-- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, ⚑ D-52 / Q-B-coreconc03-11); it never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
+- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. The two defaults are the exported constants `DEFAULT_EXPONENTIAL_FACTOR` and `DEFAULT_EXPONENTIAL_MAX_DELAY` (DL-356). `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, decided: DL-371, Q285 A; Q-B-coreconc03-11). `jitter(policy, { min, max })` replaces it with `Math.floor(d * (min + info.random() * (max - min)))`; this range is deprecated, kept for Effect behaviour in migrated code. A delay that is negative, `NaN` or infinite passes through unchanged, with no draw, so `retry` refuses it (S-schedule-04). `jitter` never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
 
 ### What is retried
 
@@ -10207,7 +10231,7 @@ These statements were written for another answer than the one used here. The beh
 | B-Effect-coreconc01-40 | `retryIf(error)` as the error predicate | `retryOnError: (error) => …`; `retryIf` takes the successful value (G2 §5.1, R3 B-01) | G2; ⚑ D-52 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-43 | Body-visible attempt, 0 for the first run | Attempt is not visible to the body; policy and events count from 1 | ⚑ D-12 / Q-C31-02 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-37 | `until` and `while` options | `until` only | ⚑ D-52 / Q-P03-07 | re-based (final pass, 29 Nov) |
-| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; band is a recipe | ⚑ D-52 / Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
+| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; the band is the deprecated `range` of `jitter`, kept for Effect behaviour | DL-371 (Q285 A); Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-01 | `times: 0` is misuse | `times: 0` is valid (one run); negative, fractional, `NaN` or `Infinity` throw `RangeError` | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-02 | Step `times: 3` = three runs | `times: 2` = three runs | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-03 | Steps with `times: 2` = two runs | `times: 1` per step for the same scenario | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
@@ -10460,7 +10484,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | D-52 | Q-P03-06, Q-P03-07, Q-C01-03, Q-U-P02-40, Q-U-P02-41, Q-B-coreconc01-08, Q-B-coreother02-06..10, Q-B-coreconc03-11 | Generic `Policy<E, A>`; `times` counts retries everywhere; `repeat` has `until` and may be unbounded; events carry `attempt`, `step`, `stepAttempt`, `delay` and a distinct `aborted`; non-retryable is final in `fallback`; full jitter | Option b (`times` = total runs): S-schedule-01, -02, -13 and every example change by one; option c: `PolicyInfo` loses its type parameters and recipes need casts |
 | D-12 | Q-C08-13, Q-C31-02 | `attempt` from 1; body cannot see it | 0-based: `exponential` formula becomes `base * factor ** attempt`; events and spans shift by one |
-| D-22 | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron, breaker or limiter in this package; recipes with docs-defined tags | Option b adds `breaker(op, …)` and `rateLimit(op, …)` with their failure classes (budget allows 5 more runtime exports); option c adds one cron policy |
+| D-22 | Q-C08-08, Q-C22-02, Q-C22-03, Q-B-coreother02-03 | No cron, breaker or limiter in this package; recipes with docs-defined tags | Option b adds `breaker(op, …)` and `rateLimit(op, …)` with their failure classes (no export limit, DL-356); option c adds one cron policy |
 | D-09 | Q-C10-05 | `info.random()` from the run's random source | Without ambient random, `jitter` needs a `random` option and seeded tests pass it explicitly |
 | D-11 | Q-P03-04, Q-C08-05 | Waits and `elapsed` use the context clock (`monotonic` when present) | Real timers only: `fakeClock` tests of every S rule with a delay need real waiting |
 | D-01 | Q-C08-12, Q-U-P02-03 | Event kinds mirror `Result` | Other outcome kinds rename the event kinds |
@@ -10482,7 +10506,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-schedule-08 (new, propagation pass) | How `retry` finds the `Retry-After` hint that DL-33 says it honours | The option `retryAfter?: false \| ((error) => number \| undefined)`; default: the failure's own `retryAfter` field (the name the HTTP client recipe and the AI recipe already use); the wait is the larger of hint and spacing; no cap | A cap (`maxRetryAfter`, named default) so a hostile or broken server cannot park a caller for an hour; or no default reader (the hint is honoured only when `retryAfter` is given) |
 | Q-API-schedule-02 | `exponential({ base, factor, max })` in older snippets: is `max` a count or a delay cap? | Drop `max`; the cap is `maxDelay`, the count is `times` | Keeping `max` as a count duplicates `times` (DL-04) |
 | Q-API-schedule-03 | G2 RT-03 says `withSpan('charge', retry(…))` yields one span per attempt. Should `retry` create spans (an optional dependency on `@opentelemetry/api`), or is the spelling `retry(withSpan('charge.attempt', op))` with the parent span outside? | The latter: zero dependencies; the attempt number reaches the span through `onAttempt` if wanted; RT-03 wording to fix | `retry` gains an optional peer and reads the active span from the context (⚑ D-42) |
-| Q-API-schedule-04 | QG-01 sets a 60-export budget for core only. What is the budget for S2 packages? | 12 runtime exports per package; type-only exports do not count (as ⚑ D-36 for core) | — |
+| Q-API-schedule-04 (**decided 6 Dec, DL-356**) | QG-01 sets a 60-export budget for core only. What is the budget for S2 packages? | None: no package has an export count limit (DL-356). The proposal before it was 12 runtime exports per package | — |
 | Q-API-schedule-05 | Where does an exception thrown by `onAttempt` go? | Dropped; the outcome is unchanged (B-ExecutionPlan-coreother02-05) | Reported through `globalThis.reportError` where it exists |
 | Q-API-schedule-06 | Tag of a failed step deps factory | `StepUnavailable { step, cause }`, added to `E` only when a factory is used | The rejection becomes a defect (no tag, simpler types) |
 | Q-API-schedule-07 | Is a defect reported to `onAttempt` as `failure` or as its own `defect` event? | `defect`, so dashboards do not mix bugs with provider failures (mirrors D-01 outcome kinds) | One `failure` kind with an unknown error |
@@ -10518,7 +10542,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 - Out-of-package statements listed (§4): 35. B-ids cited that do not exist in a behaviour ledger: 0. S rules without a B-id: 1. References to an S rule that does not exist: 0. Statements marked "(re-base)": 10.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - S rules: **18**.
-- Runtime exports in `schedule.d.ts`: **12** (proposed budget 12). Type-only exports: 19. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, KeyValueStore, BreakerOptions, LimiterOptions).
+- Runtime exports in `schedule.d.ts`: **15** (no export limit, DL-356). Type-only exports: 20. Surface table vs `.d.ts` mismatch: 9 (BREAKER_DEFAULTS, CircuitOpen, breaker, RateLimitExceeded, limiter, RetrySafe, KeyValueStore, BreakerOptions, LimiterOptions).
 - `tsc -p phase2/scripts/consistency/tc/schedule.json` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, module preserve / bundler; files schedule.d.ts schedule.typetest.ts schedule.examples.ts; real valibot 1.5.0 and @opentelemetry/api 1.10.0 through paths; all packages together: `node phase2/scripts/consistency/check-all.mjs`): Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 14.
 
 ---
@@ -13458,7 +13482,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 | Area | Exports | Design source |
 |---|---|---|
-| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
+| Fake time for a run | `fakeClock({ now? })` with `advance`, `setTime`, `pending()` | G2 §5.1, CC-04 Time, DL-08, ⚑ D-53 / Q-P03-05, ⚑ D-11 |
 | Repeatable randomness for a run | `seeded(seed)` | ⚑ D-09 / Q-C10-05 (user-owned), Q-B-coreother04-08 |
 | Fake deps | `fakeDeps<D>(partial)`, `Unimplemented` | G2 §5.1, CONVENTIONS ("throws on an unscripted member") |
 | Narrowing assertions | `assertOk(await run(x, deps))`, `assertFailure(await run(x, deps), name?)`: they take a `Result` (the one result type, four kinds, DL-62) | G2 §5.1, DL-27, ⚑ D-53 / Q-C40-03 |
@@ -13508,7 +13532,7 @@ Stability per CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ d
 | Export | Kind | Contract | Stability | Upstream rows replaced (count: top modules) | B-ids |
 |---|---|---|---|---|---|
 | `DEFAULT_FAKE_CLOCK_START` | const | Named default start of a `fakeClock`: epoch ms `0` (CC-15) | beta | 0 | none |
-| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
+| `fakeClock` | function | A core `Clock` that moves only on `advance` / `setTime`; `pending()` deadlines ⚑ D-53 | beta | 7: testing/TestClock (3), testing/index (2), Clock (1), … | 22: B-DateTime-coreother02-{01, 02}; B-Metric-coreother03-02; B-TestClock-coreconc05-{01–16}; B-fakeClock-misc02-{01–03} |
 | `seeded` | function | `() => number` in [0, 1), same seed same sequence ⚑ D-09 | beta | 0 direct; 3 open rows resolved by ⚑ D-09 (C10:585, C10:586, C10:594, §7) | 3: B-Random-coreother04-{01–03} |
 | `fakeDeps` | function | Full deps from scripted parts; unscripted members throw `Unimplemented` | stable | 14: FileSystem (2), Layer (2), chat/ChatTest (2), … | 1: B-Layer-coreconc02-10 |
 | `Unimplemented` | class (defect) | Thrown by a stand-in; `path` names the member ⚑ Q-API-test-04 | beta | 0 | B-Layer-coreconc02-10 |
@@ -13584,9 +13608,10 @@ export interface FakeClockOptions {
  * third-party libraries) are not affected.
  *
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
- * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
+ * the object keeps working (`pending()` on a spread copy reads the live timers of the clock).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided;
+ * DL-250 decided `pending` and `sleep(0)`).
  */
 export interface FakeClock extends Clock {
   /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
@@ -13597,17 +13622,18 @@ export interface FakeClock extends Clock {
    */
   monotonic(): number;
   /**
-   * Registers a sleeper with deadline `monotonic() + ms`. Resolves when a move of the clock
-   * reaches the deadline. `ms <= 0` (or `NaN`) resolves on its own at the next microtask, without
-   * a move. Rejects at once with `signal.reason` when `signal` is already aborted or aborts
-   * later; an aborted sleeper is removed and never stops a later move.
+   * Registers a sleeper with deadline `now() + ms` when `ms` is positive. Resolves when a move
+   * of the clock reaches the deadline. `ms === 0` resolves on the next settle turn (`setImmediate`,
+   * else a `MessageChannel` task), without a move, a virtual timer or `setTimeout`. `ms < 0` and
+   * `NaN` resolve on a host timer turn. Rejects at once with `signal.reason` when `signal` is
+   * already aborted or aborts later; an aborted sleeper is removed and never stops a later move.
    */
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /**
    * Moves the clock forward by `ms`, stepping through each due deadline in order: at each step
-   * `now()` and `monotonic()` read the deadline, the sleepers due then are resolved in the order
-   * they were registered, and woken code runs until it next waits (microtasks drained, one host
-   * macrotask turn). Sleepers registered by woken code during the move are honoured if their
+   * `now()` reads the absolute deadline and `monotonic()` has increased by the elapsed forward
+   * step, the sleepers due then are resolved in the order they were registered, and woken code
+   * runs until it next waits (microtasks drained, one host macrotask turn). Sleepers registered by woken code during the move are honoured if their
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
@@ -13621,10 +13647,11 @@ export interface FakeClock extends Clock {
    */
   setTime(time: Date | number): Promise<void>;
   /**
-   * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
-   * creation), soonest first; ties in registration order. A fresh snapshot on each read.
+   * Deadlines of the sleepers still waiting, as absolute `now()` readings in epoch ms, soonest
+   * first; ties in registration order. Each call returns a new array that later moves of the
+   * clock do not change (DL-250).
    */
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 /**
@@ -13750,7 +13777,7 @@ export declare function assertFailure<E, T extends NameOf<E>>(
 
 `otel-test.typetest.ts` sections 9 to 13:
 
-- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is read-only; durations are numbers (⚑ D-21, user-owned).
+- `fakeClock()` is assignable to core's `Clock` and goes in the `clock` run option; `pending` is a read-only function property; durations are numbers (⚑ D-21, user-owned).
 - `seeded(…)` fits the `random` run option; a seed is a string or a number.
 - `fakeDeps<D>(…)` returns `D`; a scripted member must have the port's type; an unknown dep key and a primitive dep of the wrong type are errors; without a type argument the type comes from the call site (`run(op, fakeDeps({ … }))`).
 - `assertOk` returns the value type; `assertFailure(r, name)` narrows to the class with that `name`; a name that is not in the failure union is an error; passing a promise (a missing `await`) is an error.
@@ -13764,22 +13791,22 @@ Rules are numbered S-test-nn. "Tested by" lists behaviour statements whose `beTa
 - **S-test-01** **Start and isolation.** `fakeClock()` reads epoch 0 (1970-01-01T00:00:00Z) until moved; `fakeClock({ now })` starts at that instant, so `new Date(now())` inside an op is that `Date` and stays there until the clock is moved (advancing 1000 ms gives one second later). Each call creates an independent clock: moving one never moves another, so a test that creates its own clock always starts from the same reading. `monotonic()` starts at 0 for every clock, whatever the start time.
   - ⚑ D-53 / Q-B-coreother02-05 (recommended, not decided).
   - Tested by: B-DateTime-coreother02-01, B-DateTime-coreother02-02, B-fakeClock-misc02-03.
-- **S-test-02** **Waiting needs a move.** A `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
+- **S-test-02** **Waiting needs a move.** A virtual `sleep(0)` resolves on the next settle turn without `advance` or `setTime`. A positive `sleep(ms)` on the clock (directly, through the op context's `sleep`, through `timeout`, through `@better-effect/schedule` delays or a dep that sleeps on the run's clock) stays pending, with no real time passing, until `advance` or `setTime` reaches its deadline; then it resolves and the run continues. A run that has not reached its deadline has no outcome yet.
   - Tested by: B-TestClock-coreconc05-05, B-fakeClock-misc02-01.
-- **S-test-03** **Deadlines.** A sleeper's deadline is `monotonic() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` and `monotonic()` read that deadline, the sleepers due are woken, and their code runs to its next wait before the next step. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
+- **S-test-03** **Deadlines.** A sleeper's deadline is `now() + ms` at the moment `sleep` is called, so the same op run twice computes two deadlines from the clock as it then reads. `advance(ms)` steps through every deadline it passes in order (ties in registration order): at each step `now()` reads that absolute deadline and `monotonic()` has increased by the elapsed forward step, the sleepers due are woken, and their code runs to its next wait before the next step. For example, on a clock that starts at 5 000, sleeps of 1 and 2 minutes wake at `now()` 65 000 and 125 000, with `monotonic()` 60 000 and 120 000. Sleepers registered by woken code during the move are woken in the same move when their deadline falls inside it. When `advance` resolves the clock reads exactly the target.
   - Tested by: B-TestClock-coreconc05-07, B-TestClock-coreconc05-08, B-TestClock-coreconc05-13, B-TestClock-coreconc05-14.
 - **S-test-04** **Aborts and cleared timers leave no trace.** A sleeper whose signal aborts is rejected with the signal's reason and removed at once, so a later move never stops at its deadline and code observing `now()` during the move never sees that value. The same holds for any timer its owner clears through the signal (for example the deadline of a `timeout` whose op finished first).
   - ⚑ D-11 / Q-P03-04 (`timeout` waits on the run's clock; user-owned).
   - Tested by: B-TestClock-coreconc05-03, B-TestClock-coreconc05-04.
-- **S-test-05** **`pending`.** `pending` lists the deadlines of the sleepers still waiting, as `monotonic()` readings (that is, offsets from the clock's creation), soonest first. Two sleeps of 2 minutes and 1 minute started on a fresh clock give `[60_000, 120_000]`. It is a fresh array on every read.
-  - ⚑ D-53 / Q-P03-05; ⚑ Q-API-test-05 (offsets, not wall times; new).
+- **S-test-05** **`pending`.** `pending()` returns a fresh snapshot of the deadlines of the sleepers still waiting, as absolute readings on the `now()` scale in ms, soonest first. On a clock that starts at 5 000, sleeps of 2 minutes and then 1 minute give `[65_000, 125_000]`.
+  - ⚑ D-53 / Q-P03-05; DL-250.
   - Tested by: B-TestClock-coreconc05-01.
 - **S-test-06** **`setTime` and the monotonic reading.** `setTime(time)` forward behaves as `advance(time - now())` and ends with `now()` exactly at `time`; it wakes every sleeper due on the way (a 10-hour sleep has run when `setTime(start + 11 h)` resolves). `setTime` backward moves `now()` back but not `monotonic()`, and wakes nothing; a later forward `setTime` moves `monotonic()` by the forward step only (`advance(2000)`, `setTime(500)`, `setTime(1000)` gives `monotonic()` 2000 then 2000 then 2500). A duration measured with `monotonic()` is therefore unaffected by wall-clock jumps (a one-hour sleep released by `advance(3_600_000)` measures exactly 3 600 000 ms).
   - ⚑ D-11 / Q-C08-05 (monotonic reading on the clock override; user-owned).
   - Tested by: B-TestClock-coreconc05-09, B-TestClock-coreconc05-11, B-DateTime-coreother02-01, B-Metric-coreother03-02.
-- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending` on a spread copy is the snapshot taken by the spread.
+- **S-test-07** **No `this`.** Every member is an own property and none reads `this`: `const { advance } = clock`, a spread copy and an object that inherits from the clock all move the same clock (three `advance(1000)` calls through the three give start + 3000). `pending()` on a spread copy reads the live timers of the clock.
   - Tested by: B-TestClock-coreconc05-10.
-- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). `sleep(ms)` with `ms <= 0` or `NaN` resolves at the next microtask without a move (⚑ Q-API-test-06).
+- **S-test-08** **Misuse is a defect.** `advance(ms)` with a negative, `NaN` or non-finite `ms`, and `setTime(time)` with an invalid `Date` or a non-finite number, throw `RangeError` synchronously and change nothing (DL-27). Only `sleep(0)` resolves on the next settle turn without a move; `sleep(ms)` with a negative or `NaN` `ms` resolves on a host timer turn (DL-250, Q-API-test-06).
   - ⚑ D-53 / Q-P03-05 (recommended, not decided).
   - Tested by: B-TestClock-coreconc05-12.
 - **S-test-09** **What a move waits for.** After waking the sleepers of a step, `advance` and `setTime` let the microtask queue drain and then yield one host macrotask turn before the next step, using the host timer captured when the module was loaded (so a runner's fake timers, `vi.useFakeTimers()`, cannot stall it). Woken code that keeps awaiting settled promises has finished when the move resolves. Woken code that yields to the macrotask queue (`setTimeout(0)`, `scheduler.yield()`) or never ends is not waited for: the move resolves anyway, and other sleepers due inside the move still run. Concurrent `advance` / `setTime` calls are queued and run one after the other.
@@ -13881,7 +13908,7 @@ test("gives up after 30 s", async () => {
   const clock = fakeClock();
   const p = run(timeout(loadUser("u1"), 30_000), { db: slowDb }, { clock });
   await clock.advance(29_999);
-  expect(clock.pending).toEqual([30_000]);
+  expect(clock.pending()).toEqual([30_000]);
   await clock.advance(1);
   expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });
@@ -13974,7 +14001,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 | C30:299 | `testing/index` | package | `@better-effect/test`: `fakeClock` passed as the `clock` run option, `fakeDeps` for everything else; the test runner's own `expect` and spies |
 | C30:300 | `testing/index#TestClock` | package | `const clock = fakeClock(); const p = run(op, deps, { clock }); await clock.advance(60_000); const r = await p` |
 | C30:303 | `testing/TestClock` | package | `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05) |
-| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending` |
+| C30:304 | `testing/TestClock#TestClock` | package | `const clock = fakeClock()`: `clock.advance(ms)`, `clock.setTime(time)`, `clock.pending()` |
 | C30:306 | `testing/TestClock#make` | package | `const clock = fakeClock()` |
 | C40:86 | `vitest/index#effect` | package | `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fak… |
 | C40:88 | `vitest/index#layer` | package | `let deps: Deps; beforeAll(async () => { deps = await buildDeps() }); afterAll(async () => { await deps.db[Symbol.asyncDispose]() })`; per test: `await using deps = await buildDeps()`; fake… |
@@ -13985,7 +14012,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 
 | Ledger row | Upstream export | Disposition now | Question | With the recommended answer |
 |---|---|---|---|---|
-| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending` |
+| C30:305 | `testing/TestClock#TestClock` | open | ⚑ D-53 / Q-P03-05 | `package`: `fakeClock({ now? })` with `advance`, `setTime`, `pending()` |
 | C10:585 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core` + `package`: ambient `random()`; tests pass `{ random: seeded(seed) }` as a run option, not as a dep |
 | C10:586 | `Random#Random` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `core`: `run(op, deps, { random: Math.random })` is the default; tests `{ random: seeded(seed) }` |
 | C10:594 | `Random#withSeed` | open | ⚑ D-09 / Q-C10-05 (user-owned) | `package`: `run(op, deps, { random: seeded(42) })` (the ledger snippet spreads it into deps) |
@@ -14009,7 +14036,7 @@ Rows of the same upstream areas that need nothing from this package (counts by d
 
 | ⚑ | Question | Answer used in this spec | If the user decides otherwise |
 |---|---|---|---|
-| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
+| D-53 / Q-P03-05, Q-C40-03, Q-C40-05, Q-B-coreother02-05 | `fakeClock` surface, assertions, shared deps | `fakeClock({ now? })` at epoch 0 with `advance`, `setTime`, `pending()`; no stall warning; `assertOk`, `assertFailure(result, name)`; suite deps by hand; runner-neutral | (b) `runAll`, a stall warning and vitest-aware suite helpers: +3 or more exports and a runner peer; S-test-10 and S-test-20 change. (c) No assertions: `assertOk` / `assertFailure` go and tests use `toMatchObject` |
 | D-09 / Q-C10-05, Q-U-P03-02 (user-owned) | Ambient `random()` | On the run context; `seeded` here | Random as a declared dep: `seeded` stays, but is passed as `deps.random`; core S-core-31 moves here |
 | D-11 / Q-P03-04, Q-C08-05 (user-owned) | Clock for timeouts; monotonic reading | `timeout` and schedule delays wait on the run's clock; `monotonic()` on the fake | `AbortSignal.timeout` kept: `timeout` cannot be tested with `fakeClock` (S-test-04 second half goes); without `monotonic`, S-test-06 shrinks to wall time |
 | D-41 / Q-C09-06 | Logger | No `fakeLogger`; an array-backed fake through `fakeDeps` | (b) ambient logger: a `fakeLogger()` export here (+1), B-TestConsole-coreother04-01 holds as written |
@@ -14036,8 +14063,8 @@ Batch questions used that R5 does not cover:
 | Q-API-test-02 | What exactly does a move wait for between steps? | Microtasks drained plus one host macrotask turn per step, on a timer captured at module load | Microtasks only: faster, but woken code that crosses one I/O callback is not finished. Or a configurable `drain` hook |
 | Q-API-test-03 | Is the `seeded` sequence a public contract? | Yes, fixed within a major version (snapshots stay stable); number seeds read through `String` | Free to change in minors: tests may only compare runs with each other, never with literals |
 | Q-API-test-04 | Name and shape of the defect of an unscripted member, and which values `fakeDeps` wraps | `Unimplemented` class (runtime export) with `path`; plain-object ports wrapped, deeper stand-ins, `then` and symbols read `undefined` | Type-only name check (−1 export); or throw on read instead of on call (simpler, but breaks `expect` printing and `await`) |
-| Q-API-test-05 | Unit of `pending` | `monotonic()` readings (offsets from creation) | Wall-clock deadlines (`now()` scale): change after a backward `setTime` |
-| Q-API-test-06 | `sleep(0)` on the fake | Resolves without a move | Needs `advance(0)`: zero-delay retries would hang tests |
+| Q-API-test-05 | Unit of `pending` | Decided by DL-250: absolute deadlines in ms on the `now()` scale | `monotonic()` readings (offsets from creation) |
+| Q-API-test-06 | `sleep(0)` on the fake | Decided by DL-250: resolves on the next settle turn without a move | Needs `advance(0)`: zero-delay retries would hang tests |
 | Q-API-test-07 | Export the assertion error class? | No; `name === 'AssertionError'` (runner-neutral) | Export a class (+1); or use `node:assert`'s (not in browsers) |
 | Q-API-test-08 | New, propagation pass: since DL-27 `run` reports four kinds. Are `expectDefect` and `expectAborted` wanted next to `assertOk` and `assertFailure`? | No (as Q-B-misc02-13 assumed): `expect(await run(x)).toMatchObject({ kind: 'defect' })` is one line, and `assertOk` already shows a defect with its original stack as `cause` | +2 exports; S-test-17 changes |
 | Q-API-test-09 | New, pass 4: `unwrap` exists in core (DL-62). Is `assertOk` still needed beside it? | Yes: `assertOk` throws a `TestAssertionError` that names the failure and keeps the argument as `actual`; `unwrap` throws the failure itself. Tests use `assertOk`, edges use `unwrap` | Drop `assertOk` and let tests call `unwrap` (one export less, poorer messages) |

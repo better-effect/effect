@@ -3,14 +3,67 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import { preflightSettingsOf } from '@better-effect/tools-preflight/settings';
+import { checkScript } from './support/ci-workflow-test-support.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const CONFIG_FILE = 'tools/config/preflight/preflight.json';
 const PROJECT_FILE = 'packages/tools/preflight/project.json';
 const ROOT_MANIFEST = 'package.json';
+const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
+const GROUP_TARGETS =
+  /^nx (?:run tools:([\w-]+)|run-many -t ([\w,:-]+) -p tools|affected -t ([\w,:-]+) --base=origin\/main)$/;
+
+interface CiOnlyGate {
+  readonly target: string;
+  readonly reason: string;
+}
+
+interface GateLists {
+  readonly check: readonly string[];
+  readonly groups: readonly string[];
+  readonly ciOnly: readonly CiOnlyGate[];
+}
 
 function settings() {
   return preflightSettingsOf(path.join(REPO_ROOT, CONFIG_FILE));
+}
+
+function namesOf(list: string | undefined): readonly string[] {
+  return (list ?? '').split(',').filter((name) => name !== '');
+}
+
+function targetsOfGroup(args: readonly string[]): readonly string[] {
+  const found = GROUP_TARGETS.exec(args.join(' '));
+  return namesOf(found?.[1] ?? found?.[2] ?? found?.[3]);
+}
+
+function textField(value: unknown, key: string): string {
+  const entry = isRecord(value) ? value[key] : undefined;
+  return typeof entry === 'string' ? entry : '';
+}
+
+function ciOnlyGates(): readonly CiOnlyGate[] {
+  const config: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, CONFIG_FILE), 'utf8'));
+  const listed = isRecord(config) ? config['ciOnly'] : undefined;
+  if (!Array.isArray(listed)) return [];
+  return listed.map((entry: unknown) => ({
+    target: textField(entry, 'target'),
+    reason: textField(entry, 'reason'),
+  }));
+}
+
+function gateListFaults({ check, groups, ciOnly }: GateLists): readonly string[] {
+  const named = ciOnly.map((gate) => gate.target);
+  const neither = check.filter((target) => !groups.includes(target) && !named.includes(target));
+  const both = named.filter((target) => groups.includes(target));
+  const stale = named.filter((target) => !check.includes(target));
+  const silent = ciOnly.filter((gate) => gate.reason.trim() === '');
+  return [
+    ...neither.map((target) => `${target}: in no preflight group and not in ciOnly`),
+    ...both.map((target) => `${target}: in a preflight group and in ciOnly`),
+    ...stale.map((target) => `${target}: in ciOnly and not in pnpm check`),
+    ...silent.map((gate) => `${gate.target}: in ciOnly with no reason`),
+  ];
 }
 
 describe('[preflight-config] the preflight groups of this repository', () => {
@@ -82,5 +135,46 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     expect(Object.keys(rule?.values ?? {})).not.toContain('red');
     const others = (settings()?.groups ?? []).filter((group) => group.name !== 'affected');
     expect(others.every((group) => group.argsByEnv === undefined)).toBe(true);
+  });
+
+  it('[PF-24] every target of pnpm check runs in a preflight group or stands in ciOnly with a reason, and never in both (valid)', () => {
+    const check = namesOf(CHECK_TARGETS.exec(checkScript())?.[1]);
+    const groups = (settings()?.groups ?? []).flatMap((group) => targetsOfGroup(group.args));
+    expect(check).toContain('jscpd');
+    expect(groups).toContain('no-stubs');
+    expect(gateListFaults({ check, groups, ciOnly: ciOnlyGates() })).toStrictEqual([]);
+  });
+
+  it('[PF-25] [regression] the comparison names a missing target, a doubled target, an unknown target and an empty reason (invalid)', () => {
+    const faults = gateListFaults({
+      check: ['lint', 'jscpd', 'red-scope', 'doc-samples'],
+      groups: ['lint', 'red-scope'],
+      ciOnly: [
+        { target: 'red-scope', reason: 'It needs a pull request.' },
+        { target: 'gone', reason: 'It builds every package.' },
+        { target: 'doc-samples', reason: ' ' },
+      ],
+    });
+    expect(faults).toStrictEqual([
+      'jscpd: in no preflight group and not in ciOnly',
+      'red-scope: in a preflight group and in ciOnly',
+      'gone: in ciOnly and not in pnpm check',
+      'doc-samples: in ciOnly with no reason',
+    ]);
+  });
+
+  it('[PF-26] the repository group runs the gates that need no build of every package (valid)', () => {
+    const repository = settings()?.groups.find((group) => group.name === 'repository')?.args ?? [];
+    const targets = targetsOfGroup(repository);
+    const needed = [
+      'generated-paths',
+      'jscpd',
+      'banned-words',
+      'api-changeset',
+      'behaviour-coverage',
+      'lint-rule-rows',
+      'vocabulary',
+    ];
+    expect(needed.filter((target) => !targets.includes(target))).toStrictEqual([]);
   });
 });
