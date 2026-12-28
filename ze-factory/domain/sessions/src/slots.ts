@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf } from '@better-effect/zf-model';
+import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf, jobSlotPart } from '@better-effect/zf-model';
 import type {
   Answer,
   AnswerLine,
@@ -39,7 +39,7 @@ export function slotName(prefix: string, n: number): string {
 }
 
 export function jobSlotName(prefix: string, job: JobName): string {
-  return `${prefix}-${job}`;
+  return `${prefix}-${jobSlotPart(job)}`;
 }
 
 export function whereLabel(slot: string, model: string, extra?: string): string {

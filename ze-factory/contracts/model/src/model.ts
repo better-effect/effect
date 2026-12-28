@@ -37,6 +37,19 @@ export function isJobName(text: unknown): text is JobName {
   return typeof text === 'string' && JOB_NAME_PATTERN.test(text);
 }
 
+const WORKER_LIKE_JOB: Readonly<RegExp> = Object.freeze(/^worker-(?=[1-9]\d*$)/u);
+
+export function jobSlotPart(job: JobName): string {
+  return job.replace(WORKER_LIKE_JOB, 'worker_');
+}
+
+export function ownValue<Value>(
+  record: Readonly<Record<string, Value>>,
+  key: string,
+): Value | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export type WorkState = (typeof WORK_STATE_NAMES)[number];
 export type RunState = WorkState | 'job';
 export type SessionState = 'not-started' | 'ready' | 'cleared' | 'used' | 'needs-person' | 'lost';

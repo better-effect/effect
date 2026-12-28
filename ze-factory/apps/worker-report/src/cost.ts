@@ -13,7 +13,10 @@ import type {
 } from './cost-model.ts';
 
 export const TEAM_SLOT: Readonly<RegExp> = Object.freeze(
-  new RegExp(`^(?:[a-z0-9]+-)?(?:${[...JOB_NAMES, 'desk'].join('|')})$`, 'u'),
+  new RegExp(
+    `^(?:(?:[a-z0-9]+-)?(?:${[...JOB_NAMES, 'desk'].join('|').replaceAll(/worker-(?=[1-9])/gu, 'worker_')})|${JOB_NAMES.join('|')})$`,
+    'u',
+  ),
 );
 export const MARKER_FIELD = '(?<key>[\\w-]+)=(?<value>\\S+)';
 export const COST_DIGITS = 2;

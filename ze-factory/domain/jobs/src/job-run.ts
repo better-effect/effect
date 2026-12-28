@@ -8,7 +8,7 @@ import type { JobMemory, JobPorts } from './job-kit.ts';
 import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
 import { NO_NOTE, jobLine, writeJobOrder } from './job-order.ts';
 import { endPass, failPass } from './job-pass.ts';
-import { freshTiming, isoOf, runIDOf, tried } from '@better-effect/zf-model';
+import { freshTiming, isoOf, ownValue, runIDOf, tried } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 
 function phraseOf(ports: JobPorts, job: JobName): string {
@@ -16,7 +16,7 @@ function phraseOf(ports: JobPorts, job: JobName): string {
 }
 
 function taskFileOf(ports: JobPorts, job: JobName): string {
-  return ports.config.jobTasks[job] ?? '';
+  return ownValue(ports.config.jobTasks, job) ?? '';
 }
 
 export function sendPass(

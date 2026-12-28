@@ -18,7 +18,7 @@ import type {
   SendOutcome,
   EndOutcome,
 } from '@better-effect/zf-sessions';
-import { MINUTE_MS, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import { MINUTE_MS, leaseUntilOf, ownValue, startedAtOf } from '@better-effect/zf-model';
 import { DEFAULT_JOB_MINUTES } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -154,7 +154,7 @@ export function passStartOf(runID: string): number | undefined {
 }
 
 export function minutesOf({ minutes }: JobIntervals, job: JobName): number {
-  return minutes[job] ?? DEFAULT_JOB_MINUTES;
+  return ownValue(minutes, job) ?? DEFAULT_JOB_MINUTES;
 }
 
 export function passLimitMs(minutes: number): number {
