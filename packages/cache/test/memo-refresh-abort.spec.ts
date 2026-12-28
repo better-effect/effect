@@ -1,5 +1,5 @@
 import { op } from '@better-effect/core';
-import type { Op, OpContext } from '@better-effect/core';
+import type { Op, OpContext, RunContext } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { addAbortListener } from 'node:events';
 import { observe } from '../../kernel/test/support/probes.ts';
@@ -231,9 +231,10 @@ describe('cache/memo refresh abort', () => {
     m.set('a', 'old');
     const signals: AbortSignal[] = [];
     const refresh = m.refresh('a');
-    const watched: Op<string> = async (deps, ctx) => {
+    const watched: Op<string> = async (...args) => {
+      const ctx: RunContext | undefined = args.at(-1);
       if (ctx?.signal !== undefined) signals.push(ctx.signal);
-      return await refresh(deps, ctx);
+      return await refresh(...args);
     };
     const first = start(m.refresh('a'));
     const second = start(watched);

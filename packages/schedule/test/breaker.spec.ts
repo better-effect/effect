@@ -2,6 +2,7 @@ import { ok, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
+import { asOp, callWith } from '../../kernel/test/support/call.ts';
 import { defectOf, failureOf, reasonOf } from '../../kernel/test/support/ops.ts';
 import { BREAKER_DEFAULTS, CircuitOpen, breaker, retry } from '../src/index.ts';
 import {
@@ -339,24 +340,27 @@ describe('schedule/breaker', () => {
       'kind',
       { get: () => throwNow(boom) },
     );
-    const returning =
-      (result: Result<number, never>): Op<number> =>
-      async () =>
-        Promise.resolve(result);
-    expect(await guard(returning(defect))({}, { clock })).toBe(defect);
-    expect(await guard(returning(aborted))({}, { clock })).toBe(aborted);
-    await expect(guard(returning(unreadable))({}, { clock })).rejects.toBe(boom);
+    const returning = (result: Result<number, never>): Op<number> =>
+      asOp(async () => Promise.resolve(result));
+    expect(await callWith(guard(returning(defect)), { clock })).toBe(defect);
+    expect(await callWith(guard(returning(aborted)), { clock })).toBe(aborted);
+    await expect(callWith(guard(returning(unreadable)), { clock })).rejects.toBe(boom);
     expect(await call(guard(good().op), clock)).toBe(OPEN);
   });
 
   it('[BRK-50] the op gets the deps and the context of the call', async () => {
     const clock = fakeClock();
     const seen: unknown[] = [];
-    const readsBoth: Op<string, never, { readonly db: string }> = async (deps, ctx) => {
-      seen.push(deps.db, ctx?.attempt, ctx?.clock);
-      return Promise.resolve(ok(deps.db));
-    };
-    const result = await breaker()(readsBoth)({ db: 'main' }, { clock, attempt: 7 });
+    const readsBoth = asOp<string, never, { readonly db: string }>(async (options) => {
+      const db = options?.deps?.db ?? 'missing';
+      seen.push(db, options?.attempt, options?.clock);
+      return Promise.resolve(ok(db));
+    });
+    const result = await callWith(breaker()(readsBoth), {
+      deps: { db: 'main' },
+      clock,
+      attempt: 7,
+    });
     expect(result).toStrictEqual({ kind: 'ok', value: 'main' });
     expect(seen).toStrictEqual(['main', 7, clock]);
   });
