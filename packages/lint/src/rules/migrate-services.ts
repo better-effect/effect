@@ -95,6 +95,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
       let clockRuntimeExports: ReadonlySet<string> = new Set();
       let staticHints: StaticHints = staticHintsOf([], []);
       let memoNames: MemoNames = () => new Set();
+      let reported = new Set<NodeRecord>();
 
       const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
         fixer.replaceTextRange([range[0], range[1]], text);
@@ -183,6 +184,8 @@ export const migrateServicesRule: YagniRule = Object.freeze(
 
       const reportFindings = (findings: RuntimeRewrite['findings']): void => {
         for (const { node, messageId, data } of findings) {
+          if (reported.has(node)) continue;
+          reported.add(node);
           context.report({ node: asNode(node), messageId, data });
         }
       };
@@ -286,6 +289,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
           memoNames = memoNamesOnce(asRecord(program), collectEffectBindings(program));
+          reported = new Set();
           for (const fix of staticFixes(
             context.sourceCode,
             asRecord(program),

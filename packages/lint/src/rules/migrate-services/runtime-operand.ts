@@ -35,3 +35,14 @@ export function movesIntoWrapper(sourceCode: SourceCode, operand: NodeRecord): b
     !readsOuterUse(sourceCode, operand)
   );
 }
+
+export function isSettledName(sourceCode: SourceCode, operand: NodeRecord): boolean {
+  const name = identifierName(operand);
+  if (name === undefined) return false;
+  const declaration = visibleVariable(scopeAt(sourceCode, operand), name)?.defs[0]?.parent;
+  return (
+    declaration?.type === 'VariableDeclaration' &&
+    declaration.kind === 'const' &&
+    declaration.declare !== true
+  );
+}
