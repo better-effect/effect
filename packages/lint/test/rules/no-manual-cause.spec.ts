@@ -1,7 +1,7 @@
 import { noManualCauseRule } from '../../src/rules/no-manual-cause.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 
 const CORE = "import { ok } from '@better-effect/core';";
 const ADDED = "import { ok, causeOf } from '@better-effect/core';";
@@ -48,6 +48,18 @@ function imported(name: string, before: string, after: string, call = RESULT): I
   return reported(name, `${before}\n${value(PAIR)}`, `${after}\n${value(call)}`);
 }
 
+function parenthesized(expression: string): string {
+  return `return (\n${expression}\n);`;
+}
+
+function startingAt(name: string, code: string, line: number, result = 'r'): InvalidCase {
+  return { name, code, output: null, errors: [reportAt('manualCause', line, 1, { result })] };
+}
+
+function helper(name: string): string {
+  return `function ${name}(r: ${ALL}): unknown { ${THREE} }`;
+}
+
 const valid: readonly ValidCase[] = [
   accepted('[NMC-01] mixed calls', value("r.kind === 'defect' ? f(r.defect) : g(r.reason)")),
   accepted('[NMC-02] one payload', value("r.kind === 'defect' ? r.defect : undefined")),
@@ -55,9 +67,29 @@ const valid: readonly ValidCase[] = [
     '[NMC-03] exit codes',
     body(`switch (r.kind) { case 'defect': return 2; case 'aborted': return 3; ${NEVER} }`),
   ),
+  accepted('[NMC-04] helper definition', `export ${helper('causeOf')}`),
   accepted(
-    '[NMC-04] helper definition',
-    `export function causeOf(r: ${ALL}): unknown { ${THREE} }`,
+    '[NMC-75] a function after the exported helper',
+    `export ${helper('causeOf')}\n${helper('other')}`,
+  ),
+  accepted(
+    '[NMC-76] a function before the unexported helper',
+    `${helper('other')}\n${helper('causeOf')}`,
+  ),
+  accepted(
+    '[NMC-77] one kind with the exhaustive default',
+    body(
+      `switch (r.kind) { case 'defect': return r.defect; ${NEVER} }`,
+      "{ kind: 'defect'; defect: unknown }",
+    ),
+  ),
+  accepted(
+    '[NMC-78] type arguments on both calls',
+    value("r.kind === 'defect' ? f<T>(r.defect) : f<T>(r.reason)"),
+  ),
+  accepted(
+    '[NMC-79] optional call on both branches',
+    value("r.kind === 'defect' ? f?.(r.defect) : f?.(r.reason)"),
   ),
   accepted('[NMC-05] distinct results', value("r.kind === 'defect' ? r.defect : s.reason")),
   accepted(
@@ -136,12 +168,18 @@ const EXTRA = "import { causeOf } from '@better-effect/kernel';";
 
 const HIDDEN = `${ALIAS}function outer(read: Function) { ${value(PAIR)} }`;
 const NO_SEMI = SIDE.slice(0, -1);
+const PARTIAL = `${HIDDEN}${value('read(r)')}`;
+const FOREIGN = "import type { Result } from 'other';";
+const SHADOW = 'type Result<A, E> = Foreign<A, E>;';
+const UNSAFE_SWITCH = body(`${TYPED_SWITCH}${THREE}`, 'Result<string, Error>');
+const REASON = "{ kind: 'aborted'; reason: unknown }";
 
 const invalid: readonly InvalidCase[] = [
   imported('[NMC-06] two arms', CORE, ADDED),
-  reported(
+  startingAt(
     '[NMC-07] wrapped chain',
-    `${CORE}${body(`return r.kind === 'failure' ? f(r.error) : ${WRAPPED};`, ALL)}`,
+    `${CORE}${body(parenthesized(`r.kind === 'failure' ? f(r.error) : ${WRAPPED}`), ALL)}`,
+    2,
   ),
   reported(
     '[NMC-08] exhaustive switch',
@@ -161,9 +199,10 @@ const invalid: readonly InvalidCase[] = [
   ),
   imported('[NMC-16] visible alias', ALIAS, ALIAS, 'read(r)'),
   imported('[NMC-17] occupied binding', `${CORE}${LOCAL}`, `${CONFLICT}${LOCAL}`, 'causeOfOp(r)'),
-  reported(
+  startingAt(
     '[NMC-18] inner match after success',
-    `${CORE}${value(`r.kind === 'ok' ? r.value : ${PAIR}`)}`,
+    `${CORE}${body(parenthesized(`r.kind === 'ok' ? r.value :\n${PAIR}`))}`,
+    3,
   ),
   reported(
     '[NMC-19] changing getter',
@@ -206,7 +245,7 @@ const invalid: readonly InvalidCase[] = [
     null,
     'state.result',
   ),
-  reported('[NMC-32] repeated discriminant', `${CORE}${body(`return ${CHAIN};`, ALL)}`),
+  startingAt('[NMC-32] repeated discriminant', `${CORE}${body(parenthesized(CHAIN), ALL)}`, 2),
   reported(
     '[NMC-33] overloaded wrapper',
     `${CORE}declare function f(x: number): number; declare function f(x: string): string;${body(`return ${WRAPPED};`, "{ kind: 'defect'; defect: number } | { kind: 'aborted'; reason: string }")}`,
@@ -286,7 +325,7 @@ const invalid: readonly InvalidCase[] = [
   {
     name: '[NMC-70] only the visible alias is called',
     code: `${HIDDEN}${value(PAIR)}`,
-    output: `${HIDDEN}${value('read(r)')}`,
+    output: PARTIAL,
     errors: [manual(), manual()],
     followUp: true,
   },
@@ -305,12 +344,35 @@ const invalid: readonly InvalidCase[] = [
     `${CORE}use(causeOf);${value(PAIR)}`,
     `${CONFLICT}use(causeOf);${value('causeOfOp(r)')}`,
   ),
-  reported(
+  startingAt(
     '[NMC-74] plain three-way chain with changing kind',
-    `${CORE}let n = 0; const x = { get kind() { return n++ ? 'aborted' : 'defect'; }, defect: 1, reason: 2, error: 3 };const cause = ${CHAIN.replaceAll('r.', 'x.')};`,
-    null,
+    `${CORE}let n = 0; const x = { get kind() { return n++ ? 'aborted' : 'defect'; }, defect: 1, reason: 2, error: 3 };const cause = (\n${CHAIN.replaceAll('r.', 'x.')}\n);`,
+    2,
     'x',
   ),
+  reported(
+    '[NMC-80] optional payload',
+    `${CORE}${body(`return ${PAIR};`, `{ kind: 'defect'; defect?: unknown } | ${REASON}`)}`,
+  ),
+  reported(
+    '[NMC-81] optional tag',
+    `${CORE}${body(`return ${PAIR};`, `{ kind?: 'defect'; defect: unknown } | ${REASON}`)}`,
+  ),
+  reported(
+    '[NMC-82] index signature in place of a payload',
+    `${CORE}${body(`return ${PAIR};`, `{ kind: 'defect'; [key: string]: unknown } | ${REASON}`)}`,
+  ),
+  reported('[NMC-83] third variant for a two-way read', `${CORE}${body(`return ${PAIR};`, ALL)}`),
+  reported('[NMC-84] Result of another package', `${FOREIGN}\n${CORE}${UNSAFE_SWITCH}`),
+  reported(
+    '[NMC-85] local type hides the imported Result',
+    `${TYPES}\n${CORE}function outer() { ${SHADOW} ${UNSAFE_SWITCH} }`,
+  ),
+  reported(
+    '[NMC-86] read in a nested function named causeOf',
+    `function outer() { ${helper('causeOf')} }`,
+  ),
+  reported('[NMC-87] hidden site after the alias was called', PARTIAL),
 ];
 
 runRuleCases(
