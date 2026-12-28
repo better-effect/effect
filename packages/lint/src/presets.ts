@@ -333,9 +333,9 @@ const PRESET_RULE_OPTIONS: Readonly<Record<string, readonly unknown[]>> = Object
   [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze([Object.freeze({ validator: 'zod/mini' })]),
 });
 
-function entryOf(level: RuleLevel, options: readonly unknown[] | undefined): RuleEntry {
+function entryOf(level: Severity, options: readonly unknown[] | undefined): RuleEntry {
   if (options === undefined) return level;
-  const entry: readonly [RuleLevel, ...unknown[]] = [level, ...options];
+  const entry: readonly [Severity, ...unknown[]] = [level, ...options];
   return Object.freeze(entry);
 }
 
