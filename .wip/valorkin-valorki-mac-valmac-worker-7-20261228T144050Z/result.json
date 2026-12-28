@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T144050Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on PR #3999 at f82f54db5f. One critical finding under criterion 3. SP-05 accepts two faults in repeated reply delivery that the original sequence rejected. GREEN should dispute the frozen test for repair by RED. The earlier wire finding is fixed.",
+  "verification": "Compared inputs/body-history.json and the approved plan with inputs/diff.patch, inputs/files-changed.txt and the detached head f82f54db5fd3a2af441f3e4f0bb76b646b075171. The 75 specs and two additions in tools/config/lint/borrowed.ts cover the sweep. Checked specRule, root error severity, the host cases and the rewritten assertions. inputs/frozen-diff.md shows no post-freeze branch edits. inputs/pr-checks.json shows success for static checks, unit, CLI, CLI e2e, all four tools shards, Gates and runtime smoke. The reports in inputs/gate-logs/index.md show 74 files with zero changed-lint findings, 0 clean-room shared lines and successful repository gates. No API, security or measured performance regression found. The wire callback fix matches the resolved thread in inputs/pr-threads.json. At ze-factory/apps/tap-bridge/test/spool-files.spec.ts:168 a fresh bell replaces reuse. The director's inputs/test-report-r1.md and inputs/test-runs/r1-1-reply-reuse-2125.spec.ts.log show two failures in seven scratch comparisons at this head. Only the split schedule accepted once and lost-between. Both schedules agreed on the normal control and four other faults. The frozen test violates criterion 3 and the approved plan permits its repair.",
+  "effects": [
+    {"kind": "review", "file": "bodies/review.json"},
+    {"kind": "resolve-thread", "pr": 3999, "thread": "PRRT_kwDOV_i25c7JRQ_Q"},
+    {"kind": "comment", "on": "pr", "marker": "verdict-changes-requested", "bodyFile": "bodies/verdict.md"},
+    {"kind": "verdict-status", "state": "failure", "description": "CHANGES REQUESTED round 3 by gpt-6.3-astra"},
+    {"kind": "swap-state-label", "from": "code-review", "to": "green", "row": "code-changes"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
