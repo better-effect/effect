@@ -5,7 +5,6 @@ import {
   FREEZE_CALLEE,
   GLOBAL_OBJECT_NAME,
   isGlobalObject,
-  keyOf as syntaxKeyOf,
   unwrap,
 } from './module-state-syntax.ts';
 
@@ -57,7 +56,7 @@ export function bare(node: ESTree.Node): ESTree.Node {
 }
 
 export function keyOf(member: ESTree.MemberExpression): string | undefined {
-  return syntaxKeyOf(member, bare(member.property));
+  return propertyKey({ computed: member.computed, key: member.property });
 }
 
 function isTypeImport({ node, parent }: Definition): boolean {
@@ -160,6 +159,13 @@ function propertyKey({
   return !computed && target.type === 'Identifier' ? target.name : undefined;
 }
 
+function partKey(part: Pick<ESTree.ObjectProperty, 'computed' | 'key'>): string | undefined {
+  const target = bare(part.key);
+  return target.type === 'Literal' && typeof target.value === 'number'
+    ? String(target.value)
+    : propertyKey(part);
+}
+
 function partsOf(
   node: ESTree.ArrayExpression | ESTree.ObjectExpression,
 ): readonly (ESTree.ArrayExpressionElement | ESTree.ObjectPropertyKind)[] {
@@ -178,7 +184,7 @@ function itemValues(
   if (element === null) return [{ node: undefined, seen }];
   if (element.type !== 'SpreadElement') return valuesOf({ node: element, seen }, sourceCode);
   return valuesOf({ node: element.argument, seen }, sourceCode).flatMap((list) =>
-    contentsOf(list, sourceCode),
+    listedRows(list, sourceCode),
   );
 }
 
@@ -200,7 +206,7 @@ function partLookup(
   if (part.type === 'SpreadElement') {
     return spreadLookup({ node: part.argument, seen }, key, sourceCode);
   }
-  const name = propertyKey(part);
+  const name = partKey(part);
   const isUnreadable = name === undefined;
   const values =
     isUnreadable || name === key ? valuesOf({ node: part.value, seen }, sourceCode) : [];
@@ -241,7 +247,7 @@ function keysOf({ node, seen }: Value, sourceCode: SourceCode): readonly string[
         keysOf(owner, sourceCode),
       );
     }
-    return propertyKey(part) ?? [];
+    return partKey(part) ?? [];
   });
   return [...new Set(keys)];
 }
@@ -358,7 +364,7 @@ function patternValues(
       (part) => part.type === 'Property' && isBoundIn(part.value, name),
     );
     if (property?.type === 'Property') {
-      const key = propertyKey(property);
+      const key = partKey(property);
       const inner = held.flatMap((owner) => memberValues(owner, key, sourceCode));
       return patternValues(property.value, name, inner, sourceCode);
     }
@@ -390,40 +396,64 @@ function frozenArgument(node: ESTree.Node, sourceCode: SourceCode): ESTree.Node 
   return builtInName(node.callee, sourceCode) === FREEZE_CALLEE ? argument : undefined;
 }
 
-function entryRow(seen: ReadonlySet<Variable>, values: readonly Value[]): Value {
-  return { node: undefined, seen, items: [[{ node: undefined, seen }], values] };
+function entryRow(
+  seen: ReadonlySet<Variable>,
+  values: readonly Value[],
+  keys: readonly Value[] = [{ node: undefined, seen }],
+): Value {
+  return { node: undefined, seen, items: [keys, values] };
 }
 
-function objectListingRows(
-  owner: Value,
-  listing: 'Object.values' | 'Object.entries',
+function collectionOf({ node }: Value, sourceCode: SourceCode): string | undefined {
+  if (node?.type !== 'NewExpression') return undefined;
+  const name = builtInName(node.callee, sourceCode);
+  return COLLECTIONS.includes(name) ? name : undefined;
+}
+
+function mapViewRows(
+  rows: readonly Value[],
+  method: string,
   sourceCode: SourceCode,
 ): readonly Value[] {
-  if (owner.node?.type !== 'ObjectExpression') return [unknownValue(owner, sourceCode)];
-  const values = keysOf(owner, sourceCode).flatMap((key) => {
-    const value = namedValues(owner, key, sourceCode);
-    if (listing === 'Object.values') return value;
-    return [entryRow(owner.seen, value)];
-  });
-  return hasUnknownObjectValue(owner, sourceCode)
-    ? [...values, { node: undefined, seen: owner.seen }]
-    : values;
+  if (method === 'entries') return rows;
+  const index = method === 'keys' ? 0 : 1;
+  return rows.flatMap((pair) => elementValues(pair, index, sourceCode));
 }
 
-function arrayMethodRows(
+function listViewRows(
+  { seen }: Value,
+  rows: readonly Value[],
+  method: string,
+  isSet: boolean,
+): readonly Value[] {
+  if (method === 'values' || (isSet && method === 'keys')) return rows;
+  if (method === 'keys') return [{ node: undefined, seen }];
+  return rows.map((row) => entryRow(seen, [row], isSet ? [row] : undefined));
+}
+
+function methodRowsOf(owner: Value, method: string, sourceCode: SourceCode): readonly Value[] {
+  const rows =
+    owner.node?.type === 'ArrayExpression'
+      ? contentsOf(owner, sourceCode)
+      : keptRows(owner, sourceCode);
+  if (rows === undefined) return [unknownValue(owner, sourceCode)];
+  if (method === 'toReversed' || method === 'toSorted') return rows;
+  const collection = collectionOf(owner, sourceCode);
+  if (collection === 'Map') return mapViewRows(rows, method, sourceCode);
+  return listViewRows(owner, rows, method, collection === 'Set');
+}
+
+function methodRows(
   callee: ESTree.Node,
   seen: ReadonlySet<Variable>,
   sourceCode: SourceCode,
 ): readonly Value[] | undefined {
   if (callee.type !== 'MemberExpression') return undefined;
-  const method = keyOf(callee);
-  if (method !== 'values' && method !== 'entries') return undefined;
-  return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) => {
-    if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
-    const elements = contentsOf(owner, sourceCode);
-    if (method === 'values') return elements;
-    return elements.map((value) => entryRow(owner.seen, [value]));
-  });
+  const method = keyOf(callee) ?? '';
+  if (method === 'map' || !SAME_LENGTH_METHODS.includes(method)) return undefined;
+  return valuesOf({ node: callee.object, seen }, sourceCode).flatMap((owner) =>
+    methodRowsOf(owner, method, sourceCode),
+  );
 }
 
 function callRows(
@@ -433,32 +463,44 @@ function callRows(
 ): readonly Value[] | undefined {
   const [input] = node.arguments;
   const listing = builtInName(node.callee, sourceCode);
-  if (listing !== 'Object.values' && listing !== 'Object.entries') {
-    return arrayMethodRows(bare(node.callee), seen, sourceCode);
+  const isObjectRows = listing === 'Object.values' || listing === 'Object.entries';
+  if (!isObjectRows && !isPromiseAll(node.callee, sourceCode)) {
+    return methodRows(bare(node.callee), seen, sourceCode);
   }
   if (input === undefined || input.type === 'SpreadElement') return undefined;
+  return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) => {
+    if (!isObjectRows) return listedRows(owner, sourceCode);
+    const values = contentsOf(owner, sourceCode);
+    if (listing === 'Object.values') return values;
+    return values.map((value) => entryRow(owner.seen, [value]));
+  });
+}
+
+function collectionRows(list: Value, sourceCode: SourceCode): readonly Value[] | undefined {
+  const { node, seen } = list;
+  if (node?.type !== 'NewExpression' || collectionOf(list, sourceCode) === undefined) {
+    return undefined;
+  }
+  const [input] = node.arguments;
+  if (input === undefined || input.type === 'SpreadElement') return undefined;
   return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) =>
-    objectListingRows(owner, listing, sourceCode),
+    listedRows(owner, sourceCode),
   );
 }
 
-function setRows(
-  { callee, arguments: [input] }: ESTree.NewExpression,
-  seen: ReadonlySet<Variable>,
-  sourceCode: SourceCode,
-): readonly Value[] | undefined {
-  if (input === undefined || input.type === 'SpreadElement') return undefined;
-  if (builtInName(callee, sourceCode) !== 'Set') return undefined;
-  return valuesOf({ node: input, seen }, sourceCode).flatMap((owner) => rowsOf(owner, sourceCode));
+function keptRows(list: Value, sourceCode: SourceCode): readonly Value[] | undefined {
+  const { node, seen } = list;
+  if (node?.type === 'CallExpression') return callRows(node, seen, sourceCode);
+  return collectionRows(list, sourceCode);
+}
+
+function listedRows(list: Value, sourceCode: SourceCode): readonly Value[] {
+  return keptRows(list, sourceCode) ?? contentsOf(list, sourceCode);
 }
 
 function rowsOf(list: Value, sourceCode: SourceCode): readonly Value[] {
-  const { node, seen } = list;
-  let rows: readonly Value[] | undefined;
-  if (node?.type === 'CallExpression') rows = callRows(node, seen, sourceCode);
-  if (node?.type === 'NewExpression') rows = setRows(node, seen, sourceCode);
-  if (rows === undefined) return memberValues(list, undefined, sourceCode);
-  return rows.length === 0 ? [{ node: undefined, seen }] : rows;
+  const rows = listedRows(list, sourceCode);
+  return rows.length === 0 ? [{ node: undefined, seen: list.seen }] : rows;
 }
 
 function valuesFromConditional(
@@ -490,16 +532,6 @@ function valuesOf({ node, seen }: Value, sourceCode: SourceCode): readonly Value
     : valuesOf({ node: frozen, seen }, sourceCode);
 }
 
-function hasUnknownObjectValue(owner: Value, sourceCode: SourceCode): boolean {
-  if (owner.node?.type !== 'ObjectExpression') return true;
-  return owner.node.properties.some((part) => {
-    if (part.type !== 'SpreadElement') return propertyKey(part) === undefined;
-    return valuesOf({ node: part.argument, seen: owner.seen }, sourceCode).some(
-      (spread) => spread.node?.type !== 'ObjectExpression',
-    );
-  });
-}
-
 function firstHasRows(
   args: readonly ESTree.Argument[],
   seen: ReadonlySet<Variable>,
@@ -511,6 +543,12 @@ function firstHasRows(
     first.type !== 'SpreadElement' &&
     isFixedValue({ node: first, seen }, sourceCode)
   );
+}
+
+function isPromiseAll(callee: ESTree.Node, sourceCode: SourceCode): boolean {
+  const member = bare(callee);
+  if (member.type !== 'MemberExpression' || keyOf(member) !== 'all') return false;
+  return isPromiseJoin(member, sourceCode);
 }
 
 function isPromiseJoin(callee: ESTree.Node, sourceCode: SourceCode): boolean {

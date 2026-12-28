@@ -31,10 +31,8 @@ export function unwrap(node: ESTree.Node): ESTree.Node {
   return isNode(inner) ? unwrap(inner) : node;
 }
 
-export function keyOf(
-  member: ESTree.MemberExpression,
-  property: ESTree.Node = member.property,
-): string | undefined {
+export function keyOf(member: ESTree.MemberExpression): string | undefined {
+  const { property } = member;
   if (!member.computed) return property.type === 'Identifier' ? property.name : undefined;
   return property.type === 'Literal' && typeof property.value === 'string'
     ? property.value
