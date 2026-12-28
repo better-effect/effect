@@ -13,6 +13,7 @@ const OLD_CONFIG = path.join(REPO_ROOT, 'tools/scripts/clean-room-jscpd.json');
 const RELATIVE_SPECIFIER = /\bfrom\s+['"](\.[^'"]*)['"]/g;
 const STUB_NAME = 'notImplemented';
 const MAX_SOURCE_LINES = 400;
+const REMOVED_TEXTS: readonly string[] = ['CleanRoomExit', 'args[index]'];
 
 async function readManifest(root: string, file: string): Promise<unknown> {
   const full = path.join(root, file);
@@ -41,12 +42,13 @@ function lineCount(file: string): number {
 }
 
 describe('clean-room package', () => {
-  it('[CRP-01] the manifest is private and lists only the kernel, the tools io package and jscpd (valid)', async () => {
+  it('[CRP-01] [regression] the manifest is private and lists only the kernel, the entry package, the tools io package and jscpd (valid)', async () => {
     const data = await readManifest(PACKAGE_ROOT, 'package.json');
     expect(field(data, 'name')).toBe('@better-effect/tools-clean-room');
     expect(field(data, 'private')).toBe(true);
     expect(keysOf(field(data, 'dependencies'))).toStrictEqual([
       '@better-effect/kernel',
+      '@better-effect/tools-entry',
       '@better-effect/tools-io',
       'jscpd',
     ]);
@@ -105,5 +107,17 @@ describe('clean-room package', () => {
       (file) => lineCount(file) > MAX_SOURCE_LINES,
     );
     expect(long.map((file) => path.relative(PACKAGE_ROOT, file))).toStrictEqual([]);
+  });
+
+  it('[CRP-07] the entry is one runTool call and no argument loop or exit class is left', () => {
+    const statements = readFileSync(path.join(PACKAGE_ROOT, 'src/main.ts'), 'utf8')
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('import '));
+    expect(statements).toStrictEqual(['runTool(checkCleanRoom, EXIT_CODES);']);
+    const left = sourceFiles(path.join(PACKAGE_ROOT, 'src')).filter((file) => {
+      const text = readFileSync(file, 'utf8');
+      return REMOVED_TEXTS.some((removed) => text.includes(removed));
+    });
+    expect(left.map((file) => path.relative(PACKAGE_ROOT, file))).toStrictEqual([]);
   });
 });
