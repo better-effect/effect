@@ -56,7 +56,7 @@ const TEMPLATE_RULE = 'be/airlock-differs-from-template';
 
 describe('checks for an airlock library', () => {
   it(
-    '[CAL-01] strict lint reports app airlocks and accepts library airlocks',
+    '[CAL-01] [regression] strict lint reports app airlocks and accepts library airlocks',
     async () => {
       const source = [
         "import { airlock } from '@better-effect/core';",
@@ -81,7 +81,7 @@ describe('checks for an airlock library', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CAL-02] CK-06 reads classify files from the library airlocks folder', async () => {
+  it('[CAL-02] [regression] CK-06 reads classify files from the library airlocks folder', async () => {
     const world = fakeWorld({
       files: {
         '/p/nx.json': '{}',
@@ -91,7 +91,7 @@ describe('checks for an airlock library', () => {
     await expect(valueOfOp(checkAirlocks(PROJECT, world.ports))).resolves.toHaveLength(1);
   });
 
-  it('[CAL-03] duplicate scanning includes the library folder', async () => {
+  it('[CAL-03] [regression] duplicate scanning includes the library folder', async () => {
     const world = fakeWorld({
       files: {
         '/p/nx.json': '{}',
@@ -131,7 +131,7 @@ describe('checks for an airlock library', () => {
   });
 
   it(
-    '[CAL-04] check --fix --yes applies no edit to a generated airlock of the library and names it',
+    '[CAL-04] [regression] check --fix --yes applies no edit to a generated airlock of the library and names it',
     async () => {
       const held = OLD_VERSION_LINE + SLEEPS;
       const dir = await makeProject({
@@ -157,7 +157,7 @@ describe('checks for an airlock library', () => {
   );
 
   it(
-    '[CAL-05] an edited airlock of the library is one warning with the library path',
+    '[CAL-05] [regression] an edited airlock of the library is one warning with the library path',
     async () => {
       const template = TEMPLATES['airlocks/unknown.ts'].text({
         importStyle: 'packages',

@@ -26,7 +26,7 @@ const facts = (overrides: Partial<AirlockPlacementFacts> = {}): AirlockPlacement
 });
 
 describe('airlock placement', () => {
-  it('[APL-01] nx.json with libs patterns gives libs/airlocks', () => {
+  it('[APL-01] [regression] nx.json with libs patterns gives libs/airlocks', () => {
     expect(chooseAirlockPlacement(facts())).toMatchObject({
       kind: 'library',
       folder: 'libs/airlocks',
@@ -35,7 +35,7 @@ describe('airlock placement', () => {
     });
   });
 
-  it('[APL-02] pnpm packages gives packages/airlocks when apps comes first', () => {
+  it('[APL-02] [regression] pnpm packages gives packages/airlocks when apps comes first', () => {
     expect(
       chooseAirlockPlacement(
         facts({ files: ['pnpm-workspace.yaml'], patterns: ['apps/*', 'packages/*'] }),
@@ -43,7 +43,7 @@ describe('airlock placement', () => {
     ).toMatchObject({ kind: 'library', folder: 'packages/airlocks' });
   });
 
-  it('[APL-03] turbo with a workspaces list uses the first non-app pattern', async () => {
+  it('[APL-03] [regression] turbo with a workspaces list uses the first non-app pattern', async () => {
     const world = fakeWorld({
       files: { '/p/package.json': '{}', '/p/turbo.json': '{}', '/p/apps/api/package.json': '{}' },
     });
@@ -58,7 +58,7 @@ describe('airlock placement', () => {
     ).resolves.toMatchObject({ folder: 'modules/airlocks' });
   });
 
-  it('[APL-04] a workspaces object with packages is read', async () => {
+  it('[APL-04] [regression] a workspaces object with packages is read', async () => {
     const world = fakeWorld({
       files: { '/p/package.json': '{}', '/p/apps/api/package.json': '{}' },
     });
@@ -73,13 +73,13 @@ describe('airlock placement', () => {
     ).resolves.toMatchObject({ folder: 'modules/airlocks' });
   });
 
-  it('[APL-05] nx with only packages patterns chooses packages/airlocks', () => {
+  it('[APL-05] [regression] nx with only packages patterns chooses packages/airlocks', () => {
     expect(chooseAirlockPlacement(facts({ patterns: ['packages/*'] }))).toMatchObject({
       folder: 'packages/airlocks',
     });
   });
 
-  it('[APL-06] an apps-only workspace chooses an unlinked libs folder', async () => {
+  it('[APL-06] [regression] an apps-only workspace chooses an unlinked libs folder', async () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{"name":"@acme/root"}',
@@ -92,11 +92,11 @@ describe('airlock placement', () => {
     ).resolves.toMatchObject({ folder: 'libs/airlocks', isLinked: false });
   });
 
-  it('[APL-07] single app uses the root placement', () => {
+  it('[APL-07] [regression] single app uses the root placement', () => {
     expect(chooseAirlockPlacement(facts({ layout: 'single-app' }))).toStrictEqual(ROOT_AIRLOCKS);
   });
 
-  it('[APL-08] existing airlocks package keeps its name and invalid names stay unlinked', () => {
+  it('[APL-08] [regression] existing airlocks package keeps its name and invalid names stay unlinked', () => {
     expect(
       chooseAirlockPlacement(
         facts({ packages: [{ folder: 'tools/airlocks', name: '@acme/airlocks', isApp: false }] }),
@@ -109,7 +109,7 @@ describe('airlock placement', () => {
     ).toMatchObject({ folder: 'tools/airlocks', isLinked: false });
   });
 
-  it('[APL-09] an existing root airlocks folder stays in use', async () => {
+  it('[APL-09] [regression] an existing root airlocks folder stays in use', async () => {
     const expected = {
       kind: 'app-folder',
       folder: 'airlocks',
@@ -132,7 +132,7 @@ describe('airlock placement', () => {
     ).resolves.toStrictEqual(expected);
   });
 
-  it('[APL-10] single-app override wins in a monorepo', async () => {
+  it('[APL-10] [regression] single-app override wins in a monorepo', async () => {
     expect(chooseAirlockPlacement(facts({ override: 'single-app' }))).toStrictEqual(ROOT_AIRLOCKS);
     const manifest = { name: 'acme', 'better-effect': { init: { layout: 'single-app' } } };
     const world = fakeWorld({
@@ -143,7 +143,7 @@ describe('airlock placement', () => {
     ).resolves.toStrictEqual(ROOT_AIRLOCKS);
   });
 
-  it('[APL-12] invalid and excluded pnpm patterns and non-text entries are ignored', () => {
+  it('[APL-12] [regression] invalid and excluded pnpm patterns and non-text entries are ignored', () => {
     expect(
       chooseAirlockPlacement(
         facts({
@@ -160,7 +160,7 @@ describe('airlock placement', () => {
     ).toStrictEqual(['apps/*']);
   });
 
-  it('[APL-11] broken manifests and marker files give each table placement', async () => {
+  it('[APL-11] [regression] broken manifests and marker files give each table placement', async () => {
     const libraryPlacement = (
       evidence: string,
       name: string,
@@ -244,7 +244,7 @@ describe('airlock placement', () => {
     }
   });
 
-  it('[APL-13] a port that throws leaves loadProject working and gives the root placement', async () => {
+  it('[APL-13] [regression] a port that throws leaves loadProject working and gives the root placement', async () => {
     const world = fakeWorld({
       files: { '/p/package.json': '{"name":"@acme/root"}', '/p/nx.json': '{}' },
     });
@@ -271,7 +271,7 @@ describe('airlock placement', () => {
     ).rejects.toThrow(/read failed/);
   });
 
-  it('[APL-14] init prints the placement line after react and before kit', async () => {
+  it('[APL-14] [regression] init prints the placement line after react and before kit', async () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{"name":"@acme/root"}',
@@ -289,7 +289,7 @@ describe('airlock placement', () => {
     expect(airlocksIndex).toBeLessThan(kitIndex);
   });
 
-  it('[APL-15] init lines cover a single app, an unlinked library and a library without a name', () => {
+  it('[APL-15] [regression] init lines cover a single app, an unlinked library and a library without a name', () => {
     expect(airlocksLine(ROOT_AIRLOCKS)).toBe(
       'init: airlocks = airlocks (evidence: single-app layout)',
     );
@@ -323,7 +323,7 @@ describe('airlock placement', () => {
     );
   });
 
-  it('[APL-16] placement uses the root, workspace, unscoped and fallback names', () => {
+  it('[APL-16] [regression] placement uses the root, workspace, unscoped and fallback names', () => {
     expect(chooseAirlockPlacement(facts({ manifest: { name: '@acme/root' } }))).toMatchObject({
       name: '@acme/airlocks',
     });
@@ -343,7 +343,7 @@ describe('airlock placement', () => {
     });
   });
 
-  it('[APL-17] pnpm package patterns support block and flow forms with comments', () => {
+  it('[APL-17] [regression] pnpm package patterns support block and flow forms with comments', () => {
     expect(
       workspacePatterns({ name: 'root' }, 'packages:\n  - "apps/*" # apps\n  - libs/*\n'),
     ).toStrictEqual(['apps/*', 'libs/*']);
@@ -353,7 +353,7 @@ describe('airlock placement', () => {
     ]);
   });
 
-  it('[APL-18] missing and skipped package folders do not become workspace packages', async () => {
+  it('[APL-18] [regression] missing and skipped package folders do not become workspace packages', async () => {
     const world = fakeWorld({
       files: { '/p/apps/api/package.json': '{}', '/p/node_modules/dep/package.json': '{}' },
     });
@@ -366,7 +366,7 @@ describe('airlock placement', () => {
     ).resolves.toStrictEqual([]);
   });
 
-  it('[APL-19] literal and wildcard starts find the same app exactly once', async () => {
+  it('[APL-19] [regression] literal and wildcard starts find the same app exactly once', async () => {
     for (const [pattern, folder] of [
       ['apps/*', 'apps/web'],
       ['apps/web', 'apps/web'],
@@ -389,7 +389,7 @@ describe('airlock placement', () => {
     ]);
   });
 
-  it('[APL-20] pnpm block and flow lists preserve all entries across comments', () => {
+  it('[APL-20] [regression] pnpm block and flow lists preserve all entries across comments', () => {
     for (const text of [
       'packages:\n  - apps/*\n  - libs/*\n',
       'packages:\n- apps/*\n- libs/*\n',
@@ -406,7 +406,7 @@ describe('airlock placement', () => {
     ]);
   });
 
-  it('[APL-21] placement never writes a wildcard directory or an app prefix', () => {
+  it('[APL-21] [regression] placement never writes a wildcard directory or an app prefix', () => {
     for (const patterns of [['packages/*/*'], ['packages/w?b/**'], ['./apps/*/'], ['*/libs/*']]) {
       expect(chooseAirlockPlacement(facts({ files: [], patterns }))).toMatchObject({
         folder: 'libs/airlocks',
@@ -427,7 +427,7 @@ describe('airlock placement', () => {
     });
   });
 
-  it('[APL-22] discovery and linking agree for normalized literals and exclusions', async () => {
+  it('[APL-22] [regression] discovery and linking agree for normalized literals and exclusions', async () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{}',
@@ -452,7 +452,7 @@ describe('airlock placement', () => {
     ]);
   });
 
-  it('[APL-23] init reports the actual unnamed package selected from disk', async () => {
+  it('[APL-23] [regression] init reports the actual unnamed package selected from disk', async () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{"workspaces":["libs/airlocks"]}',
@@ -465,7 +465,7 @@ describe('airlock placement', () => {
     );
   });
 
-  it('[APL-24] malformed or unsupported pnpm lists give no partial patterns and name the line', async () => {
+  it('[APL-24] [regression] malformed or unsupported pnpm lists give no partial patterns and name the line', async () => {
     for (const body of [
       '[libs/*',
       '&folders [libs/*]',

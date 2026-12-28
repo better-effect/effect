@@ -195,7 +195,7 @@ function racingPorts(world: FakeWorld, target: string): Ports {
 }
 
 describe('airlock library', () => {
-  it('[ALB-01] a generated airlock creates the library module and manifest', async () => {
+  it('[ALB-01] [regression] a generated airlock creates the library module and manifest', async () => {
     const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
     await expect(generateLibrary(project, [APP_MAIN], world.ports)).resolves.toContain(
       'libs/airlocks/package.json',
@@ -210,7 +210,7 @@ describe('airlock library', () => {
     expect(text).toContain('class UnknownFailure');
   });
 
-  it('[ALB-02] each app gets the dependency in the form of its package manager', async () => {
+  it('[ALB-02] [regression] each app gets the dependency in the form of its package manager', async () => {
     const workspace: ProjectInfo = {
       ...project,
       packageJSON: { name: '@acme/root', workspaces: ['apps/*', 'libs/*'] },
@@ -243,7 +243,7 @@ describe('airlock library', () => {
     }
   });
 
-  it('[ALB-03] a single app writes airlocks and changes no manifest', async () => {
+  it('[ALB-03] [regression] a single app writes airlocks and changes no manifest', async () => {
     const world = fakeWorld({
       files: {
         '/p/package.json': '{"name":"app"}',
@@ -262,7 +262,7 @@ describe('airlock library', () => {
     expect(world.files.get('/p/package.json')).toBe('{"name":"app"}');
   });
 
-  it('[ALB-04] rewriting a relative import preserves matching text in strings and comments', async () => {
+  it('[ALB-04] [regression] rewriting a relative import preserves matching text in strings and comments', async () => {
     const rest = [
       "const example = '../../../airlocks/unknown.ts';",
       "// import '../../../airlocks/unknown.ts'",
@@ -275,7 +275,7 @@ describe('airlock library', () => {
     expect(world.files.get(`/p/${APP_MAIN}`)).toBe([NAMED_IMPORT, ...rest].join('\n'));
   });
 
-  it('[ALB-05] a second run writes no files', async () => {
+  it('[ALB-05] [regression] a second run writes no files', async () => {
     const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
     await expect(generateLibrary(project, [APP_MAIN], world.ports)).resolves.toContain(
       'libs/airlocks/package.json',
@@ -287,7 +287,7 @@ describe('airlock library', () => {
     expect(world.files).toStrictEqual(filesAfterFirstRun);
   });
 
-  it('[ALB-06] an existing library manifest, module and dependency entry are kept', async () => {
+  it('[ALB-06] [regression] an existing library manifest, module and dependency entry are kept', async () => {
     const files = {
       ...LINKED_WORLD,
       '/p/apps/api/package.json':
@@ -301,7 +301,7 @@ describe('airlock library', () => {
     expect(Object.fromEntries(world.files)).toStrictEqual(files);
   });
 
-  it('[ALB-07] a library that is not linked gets its manifest, relative imports and no dependency', async () => {
+  it('[ALB-07] [regression] a library that is not linked gets its manifest, relative imports and no dependency', async () => {
     const other = 'apps/api/src/other.ts';
     const world = fakeWorld({
       files: {
@@ -326,7 +326,7 @@ describe('airlock library', () => {
     expect(world.files.get('/p/package.json')).toBe('{"name":"@acme/root"}');
   });
 
-  it('[ALB-08] fixUnknownFailure imports from the library, by name when it is linked and else by path', () => {
+  it('[ALB-08] [regression] fixUnknownFailure imports from the library, by name when it is linked and else by path', () => {
     const at = locate(CLASSIFY_SOURCE, '=> cause');
     const found = [
       {
@@ -352,7 +352,7 @@ describe('airlock library', () => {
     expect(unlinked.text).toContain("from '../../../libs/airlocks/src/unknown.ts'");
   });
 
-  it('[ALB-09] a package that is no app and the root get the dependency only when they own an importer', async () => {
+  it('[ALB-09] [regression] a package that is no app and the root get the dependency only when they own an importer', async () => {
     const consumer = 'packages/consumer/src/main.ts';
     const quiet = 'packages/quiet/src/other.ts';
     const world = fakeWorld({
@@ -379,7 +379,7 @@ describe('airlock library', () => {
   });
 
   it(
-    '[ALB-10] the rewritten project type-checks with the library linked',
+    '[ALB-10] [regression] the rewritten project type-checks with the library linked',
     async () => {
       const dir = await makeProject({
         'tsconfig.json': WORKSPACE_TSCONFIG,
@@ -406,7 +406,7 @@ describe('airlock library', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[ALB-11] upgrade on a pnpm monorepo writes the library before the install', async () => {
+  it('[ALB-11] [regression] upgrade on a pnpm monorepo writes the library before the install', async () => {
     const log: string[] = [];
     const world = monorepoUpgradeWorld(log, `${RELATIVE_IMPORT}\nvoid UnknownFailure;\n`);
     const installs: InstallState[] = [];
@@ -431,7 +431,7 @@ describe('airlock library', () => {
     expect(record(world).notes.join('\n')).not.toContain('to link @acme/airlocks');
   });
 
-  it('[ALB-12] a first airlock after repair adds the install note', async () => {
+  it('[ALB-12] [regression] a first airlock after repair adds the install note', async () => {
     const log: string[] = [];
     const world = monorepoUpgradeWorld(log, 'export const before = true;\n');
     const installs: InstallState[] = [];
@@ -460,7 +460,7 @@ describe('airlock library', () => {
     );
   });
 
-  it('[ALB-13] no airlock import creates no library', async () => {
+  it('[ALB-13] [regression] no airlock import creates no library', async () => {
     const world = fakeWorld({
       files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: 'export const other = true;' },
     });
@@ -468,7 +468,7 @@ describe('airlock library', () => {
     expect(world.writes).toStrictEqual([]);
   });
 
-  it('[ALB-14] an import of a library module, by name or by path, generates it there', async () => {
+  it('[ALB-14] [regression] an import of a library module, by name or by path, generates it there', async () => {
     const cases = [
       { files: LINKED_WORLD, source: NAMED_IMPORT },
       { files: UNLINKED_WORLD, source: "import '../../../libs/airlocks/src/unknown.ts';" },
@@ -482,7 +482,7 @@ describe('airlock library', () => {
     }
   });
 
-  it('[ALB-15] repairLoop in a monorepo imports UnknownFailure from the library', async () => {
+  it('[ALB-15] [regression] repairLoop in a monorepo imports UnknownFailure from the library', async () => {
     const dir = await makeProject({
       'tsconfig.json': WORKSPACE_TSCONFIG,
       'package.json': '{"name":"@acme/root"}',
@@ -503,7 +503,7 @@ describe('airlock library', () => {
     expect(await readFileText(dir, APP_MAIN)).toContain("from '@acme/airlocks/unknown'");
   });
 
-  it('[ALB-16] a literal app gets the dependency even without a changed importer', async () => {
+  it('[ALB-16] [regression] a literal app gets the dependency even without a changed importer', async () => {
     for (const changed of [[], ['apps/web/src/main.ts']]) {
       const world = fakeWorld({
         files: {
@@ -535,7 +535,7 @@ describe('airlock library', () => {
     }
   });
 
-  it('[ALB-17] an existing library below apps never depends on itself', async () => {
+  it('[ALB-17] [regression] an existing library below apps never depends on itself', async () => {
     const saved = '{"name":"@team/doors"}';
     const world = fakeWorld({
       files: {
