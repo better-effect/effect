@@ -299,14 +299,14 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-ConfigProvider-coreother01-05] numbers, booleans and bigints reach the validator as they are', async () => {
+  it('[B-ConfigProvider-coreother01-05] [regression] numbers, booleans and bigints reach the validator as they are', async () => {
     const { schema, seen } = recorder();
     const outcome = await run(config(schema, { limit: 42, debug: false, size: 9n }));
     expect(outcome.kind).toBe('ok');
     expect(seen).toStrictEqual([withoutPrototype({ limit: 42, debug: false, size: 9n })]);
   });
 
-  it('[CNFG-01] three invalid fields give one error with three issues in the order of the validator', async () => {
+  it('[CNFG-01] [regression] three invalid fields give one error with three issues in the order of the validator', async () => {
     const schema = object({
       PORT: number('PORT must be a number'),
       HOST: string('HOST must be text'),
@@ -325,7 +325,7 @@ describe('config', () => {
     );
   });
 
-  it('[CNFG-04] a coercing schema returns its number and a text schema keeps the text', async () => {
+  it('[CNFG-04] [regression] a coercing schema returns its number and a text schema keeps the text', async () => {
     const source = { PORT: '8080' };
     const coerced = await run(config(z.object({ PORT: z.coerce.number() }), source));
     const text = await run(config(object({ PORT: string() }), source));
@@ -333,7 +333,7 @@ describe('config', () => {
     expect(valueOf(text)).toStrictEqual({ PORT: '8080' });
   });
 
-  it('[CNFG-05] a ConfigError that a source throws, rejects with, returns or resolves with is the failure itself and the validator is not called', async () => {
+  it('[CNFG-05] [regression] a ConfigError that a source throws, rejects with, returns or resolves with is the failure itself and the validator is not called', async () => {
     const given = new ConfigError({ issues: [{ message: 'no file', path: ['file'] }] });
     const sources: Readonly<Record<string, SourceFunction>> = {
       throws: () => throwNow(given),
@@ -358,7 +358,7 @@ describe('config', () => {
     expect(seen).toStrictEqual([]);
   });
 
-  it('[CNFG-08] an abort while the source is pending ends aborted at once and a late answer changes nothing', async () => {
+  it('[CNFG-08] [regression] an abort while the source is pending ends aborted at once and a late answer changes nothing', async () => {
     const answer = deferred<ConfigRecord>();
     const { schema, seen } = recorder();
     const stop = new Error('stop');
@@ -380,7 +380,7 @@ describe('config', () => {
     expect(seen).toStrictEqual([]);
   });
 
-  it('[CNFG-09] an abort while the validator is pending ends aborted at once', async () => {
+  it('[CNFG-09] [regression] an abort while the validator is pending ends aborted at once', async () => {
     const answer = deferred<StandardResult<string>>();
     const calls: unknown[] = [];
     const slow = validator<string>(async (value) => {
@@ -402,7 +402,7 @@ describe('config', () => {
     expect(reasonOf(await running)).toBe(stop);
   });
 
-  it('[CNFG-10] a validator that throws or rejects is a defect with the thrown value', async () => {
+  it('[CNFG-10] [regression] a validator that throws or rejects is a defect with the thrown value', async () => {
     const thrown = new Error('validator exploded');
     const rejected = new Error('validator rejected');
     const throwing = validator<string>(() => throwNow(thrown));
@@ -414,7 +414,7 @@ describe('config', () => {
     expect(defectOf(await run(config(rejecting, { HOST: 'a.local' })))).toBe(rejected);
   });
 
-  it('[CNFG-11] building the op reads nothing and two runs read twice', async () => {
+  it('[CNFG-11] [regression] building the op reads nothing and two runs read twice', async () => {
     const reads: string[] = [];
     const record = {
       get HOST(): string {
@@ -442,7 +442,7 @@ describe('config', () => {
     expect(reads).toStrictEqual(['record', 'record', 'function', 'function']);
   });
 
-  it('[CNFG-12] a thenable output of the validator is returned as it is and is not awaited', async () => {
+  it('[CNFG-12] [regression] a thenable output of the validator is returned as it is and is not awaited', async () => {
     const thenable = thenableOf(1);
     const then = rs.spyOn(thenable, 'then');
     const schema = validator<PromiseLike<number>>(() => ({ value: thenable }));
@@ -451,7 +451,7 @@ describe('config', () => {
     expect(then).not.toHaveBeenCalled();
   });
 
-  it('[CNFG-20] a thrown error whose name getter throws becomes the cause of one ConfigError', async () => {
+  it('[CNFG-20] [regression] a thrown error whose name getter throws becomes the cause of one ConfigError', async () => {
     const hostile = new Error('hostile');
     Object.defineProperty(hostile, 'name', { get: () => throwNow(new Error('name exploded')) });
     const failure = failureOf(await run(config(Host, () => throwNow(hostile))));
@@ -460,7 +460,7 @@ describe('config', () => {
     expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
   });
 
-  it('[CNFG-21] a record with the keys name and issues is data, not a failure, and each key is read once', async () => {
+  it('[CNFG-21] [regression] a record with the keys name and issues is data, not a failure, and each key is read once', async () => {
     const reads: string[] = [];
     const record = {
       get name(): string {
@@ -481,7 +481,7 @@ describe('config', () => {
     expect(reads).toStrictEqual(['name', 'issues', 'name', 'issues']);
   });
 
-  it('[CNFG-22] a thrown error with the name ConfigError and no list of issues becomes the cause of a new ConfigError', async () => {
+  it('[CNFG-22] [regression] a thrown error with the name ConfigError and no list of issues becomes the cause of a new ConfigError', async () => {
     const bare = Object.assign(new Error('no list'), { name: 'ConfigError' });
     const text = Object.assign(new Error('text'), { name: 'ConfigError', issues: 'none' });
     for (const thrown of [bare, text]) {
@@ -492,7 +492,7 @@ describe('config', () => {
     }
   });
 
-  it('[CNFG-23] a late rejection of an abandoned source does not leak', async () => {
+  it('[CNFG-23] [regression] a late rejection of an abandoned source does not leak', async () => {
     const answer = deferred<ConfigRecord>();
     const stop = new Error('stop');
     const controller = abortController();

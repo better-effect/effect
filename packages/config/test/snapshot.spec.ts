@@ -57,7 +57,7 @@ class Level {
 }
 
 describe('config/snapshot', () => {
-  it('[B-Config-coreother01-25] __proto__ and constructor are plain data, only own enumerable text keys are read, and Object.prototype does not change', async () => {
+  it('[B-Config-coreother01-25] [regression] __proto__ and constructor are plain data, only own enumerable text keys are read, and Object.prototype does not change', async () => {
     const entries: readonly (readonly [string, unknown])[] = [
       ['__proto__', { polluted: true }],
       ['constructor', 'text'],
@@ -74,7 +74,7 @@ describe('config/snapshot', () => {
     expect(Reflect.has({}, 'polluted')).toBe(false);
   });
 
-  it('[CNFG-06] a getter is read once for each run', async () => {
+  it('[CNFG-06] [regression] a getter is read once for each run', async () => {
     let topReads = 0;
     let nestedReads = 0;
     const source = {
@@ -103,7 +103,7 @@ describe('config/snapshot', () => {
     ]);
   });
 
-  it('[CNFG-07] the validator gets copies without a prototype at each level and arrays stay arrays', async () => {
+  it('[CNFG-07] [regression] the validator gets copies without a prototype at each level and arrays stay arrays', async () => {
     const inner = { name: 'first' };
     const list = [inner, ['deep']];
     const group = { list };
@@ -130,7 +130,7 @@ describe('config/snapshot', () => {
     ]);
   });
 
-  it('[CNFG-15] a getter that throws gives one issue at its path with the thrown value as the cause', async () => {
+  it('[CNFG-15] [regression] a getter that throws gives one issue at its path with the thrown value as the cause', async () => {
     const thrown = new Error('vault is sealed');
     const source = {
       HOST: 'a.local',
@@ -150,7 +150,7 @@ describe('config/snapshot', () => {
     expect(seen).toStrictEqual([]);
   });
 
-  it('[CNFG-16] a source that refers to itself gives one issue at the path of the cycle, with no cause', async () => {
+  it('[CNFG-16] [regression] a source that refers to itself gives one issue at the path of the cycle, with no cause', async () => {
     const group: Record<string, unknown> = { HOST: 'a.local' };
     group['self'] = group;
     const root: Record<string, unknown> = {};
@@ -169,7 +169,7 @@ describe('config/snapshot', () => {
     expect(seen).toStrictEqual([]);
   });
 
-  it('[CNFG-17] a URL, a Date and a class instance below the root keep their reference', async () => {
+  it('[CNFG-17] [regression] a URL, a Date and a class instance below the root keep their reference', async () => {
     const url = new URL('https://a.local/');
     const date = new Date(0);
     const level = new Level();
@@ -179,7 +179,7 @@ describe('config/snapshot', () => {
     expect(fieldOf(fieldOf(copy, 'list'), '0')).toBe(level);
   });
 
-  it('[CNFG-18] undefined values are left out of objects but stay in arrays, and empty text and null stay', async () => {
+  it('[CNFG-18] [regression] undefined values are left out of objects but stay in arrays, and empty text and null stay', async () => {
     const copy = await copyOf({
       gone: undefined,
       empty: '',
@@ -197,7 +197,7 @@ describe('config/snapshot', () => {
     );
   });
 
-  it('[CNFG-19] a function source that gives a value that is no object fails with an issue at the root', async () => {
+  it('[CNFG-19] [regression] a function source that gives a value that is no object fails with an issue at the root', async () => {
     const { schema, seen } = recorder();
     const given: readonly unknown[] = [undefined, null, 'text', 7];
     for (const value of given) {
@@ -212,7 +212,7 @@ describe('config/snapshot', () => {
     expect(seen).toStrictEqual([]);
   });
 
-  it('[CNFG-25] one object at two places is no cycle and is copied at each place', async () => {
+  it('[CNFG-25] [regression] one object at two places is no cycle and is copied at each place', async () => {
     const shared = { HOST: 'a.local' };
     const copy = await copyOf({ first: shared, second: shared });
     expect(copy).toStrictEqual(
