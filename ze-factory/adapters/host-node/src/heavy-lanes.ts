@@ -21,6 +21,8 @@ export const LANE_STALE_MS = 120_000;
 export const LANE_FILE_NAMES: Readonly<Record<LaneGroup, string>> = Object.freeze({
   long: 'lane',
   short: 'short-lane',
+  prepare: 'prepare-lane',
+  check: 'check-lane',
 });
 const JSON_INDENT = 2;
 const TOKEN_BYTES = 8;

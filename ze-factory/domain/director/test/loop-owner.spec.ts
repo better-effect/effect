@@ -35,6 +35,7 @@ function beatLog(): BeatLog {
             order.push('beatNow');
             return done({ kind: 'unknown', failures: 1 } as const);
           },
+          hold: (work) => work,
           ownership: () => 'unknown',
           stop: () => undefined,
         };

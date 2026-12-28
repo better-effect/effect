@@ -23,11 +23,11 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   stoppingOnGate,
   watching,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 describe('core/timeout-options', () => {
   const invalidLimits: readonly number[] = [-1, -0.5, Number.NaN];

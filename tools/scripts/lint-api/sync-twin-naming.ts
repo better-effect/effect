@@ -3,6 +3,7 @@ import { isOwnDeclaration, isPublicDeclaration, publicMembers } from '../lint-ap
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
+import { isExempt, mirroredDeclarations } from './mirrors-tag.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
@@ -177,10 +178,34 @@ function isBounded(checker: ts.TypeChecker, step: Step, written: ts.Type): boole
   return isOwnMember(step) && passesOn(checker, annotation);
 }
 
-function expandsAgain(checker: ts.TypeChecker, path: Path, step: Step): boolean {
+function closedTypeOf(checker: ts.TypeChecker, member: ts.Symbol): readonly ts.Type[] {
+  const declaration = declarationOf(member);
+  if (declaration === undefined) return [];
+  const written = checker.getNonNullableType(checker.getTypeAtLocation(declaration));
+  return checker.getNonNullableType(checker.getTypeOfSymbol(member)) === written ? [written] : [];
+}
+
+function isPartOfArgument(program: ts.Program, path: Path, inner: ts.Type): boolean {
+  const checker = program.getTypeChecker();
+  const found = new Set(path.arguments);
+  for (const type of found) {
+    if (type === inner) return true;
+    for (const member of checker.getPropertiesOfType(type)) {
+      const declaration = declarationOf(member);
+      if (declaration === undefined || !isOwnDeclaration(program, declaration)) continue;
+      if (!isPublicDeclaration(declaration)) continue;
+      for (const part of closedTypeOf(checker, member)) found.add(part);
+    }
+  }
+  return false;
+}
+
+function expandsAgain(program: ts.Program, path: Path, step: Step): boolean {
+  const checker = program.getTypeChecker();
   const written = checker.getNonNullableType(checker.getTypeAtLocation(step.declaration));
   const again = [step.declaration, ...namesOf(written)].some((one) => path.entered.has(one));
-  return again && !path.arguments.has(step.inner) && !isBounded(checker, step, written);
+  if (!again || isBounded(checker, step, written)) return false;
+  return !isPartOfArgument(program, path, step.inner);
 }
 
 function memberFound(
@@ -197,7 +222,7 @@ function memberFound(
   if (callable.length > 0) return callable;
   const inner = checker.getNonNullableType(checker.getTypeOfSymbol(member));
   const step = { holder: level.type, declaration, inner };
-  if (path.types.has(inner) || expandsAgain(checker, path, step)) return [];
+  if (path.types.has(inner) || expandsAgain(api.program, path, step)) return [];
   const deeper = entered(checker, path, { type: inner, declaration });
   return membersFound(api, { ...level, type: inner, prefix }, deeper);
 }
@@ -340,7 +365,7 @@ function reportedEntry(
   return entryWithoutBase(exported, callable);
 }
 
-function check(api: PublicApi): readonly ApiFinding[] {
+function breachesOf(api: PublicApi): readonly ApiFinding[] {
   const checker = api.program.getTypeChecker();
   const exported = exportedCallables(api);
   return publicCallables(api).flatMap((callable) => {
@@ -351,6 +376,17 @@ function check(api: PublicApi): readonly ApiFinding[] {
     const binding = { packageName, subpath, exportName };
     return [{ rule: SYNC_TWIN_NAMING_RULE, ...binding, file, line, name, message }];
   });
+}
+
+function check(api: PublicApi): readonly ApiFinding[] {
+  const mirrored = mirroredDeclarations(api);
+  const kept = new Map<string, ApiFinding>();
+  for (const finding of breachesOf(api)) {
+    const { packageName, exportName, file, line, name, message } = finding;
+    const key = JSON.stringify([packageName, exportName, file, line, name, message]);
+    if (!kept.has(key) && !isExempt(finding, mirrored)) kept.set(key, finding);
+  }
+  return [...kept.values()];
 }
 
 export const syncTwinNaming: ApiRule = { id: SYNC_TWIN_NAMING_RULE, check };

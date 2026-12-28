@@ -4,10 +4,10 @@
 // Erasable syntax only (C-09). Nothing here runs.
 
 import { NamedError, op, run, settle, all, scope } from "./core.js";
-import type { Op, Result, Clock, RunContext } from "./core.js";
-import { traced } from "./otel.js";
+import type { Op, Result, Clock, RunOptions } from "./core.js";
+import { withSpan } from "./otel.js";
 import type { TracedOptions } from "./otel.js";
-import { fakeClock, seeded, fakeDeps, Unimplemented, expectOk, expectFailure } from "./test.js";
+import { fakeClock, seeded, fakeDeps, Unimplemented, assertOk, assertFailure } from "./test.js";
 import type { FakeClock } from "./test.js";
 import { SpanKind, context, trace, propagation, ROOT_CONTEXT, TraceFlags } from "@opentelemetry/api";
 import type { SpanContext, Context } from "@opentelemetry/api";
@@ -31,11 +31,11 @@ declare const remote: SpanContext;
 // @better-effect/opentelemetry
 // ═════════════════════════════════════════════════════════════════════════════
 
-// 1. traced keeps the op type exactly (value, failures, deps).
-expectType<Op<User, NotFound | DbError, { db: Db }>>()(traced("users.get", loadUser("1")));
+// 1. withSpan keeps the op type exactly (value, failures, deps).
+expectType<Op<User, NotFound | DbError, { db: Db }>>()(withSpan("users.get", loadUser("1")));
 
 // 2. Options: kind, attributes (coerced: bigint, Date, objects allowed), links (Link or bare SpanContext).
-traced("users.get", loadUser("1"), {
+withSpan("users.get", loadUser("1"), {
   kind: SpanKind.CLIENT,
   attributes: { "user.id": "1", "batch.size": 3, big: 10n, at: new Date(0), tags: ["a", "b"], meta: { x: 1 } },
   links: [remote, { context: remote, attributes: { reason: "fan-in" } }],
@@ -43,48 +43,48 @@ traced("users.get", loadUser("1"), {
 });
 
 // 3. `expected` takes only tags of the op's own failure union.
-traced("users.get", loadUser("1"), { expected: ["NotFound"] });
-// @ts-expect-error: "TimeoutError" is not a failure of this op
-traced("users.get", loadUser("1"), { expected: ["TimeoutError"] });
+withSpan("users.get", loadUser("1"), { expected: ["NotFound"] });
+// @ts-expect-error: "TimeoutLimitError" is not a failure of this op
+withSpan("users.get", loadUser("1"), { expected: ["TimeoutLimitError"] });
 const noFailures = op("noFailures")(async () => 1);
 // @ts-expect-error: an op without failures has no tag to expect
-traced("n", noFailures, { expected: ["NotFound"] });
+withSpan("n", noFailures, { expected: ["NotFound"] });
 
 // 4. Parent: a SpanContext or an OpenTelemetry Context; `root: true` excludes `parent`.
-traced("webhook", loadUser("1"), { parent: remote, kind: SpanKind.SERVER });
-traced("webhook", loadUser("1"), { parent: propagation.extract(ROOT_CONTEXT, { traceparent: "00-…" }) });
-traced("batch", loadUser("1"), { root: true });
+withSpan("webhook", loadUser("1"), { parent: remote, kind: SpanKind.SERVER });
+withSpan("webhook", loadUser("1"), { parent: propagation.extract(ROOT_CONTEXT, { traceparent: "00-…" }) });
+withSpan("batch", loadUser("1"), { root: true });
 // @ts-expect-error: a root span cannot have a parent
-traced("batch", loadUser("1"), { root: true, parent: remote });
+withSpan("batch", loadUser("1"), { root: true, parent: remote });
 // @ts-expect-error: parent must be a SpanContext or a Context
-traced("batch", loadUser("1"), { parent: "00-abc" });
+withSpan("batch", loadUser("1"), { parent: "00-abc" });
 
-// 5. Nesting in a body: `use(traced(…))` keeps the E and R subset checks.
+// 5. Nesting in a body: `use(withSpan(…))` keeps the E and R subset checks.
 const page = (id: string) =>
-  traced(
+  withSpan(
     "page",
     op<{ errors: NotFound | DbError; deps: { db: Db } }>("page")(async ({ use }) => {
       trace.getActiveSpan()?.setAttribute("page.id", id);
-      return use(traced("load", loadUser(id), { expected: ["NotFound"] }));
+      return use(withSpan("load", loadUser(id), { expected: ["NotFound"] }));
     }),
   );
 expectType<Op<User, NotFound | DbError, { db: Db }>>()(page("1"));
 op<{ errors: NotFound; deps: { db: Db } }>("page")(async ({ use }) => {
   // @ts-expect-error: DbError is not declared by this body
-  return use(traced("load", loadUser("1")));
+  return use(withSpan("load", loadUser("1")));
 });
 
-// 6. The span field merged into core's RunContext is optional and typed as an OpenTelemetry Context.
-const rc: RunContext = { otelContext: context.active() };
+// 6. The span field merged into core's RunOptions is optional and typed as an OpenTelemetry Context.
+const rc: RunOptions = { otelContext: context.active() };
 expectType<Context | undefined>()(rc.otelContext);
 // @ts-expect-error: not a Context
-const badRc: RunContext = { otelContext: "span" };
+const badRc: RunOptions = { otelContext: "span" };
 
-// 7. traced composes with core combinators without changing their types.
+// 7. withSpan composes with core combinators without changing their types.
 expectType<Op<[User, User], NotFound | DbError, { db: Db }>>()(
-  all([traced("a", loadUser("a")), traced("b", loadUser("b"))]),
+  all([withSpan("a", loadUser("a")), withSpan("b", loadUser("b"))]),
 );
-expectType<Op<number, never, {}>>()(traced("s", scope(async () => 1, { onExit: "abort" })));
+expectType<Op<number, never, {}>>()(withSpan("s", scope(async () => 1, { onExit: "abort" })));
 
 // 8. TracedOptions is generic in the failure union.
 const opts: TracedOptions<NotFound | DbError> = { expected: ["DbError", "NotFound"] };
@@ -102,7 +102,7 @@ void asClock;
 fakeClock({ now: new Date("2026-01-01T00:00:00Z") });
 fakeClock({ now: 1_700_000_000_000 });
 expectType<Promise<void>>()(clock.advance(1000));
-expectType<Promise<void>>()(clock.set(new Date(0)));
+expectType<Promise<void>>()(clock.setTime(new Date(0)));
 expectType<readonly number[]>()(clock.pending);
 // @ts-expect-error: pending is read-only
 clock.pending = [];
@@ -139,21 +139,21 @@ const u = new Unimplemented("svc.two");
 expectType<string>()(u.path);
 expectType<"Unimplemented">()(u.name);
 
-// 12. expectOk / expectFailure narrow.
+// 12. assertOk / assertFailure narrow.
 declare const r: Result<User, NotFound | DbError>;
-expectType<User>()(expectOk(r));
-expectType<NotFound | DbError>()(expectFailure(r));
-expectType<NotFound>()(expectFailure(r, "NotFound"));
-expectType<string>()(expectFailure(r, "NotFound").id);
-// @ts-expect-error: "TimeoutError" is not a failure tag of this result
-expectFailure(r, "TimeoutError");
+expectType<User>()(assertOk(r));
+expectType<NotFound | DbError>()(assertFailure(r));
+expectType<NotFound>()(assertFailure(r, "NotFound"));
+expectType<string>()(assertFailure(r, "NotFound").id);
+// @ts-expect-error: "TimeoutLimitError" is not a failure tag of this result
+assertFailure(r, "TimeoutLimitError");
 declare const pending: Promise<Result<User, NotFound>>;
 // @ts-expect-error: forgot `await`
-expectOk(pending);
+assertOk(pending);
 
 // 13. settle outcomes are checked with ordinary matching (no expectDefect / expectAborted, ⚑ Q-B-misc02-13).
 async function outcomeCheck() {
-  const out = expectOk(await run(settle(loadUser("1")), { db: {} as Db }, { clock }));
+  const out = assertOk(await run(settle(loadUser("1")), { db: {} as Db }, { clock }));
   if (out.kind === "defect") return out.defect;
   return undefined;
 }
@@ -162,7 +162,7 @@ void outcomeCheck;
 // ── inline generic op (consistency pass, 29 Nov) ─────────────────────────────
 declare function lookupFor<T>(input: T): Op<T, NotFoundInline, { db: unknown }>;
 class NotFoundInline extends NamedError("NotFoundInline") {}
-const inlineTraced: Op<number, NotFoundInline, { db: unknown }> = traced("lookup", lookupFor(1), { expected: ["NotFoundInline"] });
+const inlineTraced: Op<number, NotFoundInline, { db: unknown }> = withSpan("lookup", lookupFor(1), { expected: ["NotFoundInline"] });
 void inlineTraced;
 // @ts-expect-error an expected tag the op cannot produce
-traced("lookup", lookupFor(1), { expected: ["Nope"] });
+withSpan("lookup", lookupFor(1), { expected: ["Nope"] });

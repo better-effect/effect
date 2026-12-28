@@ -30,9 +30,14 @@ export interface CallShape {
   readonly firstText: string;
 }
 
+export interface WildcardShape {
+  readonly line: number;
+}
+
 export interface SampleShapes {
   readonly switches: readonly SwitchShape[];
   readonly calls: readonly CallShape[];
+  readonly wildcards: readonly WildcardShape[];
 }
 
 export function fencedBlocks(page: string): readonly FencedBlock[] {
@@ -61,10 +66,20 @@ function literalCall(call: ts.CallExpression, line: number): readonly CallShape[
   return [{ line, callee: call.expression.text, firstText: first.text }];
 }
 
+function isWildcard(node: ts.Node): boolean {
+  if (ts.isImportDeclaration(node)) {
+    const bindings = node.importClause?.namedBindings;
+    return bindings !== undefined && ts.isNamespaceImport(bindings);
+  }
+  if (!ts.isExportDeclaration(node)) return false;
+  return node.exportClause === undefined || ts.isNamespaceExport(node.exportClause);
+}
+
 export function sampleShapes(fileName: string, code: string): SampleShapes {
   const source = ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true);
   const switches: SwitchShape[] = [];
   const calls: CallShape[] = [];
+  const wildcards: WildcardShape[] = [];
   const lineOf = (node: ts.Node): number =>
     source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const visit = (node: ts.Node): void => {
@@ -72,10 +87,11 @@ export function sampleShapes(fileName: string, code: string): SampleShapes {
       switches.push({ line: lineOf(node), labels: caseLabels(node) });
     }
     if (ts.isCallExpression(node)) calls.push(...literalCall(node, lineOf(node)));
+    if (isWildcard(node)) wildcards.push({ line: lineOf(node) });
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { switches, calls };
+  return { switches, calls, wildcards };
 }
 
 const NO_SAMPLES: PageScan = { samples: [], problems: [] };

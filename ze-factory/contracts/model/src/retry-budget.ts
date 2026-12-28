@@ -42,7 +42,7 @@ export function withBudget<A>(
   input: BudgetInput,
 ): Op<A, TrackerError> {
   return retry(attemptOf(make), {
-    retryOnError: (failure) => input.budgets[failure.class] > 1,
+    retryOnError: (failure) => failure.refused === undefined && input.budgets[failure.class] > 1,
     policy: (info) =>
       info.error !== undefined && info.attempt < input.budgets[info.error.class]
         ? input.wait(info.error, info.attempt)
@@ -62,16 +62,19 @@ function readBackOf<A>(
   });
 }
 
+export function writeOrFound<A>(
+  write: () => Op<A, TrackerError>,
+  readBack: () => Op<A | undefined, TrackerError>,
+): Op<A, TrackerError> {
+  return orElse(write(), (failure) =>
+    failure.class === 'ambiguous-write' ? readBackOf(failure, readBack) : failing(failure),
+  );
+}
+
 export function withReadBack<A>(
   write: () => Op<A, TrackerError>,
   readBack: () => Op<A | undefined, TrackerError>,
   input: BudgetInput,
 ): Op<A, TrackerError> {
-  return withBudget(
-    () =>
-      orElse(write(), (failure) =>
-        failure.class === 'ambiguous-write' ? readBackOf(failure, readBack) : failing(failure),
-      ),
-    input,
-  );
+  return withBudget(() => writeOrFound(write, readBack), input);
 }

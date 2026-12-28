@@ -3,6 +3,7 @@ export {
   ignoreHangups,
   listenSignals,
   listenSupervisorSignals,
+  WAKE_SIGNAL,
   WATCHED_SIGNALS,
 } from '../signal-listener.ts';
 export type {

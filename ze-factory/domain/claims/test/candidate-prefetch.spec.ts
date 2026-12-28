@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic } from '@better-effect/kernel';
+import { ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import type { IssueSnapshot } from '@better-effect/zf-model';
@@ -7,6 +7,7 @@ import { claimForFreeSlots } from '../src/candidates.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from '../src/candidate-prefetch.ts';
 import type { Prefetched } from '../src/candidate-prefetch.ts';
 import type { CandidatePorts } from '../src/candidate-ports.ts';
+import { tickReads } from '../src/tick-reads.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 
@@ -58,7 +59,7 @@ async function prefetch(
   return result.value;
 }
 
-describe('candidate prefetch: unit tests generated from this BDD description: Given the first lines of a pick list, When the walk of a slot starts, Then the snapshots of at most the first five lines are read at once, a list with no line costs no call, one failed read does not fail the rest, and the walk uses a read that stands instead of reading the line again', () => {
+describe('candidate prefetch: unit tests generated from this BDD description: Given the first lines of a pick list, When the walk of a slot starts, Then the snapshots of at most the first five lines are read at once after one query that asks for all of them, a list with no line costs no call, one failed read does not fail the rest, and the walk uses a read that stands instead of reading the line again', () => {
   it('[ADPF-01] five lines are read at once, not one after the other (valid)', async () => {
     const r = rigOf();
     const m = meter(r);
@@ -92,6 +93,21 @@ describe('candidate prefetch: unit tests generated from this BDD description: Gi
     const found = await prefetch(m.ports, [1, 2, 3, 4, 5]);
     expect(found.get(3)?.kind).toBe('failed');
     expect([1, 2, 4, 5].map((n) => found.get(n)?.kind)).toStrictEqual(['ok', 'ok', 'ok', 'ok']);
+  });
+
+  it('[ADPF-06] the lines are asked in one query, and a line that the tick holds is not asked again (valid)', async () => {
+    const r = rigOf();
+    const asked: (readonly number[])[] = [];
+    const prefetchOf = (numbers: readonly number[]): Op<void> => {
+      asked.push(numbers);
+      return async () => Promise.resolve(ok(undefined));
+    };
+    const ports = { ...r.ports, tracker: { ...r.tracker, prefetch: prefetchOf } };
+    const memo = tickReads();
+    const lines = [1, 2, 3].map((number) => ({ number, pull: undefined }));
+    await prefetchSnapshots(ports, lines.slice(0, 2), 5, memo)({});
+    await prefetchSnapshots(ports, lines, 5, memo)({});
+    expect(asked).toStrictEqual([[1, 2], [3]]);
   });
 
   it('[ADPF-05] a tick that claims the first line reads the next lines at once and reads it no more than the claim re-reads it (valid)', async () => {

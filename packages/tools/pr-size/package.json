@@ -1,0 +1,29 @@
+{
+  "name": "@better-effect/tools-pr-size",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The gate that counts the added lines of a change and fails above the limit.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./pr-size": {
+      "@better-effect/source": "./src/pr-size.ts",
+      "types": "./src/pr-size.ts",
+      "import": "./src/pr-size.ts",
+      "default": "./src/pr-size.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/tools-changed-files": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "oxfmt": "catalog:"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

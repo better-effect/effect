@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -5,6 +6,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { shaBaseOf } from '@better-effect/zf-worktrees';
 import type { InputFile } from './inputs.ts';
+import { installedScratchOf } from './room-scratch.ts';
 import { specProblem } from './run-rules.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
@@ -69,7 +71,71 @@ function earlierRuns(
   });
 }
 
+interface Merged {
+  readonly behind: number;
+  readonly runs: readonly SpecRun[];
+  readonly why: string | undefined;
+}
+
+const MERGED_BASE = 'issue-branch-merged-with-main';
+const NOT_BEHIND: Merged = Object.freeze({ behind: 0, runs: Object.freeze([]), why: undefined });
+
+type MergedTree =
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'none'; readonly why: string }
+  | { readonly kind: 'tree'; readonly path: string };
+
+function mergedTree(context: ScratchContext, target: ScratchTarget): Op<MergedTree, StateError> {
+  return op<{ errors: StateError }>('spec-reports-merged-tree')(async (ctx) => {
+    const made = await ctx.use(scratchOf(context, target, MERGED_BASE));
+    const ready =
+      made.info === undefined
+        ? made
+        : await ctx.use(installedScratchOf(context, target, made.info));
+    if (ready.stopped) return { kind: 'stopped' };
+    const { info } = ready;
+    if (info === undefined) return { kind: 'none', why: ready.failed[0] ?? 'no scratch worktree' };
+    return info.conflicts.length > 0
+      ? { kind: 'none', why: `the merge of main has conflicts in ${info.conflicts.join(', ')}` }
+      : { kind: 'tree', path: info.path };
+  });
+}
+
+function mergedRuns(
+  context: ScratchContext,
+  target: ScratchTarget,
+  specs: readonly string[],
+): Op<Merged | undefined, StateError> {
+  return op<{ errors: StateError }>('spec-reports-merged')(async (ctx) => {
+    if (specs.length === 0 || context.orderSpeed?.upfrontScratch === false) return NOT_BEHIND;
+    const range = `origin/${target.branch}..origin/main`;
+    const count = await ctx.use(attemptGit(context.git.countCommits(context.mainClone, range)));
+    if (!count.ok) return { ...NOT_BEHIND, why: `git cannot count the commits: ${count.detail}` };
+    const behind = count.value;
+    if (behind === 0) return NOT_BEHIND;
+    const tree = await ctx.use(mergedTree(context, target));
+    if (tree.kind === 'stopped') return undefined;
+    if (tree.kind === 'none') return { behind, runs: [], why: tree.why };
+    const where = `a scratch worktree \`${tree.path}\`, the branch merged with \`origin/main\``;
+    const runs = await ctx.use(runSpecs(context, { tree: tree.path, where }, specs));
+    return runs === undefined ? undefined : { behind, runs, why: undefined };
+  });
+}
+
+function mergedLines({ behind, why }: Merged): readonly string[] {
+  if (behind === 0 && why === undefined) return [];
+  const failed =
+    why === undefined
+      ? ''
+      : ` That run did not happen: ${why}. Ask for it with a request \`run-tests\` and the base \`${MERGED_BASE}\`.`;
+  const count = behind === 0 ? 'an unknown number of' : String(behind);
+  return [
+    `The branch is ${count} commits behind \`origin/main\`. The same specs also ran on the branch merged with main.${failed}`,
+  ];
+}
+
 function headLines(input: {
+  readonly merged: Merged;
   readonly specs: readonly string[];
   readonly head: string;
   readonly earlier: string | undefined;
@@ -85,7 +151,12 @@ function headLines(input: {
       : [
           `The branch holds GREEN commits of an earlier round. The same specs also ran on the tests commit \`${input.earlier}\` of the earlier RED READY.${input.why === undefined ? '' : ` That run did not happen: ${input.why}.`}`,
         ];
-  return [own, ...earlier, 'Each section says which commit it ran on.'];
+  return [
+    own,
+    ...mergedLines(input.merged),
+    ...earlier,
+    'Each section says which commit it ran on.',
+  ];
 }
 
 interface Own {
@@ -146,15 +217,17 @@ export function specReports(
     if (tree === undefined) {
       return { kind: 'reports', files: reportOf(UPFRONT_NAMES, ['No worktree: no spec ran.'], []) };
     }
-    const own = await ctx.use(ownRuns(context, tree, specs));
-    if (own === undefined) return { kind: 'stopped' };
+    const { own, merged } = await ctx.use(
+      all({ own: ownRuns(context, tree, specs), merged: mergedRuns(context, target, specs) }),
+    );
+    if (own === undefined || merged === undefined) return { kind: 'stopped' };
     const later = await ctx.use(laterRuns(context, target, { own, facts, specs }));
     if (later === undefined) return { kind: 'stopped' };
     const { earlier, second } = later;
-    const lines = headLines({ specs, head: own.head, earlier, why: second?.why });
+    const lines = headLines({ merged, specs, head: own.head, earlier, why: second?.why });
     return {
       kind: 'reports',
-      files: reportOf(UPFRONT_NAMES, lines, [...own.runs, ...(second?.runs ?? [])]),
+      files: reportOf(UPFRONT_NAMES, lines, [...own.runs, ...merged.runs, ...(second?.runs ?? [])]),
     };
   });
 }

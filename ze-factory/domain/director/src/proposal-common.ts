@@ -19,6 +19,10 @@ export function unsafeSegment(segment: string): boolean {
   );
 }
 
+export function unsafePath(file: string): boolean {
+  return /\p{Cc}/u.test(file) || file.split('/').some(unsafeSegment);
+}
+
 export function retry(a: ActInput, held: Held, why: string): Op<Step, StateError> {
   return roundOrFail(a.d, held.slot.slot, held.run, {
     cause: 'result-invalid',
@@ -80,6 +84,7 @@ export function commitRecorded(a: ActInput, held: Held, input: CommitInput): Op<
           head: after.value,
           digest: input.digestOf(after.value),
           verified: false,
+          commits: (r.proposal?.commits ?? 0) + 1,
         },
       })),
     );

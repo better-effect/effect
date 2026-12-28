@@ -79,7 +79,7 @@ The naming pass looks for public names that compete: two names for one meaning, 
 5. Judge the listed declarations in context. Use the naming rules and the error vocabulary. Put the declarations that compete into one group.
    - The naming key is the chosen meaning, then the sorted declaration identities (`package/owner/name`).
    - Look for an issue with the key before you file one, also after an unclear response. An open or closed issue with the key means that the group is filed. If an open one has no `QUESTION` comment, post the comment.
-   - File at most ten new questions in one pass ("file a naming question"). The first line of the issue body is `NAMING-KEY: <meaning>:<package/owner/name,...>`, so that step 2 finds it.
+   - File one question for each group ("file a naming question"). The first line of the issue body is `NAMING-KEY: <meaning>:<package/owner/name,...>`, so that step 2 finds it.
    - Post the `QUESTION` as a comment, in the template of the question knowledge. Send the text with `-F body=@<file>`.
 
    ```
@@ -101,7 +101,7 @@ The naming pass looks for public names that compete: two names for one meaning, 
    printf '%s\n' <revision> > ai-plans/naming/last-main.tmp && mv ai-plans/naming/last-main.tmp ai-plans/naming/last-main
    ```
 
-   If you reach the limit of ten, or a write fails, leave the checkpoint where it is and end the pass. The next pass skips the keys that are already filed.
+   If a write fails, leave the checkpoint where it is and end the pass. The next pass skips the keys that are already filed.
 
 ## Then
 

@@ -5,12 +5,15 @@ import type { GateFinding } from '@better-effect/zf-model';
 import { changedFilesOf, projectRootsOf } from './gate-affected.ts';
 import { toolFault } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
+import { redBuilds } from './gate-red-builds.ts';
+import type { SpecPlace } from './gate-red-builds.ts';
 import { caseVerdictOf, mainTextOf } from './gate-red-cases.ts';
 import type { Place as CasePlace } from './gate-red-cases.ts';
 import type { ReportFailure, ReportRead } from './gate-rstest-report.ts';
 import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
 import type { RstestRead } from './gate-rstest-run.ts';
 import type { Gate } from './gate-run.ts';
+import { titleFindings } from './gate-red-titles.ts';
 import type { SpecFailure } from './gate-spec-parse.ts';
 import type { Step } from './gate-types.ts';
 
@@ -79,12 +82,18 @@ function configured(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<read
   });
 }
 
-function asSpec(failure: ReportFailure, repoPath: string): SpecFailure {
+function folderOf(failure: ReportFailure, repoPath: string, root: string): string | undefined {
+  return repoPath.endsWith(`/${failure.path}`)
+    ? path.join(root, repoPath.slice(0, -failure.path.length - 1))
+    : undefined;
+}
+
+function asSpec(failure: ReportFailure, repoPath: string, folder: string | undefined): SpecFailure {
   const { title, types, messages, files } = failure;
   return {
     path: failure.path,
     repoPath,
-    folder: undefined,
+    folder,
     task: undefined,
     onlyTimeouts: false,
     cases: [{ title, types, messages, files }],
@@ -192,7 +201,9 @@ function judge(g: Gate, failures: readonly Failed[], how: Judging): Op<Judged> {
         findings.push(timeoutFinding(failure, repoPath));
         continue;
       }
-      const spec = asSpec(failure, repoPath);
+      const folder =
+        g.i.commands.exactJudge === true ? folderOf(failure, repoPath, how.place.root) : undefined;
+      const spec = asSpec(failure, repoPath, folder);
       const main = await ctx.use(mainTextOf(g, spec));
       if (main === undefined) {
         const fault = `the spec ${repoPath} cannot be read on origin/main`;
@@ -260,15 +271,17 @@ function verdictOf(gate: ProofGate, judged: Judged, specs: readonly string[]): S
   return findingsFollowUp(gate, [findingOf(what)]);
 }
 
+export interface RanSpecs {
+  readonly kind: 'ran';
+  readonly specs: readonly string[];
+  readonly changed: ReadonlySet<string>;
+  readonly failures: readonly Failed[];
+}
+
 export type Collected =
   | { readonly kind: 'step'; readonly step: Step }
   | { readonly kind: 'no-spec' }
-  | {
-      readonly kind: 'ran';
-      readonly specs: readonly string[];
-      readonly changed: ReadonlySet<string>;
-      readonly failures: readonly Failed[];
-    };
+  | RanSpecs;
 
 function stepOf(step: Step): Collected {
   return { kind: 'step', step };
@@ -303,13 +316,25 @@ interface Listed {
   readonly changed: ReadonlySet<string>;
 }
 
+function keptSpecs(g: Gate, specs: readonly string[]): Op<readonly string[]> {
+  return op('gate-red-proof-kept')(async (ctx) => {
+    if (g.i.commands.exactJudge !== true) return specs;
+    const kept: string[] = [];
+    for (const spec of specs) {
+      if (await ctx.use(g.d.exists(path.join(g.i.worktree, spec)))) kept.push(spec);
+    }
+    return kept;
+  });
+}
+
 function changedSpecsOf(g: Gate, gate: ProofGate): Op<Collected | Listed> {
   return op('gate-red-proof-specs')(async (ctx) => {
     const changed = await ctx.use(changedFilesOf(g));
     if (changed === undefined) {
       return stepOf(toolFault(gate, 'the changed files of the RED commits cannot be read'));
     }
-    const specs = [...changed].filter((file) => file.endsWith(SPEC_END));
+    const named = [...changed].filter((file) => file.endsWith(SPEC_END));
+    const specs = await ctx.use(keptSpecs(g, named));
     if (specs.length === 0) return { kind: 'no-spec' };
     if (specs.length > RED_SPEC_FILE_LIMIT) return stepOf(limitFinding(gate, specs.length));
     const unsafe = unsafeOf(gate, specs);
@@ -333,6 +358,19 @@ function ranOf(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<Runs | St
   });
 }
 
+function builtFor(g: Gate, gate: ProofGate, groups: readonly Group[]): Op<Step> {
+  return op('gate-red-proof-built')(async (ctx) => {
+    if (gate === 'preflight') return { kind: 'ok' };
+    const places: SpecPlace[] = [];
+    for (const [project, root] of await ctx.use(projectRootsOf(g))) {
+      for (const { paths, config } of groups.filter((group) => group.root === root)) {
+        places.push(...paths.map((spec) => ({ project, spec, config })));
+      }
+    }
+    return ctx.use(redBuilds(g, places));
+  });
+}
+
 export function changedSpecRuns(g: Gate, gate: ProofGate): Op<Collected> {
   return op('gate-red-proof-collect')(async (ctx) => {
     const listed = await ctx.use(changedSpecsOf(g, gate));
@@ -340,9 +378,44 @@ export function changedSpecRuns(g: Gate, gate: ProofGate): Op<Collected> {
     const { specs, changed } = listed;
     const groups = await ctx.use(groupsFor(g, gate, specs));
     if ('kind' in groups) return stepOf(groups);
+    const built = await ctx.use(builtFor(g, gate, groups));
+    if (built.kind !== 'ok') return stepOf(built);
     const runs = await ctx.use(ranOf(g, gate, groups));
     if ('kind' in runs) return stepOf(runs);
     return { kind: 'ran', specs, changed, failures: runs.failures };
+  });
+}
+
+interface TitleInput {
+  readonly step: Step;
+  readonly failures?: readonly Failed[];
+}
+
+export function withTitles(g: Gate, specs: readonly string[], input: TitleInput): Op<Step> {
+  return op('gate-red-proof-titles')(async (ctx) => {
+    const { redCaseJudge } = g.i.commands;
+    const { step } = input;
+    if (redCaseJudge === undefined || (step.kind !== 'ok' && step.kind !== 'follow-up'))
+      return step;
+    const failures = step.kind === 'ok' && g.i.frozenSha === undefined ? input.failures : undefined;
+    const found = await ctx.use(
+      titleFindings(g, { specs, failures, sharedIds: redCaseJudge.sharedIds }),
+    );
+    if ('kind' in found) return found;
+    if (found.length === 0) return step;
+    const own = step.kind === 'follow-up' ? step.findings : [];
+    return findingsFollowUp('red-proof', [...own, ...found]);
+  });
+}
+
+export function ranJudged(g: Gate, gate: ProofGate, ran: RanSpecs): Op<Step> {
+  return op('gate-red-proof-judged')(async (ctx) => {
+    const place = { root: g.i.worktree, touched: ran.changed };
+    const judged = await ctx.use(judge(g, ran.failures, { place, gate }));
+    const step = verdictOf(gate, judged, ran.specs);
+    return gate === 'preflight'
+      ? step
+      : ctx.use(withTitles(g, ran.specs, { step, failures: ran.failures }));
   });
 }
 
@@ -351,8 +424,6 @@ export function redProof(g: Gate, gate: ProofGate = 'preflight'): Op<Step> {
     const collected = await ctx.use(changedSpecRuns(g, gate));
     if (collected.kind === 'step') return collected.step;
     if (collected.kind === 'no-spec') return findingsFollowUp(gate, [findingOf(NO_SPEC)]);
-    const place = { root: g.i.worktree, touched: collected.changed };
-    const judged = await ctx.use(judge(g, collected.failures, { place, gate }));
-    return verdictOf(gate, judged, collected.specs);
+    return ctx.use(ranJudged(g, gate, collected));
   });
 }

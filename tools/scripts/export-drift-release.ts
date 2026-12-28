@@ -27,7 +27,7 @@ interface Surface {
 
 type Locals = ReadonlyMap<string, Source>;
 
-type Resolution = Binding | 'ambiguous' | undefined;
+type Resolution = Binding | 'ambiguous' | 'outside' | undefined;
 
 interface Release {
   readonly tree: PinnedTree;
@@ -199,6 +199,7 @@ function follow(release: Release, file: string, source: Source, seen: Set<string
 function combined(results: readonly Resolution[]): Resolution {
   if (results.includes('ambiguous')) return 'ambiguous';
   const found = results.filter((result) => typeof result === 'object');
+  if (found.length === 0) return results.find((result) => result === 'outside');
   return new Set(found.map((binding) => binding.id)).size > 1 ? 'ambiguous' : found[0];
 }
 
@@ -219,9 +220,9 @@ function resolveExport(
   if (source !== undefined) return follow(release, file, source, seen);
   if (name === DEFAULT) return undefined;
   return combined(
-    starTargets(release, file)
-      .filter((target) => target !== undefined)
-      .map((target) => resolveExport(release, target, name, seen)),
+    starTargets(release, file).map((target) =>
+      target === undefined ? 'outside' : resolveExport(release, target, name, seen),
+    ),
   );
 }
 
@@ -237,13 +238,22 @@ function candidates(release: Release, file: string, visited: Set<string>): reado
   ];
 }
 
+function reachesOutside(release: Release, file: string, visited: Set<string>): boolean {
+  if (visited.has(file)) return false;
+  visited.add(file);
+  return starTargets(release, file).some(
+    (target) => target === undefined || reachesOutside(release, target, visited),
+  );
+}
+
 function exportsOf(release: Release, file: string): ModuleExports {
   const names = new Set(candidates(release, file, new Set()));
   const resolved = [...names].flatMap((name) => {
     const result = resolveExport(release, file, name, new Set());
+    if (result === 'outside') return [[name, false] as const];
     return typeof result === 'object' ? [[name, result.internal] as const] : [];
   });
-  return { names: new Map(resolved), outside: starTargets(release, file).includes(undefined) };
+  return { names: new Map(resolved), outside: reachesOutside(release, file, new Set()) };
 }
 
 export function releaseExports(

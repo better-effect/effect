@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_CODES, tried } from '@better-effect/zf-model';
-import { roundOpened } from '@better-effect/zf-model';
+import { RUN_FILES, roundOpened } from '@better-effect/zf-model';
 import type { StateError, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { answerDialog } from './launch-dialog.ts';
@@ -16,12 +16,14 @@ import {
   MAX_ORDER_REFUNDS,
   MAX_ORDER_SENDS,
   patchRecord,
+  runFile,
   waiting,
 } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
+import { started } from './launch-turn.ts';
 import { nowIso, patchSession, recordOf } from './session-kit.ts';
-import type { SendInput, SendOutcome } from './launch-types.ts';
+import type { BegunSend, FollowSend, SendInput, SendOutcome } from './launch-types.ts';
 
 export { answerDialog } from './launch-dialog.ts';
 export { followUpLine, orderLine, unsafeOf } from './launch-lines.ts';
@@ -29,6 +31,7 @@ export type { Line, OrderLineInput } from './launch-lines.ts';
 export { launchMemory } from './launch-kit.ts';
 export type { LaunchDeps, LaunchMemory } from './launch-kit.ts';
 
+type FollowInput = SendInput & Pick<FollowSend, 'onSend'>;
 type Go = Extract<Ready, { go: true }>;
 
 function exhausted(deps: LaunchDeps, target: Target): Op<boolean> {
@@ -131,13 +134,18 @@ function turnNoted(deps: LaunchDeps, target: Target): Op<void> {
   });
 }
 
-function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, StateError> {
+function dispatch(
+  deps: LaunchDeps,
+  ready: Go,
+  onSend: FollowSend['onSend'],
+): Op<SendOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('launch-dispatch')(
     async (ctx): Promise<SendOutcome | undefined> => {
       const { target, line } = ready;
       if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
       await ctx.use(intent(deps, target));
       await ctx.use(turnNoted(deps, target));
+      if (onSend !== undefined) await ctx.use(onSend(deps.memory.turnAtSend.get(target.key)));
       const sent = await ctx.use(tried(deps.core.send(target.slot, line)));
       if (sent.ok) {
         await ctx.use(delivered(deps, target));
@@ -173,7 +181,7 @@ function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
 
 function proven(
   deps: LaunchDeps,
-  input: SendInput,
+  input: FollowInput,
   mode: Mode,
   target: Target,
   again: boolean,
@@ -184,17 +192,21 @@ function proven(
   });
 }
 
-function unprovenFollow(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
+function followTarget(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
   const run = recordOf(deps, input.slot)?.run;
   if (mode.kind !== 'follow' || run === null || run === undefined) return undefined;
   const made = followUpLine(mode.followUp);
   if (!('line' in made)) return undefined;
   const key = keyOf(run, mode, made.proof);
-  if (!deps.memory.unproven.has(key)) return undefined;
   return { slot: input.slot, coreId: input.coreId, mode, key, proof: made.proof };
 }
 
-function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome, StateError> {
+function unprovenFollow(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
+  const target = followTarget(deps, input, mode);
+  return target !== undefined && deps.memory.unproven.has(target.key) ? target : undefined;
+}
+
+function deliver(deps: LaunchDeps, input: FollowInput, mode: Mode): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-deliver')(async (ctx): Promise<SendOutcome> => {
     const record = recordOf(deps, input.slot);
     if (mode.kind === 'order' && record?.phase === 'launched') {
@@ -206,9 +218,40 @@ function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
     }
     const ready = await ctx.use(gate(deps, { ...input, mode }));
     if (!ready.go) return ready.outcome;
-    const stop = await ctx.use(dispatch(deps, ready));
+    const stop = await ctx.use(dispatch(deps, ready, input.onSend));
     if (stop !== undefined) return stop;
     return ctx.use(proven(deps, input, mode, ready.target, false));
+  });
+}
+
+function answered(deps: LaunchDeps, target: Target): Op<boolean> {
+  return op('launch-follow-answered')(async (ctx) => {
+    const run = recordOf(deps, target.slot)?.run;
+    if (run === null || run === undefined) return false;
+    return ctx.use(deps.exists(runFile(run, RUN_FILES.result)));
+  });
+}
+
+function begunFollow(
+  deps: LaunchDeps,
+  input: FollowInput,
+  mode: Mode,
+  begun: BegunSend,
+): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-begun-follow')(async (ctx): Promise<SendOutcome> => {
+    const { memory } = deps;
+    const target = followTarget(deps, input, mode);
+    if (target === undefined || input.ownership !== 'own' || memory.followSends.has(target.key)) {
+      return ctx.use(deliver(deps, input, mode));
+    }
+    memory.followSends.set(target.key, 1);
+    if (begun.turn !== undefined) memory.turnAtSend.set(target.key, begun.turn);
+    const proved = (await ctx.use(answered(deps, target)))
+      ? await ctx.use(started(deps, target))
+      : await ctx.use(proveTurn(deps, target, true));
+    if (proved.kind === 'resend') return ctx.use(deliver(deps, input, mode));
+    await ctx.use(delivered(deps, target));
+    return proved;
   });
 }
 
@@ -221,8 +264,9 @@ export function sendOrder(deps: LaunchDeps, input: SendInput): Op<SendOutcome, S
 
 export function sendFollowUp(
   deps: LaunchDeps,
-  input: SendInput & { readonly followUp: FollowUp },
+  input: SendInput & FollowSend & { readonly followUp: FollowUp },
 ): Op<SendOutcome, StateError> {
-  const { followUp, ...rest } = input;
-  return deliver(deps, rest, { kind: 'follow', followUp });
+  const { followUp, begun, ...rest } = input;
+  const mode: Mode = { kind: 'follow', followUp };
+  return begun === undefined ? deliver(deps, rest, mode) : begunFollow(deps, rest, mode, begun);
 }

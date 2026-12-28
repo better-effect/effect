@@ -1,4 +1,4 @@
-import { FAILURE_WAIT_MS, MAX_PAGES, POLL_MS, POST_MAX } from './config.ts';
+import { MAX_PAGES, POST_MAX } from './config.ts';
 import { blocksOf, forwardOf, primed, withOwn } from './model/forward.ts';
 import type {
   BridgeLog,
@@ -11,6 +11,14 @@ import type {
 } from './model/types.ts';
 import { done, messageOf } from './model/types.ts';
 
+export type Feed = (state: BridgeState) => Promise<Pass>;
+
+export interface Pace {
+  readonly pollMs: number;
+  readonly failureMs: number;
+  readonly failureMaxMs: number;
+}
+
 export interface BridgeDeps {
   readonly chat: ChatPort;
   readonly spool: SpoolPort;
@@ -21,7 +29,10 @@ export interface BridgeDeps {
   readonly save: (state: BridgeState) => Promise<Outcome<void>>;
   readonly wait: (ms: number) => Promise<void>;
   readonly running: () => boolean;
-  readonly feed?: ((state: BridgeState) => Promise<Pass>) | undefined;
+  readonly pace: Pace;
+  readonly rest?: ((ms: number) => Promise<void>) | undefined;
+  readonly feed?: Feed | undefined;
+  readonly feeds?: readonly Feed[] | undefined;
 }
 
 export interface Pass {
@@ -95,16 +106,23 @@ async function outbound(deps: BridgeDeps, start: BridgeState): Promise<Pass> {
   return { state, failure: undefined };
 }
 
+async function received(deps: BridgeDeps, state: BridgeState): Promise<Pass> {
+  const tended = (await deps.terminal.tend?.()) ?? done(undefined);
+  if (tended.kind !== 'ok') return { state, failure: `desk: ${messageOf(tended)}` };
+  const incoming = await inbound(deps, state);
+  if (incoming.state === state) return incoming;
+  const kept = await deps.save(incoming.state);
+  return kept.kind === 'ok'
+    ? incoming
+    : { state: incoming.state, failure: `state: ${messageOf(kept)}` };
+}
+
 export async function passOnce(deps: BridgeDeps, state: BridgeState): Promise<Pass> {
   const out = await outbound(deps, state);
   const saved = out.state === state ? done(undefined) : await deps.save(out.state);
   if (saved.kind !== 'ok') return { state: out.state, failure: `state: ${messageOf(saved)}` };
   if (out.failure !== undefined) return out;
-  const incoming = await inbound(deps, out.state);
-  if (incoming.state !== out.state) {
-    const kept = await deps.save(incoming.state);
-    if (kept.kind !== 'ok') return { state: incoming.state, failure: `state: ${messageOf(kept)}` };
-  }
+  const incoming = await received(deps, out.state);
   if (incoming.failure !== undefined || deps.feed === undefined) return incoming;
   const fed = await deps.feed(incoming.state);
   if (fed.state !== incoming.state) {
@@ -114,13 +132,83 @@ export async function passOnce(deps: BridgeDeps, state: BridgeState): Promise<Pa
   return fed;
 }
 
-export async function runBridge(deps: BridgeDeps, start: BridgeState): Promise<BridgeState> {
+export function failureWait(failures: number, pace: Pace): number {
+  return Math.min(pace.failureMaxMs, pace.failureMs * 2 ** (failures - 1));
+}
+
+type Patch = Partial<BridgeState>;
+
+interface Store {
+  readonly now: () => BridgeState;
+  readonly change: (patch: Patch) => Promise<Outcome<void>>;
+}
+
+function storeOf(deps: BridgeDeps, start: BridgeState): Store {
   let state = start;
+  let saving: Promise<Outcome<void>> = Promise.resolve(done(undefined));
+  const write = async (before: Promise<Outcome<void>>): Promise<Outcome<void>> => {
+    await before;
+    return deps.save(state);
+  };
+  return {
+    now: () => state,
+    change: async (patch) => {
+      state = { ...state, ...patch };
+      saving = write(saving);
+      return saving;
+    },
+  };
+}
+
+function deskPart(state: BridgeState): Patch {
+  const { after, own, seen } = state;
+  return { after, own, ...(seen === undefined ? {} : { seen }) };
+}
+
+function feedPart(state: BridgeState): Patch {
+  return { events: state.events, traces: state.traces };
+}
+
+async function loop(
+  deps: BridgeDeps,
+  turn: () => Promise<string | undefined>,
+  rest: (ms: number) => Promise<void>,
+): Promise<void> {
+  let failures = 0;
+  let told: string | undefined;
   while (deps.running()) {
-    const pass = await passOnce(deps, state);
-    state = pass.state;
-    if (pass.failure !== undefined) deps.log.line(pass.failure);
-    await deps.wait(pass.failure === undefined ? POLL_MS : FAILURE_WAIT_MS);
+    const failure = await turn();
+    if (failure === undefined) {
+      if (told !== undefined) deps.log.line(`works again after: ${told}`);
+      failures = 0;
+      told = undefined;
+      await rest(deps.pace.pollMs);
+      continue;
+    }
+    if (failure !== told) deps.log.line(failure);
+    told = failure;
+    failures += 1;
+    await deps.wait(failureWait(failures, deps.pace));
   }
-  return state;
+}
+
+export async function runBridge(deps: BridgeDeps, start: BridgeState): Promise<BridgeState> {
+  const store = storeOf(deps, start);
+  const alone = deps.feed === undefined;
+  const save = async (next: BridgeState): Promise<Outcome<void>> =>
+    store.change(alone ? deskPart(next) : next);
+  const desk = async (): Promise<string | undefined> =>
+    (await passOnce({ ...deps, save }, store.now())).failure;
+  const feeding = (deps.feeds ?? []).map((feed) => async (): Promise<string | undefined> => {
+    const state = store.now();
+    const pass = await feed(state);
+    if (pass.state === state) return pass.failure;
+    const kept = await store.change(feedPart(pass.state));
+    return kept.kind === 'ok' ? pass.failure : `state: ${messageOf(kept)}`;
+  });
+  await Promise.all([
+    loop(deps, desk, deps.rest ?? deps.wait),
+    ...feeding.map(async (turn) => loop(deps, turn, deps.wait)),
+  ]);
+  return store.now();
 }

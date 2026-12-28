@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import {
   DEFAULT_FROZEN_PATHS,
   DEFAULT_PLAN_BASE,
@@ -132,7 +133,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
+          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. The merge has no conflict, and the agent-director makes it before the next run of this item.`,
           logs: [],
           exit: undefined,
         },
@@ -158,7 +159,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
+          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. The next run of this item starts at the remote branch, and your commits stay in ${WORKTREE}.`,
           logs: [],
           exit: undefined,
         },
@@ -904,6 +905,22 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         GH_CONFIG_DIR: `${SAMPLE_MAIN_CLONE}/.nx/cache/gh-empty`,
         GIT_CONFIG_VALUE_0: 'no-push://agent-director',
       });
+    }
+  });
+
+  it('[GAT-21d] every heavy gate names the variables that it sets itself, equal for a start from another terminal, with the state of the preflight and no inherited variable (valid, invalid)', async () => {
+    const ownOf = async (env: Readonly<Record<string, string>>): Promise<readonly unknown[]> => {
+      const { s } = await gate({ env });
+      return s.exec.calls.filter((call) => call.heavy === true).map((call) => call.ownEnv);
+    };
+    const first = await ownOf({ TERM_SESSION_ID: 'one', NX_DAEMON: 'false', CLAUDECODE: '1' });
+    const second = await ownOf({ TERM_SESSION_ID: 'two', SHLVL: '3' });
+    expect(first.length).toBeGreaterThan(0);
+    expect(second).toStrictEqual(first);
+    expect(first.some((own) => isRecord(own) && isString(own['PREFLIGHT_STATE']))).toBe(true);
+    for (const own of first) {
+      expect(own).not.toHaveProperty('TERM_SESSION_ID');
+      expect(own).not.toHaveProperty('PATH');
     }
   });
 

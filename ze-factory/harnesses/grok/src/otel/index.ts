@@ -1,7 +1,7 @@
 import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { GROK_SERVICE, grokLogEvent } from './events.ts';
-import { grokSessionDirectory } from './session-directory.ts';
+import { grokSessionDirectory, grokSessionRoots } from './session-directory.ts';
 import { GROK_ENV } from './setup-grok.ts';
 import { grokSources } from './usage.ts';
 import { GROK_BINARY } from '../binary.ts';
@@ -14,6 +14,7 @@ export const grokTelemetry: HarnessTelemetry = Object.freeze({
   services: Object.freeze([GROK_SERVICE]),
   processNames: Object.freeze([GROK_BINARY]),
   sessionDirectory: grokSessionDirectory,
+  sessionRoots: grokSessionRoots,
   quirks: NO_QUIRKS,
   logs: Object.freeze({
     ownsService: (service: string): boolean => service === GROK_SERVICE,

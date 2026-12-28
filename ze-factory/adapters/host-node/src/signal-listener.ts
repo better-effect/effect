@@ -1,7 +1,9 @@
 import process from 'node:process';
 import type { SignalPort, Signals } from '@better-effect/zf-ports';
 
-export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
+export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGCONT';
+
+export const WAKE_SIGNAL = 'SIGCONT';
 
 export interface SignalTarget {
   readonly on: (name: SignalName, handler: () => void) => unknown;
@@ -88,7 +90,15 @@ export function listenSignals(
       }
     };
   const watch = watching(target, handlerOf);
-  return { counts: () => countOf(seen), arrival: watch.arrival, close: watch.detach };
+  target.on(WAKE_SIGNAL, watch.wake);
+  return {
+    counts: () => countOf(seen),
+    arrival: watch.arrival,
+    close: () => {
+      target.off(WAKE_SIGNAL, watch.wake);
+      watch.detach();
+    },
+  };
 }
 
 export interface SupervisorSignals {

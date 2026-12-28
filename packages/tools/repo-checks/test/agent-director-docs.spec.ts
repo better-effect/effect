@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import {
   limitsOf,
   markerTextsOf,
@@ -38,6 +39,27 @@ const ROUTE_FILES = [
 
 function read(file: string): string {
   return readFileSync(path.join(REPO_ROOT, file), 'utf8');
+}
+
+const CONFIG: unknown = JSON.parse(read('ze-factory/config/ze-factory.json'));
+const TASKS = isRecord(CONFIG) && isRecord(CONFIG['jobTasks']) ? CONFIG['jobTasks'] : {};
+const JOBS = 'ze-factory/jobs';
+const JOB_TASKS = Object.values(TASKS)
+  .filter(isString)
+  .filter((file) => /\/(?:tasks\/|task\.md$)/u.test(file));
+const TRIAGE_TASK = String(TASKS['triage']);
+
+function jobPages(): readonly string[] {
+  if (!existsSync(path.join(REPO_ROOT, JOBS))) return [];
+  return readdirSync(path.join(REPO_ROOT, JOBS))
+    .map((job) => `${JOBS}/${job}/docs`)
+    .filter((folder) => existsSync(path.join(REPO_ROOT, folder)))
+    .flatMap((folder) =>
+      readdirSync(path.join(REPO_ROOT, folder), { recursive: true })
+        .map(String)
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => `${folder}/${name}`),
+    );
 }
 
 function effectsNeededBy(to: string, state: string): readonly string[] {
@@ -122,12 +144,13 @@ function itemsOf(text: string): readonly string[] {
 function processFiles(
   folders: readonly string[] = ['responsibilities', 'routes', 'tasks'],
 ): readonly string[] {
-  return folders.flatMap((folder) =>
+  const own = folders.flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function doSectionOf(text: string): string {
@@ -186,21 +209,14 @@ function blockedProblems(file: string, text: string): readonly string[] {
   });
 }
 
-const JOB_TASKS: readonly string[] = [
-  'run-a-sweep',
-  'triage-the-backlog',
-  'watch-the-team',
-  'heal-the-process',
-  'polish-the-process',
-];
-
 function stepsFiles(): readonly string[] {
-  return ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
+  const own = ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function withoutDoNot(text: string): string {
@@ -562,10 +578,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
-  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
-    const found = JOB_TASKS.flatMap((name) =>
-      leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
-    );
+  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the real tasks of the config pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+    expect(JOB_TASKS.length).toBeGreaterThan(0);
+    const found = JOB_TASKS.flatMap((file) => leaseStepProblems(file, read(file)));
     expect(found).toStrictEqual([]);
     expect(
       leaseStepProblems(
@@ -594,7 +609,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         }
         return entry.name.endsWith('.md') ? [`${folder}/${entry.name}`] : [];
       });
-    const found = folders.flatMap(filesOf).flatMap((file) =>
+    const found = [...folders.flatMap(filesOf), ...jobPages()].flatMap((file) =>
       read(file)
         .split('\n')
         .flatMap((line, at) => (order.test(line) ? [`${file}:${String(at + 1)}`] : [])),
@@ -619,9 +634,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(triage).toBeLessThan(line('When the prompt reports a bug'));
     expect(triage).toBeLessThan(line('Otherwise:'));
     expect(agents[triage]).toBe(
-      '- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.',
+      `- When the prompt asks for a triage of the backlog: read \`${TRIAGE_TASK}\`.`,
     );
-    const steps = read('ai-sdlc/tasks/triage-the-backlog.md')
+    const steps = read(TRIAGE_TASK)
       .split('\n')
       .filter((entry) => /^\d+\. /u.test(entry))
       .map((entry) => entry.replace(/^\d+\. /u, '').slice(0, 40));
@@ -632,41 +647,47 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(steps).toHaveLength(4);
     expect(read(LIMITS)).toContain('- `triage`: The triage runs every 5 minutes.');
     expect(read('AGENTS.md')).not.toContain(
-      'triage-the-backlog.md`.\n- When the prompt asks for a sweep',
+      `${TRIAGE_TASK}\`.\n- When the prompt asks for a sweep`,
     );
   });
 
-  it('[ADDOC-18] the two intake responsibilities are true for a sweep and for a triage, the sweep keeps its condition about the mover of every open PR, and the intake limit and the WIP text name both jobs (valid, invalid)', () => {
+  it('[ADDOC-18] the two intake responsibilities are true for a sweep and for a triage, the sweep keeps its condition about the mover of every open PR, and an intake limit, when the file has one, and the WIP text name both jobs (valid, invalid)', () => {
     const priority = read('ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md');
     expect(priority).toContain('- A sweep, a triage or the watch runs.');
     const take = read('ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md');
     expect(take).toContain(
       '- A triage runs. Or a sweep runs, and in this pass it named the mover of every open PR.',
     );
-    expect(take).toContain('- Do not take more in one pass than the limit.');
+    expect(take).toMatch(
+      /- Do not take more in one pass than the limit\.|- No limit holds back an issue\./u,
+    );
     expect(take).not.toContain('in one sweep');
     const wip = read('ai-sdlc/common-knowledge/claiming/wip-limits.md');
     expect(wip).toContain('The sweep and the triage take issues into plan.');
-    expect(wip).toContain(
-      'the count can pass the limit by at most one pass: 20 issues of the triage, or 5 of the sweep',
-    );
     expect(wip).not.toContain('Only the sweep takes issues into plan');
     const intake = read(LIMITS)
       .split('\n')
       .find((entry) => entry.startsWith('- `intake`:'));
-    expect(intake).toBe(
-      '- `intake`: At most 60 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.',
+    if (intake === undefined) return;
+    expect(intake).toMatch(
+      /^- `intake`: At most \d+ pickable issues in plan\. At least 2 for each active planner\. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more/u,
+    );
+    expect(intake).toContain('A pass of the sweep takes at most 5.');
+    expect(intake).toContain(
+      'An active planner is a worker slot of the run that may take the plan stage.',
     );
   });
 
-  it('[ADDOC-19] the intake responsibilities use the intake input of the order, the runner doc names the file, the fields and the failure rule, and the sweep path keeps its own count (valid, invalid)', () => {
+  it('[ADDOC-19] the intake responsibilities use the intake input of the order, the runner doc names the file, the fields and the failure rule, and the sweep path counts or searches by itself (valid, invalid)', () => {
     const take = read('ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md');
     expect(take).toContain('`inputs/intake.json`');
     for (const word of ['`pickableInPlan`', '`room`', '`candidates`', 'is missing']) {
       expect(take).toContain(word);
     }
     expect(take).toContain('read the labels of that candidate again');
-    expect(take).toContain('count the pickable issues in plan right before you take the first one');
+    expect(take).toMatch(
+      /count the pickable issues in plan right before you take the first one|names no intake input \(a sweep\), search the open issues with no stage yourself/u,
+    );
     const priority = read('ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md');
     expect(priority).toContain('`unprioritized`');
     const doc = read('ze-factory/docs/runner/jobs.md');
@@ -689,6 +710,6 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       expect(take).toContain(word);
     }
     expect(doc).not.toContain('no prepared list');
-    expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');
+    expect(read(TRIAGE_TASK)).not.toContain('intake.json');
   });
 });

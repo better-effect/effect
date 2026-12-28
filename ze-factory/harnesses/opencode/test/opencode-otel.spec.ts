@@ -29,6 +29,7 @@ function filesOf(rows: 'empty' | 'broken'): UsageFiles {
       rows === 'empty' ? ok([]) : err(new OtelReportError({ message: 'no database' })),
     nestedFiles: () => ok([]),
     readLines: () => ok(undefined),
+    realPath: (target) => ok(target),
   };
 }
 

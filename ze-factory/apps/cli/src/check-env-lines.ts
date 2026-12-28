@@ -4,8 +4,6 @@ import { lineOf } from './check-line.ts';
 import type { CheckLine } from './check-line.ts';
 
 export const SHELL_FIX = 'start the runner from zsh, bash or fish';
-export const ENV_FIX =
-  'unset NX_WORKSPACE_ROOT_PATH, then start the director from a plain terminal and not from a tool that sets it';
 
 export function cleanEnvironmentLine(env: Environment): CheckLine {
   const name = 'clean environment';
@@ -15,9 +13,8 @@ export function cleanEnvironmentLine(env: Environment): CheckLine {
     : lineOf(
         '1b',
         name,
-        'FAIL',
-        'NX_WORKSPACE_ROOT_PATH is set, so every nx run of a worktree would build the clone it names',
-        ENV_FIX,
+        'WARN',
+        'NX_WORKSPACE_ROOT_PATH is set; the runner drops it from its commands and its sessions',
       );
 }
 

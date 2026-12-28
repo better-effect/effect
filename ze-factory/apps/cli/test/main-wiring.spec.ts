@@ -18,6 +18,7 @@ import { makeLog } from '@better-effect/zf-state';
 import type { TrackerInput } from '@better-effect/zf-tracker-github';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
 import {
+  appPartOf,
   boardInputOf,
   ContributeExit,
   gitInputOf,
@@ -216,6 +217,22 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       trustedLogins: ['octo-bot'],
     });
     expect(boardInputOf({}, 'octo/repo', []).trustedLogins).toStrictEqual([]);
+    const token = () => async () => Promise.resolve(ok('own'));
+    const named = { named: () => true, token };
+    expect(boardInputOf({}, 'octo/repo', [], named).token).toBe(token);
+    expect('token' in boardInputOf({}, 'octo/repo', [], { ...named, named: () => false })).toBe(
+      false,
+    );
+    const read = (rereadLeftBlockers?: boolean): unknown =>
+      boardInputOf({}, 'octo/repo', [], undefined, {
+        callSeconds: 60,
+        ...(rereadLeftBlockers === undefined ? {} : { rereadLeftBlockers }),
+      }).details;
+    expect([read(true), read(false), read()]).toStrictEqual([
+      { rereadLeftBlockers: true },
+      undefined,
+      undefined,
+    ]);
   });
 
   it('[ZFC-12] the git input of a start names the repository network and the base environment (valid)', () => {
@@ -338,5 +355,26 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       ['o/r', ['bot']],
       ['o/r', ['Runner']],
     ]);
+  });
+
+  it('[ZFC-17] the tracker gets the user side only with an App, the map of the bots also without one, and nothing with no map (valid, invalid)', () => {
+    const actsFor = { 'runner-app[bot]': 'octo' };
+    const actor = (): string => 'octo';
+    const part = (map: typeof actsFor | Record<string, never>, rotates: boolean): unknown =>
+      appPartOf({ actor, actsFor: () => map, rotates: () => rotates }, REAL_EXEC);
+    expect(part(actsFor, true)).toStrictEqual({ actsFor, app: { userExec: REAL_EXEC, actor } });
+    expect(part(actsFor, false)).toStrictEqual({ actsFor });
+    expect(part({}, false)).toStrictEqual({});
+    const login = {
+      named: () => false,
+      token: () => async () => Promise.resolve(ok('t')),
+      actsFor: () => actsFor,
+    };
+    expect(boardInputOf({}, 'o/r', [], login)).toStrictEqual({
+      repository: 'o/r',
+      env: {},
+      trustedLogins: [],
+      actsFor,
+    });
   });
 });

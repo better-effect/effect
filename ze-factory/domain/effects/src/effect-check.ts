@@ -9,10 +9,12 @@ import {
   checkReviewFile,
   checkVerdictStatus,
 } from './effect-checks.ts';
+import type { AskerCheck } from './effect-checks.ts';
 import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
+import { reviewOnlyFailure } from './effect-failed-check.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -44,6 +46,7 @@ export interface CheckExtras {
   readonly login: string;
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
+  readonly checkAsker?: boolean;
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -102,7 +105,9 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
   const line = checkMarkerLine(key, env.body);
   if (line !== undefined) return refuse(line);
   return refuse(
-    unpushedWhy(key, env) ?? (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
+    unpushedWhy(key, env) ??
+      reviewOnlyFailure(key, env.state, env.g) ??
+      (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
   );
 }
 
@@ -250,6 +255,12 @@ export const UPDATE_SETTLED: readonly string[] = Object.freeze([
   'HAS_HOOKS',
 ]);
 
+function askerCheckOf(env: CheckEnv): AskerCheck | undefined {
+  return env.extras.checkAsker === true
+    ? { vendor: env.g.facts.vendor, body: env.body }
+    : undefined;
+}
+
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   comment: (e, env) => (e.kind === 'comment' ? checkComment(e, env) : undefined),
   'swap-state-label': (e, env) =>
@@ -305,7 +316,9 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'enqueue-pr': (_e, env) =>
     lastIs(env, 'queue-pr') ? undefined : refuse('enqueue-pr follows queue-pr'),
   'file-issue': (e, env) =>
-    e.kind === 'file-issue' ? refuse(checkNewIssue(e, env.extras.openTitles)) : undefined,
+    e.kind === 'file-issue'
+      ? refuse(checkNewIssue(e, env.extras.openTitles, askerCheckOf(env)))
+      : undefined,
   'close-issue': (e, env) => (e.kind === 'close-issue' ? checkCloseIssue(e, env) : undefined),
 });
 

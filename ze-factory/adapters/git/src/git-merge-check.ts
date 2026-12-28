@@ -72,9 +72,15 @@ export function listCommitsOf(out: GitOut): GitPort['listCommits'] {
     op<{ errors: GitError }>('git-list-commits')(async (ctx) => {
       const fault = refsFault([range.include, ...range.exclude]);
       if (fault !== undefined) return ctx.fail(fault);
+      if (range.since !== undefined && Number.isNaN(Date.parse(range.since))) {
+        return ctx.fail(
+          new GitError({ message: `since-invalid: ${range.since}`, args: ['since'], stderr: '' }),
+        );
+      }
       const args = [
         'rev-list',
         ...(range.noMerges ? ['--no-merges'] : []),
+        ...(range.since === undefined ? [] : [`--since-as-filter=${range.since}`]),
         range.include,
         ...(range.exclude.length === 0 ? [] : ['--not', ...range.exclude]),
       ];

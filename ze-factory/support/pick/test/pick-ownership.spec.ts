@@ -103,13 +103,43 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(listed[0]?.pull?.number).toBe(31);
   });
 
-  it('[PK-81] a PR of an outside author with Fixes #n, or with Closes #n on line 2, maps to no issue (invalid)', () => {
+  it('[PK-81] a PR with Fixes #n, with more text on the closing line or with an empty body maps to no issue (invalid)', () => {
     expect(issueOfPull(pull(30, 'Fixes #1', 'issue-1', false))).toBeUndefined();
-    expect(issueOfPull(pull(30, 'text\nCloses #1', 'issue-1', true))).toBeUndefined();
     expect(issueOfPull(pull(30, 'Closes #1 and more', 'issue-1', true))).toBeUndefined();
     expect(issueOfPull(pull(30, '', 'issue-1', true))).toBeUndefined();
     expect(closesLineOf('Closes #12\r\nmore')).toBe(12);
     expect(closesLineOf('Closes #0')).toBeUndefined();
+  });
+
+  it('[PK-149] line 1 wins, and a body with another text on line 1 maps to the one issue that its closing lines name (valid)', () => {
+    expect(closesLineOf('Closes #1\n\nCloses #2')).toBe(1);
+    expect(closesLineOf('A text.\n\nCloses #7\r\nRED-SHA: abc\r\n')).toBe(7);
+    expect(closesLineOf('A text.\nCloses #7\ncloses #7 ')).toBe(7);
+  });
+
+  it('[PK-150] closing lines that name two issues, and a closing line inside a code block, map to no issue (invalid)', () => {
+    expect(closesLineOf('A text.\nCloses #1\nCloses #2')).toBeUndefined();
+    expect(closesLineOf('A text.\n```\nCloses #1\n```')).toBeUndefined();
+    expect(closesLineOf('A text.\n~~~md\n```\nCloses #1\n~~~')).toBeUndefined();
+    expect(closesLineOf('A text.\n````md\n```\nCloses #1\n````\nCloses #3')).toBe(3);
+    expect(closesLineOf('A text.\n```\nCloses #1')).toBeUndefined();
+    expect(closesLineOf('A text.\n- Closes #1\nFixes #1\nCloses #1.')).toBeUndefined();
+  });
+
+  it('[PK-151] a fork PR and a PR of an outside author on another branch map to no issue, also with a closing line at the end [regression] (invalid)', () => {
+    const body = 'A text.\n\nCloses #5';
+    expect(issueOfPull(pull(10, body, 'issue-5', true, false))).toBeUndefined();
+    expect(issueOfPull(pull(10, body, 'page-fix', false))).toBeUndefined();
+    expect(issueOfPull(pull(10, body, 'issue-5', false))).toBe(5);
+  });
+
+  it('[PK-152] an issue in green gets the trusted PR on another branch whose closing line is at the end of the body (valid)', () => {
+    const adopted = pull(31, 'The change.\n\nCloses #5', 'issue-3562-ze2-wait', true);
+    const listed = candidates(board([issue(5, ['stage:green'])], [adopted]), {
+      ...WORKER,
+      states: ['green'],
+    });
+    expect(listed[0]?.pull?.number).toBe(31);
   });
 
   it('[PK-82] a member PR with Closes #n on line 1 and another branch name maps to n (valid)', () => {
@@ -150,6 +180,34 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
   it('[PK-84] a forged CLAIM comment does not make the line live in the pick (invalid)', async () => {
     expect(await numbersOf([claim(true)])).toStrictEqual([]);
     expect(await numbersOf([claim(false)])).toStrictEqual([1]);
+  });
+
+  it('[PK-156][regression] a claim is live one millisecond before lease-until or the cap and not at it, and not live with an unreadable lease-until (valid, invalid)', async () => {
+    const until = (leaseUntil: string): string =>
+      `CLAIM stage=red worker=worker-2 model=m lease-until=${leaseUntil}`;
+    const far = until('2099-01-01T00:00:00Z');
+    expect([
+      await numbersOf([claim(true, { body: until(iso(1)) })]),
+      await numbersOf([claim(true, { body: until(iso(0)) })]),
+      await numbersOf([claim(true, { body: far, createdAt: iso(-2 * LEASE + 1) })]),
+      await numbersOf([claim(true, { body: far, createdAt: iso(-2 * LEASE) })]),
+      await numbersOf([claim(true, { body: until('soon') })]),
+    ]).toStrictEqual([[], [1], [], [1], [1]]);
+  });
+
+  it('[PK-157][regression] a newer RELEASED of another run frees the claim in the pick, and an older one does not (valid, invalid)', async () => {
+    const held = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
+    });
+    const releasedAt = (createdAt: string): Comment => ({
+      createdAt,
+      body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done run=run-b',
+      trusted: true,
+    });
+    expect([
+      await numbersOf([held, releasedAt(iso(-20 * MIN))]),
+      await numbersOf([held, releasedAt(iso(-5 * MIN))]),
+    ]).toStrictEqual([[], [1]]);
   });
 
   it('[PK-85] a claim edited more than 2 leases ago is not live in the pick, and an edit moves the cap (exceptional)', async () => {

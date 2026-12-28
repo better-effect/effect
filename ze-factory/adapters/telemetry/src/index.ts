@@ -83,7 +83,6 @@ export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
 export {
   logUsageMarks,
   mergedUsage,
-  traceUsageEvents,
   traceUsageMarks,
   usageEvents,
   usageMarks,
@@ -119,3 +118,5 @@ export {
   windowOf,
 } from './director-reader.ts';
 export type { TelemetryInput } from './director-reader.ts';
+export { LOCAL_COLLECTOR, sendOtlp } from './otlp-send.ts';
+export type { OtlpPost, OtlpTarget } from './otlp-send.ts';

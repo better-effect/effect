@@ -1,4 +1,4 @@
-import { OUTCOME_COLUMNS } from './runs.ts';
+import { OUTCOME_COLUMNS } from '@better-effect/zf-model';
 import { ROUND_GROUPS } from './rounds.ts';
 import { PHASES } from './report-types.ts';
 import type {
@@ -10,6 +10,8 @@ import type {
   TokenRow,
   TokenSection,
 } from './report-types.ts';
+import type { BounceRow } from './bounces.ts';
+import type { VerdictRow } from './verdicts.ts';
 import { minutesText, secondsText, tableOf, tokensText } from './table.ts';
 
 const OUTCOMES: readonly string[] = Object.freeze([...OUTCOME_COLUMNS, 'other']);
@@ -83,6 +85,44 @@ export function tokenLines(tokens: TokenSection): readonly string[] {
   ];
 }
 
+function verdictsTable(rows: readonly VerdictRow[]): readonly string[] {
+  if (rows.length === 0) return [NONE];
+  return tableOf(
+    [
+      'state',
+      'model',
+      'runs',
+      'approved',
+      'changes',
+      'closed',
+      'no verdict',
+      'sent back',
+      'refused rounds',
+      'median tokens',
+    ],
+    rows.map((row) => [
+      row.state,
+      row.model,
+      String(row.runs),
+      String(row.approved),
+      String(row.changes),
+      String(row.closed),
+      String(row.none),
+      String(row.sentBack),
+      String(row.refused),
+      row.tokens === undefined ? '-' : tokensText(row.tokens),
+    ]),
+  );
+}
+
+function bouncesTable(rows: readonly BounceRow[]): readonly string[] {
+  if (rows.length === 0) return [NONE];
+  return tableOf(
+    ['from', 'to', 'row', 'cause', 'moves'],
+    rows.map((row) => [row.state, row.to, row.row, row.cause, String(row.count)]),
+  );
+}
+
 function heavyTable(rows: readonly HeavyRow[]): readonly string[] {
   if (rows.length === 0) return [NONE];
   return tableOf(
@@ -127,6 +167,12 @@ export function renderReport(report: RunReport): readonly string[] {
     '',
     'Extra rounds by cause',
     ...roundsLines(report),
+    '',
+    'Verdicts by review state and model',
+    ...verdictsTable(report.verdicts),
+    '',
+    'Moves back by cause',
+    ...bouncesTable(report.bounces),
     '',
     'Tokens',
     ...tokenLines(report.tokens),

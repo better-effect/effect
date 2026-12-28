@@ -33,8 +33,7 @@ const INPUTS = `${SAMPLE_RUN_DIR}/inputs`;
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
 const PREPARE = [
   INSTALL,
-  'pnpm nx run-many -t build -p lint',
-  'pnpm nx run-many -t build -p core',
+  'pnpm nx run-many -t build -p lint,core',
   'pnpm nx run website:sync',
   'pnpm run prepare',
 ];
@@ -140,7 +139,7 @@ const preparedFlags = (b: Bed): readonly unknown[] =>
   );
 
 describe('lazy room prepare: unit tests generated from this BDD description: Given a plan order whose room was made at origin/main and not installed (the config list roomPrepareStages names no plan state), When the model asks for a run-target or run-tests request that runs in that room, Then the director installs and builds the room once with the prepare steps of a prepared stage before it runs the command, lists the room as prepared so a later request prepares nothing again, a request that only asks for the scratch worktree prepares nothing, a room already prepared at the start is not prepared again, a failed prepare answers with an environment fault of the agent-director and its cause and runs no target, and a stop during the prepare ends the answer as stopped', () => {
-  it('[ADLZ-01] a run-target request in an unprepared room runs the five prepare steps in the room first, then the target, and lists the room as prepared (valid)', async () => {
+  it('[ADLZ-01] a run-target request in an unprepared room runs the four prepare steps in the room first, then the target, and lists the room as prepared (valid)', async () => {
     const b = bed();
     await roomMade(b);
     expect(keys(b)).toStrictEqual([]);

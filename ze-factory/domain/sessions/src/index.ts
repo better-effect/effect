@@ -18,7 +18,9 @@ export { CODE_REQUEST, TEST_REQUEST, unsafeOf } from './launch-lines.ts';
 export { editableTreeOf, editsCode } from './editable-tree.ts';
 export type { Line } from './launch-lines.ts';
 export type {
+  BegunSend,
   DialogOutcome,
+  FollowSend,
   LaunchCause,
   Ownership,
   SendInput,
@@ -65,6 +67,10 @@ export type {
   StartResult,
 } from './session-types.ts';
 export { ensureSlots } from './sessions.ts';
+export { teamChangeOf } from './team-change.ts';
+export type { TeamChange } from './team-change.ts';
 export { SETUP_FIX, slotStatesOf, slotsOf } from './slots.ts';
 export type { SlotOwner, SlotPlan } from './slots.ts';
+export { withSpareSlots } from './spare-slots.ts';
+export type { SpareSlots } from './spare-slots.ts';
 export { repositorySpace, runnerPlacement } from './placement.ts';

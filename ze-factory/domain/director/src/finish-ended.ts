@@ -2,7 +2,7 @@ import { isoOf } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
 import type { Held } from './finish-common.ts';
-import type { CloseInput } from './finish-types.ts';
+import type { CloseInput, Ending } from './finish-types.ts';
 
 export interface EndedFacts {
   readonly slot: string;
@@ -34,13 +34,19 @@ function startOf(run: string, fallback: number): number {
       );
 }
 
+export const NO_TURN = 'no-turn';
+
+export function endedOutcomeOf(ending: Pick<Ending, 'made' | 'moved' | 'outcome'>): string {
+  return ending.made && !ending.moved && ending.outcome === 'handed-off' ? NO_TURN : ending.outcome;
+}
+
 export function endedFactsOf(c: CloseInput, held: Held, now: number): EndedFacts {
   const { ending } = c;
   return {
     slot: c.slot,
     runId: held.run.runId,
     issue: held.run.issue,
-    outcome: ending.outcome,
+    outcome: endedOutcomeOf(ending),
     cause: ending.cause ?? null,
     reason: ending.reason ?? ending.stop ?? null,
     at: isoOf(now),

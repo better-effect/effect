@@ -7,6 +7,10 @@ export interface BoardRead {
   readonly loads?: () => { readonly hits: number; readonly calls: number };
 }
 
+export interface BoardAsk {
+  readonly maxAgeMs?: number;
+}
+
 export interface BoardSource {
-  readonly board: (now: number) => Op<BoardRead, BoardFailure>;
+  readonly board: (now: number, ask?: BoardAsk) => Op<BoardRead, BoardFailure>;
 }

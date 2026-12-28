@@ -81,7 +81,7 @@ describe('loop fault: unit tests generated from this BDD description: Given a ta
         watchSlot: endsOnce(),
         finishRun: () =>
           op<{ errors: StateError }>('finish-unwritable')(async (task) => {
-            parts.files.failNextWrite();
+            parts.files.failAllWrites(true);
             await task.use(parts.cell.update((state) => ({ ...state })));
             return task.fail(new StateError({ message: 'disk is full', file: 'x', problems: [] }));
           }),
@@ -92,6 +92,7 @@ describe('loop fault: unit tests generated from this BDD description: Given a ta
     expect(await driven.until(() => holdOf(parts) !== undefined, 12)).toBe(true);
     expect(holdOf(parts)?.evidence).toContain('state');
     expect(driven.end()).toBeUndefined();
+    parts.files.failAllWrites(false);
     expect(parts.steps.calls).not.toContain('stopNow');
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');

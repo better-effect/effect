@@ -5,6 +5,7 @@ import {
   ignoreHangups,
   listenSignals,
   listenSupervisorSignals,
+  WAKE_SIGNAL,
 } from '../src/airlocks/signals.ts';
 
 describe('signals: unit tests generated from this BDD description: Given the listeners, When signals come, Then they are counted and never acted on', () => {
@@ -39,6 +40,17 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     target.emit('SIGTERM');
     await waiting;
     expect(arrived).toBe(true);
+  });
+
+  it('[RSM-24] the wake signal resolves the arrival, is counted as no stop, and its listener goes at close (valid)', async () => {
+    const target = new EventEmitter();
+    const port = listenSignals(target);
+    const waiting = port.arrival();
+    target.emit(WAKE_SIGNAL);
+    await waiting;
+    expect(port.counts()).toStrictEqual({ sigint: 0, sigterm: 0 });
+    port.close();
+    expect(target.listenerCount(WAKE_SIGNAL)).toBe(0);
   });
 
   it('[ADSG-03] close removes both listeners', () => {

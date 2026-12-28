@@ -26,7 +26,7 @@ Each table lists a situation of a session, the rule that the runner follows and 
 
 | Scenario                                                              | The runner does                                                                               | Test                                |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
-| W1: the key of the warm harness equals the key of the real place      | Sends the order into the warm harness. No exit key and no second start.                       | `ADLW-01`, `ADWW-01`                |
+| W1: the key of the warm harness equals the key of the real place      | Sends the order into the warm harness. No exit key and no second start.                       | `ADLW-01`, `ADWW-01`, `ADWP-08`     |
 | W2: the key differs                                                   | Ends the harness with its exit keys once, starts it in the real place and sends the order.    | `ADLW-02`                           |
 | W3: the warm start ends on a trust or unknown screen                  | Sends no key. The first send fails with `start-needs-person` and the slot waits for a person. | `ADWM-05`, `ADLW-04`, `ADWW-05`     |
 | W4: an agent is already in the terminal                               | Skips the warm start. It never ends another program.                                          | `ADWM-02`                           |

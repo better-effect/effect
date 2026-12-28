@@ -25,5 +25,5 @@ lambdaHandler({ deps: (): Deps => ({ url: "x" }), handle: (n: number) => work(n)
 // @ts-expect-error `db` is not a built dep
 lambdaHandler({ deps: (): Deps => ({ url: "x" }), handle: () => needsOther });
 
-const m: 1000 = LAMBDA_DEFAULTS.deadlineMarginMs;
+const m: 1000 = LAMBDA_DEFAULTS.deadlineMargin;
 void m;

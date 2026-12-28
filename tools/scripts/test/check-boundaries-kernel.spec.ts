@@ -111,6 +111,13 @@ const KERNEL_AS_RUNTIME_DEPENDENCY = {
   optionalDependencies: undefined,
 };
 
+const KERNEL_AS_LIBRARY_DEPENDENCY = {
+  dependencies: 'workspace:^',
+  devDependencies: undefined,
+  peerDependencies: undefined,
+  optionalDependencies: undefined,
+};
+
 describe('check-boundaries with the shipped rules and every project of the repository', () => {
   it('[BK-01] every project except the kernel may depend on the kernel', () => {
     const edges = [...PROJECTS.keys()]
@@ -166,8 +173,8 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(acceptedOf(edges)).toStrictEqual([]);
   });
 
-  it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', async () => {
-    const files = ['package.json', 'packages/wire/package.json', 'packages/schema/package.json'];
+  it('[BK-07] [regression] schema and the root manifest list the kernel only as a workspace development dependency', async () => {
+    const files = ['package.json', 'packages/schema/package.json'];
     const entries = await Promise.all(
       files.map(async (file) => [file, await kernelEntries(file)] as const),
     );
@@ -200,5 +207,11 @@ describe('check-boundaries with the shipped rules and every project of the repos
       }),
     );
     expect(Object.fromEntries(referenced)).toStrictEqual({ cache: true, cli: true, lint: true });
+  });
+
+  it('[BK-11] wire, whose src imports the kernel, lists it only as a runtime dependency @DL-293', async () => {
+    expect(await kernelEntries('packages/wire/package.json')).toStrictEqual(
+      KERNEL_AS_LIBRARY_DEPENDENCY,
+    );
   });
 });

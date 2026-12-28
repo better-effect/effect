@@ -206,8 +206,16 @@ export function checkAfter(before: (cwd: string) => Promise<void> | void): typeo
     });
 }
 
-export const noProgressLine = (batch: number): string =>
-  `check --fix: batch ${String(batch)} stopped: no progress; rolled back`;
+export const noProgressLine = (
+  batch: number,
+  counts: readonly [number, number],
+  files: readonly string[] = [],
+): string => {
+  const [before, after] = counts;
+  const change =
+    files.length > 0 ? `the agent changed ${files.join(', ')}` : 'the agent changed no files';
+  return `check --fix: batch ${String(batch)} stopped: no progress; rolled back; ${change}; findings ${String(before)} before, ${String(after)} after`;
+};
 
 export const CONFINEMENT = 'edits an isolated checkout';
 

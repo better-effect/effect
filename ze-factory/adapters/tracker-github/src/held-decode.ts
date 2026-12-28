@@ -12,12 +12,12 @@ import {
   touches,
   wholeNodesOf,
 } from './graph-ids.ts';
-import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
+import { numberField, recordField, textField } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 import { toIssue } from './tracker-decode.ts';
 
 export const HELD_COMMENTS = 100;
-export const HELD_BLOCKERS = 100;
+export const HELD_BLOCKERS = 20;
 
 export type Learn = (id: number, node: string) => void;
 
@@ -50,8 +50,29 @@ export function restComment(node: unknown): Row | undefined {
   };
 }
 
+function stateOf(row: Row): 'open' | 'closed' {
+  const state = textField(row, 'state') ?? textField(row, 'pullState');
+  return state === undefined || state === 'OPEN' ? 'open' : 'closed';
+}
+
 function totalOf(connection: Row | undefined): number | undefined {
   return connection === undefined ? undefined : numberField(connection, 'totalCount');
+}
+
+export function commentRowsOf(
+  connection: Row | undefined,
+  trust: AuthorTrust,
+  learn: Learn,
+): readonly TrackerComment[] | undefined {
+  const comments: TrackerComment[] = [];
+  for (const node of nodesOf(connection)) {
+    const comment = toComment(restComment(node), trust);
+    if (comment === undefined) return undefined;
+    const id = isRecord(node) ? textField(node, 'id') : undefined;
+    if (id !== undefined) learn(comment.id, id);
+    comments.push(comment);
+  }
+  return comments;
 }
 
 export function commentsOf(
@@ -62,15 +83,8 @@ export function commentsOf(
   const connection = recordField(row, 'comments');
   const total = totalOf(connection);
   if (total === undefined || total > HELD_COMMENTS) return undefined;
-  const comments: TrackerComment[] = [];
-  for (const node of nodesOf(connection)) {
-    const comment = toComment(restComment(node), trust);
-    if (comment === undefined) return undefined;
-    const id = isRecord(node) ? textField(node, 'id') : undefined;
-    if (id !== undefined) learn(comment.id, id);
-    comments.push(comment);
-  }
-  return comments.length === total ? comments : undefined;
+  const comments = commentRowsOf(connection, trust, learn);
+  return comments?.length === total ? comments : undefined;
 }
 
 function blockerOf(node: unknown): Blocker | undefined {
@@ -105,7 +119,7 @@ export function heldItemOf(row: unknown, trust: AuthorTrust, learn: Learn): Held
     id: fullIDOf(row['fullDatabaseId']),
     title: row['title'],
     html_url: row['url'],
-    state: textOrEmpty(row, 'state').toLowerCase(),
+    state: stateOf(row),
     labels: named(labels, 'name'),
     body: row['body'],
     created_at: row['createdAt'],

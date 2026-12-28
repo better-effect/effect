@@ -80,6 +80,7 @@ function depsOf(answer: Answer, rest: readonly TrackerComment[]) {
     tracker: { ...fake, heldItems },
     git: fakeGit({ remote: { 'origin/main': 'a'.repeat(40) } }),
     budgets: BUDGETS,
+    clock: { now: () => SAMPLE_TIME },
     wait: () => 0,
   };
   const restReads = (): number => fake.calls.filter((call) => call.method === 'comments').length;

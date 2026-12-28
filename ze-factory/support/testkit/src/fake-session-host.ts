@@ -181,6 +181,9 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
     placement: entry.placement,
     agent: agentOf(entry),
     ...(entry.ended === undefined ? {} : { ended: entry.ended }),
+    ...(entry.ended !== undefined || entry.foreground === undefined
+      ? {}
+      : { foreground: entry.foreground }),
   });
   const find = (name: string): Entry | CoreError => entries.get(name) ?? missing(name);
   const ourEntry = (name: string): Entry | CoreError => {

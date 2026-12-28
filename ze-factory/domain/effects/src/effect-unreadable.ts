@@ -5,6 +5,8 @@ import type { EffectDeps, EffectEnd } from './effect-types.ts';
 
 export interface Unreadable {
   readonly unreadable: FailureClass;
+  readonly detail: string;
+  readonly retryAfterMs?: number | undefined;
 }
 
 const TRANSIENT: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
@@ -17,13 +19,18 @@ export function isTransient(cls: FailureClass): boolean {
   return TRANSIENT.includes(cls);
 }
 
+export function snapshotCauseOf(cls: FailureClass): string {
+  return cls === 'rate-limited' ? cls : 'snapshot-unreadable';
+}
+
 export function unreadableEnd(
   d: EffectDeps,
   index: number,
   read: Unreadable,
   wrote: boolean,
 ): EffectEnd {
-  const cause = 'snapshot-unreadable';
+  const cause = snapshotCauseOf(read.unreadable);
+  const { detail, retryAfterMs } = read;
   if (isTransient(read.unreadable)) {
     const budget = d.budgets[read.unreadable];
     return {
@@ -32,6 +39,8 @@ export function unreadableEnd(
       cause,
       retry: retryLine(read.unreadable, 'gather', budget, budget),
       stop: undefined,
+      detail,
+      retryAfterMs,
     };
   }
   return {
@@ -40,5 +49,6 @@ export function unreadableEnd(
     cause,
     retry: undefined,
     stop: undefined,
+    detail,
   };
 }

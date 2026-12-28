@@ -3,9 +3,10 @@ import { op, settle, panic, causeOf } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { issueOfPull, SKIPPED_KINDS } from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/tools-pick';
-import type { PullSnapshot } from '@better-effect/zf-model';
+import { isUnsent } from '@better-effect/zf-model';
+import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
 import { holderOf } from '@better-effect/zf-process-rules';
-import { markersOf, tried } from './claim-io.ts';
+import { limitedOnce, markersOf, tried } from './claim-io.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { hasStageHistory, historyStage } from './stage-history.ts';
@@ -39,6 +40,9 @@ function closesIssue(pull: PullSnapshot, repository: string): number | undefined
     sameRepository: pull.headRepository.toLowerCase() === repository.toLowerCase(),
   });
 }
+function forgetUnsent(ports: CandidatePorts, issue: number, error: TrackerError): void {
+  if (isUnsent(error)) ports.memory.issueStageChecks.delete(issue);
+}
 function restore(
   ports: CandidatePorts,
   issue: number,
@@ -46,7 +50,10 @@ function restore(
 ): Op<readonly string[] | undefined> {
   return op('restore-issue-stage')(async (ctx) => {
     const read = await ctx.use(readSnapshot(ports, { issue, pull }));
-    if (read.kind !== 'ok') return undefined;
+    if (read.kind !== 'ok') {
+      forgetUnsent(ports, issue, read.error);
+      return undefined;
+    }
     const s = read.snapshot;
     const { repository } = ports.state.get();
     const readyStage = (): string | undefined => {
@@ -67,16 +74,24 @@ function restore(
     const stage = readyStage();
     if (stage === undefined) return undefined;
     const fresh = await ctx.use(tried(ports, () => ports.tracker.issue(issue)));
+    if (!fresh.ok) {
+      forgetUnsent(ports, issue, fresh.error);
+      return undefined;
+    }
     const changed = () =>
-      !fresh.ok ||
       fresh.value.state !== 'open' ||
       !missing(fresh.value.labels) ||
       fresh.value.body !== s.issue.body ||
       fresh.value.labels.join() !== s.issue.labels.join();
     if (changed()) return undefined;
     const label = `stage:${stage}`;
-    const wrote = await ctx.use(tried(ports, () => ports.tracker.addLabel(issue, label), false));
-    if (!wrote.ok) return undefined;
+    const wrote = await ctx.use(
+      tried(limitedOnce(ports), () => ports.tracker.addLabel(issue, label), false),
+    );
+    if (!wrote.ok) {
+      forgetUnsent(ports, issue, wrote.error);
+      return undefined;
+    }
     const back = await ctx.use(tried(ports, () => ports.tracker.issue(issue)));
     if (
       !back.ok ||
@@ -155,7 +170,11 @@ function restoreOne(
     const { issue, pull } = candidate;
     if (pull === undefined && hotOf(issue.labels) === 0) {
       const history = await ctx.use(tried(ports, () => ports.tracker.comments(issue.number)));
-      if (!history.ok || !hasStageHistory(history.value)) return undefined;
+      if (!history.ok) {
+        forgetUnsent(ports, issue.number, history.error);
+        return undefined;
+      }
+      if (!hasStageHistory(history.value)) return undefined;
     }
     return ctx.use(restore(ports, issue.number, pull?.number));
   });

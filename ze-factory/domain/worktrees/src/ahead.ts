@@ -1,3 +1,4 @@
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit, valueOp } from '@better-effect/zf-model';
@@ -10,6 +11,10 @@ import { prepareWorktree } from './prepare.ts';
 import type { PrepareTimes, StopSignal } from './prepare.ts';
 import { factsReadOf } from './facts-read.ts';
 import type { FactsRead } from './facts-read.ts';
+import { roomStepsReady } from './room-pool.ts';
+import type { TakeRoom } from './room-pool-take.ts';
+import { GRAPH_FILE, poolInputsOf } from './room-pool-text.ts';
+import type { PoolNote } from './room-pool-text.ts';
 import { makeWorktree, readWorktreeFacts } from './worktree.ts';
 import { MAIN_REF, NAME_SUFFIX_PATTERN, worktreePlan } from './worktree-plan.ts';
 import type { PullHead, WorktreeFacts, WorktreePlan } from './worktree-plan.ts';
@@ -33,9 +38,16 @@ export interface AheadMakeInput {
   readonly runDir: string;
   readonly signal: StopSignal;
   readonly times: PrepareTimes | undefined;
+  readonly takeRoom?: TakeRoom | undefined;
 }
 export type AheadMade =
-  | { readonly kind: 'ready'; readonly path: string; readonly name: string; readonly sha: string }
+  | {
+      readonly kind: 'ready';
+      readonly path: string;
+      readonly name: string;
+      readonly sha: string;
+      readonly room: PoolNote;
+    }
   | { readonly kind: 'skipped'; readonly why: string }
   | { readonly kind: 'failed'; readonly why: string; readonly removed: boolean }
   | { readonly kind: 'stopped'; readonly path: string };
@@ -136,13 +148,38 @@ function noteOf(
   });
 }
 
+const AHEAD_MODULES = 'ahead';
+
+function roomNoteOf(
+  deps: AheadDeps,
+  path: string,
+  sha: string,
+  from: PoolNote | undefined,
+): Op<PoolNote> {
+  return op('ahead-room-note')(async (ctx) => {
+    if (from !== undefined) return { ...from, sha };
+    const graph = await ctx.use(
+      recover(deps.files.readText(`${path}/${GRAPH_FILE}`), {
+        StateError: (): undefined => undefined,
+      }),
+    );
+    const at = new Date().toISOString();
+    return { sha, at, modules: AHEAD_MODULES, ...poolInputsOf(graph) };
+  });
+}
+
 function prepared(
   deps: AheadDeps,
   input: AheadMakeInput,
-  tree: { readonly path: string; readonly name: string },
+  tree: { readonly path: string; readonly name: string; readonly room: PoolNote | undefined },
 ): Op<AheadMade, StateError> {
   const { path, name } = tree;
   return op<{ errors: StateError }>('ahead-prepare')(async (ctx) => {
+    const head = await ctx.use(attemptGit(deps.git.head(path)));
+    const skip =
+      tree.room === undefined || !head.ok
+        ? []
+        : await ctx.use(roomStepsReady(deps.git, tree.room, head.value));
     const done = await ctx.use(
       prepareWorktree(deps.exec, deps.files, {
         git: deps.git,
@@ -152,13 +189,15 @@ function prepared(
         runDir: input.runDir,
         signal: input.signal,
         times: input.times,
+        skip,
       }),
     );
     if (done.kind === 'stopped') return { kind: 'stopped', path };
     if (done.kind === 'failed') return ctx.use(dropFailed(deps, input, path, done.cause));
     const note = await ctx.use(noteOf(deps, input, path));
     if ('why' in note) return ctx.use(dropFailed(deps, input, path, note.why));
-    return { kind: 'ready', path, name, sha: note.sha };
+    const room = await ctx.use(roomNoteOf(deps, path, note.sha, tree.room));
+    return { kind: 'ready', path, name, sha: note.sha, room };
   });
 }
 
@@ -172,6 +211,8 @@ export function makeAhead(deps: AheadDeps, input: AheadMakeInput): Op<AheadMade,
         runId: input.mark,
         instance: input.instance,
         scratch: false,
+        holdHead: true,
+        takeRoom: input.takeRoom,
         record: () => valueOp(undefined),
       }),
     );
@@ -180,6 +221,6 @@ export function makeAhead(deps: AheadDeps, input: AheadMakeInput): Op<AheadMade,
       if (made.record === undefined) return { kind: 'failed', why: made.detail, removed: true };
       return ctx.use(dropFailed(deps, input, made.record.path, made.detail));
     }
-    return ctx.use(prepared(deps, input, made.record));
+    return ctx.use(prepared(deps, input, { ...made.record, room: made.room }));
   });
 }

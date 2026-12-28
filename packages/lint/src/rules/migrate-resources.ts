@@ -11,7 +11,7 @@ import { replacedImportEdits } from '../kit/import-kind.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
@@ -153,7 +153,7 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect resource scopes with resource and await using.',
-        url: guideUrl('resources'),
+        url: guideURL('resources'),
       },
       messages: messagesOf('migrate-resources'),
     },

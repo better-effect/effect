@@ -246,12 +246,13 @@ describe('director-rows: unit tests generated from this BDD description: Given t
     expect(dead?.live).toBe(false);
   });
 
-  it('[WRD-12] a record of version 2 or 3 is read, and a record of version 1 or 4 is no-data (valid, invalid)', () => {
+  it('[WRD-12] a record of version 2, 3 or 4 is read, and a record of version 1 or 5 is no-data (valid, invalid)', () => {
     const slots = [slotOf(AGENT, recordedRun())];
-    expect(directorFactsOf(files(stateText(slots, 2)))?.runs).toHaveLength(1);
-    expect(directorFactsOf(files(stateText(slots, 3)))?.runs).toHaveLength(1);
+    for (const version of [2, 3, 4]) {
+      expect(directorFactsOf(files(stateText(slots, version)))?.runs).toHaveLength(1);
+    }
     expect(directorFactsOf(files(stateText(slots, 1)))).toBeUndefined();
-    expect(directorFactsOf(files(stateText(slots, 4)))).toBeUndefined();
+    expect(directorFactsOf(files(stateText(slots, 5)))).toBeUndefined();
     expect(directorFactsOf(files(stateText(slots, 0)))).toBeUndefined();
   });
 });
