@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T203714Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Requested a maintainer install exact Workers runtime and type dependencies in the private recipe package for #463. The docs CI gate is available, but the recipe cannot yet exercise either path on a SQLite-backed Durable Object.",
+  "cause": "The lockfile contains no Workers test runtime. The director cannot install a new external dependency under ai-sdlc/repository/knowledge/planning.md. No existing owner request covers that installation for recipes.",
+  "verification": "Read #463, epic #248, #384, #417, #436, #509, #1548, #2054, #3876 and the supplied searches. At 6a062344772cf27bef83f32bf0d9cc765b4fcddf, tools/project.json and .github/workflows/ci.yml wire docs-ci to recipes:test. packages/recipes/package.json has no devDependencies. pnpm-lock.yaml pins drizzle-orm 0.45.4 for schema, lists Workers types only as an optional peer and contains no workerd, miniflare or wrangler. The installed durable-sqlite driver declarations require Cloudflare storage types. DL-444 specifies exact recipe pins. S-workers-14 specifies transactionSync with no await. #509 uses Node, #1548 targets the WinterTC probe, and #2054 and #3876 concern spec types. inputs/plan-base-check.txt exited 1 on the original issue with no Base line. inputs/changed-lint.txt reports no eligible files. No patch, tests or build ran for this plan.",
+  "effects": [
+    {"kind":"comment","on":"issue","marker":"question","bodyFile":"bodies/workers-runtime.md"},
+    {"kind":"add-label","issue":463,"label":"wait:owner"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
