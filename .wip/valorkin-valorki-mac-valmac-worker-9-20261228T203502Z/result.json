@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T203502Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Request owner installation of Angular for the #459 recipe tests and link the existing DOM installation request on #514. #384 delivered docs CI. The short query bridge belongs to #417 and hook generation to #514.",
+  "cause": "Only a person can add the missing Angular dependency for the required resource() recipe. The DOM unmount test also awaits the owner's happy-dom installation tracked on #514.",
+  "verification": "Read #459, epic #246, #384, the #417 owner answer and #514's approved plan and owner request. At 6a062344772cf27bef83f32bf0d9cc765b4fcddf, packages/recipes/package.json has no devDependencies, pnpm-lock.yaml lacks @angular/core and lists happy-dom only as an optional peer. tools/project.json runs recipes:test in docs-ci. packages/tools/docs-ci-pins/src/docs-ci-pins.ts checks the recipes importer against exact pins. DL-116, DL-217 and DL-444 require a tested Angular recipe with exact library versions. RP-08 requires a DOM unmount test. inputs/search-1.json found no Angular issue. inputs/search-1-2.json identified only #514, whose comment 8056548400 records the failed offline install. inputs/plan-base-check.txt exited 1 for the original missing Base line. inputs/changed-lint.txt reports no eligible file. No change was tested or submitted for plan review.",
+  "effects": [
+    {"kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/react.md"},
+    {"kind": "comment", "on": "issue", "marker": "question", "bodyFile": "bodies/angular.md"},
+    {"kind": "add-label", "issue": 459, "label": "wait:owner"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/repository/knowledge/questions.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
