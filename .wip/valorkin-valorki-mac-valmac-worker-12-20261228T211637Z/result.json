@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261228T211637Z",
+  "outcome": "failed",
+  "releaseReason": "stopped",
+  "step": "fix-a-merge-conflict",
+  "summary": "The generated config returned to the committed text, leaving no change to commit; the director must retry the main merge.",
+  "cause": "environment: the conflict with main is cleared, the next run merges main",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
