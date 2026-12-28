@@ -11,7 +11,7 @@ import { liveWorktreePaths, pruneAtStart } from './wiring-leftovers.ts';
 import type { StartPruneInput } from './wiring-leftovers.ts';
 
 const SLOT_ROOM_MARK = `/${SCRATCH_SUBFOLDER}/${SLOT_ROOM_PREFIX}`;
-const RECENT_WHY = 'it is younger than the time that the runner keeps it';
+export const RECENT_WHY = 'it is younger than the time that the runner keeps it';
 
 export interface RecentRule {
   readonly roots: readonly string[];
