@@ -122,7 +122,7 @@ const Ports = object({
 });
 
 describe('config', () => {
-  it('[B-Config-coreother01-01] valid values give exactly the output of the validator', async () => {
+  it('[B-Config-coreother01-01] [regression] valid values give exactly the output of the validator', async () => {
     const schema = object({
       database: object({ host: string(), port: number() }),
       tags: array(string()),
@@ -143,7 +143,7 @@ describe('config', () => {
     });
   });
 
-  it('[B-Config-coreother01-02] an absent nested key gives an issue with the full path from the root', async () => {
+  it('[B-Config-coreother01-02] [regression] an absent nested key gives an issue with the full path from the root', async () => {
     const source = { database: { port: 5432 }, items: [{ name: 'first' }, {}] };
     const failure = failureOf(await run(config(Database, source)));
     expect(failure).toBeInstanceOf(ConfigError);
@@ -153,7 +153,7 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-03] present invalid values stay issues at their keys and no default replaces them', async () => {
+  it('[B-Config-coreother01-03] [regression] present invalid values stay issues at their keys and no default replaces them', async () => {
     const failure = failureOf(await run(config(WithDefaults, { PORT: 'http', MODE: 'test' })));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
@@ -162,7 +162,7 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-04] a default is used only for an absent key', async () => {
+  it('[B-Config-coreother01-04] [regression] a default is used only for an absent key', async () => {
     const absent = await run(config(WithDefaults, {}));
     const partial = await run(config(WithDefaults, { PORT: 8080, MODE: undefined }));
     const present = await run(config(WithDefaults, { PORT: 9090, MODE: 'prod' }));
@@ -173,7 +173,7 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-05] an absent optional key gives undefined, a valid one its value, and an invalid one an issue', async () => {
+  it('[B-Config-coreother01-05] [regression] an absent optional key gives undefined, a valid one its value, and an invalid one an issue', async () => {
     const absent = valueOf(await run(config(WithLabel, { HOST: 'a.local' })));
     const present = valueOf(await run(config(WithLabel, { HOST: 'b.local', LABEL: 'blue' })));
     const invalid = failureOf(await run(config(WithLabel, { HOST: 'c.local', LABEL: 7 })));
@@ -183,7 +183,7 @@ describe('config', () => {
     expect(invalid.issues).toStrictEqual([{ message: 'LABEL must be text', path: ['LABEL'] }]);
   });
 
-  it('[B-Config-coreother01-06] a partial or empty group is an error and the fallback of the group is not used', async () => {
+  it('[B-Config-coreother01-06] [regression] a partial or empty group is an error and the fallback of the group is not used', async () => {
     const absent = await run(config(WithGroup, {}));
     const partial = await run(config(WithGroup, { database: { host: 'db.local' } }));
     const empty = await run(config(WithGroup, { database: {} }));
@@ -196,7 +196,7 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-07] a wrong container shape is an issue at that key, also for an optional field', async () => {
+  it('[B-Config-coreother01-07] [regression] a wrong container shape is an issue at that key, also for an optional field', async () => {
     const schema = object({
       tags: optional(array(string(), 'tags must be a list')),
       ports: optional(array(number(), 'ports must be a list'), [3000]),
@@ -211,7 +211,7 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-09] an invalid primary key does not fall through to the secondary key', async () => {
+  it('[B-Config-coreother01-09] [regression] an invalid primary key does not fall through to the secondary key', async () => {
     const portOf = (source: ConfigRecord) =>
       map(config(Ports, source), ({ PRIMARY, SECONDARY }) => PRIMARY ?? SECONDARY ?? DEFAULT_PORT);
     expect(valueOf(await run(portOf({ SECONDARY: 4000 })))).toBe(4000);
@@ -222,13 +222,13 @@ describe('config', () => {
     ]);
   });
 
-  it('[B-Config-coreother01-14] a permissive schema gets the raw value', async () => {
+  it('[B-Config-coreother01-14] [regression] a permissive schema gets the raw value', async () => {
     const schema = object({ LIMIT: unknown(), LEVELS: unknown() });
     const outcome = await run(config(schema, { LIMIT: '8080', LEVELS: ['1', 2] }));
     expect(valueOf(outcome)).toStrictEqual({ LIMIT: '8080', LEVELS: ['1', 2] });
   });
 
-  it('[B-Config-coreother01-15] a transform that changes the shape returns its output', async () => {
+  it('[B-Config-coreother01-15] [regression] a transform that changes the shape returns its output', async () => {
     const address = pipe(
       string(),
       transform((text) => {
@@ -248,12 +248,12 @@ describe('config', () => {
     });
   });
 
-  it('[B-Config-coreother01-16] unrelated keys cause no failure and are not in the result', async () => {
+  it('[B-Config-coreother01-16] [regression] unrelated keys cause no failure and are not in the result', async () => {
     const source = { SHELL: '/bin/sh', HOST: 'a.local', NESTED: { deep: [1] } };
     expect(valueOf(await run(config(Host, source)))).toStrictEqual({ HOST: 'a.local' });
   });
 
-  it('[B-ConfigProvider-coreother01-01] a function source is called once for each run, with the signal of the run', async () => {
+  it('[B-ConfigProvider-coreother01-01] [regression] a function source is called once for each run, with the signal of the run', async () => {
     const signals: AbortSignal[] = [];
     const answers = [{ HOST: 'a.local' }, Promise.resolve({ HOST: 'b.local' })];
     const pending = deferred<ConfigRecord>();
@@ -277,7 +277,7 @@ describe('config', () => {
     expect(reasonOf(await running)).toBe(stop);
   });
 
-  it('[B-ConfigProvider-coreother01-02] a source that throws or rejects gives a ConfigError with the same cause, also when each key has a default', async () => {
+  it('[B-ConfigProvider-coreother01-02] [regression] a source that throws or rejects gives a ConfigError with the same cause, also when each key has a default', async () => {
     const thrown = new Error('disk is gone');
     const rejected = { code: 'EACCES' };
     const throwing = failureOf(await run(config(WithDefaults, () => throwNow(thrown))));

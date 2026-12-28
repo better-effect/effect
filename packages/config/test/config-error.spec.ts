@@ -7,7 +7,7 @@ import { failureOf, throwNow } from '../../kernel/test/support/ops.ts';
 const Login = z.object({ password: z.string().check(z.minLength(8, 'too short')) });
 
 describe('config/config-error', () => {
-  it('[B-Config-coreother01-17] the message comes from the issues, is not enumerable and stays the same when the cause is replaced', () => {
+  it('[B-Config-coreother01-17] [regression] the message comes from the issues, is not enumerable and stays the same when the cause is replaced', () => {
     const first = new Error('first');
     const second = new Error('second');
     const issues = [
@@ -26,7 +26,7 @@ describe('config/config-error', () => {
     expect(asError.toString()).toBe(`ConfigError: ${message}`);
   });
 
-  it('[B-Config-coreother01-18] an error of another copy of the package is recognised by its name and keeps its cause', async () => {
+  it('[B-Config-coreother01-18] [regression] an error of another copy of the package is recognised by its name and keeps its cause', async () => {
     const thrown = { code: 'EACCES' };
     const foreign = Object.assign(new Error('from another copy'), {
       name: 'ConfigError',
@@ -39,7 +39,7 @@ describe('config/config-error', () => {
     expect(failure.cause).toBe(thrown);
   });
 
-  it('[CNFG-02] toJSON gives exactly the name and the issues, also when a cause is there', () => {
+  it('[CNFG-02] [regression] toJSON gives exactly the name and the issues, also when a cause is there', () => {
     const issues = [{ message: 'must be text', path: ['HOST'] }];
     const plain = new ConfigError({ issues });
     const caused = new ConfigError({ issues, cause: new Error('disk is gone') });
@@ -52,7 +52,7 @@ describe('config/config-error', () => {
     ]);
   });
 
-  it('[CNFG-03] the message and the JSON of a source failure do not hold the text of the thrown error', async () => {
+  it('[CNFG-03] [regression] the message and the JSON of a source failure do not hold the text of the thrown error', async () => {
     const thrown = new Error('token-4711 was refused');
     const failure = failureOf(await run(config(Login, () => throwNow(thrown))));
     expect(failure.cause).toBe(thrown);
@@ -62,7 +62,7 @@ describe('config/config-error', () => {
     );
   });
 
-  it('[CNFG-13] a rejected input value is in neither the message nor the JSON when the validator does not repeat it', async () => {
+  it('[CNFG-13] [regression] a rejected input value is in neither the message nor the JSON when the validator does not repeat it', async () => {
     const failure = failureOf(await run(config(Login, { password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
     expect(JSON.stringify(failure)).toBe(
@@ -70,7 +70,7 @@ describe('config/config-error', () => {
     );
   });
 
-  it('[CNFG-14] a later change of the list or of a path that the caller passed does not change the issues', () => {
+  it('[CNFG-14] [regression] a later change of the list or of a path that the caller passed does not change the issues', () => {
     const path = ['database'];
     const issues = [{ message: 'must be a group', path }];
     const failure = new ConfigError({ issues });
@@ -79,7 +79,7 @@ describe('config/config-error', () => {
     expect(failure.issues).toStrictEqual([{ message: 'must be a group', path: ['database'] }]);
   });
 
-  it('[CNFG-24] a message that the caller gives wins over the text of the issues and stays out of the JSON', () => {
+  it('[CNFG-24] [regression] a message that the caller gives wins over the text of the issues and stays out of the JSON', () => {
     const issues = [{ message: 'must be text', path: ['HOST'] }];
     const failure = new ConfigError({ issues, message: 'the settings are wrong' });
     expect(failure.message).toBe('the settings are wrong');
