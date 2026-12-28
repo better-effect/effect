@@ -14,8 +14,7 @@ import path from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { FOLDER_SYSTEM } from '../src/airlocks/telemetry-files.ts';
-import { rotatedAt, telemetryFilesOf } from '../src/telemetry-files.ts';
+import { FOLDER_SYSTEM, rotatedAt, telemetryFilesOf } from '../src/telemetry-files.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0);

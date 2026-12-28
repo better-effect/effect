@@ -1,8 +1,19 @@
 import { notImplemented } from '@better-effect/kernel';
-import type { FolderSystem } from './airlocks/telemetry-files.ts';
+import type { SyncResult } from '@better-effect/kernel';
+import type { SetupError } from '@better-effect/zf-harness-contract/otel';
 
 export const TELEMETRY_OLD_DAYS = 7;
 
+export interface FoundFile {
+  readonly name: string;
+  readonly bytes: number;
+  readonly changedAt: number;
+}
+export interface FolderSystem {
+  readonly names: (folder: string) => SyncResult<readonly string[] | undefined, SetupError>;
+  readonly look: (folder: string, name: string) => SyncResult<FoundFile | undefined, SetupError>;
+  readonly remove: (folder: string, name: string) => SyncResult<void, SetupError>;
+}
 export interface TelemetryFiles {
   readonly folder: string;
   readonly files: number;
@@ -18,6 +29,12 @@ export interface TelemetryAsk {
   readonly now: number;
   readonly removeAfterDays: number;
 }
+
+export const FOLDER_SYSTEM: FolderSystem = Object.freeze({
+  names: notImplemented,
+  look: notImplemented,
+  remove: notImplemented,
+});
 
 export const rotatedAt: (name: string) => number | undefined = notImplemented;
 export const telemetryFilesOf: (
