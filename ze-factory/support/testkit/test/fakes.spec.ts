@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { fakeClock, panic } from '@better-effect/kernel';
+import { fakeClock, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError, PullSnapshot } from '@better-effect/zf-model';
 import { CORE_CODES, CORE_LABELS, TrackerError } from '@better-effect/zf-model';
@@ -187,7 +187,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(files.events).toStrictEqual(['{"event":"x"}']);
   });
 
-  it('[ADFK-13] fakeExec without a matching rule fails as not installed, and a delay waits on the clock', async () => {
+  it('[ADFK-13] [regression] fakeExec without a matching rule fails as not installed, and a delay waits on the clock', async () => {
     const exec = fakeExec([
       { match: ['gh', 'api'], output: { stdout: 'ok' } },
       { match: ['slow'], delay: 3_600_000, error: 'timeout' },
@@ -197,7 +197,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     const found = await value(exec({ command: 'gh', args: ['api', 'user'], timeout: 1 }));
     expect(found).toStrictEqual({ code: 0, stdout: 'ok', stderr: '' });
     const clock = fakeClock({ now: START, sleep: 'virtual' });
-    const waiting = exec({ command: 'slow', args: [], timeout: 1 })({}, { clock });
+    const waiting = run(exec({ command: 'slow', args: [], timeout: 1 }), {}, { clock });
     await clock.advance(3_600_000);
     const slow = await waiting;
     expect(slow.kind === 'failure' && slow.error.reason).toBe('timeout');
@@ -266,7 +266,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(await value(git.log('/w/b', 'origin/main..HEAD'))).toStrictEqual([]);
   });
 
-  it('[ADFK-18] the fake log files its lines, and the fake signals count and wake the waiter', async () => {
+  it('[ADFK-18] [regression] the fake log files its lines, and the fake signals count and wake the waiter', async () => {
     const log = fakeLog();
     log.say('a');
     log.line('slot', 'b');
@@ -279,7 +279,11 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
       [{ event: 'd' }],
     ]);
     const signals = fakeSignals();
-    const arrived = signals.arrival().then(() => signals.counts());
+    const countsOnArrival = async () => {
+      await signals.arrival();
+      return signals.counts();
+    };
+    const arrived = countsOnArrival();
     signals.send('SIGINT');
     expect(await arrived).toStrictEqual({ sigint: 1, sigterm: 0 });
     signals.send('SIGTERM');

@@ -4,6 +4,7 @@ import type { Op } from '../src/index.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { asOp, callWith } from '../../kernel/test/support/call.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
 
 class NotFound extends NamedError('NotFound') {}
 
@@ -41,6 +42,23 @@ const ROWS: readonly Row[] = [
   { name: 'recover', fails: true, wrap: (inner) => recover(inner, { NotFound: () => 0 }) },
 ];
 
+interface Call {
+  readonly options: object | undefined;
+  readonly argumentCount: number;
+  readonly readsAtStart: number;
+}
+
+function recordingInner(fails: boolean, reads: () => number) {
+  const calls: Call[] = [];
+  const inner = asOp<number, NotFound, { readonly tag: string }>(
+    async (options, ...legacy: unknown[]) => {
+      calls.push({ options, argumentCount: 1 + legacy.length, readsAtStart: reads() });
+      return Promise.resolve(fails ? err(new NotFound()) : ok(1));
+    },
+  );
+  return { inner, calls };
+}
+
 describe('core/call-through', () => {
   it.each(ROWS)("$name hands its caller's call object to the inner op", async (row) => {
     const seen: unknown[] = [];
@@ -67,5 +85,49 @@ describe('core/call-through', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]).toBe(options);
     expect(argumentCounts).toStrictEqual([1]);
+  });
+
+  it.each(ROWS)(
+    '[PC-053:08] $name hands on the call object of a changing deps getter',
+    async (row) => {
+      let reads = 0;
+      const options = Object.defineProperty({}, 'deps', {
+        enumerable: true,
+        get: () => {
+          reads += 1;
+          return { tag: `read ${String(reads)}` };
+        },
+      });
+      const { inner, calls } = recordingInner(row.fails, () => reads);
+      await callWith(row.wrap(inner), options);
+      expect(calls.map((call) => call.argumentCount)).toStrictEqual([1]);
+      expect(calls[0]?.options).toBe(options);
+      expect(calls[0]?.readsAtStart).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each(ROWS)(
+    '[CTH-01] $name gives the inner op empty deps for a call with none',
+    async (row) => {
+      const { inner, calls } = recordingInner(row.fails, () => 0);
+      await callWith(row.wrap(inner), { attempt: 2 });
+      expect(calls.map((call) => call.argumentCount)).toStrictEqual([1]);
+      expect(Reflect.get(calls[0]?.options ?? {}, 'deps')).toStrictEqual({});
+    },
+  );
+
+  it.each(ROWS)('[PC-053:09] $name reads a deps getter that gives nothing once', async (row) => {
+    let reads = 0;
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return reads === 1 ? undefined : throwNow(new Error('second read'));
+      },
+    });
+    const { inner, calls } = recordingInner(row.fails, () => reads);
+    await callWith(row.wrap(inner), options);
+    expect(reads).toBe(1);
+    expect(Reflect.get(calls[0]?.options ?? {}, 'deps')).toStrictEqual({});
   });
 });

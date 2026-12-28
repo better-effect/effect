@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, run as runOp } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
@@ -56,7 +56,8 @@ function rigOf(folder: string): Rig {
 
 async function call(rig: Rig, write = false): Promise<string> {
   const time: Clock = { now: () => rig.clock.now, sleep: async () => Promise.resolve() };
-  const result = await rig.run(['api', 'repos/o/r/issues/1'], { write })({}, { clock: time });
+  const made = rig.run(['api', 'repos/o/r/issues/1'], { write });
+  const result = await runOp(made, {}, { clock: time });
   if (result.kind === 'ok') return `ok:${result.value}`;
   if (result.kind !== 'failure') return result.kind;
   return `${result.error.class}:${String(result.error.retryAfterMs)}:${String(result.error.write)}`;
@@ -190,7 +191,7 @@ const GRAPH = ['api', 'graphql', '-f', 'query=q'];
 
 async function callAs(rig: Rig, args: readonly string[]): Promise<string> {
   const time: Clock = { now: () => rig.clock.now, sleep: async () => Promise.resolve() };
-  const result = await rig.run(args, { write: false })({}, { clock: time });
+  const result = await runOp(rig.run(args, { write: false }), {}, { clock: time });
   if (result.kind === 'ok') return `ok:${result.value}`;
   if (result.kind !== 'failure') return result.kind;
   return `${result.error.class}:${String(result.error.retryAfterMs)}`;

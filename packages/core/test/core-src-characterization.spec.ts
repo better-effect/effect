@@ -12,6 +12,8 @@ import { classifiedWithoutRetry } from '../../kernel/test/support/classified-wit
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { abortAware, onAbort, throwNow, untilAborted } from '../../kernel/test/support/ops.ts';
+import { asOp } from '../../kernel/test/support/call.ts';
+import type { CallObject } from '../../kernel/test/support/call.ts';
 
 const boom = new Error('boom');
 const gone = new Error('gone');
@@ -93,10 +95,10 @@ describe('core/src characterization (T-1241)', () => {
   it('[CSC-04] [regression] any stops starting ops once the caller is aborted', async () => {
     const controller = abortController();
     const startedB: string[] = [];
-    const unguardedB: Op<never> = async (_deps, ctx) => {
+    const unguardedB: Op<never> = asOp(async function (options?: CallObject, legacy?: CallObject) {
       startedB.push('b');
-      return untilAborted(ctx?.signal ?? abortController().signal);
-    };
+      return untilAborted((legacy ?? options)?.signal ?? abortController().signal);
+    });
     const input: Iterable<Op<never>> = {
       [Symbol.iterator]: () => {
         let step = 0;
@@ -144,10 +146,10 @@ describe('core/src characterization (T-1241)', () => {
   });
 
   it('[CSC-06] [regression] settle trusts an aborted ending the op recorded for the value it throws', async () => {
-    const recorded: Op<never> = async (_deps, ctx) => {
-      reportEnding(ctx, { kind: 'aborted', value: gone, errors: ['lost'] });
+    const recorded: Op<never> = asOp(async function (options?: CallObject, legacy?: CallObject) {
+      reportEnding(legacy ?? options, { kind: 'aborted', value: gone, errors: ['lost'] });
       return Promise.reject(gone);
-    };
+    });
     expect(await run(settle(recorded))).toStrictEqual({
       kind: 'ok',
       value: { kind: 'aborted', reason: gone, errors: ['lost'] },

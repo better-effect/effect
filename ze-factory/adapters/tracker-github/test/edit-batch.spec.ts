@@ -44,7 +44,7 @@ function rigOf(reply: () => string | TrackerError, gap: () => Promise<unknown> =
   };
   const edit = batchedEdits({ run: send, nodeOf, rest, gapMs: 1000 });
   const done = async (id: number, body: string): Promise<string> => {
-    const got = await edit(id, body)({}, { clock });
+    const got = await run(edit(id, body), {}, { clock });
     return got.kind === 'failure' ? got.error.class : got.kind;
   };
   return { sent, rested, done, edit, clock };
@@ -81,14 +81,13 @@ describe('the beats of many slots in one write: unit tests generated from this B
     expect(unclear.rested).toStrictEqual([1]);
   });
 
-  it('[GHE-04] an edit whose caller stopped in the gap is not sent, so a released claim is not written again (exceptional)', async () => {
-    let open: () => void = () => undefined;
-    const gap = new Promise<void>((resolve) => {
-      open = resolve;
-    });
+  it('[GHE-04] [regression] an edit whose caller stopped in the gap is not sent, so a released claim is not written again (exceptional)', async () => {
+    const gap = Promise.withResolvers<undefined>();
     const rig = rigOf(
       () => answer(['IC_2']),
-      async () => gap,
+      async () => {
+        await gap.promise;
+      },
     );
     const stopped = run(
       scope<undefined, never, object>(async (tasks) => {
@@ -102,7 +101,7 @@ describe('the beats of many slots in one write: unit tests generated from this B
     );
     const other = rig.done(2, 'b');
     await stopped;
-    open();
+    gap.resolve(undefined);
     expect(await other).toBe('ok');
     expect(rig.sent).toHaveLength(1);
     expect(bodyIn(rig.sent[0]?.options.body)).toMatchObject({ variables: { i0: 'IC_2', b0: 'b' } });

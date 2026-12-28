@@ -82,9 +82,9 @@ function gate(): Gate {
 }
 
 function gated<A, E>(make: () => Op<A, E>, wait: Gate | undefined, then?: Gate): Op<A, E> {
-  return async (deps, ctx) => {
+  return async (...args) => {
     await wait?.opened;
-    const result = await make()(deps, ctx);
+    const result = await make()(...args);
     then?.open();
     return result;
   };

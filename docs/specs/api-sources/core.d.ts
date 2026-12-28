@@ -182,7 +182,7 @@ export interface CallOptions<R> extends RunOptions {
   readonly deps?: R;
 }
 
-/** Shipped today: `(deps, ctx?)`. This section is the DL-136 target; #454 builds it. */
+/** One options object per call: `op({ deps, signal })` (DL-136). */
 export interface Op<A, E = never, R = {}> {
   (...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]): Promise<Result<A, E>>;
 }

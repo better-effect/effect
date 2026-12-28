@@ -1,5 +1,5 @@
 import { getEventListeners } from 'node:events';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, RunContext } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
@@ -39,9 +39,10 @@ function seeded(entry: StoredEntry): RecordingStore {
 }
 
 function watched(target: Op<User>, signals: AbortSignal[]): Op<User> {
-  return async (deps: object, ctx?: RunContext): Promise<Result<User, never>> => {
+  return async (...args) => {
+    const ctx: RunContext | undefined = args.at(-1);
     if (ctx?.signal !== undefined) signals.push(ctx.signal);
-    return await target(deps, ctx);
+    return await target(...args);
   };
 }
 
