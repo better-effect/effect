@@ -51,6 +51,24 @@ function build(lab: Lab): World {
   return { lab, main, wt, seen, git, first };
 }
 
+function enableMaintenance({ lab, main }: World): void {
+  sh(lab, main, 'config', 'gc.auto', '1');
+  sh(lab, main, 'config', 'gc.autoDetach', 'false');
+  sh(lab, main, 'config', 'maintenance.autoDetach', 'false');
+  sh(lab, main, 'config', 'maintenance.auto', 'true');
+  sh(lab, main, 'config', 'maintenance.gc.enabled', 'true');
+}
+
+function buildForMerge(lab: Lab): World {
+  const world = build(lab);
+  enableMaintenance(world);
+  return world;
+}
+
+function packs(objects: string): readonly string[] {
+  return readdirSync(path.join(objects, 'pack')).filter((name) => name.endsWith('.pack'));
+}
+
 describe('hardened git words: unit tests generated from this BDD description: Given a main clone and a linked worktree whose local git config and .git file a model could have written, When the runner runs a git call, Then every call carries the hardened words once after the pins, also in the main clone (ZGH-01, ZGH-08), no hook, fsmonitor, replace ref, signature program, background gc or submodule update of the model runs (ZGH-02 to ZGH-07), a forged .git file or a core.worktree changes no read (ZGH-09, ZGH-10), a folder that the main clone does not list runs no verb (ZGH-11), the listed admin folder is exact (ZGH-12), and each word is a name that the installed git documents (ZGH-14)', () => {
   let lab: Lab;
   beforeEach(() => {
@@ -189,13 +207,25 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
   );
 
   it(
+    '[ZGH-5257-1] the second setup commit leaves both sampled objects loose before any merge (exceptional)',
+    () => {
+      const dated = (date: string): Lab => ({
+        ...lab,
+        env: { ...lab.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+      const world = buildForMerge(dated('1700000047 +0000'));
+      commit(dated('1700000187 +0000'), world.main, 'g.txt', 'two\n', 'second');
+      const objects = path.join(world.main, '.git', 'objects');
+      expect(packs(objects)).toStrictEqual([]);
+      expect(readdirSync(path.join(objects, '17')).length).toBeGreaterThan(1);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
     '[ZGH-06] a local gc.auto with many loose objects starts no background gc after a merge (exceptional)',
     async () => {
-      const world = build(lab);
-      sh(lab, world.main, 'config', 'gc.auto', '1');
-      sh(lab, world.main, 'config', 'gc.autoDetach', 'false');
-      sh(lab, world.main, 'config', 'maintenance.auto', 'true');
-      sh(lab, world.main, 'config', 'maintenance.gc.enabled', 'true');
+      const world = buildForMerge(lab);
       const objects = path.join(world.main, '.git', 'objects');
       const files = Array.from({ length: 3000 }, (_, count) => {
         const file = path.join(lab.root, `blob-${String(count)}`);
@@ -213,14 +243,12 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
       const third = commit(lab, world.main, 'h.txt', 'three\n', 'third');
       sh(lab, world.main, 'reset', '-q', '--hard', world.first);
       sh(lab, world.main, 'branch', '-f', 'pending', second);
-      const packs = (): readonly string[] =>
-        readdirSync(path.join(objects, 'pack')).filter((name) => name.endsWith('.pack'));
-      expect(packs()).toStrictEqual([]);
+      expect(packs(objects)).toStrictEqual([]);
       const merged = await run(world.git.merge(world.main, 'pending', 'ff-only'));
       expect(merged.kind === 'ok' ? merged.value : merged.kind).toBe('merged');
-      expect(packs()).toStrictEqual([]);
+      expect(packs(objects)).toStrictEqual([]);
       sh(lab, world.main, 'merge', '-q', '--ff-only', third);
-      expect(packs().length).toBeGreaterThan(0);
+      expect(packs(objects).length).toBeGreaterThan(0);
     },
     LAB_TEST_MS,
   );
