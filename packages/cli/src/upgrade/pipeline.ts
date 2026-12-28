@@ -14,6 +14,7 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { abortablePolish } from './abort.ts';
+import { generateStage, regenerateAfterRepair } from './generate-stage.ts';
 import { depSource, hashes, textsOf, usedImports } from './files.ts';
 import {
   formatChanged,
@@ -114,16 +115,6 @@ async function composeStage(run: Run, project: ProjectInfo): Promise<void> {
   for (const file of composed.changedFiles) run.changed.add(file);
 }
 
-async function generateStage(
-  run: Run,
-  project: ProjectInfo,
-): Promise<Awaited<ReturnType<UpgradeStages['generate']>>> {
-  beginStage(run, 'generate');
-  const generated = await run.stages.generate(project, [...run.changed], run.ports);
-  for (const file of generated) if (file.status === 'written') run.changed.add(file.path);
-  return generated;
-}
-
 interface DepsResult {
   readonly project: ProjectInfo;
   readonly used: readonly UsedImport[];
@@ -175,19 +166,6 @@ const depsStage = (run: Run, project: ProjectInfo): Op<DepsResult> =>
     );
     return { project: reloaded, used, plan, outcome };
   });
-
-async function regenerateAfterRepair(
-  run: Run,
-  project: ProjectInfo,
-  repaired: Awaited<ReturnType<UpgradeStages['repair']>>,
-  first: Awaited<ReturnType<UpgradeStages['generate']>>,
-): Promise<Awaited<ReturnType<UpgradeStages['generate']>>> {
-  if (repaired.unknownFailureSites.length === 0) return first;
-  const again = await run.stages.generate(project, [...repaired.changedFiles], run.ports);
-  const known = new Set(first.map((file) => file.module));
-  for (const file of again) if (file.status === 'written') run.changed.add(file.path);
-  return [...first, ...again.filter((file) => !known.has(file.module))];
-}
 
 function noteIdleRepair(
   run: Run,
