@@ -1,0 +1,2 @@
+packages/cli/test/codemod-option-combine.spec.ts:126 be/duplicate-test-id [COM-05] also names the case at packages/cli/test/codemod-option-combine.spec.ts:74. Give this case [COM-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+[ELIFECYCLE] Command failed with exit code 1.

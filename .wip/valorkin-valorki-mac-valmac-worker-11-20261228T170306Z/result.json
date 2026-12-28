@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T170306Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Changed the second COM-05 case to the unique id COM-3435-1 and updated the RED READY and PR bodies to distinguish it.",
+  "verification": "Read logs/gate-2-test-ids.log: it identifies the duplicate at codemod-option-combine.spec.ts:126 against the first COM-05 case at line 74. The second case now uses [COM-3435-1]; no tests were run for this id-only change. The existing proof evidence remains inputs/test-report-r2.md and inputs/test-runs/r2-1 through r2-7. The gates have not run on this follow-up change.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "f12ed792ad752efb04abf66e3bcb05cb63aafcdf",
+    "message": "test(cli): give the generic result case a unique test id"
+  },
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/any-stage/answer-review-findings.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
