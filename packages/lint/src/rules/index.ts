@@ -91,6 +91,7 @@ import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
+import { noUnreachableRethrowRule } from './no-unreachable-rethrow.ts';
 import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUnwrapAsThrowRule } from './no-unwrap-as-throw.ts';
@@ -196,6 +197,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
+  'no-unreachable-rethrow': noUnreachableRethrowRule,
   'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-unwrap-as-throw': noUnwrapAsThrowRule,

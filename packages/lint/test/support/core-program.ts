@@ -16,24 +16,24 @@ export interface UseSummary {
   readonly builder: string | undefined;
 }
 
-const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
-const CONFIG_FILE = path.join(FIXTURE_DIR, 'tsconfig.json');
-const VIRTUAL_FILE = path.join(FIXTURE_DIR, 'file.ts');
+const CORE_FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
 
 const sharedFiles = new Map<string, SourceFile>();
 
-const readOptions = (): ts.CompilerOptions => {
-  const read = ts.readConfigFile(CONFIG_FILE, (name) => ts.sys.readFile(name));
-  return ts.parseJsonConfigFileContent(read.config, ts.sys, FIXTURE_DIR).options;
+const readOptions = (fixtureDir: string): ts.CompilerOptions => {
+  const configFile = path.join(fixtureDir, 'tsconfig.json');
+  const read = ts.readConfigFile(configFile, (name) => ts.sys.readFile(name));
+  return ts.parseJsonConfigFileContent(read.config, ts.sys, fixtureDir).options;
 };
 
-export function coreProgram(source: string): CoreProgram {
-  const options = readOptions();
+export function coreProgram(source: string, fixtureDir = CORE_FIXTURE_DIR): CoreProgram {
+  const options = readOptions(fixtureDir);
+  const virtualFile = path.join(fixtureDir, 'file.ts');
   const host = ts.createCompilerHost(options, true);
-  const virtual = sourceFileOf(VIRTUAL_FILE, source, options.target, true);
+  const virtual = sourceFileOf(virtualFile, source, options.target, true);
   const sharedGetSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (fileName, languageVersionOrOptions, ...rest) => {
-    if (fileName === VIRTUAL_FILE) {
+    if (fileName === virtualFile) {
       return virtual;
     }
     const known = sharedFiles.get(fileName);
@@ -46,7 +46,7 @@ export function coreProgram(source: string): CoreProgram {
     }
     return loaded;
   };
-  const program = ts.createProgram({ rootNames: [VIRTUAL_FILE], options, host });
+  const program = ts.createProgram({ rootNames: [virtualFile], options, host });
   return { program, file: virtual };
 }
 

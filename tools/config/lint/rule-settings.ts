@@ -67,6 +67,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
   'no-dynamic-span-name': [ROOT_WARN, CHANGED_ON],
   'no-untyped-failure': [ROOT_ERROR],
+  'no-unreachable-rethrow': [ROOT_WARN, CHANGED_ON],
   'no-leaky-failure-body': [ROOT_WARN, CHANGED_ON],
   'no-generic-error': [
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },

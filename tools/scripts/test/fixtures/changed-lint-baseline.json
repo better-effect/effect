@@ -91,6 +91,7 @@
     "@better-effect/no-unfiltered-retry": "ed69d1d594309d2d",
     "@better-effect/no-unlisted-secret": "ed69d1d594309d2d",
     "@better-effect/no-unmapped-failure": "ed69d1d594309d2d",
+    "@better-effect/no-unreachable-rethrow": "ed69d1d594309d2d",
     "@better-effect/no-unsafe-transient": "ed69d1d594309d2d",
     "@better-effect/no-untyped-failure": "ed69d1d594309d2d",
     "@better-effect/no-unused-deps": "ed69d1d594309d2d",
