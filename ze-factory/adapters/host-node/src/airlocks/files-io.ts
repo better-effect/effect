@@ -39,6 +39,16 @@ function fileOperation<A>(file: string, perform: () => A | PromiseLike<A>): Op<A
   })(perform);
 }
 
+type FileEntry = 'file' | 'other' | 'missing';
+
+export function fileEntryOf(file: string): Op<FileEntry, StateError> {
+  return fileOperation(file, (): FileEntry => {
+    const seen = settleSync(() => lstatSync(file).isFile());
+    if (seen.kind === 'ok') return seen.value ? 'file' : 'other';
+    return errorCode(seen.defect) === MISSING ? 'missing' : panic(seen.defect);
+  });
+}
+
 export function readTextFile(file: string): Op<string | undefined, StateError> {
   return fileOperation(file, () => {
     const read = settleSync(() => readFileSync(file, 'utf8'));

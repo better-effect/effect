@@ -9,8 +9,7 @@ import {
   sessionCheckResultOf,
 } from '@better-effect/zf-model';
 import type { SessionCheckAsk, SessionCheckVerdict, StateError } from '@better-effect/zf-model';
-import { createWithText, readTextFile } from '@better-effect/zf-host-node';
-import { entryOf } from './airlocks/run-folder.ts';
+import { createWithText, fileEntryOf, readTextFile } from '@better-effect/zf-host-node';
 
 export const ANSWER_POLL_MS = 500;
 export const ANSWER_LIMIT_MS = 480_000;
@@ -43,8 +42,8 @@ function placed(input: CheckInput, ask: SessionCheckAsk): Op<number | undefined,
     for (let check = 1; check <= SESSION_CHECKS_MAX; check += 1) {
       const names = sessionCheckFiles(check);
       const request = path.join(input.folder, names.request);
-      const result = await ctx.use(entryOf(path.join(input.folder, names.result)));
-      if (result !== 'missing' || (await ctx.use(entryOf(request))) !== 'missing') continue;
+      const result = await ctx.use(fileEntryOf(path.join(input.folder, names.result)));
+      if (result !== 'missing' || (await ctx.use(fileEntryOf(request))) !== 'missing') continue;
       if (await ctx.use(createWithText(request, `${JSON.stringify(ask)}\n`, input.pid)))
         return check;
     }
@@ -68,7 +67,7 @@ function answerOf(folder: string, check: number): Op<CheckEnd | undefined, State
 function asked(input: CheckInput, ask: SessionCheckAsk): Op<CheckEnd, StateError> {
   return op<{ errors: StateError }>('session-check-ask')(async (ctx) => {
     const { clock, folder } = input;
-    if ((await ctx.use(entryOf(path.join(folder, RUN_FILES.order)))) !== 'file') {
+    if ((await ctx.use(fileEntryOf(path.join(folder, RUN_FILES.order)))) !== 'file') {
       return refused('start it from the run folder of your work order');
     }
     const check = await ctx.use(placed(input, ask));

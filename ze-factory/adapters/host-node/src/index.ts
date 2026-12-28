@@ -1,6 +1,7 @@
 export {
   appendTextFile,
   createWithText,
+  fileEntryOf,
   listFolder,
   modifiedAtOf,
   newestChangeOf,
