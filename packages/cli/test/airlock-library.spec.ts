@@ -843,8 +843,12 @@ describe('airlock library edge cases', () => {
   });
 
   it('[ALB-29] a dangling parent or a rejected create stops before import edits', async () => {
-    for (const dangling of [true, false]) {
-      const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+    for (const { dangling, files, expected } of [
+      { dangling: true, files: UNLINKED_WORLD, expected: [] },
+      { dangling: false, files: LINKED_WORLD, expected: ['/p/libs/airlocks/src/unknown.ts'] },
+    ]) {
+      const world = fakeWorld({ files: { ...files, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+      const attempts: string[] = [];
       const ports: Ports = {
         ...world.ports,
         fs: {
@@ -854,11 +858,16 @@ describe('airlock library edge cases', () => {
               ? Promise.reject(Object.assign(new Error('dangling'), { code: 'ENOENT' }))
               : Promise.resolve(path),
           entryExists: async (path) => Promise.resolve(path === '/p/libs'),
-          createText: async () =>
-            Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' })),
+          createText: async (path, text) => {
+            attempts.push(path);
+            return dangling
+              ? world.ports.fs.writeText(path, text)
+              : Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' }));
+          },
         },
       };
       await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(attempts).toStrictEqual(expected);
       expect(world.writes).toStrictEqual([]);
       expect(world.files.get(`/p/${APP_MAIN}`)).toBe(RELATIVE_IMPORT);
       expect(await generateLibrary(project, [APP_MAIN], world.ports)).toContain(
@@ -894,6 +903,9 @@ describe('airlock library edge cases', () => {
       expect(world.writes).toStrictEqual(writes);
       world.files.set('/p/package.json', '{}');
       expect(await run()).toStrictEqual(['package.json']);
+      expect(JSON.parse(world.files.get('/p/package.json') ?? 'null')).toStrictEqual({
+        dependencies: { '@acme/airlocks': 'workspace:*' },
+      });
       expect(world.files.get(helper)).toBe(text);
       expect(world.writes.filter((path) => path === helper)).toHaveLength(1);
     });
@@ -1037,22 +1049,30 @@ describe('airlock library edge cases', () => {
         },
       });
       const helper = '/p/src/migrated/event-log.ts';
+      const sql = '/p/libs/airlocks/src/sql-failures.ts';
+      const attempts: string[] = [];
       const ports: Ports = {
         ...world.ports,
         fs: {
           ...world.ports.fs,
-          createText: async (path, text) =>
-            path === helper
-              ? world.ports.fs.writeText(path, text)
-              : Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' })),
+          createText: async (path, text) => {
+            attempts.push(path);
+            return path === sql
+              ? Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' }))
+              : world.ports.fs.writeText(path, text);
+          },
         },
       };
       await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(attempts).toStrictEqual([helper, sql]);
       expect(world.writes).toStrictEqual([helper]);
       expect(world.files.get('/p/package.json')).toBe('{}');
       expect(world.files.get(helper)).toContain("from '@acme/airlocks/sql-failures';");
       expect(await generateLibrary(project, [APP_MAIN], world.ports)).toContain('package.json');
-      expect(world.files.has('/p/libs/airlocks/src/sql-failures.ts')).toBe(true);
+      expect(JSON.parse(world.files.get('/p/package.json') ?? 'null')).toStrictEqual({
+        dependencies: { '@acme/airlocks': '*' },
+      });
+      expect(world.files.has(sql)).toBe(true);
       expect(world.writes.filter((path) => path === helper)).toHaveLength(1);
     });
   });
