@@ -133,16 +133,24 @@ describe('wire/error reporter with one error object in two places', () => {
     at.siblingGate.resolve();
     await flushAll();
     expect(at.reported).toStrictEqual([lateError]);
+    expect(at.reported[0]).toBe(lateError);
   });
 
   it('[OER-19] does not report a late disposal error that one of two failed cleanups gives to the run', async () => {
     const shared = new Error('shared');
-    const at = scenario({ held: [shared, new Error('other')], lateError: shared });
+    const other = new Error('other');
+    const at = scenario({ held: [shared, other], lateError: shared });
     const pending = early(run(at.app));
     await at.releaseLateWhileCleaning();
     at.siblingGate.resolve();
     at.cleanupGate.resolve();
-    expect(defectOf(await pending)).toBeInstanceOf(SuppressedError);
+    const combined = defectOf(await pending);
+    assert(combined instanceof SuppressedError);
+    expect(combined.suppressed).toBe(at.buildError);
+    const cleanup: unknown = combined.error;
+    assert(cleanup instanceof SuppressedError);
+    expect(cleanup.error).toBe(shared);
+    expect(cleanup.suppressed).toBe(other);
     await flushAll();
     expect(at.reported).toStrictEqual([]);
   });
