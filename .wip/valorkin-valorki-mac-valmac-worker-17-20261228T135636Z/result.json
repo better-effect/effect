@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T135636Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 10 requests changes for one correctness bug. Both quota rules refuse calls at fractional boundaries across all three storage modes. The round 9 merge finding is resolved.",
+  "verification": "Reviewed inputs/issue.md, original request, Q88/Q91/Q91.6, DL-171, earlier verdicts and answers, PR #5080 at 5795deff0a and its frozen specs, cache readers and the generators on c3c99157d7. inputs/plan-base-check.txt exited 0. inputs/changed-lint.txt exited 0 for memo-persist.ts alone. Matched inputs/plan-proof.patch to the merge resolution, limiter draft and three RED edits. inputs/plan-proof.md shows 85 limiter and 88 cache cases passed at 998f571e41. The verdict maps all 15 criteria to caller scenarios, expected results and evidence. On c3c99157d7 inputs/test-report-r1.md and inputs/test-runs/r1-1-limiter-clock-boundary-review.spec.ts.log report 36 tests, 24 passed and 12 failed. AC3/4 fail when calls at the exact 1000.00048828125 ms boundary from 1700000000000 give [1,1] instead of ['ok',1001]. The 1.4 ms interval from 1000 also gives [1,1] instead of ['ok',2]. inputs/target-runs/r1-2-schedule-typecheck.log exited 0 on the proof. inputs/target-runs/r1-3-tools-changed-lint.log exited 0 on the augmented patch, 16 files and 0 findings. Full check and actual merge unverified.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
