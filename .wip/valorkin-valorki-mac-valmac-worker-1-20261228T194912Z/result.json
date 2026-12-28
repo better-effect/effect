@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T194912Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved with no critical finding. The tests of round 5 carry unchanged to cc910c497e. At c7a48bd0f3, before the repair, 12 of 93 limiter cases fail on assertions, as RED lists; at the head and merged with main all pass. The log of the failed check Gates could not be read: the verdict says so and asks GREEN to confirm that jscpd is its only failure. No new follow-up issue; #5346 holds the open test rows.",
+  "verification": "User scenario, expected result and evidence for each of the 15 criteria are in the table of bodies/verdict.md; criterion 12 is open until GREEN. I read the four limiter specs, their support file and the type test, limiter.ts, and the diff of the two conformance specs. inputs/test-report-r1.md: at c7a48bd0f3 limiter.spec 35 tests 6 failed, limiter-store.spec 36 tests 3 failed, limiter-wait.spec 10 tests 3 failed, limiter-options.spec 12 tests 0 failed; all 12 are AssertionErrors with the values that RED lists. inputs/test-report.md: at cc910c497e and merged with origin/main the seven changed specs have 0 failed (35, 36, 10, 12, 25, 24, 6 tests); at ee94779525 the older cases fail on the NotImplemented placeholder. inputs/test-report-r1-2.md: a probe with git diff shows that the test files of the branch are the same at c7a48bd0f3 and at the head; only expect-type.ts and api-spec-all.md differ, and the diff of the branch against main shows that this comes from main (the probe output for api-spec-all.md was cut). Not verified: the log of the failed check Gates (run 52371977741 was still in progress), and Unit tests was pending.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/red-review/check-carried-tests.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md",
+      "ai-sdlc/common-knowledge/tracker/stage-record.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/gates/gates.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red-review/freeze-the-tests.md",
+        "missing": "which commit to freeze when the tests ready marker names a merge of main because the plan says that the tests carry and that RED-SHA stays; I took the sha of the marker"
+      }
+    ]
+  }
+}
