@@ -89,7 +89,7 @@ Assumptions:
 - The confidence never weighs a pick. Each counted pick counts once. A `high` pick and a `low` pick with the same id agree.
 - An assumption is one sentence that the pick depends on and did not check. A pick with no assumption says `- none`. A pick with no assumption list is not void. Its assumptions read as `missing`.
 - Each picker checks its own pick before its post. Each agent that counts the picks checks each pick first: the picker after its post, the worker that resolves and the sweep. A pick that fails a check is void, as each void pick of the quorum file. Its worker id still holds a pick and gets no further line.
-- Sample: the pick of vendor B cites `packages/kernel/src/scope.spec.ts@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39 test "closes in reverse order"`. The file holds that test at that commit. The pick counts. The pick of vendor C has an `Evidence:` line and no item: it is void. A pick that cites `packages/kernel/src/nope.ts@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39` is void, because the file does not exist at that commit.
+- Sample: the pick of vendor B cites `<path of a spec>@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39 test "closes in reverse order"`. The file holds that test at that commit. The pick counts. The pick of vendor C has an `Evidence:` line and no item: it is void. A pick that cites `<path of no file>@4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39` is void, because the file does not exist at that commit.
 - Sample: vendor B picks `weak-map` with `confidence=high`. Vendor C picks `weak-map` with `confidence=low`. Two counted picks agree. A pick with `confidence=0.9` is void. A pick with no `confidence=` field counts, and its confidence is `missing`.
 
 ## The older form of a pick

@@ -1,6 +1,6 @@
 # Test repair
 
-Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
+Some bugs live inside a frozen path: a spec, a test helper or a fixture (`ai-sdlc/repository/knowledge/scope.md` lists the frozen paths). GREEN may not touch those, so RED fixes them alone:
 
 1. The plan lists only RED files and says "test repair". Its GREEN list is empty.
 2. RED commit 1 (`test(<pkg>): <what> red`) adds a failing case that shows the bug. CI is red on purpose.
