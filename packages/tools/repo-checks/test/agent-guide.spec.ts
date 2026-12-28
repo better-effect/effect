@@ -151,8 +151,13 @@ function callsNameInStatement(text: string, name: string): boolean {
 }
 
 function hasParseErrors(source: ts.SourceFile): boolean {
-  const diagnostics: unknown = source.parseDiagnostics;
-  return Array.isArray(diagnostics) && diagnostics.length > 0;
+  const result = ts.transpileModule(source.text, {
+    fileName: source.fileName,
+    reportDiagnostics: true,
+  });
+  return (
+    result.diagnostics?.some(({ category }) => category === ts.DiagnosticCategory.Error) ?? false
+  );
 }
 
 function hasExport(statement: ts.Statement): boolean {
