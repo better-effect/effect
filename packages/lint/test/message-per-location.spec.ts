@@ -30,7 +30,7 @@ const ROWS: readonly Row[] = [
   ['migrate-cache', 'autoCacheMember', CACHE, 'Call `cache.invalidate(key)`; see `#cache-memo`'],
   ['migrate-cache', 'autoCacheClear', CACHE, 'Call `cache.clear()`; see `#cache-memo`'],
   ['migrate-time', 'autoClockMover', CLOCK, 'Write `await clock.advance(ms)`; see `#time`'],
-  ['migrate-time', 'autoClockSet', CLOCK, 'Write `await clock.set(time)`; see `#time`'],
+  ['migrate-time', 'autoClockSet', CLOCK, 'Write `await clock.setTime(time)`; see `#time`'],
   [
     'migrate-combinators',
     'autoOp',
@@ -41,7 +41,7 @@ const ROWS: readonly Row[] = [
     'migrate-combinators',
     'autoOpFailure',
     'A standalone failure is an op',
-    "Write `op('rejectOrder')(async ({ fail }) => fail(e))`; see `#combinators`",
+    "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))`; see `#combinators`",
   ],
   [
     'migrate-combinators',
@@ -136,7 +136,7 @@ describe('one message id per location', () => {
     });
   }
 
-  it('[MPL-01] no-effect-data-shape has no id for both shapes', () => {
+  it('[MPL-2922-01] no-effect-data-shape has no id for both shapes', () => {
     expect(Object.keys(rowOf('no-effect-data-shape')?.messages ?? {})).not.toContain(
       'effectDataShape',
     );
