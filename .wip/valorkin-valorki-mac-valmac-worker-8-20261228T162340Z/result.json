@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T162340Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #3789 for plan review round 5. Capture the source at construction, reject queries rooted in callback parameters, and verify the exact Denied failure. The linked patch contains the measured RED and GREEN candidates.",
+  "verification": "Read #3789, the round 4 verdict, the scratch planner, core tap, query and scope helpers, alias cases and affected docs. inputs/plan-base-check.txt exited 1 on the old body. Rechecked C08 (#4987), the guide (#5253) and SH-11 (#4986) and set Base to 53c0a9a2ccad94916e4f14f0ec53d1692cfbc4fa. inputs/changed-lint.txt exited 0 on seven baseline files. Migrate Effect.tap(load, (id) => audit(id)) and run TAPR-02. inputs/test-runs/r2-3-codemod-tap-effect.spec.ts.log shows an empty log and ok on refusal instead of logged IDs and failure with Denied. inputs/test-report-r2.md reports RED failures 34/64 tap, 132/198 shapes, 6/6 CLI, 0/122 combinators and 0/116 shield. inputs/test-report-r2-2.md shows zero failures in those same suites including two runs per captured source, unchanged local-root calls and exact Denied. Catalogue 16, fix format 6, modules 4, clones 3 and contracts 24 passed. inputs/test-report-r1-3.md passed 22 guide, 20 rules and 21 export tests on identical doc and row edits. Initial inputs/test-report-r1.md and inputs/test-report-r1-2.md exposed a fixture import on GREEN. r1-4-tools-changed-lint.log reported one assertion finding, r1-5-lint-typecheck.log passed. Corrected both fixture issues. inputs/target-runs/r2-3-tools-changed-lint.log reports 11 files, zero findings. r2-4-lint-typecheck.log and r2-5-cli-typecheck.log exited 0. No full pnpm check or full project suites on this candidate. The director reruns the plan-base gate at intake.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/proof.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
