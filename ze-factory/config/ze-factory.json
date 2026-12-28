@@ -16,6 +16,7 @@
   "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
   "processFolder": "ai-sdlc",
   "processEntry": "AGENTS.md",
+  "jobsFolder": "ze-factory/jobs",
   "worktreesFolder": ".worktrees",
   "scratchFolder": "../.worktrees/runs",
   "earlierScratchFolders": ["ai-sdlc-scratchpad"],
@@ -61,7 +62,8 @@
     "parallel": 4,
     "trees": 3,
     "everySeconds": 15,
-    "maxAgeMinutes": 20
+    "maxAgeMinutes": 20,
+    "keepForRun": true
   },
   "roomPool": {
     "size": "auto",
@@ -73,10 +75,12 @@
     "loadPerCore": 2,
     "minFreeMemoryPercent": 10,
     "mendFirst": true,
-    "clone": true
+    "clone": true,
+    "cloneOnAsk": true
   },
   "leanPnpm": true,
   "dropEmptyHooks": true,
+  "skipMatchedInstall": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -88,6 +92,7 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
+    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
@@ -97,7 +102,8 @@
     "serviceName": "zf-director",
     "sample": 1,
     "minSpanMs": 20,
-    "maxSpansPerSecond": 500
+    "maxSpansPerSecond": 500,
+    "removeFilesAfterDays": 0
   },
   "gauges": { "everySeconds": 15 },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
@@ -142,6 +148,10 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "sharedLook": true,
+    "upkeepLane": "prepare",
+    "prepareStepsApart": true,
+    "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -152,12 +162,14 @@
       "remote-moved",
       "main-merge",
       "closed-folders",
+      "test-ids",
       "red-scope",
       "clean-room",
       "vocabulary",
       "red-proof",
       "red-lint-types",
-      "red-repository"
+      "red-repository",
+      "red-coverage"
     ],
     "green": [
       "clean-tree",
@@ -169,14 +181,15 @@
       "clean-room",
       "vocabulary",
       "lint-types",
-      "api-report"
+      "api-report",
+      "green-repository"
     ]
   },
   "gateLanes": [
     ["clean-room"],
     ["red-lint-types", "lint-types"],
     ["red-proof"],
-    ["red-repository", "vocabulary", "api-report"]
+    ["red-repository", "vocabulary", "api-report", "red-coverage", "green-repository"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
   "earlyGates": { "enabled": false },
@@ -187,16 +200,27 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "overflow",
+    "kind": "local",
     "maxLocalWaitSeconds": 300,
-    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "alwaysCi": ["clean-room"],
+    "ciGates": [
+      "vocabulary",
+      "lint-types",
+      "red-lint-types",
+      "red-repository",
+      "api-report",
+      "clean-room"
+    ],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true
+    "shareReads": true,
+    "startNeedsJob": true,
+    "cancelLostRuns": true,
+    "backOffMinutes": 30
   },
   "sessionChecks": {
     "enabled": false,
@@ -240,6 +264,29 @@
         "--package",
         "$1"
       ]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/(?:src/|package\\.json$|project\\.json$)",
+      "writes": "packages/kit/src/",
+      "command": ["pnpm", "run", "gen:kit-reexports"]
+    },
+    {
+      "when": "^(?:docs/conversion/|packages/lint/src/mapping)",
+      "writes": "docs/migration/exports/",
+      "command": ["pnpm", "nx", "run", "tools:export-migration"]
+    },
+    {
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations(?:-part2)?\\.md$)",
+      "writes": [
+        "docs/migration/effect-to-better-effect.md",
+        "docs/agent-guide/llms-migration.txt"
+      ],
+      "command": ["pnpm", "nx", "run", "tools:migration-guide"]
+    },
+    {
+      "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
+      "writes": "docs/rules/lint-rules.md",
+      "command": ["pnpm", "nx", "run", "tools:rules-page"]
     }
   ],
   "commitAllow": [
@@ -270,11 +317,13 @@
       ],
       "lint-types-affected": [
         "^ai-sdlc/",
+        "^ze-factory/jobs/[^/]+/docs/",
         "^\\.changeset/",
         "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
       ],
       "red-lint-types": [
         "^ai-sdlc/",
+        "^ze-factory/jobs/[^/]+/docs/",
         "^\\.changeset/",
         "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
       ],
@@ -288,7 +337,10 @@
     }
   },
   "gateJudge": { "exact": true },
+  "codeReview": { "redChecks": "runner" },
+  "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
+  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
@@ -296,7 +348,8 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
     "parallelRuns": true,
-    "requestSteps": ["install", "build-lint"]
+    "requestSteps": ["install", "build-lint"],
+    "keepUntouchedBuild": true
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
@@ -305,6 +358,8 @@
     "questionsToQuorum": true,
     "unstaffedMinutes": 30,
     "checkAsker": true,
+    "checkQuestions": true,
+    "numberQuestions": true,
     "quorum": "top-models"
   },
   "claimWalk": {
@@ -313,7 +368,10 @@
     "findPull": true,
     "warmWidth": 25,
     "stopOnLimit": true,
-    "listSlots": true
+    "listSlots": true,
+    "writeWidth": 3,
+    "laneWaitSeconds": 60,
+    "shareNewWork": true
   },
   "claims": { "refsBy": "git", "createBy": "api" },
   "github": {
@@ -339,9 +397,11 @@
     "requeueUntilRepeat": true,
     "waitForLimit": true,
     "keepMainOutputs": true,
-    "mergeMainInRun": true
+    "mergeMainInRun": true,
+    "testsAfterMain": true
   },
-  "cleanup": { "removeMerged": true },
+  "cleanup": { "removeMerged": true, "passSeconds": 120 },
+  "stateFile": { "offLoop": true },
   "start": {
     "claimFirst": true,
     "claimOnReady": true,
@@ -386,10 +446,17 @@
     "{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md",
     "--cwd",
     "{mainClone}",
+    "--measures",
+    "note",
+    "--decisions",
+    "docs/architecture/arc42/D1.md",
+    "--workspace",
+    "nx.json",
     "--file"
   ],
   "closedFolders": "tools/config/closed-folders/closed-folders.json",
-  "roomPrepareStages": [],
+  "publicEntries": "tools/config/lint/public-entries.ts",
+  "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",
@@ -454,7 +521,7 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,

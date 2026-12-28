@@ -71,7 +71,7 @@ export function aliveWorld(schedule: Schedule): World {
   };
   const steps: Partial<Steps> = {
     ...aliveSteps(env),
-    endAll: (input) => done({ exit: exitCodeOf(input.reason), endPosted: true, lines: [] }),
+    endAll: (input) => done({ exit: exitCodeOf(input.reason), lines: [] }),
     selfUpdateDue: () => done(selfUpdateSignal(parted().plan, parted().cell.get())),
     checkBreakers: (input) => {
       const { cell, log, core, clock } = parted();

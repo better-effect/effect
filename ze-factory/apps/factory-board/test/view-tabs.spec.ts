@@ -1124,11 +1124,11 @@ it('indexes live AI SDLC tasks, routing conditions and their instructions', () =
   expect(docs.find((d) => d.file === 'ai-sdlc/tasks/run-a-sweep.md')?.steps.length).toBeGreaterThan(
     0,
   );
-  const triage = docs.find((d) => d.file === 'ai-sdlc/tasks/triage-the-backlog.md');
+  const triage = docs.find((d) => d.category === 'Task' && d.title === 'Triage the backlog');
   expect(triage?.steps.flatMap((s) => s.targets)).toContain(
     'ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md',
   );
-  expect(entry?.steps.flatMap((s) => s.targets)).toContain('ai-sdlc/tasks/triage-the-backlog.md');
+  expect(entry?.steps.flatMap((s) => s.targets)).toContain(triage?.file);
   expect(
     docs.some(
       (d) =>

@@ -15,9 +15,10 @@ import {
 } from '@better-effect/zf-model';
 import { flowLimitOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
-import type { FinishDeps, UsageInput } from './finish-types.ts';
+import type { FinishDeps, UsageInput, WipMemory } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
+import { wipPushOf } from './wiring-order-tuning.ts';
 import { orderChanged } from './order-seal.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
@@ -26,6 +27,7 @@ import {
   writeRoundFollowUp,
   parseWorkOrder,
   RUNNER_FILE_MAX,
+  reservedNumbersOf,
 } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
@@ -36,6 +38,7 @@ import {
   runFilesFor,
   telemetryOf,
 } from './wiring-deps.ts';
+import { keptFor } from './kept.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
@@ -130,6 +133,19 @@ function finishTailOf(
   };
 }
 
+const wipMemoryFor = Object.freeze(
+  keptFor((): WipMemory => ({ faults: new Map(), spent: new Map() })),
+);
+
+function questionNumbersIn(c: WiringContext): Pick<FinishDeps, 'questionNumbers'> {
+  const { decide, orderSpeed, questionQueue } = c.plan.config;
+  if (decide.numberQuestions !== true) return {};
+  const waitMs = orderSpeed?.nextQuestionWaitMs ?? 0;
+  const tracker = c.urgent ?? c.tracker;
+  const desk = { tracker, git: c.git, queue: questionQueue, waitMs };
+  return { questionNumbers: reservedNumbersOf(desk) };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
@@ -175,6 +191,7 @@ export function finishDepsOf(
     ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     ...finishPoolOf(c),
     ...finishTailOf(c.plan.config),
+    ...(wipPushOf(c.plan.config) ? { wip: wipMemoryFor(c.memory) } : {}),
     usageUnknown: c.memory.usageUnknown,
     unmarkedEnds: c.memory.unmarkedEnds,
     stopping: () => c.memory.signal.kind !== 'none',
@@ -204,6 +221,8 @@ export function finishDepsOf(
     ...(c.plan.config.commitAllow === undefined ? {} : { commitAllow: c.plan.config.commitAllow }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    checkQuestions: c.plan.config.decide.checkQuestions === true,
+    ...questionNumbersIn(c),
     checkAsker: c.plan.config.decide.checkAsker === true,
     worktreesFolder: c.plan.config.worktreesFolder,
     privateDirOf: (runID) => privateDirOf(c, runID),
@@ -225,6 +244,7 @@ export function finishDepsOf(
         ? {}
         : { closedFolders: c.plan.config.closedFolders }),
       exactJudge: c.plan.config.gateJudge?.exact === true,
+      redCaseJudge: c.plan.config.redCaseJudge,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,

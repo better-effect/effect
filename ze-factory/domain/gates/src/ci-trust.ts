@@ -83,6 +83,15 @@ export function covers(stepName: string, command: Command): boolean {
   );
 }
 
+export function onlyOwnStep(command: Command): boolean {
+  return nxCallOf(command.join(' ')) === undefined;
+}
+
+export function holdsStep(workflow: string, step: string): boolean {
+  const name = `- name: ${GATE_STEP_PREFIX}${step}`;
+  return workflow.split(/\r?\n/u).some((line) => line.trim() === name);
+}
+
 export interface FoundStep {
   readonly job: CiJob;
   readonly step: CiStep;
