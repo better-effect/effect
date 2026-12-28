@@ -1,2 +1,0 @@
-packages/lint/test/compat/generate.spec.ts:199 be/duplicate-test-id [CPG-09] also names the case at packages/lint/test/compat/generate.spec.ts:189. Give this case [CPG-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
-[ELIFECYCLE] Command failed with exit code 1.
