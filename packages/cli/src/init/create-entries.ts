@@ -21,6 +21,12 @@ class UnreadableListError extends NamedError('UnreadableListError')<{
 export function creatorOf(fs: Fs): Creator | undefined {
   const { createText, createDir } = fs;
   if (createText === undefined || createDir === undefined) return undefined;
+  if (typeof createText !== 'function') {
+    return panic(new TypeError('createText must be a function'));
+  }
+  if (typeof createDir !== 'function') {
+    return panic(new TypeError('createDir must be a function'));
+  }
   return {
     createText: async (path, content) => createText.call(fs, path, content),
     createDir: async (path) => createDir.call(fs, path),

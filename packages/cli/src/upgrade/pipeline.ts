@@ -142,7 +142,14 @@ const depsStage = (run: Run, project: ProjectInfo, ownDeps: readonly string[]): 
   op('depsStage')(async (ctx): Promise<DepsResult> => {
     const { cwd, ports, options } = run;
     beginStage(run, 'deps');
-    const changed = await ctx.use(usedImports(cwd, [...run.changed], ports));
+    const layoutDeps = new Set(ownDeps);
+    const changed = await ctx.use(
+      usedImports(
+        cwd,
+        [...run.changed].filter((file) => !layoutDeps.has(file)),
+        ports,
+      ),
+    );
     const used = [
       ...changed,
       ...(await ctx.use(undeclaredImports(project, ownDeps, changed, ports))),
