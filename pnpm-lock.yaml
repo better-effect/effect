@@ -494,6 +494,8 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/recipes: {}
+
   packages/schedule:
     dependencies:
       '@better-effect/kernel':
@@ -665,6 +667,18 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/docs-ci-pins:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-entry':
+        specifier: workspace:*
+        version: link:../entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/docs-nav:
     dependencies:
