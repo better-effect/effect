@@ -195,7 +195,9 @@ interface Started {
   readonly settled: Promise<void>;
   readonly abort: (reason: unknown) => void;
   readonly succeeded: () => boolean;
-  readonly departed: unknown[];
+  readonly departed: readonly unknown[];
+  readonly observe: (waiter: object, reason: unknown) => void;
+  readonly decide: (waiter: object, left: boolean) => void;
 }
 interface Build extends Started {
   readonly eager: boolean;
@@ -254,6 +256,8 @@ function startBuild(
   const known: unknown[] = [];
   const echoes: unknown[] = [];
   const departed: unknown[] = [];
+  const leaving = new Map<object, unknown>();
+  const undecided: unknown[] = [];
   const cleanupErrors: unknown[] = [];
   const reportLate = (error: unknown): void => {
     if (!state.collected) {
@@ -261,8 +265,21 @@ function startBuild(
       return;
     }
     if (holds(known, error) || holds(departed, error)) return;
+    if (holds([...leaving.values()], error)) {
+      undecided.push(error);
+      return;
+    }
     known.push(error);
     report(error);
+  };
+  const observe = (waiter: object, reason: unknown): void => {
+    leaving.set(waiter, reason);
+  };
+  const decide = (waiter: object, left: boolean): void => {
+    if (!leaving.has(waiter)) return;
+    if (left) departed.push(leaving.get(waiter));
+    leaving.delete(waiter);
+    for (const error of undecided.splice(0)) reportLate(error);
   };
   const collect = (carried: readonly unknown[]): void => {
     state.collected = true;
@@ -448,7 +465,7 @@ function startBuild(
 
   const succeeded = (): boolean => state.finished && !state.closed;
 
-  return { result, settled, abort, succeeded, departed };
+  return { result, settled, abort, succeeded, departed, observe, decide };
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -526,7 +543,6 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     ctx: RunContext | undefined,
     reason: unknown,
   ): Promise<Result<DepsRecord, unknown>> => {
-    build.departed.push(reason);
     if (build.waiters === 0) {
       if (!build.eager && !build.received && !build.succeeded()) forget(build);
       build.abort(reason);
@@ -577,6 +593,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const left = Promise.withResolvers<CallerLeft>();
     const stopListening = linkAbort(signal, {
       abort: (reason) => {
+        build.observe(left, reason);
         left.resolve({ kind: 'left', reason });
       },
     });
@@ -584,6 +601,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const first = await Promise.race([build.result, left.promise]);
     stopListening();
     build.waiters -= 1;
+    build.decide(left, first.kind === 'left');
     if (first.kind === 'left') return leave(build, ctx, first.reason);
     build.received = true;
     receive(build, first);
