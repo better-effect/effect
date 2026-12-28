@@ -122,8 +122,8 @@ describe('the public surface of the cli', () => {
   it('[AC9][regression] upgrade with no flags keeps the options its defaults gave', () => {
     const parsed = parseUpgradeArgs([]);
 
-    expect(parsed.ok).toBe(true);
-    expect(parsed.ok ? parsed.options : {}).toMatchObject({
+    expect(parsed.kind).toBe('ok');
+    expect(parsed.kind === 'ok' ? parsed.options : {}).toMatchObject({
       install: true,
       bench: true,
       reportDir: 'be-migration',

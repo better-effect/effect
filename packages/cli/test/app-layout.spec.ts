@@ -10,6 +10,7 @@ import type { AppLayoutOptions, AppLayoutResult } from '../src/init/app-layout.t
 import type { Ports } from '../src/ports.ts';
 import { DEFAULT_STAGES, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions } from '../src/upgrade.ts';
+import { creatingWorld } from './support/creating-world.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -38,6 +39,7 @@ import {
 afterAll(cleanupProjects);
 
 const ROOT = '/work/app';
+const WIRE = '@better-effect/wire';
 const OWN_CONFIG = 'export const port = 3000;\n';
 const STOP = new Error('stop now');
 const NO_FLAG = FIXTURE_TSCONFIG.replace('"allowImportingTsExtensions":true,', '');
@@ -45,8 +47,10 @@ const BUNDLER = NO_FLAG.replace(
   '"module":"nodenext","moduleResolution":"nodenext"',
   '"module":"esnext","moduleResolution":"bundler"',
 );
-const APP_FILES = ['src/deps.ts', 'src/config.ts', 'src/ops/.gitkeep'];
-const WROTE_LINES = ['init: wrote src/deps.ts', 'init: wrote src/config.ts', 'init: wrote src/ops'];
+const APP_FILES = ['src/config.ts', 'src/deps.ts', 'src/ops/.gitkeep'];
+const WROTE_LINES = ['init: wrote src/config.ts', 'init: wrote src/deps.ts', 'init: wrote src/ops'];
+const STOPPED_LINE =
+  'init: the app layout is not complete: the files above stay, and the next run adds the rest';
 const { planDependencies, applyDependencies } = DEFAULT_STAGES;
 const REAL_DEPENDENCIES = { planDependencies, applyDependencies };
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
@@ -72,7 +76,7 @@ const appAt = (folder: string): Record<string, string> => ({
 });
 
 const worldWith = (files: Readonly<Record<string, string>>): FakeWorld =>
-  fakeWorld({ files: inRoot(files) });
+  creatingWorld(fakeWorld({ files: inRoot(files) }));
 
 async function layoutIn(
   world: Pick<FakeWorld, 'ports'>,
@@ -86,10 +90,10 @@ const failingOn = (world: FakeWorld, suffix: string): Ports => ({
   ...world.ports,
   fs: {
     ...world.ports.fs,
-    writeText: async (path, content) =>
+    createText: async (path, content) =>
       path.endsWith(suffix)
         ? Promise.reject(new RangeError('disk full'))
-        : world.ports.fs.writeText(path, content),
+        : world.ports.fs.createText?.(path, content),
   },
 });
 
@@ -144,7 +148,7 @@ function pipelineOptions(more: Partial<UpgradeOptions> = {}): UpgradeOptions {
 }
 
 function pipelineWorld(files: Readonly<Record<string, string>> = {}): FakeWorld {
-  const world = formatterWorld([], ['oxfmt']);
+  const world = creatingWorld(formatterWorld([], ['oxfmt']));
   for (const [path, text] of Object.entries(inRoot(files))) world.files.set(path, text);
   return world;
 }
@@ -209,8 +213,8 @@ describe('[app-layout] the stage alone', () => {
     const result = await layoutIn(world);
     expect(result.written).toStrictEqual([]);
     expect(result.lines).toStrictEqual([
-      'init: kept src/deps.ts',
       'init: kept src/config.ts',
+      'init: kept src/deps.ts',
       'init: kept src/ops',
     ]);
     expect([...world.files]).toStrictEqual(before);
@@ -234,11 +238,11 @@ describe('[app-layout] the stage alone', () => {
     const second = await layoutIn(world, { layout: 'monorepo' });
     expect(second.written).toStrictEqual([]);
     expect(second.lines).toStrictEqual([
-      'init: kept apps/a/src/deps.ts',
       'init: kept apps/a/src/config.ts',
+      'init: kept apps/a/src/deps.ts',
       'init: kept apps/a/src/ops',
-      'init: kept apps/b/src/deps.ts',
       'init: kept apps/b/src/config.ts',
+      'init: kept apps/b/src/deps.ts',
       'init: kept apps/b/src/ops',
     ]);
     expect(world.writes).toStrictEqual(expected.map((name) => at(ROOT, name)));
@@ -264,37 +268,28 @@ describe('[app-layout] the stage alone', () => {
     expect(file.written).toStrictEqual(APP_FILES.map((name) => at('apps/b', name)));
   });
 
-  it('[AL-12] a failed write removes the files of this run in each app and keeps the own files', async () => {
+  it('[AL-12] a failed write keeps every file, and the next run adds only what is missing', async () => {
     const own = { 'apps/b/src/deps.ts': '// mine' };
     const dir = await makeProject({ ...appAt('apps/a'), ...appAt('apps/b'), ...own });
     const options = { cwd: dir, layout: 'monorepo', importStyle: 'packages' } as const;
     const full = failingWritePorts((path) => path.endsWith(at('apps/b', 'src/config.ts')));
-    await expect(valueOfOp(generateAppLayout(options, full))).rejects.toThrow('disk full');
-    expect(await listDir(dir, 'apps/a/src')).toStrictEqual(['index.ts']);
-    expect(await listDir(dir, 'apps/b/src')).toStrictEqual(['deps.ts', 'index.ts']);
+    const failed = await valueOfOp(generateAppLayout(options, full));
+    expect(errorMessage(failed.stopped?.cause)).toContain('disk full');
+    expect(failed.written).toStrictEqual(APP_FILES.map((name) => at('apps/a', name)));
+    const names = ['config.ts', 'deps.ts', 'index.ts', 'ops'];
+    expect(await listDir(dir, 'apps/a/src')).toStrictEqual(names);
     expect(await readFileText(dir, 'apps/b/src/deps.ts')).toBe('// mine');
     const retry = await valueOfOp(generateAppLayout(options, realPorts));
-    expect(retry.written).toStrictEqual([
-      ...APP_FILES.map((name) => at('apps/a', name)),
-      'apps/b/src/config.ts',
-      'apps/b/src/ops/.gitkeep',
-    ]);
+    expect(retry.written).toStrictEqual(['apps/b/src/config.ts', 'apps/b/src/ops/.gitkeep']);
+    expect(retry.ownDeps).toStrictEqual(['apps/a/src/deps.ts']);
   });
 
-  it('[AL-13] a file that cannot be removed is named after the first error', async () => {
+  it('[AL-13] a stopped layout names what it wrote and gives the first error', async () => {
     const world = worldWith(appAt(''));
-    const full = failingOn(world, '/src/ops/.gitkeep');
-    const remove = async (path: string): Promise<void> =>
-      path.endsWith('/src/config.ts')
-        ? full.fs.remove(path)
-        : Promise.reject(new RangeError('read-only'));
-    const ports: Ports = { ...full, fs: { ...full.fs, remove } };
-    const options = { cwd: ROOT, layout: 'single-app', importStyle: 'packages' } as const;
-    const ended = await run(generateAppLayout(options, ports));
-    expect(ended.kind === 'ok' ? undefined : errorMessage(causeOf(ended))).toBe(
-      'disk full; could not remove src/deps.ts, src/ops: delete them before the next run',
-    );
-    expect(layoutFilesIn(world)).toStrictEqual(['src/deps.ts']);
+    const result = await layoutIn({ ports: failingOn(world, '/src/ops/.gitkeep') });
+    expect(errorMessage(result.stopped?.cause)).toBe('disk full');
+    expect(result.lines).toStrictEqual([...WROTE_LINES.slice(0, 2), STOPPED_LINE]);
+    expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, 2));
   });
 });
 
@@ -309,40 +304,61 @@ describe('[app-layout] inside upgrade', () => {
     expect(formatted).toContain(at(ROOT, 'src/config.ts'));
     expect(formatted).toContain(at(ROOT, 'src/deps.ts'));
     expect(formatted).not.toContain(at(ROOT, 'src/ops/.gitkeep'));
-    expect(world.files.get(at(ROOT, 'package.json'))).toContain('@better-effect/wire');
+    expect(world.files.get(at(ROOT, 'package.json'))).toContain(WIRE);
   });
 
   it('[AL-10] a file that cannot be written ends the run, and the next run ends like one good run', async () => {
     const options = pipelineOptions({ stages: REAL_DEPENDENCIES });
-    for (const file of ['/src/config.ts', '/src/ops/.gitkeep']) {
+    for (const [index, file] of APP_FILES.entries()) {
       const world = pipelineWorld();
-      const failed = await valueOfOp(upgrade(options, failingOn(world, file)));
+      const failed = await valueOfOp(upgrade(options, failingOn(world, at('/', file))));
       expect(failed, file).toBe(ExitCode.INTERNAL);
-      expect(record(world).notes).toContain('disk full');
-      expect(layoutFilesIn(world)).toStrictEqual([]);
-      expect(world.files.get(at(ROOT, 'package.json'))).not.toContain('@better-effect/wire');
+      const written = WROTE_LINES.slice(0, index);
+      expect(record(world).notes).toStrictEqual(expect.arrayContaining([...written, 'disk full']));
+      expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, index));
+      expect(world.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
+      for (const name of APP_FILES.slice(0, index)) {
+        const text = world.files.get(at(ROOT, name)) ?? '';
+        world.files.set(at(ROOT, name), text.replaceAll("'", '"').replaceAll(';', ''));
+      }
       expect(await valueOfOp(upgrade(options, world.ports)), file).toBe(ExitCode.OK);
       expect(layoutFilesIn(world)).toStrictEqual(APP_FILES);
-      expect(world.files.get(at(ROOT, 'src/deps.ts'))).toContain("from './config.ts'");
+      expect(world.files.get(at(ROOT, 'src/deps.ts'))).toMatch(/from ['"]\.\/config\.ts['"]/u);
       expect(world.files.get(at(ROOT, 'src/config.ts'))).toContain('readConfig');
-      expect(world.files.get(at(ROOT, 'package.json'))).toContain('@better-effect/wire');
+      expect(world.files.get(at(ROOT, 'package.json'))).toContain(WIRE);
     }
   });
 
-  it('[AL-14] an abort between two files removes the files of this run', async () => {
+  it('[AL-14] an abort between two files keeps and names them in the record', async () => {
     const world = pipelineWorld();
     const controller = cancellation();
     const { fs } = world.ports;
-    const writeText: Ports['fs']['writeText'] = async (path, content) => {
-      await fs.writeText(path, content);
+    const createText: Ports['fs']['createText'] = async (path, content) => {
+      await fs.createText?.(path, content);
       if (path.endsWith('/src/deps.ts')) controller.abort(STOP);
     };
-    const ports: Ports = { ...world.ports, fs: { ...fs, writeText } };
+    const ports: Ports = { ...world.ports, fs: { ...fs, createText } };
     const ended = await run(upgrade(pipelineOptions(), ports, { signal: controller.signal }));
     expect(ended.kind === 'ok' ? undefined : causeOf(ended)).toBe(STOP);
-    expect(world.writes).toContain(at(ROOT, 'src/deps.ts'));
-    expect(layoutFilesIn(world)).toStrictEqual([]);
-    expect(record(world).filesRewritten).toBe(false);
+    expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, 2));
+    const { notes, filesRewritten } = record(world);
+    const named = [...WROTE_LINES.slice(0, 2), STOPPED_LINE, 'aborted: stop now'];
+    expect(notes).toStrictEqual(expect.arrayContaining(named));
+    expect(filesRewritten).toBe(true);
+  });
+
+  it('[AL-30][regression] a kept deps.ts changes no declared version, and one of the user adds no package', async () => {
+    const options = pipelineOptions({ stages: REAL_DEPENDENCIES });
+    const world = pipelineWorld();
+    await valueOfOp(upgrade(options, world.ports));
+    const manifest = JSON.stringify({ name: 'app', dependencies: { [WIRE]: '9.9.9' } });
+    world.files.set(at(ROOT, 'package.json'), manifest);
+    expect(await valueOfOp(upgrade(options, world.ports))).toBe(ExitCode.OK);
+    expect(world.files.get(at(ROOT, 'package.json'))).toContain('9.9.9');
+    const own = `import { wire } from '${WIRE}';\nexport const app = wire({});\n`;
+    const other = pipelineWorld({ 'src/deps.ts': own });
+    expect(await valueOfOp(upgrade(options, other.ports))).toBe(ExitCode.OK);
+    expect(other.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
   });
 
   it('[AL-11] upgrade passes the layout, its override and --only to the stage', async () => {
