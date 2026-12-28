@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20261228T184240Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "prove-the-tests-fail",
+  "summary": "The red-proof finding conflicts with the report for the frozen RED commit and the approved plan, which says these tests carry without a new RED commit. Filed a decision issue and linked it as a blocker.",
+  "cause": "gate not mine: red-proof: the gate finding says the limiter specs pass on stubs or fail only old cases, while the supplied run at the frozen RED commit records 12 planned assertion failures and the approved plan requires carrying these tests without a new RED commit.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "red-proof-decision",
+      "title": "decision: red-proof validation for carried limiter RED tests",
+      "bodyFile": "bodies/red-proof-decision.md",
+      "labels": [
+        "kind:decision",
+        "stage:decide",
+        "scope:schedule",
+        "priority:P2"
+      ],
+      "parent": 268
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "red-proof-decision"
+      }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}

@@ -1,0 +1,23 @@
+
+ NX   Running target build for project core and 3 tasks it depends on:
+
+- core
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+
+
+
+ NX   Successfully ran target build for project core and 3 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 4 out of 4 tasks.
+
+Output of 4 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      103ms
+  Cache:             4/4 hit (100%)
+  Critical path:     79ms (3 tasks)
+  Recoverable time:  <1ms
