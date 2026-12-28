@@ -1,0 +1,10 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20261228T094203Z outcome=handed-off off-path=0 tokens=2716128 tokens-in=80074 tokens-cached=2624097 tokens-out=11957 cost=2.1685 price=2026-12-24 usage=reported issue=2699 stage=green round=9 harness=codex stage-since=2026-12-27T19:21:08Z claimed=2026-12-28T09:42:14Z ended=2026-12-28T10:00:15Z agent-s=281 gates-s=309 heavy-wait-s=6 class=none gate=none
+read: common-knowledge/scope/green-never-edits-frozen-paths.md responsibilities/green/hand-off-an-implementation.md
+steps: claim-an-item:46,in-green:1035
+self-check: clean
+summary: Commit a894086763bf24dc37d57cc920f6f6eee3b94f8f fixes the round 5 finding. no-unwrap-alias follows logical and conditional results and recognizes named namespace re-exports while respecting local bindings. Frozen tests are unchanged. Return #2699 and PR #5065 to code review.
+main-merge: these frozen specs pass on main: packages/lint/test/borrowed-typescript-rules.spec.ts (main changed packages/lint/src/presets.ts); packages/lint/test/eval-ban-presets.spec.ts (main changed packages/lint/src/presets.ts); packages/lint/test/exports.spec.ts (main changed packages/lint/test/exports.spec.ts, packages/lint/src/rules/index.ts, packages/lint/src/types.ts); packages/lint/test/presets-members.spec.ts (main changed packages/lint/src/rules/index.ts, packages/lint/src/presets.ts, packages/lint/test/support/preset-members.ts, packages/lint/test/support/catalogue-constants.ts); packages/lint/test/presets-oxlint.spec.ts (main changed packages/lint/src/rules/index.ts, packages/lint/src/presets.ts, packages/lint/test/support/preset-members.ts); packages/lint/test/rules/unwrap-at-edges-anywhere.spec.ts (main changed packages/lint/src/types.ts)
+lint-types: passed earlier at 2026-12-28T09:56:46.087Z
+vocabulary: passed earlier at 2026-12-28T09:53:18.833Z
+api-report: passed earlier at 2026-12-28T09:56:58.226Z
+green-repository: passed earlier at 2026-12-28T09:57:06.920Z
