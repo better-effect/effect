@@ -1,15 +1,5 @@
-import type { CatalogueRow } from '../../catalogue.ts';
-import { changedError, rootOff } from '../internal-settings.ts';
+import type { CatalogueRow } from '../row-types.ts';
 import { plan } from './factory.ts';
-
-const ZOD_MINI_OPTIONS = Object.freeze({ validator: 'zod/mini' });
-
-export const CLASSIC_ZOD_SUITE: readonly string[] = Object.freeze([
-  'packages/schema/test/airlocks/conformance-zod.ts',
-]);
-
-const CLASSIC_ZOD_SUITE_REASON =
-  'the classic half of the schema conformance suite imports classic zod on purpose';
 
 export const ZOD_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
@@ -49,12 +39,6 @@ export const ZOD_ROWS: readonly CatalogueRow[] = Object.freeze([
           'import `z` from `zod/mini` and write each schema in the function form; see `#rule-prefer-zod-mini`',
         ],
       },
-      internal: [
-        { gate: 'root', level: 'error', options: [ZOD_MINI_OPTIONS] },
-        changedError(ZOD_MINI_OPTIONS),
-        rootOff(CLASSIC_ZOD_SUITE, CLASSIC_ZOD_SUITE_REASON),
-        { gate: 'changed', level: 'off', files: CLASSIC_ZOD_SUITE },
-      ],
       status: 'built',
     }),
   ),
