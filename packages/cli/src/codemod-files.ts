@@ -46,17 +46,23 @@ interface ChangedRun extends SourceRun {
 
 type Fail = (file: string, cause: unknown) => void;
 
+const readOrFail = (run: SourceRun, file: string, fail: Fail): Op<string | undefined> =>
+  op('readOrFail')(async (): Promise<string | undefined> => {
+    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+    if (read.kind === 'ok') return read.value;
+    fail(file, causeOf(read));
+    return undefined;
+  });
+
 export const readSources = (
   run: SourceRun,
   files: readonly string[],
   fail: Fail,
 ): Op<ReadonlyMap<string, string>> =>
-  op('readSources')(async (): Promise<ReadonlyMap<string, string>> => {
+  op('readSources')(async (ctx): Promise<ReadonlyMap<string, string>> => {
     const texts = new Map<string, string>();
     for (const file of files) {
-      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-      if (read.kind !== 'ok') fail(file, causeOf(read));
-      texts.set(file, read.kind === 'ok' ? read.value : '');
+      texts.set(file, (await ctx.use(readOrFail(run, file, fail))) ?? '');
     }
     return texts;
   });
@@ -74,15 +80,12 @@ export const readMarks = (
   before: ReadonlyMap<string, string>,
   fail: Fail,
 ): Op<readonly IdempotentMark[]> =>
-  op('readMarks')(async (): Promise<readonly IdempotentMark[]> => {
+  op('readMarks')(async (ctx): Promise<readonly IdempotentMark[]> => {
     const marks: IdempotentMark[] = [];
     for (const file of [...run.changed].toSorted()) {
-      const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-      if (read.kind !== 'ok') {
-        fail(file, causeOf(read));
-        continue;
-      }
-      for (const call of addedIdempotentCalls(before.get(file) ?? '', read.value)) {
+      const text = await ctx.use(readOrFail(run, file, fail));
+      if (text === undefined) continue;
+      for (const call of addedIdempotentCalls(before.get(file) ?? '', text)) {
         marks.push({ file, ...call });
       }
     }
