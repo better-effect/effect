@@ -4,18 +4,24 @@ import type { ImportedName } from '../../kit/imports.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import {
-  aliasOf,
-  ARGUMENT_VECTOR,
   argumentIndex,
-  arrayLengthOf,
+  arrayShapeOf,
+  entriesOf,
+  isSpan,
+  NO_KEYS,
+  positionOf,
+  selectionOf,
+  splitSelection,
+} from './array-selection.ts';
+import type { Keys, Selector } from './array-selection.ts';
+import { isDefined } from './defined-value.ts';
+import {
+  ARGUMENT_VECTOR,
   bare,
   constantOf,
-  elementOf,
   importOf,
-  indexKey,
   isArgumentVector,
   isGlobalNamed,
-  isIndex,
   isRequestPart,
   isSourcePart,
   isURLClass,
@@ -23,9 +29,6 @@ import {
   memberName,
   MODULE_HOLDERS,
   patternProperty,
-  propertyOf,
-  possibleArrayElementsAt,
-  possibleArrayElementsOf,
   textOf,
   userSourceOf,
 } from './user-sources.ts';
@@ -36,15 +39,6 @@ interface Walk {
   readonly visited: Map<NodeRecord, Set<string>>;
   readonly active: Set<NodeRecord>;
 }
-
-interface Span {
-  readonly from: number;
-  readonly to: number;
-}
-
-type Selector = string | Span | undefined;
-
-type Keys = readonly Selector[];
 
 type Step = (walk: Walk, node: NodeRecord, keys: Keys) => string | undefined;
 
@@ -57,8 +51,6 @@ interface Binding {
   readonly keys: Keys;
   readonly fallbacks: readonly Fallback[];
 }
-
-const NO_KEYS: Keys = Object.freeze([]);
 
 const UNCHANGED: Binding = Object.freeze({ keys: NO_KEYS, fallbacks: Object.freeze([]) });
 
@@ -94,15 +86,7 @@ const GLOBAL_FUNCTIONS: ReadonlySet<string> = new Set([
 
 const SCRIPT_END = 2;
 
-const ENTRY_METHOD = 'at';
-
-const SLICE_METHOD = 'slice';
-
 const CLEAN_MEMBER = 'length';
-
-function isSpan(key: Selector): key is Span {
-  return typeof key === 'object';
-}
 
 function isScriptSelection(keys: Keys): boolean {
   let start = 0;
@@ -117,8 +101,9 @@ function isScriptSelection(keys: Keys): boolean {
     key = keys[at];
   }
   if (end <= SCRIPT_END) return true;
-  if (!isIndex(key) || Number(key) < 0) return false;
-  const position = start + Number(key);
+  const index = positionOf(key);
+  if (index === undefined || index < 0) return false;
+  const position = start + index;
   return position < SCRIPT_END || position >= end;
 }
 
@@ -169,31 +154,6 @@ function firstSource(
     if (source !== undefined) return source;
   }
   return undefined;
-}
-
-const DEFINED_TYPES: ReadonlySet<string> = new Set([
-  'Literal',
-  'TemplateLiteral',
-  'BinaryExpression',
-  'ArrayExpression',
-  'ObjectExpression',
-]);
-
-function isDefined(reading: FileReading, value: unknown, keys: Keys): boolean {
-  let current = value;
-  let skipped = 0;
-  for (const key of keys) {
-    if (isSpan(key)) {
-      skipped += key.from;
-      continue;
-    }
-    const position = isIndex(key) ? String(skipped + Number(key)) : key;
-    const found = elementOf(reading, current, position) ?? propertyOf(reading, current, position);
-    if (found === undefined) return false;
-    current = found.element;
-    skipped = 0;
-  }
-  return DEFINED_TYPES.has(String(aliasOf(reading, current)?.['type']));
 }
 
 function stepInto(key: Selector, inner: Binding): Binding {
@@ -275,116 +235,22 @@ function followName(walk: Walk, node: NodeRecord, keys: Keys): string | undefine
 
 function followMember(walk: Walk, member: NodeRecord, keys: Keys): string | undefined {
   const key =
-    member['computed'] === true ? indexKey(walk.reading, member['property']) : memberName(member);
+    member['computed'] === true
+      ? argumentIndex(walk.reading, member['property'])
+      : memberName(member);
   return follow(walk, member['object'], [key, ...keys]);
 }
 
-function followSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
-  const length = arrayLengthOf(walk.reading, array);
-  return length === undefined
-    ? followUnknownSliced(walk, array, keys)
-    : followKnownSliced(walk, array, keys, length);
-}
-
-function followUnknownSliced(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
-  let offset = 0;
-  let limit = Number.POSITIVE_INFINITY;
-  let at = 0;
-  let key = keys[at];
-  while (isSpan(key)) {
-    if (key.from < 0 || key.to < 0)
-      return firstSource(walk, possibleArrayElementsOf(walk.reading, array));
-    offset += key.from;
-    limit = Math.min(limit, offset + key.to - key.from);
-    at += 1;
-    key = keys[at];
-  }
-  return followUnknownSelection(walk, array, key, offset, limit, keys.slice(at + 1));
-}
-
-function followUnknownSelection(
-  walk: Walk,
-  array: NodeRecord,
-  key: Selector,
-  offset: number,
-  limit: number,
-  rest: Keys,
-): string | undefined {
-  if (isIndex(key) && Number(key) >= 0 && Number(key) < limit - offset) {
-    return firstSource(
-      walk,
-      possibleArrayElementsAt(walk.reading, array, offset + Number(key)),
-      rest,
-    );
-  }
-  if (key !== undefined) return undefined;
-  return firstSource(walk, possibleArrayElementsOf(walk.reading, array), rest);
-}
-
-function followKnownSliced(
-  walk: Walk,
-  array: NodeRecord,
-  keys: Keys,
-  length: number,
-): string | undefined {
-  let start = 0;
-  let end = length;
-  let at = 0;
-  let key = keys[at];
-  while (isSpan(key)) {
-    const window = sliceWindow(start, end, key);
-    start = window.start;
-    end = window.end;
-    at += 1;
-    key = keys[at];
-  }
-  return followKnownSelection(walk, array, key, start, end, keys.slice(at + 1));
-}
-
-function sliceWindow(start: number, end: number, span: Span): { start: number; end: number } {
-  const length = end - start;
-  const from = span.from < 0 ? Math.max(length + span.from, 0) : Math.min(span.from, length);
-  const to = span.to < 0 ? Math.max(length + span.to, 0) : Math.min(span.to, length);
-  const nextStart = start + from;
-  return { start: nextStart, end: Math.max(nextStart, nextStart + to - from) };
-}
-
-function followKnownSelection(
-  walk: Walk,
-  array: NodeRecord,
-  key: Selector,
-  start: number,
-  end: number,
-  rest: Keys,
-): string | undefined {
-  const selectedLength = end - start;
-  if (isIndex(key)) {
-    const position = Number(key);
-    const index = position < 0 ? selectedLength + position : position;
-    return index < 0 || index >= selectedLength
-      ? undefined
-      : follow(walk, elementOf(walk.reading, array, String(start + index))?.element, rest);
-  }
-  if (key !== undefined) return undefined;
-  for (let index = start; index < end; index += 1) {
-    const source = follow(walk, elementOf(walk.reading, array, String(index))?.element, rest);
-    if (source !== undefined) return source;
-  }
-  return undefined;
-}
-
 function followArray(walk: Walk, array: NodeRecord, keys: Keys): string | undefined {
-  const [key, ...rest] = keys;
-  if (isSpan(key)) return followSliced(walk, array, keys);
-  const selected = elementOf(walk.reading, array, key);
-  if (selected !== undefined) return follow(walk, selected.element, rest);
-  const isAnyEntry = key === undefined || isIndex(key);
+  const { spans, key, rest } = splitSelection(keys);
+  const position = positionOf(key);
+  const isNegativeProperty = typeof key === 'string' && position !== undefined && position < 0;
+  if (isNegativeProperty) return undefined;
+  const isNamed = key !== undefined && position === undefined;
   return firstSource(
     walk,
-    isIndex(key) && Number(key) >= 0
-      ? possibleArrayElementsAt(walk.reading, array, Number(key))
-      : possibleArrayElementsOf(walk.reading, array),
-    isAnyEntry ? rest : NO_KEYS,
+    entriesOf(arrayShapeOf(walk.reading, array), spans, position).map(({ element }) => element),
+    isNamed ? NO_KEYS : rest,
   );
 }
 
@@ -408,23 +274,6 @@ function isModuleFunction(reading: FileReading, callee: NodeRecord): boolean {
   if (isMember && !MODULE_HOLDERS.has(entry.imported)) return false;
   const name = isMember ? memberName(callee) : entry.imported;
   return name !== undefined && MODULE_FUNCTIONS.get(entry.source)?.has(name) === true;
-}
-
-function boundOf(reading: FileReading, node: unknown, omitted: number): number | undefined {
-  if (node === undefined) return omitted;
-  const index = argumentIndex(reading, node);
-  return isIndex(index) ? Number(index) : undefined;
-}
-
-function selectionOf(reading: FileReading, call: NodeRecord, keys: Keys): Keys {
-  const callee = bare(call['callee']);
-  const method = callee === undefined ? undefined : memberName(callee);
-  const [first, second] = listOf(call['arguments']);
-  if (method === ENTRY_METHOD) return [argumentIndex(reading, first), ...keys];
-  if (method !== SLICE_METHOD) return NO_KEYS;
-  const from = boundOf(reading, first, 0);
-  const to = boundOf(reading, second, Number.POSITIVE_INFINITY);
-  return from === undefined || to === undefined ? NO_KEYS : [{ from, to }, ...keys];
 }
 
 function followCall(walk: Walk, call: NodeRecord, keys: Keys): string | undefined {
