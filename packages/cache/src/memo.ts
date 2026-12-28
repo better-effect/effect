@@ -1,11 +1,15 @@
-import { causeOf, DEFAULT_CLOCK, ok, panic, scope, settle, settleSync } from '@better-effect/core';
-import type { Clock, Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import { causeOf, DEFAULT_CLOCK, panic, scope, settle } from '@better-effect/core';
+import type { Clock, Op, Result, RunContext } from '@better-effect/core';
 import { deliver, isMemoKey, loadContext, rejectedKind } from './memo-call.ts';
+import { withHandle } from './memo-handle.ts';
 import { sharesInFlight, usableCapacity } from './memo-options.ts';
-import { persistAtCall, readStored, waitOrAbort, writeStored } from './memo-persist.ts';
+import { persistAtCall, readStored, waitOrAbort } from './memo-persist.ts';
 import type { MemoPersistOptions } from './memo-persist.ts';
-
-type Done<A, E> = Ok<A> | Err<E>;
+import { committing, consulting, newLoad, readClock, slotTable } from './memo-slots.ts';
+import type { Done, Load, PendingSlot } from './memo-slots.ts';
+import { storeQueue } from './memo-store-queue.ts';
+import type { StoreQueue } from './memo-store-queue.ts';
+import { deliverInTurn, turnTable } from './memo-turns.ts';
 
 export const INVALID_MEMO_KEY_MESSAGE =
   'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
@@ -72,63 +76,50 @@ export type MemoOptions<
  * A memoized factory: the same arguments as the factory, and the same op type.
  * @see https://better-effect.dev/api/cache/Memoized
  */
-export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
-
-interface Load<A, E> {
-  readonly key: MemoKey;
-  stop: (reason: unknown) => void;
-  waiters: number;
-  cancelled: boolean;
-  slot?: Slot<A, E>;
+export interface Memoized<
+  Args extends readonly unknown[],
+  A,
+  E,
+  R,
+  K extends MemoKey = Extract<DefaultKey<Args>, MemoKey>,
+> {
+  (...args: Args): Op<A, E, R>;
+  readonly invalidate: (...key: KeyArg<K>) => void;
+  readonly invalidateIf: (predicate: (key: K, result: Result<A, E>) => boolean) => void;
+  readonly invalidateAll: () => void;
+  readonly refresh: (...args: Args) => Op<A, E, R>;
+  readonly peek: (...key: KeyArg<K>) => Result<A, E> | undefined;
+  readonly set: (key: K, value: A) => void;
+  readonly has: (...key: KeyArg<K>) => boolean;
+  readonly size: number;
 }
-
-interface PendingSlot<A, E> {
-  readonly kind: 'pending';
-  readonly load: Load<A, E>;
-  readonly settled: Promise<Done<A, E>>;
-}
-
-type Slot<A, E> =
-  | PendingSlot<A, E>
-  | { readonly kind: 'stored'; readonly result: Done<A, E>; readonly expiresAt: number };
-
-interface Abandoned {
-  readonly kind: 'aborted';
-  readonly reason: unknown;
-}
-
-interface Reading {
-  readonly reading: number;
-  readonly wall: number;
-}
-
-interface Consulted<A, E> extends Reading {
-  readonly result?: Done<A, E>;
-  readonly ms: number;
-  readonly settled: Result<A, E>;
-}
-
-const IGNORE_STOP = (): void => undefined;
-
-function isCancelled<A, E>(load: Load<A, E> | undefined): boolean {
-  return load?.cancelled === true;
-}
-
-function readClock(clock: Clock): number {
-  return clock.monotonic?.() ?? clock.now();
-}
-
-const UNREAD: Reading = Object.freeze({ reading: 0, wall: 0 });
 
 function clockOf(options: { readonly clock?: Clock | undefined } | undefined): Clock {
   return options?.clock ?? DEFAULT_CLOCK;
 }
 
 function callerSignal<A, E>(
-  load: Load<A, E> | undefined,
+  load: Load<A, E>,
   ctx: RunContext | undefined,
 ): AbortSignal | undefined {
-  return load === undefined ? ctx?.signal : undefined;
+  return load.kind === 'separate' ? ctx?.signal : undefined;
+}
+
+function refuseAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) panic(signal.reason);
+}
+
+function checkKey(key: unknown): MemoKey {
+  return isMemoKey(key)
+    ? key
+    : panic(new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`));
+}
+
+function storeOf<A, E>(
+  persist: MemoPersistOptions<A, E> | undefined,
+  capacity: number,
+): StoreQueue<A, E> | undefined {
+  return persist === undefined ? undefined : storeQueue(persist, capacity);
 }
 
 /**
@@ -138,7 +129,7 @@ function callerSignal<A, E>(
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(
   factory: (...args: Args) => Op<A, E, R>,
   options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & { readonly key: (...args: Args) => K },
-): Memoized<Args, A, E, R>;
+): Memoized<Args, A, E, R, K>;
 /**
  * Caches the outcomes of an op factory with no argument or one key argument.
  * @see https://better-effect.dev/api/cache/memo
@@ -148,11 +139,11 @@ export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R
   options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
   },
-): Memoized<Args, A, E, R>;
+): Memoized<Args, A, E, R, DefaultKey<Args>>;
 export function memo<Args extends readonly unknown[], A, E, R>(
   factory: (...args: Args) => Op<A, E, R>,
   options?: BaseMemoOptions<A, E> & { readonly key?: ((...args: Args) => MemoKey) | undefined },
-): Memoized<Args, A, E, R> {
+): Memoized<Args, A, E, R, MemoKey> {
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!usableCapacity(capacity)) {
@@ -164,104 +155,26 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const persist = persistAtCall(options?.persist);
   const clock = clockOf(options);
-  const slots = new Map<MemoKey, Slot<A, E>>();
+  const table = slotTable<A, E>(capacity);
+  const store = storeOf(persist, capacity);
+  const takeTurn = turnTable();
 
-  const keyFor = (args: Args): MemoKey => {
-    const key: unknown = keyOf === undefined ? args[0] : keyOf(...args);
-    return isMemoKey(key)
-      ? key
-      : panic(new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`));
-  };
+  const { readBoth, consult } = consulting(clock, ttl, persist);
+  const commit = committing(table, store, persist);
 
-  const put = (key: MemoKey, slot: Slot<A, E>): void => {
-    slots.delete(key);
-    slots.set(key, slot);
-    while (slots.size > capacity) {
-      for (const oldest of slots.keys()) {
-        slots.delete(oldest);
-        break;
-      }
-    }
-  };
-
-  const abandon = (load: Load<A, E>, signal: AbortSignal): void => {
-    load.waiters -= 1;
-    if (load.waiters > 0) return;
-    load.cancelled = true;
-    if (load.slot !== undefined && slots.get(load.key) === load.slot) slots.delete(load.key);
-    load.stop(signal.reason);
-  };
-
-  const waitFor = async (
-    { load, settled }: PendingSlot<A, E>,
-    signal: AbortSignal,
-  ): Promise<Done<A, E>> => {
-    let onAbort: () => void = IGNORE_STOP;
-    const gone = new Promise<Abandoned>((resolve) => {
-      onAbort = (): void => {
-        abandon(load, signal);
-        resolve({ kind: 'aborted', reason: signal.reason });
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
-    try {
-      const winner = await Promise.race([settled, gone]);
-      return winner.kind === 'aborted' ? panic(winner.reason) : winner;
-    } finally {
-      signal.removeEventListener('abort', onAbort);
-    }
-  };
-
-  const join = async (
-    pending: PendingSlot<A, E>,
-    signal: AbortSignal | undefined,
-  ): Promise<Done<A, E>> => {
-    pending.load.waiters += 1;
-    return signal === undefined ? await pending.settled : await waitFor(pending, signal);
-  };
-
-  const readBoth = () =>
-    settleSync((): Reading => ({
-      reading: readClock(clock),
-      wall: persist === undefined ? 0 : clock.now(),
-    }));
-
-  const consult = async (outcome: Result<A, E>, key: MemoKey): Promise<Consulted<A, E>> => {
-    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') {
-      return { ...UNREAD, ms: 0, settled: outcome };
-    }
-    const at = readBoth();
-    if (at.kind !== 'ok') return { ...UNREAD, ms: 0, settled: at };
-    const result = deliver(outcome);
-    if (typeof ttl !== 'function') return { ...at.value, result, ms: ttl, settled: outcome };
-    const asked = await settle<number, never, object>(
-      async () => await Promise.resolve(ok(ttl(result, key))),
-    )({});
-    const verdict = asked.kind === 'ok' ? asked.value : asked;
-    return verdict.kind === 'ok'
-      ? { ...at.value, result, ms: verdict.value, settled: outcome }
-      : { ...at.value, result, ms: 0, settled: verdict };
-  };
+  const keyFor = (args: Args): MemoKey => checkKey(keyOf === undefined ? args[0] : keyOf(...args));
 
   const finish = async (
     outcome: Result<A, E>,
-    key: MemoKey,
-    load: Load<A, E> | undefined,
+    load: Load<A, E>,
     ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
-    if (isCancelled(load)) return outcome;
-    const current = load === undefined || slots.get(key) === load.slot;
-    const { result, reading, wall, ms, settled } = await consult(outcome, key);
-    if (result !== undefined && ms > 0 && current) {
-      put(key, { kind: 'stored', result, expiresAt: reading + ms });
-      if (persist !== undefined) {
-        const written = writeStored(persist, key, result, wall, ms);
-        await waitOrAbort(written, callerSignal(load, ctx));
-      }
-      return settled;
-    }
-    if (load !== undefined && current) slots.delete(key);
-    return settled;
+    if (table.isCancelled(load)) return outcome;
+    const consulted = await consult(outcome, load.key);
+    if (!table.isCurrent(load)) return consulted.settled;
+    const written = commit(load, consulted);
+    if (written !== undefined) await waitOrAbort(written, callerSignal(load, ctx));
+    return consulted.settled;
   };
 
   const delayed =
@@ -278,48 +191,53 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     return done.kind === 'ok' ? done.value : done;
   };
 
+  const hitAfterClock = (key: MemoKey): Done<A, E> | undefined => {
+    if (table.slots.get(key)?.kind !== 'stored') return undefined;
+    const now = readClock(clock);
+    const current = table.slots.get(key);
+    if (current?.kind !== 'stored') return undefined;
+    if (current.expiresAt > now) {
+      table.put(key, current);
+      return current.result;
+    }
+    table.slots.delete(key);
+    return undefined;
+  };
+
   const lookup = (
     key: MemoKey,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> | undefined => {
-    const found = slots.get(key);
-    if (found?.kind === 'stored') {
-      if (found.expiresAt > readClock(clock)) {
-        put(key, found);
-        return Promise.resolve(found.result);
-      }
-      slots.delete(key);
-      return undefined;
-    }
-    return found !== undefined && share ? join(found, signal) : undefined;
+    const hit = hitAfterClock(key);
+    if (hit !== undefined) return Promise.resolve(hit);
+    if (!share) return undefined;
+    table.sweep(key);
+    const found = table.slots.get(key);
+    const pending = found?.kind === 'pending' ? found : undefined;
+    const waiting = table.refreshing.get(key) ?? pending;
+    return waiting === undefined ? undefined : table.join(waiting, signal);
   };
 
   const recall = async (
     stored: MemoPersistOptions<A, E>,
-    key: MemoKey,
+    load: Load<A, E>,
     ctx: RunContext | undefined,
-    load: Load<A, E> | undefined,
   ): Promise<Done<A, E> | undefined> => {
-    const left: { reason?: unknown } = {};
-    if (load !== undefined) {
-      load.stop = (reason): void => {
-        left.reason = reason;
-      };
-    }
+    const { key } = load;
     const at = readBoth();
     if (at.kind !== 'ok') {
-      if (load !== undefined && slots.get(key) === load.slot) slots.delete(key);
+      if (load.slot !== undefined && table.slots.get(key) === load.slot) table.slots.delete(key);
       return panic(causeOf(at));
     }
+    if (store?.mustSkipRead(key) === true) return undefined;
     const { reading, wall } = at.value;
+    load.reading = true;
     const found = await waitOrAbort(readStored(stored, key, wall), callerSignal(load, ctx));
-    if (isCancelled(load)) return panic(left.reason);
+    load.reading = false;
+    if (table.isCancelled(load)) return panic(load.reason);
     if (found === undefined) return undefined;
-    if (load === undefined || slots.get(key) === load.slot) {
-      const stays = found.expiresAt === null ? Number.POSITIVE_INFINITY : found.expiresAt - wall;
-      const expiresAt = reading + stays;
-      put(key, { kind: 'stored', result: found.result, expiresAt });
-    }
+    const stays = found.expiresAt === null ? Number.POSITIVE_INFINITY : found.expiresAt - wall;
+    table.putRead(load, { kind: 'stored', result: found.result, expiresAt: reading + stays });
     return found.result;
   };
 
@@ -329,12 +247,13 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Result<A, E>> => {
+    if (table.isCancelled(load)) return panic(load.reason);
     const loading = scope<Result<A, E>, never, R>(
       async (s) => {
         const task = s.spawn(settle(delayed(args)));
-        load.stop = (reason): void => {
+        table.onStop(load, (reason): void => {
           task.abort(reason);
-        };
+        });
         const done = await task.done;
         return done.kind === 'ok' ? done.value : done;
       },
@@ -344,26 +263,48 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     return ended.kind === 'ok' ? ended.value : ended;
   };
 
+  const retire = (load: Load<A, E>): void => {
+    table.untrack(load);
+    if (table.refreshing.get(load.key) === load.slot) table.refreshing.delete(load.key);
+  };
+
+  const launch = (
+    load: Load<A, E>,
+    args: Args,
+    deps: R,
+    ctx: RunContext | undefined,
+  ): PendingSlot<A, E> => {
+    const settled = (async (): Promise<Done<A, E>> => {
+      await Promise.resolve();
+      try {
+        if (table.isCancelled(load)) return panic(load.reason);
+        if (persist !== undefined && load.kind === 'shared') {
+          const hit = await recall(persist, load, ctx);
+          if (hit !== undefined) return hit;
+        }
+        const outcome = await runShared(load, args, deps, ctx);
+        return deliver(await finish(outcome, load, ctx));
+      } finally {
+        retire(load);
+      }
+    })();
+    const pending: PendingSlot<A, E> = { kind: 'pending', load, settled };
+    load.slot = pending;
+    return pending;
+  };
+
   const startShared = async (
     key: MemoKey,
     args: Args,
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> => {
-    const load: Load<A, E> = { key, stop: IGNORE_STOP, waiters: 0, cancelled: false };
-    const settled = (async (): Promise<Done<A, E>> => {
-      await Promise.resolve();
-      if (persist !== undefined) {
-        const hit = await recall(persist, key, ctx, load);
-        if (hit !== undefined) return hit;
-      }
-      const outcome = await runShared(load, args, deps, ctx);
-      return deliver(await finish(outcome, key, load, ctx));
-    })();
-    const pending: PendingSlot<A, E> = { kind: 'pending', load, settled };
-    load.slot = pending;
-    put(key, pending);
-    return await join(pending, ctx?.signal);
+    refuseAborted(ctx?.signal);
+    const load = newLoad<A, E>(key, 'shared');
+    table.track(load);
+    const pending = launch(load, args, deps, ctx);
+    table.put(key, pending);
+    return await table.join(pending, ctx?.signal);
   };
 
   const runAlone = async (
@@ -372,21 +313,50 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     deps: R,
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> => {
-    if (persist !== undefined) {
-      const hit = await recall(persist, key, ctx, undefined);
-      if (hit !== undefined) return hit;
+    const load = newLoad<A, E>(key, 'separate');
+    table.track(load);
+    try {
+      if (persist !== undefined) {
+        const hit = await recall(persist, load, ctx);
+        if (hit !== undefined) return hit;
+      }
+      const outcome = await execute(args, deps, ctx);
+      return deliver(await finish(outcome, load, ctx));
+    } finally {
+      table.untrack(load);
     }
-    const outcome = await execute(args, deps, ctx);
-    return deliver(await finish(outcome, key, undefined, ctx));
   };
 
-  return (...args: Args): Op<A, E, R> =>
+  const beginRefresh = (key: MemoKey, args: Args, deps: R, ctx: RunContext | undefined) => {
+    const now = readClock(clock);
+    refuseAborted(ctx?.signal);
+    const found = table.slots.get(key);
+    const live = found?.kind === 'stored' && found.expiresAt > now;
+    table.outdate(key);
+    const load = newLoad<A, E>(key, 'refresh');
+    table.track(load);
+    const turn = takeTurn(key);
+    const pending = launch(load, args, deps, ctx);
+    if (share && !live) table.refreshing.set(key, pending);
+    return { turn, pending };
+  };
+
+  const opFor =
+    (fresh: boolean) =>
+    (...args: Args): Op<A, E, R> =>
     async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
-      if (signal?.aborted === true) return panic(signal.reason);
+      refuseAborted(signal);
       const key = keyFor(args);
+      if (fresh) {
+        const { turn, pending } = beginRefresh(key, args, deps, ctx);
+        return await deliverInTurn(turn, table.join(pending, signal), signal);
+      }
       const hit = lookup(key, signal);
       if (hit !== undefined) return await hit;
       return share ? await startShared(key, args, deps, ctx) : await runAlone(key, args, deps, ctx);
     };
+
+  const refresh = opFor(true);
+  return withHandle(opFor(false), { table, clock, ttl, checkKey, store, refresh });
 }
