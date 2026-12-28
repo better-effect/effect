@@ -410,6 +410,15 @@ function rowValues(values: readonly Value[]): readonly Value[] {
   return values.map((value) => ({ ...value, row: true }));
 }
 
+function entryRow(seen: ReadonlySet<Variable>, values: readonly Value[]): Value {
+  return {
+    node: undefined,
+    seen,
+    row: true,
+    items: [[{ node: undefined, seen }], values],
+  };
+}
+
 function objectListingRows(
   owner: Value,
   listing: 'Object.values' | 'Object.entries',
@@ -419,14 +428,7 @@ function objectListingRows(
   const values = keysOf(owner, sourceCode).flatMap((key) => {
     const value = namedValues(owner, key, sourceCode);
     if (listing === 'Object.values') return rowValues(value);
-    return [
-      {
-        node: undefined,
-        seen: owner.seen,
-        row: true,
-        items: [[{ node: undefined, seen: owner.seen }], value],
-      },
-    ];
+    return [entryRow(owner.seen, value)];
   });
   return hasUnknownObjectValue(owner, sourceCode)
     ? [...values, { node: undefined, seen: owner.seen }]
@@ -455,12 +457,7 @@ function arrayMethodRows(
     if (owner.node?.type !== 'ArrayExpression') return [unknownValue(owner, sourceCode)];
     const elements = contentsOf(owner, sourceCode);
     if (method === 'values') return rowValues(elements);
-    return elements.map((value) => ({
-      node: undefined,
-      seen: owner.seen,
-      row: true,
-      items: [[{ node: undefined, seen: owner.seen }], [value]],
-    }));
+    return elements.map((value) => entryRow(owner.seen, [value]));
   });
 }
 
