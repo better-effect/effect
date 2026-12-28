@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261228T161534Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "@better-effect/stream: curried map, filter and tap plus the ReadableStream edges over one iterator core with abort, wait and close rules; seven doc samples, README and spec texts.",
+  "verification": "Read the plan, the prototype comments, the four stream spec and support files, four run reports (r1-1 to r1-4, on the uncommitted worktree at 02aa3084d) and the gate logs of rounds 1 and 2. stream:test: 29 passed, 0 failed, 3 files. stream:typecheck and stream:lint: exit 0. tools:changed-lint: 17 files, 0 findings. Since those runs: a doc block on the second filter overload (comment only) and a named import of z in docs/specs/api-sources/stream.examples.ts. User scenario: a service maps and filters a response body into a new response; on disconnect the open request aborts, is awaited, and the body is cancelled and unlocked. Evidence by criterion: 1 STRM-01; 3-6 B-Stream-coreconc04-09 and -10, STRM-04, STRM-06; 7 typecheck; 8-14 B-Stream-coreconc04-50, STRM-09 to STRM-14; 15, 16, 18, 19, 21-24 the STRM cases of those numbers. Not run by me: criterion 2 (KR-07, passed at RED per the test review), criterion 17 (full checks), the doc samples of criterion 20, and the generators. The frozen specs were not edited.",
+  "change": {
+    "base": "d7594d841e7fbac82e39c43100815b1d21c3bcb4",
+    "message": "docs(stream): import z by name in the stream spec examples"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/tracker/pr-body-lines.md"],
+    "offPath": []
+  }
+}
