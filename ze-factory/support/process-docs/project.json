@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/support/process-docs/src/main.ts --folder ai-sdlc --entry AGENTS.md",
+        "command": "node ze-factory/support/process-docs/src/main.ts --folder ai-sdlc --entry AGENTS.md --jobs ze-factory/jobs",
         "cwd": "{workspaceRoot}"
       }
     },
@@ -20,7 +20,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/support/process-docs/src/trace-main.ts --folder ai-sdlc --entry AGENTS.md {args.logs}",
+        "command": "node ze-factory/support/process-docs/src/trace-main.ts --folder ai-sdlc --entry AGENTS.md --jobs ze-factory/jobs {args.logs}",
         "cwd": "{workspaceRoot}"
       }
     },
@@ -35,7 +35,8 @@
           "env": "NO_COLOR"
         },
         "{workspaceRoot}/AGENTS.md",
-        "{workspaceRoot}/ai-sdlc/**/*"
+        "{workspaceRoot}/ai-sdlc/**/*",
+        "{workspaceRoot}/ze-factory/jobs/*/docs/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
