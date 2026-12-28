@@ -69,7 +69,7 @@ import { NamedError, op, run } from '@better-effect/core';
 import { drizzle, type DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import { eq, sql } from 'drizzle-orm';
-import { schema } from './schema.ts';
+import * as schema from './schema.ts';
 import migrations from '../drizzle/migrations.js';
 
 type Db = DrizzleSqliteDODatabase<typeof schema>;

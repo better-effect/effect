@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
@@ -32,6 +32,14 @@ function constBinding(
   if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
   if (listOf(declaration['declarations'])[0] !== declarator) return undefined;
   return { declaration, id };
+}
+
+function movesPastEvaluation(outerLinks: readonly WrapperLink[]): boolean {
+  return outerLinks.some(({ call, opArgIndex }) =>
+    listOf(call['arguments'])
+      .slice(0, opArgIndex)
+      .some((argument) => stringTextOf(argument) === undefined),
+  );
 }
 
 export const maxWrapperDepthRule: YagniRule = Object.freeze(
@@ -75,6 +83,7 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
         const target = hoistableStatement(asNode(declaration));
         const inner = chain[max]?.call;
         if (target === undefined || inner === undefined) return [];
+        if (movesPastEvaluation(chain.slice(0, max))) return [];
         const text = context.sourceCode.text;
         const scope = scopeAt(context.sourceCode, declaration);
         if (scope === null) return [];

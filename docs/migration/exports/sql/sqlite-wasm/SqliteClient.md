@@ -90,7 +90,7 @@ import { Kysely } from 'kysely';
 import { SQLocalKysely } from 'sqlocal/kysely';
 import { NamedError, airlock, op } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
-import { z } from 'zod/mini';
+import * as z from 'zod/mini';
 
 class DbError extends NamedError('DbError')<{ cause: unknown }> {}
 const toDbError = (cause: unknown) => new DbError({ cause });
