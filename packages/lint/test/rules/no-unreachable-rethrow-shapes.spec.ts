@@ -59,7 +59,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
   const TAG = 'unreachable(this[Symbol.toStringTag] + r.kind)';
   const TAG_FIELD = "private [Symbol.toStringTag] = 'lost ';";
 
-  it('[NUR-85] no suggestion when the message holds the only read of a private member', () => {
+  it('[NUR-85] [regression] no suggestion when the message holds the only read of a private member', () => {
     const samples = [
       [HASH_LABEL, "readonly #label = 'lost ';"],
       [LABEL, "private readonly label: string = 'lost ';"],
@@ -74,7 +74,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     }
   });
 
-  it('[NUR-86] a private member that is read elsewhere does not stop the suggestion', () => {
+  it('[NUR-86] [regression] a private member that is read elsewhere does not stop the suggestion', () => {
     const samples = [
       [HASH_LABEL, "readonly #label = 'lost ';", 'size() { return this.#label.length; }'],
       [LABEL, "private readonly label: string = 'x';", 'size() { return this.label.length; }'],
@@ -86,7 +86,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     }
   });
 
-  it('[NUR-87] a write and a call of a member by itself are no other read', () => {
+  it('[NUR-87] [regression] a write and a call of a member by itself are no other read', () => {
     const samples = [
       [HASH_LABEL, "#label = 'lost ';", "reset() { this.#label = ''; }"],
       ['unreachable(this.label() + r.kind)', 'private label(): string { return this.label(); }'],
@@ -96,7 +96,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     }
   });
 
-  it('[NUR-88] a call of a function by itself is no other read', () => {
+  it('[NUR-88] [regression] a call of a function by itself is no other read', () => {
     const call = 'unreachable(label(1) + r.kind)';
     const code = lines(
       IMPORT_CORE,
@@ -107,7 +107,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     expectNoSuggestion(code, call, STRICT_DIR);
   });
 
-  it('[NUR-89] a private member that holds the result is still read by the suggestion', () => {
+  it('[NUR-89] [regression] a private member that holds the result is still read by the suggestion', () => {
     const call = 'unreachable(other.held.kind)';
     const code = lines(
       IMPORT_CORE,
@@ -122,11 +122,11 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     expect(output).toContain('return panic(causeOf(other.held));');
   });
 
-  it('[NUR-90] a public member that only the message reads does not stop the suggestion', () => {
+  it('[NUR-90] [regression] a public member that only the message reads does not stop the suggestion', () => {
     expectRepaired(readerOf(LABEL, "readonly label: string = 'lost ';"), LABEL, strict);
   });
 
-  it('[NUR-100] no suggestion when a destructuring assignment of the message is the only read', () => {
+  it('[NUR-100] [regression] no suggestion when a destructuring assignment of the message is the only read', () => {
     const renamed = 'unreachable((({ label: this.text } = this), this.text) + r.kind)';
     const shorthand = "unreachable(((label = '') => (({ label } = this), label))() + r.kind)";
     expectNoneFor(
@@ -136,7 +136,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     );
   });
 
-  it('[NUR-101] no suggestion when a computed key of the message is the only read', () => {
+  it('[NUR-101] [regression] no suggestion when a computed key of the message is the only read', () => {
     const either = "unreachable(this[r.kind === 'failure' ? 'label' : 'other'] + r.kind)";
     expectNoneFor(
       ['unreachable(this[0] + r.kind)', "private 0 = 'lost ';"],
@@ -145,7 +145,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     );
   });
 
-  it('[NUR-102] no suggestion when the message holds the only use of a private accessor', () => {
+  it('[NUR-102] [regression] no suggestion when the message holds the only use of a private accessor', () => {
     expectNoneFor(
       [SET_LABEL, LABEL_SETTER],
       [SET_LABEL, LABEL_GETTER, LABEL_SETTER],
@@ -154,7 +154,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     );
   });
 
-  it('[NUR-103] a private member that another form still uses does not stop the suggestion', () => {
+  it('[NUR-103] [regression] a private member that another form still uses does not stop the suggestion', () => {
     expectRepairFor(
       [LABEL, LABEL_FIELD, "size() { let text = ''; ({ label: text } = this); return text; }"],
       [LABEL, LABEL_FIELD, "size(label = '') { ({ label } = this); return label; }"],
@@ -166,7 +166,7 @@ describe('[no-unreachable-rethrow] the suggestion strands no private member', ()
     );
   });
 
-  it('[NUR-104] a private member that the message cannot reach does not stop the suggestion', () => {
+  it('[NUR-104] [regression] a private member that the message cannot reach does not stop the suggestion', () => {
     const tag = "private tag = 'x';";
     const last = "last(list: Reader[], tag = '') { for ({ tag } of list) void tag; return tag; }";
     const size = 'size() { return this.tag; }';
