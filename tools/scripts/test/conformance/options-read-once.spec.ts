@@ -85,9 +85,15 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'stream', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'stream']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
