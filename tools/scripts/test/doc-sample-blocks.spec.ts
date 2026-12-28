@@ -85,13 +85,13 @@ const problem = (
 });
 
 describe('doc sample blocks: reading samples from a page', () => {
-  it('[DX-4076-11] a ts block becomes a sample that records the page line of its opening fence and its code', () => {
+  it('[DX-01] a ts block becomes a sample that records the page line of its opening fence and its code', () => {
     const scanned = scan(['# Page', '', ...fenced('ts', ['const a = 1;', 'console.log(a);'])]);
     expect(scanned.problems).toStrictEqual([]);
     expect(scanned.samples).toStrictEqual([sample(3, 'const a = 1;\nconsole.log(a);\n')]);
   });
 
-  it('[DX-4076-12] typescript and mts blocks are samples, and dts, text, sh, mermaid and blocks with no language are not', () => {
+  it('[DX-02] typescript and mts blocks are samples, and dts, text, sh, mermaid and blocks with no language are not', () => {
     const scanned = scan([
       ...fenced('typescript', ['const a = 1;']),
       ...fenced('mts', ['const b = 2;']),
@@ -110,7 +110,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     ]);
   });
 
-  it('[DX-4076-13] fragment gives a fragment sample, exit=78 gives expected exit 78, and a plain block expects 0', () => {
+  it('[DX-03] fragment gives a fragment sample, exit=78 gives expected exit 78, and a plain block expects 0', () => {
     const scanned = scan([
       ...fenced('ts fragment', ['const a = 1;']),
       ...fenced('ts exit=78', ['process.exitCode = 78;']),
@@ -126,7 +126,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     ]);
   });
 
-  it('[DX-4076-14] an unknown word, exit=abc, exit=0, exit=256 and fragment with exit=2 each give one marker problem on the fence line', () => {
+  it('[DX-04] an unknown word, exit=abc, exit=0, exit=256 and fragment with exit=2 each give one marker problem on the fence line', () => {
     const infos = ['ts skip', 'ts exit=abc', 'ts exit=0', 'ts exit=256', 'ts fragment exit=2'];
     const lines = infos.flatMap((info) => fenced(info, ['const a = 1;']));
     const scanned = scan(lines);
@@ -140,7 +140,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     );
   });
 
-  it('[DX-4076-15] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
+  it('[DX-05] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
     const infos = ['tsx', 'js', 'jsx', 'mjs', 'javascript'];
     const lines = ['# Page', ...infos.flatMap((info) => fenced(info, ['const a = 1;']))];
     const scanned = scan(lines);
@@ -184,7 +184,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     ]);
   });
 
-  it('[DX-4076-16] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {
+  it('[DX-06] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {
     const empty = { samples: [], problems: [], references: 0 };
     expect(scan(['# Page', '', 'Only text.'])).toStrictEqual(empty);
     expect(samplesOfPage(PAGE, '')).toStrictEqual(empty);
@@ -196,7 +196,7 @@ describe('doc sample blocks: reading samples from a page', () => {
 });
 
 describe('doc samples in the agent guide', () => {
-  it('[DX-4076-20] the cheat sheet names the zod version pinned by the schema package', () => {
+  it('[DX-42] the cheat sheet names the zod version pinned by the schema package', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(WORKSPACE, 'packages/schema/package.json'), 'utf8'),
     );
@@ -216,7 +216,7 @@ describe('doc samples in the agent guide', () => {
     expect(page).toContain(`zod ${String(version)}`);
   });
 
-  it('[DX-4076-21] the cheat sheet has three runnable samples that import zod/mini by name', () => {
+  it('[DX-44] the cheat sheet has three runnable samples that import zod/mini by name', () => {
     const file = path.join(WORKSPACE, GUIDE);
     expect(existsSync(file)).toBe(true);
     if (!existsSync(file)) return;
@@ -228,7 +228,7 @@ describe('doc samples in the agent guide', () => {
     ).toBe(true);
   });
 
-  it('[DX-4076-17] [regression] runnable and non-runnable documentation fences contain no Valibot snippets, except the example of the schema README', () => {
+  it('[DX-37] [regression] runnable and non-runnable documentation fences contain no Valibot snippets, except the example of the schema README', () => {
     const matches = sourceFiles(FENCE_SCAN_GLOBS).flatMap((file) => {
       const page = readFileSync(path.join(WORKSPACE, file), 'utf8');
       return codeFences(page).flatMap(({ info, code }) =>
@@ -238,7 +238,7 @@ describe('doc samples in the agent guide', () => {
     expect(matches).toStrictEqual(['packages/schema/README.md: ts']);
   });
 
-  it('[DX-4076-18] the real runner includes the cheat sheet and generated Model samples without problems', () => {
+  it('[DX-38] the real runner includes the cheat sheet and generated Model samples without problems', () => {
     const report = runDocSamples({ pageRoot: WORKSPACE, workspace: WORKSPACE });
     const expectedPages = readPages(WORKSPACE, SAMPLE_PAGE_GLOBS);
     expect(expectedPages.kind).toBe('ok');
@@ -255,7 +255,7 @@ describe('doc samples in the agent guide', () => {
     expect(report.problems).toStrictEqual([]);
   }, 120_000);
 
-  it('[DX-4076-19] classic-only zod calls and Valibot imports each report a type problem', () => {
+  it('[DX-39] classic-only zod calls and Valibot imports each report a type problem', () => {
     const classic = runDocSamples({
       pageRoot: pageRootWith({
         'docs/agent-guide/classic.md': [
