@@ -146,6 +146,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
 
 export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
   'no-conflicting-dep-names': [],
+  'no-unchecked-path': [ROOT_ERROR, CHANGED_ON],
   'no-io-outside-op': [
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },

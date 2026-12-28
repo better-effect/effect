@@ -236,7 +236,7 @@ const unavailable = (reason: string): Observed => ({ kind: 'unavailable', reason
 const readPage = (file: string): string => readFileSync(file, 'utf8');
 
 const tsFences = (page: string): readonly string[] =>
-  [...page.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+  [...page.matchAll(/^```ts(?: reference)?\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
 
 function runNode(cwd: string, args: readonly string[]) {
   return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
