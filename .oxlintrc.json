@@ -357,11 +357,6 @@
             "fakeClock"
           ],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
-          "packages/tracing-channel/src/tracing-channel.ts": [
-            "TRACING_CHANNEL_NAME",
-            "TracingChannelContext",
-            "tracingChannel"
-          ],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
