@@ -47,26 +47,48 @@ const placeOf = (late: string): string => (late.startsWith('ops/') ? 'ops' : lat
 function staleFs(dir: string, late: string): Fs {
   const { fs } = realPorts;
   const source = join(dir, 'src');
+  let injected = false;
   return {
     ...fs,
     list: async (folder) => {
       const names = await fs.list(folder);
       if (folder !== source) return names;
-      await writeTree(source, { [late]: OWN_MODULE });
+      if (!injected) {
+        injected = true;
+        await writeTree(source, { [late]: OWN_MODULE });
+      }
       return names.filter((name) => name !== placeOf(late));
     },
   };
 }
 
-function arrivingFs(dir: string, target: string, late: string): Fs {
-  const { fs } = realPorts;
+function watchDestructive(fs: Fs, calls: string[]): Fs {
   return {
     ...fs,
-    createText: async (path, content) => {
-      if (path === join(dir, target)) await writeTree(dir, { [late]: OWN_MODULE });
-      await fs.createText?.(path, content);
+    writeText: async (path) => {
+      calls.push(`writeText ${path}`);
+    },
+    rename: async (from, to) => {
+      calls.push(`rename ${from} ${to}`);
+    },
+    remove: async (path) => {
+      calls.push(`remove ${path}`);
     },
   };
+}
+
+function arrivingFs(dir: string, target: string, late: string, calls: string[]): Fs {
+  const { fs } = realPorts;
+  return watchDestructive(
+    {
+      ...fs,
+      createText: async (path, content) => {
+        if (path === join(dir, target)) await writeTree(dir, { [late]: OWN_MODULE });
+        await fs.createText?.(path, content);
+      },
+    },
+    calls,
+  );
 }
 
 type Change = (target: readonly string[], key: string | symbol) => unknown;
@@ -103,9 +125,11 @@ describe('[app-layout] another writer', () => {
   it('[AL-22] an entry that appears after the names were read is kept', async () => {
     for (const late of LATE_FILES) {
       const dir = await makeProject(INDEX);
-      const { lines } = await layoutAt(dir, staleFs(dir, late));
+      const calls: string[] = [];
+      const { lines } = await layoutAt(dir, watchDestructive(staleFs(dir, late), calls));
       expect(await readFileText(dir, at('src', late)), late).toBe(OWN_MODULE);
       expect(lines, late).toContain(`init: kept src/${placeOf(late)}`);
+      expect(calls, late).toStrictEqual([]);
     }
   });
 
@@ -123,12 +147,15 @@ describe('[app-layout] another writer', () => {
       for (const ending of LATE_ENDINGS) {
         const late = `src/${name}${ending}`;
         const dir = await makeProject(INDEX);
-        const { lines } = await layoutAt(dir, arrivingFs(dir, `src/${name}.ts`, late));
+        const calls: string[] = [];
+        const { lines } = await layoutAt(dir, arrivingFs(dir, `src/${name}.ts`, late, calls));
         const entry = late.replace('/index.ts', '');
         expect(await readFileText(dir, late), late).toBe(OWN_MODULE);
+        expect(await readFileText(dir, `src/${name}.ts`), late).not.toBe(OWN_MODULE);
         expect(lines, late).toContain(
           `init: ${entry} appeared while src/${name}.ts was written: keep only one of them`,
         );
+        expect(calls, late).toStrictEqual([]);
         const deps = await readFileText(dir, 'src/deps.ts');
         expect(deps.includes("'./config.ts'"), late).toBe(name === 'deps');
       }

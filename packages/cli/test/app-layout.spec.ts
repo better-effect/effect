@@ -345,7 +345,11 @@ describe('[app-layout] inside upgrade', () => {
       const failed = await valueOfOp(upgrade(options, failingOn(world, at('/', file))));
       expect(failed, file).toBe(ExitCode.INTERNAL);
       const written = WROTE_LINES.slice(0, index);
-      expect(record(world).notes).toStrictEqual(expect.arrayContaining([...written, 'disk full']));
+      const notes = record(world).notes;
+      expect(notes).toStrictEqual(
+        expect.arrayContaining([...written, ...(index === 0 ? [] : [STOPPED_LINE]), 'disk full']),
+      );
+      if (index === 0) expect(notes, file).not.toContain(STOPPED_LINE);
       expect(layoutFilesIn(world)).toStrictEqual(APP_FILES.slice(0, index));
       expect(world.files.get(at(ROOT, 'package.json'))).not.toContain(WIRE);
       for (const name of APP_FILES.slice(0, index)) {
