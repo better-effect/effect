@@ -97,6 +97,7 @@ describe('process layout: unit tests generated from this BDD description: Given 
       ['work\\jobs\\heal\\docs\\task.md', true],
       ['work/jobs/heal/Docs/task.md', true],
       ['Handbook/tasks/run.md', true],
+      ['guide.md', true],
       ['"handbook/a\\tb.md"', true],
       ['"work/jobs/heal/src/a\\tb.ts"', true],
       ['./work/jobs/heal/src/job.ts', false],
