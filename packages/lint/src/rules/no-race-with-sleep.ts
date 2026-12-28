@@ -222,6 +222,32 @@ function memberWriteAfter(
   );
 }
 
+function memberMatches(
+  candidate: NodeRecord,
+  name: string,
+  propertyName: string,
+  member: NodeRecord,
+  variable: ScopeVariable,
+  context: Context,
+): boolean {
+  if (candidate['type'] !== 'MemberExpression' || candidate['computed'] !== member['computed'])
+    return false;
+  const object = candidate['object'];
+  const property = candidate['property'];
+  if (!isRecord(object) || identifierName(object) !== name || !isRecord(property)) return false;
+  if (visibleVariable(scopeAt(context.sourceCode, object), name) !== variable) return false;
+  return (identifierName(property) ?? String(property['value'])) === propertyName;
+}
+
+function memberAssignedAfter(candidate: NodeRecord, after: number): boolean {
+  const parent = parentOf(candidate);
+  return (
+    ((parent?.['type'] === 'AssignmentExpression' && parent['left'] === candidate) ||
+      (parent?.['type'] === 'UpdateExpression' && parent['argument'] === candidate)) &&
+    rangeOf(candidate)[0] > after
+  );
+}
+
 function memberWriteMatches(
   candidate: NodeRecord,
   name: string,
@@ -231,18 +257,9 @@ function memberWriteMatches(
   after: number,
   context: Context,
 ): boolean {
-  if (candidate['type'] !== 'MemberExpression' || candidate['computed'] !== member['computed'])
-    return false;
-  const object = candidate['object'];
-  const property = candidate['property'];
-  if (!isRecord(object) || identifierName(object) !== name || !isRecord(property)) return false;
-  if (visibleVariable(scopeAt(context.sourceCode, object), name) !== variable) return false;
-  if ((identifierName(property) ?? String(property['value'])) !== propertyName) return false;
-  const parent = parentOf(candidate);
   return (
-    ((parent?.['type'] === 'AssignmentExpression' && parent['left'] === candidate) ||
-      (parent?.['type'] === 'UpdateExpression' && parent['argument'] === candidate)) &&
-    rangeOf(candidate)[0] > after
+    memberMatches(candidate, name, propertyName, member, variable, context) &&
+    memberAssignedAfter(candidate, after)
   );
 }
 
@@ -448,6 +465,24 @@ function isReadTooEarly(variable: ScopeVariable | undefined, race: NodeRecord): 
   return (variable?.defs ?? []).some((definition) => bindingUnread(definition, race));
 }
 
+function callReferenceBefore(
+  reference: ScopeVariable['references'][number],
+  definition: ScopeVariable['defs'][number],
+): boolean {
+  if (!reference.isRead() || !isRecord(reference.identifier)) return false;
+  const identifier = reference.identifier;
+  const direct = parentOf(identifier);
+  const member =
+    direct?.['type'] === 'MemberExpression' && direct['object'] === identifier ? direct : undefined;
+  const invocation = member === undefined ? direct : parentOf(member);
+  if (
+    invocation?.['type'] !== 'CallExpression' ||
+    (invocation['callee'] !== identifier && invocation['callee'] !== member)
+  )
+    return false;
+  return bindingUnread(definition, invocation);
+}
+
 function functionCallBefore(
   fn: NodeRecord,
   definition: ScopeVariable['defs'][number],
@@ -458,21 +493,9 @@ function functionCallBefore(
   const name = identifierName(id);
   if (name === undefined) return false;
   const variable = visibleVariable(scopeAt(context.sourceCode, fn), name);
-  return (variable?.references ?? []).some((reference) => {
-    if (!reference.isRead() || !isRecord(reference.identifier)) return false;
-    const identifier = reference.identifier;
-    const direct = parentOf(identifier);
-    const member =
-      direct?.['type'] === 'MemberExpression' && direct['object'] === identifier
-        ? direct
-        : undefined;
-    const invocation = member === undefined ? direct : parentOf(member);
-    const isCall =
-      invocation?.['type'] === 'CallExpression' &&
-      (invocation['callee'] === identifier || invocation['callee'] === member);
-    if (!isCall || !isRecord(invocation)) return false;
-    return bindingUnread(definition, invocation);
-  });
+  return (variable?.references ?? []).some((reference) =>
+    callReferenceBefore(reference, definition),
+  );
 }
 
 function earlyLocalCall(
