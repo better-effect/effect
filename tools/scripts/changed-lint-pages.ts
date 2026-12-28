@@ -42,7 +42,7 @@ function docPageOf({ file, folder, text }: PageText): DocPage {
   if (title === undefined || firstLine.trimEnd() !== `# ${title}`) {
     return panic(
       new PageTitleError({
-        message: `${file}: the page has no title line or no Examples heading; write it again with node tools/scripts/doc-pages.ts --package ${folder}`,
+        message: `${file}: the page has no title line or no Examples heading. Restore the missing # <export> or ## Examples line and keep the samples. Run node tools/scripts/doc-pages.ts --package ${folder} and retry the llms command.`,
       }),
     );
   }
