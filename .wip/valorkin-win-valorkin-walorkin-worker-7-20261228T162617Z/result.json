@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-7@20261228T162617Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "PR #3612 at head 630b1d03 is approved, clean and all checks pass, but owner merge is required (DL-183, DL-211; the PR is listed under PRs that a person merges in review.md). Not queued; marked READY FOR OWNER MERGE and wait:owner set for the person to queue it.",
+  "verification": "Read inputs/pr.json (headSha 630b1d03, mergeState clean, open, not draft), inputs/pr-checks.json (13 checks, all success, none running), inputs/pr-threads.json (1 thread, resolved), inputs/pr-reviews.json (no changes requested), inputs/files-changed.txt (no ai-sdlc process paths). Newest verdict is VERDICT: APPROVED at PR comment 8156754680 (2026-12-28T16:23:55Z) with sha=630b1d033d975c01ea7d82f65662ad5cb96c75db, which equals the head, and it states owner approval to merge is pending and no agent may queue the PR. ai-sdlc/repository/knowledge/review.md lists the development registry PR under PRs that a person merges, so merge-owner row applies. No queue-pr effect written.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "ready-for-owner-merge",
+      "bodyFile": "bodies/ready-for-owner-merge.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 466,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/repository/knowledge/review.md",
+        "missing": "The owner-merge list names the registry path packages/core/src/internal/, but the registry now lives in packages/kernel/src/internal/live-registry.ts. I matched the entry by its description (development registry of running operations) and the PR's own owner-approval note, and held the merge."
+      }
+    ]
+  }
+}
