@@ -6773,11 +6773,11 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 
 | Type exports | Contract | Upstream rows replaced |
 |---|---|---|
-| `Op<A, E, R>` | The op type: `(deps: R, ctx?: RunOptions) => Promise<Result<A, E>>` ⚑ D-36 | 12: ai-docs/51_http-server/fixtures/server/Users (2), Effect (2), ai/Tool (1), … |
+| `Op<A, E, R>` | The op type: `(...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]) => Promise<Result<A, E>>` ⚑ D-36 | 12: ai-docs/51_http-server/fixtures/server/Users (2), Effect (2), ai/Tool (1), … |
 | `Result<A, E>`, `Ok<A>`, `Err<E>` | The one result type (DL-62): the plain-data union `{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }` that `run` resolves to and that `settle` and `task.done` report; `Ok` and `Err` name its first two kinds; the list of secondary endings is `errors` (DL-46) ⚑ D-01 (field names) | 0 |
 | `Idempotent` | The marker type of `idempotent(op)`: `{ readonly idempotent: true }` (DL-48) | 0 |
 | `ValueOf<O>`, `ErrorOf<O>`, `Deps<O>` | Parts of an op type (N-C08-03) | 18: eventlog/Event (4), Effect (3), http-api/HttpApiEndpoint (3), … |
-| `RunOptions`, `Clock`, `RunArgs<R>` | Second argument of an op call; time source; argument list of `run` | 0 |
+| `RunOptions`, `Clock`, `RunArgs<R>` | Context fields of `CallOptions`; time source; argument list of `run` | 0 |
 | `OpSpec`, `SpecErrors<S>`, `SpecDeps<S>`, `OpContext<E, R>`, `SleepOptions` | Spec and body-context types | 0 |
 | `NamedError<Name>`, `NamedErrorConstructor<Name>` | Instance and constructor shapes of `NamedError` | 0 |
 | `Scope<E, R>`, `Task<A, E>`, `SpawnOptions`, `ScopeOptions` | Scope handle, child handle, spawn options, scope options (`onExit`, `abandonAfter`) ⚑ D-38 | 0 |
@@ -6950,7 +6950,7 @@ export interface Clock {
 }
 
 /**
- * Second argument of an op call and third argument of `run`. Every field has a default:
+ * The context fields of `CallOptions` and the third argument of `run`. Every field has a default:
  * `signal` = a signal that never aborts, `clock` = the real clock (`Date.now`, timers,
  * `performance.now`), `random` = `Math.random`.
  *
@@ -8606,7 +8606,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-08 | Should a task handle offer an abortable wait? `task.done` is a plain promise. | No new member in 1.0; `await task.done` inside the scope is enough because the scope's own abort ends the child | `task.join` as an op (`await use(task.join)`): abort-aware and re-raises the child's failure; +1 member |
 | Q-API-core-09 | Value of `DEFAULT_RELEASE_DEADLINE_MS`, and can it be overridden per run (CC-15 says per call and per run)? | 30 000 ms; per call through `releaseDeadline`; no per-run override in 1.0 | A per-run override needs a `RunOptions` field for defaults |
 | Q-API-core-10 | Empty input of `race` and `any` | A defect (`RangeError`): it is misuse (DL-27) | Never settles, like `Promise.race([])`; or `any([])` fails like `Promise.any([])` |
-| Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
+| Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub({ ...ctx, deps })` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
 | Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |

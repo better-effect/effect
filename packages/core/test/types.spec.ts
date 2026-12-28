@@ -155,7 +155,7 @@ describe('core/types', () => {
     expect(await run(hand, { n: 1 })).toStrictEqual({ kind: 'ok', value: 2 });
   });
 
-  it('[types:Op] an op has no brand', () => {
+  it('[types:Op] [regression] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
