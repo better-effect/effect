@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T173605Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 18 requests changes on #454. One critical finding covers duplicate shared loads, lost cancellation and changed dependencies during a store read. One note covers old spec examples. The four merge conflicts have planned resolutions.",
+  "verification": "Compared #454, earlier issue and PR verdicts, the branch diff, D-36, DL-136/182, core.d.ts, kernel types, run, op, context, ending, scope, cache memo, memo-slots and memo-persist, wire, retry, public entries and the telemetry recipe. Direct Op(deps, ctx?) becomes Op(options) with dependencies required when needed. run and Clock retain their APIs. inputs/plan-base-check.txt exited 0 at f97dc57f9. work-order-2.md and the conflict hunks confirm all four conflicts match the plan (core characterization, kernel entry-points, op-context and run). inputs/plan-proof.md and patch cover the moves with 124 passes and three expected RED MCO-01 failures. inputs/test-report-r2.md on f97dc57f9 with trial E cache edits and reconstructed kernel paths reports memo-call-review 12 tests, 7 failed (exit 1), memo-call-object 3 tests, 0 failed (exit 0). The logs show two loads for one key, an ignored abort and Grace replacing Ada after an await. Automatic changed-lint did not run. Trial E lists 43 findings over 83 partially converted files with conversion blocks. I did not repeat the full typecheck or lint run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
