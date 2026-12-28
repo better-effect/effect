@@ -10,6 +10,7 @@ const limitAdvice = rendered(limitAdviceNode);
 const renderRunners = rendered(renderRunnersNode);
 const renderRuns = rendered(renderRunsNode);
 import { pressureOf, workRows, workflow } from '../src/model/workflow.ts';
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { pullViewOf, runViewOf } from '../src/index.ts';
 import type {
@@ -330,7 +331,7 @@ const HEADINGS: Readonly<Record<(typeof TABS)[number], string>> = {
   diagnostics: '<h2>FINDINGS (7)</h2>',
 };
 
-describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class and the colour of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with status at the bottom (FBT-03); the Overview shows the first five finding groups in order as links to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line that counts traces (FBT-04); an Overview with no finding says that nothing needs attention, 4 runners with 9 findings of 9 rules have no table and one line for each shown group, and 9 findings of one rule give one line (FBT-05); the Runs tab shows the totals table after the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows one block for each rule with its level, rule, group sentence and what to do once, and a table of its findings with an evidence link each (a group of one shows its own sentence and link), then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a group row, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10); while no read of the PRs has finished there is no wrong zero: no count on the PRs label, unknown on the Overview, the PRs and the stages views, and one line that the PR findings are not read (FBT-11); the ids of runs and stage links never collide and evidence links have ids (FBT-12); the started cell of a run of another day shows the date and the row carries data-run (FBT-13)', () => {
+describe('factory board tabs view', () => {
   it('[FBT-01] the six tab links have the hash addresses, the ids tab-*, the counts PRs 2, Runs 3 and Diagnostics 7, and aria-current on the tab of the route only (valid)', () => {
     const navigation = renderTabs(STATE, { tab: 'runs', card: '' });
     for (const text of [
@@ -981,10 +982,9 @@ describe('shared picker forecast', () => {
     expect(html.indexOf('PR #1')).toBeLessThan(html.indexOf('PR #4'));
   });
   it('displays the picker result even when a separate PR snapshot looks different', () => {
-    if (!issues[0] || !issues[1]) {
-      expect(issues.length).toBeGreaterThan(1);
-      return;
-    }
+    expect(issues.length).toBeGreaterThan(1);
+    ok(issues[0]);
+    ok(issues[1]);
     const report = {
       ...catalog,
       issues: [
@@ -1024,10 +1024,8 @@ describe('shared picker forecast', () => {
 
 describe('factory board guide', () => {
   it('matches old timer evidence by start id and prefers the measured limit', () => {
-    if (!CARD_STOPPED.stop) {
-      expect(CARD_STOPPED.stop).toBeDefined();
-      return;
-    }
+    expect(CARD_STOPPED.stop).toBeDefined();
+    ok(CARD_STOPPED.stop);
     const card = { ...CARD_STOPPED, startID: 'abc' };
     const ws = {
       localTimer: { startId: 'abc', minutes: 60, startedAt: '2026-12-22T02:55:00Z' },
@@ -1055,9 +1053,11 @@ describe('factory board guide', () => {
     for (const [i, topic] of sequence.entries()) {
       const html = renderBoard(STATE, LIVE, NOW, boardViewOf(`#/how-it-works/${topic}`, ''));
       expect(html).not.toContain('item-number');
-      if (i + 1 < sequence.length)
-        expect(html).toContain(`rel="next" href="?#/how-it-works/${sequence[i + 1] ?? ''}"`);
-      else expect(html).toContain('Back to all guides');
+      const onward =
+        i + 1 < sequence.length
+          ? `rel="next" href="?#/how-it-works/${sequence[i + 1] ?? ''}"`
+          : 'Back to all guides';
+      expect(html).toContain(onward);
     }
     const tabs = renderTabs(STATE, { tab: 'how-it-works', card: '' });
     expect(tabs).toContain('href="#/how-it-works" aria-current="page">Guides');

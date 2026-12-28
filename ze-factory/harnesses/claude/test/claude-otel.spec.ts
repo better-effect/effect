@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
@@ -14,7 +15,7 @@ function record(attributes: LogRecord['attributes']): LogRecord {
   return { service: 'claude-code', time: NOW, body: '', attributes };
 }
 
-describe('claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09)', () => {
+describe('claude otel', () => {
   it('[CLO-01] the entry names the harness, its vendor, its service and its session key, and has no quirks and no trace reader (valid)', () => {
     expect(claudeTelemetry.harness).toBe('claude');
     expect(claudeTelemetry.vendor).toBe('anthropic');
@@ -149,8 +150,8 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     const broken = memorySetup({ [SETTINGS]: '{ not json' });
     const result = await run(claudeTarget.check(broken.setup));
     expect(result.kind).toBe('failure');
-    if (result.kind === 'failure')
-      expect(result.error.message).toBe(`${SETTINGS}: the text is not JSON`);
+    ok(result.kind === 'failure');
+    expect(result.error.message).toBe(`${SETTINGS}: the text is not JSON`);
     expect(broken.files.get(SETTINGS)).toBe('{ not json');
   });
 

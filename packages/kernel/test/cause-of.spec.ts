@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { airlockSync } from '../src/airlock-sync.ts';
 import { panic } from '../src/panic.ts';
@@ -65,11 +66,13 @@ describe('kernel/cause-of', () => {
       () => undefined,
     );
     expect(synced.kind).toBe('defect');
-    if (synced.kind === 'defect') expect(Object.is(causeOf(synced), boom)).toBe(true);
+    ok(synced.kind === 'defect');
+    expect(Object.is(causeOf(synced), boom)).toBe(true);
 
     const settled = settleSync(() => panic(boom));
     expect(settled.kind).toBe('defect');
-    if (settled.kind === 'defect') expect(Object.is(causeOf(settled), boom)).toBe(true);
+    ok(settled.kind === 'defect');
+    expect(Object.is(causeOf(settled), boom)).toBe(true);
   });
 
   it('[ACL-07] panic of the cause of an aborted result throws the reason itself', async () => {

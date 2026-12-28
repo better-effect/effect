@@ -31,7 +31,7 @@ function modelsOfFile(): readonly string[] {
   ];
 }
 
-describe('shipped prices: unit tests generated from this BDD description: Given the price table of the package, When it is read, Then it parses, names its checked date and a source for each row, and holds a row for each model of the models file and grok-4.7', () => {
+describe('shipped prices', () => {
   it('[PRC-09] reads the shipped table and its checked date has the form of a date (valid)', () => {
     const read = readPrices(DEFAULT_PRICES);
     expect(read.kind).toBe('ok');
@@ -122,12 +122,12 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
     expect(claude.length).toBeGreaterThan(0);
     for (const [model, row] of claude) {
       expect([model, row.cacheWrite]).toStrictEqual([model, row.input * 1.25]);
-      if (row.longContext !== undefined) {
-        expect([model, row.longContext.cacheWrite]).toStrictEqual([
-          model,
-          row.longContext.input * 1.25,
-        ]);
-      }
+    }
+    const longRows = claude.flatMap(([model, row]) =>
+      row.longContext === undefined ? [] : [{ model, long: row.longContext }],
+    );
+    for (const { model, long } of longRows) {
+      expect([model, long.cacheWrite]).toStrictEqual([model, long.input * 1.25]);
     }
   });
   it('[PRC-F2] [regression] the small model of the quota check of Claude Code has a price, so a run that is started as haiku is not unpriced, and an unknown haiku still has none (valid, invalid)', () => {

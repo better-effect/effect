@@ -204,7 +204,7 @@ function mutating(bench: FinishBench): readonly string[] {
   return bench.tracker.calls.map((call) => call.method).filter((name) => !reads.has(name));
 }
 
-describe('finish: unit tests generated from this BDD description: Given a run whose agent wrote its result, When finishRun ends the run, Then the result is checked, the gates and effects run, the claim is released, the worktree is removed, one trace is posted and the slot is freed, each part once also after a crash', () => {
+describe('finish', () => {
   it('[FIN-01] hands off: marker, release, swap, worktree removed, one trace, slot free', async () => {
     const bench = await started(handoffSeed(), { [BODY]: PLAN_READY });
     const end = await runFinish(bench);
@@ -945,11 +945,8 @@ describe('finish: invalid input and refusals', () => {
         bench.git.calls.some((call) => call.method === 'removeWorktree'),
         outcome,
       ).toBe(false);
-      if (outcome === 'completed') {
-        expect(bodies(bench).at(-1)).toContain(
-          'worktree kept: /work/wt (1 ignored files are not committed)',
-        );
-      }
+      const kept = 'worktree kept: /work/wt (1 ignored files are not committed)';
+      expect(outcome !== 'completed' || bodies(bench).at(-1)?.includes(kept)).toBe(true);
     }
     const clean = await started(
       completedSeed({ git: { ignored: { [WORKTREE]: ['node_modules/', 'dist/', '.nx/'] } } }),

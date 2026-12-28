@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -48,7 +49,7 @@ function rig(width = 1) {
   return { log, queue, exec, owner };
 }
 
-describe('queued exec: unit tests generated from this BDD description: Given an exec that goes through the heavy queue, When commands run, Then a command with the heavy flag waits for its turn whatever its program is, a command with the flag false never waits, and a command without the flag waits only when it is a pnpm command or an rstest rerun, a heavy command is labelled by its log file or its first four words, a command that the queue drops fails with the heavy queue error, and the owner and the input can both cancel a waiting command', () => {
+describe('queued exec', () => {
   it('[HVQ-12] a pnpm command and an rstest rerun are heavy, and git, sh and other node programs are not (valid, invalid)', () => {
     expect(heavyOf(input('pnpm', ['preflight']))).toBe(true);
     expect(heavyOf(input('/usr/local/bin/pnpm', ['nx']))).toBe(true);
@@ -169,7 +170,7 @@ describe('queued exec: unit tests generated from this BDD description: Given an 
   });
 });
 
-describe('memory lanes: unit tests generated from this BDD description: Given in-memory lanes of a width, When lanes are taken and released, Then each take gets the lowest free lane, a full set gives nothing, a release frees only its own lane and a second release changes nothing', () => {
+describe('memory lanes', () => {
   const holder = {
     pid: 1,
     home: '/h',
@@ -483,7 +484,8 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     );
     const done = await run(wrapped(input('pnpm', ['install'])));
     expect(done.kind).toBe('failure');
-    if (done.kind === 'failure') expect(done.error.message).toBe(DROPPED_TEXT);
+    ok(done.kind === 'failure');
+    expect(done.error.message).toBe(DROPPED_TEXT);
   });
 
   it('[HVQ-136] a scope that ends stops the running job and the waiting job of a slot, and both leave the queue and its lane (exceptional)', async () => {

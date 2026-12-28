@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -132,7 +133,8 @@ describe('[lint-config] the repository lint config builder', () => {
     const lint = repoLint(makeTree(TREE), CONFIG);
     const row = rowOf('no-eval');
     expect(row).toBeDefined();
-    if (row !== undefined) expect(lint.settingsOf(row)).toStrictEqual([on(['ts'])]);
+    ok(row !== undefined);
+    expect(lint.settingsOf(row)).toStrictEqual([on(['ts'])]);
     expect(() =>
       repoLint(makeTree(TREE), { ...CONFIG, ruleSettings: { 'no-such-rule': [] } }),
     ).toThrow('no-such-rule');
@@ -205,7 +207,7 @@ const DEEP_TREE = {
   'apps/one/package.json': '{}',
 };
 
-describe('lint discovery: unit tests generated from this BDD description: Given a workspace file that lists globs with a star at any depth and several package folders, When the packages and the scopes are discovered, Then each folder with a manifest is found once and sorted, a missing folder is skipped, and the sources scope and the folders scope hold the new folder (LCP-11, LCP-12, LCP-13, LCP-14)', () => {
+describe('lint discovery', () => {
   it('[LCP-11] a glob with two stars finds each folder that holds a manifest, sorted, and several packages folders combine without duplicates (valid)', () => {
     const root = makeTree(DEEP_TREE);
     expect(workspacePackages(root, WORKSPACE, ['zf'])).toStrictEqual(['zf/a/x', 'zf/b/y']);

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run as runOp } from '@better-effect/kernel';
 import { directorFiles } from '../src/airlocks/files.ts';
 
-describe('disk: unit tests generated from this BDD description: Given the director files of a home folder, When the free bytes of a path are asked, Then an existing folder gives a positive number, a missing path gives undefined, and no input makes it throw', () => {
+describe('disk', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -43,8 +43,8 @@ describe('disk: unit tests generated from this BDD description: Given the direct
     for (const odd of ['', 'a\u0000b', '../../no-such-folder-here']) {
       const result = await runOp(filesOf().freeBytes(odd));
       expect(result.kind).toBe('ok');
-      if (result.kind === 'ok' && result.value !== undefined)
-        expect(result.value).toBeGreaterThan(0);
+      const bytes = result.kind === 'ok' ? result.value : undefined;
+      expect(bytes === undefined || (typeof bytes === 'number' && bytes > 0)).toBe(true);
     }
   });
 });

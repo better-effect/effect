@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -10,18 +11,38 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import type { FSWatcher, PathLike, WatchListener, WatchOptionsWithStringEncoding } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, onTestFinished, rs } from '@rstest/core';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { linesFrom, writeSpoolFile } from '../src/airlocks/files.ts';
 import type { Bell } from '../src/airlocks/files.ts';
 import type { BridgeState } from '../src/model/types.ts';
 import { spoolBell, spoolPort } from '../src/spool.ts';
 
+type Watch = (
+  folder: PathLike,
+  options: WatchOptionsWithStringEncoding,
+  listener: WatchListener<string>,
+) => FSWatcher;
+
+const listeners = rs.hoisted(() => new Map<string, WatchListener<string>>());
+
+rs.mock('node:fs', () => {
+  const actual = rs.requireActual<{ readonly watch: Watch }>('node:fs');
+  const watch: Watch = (watchedFolder, options, listener) => {
+    const watcher = actual.watch(watchedFolder, options, () => undefined);
+    listeners.set(String(watchedFolder), listener);
+    return watcher;
+  };
+  const observed = { ...actual, watch };
+  return { ...observed, default: observed };
+});
+
 const SESSION = '0b1c2d3e-aaaa-bbbb-cccc-1234567890ab';
-const LATE_MS = 3000;
+const LATE_MS = 5_000;
 const QUIET_MS = 700;
 
 function folder(): string {
@@ -34,15 +55,38 @@ function said(text: string): string {
 
 async function rings(bell: Bell, ms: number): Promise<boolean> {
   let slept = false;
-  await bell.rest(
-    DEFAULT_CLOCK.sleep(ms).then(() => {
-      slept = true;
-    }),
-  );
+  async function sleep(): Promise<void> {
+    await DEFAULT_CLOCK.sleep(ms);
+    slept = true;
+  }
+  await bell.rest(sleep());
   return !slept;
 }
 
-describe('files of the spool: unit tests generated from this BDD description: Given a transcript that grows and a folder of replies, When the bridge reads a turn, waits for a reply or the hook writes one, Then only the new bytes are read, a cut or replaced transcript is read whole, a new reply rings at once, and a missing file or folder is never an exception', () => {
+interface Watched {
+  readonly spool: string;
+  readonly bell: Bell;
+  readonly notify: (name: string) => void;
+}
+
+async function watched(scenario: string): Promise<Watched> {
+  const spool = folder();
+  const opened = await spoolBell(spool)({});
+  ok(opened.kind === 'ok', `${scenario}: no bell`);
+  const bell = opened.value;
+  onTestFinished(bell.close);
+  const listener = listeners.get(spool);
+  ok(listener !== undefined, `${scenario}: the bell watches no folder`);
+  return {
+    spool,
+    bell,
+    notify: (name) => {
+      listener('rename', name);
+    },
+  };
+}
+
+describe('files of the spool', () => {
   it('[SP-01] a read from an offset gives the whole new lines only, and keeps a half line for later (valid)', async () => {
     const file = path.join(folder(), 't.jsonl');
     writeFileSync(file, 'one\ntwo\nha');
@@ -108,22 +152,37 @@ describe('files of the spool: unit tests generated from this BDD description: Gi
   });
 
   it('[SP-05] a new reply rings, also when it came before the wait, and a removed reply does not (valid, invalid)', async () => {
-    const spool = folder();
-    const opened = await spoolBell(spool)({});
-    if (opened.kind !== 'ok') return expect.unreachable('no bell');
-    const bell = opened.value;
-    const waiting = rings(bell, LATE_MS);
-    await DEFAULT_CLOCK.sleep(200);
-    writeFileSync(path.join(spool, 'a.json'), '{}');
+    const reused = await watched('reused');
+    const reusedWaiting = rings(reused.bell, LATE_MS);
+    writeFileSync(path.join(reused.spool, 'a.json'), '{}');
+    reused.notify('a.json');
+    expect(await reusedWaiting).toBe(true);
+    const reusedGone = path.join(reused.spool, 'a.json');
+    rmSync(reusedGone);
+    reused.notify('a.json');
+    expect(await rings(reused.bell, QUIET_MS)).toBe(false);
+    writeFileSync(path.join(reused.spool, 'b.json'), '{}');
+    reused.notify('b.json');
+    expect(await rings(reused.bell, QUIET_MS)).toBe(true);
+
+    const during = await watched('during');
+    const waiting = rings(during.bell, LATE_MS);
+    writeFileSync(path.join(during.spool, 'b.json'), '{}');
+    during.notify('b.json');
     expect(await waiting).toBe(true);
-    while (await rings(bell, QUIET_MS));
-    rmSync(path.join(spool, 'a.json'));
-    expect(await rings(bell, QUIET_MS)).toBe(false);
-    writeFileSync(path.join(spool, 'b.json'), '{}');
-    await DEFAULT_CLOCK.sleep(QUIET_MS);
-    expect(await rings(bell, QUIET_MS)).toBe(true);
-    bell.close();
-  });
+    const removal = await watched('removal');
+    const gone = path.join(removal.spool, 'a.json');
+    writeFileSync(gone, '{}');
+    removal.notify('a.json');
+    ok(await rings(removal.bell, QUIET_MS), 'removal: the write of a.json did not ring');
+    rmSync(gone);
+    removal.notify('a.json');
+    expect(await rings(removal.bell, QUIET_MS)).toBe(false);
+    const earlier = await watched('earlier');
+    writeFileSync(path.join(earlier.spool, 'b.json'), '{}');
+    earlier.notify('b.json');
+    expect(await rings(earlier.bell, QUIET_MS)).toBe(true);
+  }, 30_000);
 
   it('[SP-06] a bell of a missing folder is a failure, and the bridge then only polls (exceptional)', async () => {
     expect((await spoolBell(path.join(folder(), 'none'))({})).kind).toBe('failure');

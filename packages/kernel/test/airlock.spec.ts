@@ -4,7 +4,7 @@ import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
 import { NamedError } from '../src/named-error.ts';
 import { deferred } from './support/deferred.ts';
-import { spy, throwNow } from './support/ops.ts';
+import { failureOf, spy, throwNow } from './support/ops.ts';
 import { thenableOf } from './support/thenable.ts';
 
 class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
@@ -83,10 +83,9 @@ describe('core/airlock', () => {
     const running = run(pg(() => throwNow(syncError)));
     const outcome = await running;
     expect(outcome.kind).toBe('failure');
-    if (outcome.kind === 'failure') {
-      expect(outcome.error).toBeInstanceOf(QueryFailed);
-      expect(Object.is(outcome.error.cause, syncError)).toBe(true);
-    }
+    const error = failureOf(outcome);
+    expect(error).toBeInstanceOf(QueryFailed);
+    expect(Object.is(error.cause, syncError)).toBe(true);
   });
 
   for (const row of REJECTION_VALUES) {
@@ -133,10 +132,9 @@ describe('core/airlock', () => {
     });
     const outcome = await run(main);
     expect(outcome.kind).toBe('failure');
-    if (outcome.kind === 'failure') {
-      expect(outcome.error).toBeInstanceOf(QueryFailed);
-      expect(Object.is(outcome.error.cause, boom)).toBe(true);
-    }
+    const error = failureOf(outcome);
+    expect(error).toBeInstanceOf(QueryFailed);
+    expect(Object.is(error.cause, boom)).toBe(true);
     expect(log).toEqual([]);
   });
 

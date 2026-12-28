@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { ok } from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
@@ -145,7 +146,7 @@ async function ranAll(
   }
 }
 
-describe('otel targets: unit tests generated from this BDD description: Given a temp home with each harness folder, When each target checks, enables and disables, Then the printed lines and the files match the old setup-otel (OTT-01, OTT-02, OTT-03, OTT-04, OTT-05, OTT-06, OTT-07)', () => {
+describe('otel targets', () => {
   let root = '';
   let bed: Bed = bedAt('/nonexistent');
 
@@ -281,7 +282,8 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
     writeFile(paths.claude, '{ not json');
     const result = await ran(claudeTarget, 'check', bed);
     expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error.message).toContain(paths.claude);
+    ok(result.kind === 'failure');
+    expect(result.error.message).toContain(paths.claude);
     const enabled = await ran(claudeTarget, 'enable', bed);
     expect(enabled.kind).toBe('failure');
     expect(readFileSync(paths.claude, 'utf8')).toBe('{ not json');

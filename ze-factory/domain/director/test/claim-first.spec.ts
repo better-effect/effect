@@ -134,6 +134,32 @@ function notStarted(slot: string): SlotRecord {
   return { ...plain, session: { ...plain.session, state: 'not-started' } };
 }
 
+function claimAttempt(given: {
+  readonly start: StartConfig;
+  readonly state: DirectorState;
+  readonly ending?: boolean;
+  readonly resuming?: boolean;
+}): { readonly claim: () => void; readonly spawned: () => number } {
+  const { start, state, ending = false, resuming = false } = given;
+  const parts = world(newSeen(), {}, start, state);
+  const memory = newMemory();
+  Object.assign(memory, { ending, resuming });
+  let spawned = 0;
+  memory.spawn = () => {
+    spawned += 1;
+    return panic(new Error('spawned'));
+  };
+  const { plan, core, tracker, git, cell, steps, deps } = parts;
+  const knowledge = sampleKnowledge();
+  const context = { deps, plan, core, tracker, git, cell, steps, knowledge };
+  return {
+    claim: () => {
+      claimSoon(context, memory);
+    },
+    spawned: () => spawned,
+  };
+}
+
 function readyWorld(
   seen: Seen,
   start: StartConfig,
@@ -194,7 +220,7 @@ function readyWorld(
   return parts;
 }
 
-describe('claim first after a resume: unit tests generated from this BDD description: Given start.claimFirst and a resume restart, When the runner starts, Then the holds, the slots and the read of the held items run at the same time and the free slots claim as soon as the slots are open, beside the recovery of the runs (CLF-01); the start line and the read of the team stop never come before the first claim (CLF-02); the first claim may use an old board, the names are not checked again and the recovery gets only the slots that had a run (CLF-03); When the key is off, the start is no resume, a hold stands, the stop was a drain or the pause was longer than a lease, Then the start goes step by step as before (CLF-04); When a start line fails, Then a later tick posts it (CLF-05); When the slots cannot be written, Then nothing is claimed (CLF-06); and a replay of the measured step times gives a first claim in seconds and not after the sum of all steps (CLF-07); Given start.claimOnReady too, When the session of a free slot must start and a tick waits for a slow read, Then the session starts as soon as the slots are open and the slot claims at the moment its session is ready, with the old board, and with the key off it claims only at a tick after the slow read (CLF-08); a slot that gets ready while a claim runs claims right after that claim (CLF-09); a session that does not start, a stop and a hold claim nothing (CLF-10); and a run that enters the finish pool lets a ready slot claim at once (CLF-11); and a recovered slot that waited for the end of that claim goes on right after it (CLF-12)', () => {
+describe('claim first after a resume', () => {
   it('[CLF-01] the claim starts while the recovery still runs, and the holds and the slots start together (valid)', async () => {
     const seen = newSeen();
     const parts = world(seen);
@@ -404,32 +430,19 @@ describe('claim first after a resume: unit tests generated from this BDD descrip
   });
 
   it('[CLF-11] an open seat lets a ready slot claim at once, and with no ready slot, with the key off or while the loop ends it starts no claim (valid, invalid)', () => {
-    const cases = [
-      { start: ON_READY, state: stateWith(), claims: 1 },
-      { start: { ...ON_READY, claimOnReady: false }, state: stateWith(), claims: 0 },
-      { start: ON_READY, state: stateWith({ slots: [notStarted(SECOND)] }), claims: 0 },
-      { start: ON_READY, state: stateWith(), claims: 0, ending: true },
-      { start: ON_READY, state: stateWith(), claims: 0, resuming: true },
+    const open = claimAttempt({ start: ON_READY, state: stateWith() });
+    expect(open.claim).toThrow('spawned');
+    expect(open.spawned()).toBe(1);
+    const closed = [
+      { start: { ...ON_READY, claimOnReady: false }, state: stateWith() },
+      { start: ON_READY, state: stateWith({ slots: [notStarted(SECOND)] }) },
+      { start: ON_READY, state: stateWith(), ending: true },
+      { start: ON_READY, state: stateWith(), resuming: true },
     ];
-    for (const { start, state, claims, ending = false, resuming = false } of cases) {
-      const parts = world(newSeen(), {}, start, state);
-      const memory = newMemory();
-      Object.assign(memory, { ending, resuming });
-      let spawned = 0;
-      memory.spawn = () => {
-        spawned += 1;
-        return panic(new Error('spawned'));
-      };
-      const { plan, core, tracker, git, cell, steps, deps } = parts;
-      const knowledge = sampleKnowledge();
-      const context = { deps, plan, core, tracker, git, cell, steps, knowledge };
-      if (claims === 0) claimSoon(context, memory);
-      else {
-        expect(() => {
-          claimSoon(context, memory);
-        }).toThrow('spawned');
-      }
-      expect(spawned).toBe(claims);
+    for (const given of closed) {
+      const attempt = claimAttempt(given);
+      attempt.claim();
+      expect(attempt.spawned()).toBe(0);
     }
   });
 });

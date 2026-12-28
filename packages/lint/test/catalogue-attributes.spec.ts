@@ -48,13 +48,16 @@ describe('catalogue row attributes', () => {
   });
 
   it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
-    for (const found of CATALOGUE.filter(
+    const plugin = CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
-    )) {
+    );
+    for (const found of plugin) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
-      if (found.needs === 'types')
-        expect({ id: found.id, hosts }).toStrictEqual({ id: found.id, hosts: ['eslint'] });
+    }
+    for (const found of plugin.filter((row) => row.needs === 'types')) {
+      const hosts = listOf(fieldOf(found, 'host'));
+      expect({ id: found.id, hosts }).toStrictEqual({ id: found.id, hosts: ['eslint'] });
     }
   });
 
@@ -100,10 +103,10 @@ describe('catalogue presets', () => {
     );
     expect(builtMigrate.length).toBeGreaterThan(0);
     for (const row of builtMigrate) expect(members).toContain(row.id);
-    for (const id of ['no-effect-import', ...CK05_IDS]) {
-      const row = rowOf(id);
-      expect(row?.presets).toContain('migrate-from-effect');
-      if (row?.status === 'built') expect(members).toContain(id);
+    const named = ['no-effect-import', ...CK05_IDS];
+    for (const id of named) expect(rowOf(id)?.presets).toContain('migrate-from-effect');
+    for (const id of named.filter((entry) => rowOf(entry)?.status === 'built')) {
+      expect(members).toContain(id);
     }
   });
 
@@ -111,8 +114,8 @@ describe('catalogue presets', () => {
     for (const id of presetMembers('recommended')) {
       expect(rowOf(id)?.kind).not.toBe('migrate');
     }
-    for (const row of CATALOGUE) {
-      if (row.kind === 'migrate') expect(row.presets).not.toContain('recommended');
+    for (const row of CATALOGUE.filter((entry) => entry.kind === 'migrate')) {
+      expect(row.presets).not.toContain('recommended');
     }
     expect(presetMembers('recommended').length).toBeGreaterThan(0);
   });

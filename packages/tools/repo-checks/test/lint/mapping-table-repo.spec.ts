@@ -58,12 +58,14 @@ describe('mapping table', () => {
   it('[KNC-01] [regression] core exports every core name of KNOWN_NAMES', () => {
     expect(KNOWN_NAMES.length).toBeGreaterThan(0);
     const core = coreNames();
-    for (const entry of KNOWN_NAMES) {
-      if (entry.from === '@better-effect/core') {
-        expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);
-      } else if (entry.from !== '@better-effect/test') {
-        expect(OTHER_PACKAGE_NAMES.has(entry.name), `${entry.from} ${entry.name}`).toBe(true);
-      }
+    for (const entry of KNOWN_NAMES.filter((found) => found.from === '@better-effect/core')) {
+      expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);
+    }
+    const elsewhere = KNOWN_NAMES.filter(
+      (found) => found.from !== '@better-effect/core' && found.from !== '@better-effect/test',
+    );
+    for (const entry of elsewhere) {
+      expect(OTHER_PACKAGE_NAMES.has(entry.name), `${entry.from} ${entry.name}`).toBe(true);
     }
   });
 });

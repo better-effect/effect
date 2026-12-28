@@ -97,7 +97,7 @@ const settled = (row: CatalogueRow): SettledRow => ({ ...row, internal: settings
 
 const SETTLED: readonly SettledRow[] = CATALOGUE.map(settled);
 
-const rowByID = (id: string): SettledRow => {
+const rowById = (id: string): SettledRow => {
   const found = SETTLED.find((candidate) => candidate.id === id);
   if (found === undefined) fail(`the catalogue has no row ${id}`);
   return found;
@@ -126,17 +126,17 @@ const entryAt = (host: LintHost, id: string, files: Scope | undefined): unknown 
 
 const topEntryAt = (host: LintHost, id: string): unknown => entryAt(host, id, undefined);
 
-const ourIDsIn = (host: LintHost): readonly string[] =>
+const ourIdsIn = (host: LintHost): readonly string[] =>
   rootBlocks(host)
     .flatMap((block) => Object.keys(block.rules))
     .filter((name) => name.startsWith(`${PLUGIN_PREFIX}/`))
     .map((name) => name.slice(PLUGIN_PREFIX.length + 1));
 
 const rootSettingsOf = (id: string): readonly InternalSetting[] =>
-  rowByID(id).internal.filter((setting) => setting.gate === 'root');
+  rowById(id).internal.filter((setting) => setting.gate === 'root');
 
 const changedSettingsOf = (id: string): readonly InternalSetting[] =>
-  rowByID(id).internal.filter((setting) => setting.gate === 'changed');
+  rowById(id).internal.filter((setting) => setting.gate === 'changed');
 
 const lastPerFiles = (settings: readonly InternalSetting[]): readonly InternalSetting[] => {
   const byFiles = new Map<string, InternalSetting>();
@@ -178,17 +178,17 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     for (const id of GROUP_B) {
       const settings = rootSettingsOf(id);
       expect(settings.length > 0, `${id} has root settings`).toBe(true);
-      if (GROUP_B_COPIED.includes(id)) {
-        expect(settings, `${id} copies its changed settings`).toStrictEqual(
-          asRoot(changedSettingsOf(id)),
-        );
-      }
       for (const setting of lastPerFiles(settings)) {
         expect(
           entryAt('oxlint', id, setting.files),
           `${id} at ${JSON.stringify(setting.files ?? null)}`,
         ).toStrictEqual(entryOf(setting));
       }
+    }
+    for (const id of GROUP_B.filter((entry) => GROUP_B_COPIED.includes(entry))) {
+      expect(rootSettingsOf(id), `${id} copies its changed settings`).toStrictEqual(
+        asRoot(changedSettingsOf(id)),
+      );
     }
     for (const id of MIGRATE_OXLINT) {
       const settings = rootSettingsOf(id);
@@ -201,10 +201,10 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       }
     }
     for (const id of GROUP_B.filter((candidate) => !GROUP_B_COPIED.includes(candidate))) {
-      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowByID(id).severity);
+      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowById(id).severity);
     }
     for (const id of MIGRATE_OXLINT) {
-      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowByID(id).severity);
+      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowById(id).severity);
     }
   });
 
@@ -218,16 +218,16 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
           `${id} at ${JSON.stringify(setting.files ?? null)}`,
         ).toStrictEqual(entryOf(setting));
       }
-      expect(topEntryAt('eslint', id), `${id} at the top level`).toBe(rowByID(id).severity);
+      expect(topEntryAt('eslint', id), `${id} at the top level`).toBe(rowById(id).severity);
     }
   });
 
   it('[RCV-04] [regression] the typed rules of the issue text are in the eslint blocks and in no oxlint block', () => {
-    const eslintIDs = ourIDsIn('eslint');
-    const oxlintIDs = ourIDsIn('oxlint');
+    const eslintIds = ourIdsIn('eslint');
+    const oxlintIds = ourIdsIn('oxlint');
     for (const id of GROUP_A) {
-      expect(eslintIDs, `${id} in the eslint blocks`).toContain(id);
-      expect(oxlintIDs, `${id} not in the oxlint blocks`).not.toContain(id);
+      expect(eslintIds, `${id} in the eslint blocks`).toContain(id);
+      expect(oxlintIds, `${id} not in the oxlint blocks`).not.toContain(id);
     }
   });
 

@@ -124,7 +124,7 @@ function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('leftover: unit tests generated from this BDD description: Given worktrees that earlier runs of this runner left under .worktrees, each with a mark that the runner wrote at its creation, When the runner prepares a worktree for an item or starts, Then an owned leftover of the same item and state that holds commits or changes is reused with an input file that tells the worker what it holds, an owned leftover that holds nothing is removed with the plain remove and the next worktree takes the base name, a worktree that the runner did not make is never reused or removed, a leftover that cannot be inspected or removed changes nothing, and the start of the runner prunes only owned leftovers that hold nothing (ADWT-50)', () => {
+describe('leftover', () => {
   it('[ADWT-50] an owned leftover with two commits and a clean tree is reused: the plan reuses it, with the head, the commits and the catch-up with origin/main in the input file (valid)', async () => {
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
     const facts = await inputOf(git).read();
@@ -376,7 +376,7 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
   });
 });
 
-describe('leftover ownership and start prune: unit tests generated from this BDD description: Given worktrees with marks of other people, busy worktrees, git that fails and a start of the runner, When the runner reads leftovers or prunes at its start, Then only worktrees that carry the mark of this runner and hold nothing are removed, a worktree of another person or of a live run or one that cannot be read or one that hides an edit behind an index flag stays, and the prune names each removal (ADWT-59, ADWT-69)', () => {
+describe('leftover ownership and start prune', () => {
   it('[ADWT-59] the same look-alikes are left alone by the start prune (invalid)', async () => {
     const git = worldOf([
       { path: PATH, mark: undefined, commits: 0 },
@@ -577,15 +577,12 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
           standing: (runID) =>
             standing({}, note('standing') && change === 'live' ? 'live' : 'ended')(runID),
         });
-        if (mode === 'facts') {
-          const facts = await inputOf(git, { scope }).read();
-          expect(facts.pruned).toBeUndefined();
-        } else {
-          const pruned = valueOf(
-            await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })),
-          );
-          expect(pruned).toStrictEqual([]);
-        }
+        const pruned =
+          mode === 'facts'
+            ? (await inputOf(git, { scope }).read()).pruned
+            : valueOf(await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })));
+        const expected = mode === 'facts' ? undefined : [];
+        expect(pruned).toStrictEqual(expected);
         const names = ['status', 'processesIn', 'standing'];
         const inside = (name: string): number =>
           seen.filter((each) => each.name === name && each.held).length;
@@ -864,7 +861,7 @@ function watchedLock(git: { readonly calls: readonly { readonly method: string }
 
 const SLOW_CALLS = ['processesIn', 'status', 'ignored', 'log', 'countCommits'];
 
-describe('start prune with the cheap checks first: unit tests generated from this BDD description: Given owned leftovers of ended runs, some with unpushed commits, some with changes and some empty, When the start prune of the cleanup pass examines them, Then a leftover that holds unpushed commits is decided after the head and the commit counts alone, with no process scan, no status and no ignored list, a leftover with changes is decided after the status, the process scan runs only for a leftover that holds nothing and only right before its removal, a process in an empty leftover keeps it, a read that fails keeps it, and with the light lock the fresh checks run outside the lock and only the owner, the operation state, the head and the plain remove run inside it, so a head that moved or a run that went live between the checks keeps the leftover (ADWT-109 to ADWT-115)', () => {
+describe('start prune with the cheap checks first', () => {
   it('[ADWT-109] a leftover with unpushed commits is kept after the head and the counts: no process scan, no status, no ignored list (valid)', async () => {
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
     await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() }));

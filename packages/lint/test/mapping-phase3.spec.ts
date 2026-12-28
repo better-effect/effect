@@ -3,22 +3,22 @@ import { GENERATED_NAMES, KNOWN_NAMES, MAPPING, generatedModuleOf } from '../src
 import type { GeneratedModuleID, MappingEntry } from '../src/mapping/entry-types.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
-function numberedID(prefix: string, ordinal: number): string {
+function numberedId(prefix: string, ordinal: number): string {
   return `${prefix}-${String(ordinal).padStart(2, '0')}`;
 }
 
-function numberedIDs(prefix: string, lastOrdinal: number): readonly string[] {
-  return Array.from({ length: lastOrdinal }, (_unused, index) => numberedID(prefix, index + 1));
+function numberedIds(prefix: string, lastOrdinal: number): readonly string[] {
+  return Array.from({ length: lastOrdinal }, (_unused, index) => numberedId(prefix, index + 1));
 }
 
 const GROUP_IDS: ReadonlySet<string> = new Set([
-  ...numberedIDs('MG', 31),
+  ...numberedIds('MG', 31),
   ...[
     2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27, 28, 33, 34, 35, 38, 40,
     41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-  ].map((ordinal) => numberedID('OQ:D', ordinal)),
-  ...numberedIDs('OS', 23),
-  ...numberedIDs('TL', 4),
+  ].map((ordinal) => numberedId('OQ:D', ordinal)),
+  ...numberedIds('OS', 23),
+  ...numberedIds('TL', 4),
 ]);
 const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
@@ -55,9 +55,9 @@ describe('mapping table [phase3]', () => {
     expect(GROUP_IDS.size).toBe(103);
     for (const entry of MAPPING) {
       expect(GROUP_IDS.has(entry.group) || entry.group === IMPORT_LEVEL, entry.key).toBe(true);
-      if (entry.rule !== 'migrate-imports') {
-        expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
-      }
+    }
+    for (const entry of MAPPING.filter((found) => found.rule !== 'migrate-imports')) {
+      expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
     }
   });
 

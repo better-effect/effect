@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import { DEFAULT_REQUEST_EXECUTOR, serialLock } from '@better-effect/zf-model';
@@ -35,7 +36,7 @@ function rigOf(kind: 'ci' | 'local' | undefined, reads = true) {
   return { c, log: base.log };
 }
 
-describe('the wiring of the CI executor of session requests: unit tests generated from this BDD description: Given the config and the tracker of a loop, When the context of the requests is made, Then the executor is there only for the kind ci with a tracker that reads runs and logs (WRQ-01, WRQ-02), the slots of one loop share it, so they share the limit of runs (WRQ-03), and a fallback goes into the event log (WRQ-04)', () => {
+describe('the wiring of the CI executor of session requests', () => {
   it('[WRQ-01] the kind ci gives an executor with the free places of the config (valid)', () => {
     expect(requestExecutorOf(rigOf('ci').c).requestExecutor?.free()).toBe(
       DEFAULT_REQUEST_EXECUTOR.maxRuns,
@@ -58,7 +59,7 @@ describe('the wiring of the CI executor of session requests: unit tests generate
   it('[WRQ-04] a tree that cannot be made is a fallback with a line in the event log (exceptional)', async () => {
     const { c, log } = rigOf('ci');
     const { requestExecutor } = requestExecutorOf(c);
-    if (requestExecutor === undefined) expect.unreachable('the executor is there');
+    assert(requestExecutor !== undefined, 'the executor is there');
     const answer = await run(
       requestExecutor.run({
         agentId: 'ze/worker/1',

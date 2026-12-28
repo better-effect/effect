@@ -69,7 +69,7 @@ async function frozen(w: World): Promise<GateStep> {
   return result.kind === 'ok' ? result.value : { kind: 'failed', cause: result.kind };
 }
 
-describe('the frozen-paths gate on a real repository: unit tests generated from this BDD description: Given a temporary repository with a RED commit on the issue branch and a GREEN branch, When GREEN merges main and the gate reads the merge commit through the real git port, Then a clean merge of main passes (GFR-01), a conflict in the spec that was resolved by hand passes (GFR-02), a hand edit of a spec inside a merge is a follow-up (GFR-03), and an own commit that edits a spec is a follow-up (GFR-04)', () => {
+describe('the frozen-paths gate on a real repository', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-frozen-real-')));
@@ -95,7 +95,9 @@ describe('the frozen-paths gate on a real repository: unit tests generated from 
     async () => {
       const w = world(root);
       mainMoves(w, SPEC, withLine(0, 'main line 1'));
-      expect(() => sh(w.main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main')).toThrow();
+      expect(() => sh(w.main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main')).toThrow(
+        'Command failed: git merge --no-ff -q -m merge main main',
+      );
       put(w.main, SPEC, withLine(0, 'resolved line 1'));
       sh(w.main, 'add', SPEC);
       sh(w.main, 'commit', '-q', '-m', 'merge main');

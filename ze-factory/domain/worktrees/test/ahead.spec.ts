@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { isRunID, serialLock } from '@better-effect/zf-model';
@@ -98,7 +99,7 @@ function adoptInput(record: WorktreeRecord[] = []) {
 
 const TREE = { path: PATH, mark: MARK, instance: INSTANCE, branch: 'issue-12', sha: MAIN };
 
-describe('ahead worktrees: unit tests generated from this BDD description: Given a fake git, a scripted exec and an ahead run id, When a worktree is made ahead for a red or green item, then adopted by a claim, dropped, or found again by a scan after a restart, Then the ahead mark is a run id with the ahead slot that no slot run id can be mistaken for, only a clean new-branch or branch add (rows 3, 4, 8 and 9) of a free name is made, a branch that changes a manifest file is never installed, a failed prepare removes the tree with no force, a stop leaves it, an adopted tree is verified before the claim run id is written, is fast-forwarded to the remote branch and caught up to origin/main, and tells whether it is still fresh, a drop removes a clean tree with no force and never deletes a branch, resets, cleans, stashes or prunes, and a scan returns only the trees of this owner and instance and never throws', () => {
+describe('ahead worktrees', () => {
   it('[ADAH-01] the ahead mark passes the run id, owner and ahead checks, and a slot run id is not an ahead mark (valid, invalid)', () => {
     expect(MARK).toBe('octo/mbp/ahead@20261223T100000Z');
     expect(isRunID(MARK)).toBe(true);
@@ -243,7 +244,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const { git, files, lock } = made({}, HOOKED, exec);
     const out = valueOf(await run(makeAhead({ git, lock, files, exec }, inputOf())));
     expect(out.kind).toBe('failed');
-    if (out.kind === 'failed') expect(out.removed).toBe(true);
+    ok(out.kind === 'failed');
+    expect(out.removed).toBe(true);
     const removals = git.calls.filter((call) => call.method === 'removeWorktree');
     expect(removals.map((call) => call.args)).toStrictEqual([[PATH, false]]);
   });
@@ -291,10 +293,9 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const records: WorktreeRecord[] = [];
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput(records))));
     expect(out.kind).toBe('made');
-    if (out.kind === 'made') {
-      expect(out.fresh).toBe(true);
-      expect(out.made.record.madeByThisRun).toBe(true);
-    }
+    ok(out.kind === 'made');
+    expect(out.fresh).toBe(true);
+    expect(out.made.record.madeByThisRun).toBe(true);
     expect(git.calls.find((call) => call.method === 'markWorktree')?.args).toStrictEqual([
       PATH,
       SLOT_RUN,
@@ -308,7 +309,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const git = readyGit({ heads: { [PATH]: MOVED } });
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput())));
     expect(out.kind).toBe('made');
-    if (out.kind === 'made') expect(out.fresh).toBe(false);
+    ok(out.kind === 'made');
+    expect(out.fresh).toBe(false);
   });
 
   it('[ADAH-14] adopting gives none and writes no mark when the mark changed, the instance differs, a process works inside, an operation runs, the status is dirty or the branch differs (invalid)', async () => {
@@ -342,7 +344,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const records: WorktreeRecord[] = [];
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput(records))));
     expect(out.kind).toBe('failed');
-    if (out.kind === 'failed') expect(out.record.path).toBe(PATH);
+    ok(out.kind === 'failed');
+    expect(out.record.path).toBe(PATH);
     expect(records).toHaveLength(1);
     const unread = readyGit();
     unread.failNext('readWorktreeMark', 'cannot read');

@@ -308,10 +308,13 @@ describe('cache/memo refresh', () => {
         await flush();
         if (firstToEnd === 'older') {
           await source.release(0, succeed('old'));
-          expect(m.peek('a')).toBeUndefined();
-          await source.release(1, succeed('new'));
         } else {
           await source.release(1, succeed('new'));
+        }
+        expect(firstToEnd === 'newer' || m.peek('a') === undefined).toBe(true);
+        if (firstToEnd === 'older') {
+          await source.release(1, succeed('new'));
+        } else {
           await source.release(0, succeed('old'));
         }
         expect([await pending, await refreshed]).toStrictEqual([ok('old'), ok('new')]);

@@ -14,7 +14,7 @@ const TARGET: CpuTargetConfig = {
   eventEverySeconds: 60,
 };
 
-describe('the lanes that follow the CPU: unit tests generated from this BDD description: Given a total of lanes, Then a group uses what the others leave and keeps its own part when they want more (HVQ-190); Given idle cores and many waiting jobs, When the queue has a CPU target, Then more jobs run than the fixed width and an event tells it, and with no target the width is fixed (HVQ-191), and busy cores add none (HVQ-192), and the depths tell the width in use (HVQ-197)', () => {
+describe('the lanes that follow the CPU', () => {
   it('[HVQ-190] a group takes the lanes that the others do not use and gives them back (valid, invalid)', () => {
     const busy = { running: 5, waiting: 9 };
     expect(shareOf(13, WIDTHS, { long: NONE, short: busy, prepare: NONE }, 'short')).toBe(13);
@@ -27,21 +27,23 @@ describe('the lanes that follow the CPU: unit tests generated from this BDD desc
   });
 
   it('[HVQ-191] idle cores with a target run more jobs than the fixed width (valid)', async () => {
-    const withTarget = cpuRig({ cpuTarget: TARGET });
-    const fixed = cpuRig({});
-    for (const { ask, pass, log, started } of [withTarget, fixed]) {
+    const rows = [
+      {
+        rig: cpuRig({ cpuTarget: TARGET }),
+        running: 12,
+        firstTold: [{ detail: { target: 0.9, busy: [0.3] } }],
+      },
+      { rig: cpuRig({}), running: 2, firstTold: [] },
+    ];
+    for (const { rig, running, firstTold } of rows) {
+      const { ask, pass, log, started } = rig;
       const jobs = Array.from({ length: 12 }, async (_each, at) =>
         ask(requestOf(`w-${String(at)}`)),
       );
       await pass(30_000);
       const told = log.events.filter(({ event }) => event === 'heavy-cpu');
-      if (log === fixed.log) {
-        expect(started()).toHaveLength(2);
-        expect(told).toHaveLength(0);
-      } else {
-        expect(started()).toHaveLength(12);
-        expect(told[0]?.detail).toMatchObject({ target: 0.9, busy: [0.3] });
-      }
+      expect(started()).toHaveLength(running);
+      expect(told.slice(0, 1)).toMatchObject(firstTold);
       await pass(10 * JOB_MS, JOB_MS / 4);
       await Promise.all(jobs);
     }

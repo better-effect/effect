@@ -3,7 +3,14 @@ import { NamedError, asResult, op, recover, run, settle } from '../src/index.ts'
 import type { Clock, Op } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';
-import { flush, throwNow, throwing, untilAborted } from '../../kernel/test/support/ops.ts';
+import {
+  defectOf,
+  failureOf,
+  flush,
+  throwNow,
+  throwing,
+  untilAborted,
+} from '../../kernel/test/support/ops.ts';
 import { DbError, Forbidden, NotFound } from './support/entry-fixtures.ts';
 
 interface User {
@@ -87,13 +94,11 @@ describe('core/index', () => {
       kind: 'failure',
       error: new NotFound({ id: 'none' }),
     });
-    if (missing.kind === 'failure') expect(missing.error).toBeInstanceOf(NotFound);
+    expect(failureOf(missing)).toBeInstanceOf(NotFound);
     const boom = await run(page('boom'), { db });
     expect(boom.kind).toBe('failure');
-    if (boom.kind === 'failure') {
-      expect(boom.error).toBeInstanceOf(DbError);
-      expect(boom.error).toHaveProperty('cause', new Error('down'));
-    }
+    expect(failureOf(boom)).toBeInstanceOf(DbError);
+    expect(failureOf(boom)).toHaveProperty('cause', new Error('down'));
   });
 
   it('[new] ex1 a row of the wrong shape is a defect, not a typed failure', async () => {
@@ -102,10 +107,8 @@ describe('core/index', () => {
       db: fakeDb({ bad: [{ id: 7 }] }),
     });
     expect(outcome.kind).toBe('defect');
-    if (outcome.kind === 'defect') {
-      expect(outcome.defect).toBeInstanceOf(Error);
-      expect(outcome.defect).toHaveProperty('message', 'users row has an unexpected shape');
-    }
+    expect(defectOf(outcome)).toBeInstanceOf(Error);
+    expect(defectOf(outcome)).toHaveProperty('message', 'users row has an unexpected shape');
   });
 
   it('[new] ex1 an admin user passes through', async () => {
@@ -181,8 +184,9 @@ describe('core/index', () => {
         const reported: unknown[] = [];
         const result = await handler(build(), controller.signal, (e) => reported.push(e));
         expect(result).toStrictEqual(reply);
-        if (reply?.status === 500) expect(reported[0]).toBe(bug);
-        else expect(reported).toStrictEqual([]);
+        const expectedReports = reply?.status === 500 ? [bug] : [];
+        expect(reported).toStrictEqual(expectedReports);
+        expect(reported[0]).toBe(expectedReports[0]);
       });
     }
 
@@ -293,7 +297,7 @@ describe('core/index', () => {
       );
       expect(refunds).toStrictEqual(['ch-1']);
       expect(outcome).toStrictEqual({ kind: 'defect', defect: crash });
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
+      expect(defectOf(outcome)).toBe(crash);
     });
 
     it('[new] ex3 refund also happens for an abort of reserve', async () => {
@@ -353,7 +357,7 @@ describe('core/index', () => {
       );
       const outcome = await run(target);
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(m);
+      expect(defectOf(outcome)).toBe(m);
     });
   });
 });

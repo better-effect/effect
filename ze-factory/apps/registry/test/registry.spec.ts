@@ -2,6 +2,7 @@ import { run } from '@better-effect/kernel';
 import { fakeHarness, registryContractCases } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { NO_DENIED } from '@better-effect/zf-model';
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   deniedOfFactories,
@@ -26,7 +27,7 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('registry: unit tests generated from this BDD description: Given the factories of the registered harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are the ids of the factories once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08), no binary or process name belongs to two plugins (ZFR-09), and a fifth factory needs no other edit of the tests (ZFR-10)', () => {
+describe('registry', () => {
   it('[ZFR-01] the ids of the plugins are the ids of the registered factories, once each, and the four known harnesses and the herdr session host are in the lists (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
@@ -83,10 +84,9 @@ describe('registry: unit tests generated from this BDD description: Given the fa
   it('[ZFR-04] a duplicate id is a CheckFailed that names the id, and an empty list gives no plugin (exceptional)', () => {
     const duplicate = pluginsOf(probeHost(), [DENYING, DENYING]);
     expect(duplicate.kind).toBe('failure');
-    if (duplicate.kind === 'failure') {
-      expect(duplicate.error.name).toBe('CheckFailed');
-      expect(duplicate.error.message).toBe('the harness id pi is registered twice');
-    }
+    ok(duplicate.kind === 'failure');
+    expect(duplicate.error.name).toBe('CheckFailed');
+    expect(duplicate.error.message).toBe('the harness id pi is registered twice');
     expect(pluginsOf(probeHost(), [])).toStrictEqual({ kind: 'ok', value: [] });
   });
 

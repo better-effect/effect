@@ -22,7 +22,7 @@ function runInSh(line: string, env: NodeJS.ProcessEnv = {}): string {
   });
 }
 
-describe('launch line: unit tests generated from this BDD description: Given a harness command and the root of the folder that the director prepared, When the launch line is made for a posix or a fish shell, Then the line starts the command in the root through a neutral /bin/sh that changes into the root and executes the command, every word is quoted so that spaces, single quotes and dollar signs stay one word, and the environment that the slot shell exported reaches the command', () => {
+describe('launch line', () => {
   it('[ADLN-01] the line is the neutral launcher, the quoted root and each quoted word of the command, for posix and for fish (valid)', () => {
     expect(launchLine(['codex', '-m', 'gpt-6'], '/work/room', 'posix')).toBe(
       `/bin/sh -c 'cd "$1" && shift && exec "$@"' ad-start '/work/room' 'codex' '-m' 'gpt-6'`,
@@ -67,11 +67,13 @@ describe('launch line: unit tests generated from this BDD description: Given a h
 
   it('[ADLN-05] a root that does not exist makes the launcher fail and run nothing (invalid)', () => {
     const missing = path.join(awkwardRoot(), 'nowhere');
-    expect(() => runInSh(launchLine(['/usr/bin/printf', 'ran'], missing, 'posix'))).toThrow();
+    expect(() => runInSh(launchLine(['/usr/bin/printf', 'ran'], missing, 'posix'))).toThrow(
+      'Command failed: /bin/sh -c',
+    );
   });
 });
 
-describe('refused follow-up line: unit tests generated from this BDD description: Given a follow-up of the kind refused, When the follow-up line is made, Then the line names the work order, the round and the file, asks for a repair, and passes the line check of the launch', () => {
+describe('refused follow-up line', () => {
   it('[ADLN-20] the follow-up line of a refused result names the run, the round and the file and asks for a repair (valid)', () => {
     expect(
       followUpLine({ kind: 'refused', runId: 'run-7', round: 2, file: '/runs/run-7/round-2.md' }),

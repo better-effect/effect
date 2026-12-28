@@ -41,7 +41,7 @@ function holder(slot = 'one'): LaneHolder {
   };
 }
 
-describe('file lanes: unit tests generated from this BDD description: Given a lane folder in a temp folder, a width, a pid, a liveness check and a clock, When lanes are taken and released, Then a lane file is made with an exclusive create inside a private folder and holds readable JSON, all lanes held gives nothing, a lane of a dead pid, of an old heartbeat or of an unreadable file is taken over by one atomic rename so that exactly one taker wins, a live holder with a fresh heartbeat keeps its lane, a refresh moves the heartbeat of the own lane only, a release removes only the file that holds its own token, and nothing sends a signal to a process', () => {
+describe('file lanes', () => {
   let folder = '';
   let lanesFolder = '';
   let alive: number[] = [];
@@ -176,7 +176,8 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(result.kind).toBe('failure');
     const taken = await take();
     rmSync(laneFile(0));
-    if (taken !== undefined) expect((await runOp(taken.release())).kind).toBe('ok');
+    const released = taken === undefined ? 'ok' : (await runOp(taken.release())).kind;
+    expect(released).toBe('ok');
   });
 
   it('[HLN-09] a liveness check is the only thing that looks at a pid, and it gets the pid of the holder (valid)', async () => {
