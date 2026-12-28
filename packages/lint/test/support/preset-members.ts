@@ -135,6 +135,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-io-outside-op',
   'no-ok-flag-union',
   'no-repo-paths',
+  'no-unchecked-path',
   'airlock-needs-library-call',
 ];
 
@@ -161,6 +162,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIds(rulesOfPreset: PresetRules): string[] {
+export function plainIDs(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }

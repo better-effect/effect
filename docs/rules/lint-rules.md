@@ -18,17 +18,18 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                           | Reason                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                               |
-| `kernel-boundary`              | warn for the repository; enforced on touched files                                               |
-| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                 |
-| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts` |
-| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`        |
-| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                      |
-| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                      |
-| `no-comments`                  | warn for the repository; enforced on touched files                                               |
-| `suggest-extract`              | warn for the repository; enforced on touched files                                               |
+| Rule                           | Reason                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
+| `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `no-comments`                  | warn for the repository; enforced on touched files                                                             |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
 
@@ -1364,6 +1365,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unchecked-path
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder
+  - Fix: Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin
 
 ## no-undeclared-use
 

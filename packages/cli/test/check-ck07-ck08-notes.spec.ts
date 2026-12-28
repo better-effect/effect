@@ -5,8 +5,8 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { readReport } from '../src/check/migration-report.ts';
 import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report.ts';
-import type { FileRecord, SiteRecord } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
+import type { FileRecord, SiteRecord } from '../src/report-model.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
