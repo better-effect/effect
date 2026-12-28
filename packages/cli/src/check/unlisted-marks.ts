@@ -5,7 +5,7 @@ import { attempt } from '../airlocks/attempt.ts';
 import { idempotentCalls } from '../idempotent-marks.ts';
 import type { IdempotentCall } from '../idempotent-marks.ts';
 import type { Ports } from '../ports.ts';
-import { REPORT_DIR } from '../report.ts';
+import { REPORT_DIR } from '../report-model.ts';
 import type { CheckFinding } from '../types.ts';
 import { sha256 } from '../upgrade/files.ts';
 import type { MarkedCall, MarkedFile, ReportFacts } from './migration-report.ts';

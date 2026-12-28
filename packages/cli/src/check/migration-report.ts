@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
-import { REPORT_DIR } from '../report.ts';
+import { REPORT_DIR } from '../report-model.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export interface FallbackSite {

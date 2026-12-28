@@ -26,21 +26,6 @@ import type {
 import type { ToolingChange } from './types.ts';
 import { projectBenchLines } from './report-project-benches.ts';
 
-export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
-export { validateReport } from './report-validate.ts';
-export type {
-  Confidence,
-  DependencyRecord,
-  FileRecord,
-  MappingRow,
-  MigrationReport,
-  ReportParts,
-  SiteInput,
-  SiteOutcome,
-  SiteRecord,
-  TargetKind,
-} from './report-model.ts';
-
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
 
@@ -160,6 +145,36 @@ export function buildReport(parts: ReportParts): MigrationReport {
     problems,
     exitCode: problems.length > 0 ? 7 : parts.check.exitCode,
   };
+}
+
+function sumOf(counts: Readonly<Record<string, number>>): number {
+  return Object.values(counts).reduce((total, value) => total + value, 0);
+}
+
+export function validateReport(report: MigrationReport): readonly string[] {
+  const faults: string[] = [];
+  const sites = report.files.flatMap((file) => file.sites);
+  for (const site of sites) {
+    if (site.row.id === '') faults.push(`site ${site.id}: empty row id`);
+    if (site.group === '') faults.push(`site ${site.id}: empty group`);
+    if (!CONFIDENCES.includes(site.confidence)) faults.push(`site ${site.id}: bad confidence`);
+    if (!OUTCOMES.includes(site.outcome)) faults.push(`site ${site.id}: bad outcome`);
+  }
+  const { summary } = report;
+  const expected: readonly [string, number, number][] = [
+    ['files', summary.files, report.files.length],
+    ['sites', summary.sites, sites.length],
+    ['byOutcome', sumOf(summary.byOutcome), sites.length],
+    ['byConfidence', sumOf(summary.byConfidence), sites.length],
+    ['byTarget', sumOf(summary.byTarget), sites.length],
+    ['byGroup', sumOf(summary.byGroup), sites.length],
+  ];
+  for (const [name, actual, wanted] of expected) {
+    if (actual !== wanted) {
+      faults.push(`summary.${name} is ${String(actual)} but the report holds ${String(wanted)}`);
+    }
+  }
+  return faults;
 }
 
 const plural = (count: number, one: string, many: string): string =>
