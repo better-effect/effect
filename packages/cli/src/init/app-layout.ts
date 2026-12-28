@@ -17,6 +17,8 @@ export interface AppLayoutOptions {
 export interface AppLayoutResult {
   readonly written: readonly string[];
   readonly lines: readonly string[];
+  readonly ownDeps?: readonly string[];
+  readonly stopped?: { readonly cause: unknown };
 }
 
 interface LayoutEntry {

@@ -96,15 +96,22 @@ export interface UpgradeOptions {
   readonly stages?: Partial<UpgradeStages>;
 }
 
-export type ParsedUpgradeArgs =
-  | {
-      readonly ok: true;
-      readonly options: Omit<
-        UpgradeOptions,
-        'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
-      > & { readonly polishHarness?: 'auto' | HarnessName };
-    }
-  | { readonly ok: false; readonly message: string };
+interface ReadUpgradeArgs {
+  readonly ok: true;
+  readonly kind?: 'ok';
+  readonly options: Omit<
+    UpgradeOptions,
+    'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
+  > & { readonly polishHarness?: 'auto' | HarnessName };
+}
+
+interface InvalidUpgradeArgs {
+  readonly ok: false;
+  readonly kind?: 'invalid';
+  readonly message: string;
+}
+
+export type ParsedUpgradeArgs = ReadUpgradeArgs | InvalidUpgradeArgs;
 
 export interface UpgradeRecord {
   readonly exitCode: number;
