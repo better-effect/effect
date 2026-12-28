@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261228T183358Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Blocked: gate red-proof and red review require opposite [regression] tags for COM-3435-1, COM-06, COM-01 and COM-02. The gate runs with the GREEN source present, the review with it reversed. Asked the owner; nothing pushed. The work is in commit 4d330a04.",
+  "cause": "gate not mine: red-proof: it measures the [regression] tags on the branch head, which holds the GREEN commit, and the red review of round 3 requires the results with GREEN reversed; no title satisfies both",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "question", "bodyFile": "bodies/question.md" },
+    { "kind": "add-label", "label": "wait:owner", "issue": 3435 }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/questions/a-gate-failure.md",
+      "ze-factory/domain/gates/src/gate-red-titles.ts",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/repository/knowledge/checks.md",
+        "missing": "which tree is the stub tree in a RED round whose branch already holds GREEN commits"
+      }
+    ]
+  }
+}
