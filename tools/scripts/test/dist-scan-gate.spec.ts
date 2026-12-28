@@ -146,8 +146,8 @@ describe('dist scan gate wiring', () => {
       for (const [file, syntaxes] of suppliedSyntaxes(configs)) {
         expect([...new Set(Array.isArray(syntaxes) ? syntaxes : [])], file).toEqual([BUILD_TARGET]);
       }
-      const sizeTarget: unknown = Reflect.get(await import('../size-check.ts'), SIZE_TARGET_NAME);
-      expect(sizeTarget).toBe(BUILD_TARGET);
+      const sizeCheck = await import('../size-check.ts');
+      expect(sizeCheck.SIZE_BUILD_TARGET).toBe(BUILD_TARGET);
       expect(buildTargets(SIZE_CHECK, 'bundleSize', 1)).toEqual([SIZE_TARGET_NAME]);
       expect(buildTargets(SIZE_CHECK_IO)).toEqual([undefined]);
     },
