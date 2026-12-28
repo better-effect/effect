@@ -98,6 +98,21 @@ function asking(
 const changedLine = (file: string): string =>
   `check --fix: ${file} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`;
 
+const PENDING = 'src/deep/b.ts';
+const pend = rewriting('pend', PENDING, (text) => `${text}// pending\n`);
+
+async function runWhileFolderGoes(
+  dir: string,
+  replace: (folder: string) => Promise<void> = async () => Promise.resolve(),
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
+  const folder = join(dir, 'src', 'deep');
+  const { hooks } = asking('y', async () => {
+    await rm(folder, { recursive: true });
+    await replace(folder);
+  });
+  return run(dir, ['--fix'], { ...hooks, generators: [pend] });
+}
+
 describe('check --fix [Q35] [Q37] [DL-49]', () => {
   const ACCEPTED: readonly (readonly [readonly string[], object])[] = [
     [['--fix'], { fix: true, strict: false }],
@@ -452,6 +467,82 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
       });
       await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
       await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(B_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CF-1210-1] [regression] overlapping reads of one file through two paths share one base',
+    async () => {
+      const dir = await durationProject({ 'src/b.ts': B_SOURCE });
+      const target = join(dir, 'src', 'b.ts');
+      const edited = `${B_SOURCE}${USER_EDIT}`;
+      let generating = false;
+      let diskReads = 0;
+      const ports: Ports = {
+        ...quiet,
+        fs: {
+          ...nodeFs,
+          readText: async (path) => {
+            const text = await nodeFs.readText(path);
+            if (generating && path === target) {
+              diskReads += 1;
+              await writeFile(target, edited);
+            }
+            return text;
+          },
+        },
+      };
+      const texts: (string | undefined)[] = [];
+      const twice = generator('twice', async ({ read }) => {
+        generating = true;
+        texts.push(...(await Promise.all([read('src/b.ts'), read('./src/b.ts')])));
+        generating = false;
+        return [{ file: './src/b.ts', text: `${B_SOURCE}// twice\n` }];
+      });
+
+      const outcome = await run(dir, ['--fix', '--yes'], { generators: [twice] }, ports);
+
+      expect(diskReads).toBe(1);
+      expect(texts).toStrictEqual([B_SOURCE, B_SOURCE]);
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(edited);
+      const readOnly = await run(dir, []);
+      expect(outcome.lines).toStrictEqual([changedLine('src/b.ts'), ...readOnly.lines]);
+      expect(outcome.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CF-1210-2] [regression] a folder removed while the question waits is reported as changed',
+    async () => {
+      const dir = await durationProject({ [PENDING]: B_SOURCE });
+
+      const outcome = await runWhileFolderGoes(dir);
+
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      await expect(listDir(dir, 'src')).resolves.toStrictEqual(['a.ts']);
+      const readOnly = await run(dir, []);
+      expect(outcome.lines).toStrictEqual([changedLine(PENDING), ...readOnly.lines]);
+      expect(outcome.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CF-1210-3] [regression] a folder replaced by a file while the question waits is reported as changed',
+    async () => {
+      const dir = await durationProject({ [PENDING]: B_SOURCE });
+
+      const outcome = await runWhileFolderGoes(dir, async (folder) => writeFile(folder, USER_EDIT));
+
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      await expect(listDir(dir, 'src')).resolves.toStrictEqual(['a.ts', 'deep']);
+      await expect(readFileText(dir, 'src/deep')).resolves.toBe(USER_EDIT);
+      const readOnly = await run(dir, []);
+      expect(outcome.lines).toStrictEqual([changedLine(PENDING), ...readOnly.lines]);
+      expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
