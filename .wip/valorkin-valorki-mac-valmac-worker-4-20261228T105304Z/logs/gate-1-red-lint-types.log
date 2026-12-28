@@ -1,0 +1,268 @@
+
+ NX   Running targets lint, typecheck, build for 77 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run tools-entry:typecheck
+✔  nx run test:typecheck
+✔  nx run sql-pg:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run schema:typecheck
+✔  nx run schedule:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run cli:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run cache:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run sql-pg:build
+✔  nx run tools-lint-parity:typecheck
+✔  nx run zf-eligibility:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run tools-plan-readers:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run zf-state:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run zf-worktrees:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run website:sync
+✔  nx run tools-test-support:lint
+✔  nx run tools-io:lint
+✔  nx run kernel:lint
+✔  nx run core:lint
+✔  nx run test:lint
+✔  nx run schedule:lint
+✔  nx run tools-entry:lint
+✔  nx run cache:lint
+✔  nx run zf-model:lint
+✔  nx run zf-ports:lint
+✔  nx run tools-pick:lint
+✔  nx run zf-session-host-contract:lint
+✔  nx run zf-testkit:lint
+✔  nx run zf-state:lint
+✔  nx run zf-harness-contract:lint
+✔  nx run zf-process-rules:lint
+✔  nx run zf-eligibility:lint
+✔  nx run tools-process-docs:lint
+✔  nx run zf-worktrees:lint
+✔  nx run zf-gates:lint
+✔  nx run tools-changed-files:lint
+✔  nx run zf-claims:lint
+✔  nx run zf-work-order:lint
+✔  nx run sql-pg:lint
+✔  nx run schema:lint
+✔  nx run zf-harness-opencode:lint
+✔  nx run zf-session-host-herdr:lint
+✔  nx run zf-harness-claude:lint
+✔  nx run zf-harness-codex:lint
+✔  nx run zf-harness-grok:lint
+✔  nx run tools-check-boundaries:lint
+✔  nx run zf-sessions:lint
+✔  nx run tools-plan-readers:lint
+✔  nx run tools-lint-config:lint
+✔  nx run zf-host-node:lint
+✔  nx run tools-new-package:lint
+✔  nx run zf-pricing:lint
+✔  nx run tools-preflight:lint
+✔  nx run zf-registry:lint
+✔  nx run tools-pr-size:lint
+✔  nx run tools-hooks:lint
+✔  nx run cli:build
+✔  nx run tools-plan-base-check:lint
+
+> nx run lint:lint
+
+> oxlint packages/lint
+
+packages/lint/test/rules/no-instant-network-retry.spec.ts:126:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_NETWORK_CALLS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-handle-in-op-body.spec.ts:277:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_HANDLE_NAMES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/edges.spec.ts:5:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_EDGE_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/failure-tag.spec.ts:25:3: warning local(no-constant-restatement): This test only repeats the value of FAILURE_TAG_KEYS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/wire-options.spec.ts:5:3: warning local(no-constant-restatement): This test only repeats the value of WIRE_OPTIONS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-effect-data-shape.spec.ts:156:3: warning local(no-constant-restatement): This test only repeats the value of EFFECT_SHAPE_TAGS, DEFAULT_ALLOW_TAGS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/presets-oxlint.spec.ts:54:29: warning @better-effect(kernel-boundary): `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+packages/lint/test/kit/handles.spec.ts:32:3: warning local(no-constant-restatement): This test only repeats the value of RESOURCE_FACTORIES, LEASE_METHODS, PERMIT_METHODS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-raw-library-call.spec.ts:379:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_ALLOW, DEFAULT_AIRLOCK_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/scripts/catalogue/gen-catalogue.ts:13:18: warning @better-effect(kernel-boundary): `.catch(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e). Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
+packages/lint/test/rules/no-nested-run.spec.ts:275:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_AIRLOCK_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/presets.spec.ts:112:29: warning @better-effect(kernel-boundary): `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+packages/lint/test/rules/suggest-extract-rule-objects.spec.ts:112:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_PURE_MEMBERS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-undisposed-handle.spec.ts:260:3: warning local(no-constant-restatement): This test only repeats the value of RESOURCE_FACTORIES, LEASE_METHODS, PERMIT_METHODS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-duration-string.spec.ts:184:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_TIME_KEYS, EFFECT_DURATION_CALLS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/better-effect-imports.spec.ts:46:3: warning local(no-constant-restatement): This test only repeats the value of BE_PACKAGES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+> eslint packages/lint
+
+
+<clone>/.worktrees/red-1273/packages/lint/src/airlocks/project-files.ts
+  21:17  warning  Function name `parseJsonText` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-1273/packages/lint/src/rules/migrate-combinators/call-spec.ts
+  36:8  error  Function 'callSpecOf' has a complexity of 12. Maximum allowed is 10  complexity
+
+<clone>/.worktrees/red-1273/packages/lint/src/rules/no-comments/links.ts
+  5:17  warning  Function name `isHttpsLink` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-1273/packages/lint/src/rules/see-link-resolves/judge.ts
+  11:10  warning  Function name `isPageUrl` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-1273/packages/lint/test/support/effective-rules.ts
+  187:10  warning  Function name `readJsonFile` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+✖ 5 problems (1 error, 4 warnings)
+
+Warning: command "eslint packages/lint" exited with non-zero status code
+✔  nx run zf-tracker-github:lint
+✔  nx run tools-otel-report:lint
+✔  nx run zf-heavy-queue:lint
+✔  nx run zf-git:lint
+✔  nx run tools-repo-checks:lint
+✔  nx run zf-effects:lint
+✔  nx run cli:lint
+✔  nx run tools-dependencies-migration:lint
+✔  nx run tools-behaviour-coverage:lint
+✔  nx run tools-release-version:lint
+✔  nx run tools-global-changes:lint
+✔  nx run zf-otel-setup:lint
+✔  nx run zf-jobs:lint
+✔  nx run tools-package-check:lint
+✔  nx run tools-queue-verdict:lint
+✔  nx run tools-worker-report:lint
+✔  nx run tools-banned-words:lint
+✔  nx run zf-run-report:lint
+✔  nx run tools-lint-parity:lint
+✔  nx run zf-tracing:lint
+✔  nx run tools-clean-room:lint
+✔  nx run sync:lint
+✔  nx run tools-build-info-check:lint
+✔  nx run wire:lint
+✔  nx run zf-session-check:lint
+✔  nx run zf-factory-board:lint
+✔  nx run tools-plan-shape:lint
+✔  nx run zf-tap-bridge:lint
+✔  nx run tools-docs-nav:lint
+✔  nx run kit:lint
+✔  nx run tools:typecheck
+✔  nx run website:lint
+✔  nx run zf-director:lint
+✔  nx run zf-cli:lint
+✔  nx run tools:lint
+
+
+
+ NX   Running targets lint, typecheck, build for 77 projects and 1 task they depend on failed
+
+Failed tasks:
+
+- lint:lint
+
+Output of 127 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      2m 55s
+  Cache:             6/127 hit (5%)
+  Critical path:     38.8s (1 task)
+  Recoverable time:  2m 16s (78% of the run)
+
+  Recommendation: Increase parallelism to recover up to 2m 14s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.
