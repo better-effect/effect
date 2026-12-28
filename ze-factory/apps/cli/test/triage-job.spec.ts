@@ -70,13 +70,16 @@ describe('triage job in the cli: unit tests generated from this BDD description:
     }
   });
 
-  it('[TRJ-06] the config of the repository holds a task file that exists for each job, and the triage is ai-sdlc/tasks/triage-the-backlog.md (valid)', () => {
+  it('[TRJ-06] the config of the repository holds a task file that exists for each job, and each one is a file of the process (valid)', () => {
     const found = decodeConfig(readFileSync(CONFIG_FILE, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
     expect(found.value.jobTasks['triage']).toBe('ai-sdlc/tasks/triage-the-backlog.md');
     for (const job of JOB_NAMES) {
       expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job] ?? ''))).toBe(true);
+      expect(found.value.jobTasks[job] ?? '').toMatch(
+        /^(?:ai-sdlc|ze-factory\/jobs\/[\w-]+\/docs)\//u,
+      );
     }
   });
 });
