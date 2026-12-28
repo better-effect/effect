@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T131706Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 9 requests changes for one new critical finding on the trial merge. MHD-20 in packages/cache/test/memo-refresh.spec.ts:311 violates jest/no-conditional-expect. Both round 8 blockers are fixed. The approved sweep covers this site.",
+  "verification": "I compared the approved issue body, history, round 8 verdict, round 9 RED READY, changed files, branch and RED diffs, and the head checks. inputs/test-report.md covers 74 changed specs at 9b13fd4275ddf4a0644171353c75d26349c9f80d and 74 on the merge. Each set reported 1,268 tests, 0 failures, with two TODOs in resource-abort.spec.ts (logs 11 and 85). The five formerly conflicting specs passed on both trees. Reports r1-3 and r1-4 plus sections 55 and 129 show spool-files.spec.ts passed 8/8 five times per tree. inputs/test-report-r1.md shows the expected three AssertionErrors in rstest.spec.ts at 8439e19930, and r1-2 shows four with the two config rows removed at head, including the newer CLI pin. All 50 passed with the rows. The supplied plan proof patch measures both rules. Report r1-5 and inputs/test-runs/r1-5-1-measure-2125.spec.ts.log show the intentional AssertionError on merge c68379f5b5 with files=2651 sites=1. The sole site is the conditional intermediate cache check at memo-refresh.spec.ts:311, absent on the RED head. Criteria 3 and 4 and the approved moving-main provision require RED to fix it before freezing.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
