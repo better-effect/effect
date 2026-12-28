@@ -123,7 +123,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-3435-1] a generic combiner whose result can change stays',
+    '[COM-3435-1] [regression] a generic combiner whose result can change stays',
     async () => {
       const calls = [
         'Option.zipWith<string | number, number, Cell<string | number>>(a, b, cell)',
@@ -153,7 +153,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-06] [regression] a combiner that accepts both values is called and the text type-checks',
+    '[COM-06] a combiner that accepts both values is called and the text type-checks',
     async () => {
       const { first, diagnostics } = await migrate(
         lines(
