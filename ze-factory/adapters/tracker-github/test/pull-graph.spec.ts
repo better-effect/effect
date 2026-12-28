@@ -414,7 +414,7 @@ describe('the pull read in one GraphQL query', () => {
     expect(pullQuery(9)).toContain('targetUrl createdAt');
   });
 
-  it('[GQP-12] a check run and a commit status keep their source, the same through GraphQL and REST, also when each has the name of the other (valid)', async () => {
+  it('[GQP-12] [regression]a check run and a commit status keep their source, the same through GraphQL and REST, also when each has the name of the other (valid)', async () => {
     const nodes = [
       {
         __typename: 'CheckRun',

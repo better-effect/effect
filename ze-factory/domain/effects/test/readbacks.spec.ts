@@ -147,7 +147,7 @@ describe('reading a lost write back', () => {
     expect(await back(job)).toBeUndefined();
   });
 
-  it('[ADBK-08] a check named review/verdict with no source, or from a job, is not a written verdict status (invalid)', async () => {
+  it('[ADBK-08] [regression]a check named review/verdict with no source, or from a job, is not a written verdict status (invalid)', async () => {
     const bare = { name: 'review/verdict', status: 'success' };
     for (const check of [bare, { ...bare, source: 'job' as const }]) {
       const job = jobOf({ state: 'code-review', pulls: [pullOf([check])] }, status('success'));
