@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261228T203502Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 4: WB-07 and WB-08 are new and fail, each receiving [] where a forwarding alias hides a signal or a stop. IGS-05 and IGS-10 now expect both stops and pass. Two signal specs import SignatureSite from the sites module.",
+  "verification": "Read inputs/test-report-r1-6.md: walk budget spec 8 cases, only WB-07 and WB-08 fail (AssertionError, received []); instantiated 16/16, signal-in-options 12/12, callback-signal-last 8/8 pass. The diffs follow the plan's test hunks. Typecheck and lint logs of tools and tools-repo-checks show exit 0. r1-5-tools-changed-lint.log shows exit 1: two no-pass-through-module findings in lint-api-signals.ts, a GREEN file of the plan.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "d1dd525eadf2b39ff87847bd750b4bd7bb64ff86",
+    "message": "test(tools): lint-api signal walk forwarding alias and growth stops red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/prove-the-tests-fail.md",
+        "missing": "Whether to also run on the earlier tests commit when a spec of the plan came from main after it. The run in the worktree was used, as the plan measured it."
+      }
+    ]
+  }
+}

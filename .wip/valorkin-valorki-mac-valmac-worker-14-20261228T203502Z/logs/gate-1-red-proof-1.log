@@ -1,0 +1,180 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T20:42:37.678Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1292/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 1,
+    "tests": 24,
+    "failedTests": 2,
+    "passedTests": 22,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 4747,
+    "build": 202,
+    "tests": 4545
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/lint-api-signal-walk-budget.spec.ts :: lint-api signal walk budget > [WB-07] a forwarding alias of a type that ends hides no signal (invalid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-api-signal-walk-budget.spec.ts' --testNamePattern 'lint-api signal walk budget > \[WB-07\] a forwarding alias of a type that ends hides no signal \(invalid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-api-signal-walk-budget.spec.ts",
+  "project": "rstest",
+  "fullName": "lint-api signal walk budget > [WB-07] a forwarding alias of a type that ends hides no signal (invalid)",
+  "status": "fail",
+  "duration": 105,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { rule: 'signal-in-options', …(2) } ]",
+      "topFrame": {
+        "file": "test/lint-api-signal-walk-budget.spec.ts",
+        "line": 112,
+        "column": 81,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-api-signal-walk-budget.spec.ts",
+      "line": 112
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "line": 1,
+-     "rule": "signal-in-options",
+-     "stopped": false,
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+110 |     () => {
+111 |       const found = checked(forwarded(ENDS));
+112 |       expect(found.map(({ rule, line, stopped }) => ({ rule, line, stopped }))).toStrictEqual([
+    |                                                                                 ^
+113 |         { rule: 'signal-in-options', line: 1, stopped: false },
+114 |       ]);
+```
+
+### [F02] test/lint-api-signal-walk-budget.spec.ts :: lint-api signal walk budget > [WB-08] a stop below a forwarding alias is reported (exceptional)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-api-signal-walk-budget.spec.ts' --testNamePattern 'lint-api signal walk budget > \[WB-08\] a stop below a forwarding alias is reported \(exceptional\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-api-signal-walk-budget.spec.ts",
+  "project": "rstest",
+  "fullName": "lint-api signal walk budget > [WB-08] a stop below a forwarding alias is reported (exceptional)",
+  "status": "fail",
+  "duration": 83,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ { …(4) }, { …(4) } ]",
+      "topFrame": {
+        "file": "test/lint-api-signal-walk-budget.spec.ts",
+        "line": 122,
+        "column": 41,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-api-signal-walk-budget.spec.ts",
+      "line": 122
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   {
+-     "line": 2,
+-     "name": "Gate",
+-     "rule": "callback-signal-last",
+-     "stopped": true,
+-   },
+-   {
+-     "line": 2,
+-     "name": "Gate",
+-     "rule": "signal-in-options",
+-     "stopped": true,
+-   },
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+120 |     '[WB-08] a stop below a forwarding alias is reported (exceptional)',
+121 |     () => {
+122 |       expect(checked(forwarded(GROWS))).toStrictEqual(stopsOf('Gate'));
+    |                                         ^
+123 |     },
+124 |     CHECK_TIMEOUT_MS,
+```
+
