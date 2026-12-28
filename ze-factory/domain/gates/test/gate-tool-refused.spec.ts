@@ -25,7 +25,7 @@ const MAIN_COMMANDS = {
   frozenPaths: DEFAULT_FROZEN_PATHS,
 } as const;
 const REFUSAL_CAUSE =
-  'gate-tool-fault: clean-room: refused the command line of the agent-director (unknown option: --size)';
+  'gate-tool-fault: clean-room: refused the command line of the agent-director (CleanRoomUsageError: unknown option: --size)';
 
 function cleanRoomSays(output: {
   readonly code?: number;
@@ -52,16 +52,16 @@ describe('the gate tools that the runner calls with its own options: unit tests 
 
   it('[GTR-02] a clean room that prints unknown option on its stderr ends the gates with a cause of the agent-director, not with a follow-up (valid)', async () => {
     const { result } = await gate(
-      cleanRoomSays({ code: 2, stderr: 'unknown option: --size\nusage text' }),
+      cleanRoomSays({ code: 2, stderr: 'CleanRoomUsageError: unknown option: --size\nusage text' }),
     );
     expect(result).toStrictEqual({ kind: 'failed', cause: REFUSAL_CAUSE });
   });
 
   it('[GTR-03] the other usage lines of the clean room and the usage line of the red-scope tool end the gates in the same way (valid)', async () => {
     const lines = [
-      'missing option: --upstream',
-      'missing value for --size',
-      'missing roots: name each folder to scan',
+      'CleanRoomUsageError: missing option: --upstream',
+      'CleanRoomUsageError: missing value for --size',
+      'CleanRoomUsageError: missing roots: name each folder to scan',
     ];
     for (const line of lines) {
       const { result } = await gate(cleanRoomSays({ code: 2, stderr: line }));
@@ -90,10 +90,10 @@ describe('the gate tools that the runner calls with its own options: unit tests 
     });
   });
 
-  it('[GTR-04] the same words in the middle of a line or in an indented line of nested output are no refusal, but a fault of the tool without a verdict line, and beside the verdict line of the tool they are a follow-up (invalid)', async () => {
+  it('[GTR-04] [regression] the same words in the middle of a line or in an indented line of nested output are no refusal, but a fault of the tool without a verdict line, and beside the verdict line of the tool they are a follow-up (invalid)', async () => {
     const faults = [
-      { code: 2, stderr: 'error in task: unknown option: --size' },
-      { code: 2, stderr: '  unknown option: --size' },
+      { code: 2, stderr: 'error in task: CleanRoomUsageError: unknown option: --size' },
+      { code: 2, stderr: '  CleanRoomUsageError: unknown option: --size' },
     ];
     for (const output of faults) {
       const { result } = await gate(cleanRoomSays(output));
@@ -106,18 +106,20 @@ describe('the gate tools that the runner calls with its own options: unit tests 
       cleanRoomSays({
         code: 2,
         stdout: 'clean-room: 3 shared lines',
-        stderr: 'unknown option: --size',
+        stderr: 'CleanRoomUsageError: unknown option: --size',
       }),
     );
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
   });
 
-  it('[GTR-05] a refusal line with exit code 0 and an unknown option in the output of another gate are no refusal (exceptional)', async () => {
-    const zero = await gate(cleanRoomSays({ code: 0, stderr: 'unknown option: --size' }));
+  it('[GTR-05] [regression] a refusal line with exit code 0 and an unknown option in the output of another gate are no refusal (exceptional)', async () => {
+    const zero = await gate(
+      cleanRoomSays({ code: 0, stderr: 'CleanRoomUsageError: unknown option: --size' }),
+    );
     expect(zero.result).toStrictEqual({
       kind: 'failed',
       cause:
-        'gate-tool-fault: clean-room: exited with 0 and printed no verdict line; last lines: unknown option: --size',
+        'gate-tool-fault: clean-room: exited with 0 and printed no verdict line; last lines: CleanRoomUsageError: unknown option: --size',
     });
     const other = await gate({
       rules: [
@@ -126,7 +128,7 @@ describe('the gate tools that the runner calls with its own options: unit tests 
           output: {
             code: 1,
             stdout: 'Failed tasks:\n- tools:vocabulary',
-            stderr: 'unknown option: --size',
+            stderr: 'CleanRoomUsageError: unknown option: --size',
           },
         },
       ],
@@ -134,11 +136,30 @@ describe('the gate tools that the runner calls with its own options: unit tests 
     expect(other.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
   });
 
-  it('[GTR-06] the bench, like the real exec, returns an empty stderr and keeps the text only in the log file (valid)', async () => {
-    const made = await gate(cleanRoomSays({ code: 2, stderr: 'unknown option: --size' }));
+  it('[GTR-06] [regression] the bench, like the real exec, returns an empty stderr and keeps the text only in the log file (valid)', async () => {
+    const made = await gate(
+      cleanRoomSays({ code: 2, stderr: 'CleanRoomUsageError: unknown option: --size' }),
+    );
     const call = made.s.exec.calls.find((entry) => entry.args.includes(SCRIPT));
     expect(call?.logFile).toBe(`${SAMPLE_RUN_DIR}/logs/gate-1-clean-room.log`);
     const logged = await run(made.s.deps.readText(call?.logFile ?? ''));
-    expect(logged).toStrictEqual(ok('unknown option: --size'));
+    expect(logged).toStrictEqual(ok('CleanRoomUsageError: unknown option: --size'));
+  });
+
+  it('[GTR-07] a CleanRoomError line and the old bare usage line are no refusal', async () => {
+    const lines = [
+      'CleanRoomError: path not found: packages',
+      'unknown option: --size',
+      'missing option: --upstream',
+      'missing value for --size',
+      'missing roots: name each folder to scan',
+    ];
+    for (const line of lines) {
+      const { result } = await gate(cleanRoomSays({ code: 2, stderr: line }));
+      expect(result).toStrictEqual({
+        kind: 'failed',
+        cause: `gate-tool-fault: clean-room: exited with 2 and printed no verdict line; last lines: ${line}`,
+      });
+    }
   });
 });
