@@ -1,0 +1,139 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T10:39:55.177Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-3687/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 4,
+    "failedFiles": 1,
+    "tests": 268,
+    "failedTests": 2,
+    "passedTests": 266,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1376,
+    "build": 183,
+    "tests": 1193
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/rules/migrate-schema-model-siblings.spec.ts :: migrate-schema (eslint) > invalid > [MCL-28] a class that a kept tagged schema decodes is kept too @DL-134
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-schema-model-siblings.spec.ts' --testNamePattern 'migrate-schema \(eslint\) > invalid > \[MCL-28\] a class that a kept tagged schema decodes is kept too @DL-134'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-schema-model-siblings.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-schema (eslint) > invalid > [MCL-28] a class that a kept tagged schema decodes is kept too @DL-134",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoModelClass' does not match expected messageId 'fallbackModelClass'.\n+ actual - expected\n\n+ 'autoModelClass'\n- 'fallbackModelClass'\n",
+      "topFrame": {
+        "file": "test/harness.ts",
+        "line": 256,
+        "column": 11,
+        "method": "RuleTester.run"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/harness.ts",
+      "line": 256
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackModelClass
++ autoModelClass
+```
+
+codeFrame (error 1):
+
+```text
+254 |       },
+255 |     });
+256 |     tester.run(`${name} (eslint)`, eslintRule, {
+    |           ^
+257 |       valid: valid.map((entry) =>
+258 |         validForHost(typed ? { ...entry, filename: typedFilename(entry) } : entry),
+```
+
+### [F02] test/rules/migrate-schema-model-siblings.spec.ts :: migrate-schema (oxlint) > invalid > [MCL-28] a class that a kept tagged schema decodes is kept too @DL-134
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/migrate-schema-model-siblings.spec.ts' --testNamePattern 'migrate-schema \(oxlint\) > invalid > \[MCL-28\] a class that a kept tagged schema decodes is kept too @DL-134'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/migrate-schema-model-siblings.spec.ts",
+  "project": "rstest",
+  "fullName": "migrate-schema (oxlint) > invalid > [MCL-28] a class that a kept tagged schema decodes is kept too @DL-134",
+  "status": "fail",
+  "duration": 5,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "messageId 'autoModelClass' does not match expected messageId 'fallbackModelClass'\n+ actual - expected\n\n+ 'autoModelClass'\n- 'fallbackModelClass'\n",
+      "topFrame": null,
+      "stackFrames": []
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- fallbackModelClass
++ autoModelClass
+```
+

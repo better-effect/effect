@@ -1,0 +1,7 @@
+HEAD:packages/cache/test/memo-clock.spec.ts
+HEAD:packages/cli/test/codemod-model-class.spec.ts
+HEAD:packages/lint/test/rules/migrate-schema-model-class.spec.ts
+HEAD:packages/lint/test/rules/migrate-schema-model-siblings.spec.ts
+HEAD:packages/lint/test/rules/migrate-schema.spec.ts
+origin/main:packages/cache/test/memo-clock.spec.ts
+origin/main:packages/lint/test/rules/migrate-schema-model-class.spec.ts

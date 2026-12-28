@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261228T102705Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "RED round 2: [MCL-28] fails (a class decoded in a kept tagged schema is still rewritten). Added [MCL-29] to [MCL-32] and [MCC-01], [MCC-02], which pass and are tagged [regression]. Restored the Model.Class paragraph of the migration guide.",
+  "verification": "Read test-report-r1-6.md and the target logs. Criterion 1 (migrate a plain model: four schemas and type User): MCL-29 to MCL-31, MCC-01 and the model-class spec (124 tests) have 0 failures. Criterion 2 (a model that must stay keeps its text): MCL-32, MCC-02 pass; MCL-28 fails on eslint and oxlint with actual autoModelClass, expected fallbackModelClass, today's behaviour; migrate-schema.spec.ts 86 tests, 0 failed. Criterion 3 (pnpm check): the full command did not run; typecheck and lint of lint and cli and tools:changed-lint exited 0; site-keys, migration-guide and render-rules-page specs have 0 failures.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "09693eabf618a885dcedb4d0a8cf9dcd5b51f461",
+    "message": "test(lint): migrate-schema model-class siblings red"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "red-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/commands/commit-messages.md"],
+    "offPath": []
+  }
+}
