@@ -8,8 +8,6 @@ import type { AnyOp } from '@better-effect/core';
 import type { Deps } from '@better-effect/core';
 import type { ErrorOf } from '@better-effect/core';
 import type { Idempotent } from '@better-effect/core';
-import type { KeyValueStore } from '@better-effect/core';
-import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { Policy } from '@better-effect/kernel';
 import { PolicyInfo } from '@better-effect/kernel';
@@ -18,45 +16,44 @@ import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
 // @public
-export const DEFAULT_LIMITER_ALGORITHM = "token-bucket";
+export const DEFAULT_EXPONENTIAL_FACTOR = 2;
 
 // @public
-export const DEFAULT_LIMITER_WAIT = false;
+export const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
 
 // @public
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
 
 // @public
-export function limiter(options: LimiterOptions): <O extends AnyOp>(target: O) => Op<ValueOf<O>, ErrorOf<O> | RateLimitExceeded, Deps<O>>;
+export function exponential(options: ExponentialOptions): Policy;
 
 // @public
-export type LimiterAlgorithm = 'token-bucket' | 'fixed-window';
+export interface ExponentialOptions {
+    // (undocumented)
+    readonly base: number;
+    // (undocumented)
+    readonly factor?: number;
+    // (undocumented)
+    readonly maxDelay?: number;
+}
 
-// Warning: (ae-forgotten-export) The symbol "LimiterBase" needs to be exported by the entry point index.d.ts
-//
 // @public
-export type LimiterOptions = LimiterBase & ({
-    readonly store?: undefined;
-    readonly key?: undefined;
-} | {
-    readonly store: KeyValueStore<string>;
-    readonly key: string;
-});
+export function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
+
+// @public
+export interface JitterRange {
+    // (undocumented)
+    readonly max: number;
+    // (undocumented)
+    readonly min: number;
+}
+
+// @public
+export function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Policy<E, A>;
 
 export { Policy }
 
 export { PolicyInfo }
-
-// Warning: (ae-forgotten-export) The symbol "RateLimitExceeded_base" needs to be exported by the entry point index.d.ts
-//
-// @public
-export class RateLimitExceeded extends RateLimitExceeded_base<{
-    readonly key?: string;
-    readonly retryAfter: number;
-    readonly limit: number;
-    readonly remaining: number;
-}> {
-}
 
 // @public
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;

@@ -1,14 +1,15 @@
 export {
-  DEFAULT_LIMITER_ALGORITHM,
-  DEFAULT_LIMITER_WAIT,
+  DEFAULT_EXPONENTIAL_FACTOR,
+  DEFAULT_EXPONENTIAL_MAX_DELAY,
   DEFAULT_RETRY_AFTER,
-  RateLimitExceeded,
-  limiter,
+  exponential,
+  jitter,
+  maxElapsed,
   retry,
 } from '@better-effect/schedule';
 export type {
-  LimiterAlgorithm,
-  LimiterOptions,
+  ExponentialOptions,
+  JitterRange,
   Policy,
   PolicyInfo,
   RetryDelay,

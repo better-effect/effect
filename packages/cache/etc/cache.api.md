@@ -66,8 +66,10 @@ export interface MemoPersistOptions<A, E> {
     readonly failure?: StandardSchemaLike<E>;
     // (undocumented)
     readonly namespace: string;
+    // Warning: (ae-forgotten-export) The symbol "KeyValueStore_2" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly store: KeyValueStore<StoredEntry>;
+    readonly store: KeyValueStore_2<StoredEntry>;
     // (undocumented)
     readonly value: StandardSchemaLike<A>;
 }
