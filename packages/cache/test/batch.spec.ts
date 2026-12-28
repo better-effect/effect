@@ -134,7 +134,7 @@ describe('cache/batch', () => {
     },
   );
 
-  it('[B-Request-coreother04-04] an array with a hole is a TypeError for the callers of that key', async () => {
+  it('[BATCH478-09] ledger B-Request-coreother04-04: an array with a hole is a TypeError for the callers of that key', async () => {
     const rows: Result<string, Error>[] = [];
     rows[1] = ok('v2');
     const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
@@ -336,7 +336,7 @@ describe('cache/batch', () => {
     });
   }
 
-  it('[BCW-06] batch accepts maxBatch Infinity and window 0', async () => {
+  it('[BCW-478-04] BCW-06: batch accepts maxBatch Infinity and window 0', async () => {
     const { seen, load } = recording();
     const get = batch(load, { maxBatch: Number.POSITIVE_INFINITY, window: 0 });
     expect(await callAll(get, [1, 2])).toEqual([okFor(1), okFor(2)]);
