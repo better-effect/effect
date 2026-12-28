@@ -50,7 +50,7 @@ function ruleIdsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
-async function parsedJson(text: string): Promise<unknown> {
+async function parsedText(text: string): Promise<unknown> {
   const resolved = await Promise.resolve(text);
   return JSON.parse(resolved);
 }
@@ -61,7 +61,7 @@ async function oxlintRuleIds(run: CommandRun): Promise<RuleList> {
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([parsedJson(stdout)]);
+  const [parsing] = await Promise.allSettled([parsedText(stdout)]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIdsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
