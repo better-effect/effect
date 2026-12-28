@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261228T213347Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-result",
+  "summary": "The resumed worktree already contains the green implementation and the merge of main. Its recorded green gate run stopped at tools:jscpd with one new clone in core and kernel index files that match origin/main.",
+  "verification": "Read inputs/resumed-worktree.md and inputs/wip-branch.md. The resumed branch is clean at 6795eb169d4b3b62d0db28e062dea2034b97dab7 and includes the planned changes to packages/lint/src/rules/no-throwing-parse.ts and packages/lint/src/rules/max-wrapper-depth.ts. Read the prior run's gate-4 logs from origin/wip/768: lint and typecheck succeeded, format-check and changed-lint reported 43 files and 0 findings, while tools:jscpd reported 853 clones with 1 new clone. The matching core and kernel index files are identical to origin/main. No tests or builds were run in this turn.",
+  "cause": "environment: the required rerun of the failing tools:jscpd target on origin/main cannot be requested because the work-order request format supports only test, typecheck, lint, build, changed-lint, and named test groups.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md"
+    ],
+    "offPath": []
+  }
+}
