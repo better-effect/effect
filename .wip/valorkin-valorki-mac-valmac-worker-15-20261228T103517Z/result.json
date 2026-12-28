@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20261228T103517Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "summary": "Nothing committed; the director confirms the worktree files hold the text of 2c29e76dee. The conflict fix (remove the branch entries from package.json, pnpm-lock.yaml, tools/tsconfig.lib.json) failed at the director's offline lockfile update. The next run can make the same removal once the pnpm cache is filled.",
+  "cause": "environment: pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @clack/prompts, which the lockfile already holds. The pnpm metadata cache of this machine needs that data (for example by one online pnpm install).",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/main-conflicts.md",
+        "missing": "What a worker does when the director cannot update the lockfile offline for a change that clears a conflict."
+      },
+      {
+        "kind": "stop",
+        "file": "work-order-5.md",
+        "missing": "The director runs gen:lint-config, a script that main has and this branch head does not have before the merge of main."
+      }
+    ]
+  }
+}
