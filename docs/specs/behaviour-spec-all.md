@@ -2117,7 +2117,7 @@ Model used throughout: an `Op` is `(deps, ctx) => Promise<Result>`; `settle(op)`
 
 ### jitter
 
-**B-Schedule-coreconc03-07** (open) `jitter(policy)` applies full jitter: each delay `d` becomes `Math.floor(d * random())`, uniform in [0, d) (a 1000 ms delay over 20 draws from a seeded source stays within 0–999 ms); it never turns a stop into a delay or a delay into a stop, and it draws from the run's random source (`info.random`, seedable through the `random` run option) so tests are deterministic. A fixed band such as 80 %–120 % is a short recipe policy. — upstream: Schedule#jittered; tests: Schedule.test.ts:530, Schedule.test.ts:541; Q: Q-B-coreconc03-11; Q-C10-05 — re-based (final pass): D-52 / Q-B-coreconc03-11 (schedule S-schedule-05): full jitter
+**B-Schedule-coreconc03-07** (spec) `jitter(policy)` applies full jitter: each delay `d` becomes `Math.floor(d * random())`, uniform in [0, d) (a 1000 ms delay over 20 draws from a seeded source stays within 0–999 ms); it never turns a stop into a delay or a delay into a stop, and it draws from the run's random source (`info.random`, seedable through the `random` run option) so tests are deterministic. A fixed band such as 80 %–120 % is a short recipe policy. For migrated Effect code, the deprecated range `jitter(policy, { min, max })` gives such a band: each delay `d` becomes `Math.floor(d * (min + random() * (max - min)))` (DL-371). — upstream: Schedule#jittered; tests: Schedule.test.ts:530, Schedule.test.ts:541; Q: Q-B-coreconc03-11; Q-C10-05 — re-based (final pass): D-52 / Q-B-coreconc03-11 (schedule S-schedule-05): full jitter
 
 ### maxElapsed
 
@@ -3265,7 +3265,7 @@ Assumptions reused from earlier batches, not asked again:
 
 ### fakeClock
 
-**B-TestClock-coreconc05-01** (open) Given two sleeps started for 2 minutes and 1 minute on a fresh `fakeClock`, `clock.pending` lists both deadlines soonest first ([60_000, 120_000] as offsets from the start time). — upstream: TestClock#TestClock (State, pending sleeps); tests: TestClock.test.ts:29; differs: Upstream also exposes which latch each sleeper blocks on and checks it against a supervisor; we have neither, only deadlines.; Q: Q-P03-05
+**B-TestClock-coreconc05-01** (spec) Given sleeps started for 2 minutes and then 1 minute on a `fakeClock`, `clock.pending()` returns both deadlines soonest first, as absolute `now()` readings in ms (DL-250). — upstream: TestClock#TestClock (State, pending sleeps); tests: TestClock.test.ts:29; differs: Upstream also exposes which latch each sleeper blocks on and checks it against a supervisor; we have neither, only deadlines.; Q: Q-P03-05
 
 **B-TestClock-coreconc05-02** (open) Assumed answer (a) of Q-P03-05: `fakeClock` prints no stall warning; a test that sleeps without advancing is caught by the runner's timeout. If option (b) adds `stallWarningMs`, the warning (for 'never advanced' and for 'woken work still busy') goes to the real `console.warn`, never to a captured fake logger or test console, so captured output stays exactly what the code under test wrote. — upstream: TestClock#layer (warningDelay); tests: TestClock.test.ts:56; Q: Q-P03-05
 
@@ -3362,7 +3362,7 @@ Existing questions these rows depend on:
 - Q-C10-04: channel `peek`.
 - Q-P01-04: unbounded channels and topics.
 - Q-P03-04: `timeout` vs `fakeClock`.
-- Q-P03-05: `fakeClock` surface, including `pending`, the stall warning, what `advance` waits for, and argument validation.
+- Q-P03-05: `fakeClock` surface, including `pending` (answered by DL-250), the stall warning, what `advance` waits for, and argument validation.
 - Q-C08-05: monotonic reading.
 - Q-B-coreconc03-01: count validation, extended here to `semaphore(0)`.
 
