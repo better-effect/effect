@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-8@20261228T171041Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "queue-a-merge",
+  "summary": "Queue PR #5323 at its approved head c77885acfb31a9edad27dff18a674c995a41fa80. The queue merges it; the QUEUED marker is no ready marker or verdict.",
+  "verification": "inputs/files-changed.txt (re-collected in round 2) lists 51 paths: none is AGENTS.md, CLAUDE.md, or under ai-sdlc/, .claude/ or .gemini/, so no process path is touched (roles-and-permissions, Process changes). ai-plans/rows/stream.jsonl is not a process path. The paths are the plan's product files (packages/stream, packages/kit, docs/specs, tools/scripts). None matches the person-merge list in ai-sdlc/repository/knowledge/review.md. inputs/pr-checks.json: 13 checks, all success, including Verdict, CI and review/verdict; none failed or running. inputs/pr.json: #5323 open, not draft, mergeState clean, head c77885. inputs/pr-comments.json comment 8157909203: VERDICT: APPROVED, stage=code-review, round 1, sha=c77885, after GREEN READY sha=c77885. inputs/pr-threads.json: totalCount 0, error null. inputs/pr-reviews.json: no review, so no CHANGES_REQUESTED stands; the earlier CHANGES_REQUESTED verdicts were answered by later RED rounds and the round-3 approval. PR body RED-SHA 02aa3084 equals the frozen commit. inputs/queue-state.json: entry null, no events, so nothing is queued yet and nothing was ejected.",
+  "effects": [
+    {
+      "kind": "queue-pr"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "queued",
+      "bodyFile": "bodies/queued.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/merge-ready.md",
+      "ai-sdlc/common-knowledge/review/queue-state.md",
+      "ai-sdlc/common-knowledge/commands/queue-a-pr.md",
+      "ai-sdlc/common-knowledge/gates/in-the-merge-queue.md",
+      "ai-sdlc/common-knowledge/permissions/roles-and-permissions.md"
+    ],
+    "offPath": []
+  }
+}
