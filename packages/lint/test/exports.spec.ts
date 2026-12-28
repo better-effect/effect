@@ -123,6 +123,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
+  'no-manual-cause': true,
   'no-manual-release': true,
   'no-mixed-breakers': true,
   'no-mixed-rate-limiters': true,

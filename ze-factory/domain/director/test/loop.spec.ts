@@ -6,7 +6,7 @@ import type { CheckFailed, CoreError, DirectorState, SlotRecord } from '@better-
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FinishResult, Steps, StopSignal, WatchMemory, WatchOutcome } from '../src/steps.ts';
 import type { SendOutcome } from '@better-effect/zf-sessions';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
 import {

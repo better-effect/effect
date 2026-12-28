@@ -10,6 +10,16 @@ export interface Attributes {
 }
 
 export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-manual-cause': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    engine: 'L1',
+    presets: ['strict'],
+    status: 'built',
+    goal: 'The one value behind a failed `Result` is read with `causeOf` (#2727 Q1)',
+  },
   'kernel-boundary': {
     severity: 'error',
     needs: 'syntax',

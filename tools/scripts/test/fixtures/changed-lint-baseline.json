@@ -55,6 +55,7 @@
     "@better-effect/no-leaked-secret": "ed69d1d594309d2d",
     "@better-effect/no-leaky-failure-body": "ed69d1d594309d2d",
     "@better-effect/no-magic-option-values": "ed69d1d594309d2d",
+    "@better-effect/no-manual-cause": "ed69d1d594309d2d",
     "@better-effect/no-manual-release": "ed69d1d594309d2d",
     "@better-effect/no-mixed-breakers": "ed69d1d594309d2d",
     "@better-effect/no-mixed-rate-limiters": "ed69d1d594309d2d",
