@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261228T163351Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved the tests of RED round 3 at 65e85acd with no critical finding. SPW-67 to SPW-76 and SPW-79 to SPW-86 fail in both hosts (36 failures) because the rules still offer the suggestion. The regression cases and all older cases pass, also on the merge with main. Two notes, no follow-up issue.",
+  "verification": "Compared behaviour before and after. I read inputs/red-commit.patch against the plan text of round 8, and the two rule sources that GREEN will change. inputs/test-report.md: 18 specs at 65e85acd; no-throwing-parse 60 tests, 20 failed (SPW-67 to SPW-76); max-wrapper-depth 56 tests, 16 failed (SPW-79 to SPW-86); the other 16 specs 0 failed. Each failure is an AssertionError about a suggestion that today's rule still offers. The same 36 cases fail on the scratch merge with origin/main, and nothing else. Public interface: RuleName has the same members in packages/lint/src/types.ts, etc/lint.api.md and docs/rule-name.md, with no-redundant-span, airlock-needs-library-call and no-ok-flag-union and without the old id; the minor changeset names the break. mapping-frozen passes 8 of 8 with the pin 0ab6718c. inputs/gate-logs: red-scope in scope, changed-lint 43 files and 0 findings, 0 duplicate test ids, 0 shared clean-room lines, lint, typecheck and format passed. inputs/pr-checks.json: Gates, the four tools shards, CLI e2e and Runtime smoke passed; Static checks (with the API report check), Unit tests and CLI tests were pending, so the API report was compared only by reading.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
