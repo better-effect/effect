@@ -158,6 +158,15 @@ describe('mapping table', () => {
     }
   });
 
+  it('[RTC-30] the run and dispose members of a managed runtime have an automatic MAPPING row for migrate-services', () => {
+    for (const member of ['runPromise', 'runPromiseExit', 'dispose']) {
+      const entry = lookup('ManagedRuntime', member);
+      expect(entry?.fix, `ManagedRuntime.${member}`).toBe('auto');
+      expect(entry?.rule, `ManagedRuntime.${member}`).toBe('migrate-services');
+      expect(entry?.anchor, `ManagedRuntime.${member}`).toBe('runtime-lazy');
+    }
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();

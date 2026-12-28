@@ -1,7 +1,11 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { ESTree, SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
+import { runtimeExitReads } from './runtime-exit.ts';
+import { movesIntoWrapper } from './runtime-operand.ts';
+import { runWrapperErrors } from './run-wrapper-errors.ts';
 import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
@@ -53,7 +57,28 @@ export interface RuntimeFile {
   readonly sourceCode: SourceCode;
   readonly filename: string;
   readonly memoNames: MemoNames;
+  readonly bindings: Bindings;
 }
+
+export interface RuntimeFinding {
+  readonly node: NodeRecord;
+  readonly messageId: 'fallbackRuntimeMember' | 'fallbackExitUsage';
+  readonly data: Readonly<Record<string, string>>;
+}
+
+export interface RuntimeUses {
+  readonly edits: readonly Edit[];
+  readonly findings: readonly RuntimeFinding[];
+  readonly blocked: boolean;
+}
+
+const NO_USES: RuntimeUses = Object.freeze({
+  edits: Object.freeze([]),
+  findings: Object.freeze([]),
+  blocked: false,
+});
+
+const BLOCKED_USE: RuntimeUses = Object.freeze({ ...NO_USES, blocked: true });
 
 function cacheReadSpec(file: RuntimeFile, operand: NodeRecord): string {
   const program = programOf(operand);
@@ -68,22 +93,43 @@ function cacheReadSpec(file: RuntimeFile, operand: NodeRecord): string {
   return query === undefined ? '' : `<{ errors: ErrorOf<${query}> }>`;
 }
 
-function runPromiseEdit(
+interface RunCall {
+  readonly call: NodeRecord;
+  readonly operand: NodeRecord;
+  readonly options: NodeRecord | undefined;
+}
+
+function runOptionsText(
+  sourceCode: SourceCode,
+  options: NodeRecord | undefined,
+  clockOptions: string | undefined,
+): string {
+  const own = options === undefined ? undefined : sourceCode.getText(asNode(options));
+  if (own === undefined) return clockOptions === undefined ? '' : `, ${clockOptions}`;
+  return clockOptions === undefined ? `, ${own}` : `, { ...${own}, ...${clockOptions} }`;
+}
+
+function bareRunText(
   file: RuntimeFile,
   name: string,
-  call: NodeRecord,
-  operand: NodeRecord,
-  runOptions = '{}',
-): Edit {
+  run: RunCall,
+  clockOptions: string | undefined,
+): string {
   const { sourceCode, filename } = file;
+  const { call, operand } = run;
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
+  const cacheSpec = cacheReadSpec(file, operand);
+  const spec = cacheSpec === '' ? runWrapperErrors(sourceCode, operand, name) : cacheSpec;
   const wrapper = withOpName(
-    `${emittedName(sourceCode, 'op')}${cacheReadSpec(file, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
+    `${emittedName(sourceCode, 'op')}${spec}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
     site,
   );
-  const runName = emittedName(sourceCode, 'run');
+  const options = runOptionsText(sourceCode, run.options, clockOptions);
+  return `${emittedName(sourceCode, 'run')}(${wrapper}, {}${options})`;
+}
+
+function unwrappedEdit(sourceCode: SourceCode, call: NodeRecord, runText: string): Edit {
   const unwrapName = emittedName(sourceCode, 'unwrap');
-  const runText = `${runName}(${wrapper}, {}${runOptions === '{}' ? '' : `, ${runOptions}`})`;
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression'
     ? { range: rangeOf(parent), text: `${unwrapName}(await ${runText})` }
@@ -101,22 +147,72 @@ function isCacheConstruction(operand: NodeRecord): boolean {
   return use?.module === 'Cache' && (use.member === 'make' || use.member === 'makeWith');
 }
 
-function methodUseEdits(
+function memberFinding(member: NodeRecord, at: NodeRecord): RuntimeUses {
+  const api = `ManagedRuntime.${String(identifierName(member['property']))}`;
+  return {
+    ...NO_USES,
+    findings: [{ node: at, messageId: 'fallbackRuntimeMember', data: { api } }],
+  };
+}
+
+function isRunCall(
+  sourceCode: SourceCode,
+  method: string | undefined,
+  args: readonly unknown[],
+): boolean {
+  if (method !== 'runPromise' && method !== 'runPromiseExit') return false;
+  const [operand, options, ...rest] = args;
+  if (!isRecord(operand) || rest.length > 0) return false;
+  const unmovable = [operand, options].some(
+    (arg) =>
+      isRecord(arg) && (arg['type'] === 'SequenceExpression' || arg['type'] === 'SpreadElement'),
+  );
+  return !unmovable && movesIntoWrapper(sourceCode, operand);
+}
+
+function exitRunUses(
+  file: RuntimeFile,
+  name: string,
+  run: RunCall,
+  clockOptions: string | undefined,
+): RuntimeUses {
+  const reads = runtimeExitReads(file.sourceCode, run.call, file.bindings);
+  const edit = { range: rangeOf(run.call), text: bareRunText(file, name, run, clockOptions) };
+  return {
+    edits: [edit, ...reads.edits],
+    findings: reads.unrecognised.map((node) => ({
+      node,
+      messageId: 'fallbackExitUsage',
+      data: {},
+    })),
+    blocked: false,
+  };
+}
+
+function disposeUses(name: string, member: NodeRecord): RuntimeUses {
+  const edit = { range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` };
+  return { ...NO_USES, edits: [edit] };
+}
+
+function callUses(
   file: RuntimeFile,
   name: string,
   member: NodeRecord,
   call: NodeRecord,
-  args: readonly unknown[],
-  runOptions?: string,
-): readonly Edit[] | undefined {
+  clockOptions: string | undefined,
+): RuntimeUses {
+  const args = nodesOf(call['arguments']);
+  const [operand, options] = args;
+  if (operand !== undefined && isCacheConstruction(operand)) return BLOCKED_USE;
   const method = identifierName(member['property']);
-  if (method === 'dispose' && args.length === 0) {
-    return [{ range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` }];
+  if (method === 'dispose' && args.length === 0) return disposeUses(name, member);
+  if (operand === undefined || !isRunCall(file.sourceCode, method, args)) {
+    return memberFinding(member, call);
   }
-  const operand: unknown = args[0];
-  if (method !== 'runPromise' || args.length !== 1 || !isRecord(operand)) return undefined;
-  if (isCacheConstruction(operand)) return undefined;
-  return [runPromiseEdit(file, name, call, operand, runOptions)];
+  const run = { call, operand, options };
+  if (method === 'runPromiseExit') return exitRunUses(file, name, run, clockOptions);
+  const runText = bareRunText(file, name, run, clockOptions);
+  return { ...NO_USES, edits: [unwrappedEdit(file.sourceCode, call, runText)] };
 }
 
 function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
@@ -127,22 +223,32 @@ function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
   );
 }
 
-function referenceUseEdits(
+function memberUses(
+  file: RuntimeFile,
+  name: string,
+  member: NodeRecord,
+  clockOptions: string | undefined,
+): RuntimeUses {
+  const call = parentOf(member);
+  return call?.['type'] === 'CallExpression' && call['callee'] === member
+    ? callUses(file, name, member, call, clockOptions)
+    : memberFinding(member, member);
+}
+
+function referenceUses(
   file: RuntimeFile,
   name: string,
   node: NodeRecord,
-  runOptions?: string,
-): readonly Edit[] | undefined {
+  clockOptions: string | undefined,
+): RuntimeUses {
   const member = parentOf(node);
-  if (member === undefined) return undefined;
-  if (isNonReference(node, member)) return [];
-  const call = parentOf(member);
-  const args = call?.['arguments'];
-  if (!isPlainMemberOf(member, node)) return undefined;
-  if (call?.['type'] !== 'CallExpression' || call['callee'] !== member || !Array.isArray(args)) {
-    return undefined;
-  }
-  return methodUseEdits(file, name, member, call, args, runOptions);
+  if (member === undefined) return BLOCKED_USE;
+  if (isNonReference(node, member)) return NO_USES;
+  return isPlainMemberOf(member, node) ? memberUses(file, name, member, clockOptions) : BLOCKED_USE;
+}
+
+function variableAt(file: RuntimeFile, node: unknown, name: string): unknown {
+  return visibleVariable(scopeAt(file.sourceCode, node), name);
 }
 
 export function runtimeUseEdits(
@@ -150,14 +256,20 @@ export function runtimeUseEdits(
   program: NodeRecord,
   name: string,
   skip: ReadonlySet<unknown>,
-  runOptions?: string,
-): readonly Edit[] | undefined {
-  const edits: Edit[] = [];
-  for (const node of descendantsOf(program)) {
-    if (identifierName(node) !== name || skip.has(node)) continue;
-    const used = referenceUseEdits(file, name, node, runOptions);
-    if (used === undefined) return undefined;
-    edits.push(...used);
-  }
-  return edits;
+  clockOptions?: string,
+): RuntimeUses {
+  const runtimes = new Set([...skip].map((id) => variableAt(file, id, name)));
+  const uses = descendantsOf(program)
+    .filter(
+      (node) =>
+        identifierName(node) === name &&
+        !skip.has(node) &&
+        runtimes.has(variableAt(file, node, name)),
+    )
+    .map((node) => referenceUses(file, name, node, clockOptions));
+  return {
+    edits: uses.flatMap((use) => use.edits),
+    findings: uses.flatMap((use) => use.findings),
+    blocked: uses.some((use) => use.blocked),
+  };
 }

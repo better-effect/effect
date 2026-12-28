@@ -55,6 +55,13 @@ Writes the report to this folder of the project. The default is `be-migration`. 
 pnpm exec better-effect upgrade --report-dir reports/migration
 ```
 
+## upgrade: the lines of the migration report
+
+1. The line and the column of a site row refer to the file as it is when the report is written. This holds for each codemod pass and for sites that are left in place.
+2. A rewritten site points at the text that replaced it.
+3. When a later edit deleted the text of a site, the row points at the text that follows that place, or at the last line with text when nothing follows.
+4. The id of a row is `<file>:<line>:<column>`. The second row at the same position ends with `#2`, the third with `#3`.
+
 ## check
 
 Run it in the root folder of the project. It looks for Effect code that is left and for lint findings. The exit code is 0 with no finding and 1 with findings. It writes every finding to `be-check.jsonl`.
@@ -119,7 +126,7 @@ The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `
 
 ## check: airlocks and their templates
 
-The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
+The generator writes one version line at the top of each airlock that it creates. The line is a `//` comment with the words `better-effect` and `template`, then the id of the template, such as `airlocks/http.ts`, then the version of the CLI that wrote the file. A helper under `src/migrated/` has no such line.
 
 `better-effect check` compares the code of each airlock that has this line with the latest template. A difference is one warning, `be/airlock-differs-from-template`. It names the file, the version it came from, the latest version, and a command that prints the difference. The warning does not change the exit code. The file is yours: check never overwrites it with the template.
 

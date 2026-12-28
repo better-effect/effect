@@ -16,6 +16,7 @@
     "./acting-login": "./src/acting-login.ts",
     "./workflows": "./src/workflows.ts",
     "./model": "./src/model.ts",
+    "./lease": "./src/lease.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/schedule": "workspace:*",
+    "@better-effect/tools-entry": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
   "engines": {

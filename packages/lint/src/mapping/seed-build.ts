@@ -223,6 +223,9 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
       decisions: ['D-40', 'D-08', 'DL-32'],
       testOnly: [],
     },
+    'ManagedRuntime.runPromise': { decisions: ['DL-294', 'DL-221'], testOnly: [] },
+    'ManagedRuntime.runPromiseExit': { decisions: ['DL-294', 'DL-221'], testOnly: [] },
+    'ManagedRuntime.dispose': { decisions: ['DL-294', 'DL-221'], testOnly: [] },
     TestClock: { group: 'MG-19', decisions: ['D-53'], deviations: ['DV-20', 'DV-32'] },
     'Effect.sleep': { deviations: ['DV-20'], semantics: [] },
     'Clock.currentTimeMillis': { deviations: ['DV-20'], semantics: [] },
@@ -250,7 +253,11 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Run.provide': { testOnly: [] },
     'Imports.add': { outcome: 'exact', confidence: 'high' },
     'Imports.remove': { outcome: 'exact', confidence: 'high' },
-    'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
+    'Checks.canThrow': {
+      deviations: ['DV-47'],
+      semantics: ['SP-35'],
+      decisions: ['DL-132', 'D-32'],
+    },
   };
 }
 

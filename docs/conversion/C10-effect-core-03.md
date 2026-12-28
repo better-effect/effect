@@ -75,7 +75,7 @@ Upstream purpose: A long-lived runtime built once from a layer: it builds the se
 
 Module disposition: package → `@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` plus `run(op, unwrap(await run(app)))` (B-05, RT-04)
 
-Package fate: see package summary
+Package fate: see package summary. On a runtime, `runPromise` becomes `unwrap(await run(op, deps))`, `runPromiseExit` becomes `await run(op, deps)` and `dispose` becomes `await app[Symbol.asyncDispose]()` (DL-294).
 
 ## Exports (4)
 
