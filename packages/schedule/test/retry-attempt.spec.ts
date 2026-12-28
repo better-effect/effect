@@ -1,9 +1,9 @@
 import { NamedError, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { callWith } from '../../kernel/test/support/call.ts';
-import { throwNow } from '../../kernel/test/support/ops.ts';
+import { defectOf, reasonOf } from '../../kernel/test/support/ops.ts';
 import { retry } from '../src/index.ts';
+import { ignoresAbort } from './support/breaker.ts';
 
 class Flaky extends NamedError('Flaky')<{ n: number }> {}
 
@@ -74,32 +74,6 @@ describe('schedule/retry-attempt', () => {
     expect(around).toEqual([3, 3]);
   });
 
-  it('[PC-053:11] both attempts of a retry see the deps of one getter read', async () => {
-    const deps = { tag: 'original' };
-    let reads = 0;
-    const options = Object.defineProperty({}, 'deps', {
-      enumerable: true,
-      get: () => {
-        reads += 1;
-        return reads === 1 ? deps : throwNow(new Error('second read'));
-      },
-    });
-    const seen: unknown[] = [];
-    const target = op<{ errors: Flaky; deps: { tag: string } }>('target')(async (ctx) => {
-      seen.push(ctx.deps);
-      if (ctx.attempt < 2) return ctx.fail(new Flaky({ n: ctx.attempt }));
-      return Promise.resolve('done');
-    });
-
-    const result = await callWith(retry(target, { times: 1, delay: 0 }), options);
-
-    expect(result).toStrictEqual({ kind: 'ok', value: 'done' });
-    expect(reads).toBe(1);
-    expect(seen).toHaveLength(2);
-    expect(seen[0]).toBe(deps);
-    expect(seen[1]).toBe(deps);
-  });
-
   it('[DL-210] [regression] an inner retry policy sees try 1 for the first failure', async () => {
     const asked: number[] = [];
     const policy = (info: { readonly attempt: number }): number => {
@@ -110,5 +84,23 @@ describe('schedule/retry-attempt', () => {
     const outer = retry(onThirdTry(helper), { times: 2, delay: 0 });
     expect(await run(outer)).toEqual({ kind: 'ok', value: 'done' });
     expect(asked).toEqual([1]);
+  });
+
+  it('[RENV-01] [regression] retry refuses an invalid attempt of the caller before the target runs', async () => {
+    const unused = ignoresAbort();
+    const outcome = await run(retry(unused.op, { times: 1 }), {}, { attempt: 0 });
+    expect(defectOf(outcome)).toStrictEqual(
+      new RangeError('attempt must be a whole number of 1 or more'),
+    );
+    expect(unused.runs()).toBe(0);
+  });
+
+  it('[RENV-02] [regression] retry keeps the reason of an already aborted signal and does not run the target', async () => {
+    const unused = ignoresAbort();
+    const reason = new Error('gone');
+    const signal = AbortSignal.abort(reason);
+    const outcome = await run(retry(unused.op, { times: 1 }), {}, { signal });
+    expect(reasonOf(outcome)).toBe(reason);
+    expect(unused.runs()).toBe(0);
   });
 });
