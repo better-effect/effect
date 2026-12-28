@@ -206,6 +206,28 @@ function directiveOf(
 function directivesOf(context: Context): readonly Directive[] {
   const host = directiveHostOf(context);
   const { sourceCode } = context;
+  if (!host.isOxlint) {
+    const rawDirectives: unknown = sourceCode.getDisableDirectives().directives;
+    return nodesOf(rawDirectives).flatMap((directive) => {
+      const type = directive['type'];
+      const ruleId = directive['ruleId'];
+      const from = directive['from'];
+      if (
+        typeof type !== 'string' ||
+        (ruleId !== null && typeof ruleId !== 'string') ||
+        !isRecord(from) ||
+        typeof from['line'] !== 'number' ||
+        typeof from['column'] !== 'number' ||
+        (ruleId !== null && !host.ruleNames.includes(ruleId))
+      )
+        return [];
+      const line = from['line'];
+      const column = from['column'];
+      const lines = sourceCode.text.split(/\r\n|\r|\n/u);
+      const start = lines.slice(0, line - 1).reduce((length, part) => length + part.length + 1, 0);
+      return [{ kind: type, start: start + column, line }];
+    });
+  }
   return sourceCode.getAllComments().flatMap((comment) => directiveOf(sourceCode, comment, host));
 }
 
