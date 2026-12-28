@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { borrowed } from '@better-effect/lint';
+import { borrowed } from '../../../../lint/src/presets.ts';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
@@ -241,5 +241,16 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(typeImports).toStrictEqual(
       recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
     );
+  });
+
+  it('[NLC-07] airlock-needs-library-call is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
+    const options = [{ airlockDirs: scopeRef('tools-border') }];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
   });
 });

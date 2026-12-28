@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import {
   limitsOf,
   markerTextsOf,
@@ -38,6 +39,27 @@ const ROUTE_FILES = [
 
 function read(file: string): string {
   return readFileSync(path.join(REPO_ROOT, file), 'utf8');
+}
+
+const CONFIG: unknown = JSON.parse(read('ze-factory/config/ze-factory.json'));
+const TASKS = isRecord(CONFIG) && isRecord(CONFIG['jobTasks']) ? CONFIG['jobTasks'] : {};
+const JOBS = 'ze-factory/jobs';
+const JOB_TASKS = Object.values(TASKS)
+  .filter(isString)
+  .filter((file) => /\/(?:tasks\/|task\.md$)/u.test(file));
+const TRIAGE_TASK = String(TASKS['triage']);
+
+function jobPages(): readonly string[] {
+  if (!existsSync(path.join(REPO_ROOT, JOBS))) return [];
+  return readdirSync(path.join(REPO_ROOT, JOBS))
+    .map((job) => `${JOBS}/${job}/docs`)
+    .filter((folder) => existsSync(path.join(REPO_ROOT, folder)))
+    .flatMap((folder) =>
+      readdirSync(path.join(REPO_ROOT, folder), { recursive: true })
+        .map(String)
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => `${folder}/${name}`),
+    );
 }
 
 function effectsNeededBy(to: string, state: string): readonly string[] {
@@ -122,12 +144,13 @@ function itemsOf(text: string): readonly string[] {
 function processFiles(
   folders: readonly string[] = ['responsibilities', 'routes', 'tasks'],
 ): readonly string[] {
-  return folders.flatMap((folder) =>
+  const own = folders.flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function doSectionOf(text: string): string {
@@ -186,21 +209,14 @@ function blockedProblems(file: string, text: string): readonly string[] {
   });
 }
 
-const JOB_TASKS: readonly string[] = [
-  'run-a-sweep',
-  'triage-the-backlog',
-  'watch-the-team',
-  'heal-the-process',
-  'polish-the-process',
-];
-
 function stepsFiles(): readonly string[] {
-  return ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
+  const own = ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
       .map((name) => `ai-sdlc/${folder}/${name}`),
   );
+  return [...own, ...jobPages()];
 }
 
 function withoutDoNot(text: string): string {
@@ -564,10 +580,9 @@ describe('agent-director docs', () => {
     ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
-  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
-    const found = JOB_TASKS.flatMap((name) =>
-      leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
-    );
+  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the real tasks of the config pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+    expect(JOB_TASKS.length).toBeGreaterThan(0);
+    const found = JOB_TASKS.flatMap((file) => leaseStepProblems(file, read(file)));
     expect(found).toStrictEqual([]);
     expect(
       leaseStepProblems(
@@ -596,7 +611,7 @@ describe('agent-director docs', () => {
         }
         return entry.name.endsWith('.md') ? [`${folder}/${entry.name}`] : [];
       });
-    const found = folders.flatMap(filesOf).flatMap((file) =>
+    const found = [...folders.flatMap(filesOf), ...jobPages()].flatMap((file) =>
       read(file)
         .split('\n')
         .flatMap((line, at) => (order.test(line) ? [`${file}:${String(at + 1)}`] : [])),
@@ -621,9 +636,9 @@ describe('agent-director docs', () => {
     expect(triage).toBeLessThan(line('When the prompt reports a bug'));
     expect(triage).toBeLessThan(line('Otherwise:'));
     expect(agents[triage]).toBe(
-      '- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.',
+      `- When the prompt asks for a triage of the backlog: read \`${TRIAGE_TASK}\`.`,
     );
-    const steps = read('ai-sdlc/tasks/triage-the-backlog.md')
+    const steps = read(TRIAGE_TASK)
       .split('\n')
       .filter((entry) => /^\d+\. /u.test(entry))
       .map((entry) => entry.replace(/^\d+\. /u, '').slice(0, 40));
@@ -634,7 +649,7 @@ describe('agent-director docs', () => {
     expect(steps).toHaveLength(4);
     expect(read(LIMITS)).toContain('- `triage`: The triage runs every 5 minutes.');
     expect(read('AGENTS.md')).not.toContain(
-      'triage-the-backlog.md`.\n- When the prompt asks for a sweep',
+      `${TRIAGE_TASK}\`.\n- When the prompt asks for a sweep`,
     );
   });
 
@@ -697,6 +712,6 @@ describe('agent-director docs', () => {
       expect(take).toContain(word);
     }
     expect(doc).not.toContain('no prepared list');
-    expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');
+    expect(read(TRIAGE_TASK)).not.toContain('intake.json');
   });
 });

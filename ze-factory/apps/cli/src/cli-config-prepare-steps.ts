@@ -19,16 +19,23 @@ function stepListOf(found: unknown, needed: readonly string[]): readonly string[
 
 export function prepareStepsOf(
   found: unknown,
+  at: string,
+  problems: string[],
 ): Readonly<Record<string, readonly string[]>> | undefined {
-  if (!isRecord(found)) return undefined;
+  if (!isRecord(found)) {
+    problems.push(at);
+    return undefined;
+  }
   const entries: [string, readonly string[]][] = [];
+  const wrong = new Set<string>();
   for (const [state, list] of Object.entries(found)) {
     const needed = NEEDED.get(state);
     const steps = needed === undefined ? undefined : stepListOf(list, needed);
-    if (steps === undefined) return undefined;
-    entries.push([state, steps]);
+    if (steps !== undefined) entries.push([state, steps]);
+    else wrong.add(needed === undefined ? `${at}.${state} (an unknown key)` : at);
   }
-  return Object.fromEntries(entries);
+  for (const problem of wrong) problems.push(problem);
+  return wrong.size === 0 ? Object.fromEntries(entries) : undefined;
 }
 
 export function requestStepsOf(found: unknown): readonly string[] | undefined {
