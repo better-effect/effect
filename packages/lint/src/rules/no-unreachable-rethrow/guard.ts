@@ -122,7 +122,7 @@ export function hasSwitchBreak(clause: NodeRecord | undefined): boolean {
   return statementsOf(clause).some(containsSwitchBreak);
 }
 
-function containsSwitchBreak(node: NodeRecord): boolean {
+export function containsSwitchBreak(node: NodeRecord): boolean {
   if (node['type'] === 'BreakStatement') return true;
   if (isFunctionNode(node) || BREAK_BOUNDARIES.has(String(node['type']))) return false;
   return childNodes(node).some(containsSwitchBreak);
