@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { check, runCheckCommand } from '../src/check.ts';
+import { checkAirlockTemplates } from '../src/check/airlock-templates.ts';
 import { checkAirlocks } from '../src/check/airlocks.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
 import { TEMPLATES } from '../src/generate.ts';
@@ -11,6 +12,7 @@ import { CLI_VERSION } from '../src/upgrade/run.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
+  FIXTURE_TSCONFIG,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
@@ -176,4 +178,65 @@ describe('checks for an airlock library', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it(
+    '[CAL-06] an explicit error union is checked beside its classifier',
+    async () => {
+      const file = 'libs/airlocks/src/http.ts';
+      const observations: string[][] = [];
+      for (const workspaces of [[], ['libs/*']]) {
+        for (const [result, include] of [
+          ['other', '["libs"]'],
+          ['timeout', '["libs","airlocks"]'],
+        ] as const) {
+          const dir = await makeProject({
+            'package.json': JSON.stringify({ name: '@team/root', workspaces }),
+            'nx.json': '{}',
+            'tsconfig.json': FIXTURE_TSCONFIG.replace('["src","airlocks","*.ts"]', include),
+            [file]: `export type HttpError = 'timeout';\nexport const classify = () => '${result}' as const;\n`,
+          });
+          const findings = await valueOfOp(checkAirlocks(await projectInfo(dir), realPorts));
+          observations.push(findings.map((item) => `${item.rule} ${item.file}`));
+          for (const folder of ['airlocks', 'libs/airlocks/src']) {
+            expect(await realPorts.fs.exists(join(dir, folder, 'http.be-probe.ts'))).toBe(false);
+          }
+        }
+      }
+      const mismatch = ['CK-06 libs/airlocks/src/http.ts'];
+      expect(observations).toStrictEqual([mismatch, [], mismatch, []]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it('[CAL-07] scan an existing package named airlocks just once', async () => {
+    const world = fakeWorld({
+      files: {
+        '/p/airlocks/package.json': '{"name":"@team/doors"}',
+        '/p/.be-jscpd/jscpd-report.json': '{"duplicates":[]}',
+      },
+    });
+    const target = { ...PROJECT, packageJSON: { workspaces: ['airlocks'] } };
+    await valueOfOp(checkDuplicates(target, world.ports));
+    expect(world.execCalls[0]?.args.filter((word) => word === 'airlocks')).toStrictEqual([
+      'airlocks',
+    ]);
+  });
+
+  it('[CAL-08] diff receives the entire workspace path as one argument', async () => {
+    for (const [parent, argument] of [
+      ['shared libs', "'shared libs/airlocks/src/unknown.ts'"],
+      ['a # b', "'a # b/airlocks/src/unknown.ts'"],
+      ["team's", "'team'\\''s/airlocks/src/unknown.ts'"],
+      ['-team', './-team/airlocks/src/unknown.ts'],
+    ] as const) {
+      const file = `${parent}/airlocks/src/unknown.ts`;
+      const world = fakeWorld({ files: { [`/p/${file}`]: OLD_VERSION_LINE + SLEEPS } });
+      const target = { ...PROJECT, packageJSON: { workspaces: [`${parent}/*`] } };
+      const warnings = await valueOfOp(checkAirlockTemplates(target, world.ports));
+      expect(warnings.map((item) => item.file)).toStrictEqual([file]);
+      expect(warnings[0]?.message).toBe(
+        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['airlocks/unknown.ts'].text({ importStyle: 'packages', extension: '.ts' })))" | git diff --no-index ${argument} -`,
+      );
+    }
+  });
 });

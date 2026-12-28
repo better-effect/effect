@@ -483,4 +483,108 @@ describe('airlock placement', () => {
       );
     }
   });
+
+  it('[APL-25] invalid pnpm entries discard the entire list and report its header once', () => {
+    for (const body of [
+      '[libs/*, pattern: apps/*]',
+      '\n  - libs/*\n  - pattern: apps/*',
+      '\n  - libs/*\n  - - apps/*',
+      '[libs/*, *folders]',
+      '\n  - libs/*\n  - *folders',
+    ]) {
+      const problems: string[] = [];
+      const patterns = workspacePatterns({}, `# header\r\npackages: ${body}`, problems);
+      expect({ patterns, problems }, body).toStrictEqual({
+        patterns: [],
+        problems: ['pnpm-workspace.yaml:2: invalid or unsupported packages list'],
+      });
+    }
+  });
+
+  it('[APL-26] an empty quoted entry does not invalidate later patterns', () => {
+    for (const text of ["packages: ['', 'libs/*']", 'packages:\n - ""\n - libs/*']) {
+      const problems: string[] = [];
+      expect(workspacePatterns({}, text, problems)).toStrictEqual(['libs/*']);
+      expect(problems).toStrictEqual([]);
+    }
+  });
+
+  it('[APL-27] denied root listing fails direct reads and init, with a convenience fallback', async () => {
+    const world = fakeWorld({
+      files: { '/p/package.json': '{"workspaces":["apps/*","libs/*"]}' },
+    });
+    const target = await valueOfOp(loadProject('/p', 'packages', world.ports));
+    const denied = Object.assign(new Error('listing denied'), { code: 'EACCES' });
+    const ports = {
+      ...world.ports,
+      fs: {
+        ...world.ports.fs,
+        list: async (path: string) =>
+          path === '/p/airlocks' ? Promise.reject(denied) : world.ports.fs.list(path),
+      },
+    };
+    await expect(valueOfOp(readAirlockPlacement('/p', target.packageJSON, ports))).rejects.toThrow(
+      /listing denied/,
+    );
+    await expect(valueOfOp(runInit('/p', ports))).rejects.toThrow(/listing denied/);
+    await expect(valueOfOp(airlockPlacementOf(target, ports))).resolves.toStrictEqual(
+      ROOT_AIRLOCKS,
+    );
+  });
+
+  it('[APL-28] overlapping starts list each prefix once and visit deeper packages', async () => {
+    for (const patterns of [
+      ['apps/**', 'apps/web'],
+      ['apps/web', 'apps/**'],
+      ['**', 'apps/*'],
+    ]) {
+      const world = fakeWorld({
+        files: { '/p/apps/web/package.json': '{}', '/p/apps/web/sub/package.json': '{}' },
+      });
+      const calls: string[] = [];
+      const ports = {
+        ...world.ports,
+        fs: {
+          ...world.ports.fs,
+          list: async (path: string) => {
+            calls.push(path);
+            return world.ports.fs.list(path);
+          },
+        },
+      };
+      const packages = await valueOfOp(readWorkspacePackages('/p', patterns, ports));
+      expect(packages.map((item) => item.folder)).toStrictEqual(['apps/web', 'apps/web/sub']);
+      expect(calls).toStrictEqual([...new Set(calls)]);
+    }
+  });
+
+  it('[APL-29] invalid names cannot supply a scope or a linked package', () => {
+    for (const name of ['.', '..', '.hidden', '_hidden', '@team/..', '@../doors']) {
+      const placement = chooseAirlockPlacement(
+        facts({
+          packages: [{ folder: 'libs/airlocks', name, isApp: false }],
+        }),
+      );
+      expect(placement).toMatchObject({
+        folder: 'libs/airlocks',
+        name: undefined,
+        isLinked: false,
+      });
+      expect(airlocksLine(placement)).toBe(
+        'init: airlocks = libs/airlocks (evidence: an existing airlocks package; its package.json has no valid name, so files import it by relative path)',
+      );
+      expect(chooseAirlockPlacement(facts({ manifest: { name } }))).toMatchObject({
+        name: '@workspace/airlocks',
+      });
+    }
+    for (const name of ['doors', '@team/doors']) {
+      expect(
+        chooseAirlockPlacement(
+          facts({
+            packages: [{ folder: 'libs/airlocks', name, isApp: false }],
+          }),
+        ),
+      ).toMatchObject({ name, isLinked: true });
+    }
+  });
 });

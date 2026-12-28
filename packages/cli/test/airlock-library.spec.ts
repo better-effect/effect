@@ -2,10 +2,12 @@ import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { ScriptTarget, transpileModule } from 'typescript';
+import { writeManifest } from '../src/deps-manifest.ts';
 import { ensureAirlockLibrary } from '../src/airlock-library.ts';
 import { applyDependencies } from '../src/deps.ts';
 import { ExitCode } from '../src/exit-codes.ts';
-import { generateModules } from '../src/generate.ts';
+import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Ports } from '../src/ports.ts';
 import { fixUnknownFailure } from '../src/repair-fixes.ts';
 import { repairLoop } from '../src/repair.ts';
@@ -159,6 +161,34 @@ function installingStages(
       install: args[3]?.install ?? true,
     }),
     applyDependencies: valuedOp(applyDependencies),
+  };
+}
+
+function expectParseable(source: string): void {
+  const result = transpileModule(source, {
+    fileName: APP_MAIN, reportDiagnostics: true, compilerOptions: { target: ScriptTarget.ES2022 },
+  });
+  expect(result.diagnostics).toStrictEqual([]);
+}
+
+function racingPorts(world: FakeWorld, target: string): Ports {
+  const { fs } = world.ports;
+  return {
+    ...world.ports,
+    fs: {
+      ...fs,
+      exists: async (path) => {
+        const present = await fs.exists(path);
+        if (!present && path === target) world.files.set(path, 'user text');
+        return present;
+      },
+      createText: async (path, content) => {
+        if (world.files.has(path)) {
+          return Promise.reject(Object.assign(new Error('already exists'), { code: 'EEXIST' }));
+        }
+        return fs.writeText(path, content);
+      },
+    },
   };
 }
 
@@ -526,6 +556,368 @@ describe('airlock library', () => {
     expect(JSON.parse(world.files.get('/p/apps/team/web/package.json') ?? 'null')).toStrictEqual({
       name: 'web',
       dependencies: { '@team/doors': '*' },
+    });
+  });
+
+  it('[ALB-18] unrelated spellings, computed expressions and local loaders are inert', async () => {
+    const literal = "'../../../airlocks/unknown.ts'";
+    const call = `require(${literal})`;
+    for (const source of [
+      `declare module ${literal} { export const id: string; }`,
+      "import 'airlocks/unknown';", "import 'libs/airlocks/src/unknown';",
+      "import '../../../@acme/airlocks/unknown';", "import '@else/airlocks/unknown';",
+      `client.${call}`, `client?.${call}`, `client['require'](${literal})`,
+      `function use(require) { return ${call} }`,
+      `const require = loader; ${call}`, `if (flag) { var require = loader; } ${call}`,
+      `enum require { one } ${call}`, `namespace require { export const id = 1 } ${call}`,
+      `import(${literal} + '.map')`, 'import("")', 'import(path)',
+      `const alias = require; alias(${literal})`, `const s = ${literal}; // ${call}`,
+      'void require; typeof require; other = require; export { require };',
+      `use(require); new require(${literal});`,
+    ]) {
+      const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: source } });
+      expect(await generateLibrary(project, [APP_MAIN], world.ports), source).toStrictEqual([]);
+      expect(world.writes, source).toStrictEqual([]);
+    }
+    const app = fakeWorld({ files: { [`/p/${APP_MAIN}`]: "import 'airlocks/unknown';" } });
+    expect(await generateModules(project, [APP_MAIN], app.ports)).toStrictEqual([]);
+    expect(app.writes).toStrictEqual([]);
+  });
+
+  it('[ALB-19] raw token spans preserve delimiters, comments and repeated references', async () => {
+    const path = '../../../airlocks/unknown.ts';
+    const name = '@acme/airlocks/unknown';
+    const refs = [
+      "import/* gap */{ A, B as C } from 'PATH';", "import * as ns from 'PATH';",
+      'import type { T } from "PATH";', "export type { T as U } from 'PATH';",
+      "import { promises } from 'node:fs';", "export * from 'PATH';",
+      "type Q = typeof import('PATH').A;", "type R = import('PATH').T;",
+      'interface Base extends ns.A {}', 'class Child extends ns.A implements T {}',
+      "type Union = (T | C) & { x?: ns.A };", "import fs = require('PATH');",
+      "const value = require('PATH');", "void [import('PATH'), import(('PATH'))];",
+      "void import(('PATH' as const)! satisfies string);", 'void import(`PATH`);',
+      "void import('PATH').then(() => import('PATH'));", "import '@acme/airlocks/unknown';",
+    ].join('\r\n');
+    const before = `import '../../../airlocks/unk\\u006eown.ts';\r\n${refs.replaceAll('PATH', path)}`;
+    const after = `import '@acme/airlocks/unknown';\r\n${refs.replaceAll('PATH', name)}`;
+    const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: before } });
+    await generateLibrary(project, [APP_MAIN], world.ports);
+    expect(world.files.get(`/p/${APP_MAIN}`)).toBe(after);
+    expectParseable(after);
+    const writes = [...world.writes];
+    await generateLibrary(project, [APP_MAIN], world.ports);
+    expect(world.writes).toStrictEqual(writes);
+  });
+
+  it('[ALB-20] an unrelated named call cannot add a root dependency', async () => {
+    const world = fakeWorld({
+      files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT,
+        '/p/package.json': '{}', '/p/start.ts': "client.require('@acme/airlocks/unknown');" },
+    });
+    await generateLibrary(project, [APP_MAIN, 'start.ts'], world.ports);
+    expect(world.files.get('/p/package.json')).toBe('{}');
+  });
+
+  it('[ALB-21] unlinked paths are encoded for the original delimiter and for repair', async () => {
+    for (const [parent, quote, encoded] of [
+      ['team`s', '`', 'team\\`s'],
+      ["team's", "'", "team\\'s"], ['the "team"', '"', 'the \\"team\\"'],
+    ] as const) {
+      const workspaces = [`${parent}/*`, `!${parent}/airlocks`];
+      const target = { ...project, packageJSON: { name: '@acme/root', workspaces } };
+      const statement = (path: string): string => quote === '`'
+        ? `void import(${quote}${path}${quote});`
+        : `import ${quote}${path}${quote};`;
+      const source = statement('../../../airlocks/unknown.ts');
+      expectParseable(source);
+      const world = fakeWorld({ files: { [`/p/${APP_MAIN}`]: source } });
+      await generateLibrary(target, [APP_MAIN], world.ports);
+      const expected = statement(`../../../${encoded}/airlocks/src/unknown.ts`);
+      expect(world.files.get(`/p/${APP_MAIN}`)).toBe(expected);
+      expectParseable(expected);
+      const writes = [...world.writes];
+      await generateLibrary(target, [APP_MAIN], world.ports);
+      expect(world.writes).toStrictEqual(writes);
+    }
+    const at = locate(CLASSIFY_SOURCE, '=> cause');
+    const fixed = fixUnknownFailure(CLASSIFY_SOURCE, [{
+      file: APP_MAIN, line: at.line, column: at.column + 3, code: 2322,
+      message: "Type 'unknown' is not assignable to type 'FetchFailed'.",
+    }], {
+      file: APP_MAIN, importStyle: 'packages', extension: '.ts',
+      airlocks: { ...library, isLinked: false, moduleFolder: "team's/airlocks/src" },
+    });
+    expectParseable(fixed.text ?? '');
+    expect(fixed.text).toContain("from '../../../team\\'s/airlocks/src/unknown.ts';");
+  });
+
+  it('[ALB-22] invalid dependency maps leave the entire app manifest untouched', async () => {
+    const path = '/p/apps/api/package.json';
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+      for (const value of [['keep'], 'keep', null]) {
+        const original = JSON.stringify({ [field]: value });
+        const world = fakeWorld({ files: { ...LINKED_WORLD, [path]: original, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+        const changed = await generateLibrary(project, [APP_MAIN], world.ports);
+        expect(changed).not.toContain('apps/api/package.json');
+        expect(world.files.get(path)).toBe(original);
+      }
+    }
+  });
+
+  it('[ALB-23] an addition preserves unrelated empty overrides', async () => {
+    const path = '/p/apps/api/package.json';
+    const original = { name: 'api', pnpm: { overrides: {} }, scripts: { test: 'test' } };
+    const world = fakeWorld({ files: { ...LINKED_WORLD, [path]: JSON.stringify(original),
+      '/p/pnpm-lock.yaml': '', [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+    await generateLibrary(project, [APP_MAIN], world.ports);
+    expect(JSON.parse(world.files.get(path) ?? 'null')).toStrictEqual({
+      ...original, dependencies: { '@acme/airlocks': 'workspace:*' },
+    });
+  });
+
+  it('[ALB-24] reject redirects before any create or importer edit', async () => {
+    for (const dir of ['/p/libs', '/p/libs/airlocks', '/p/libs/airlocks/src']) {
+      const world = fakeWorld({ files: {
+        ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT, [`${dir}/keep`]: 'user text',
+      } });
+      const ports: Ports = {
+        ...world.ports,
+        fs: { ...world.ports.fs, realpath: async (path) => Promise.resolve(path === dir ? '/outside' : path) },
+      };
+      await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(world.writes).toStrictEqual([]);
+      expect(world.files.get(`/p/${APP_MAIN}`)).toBe(RELATIVE_IMPORT);
+      if (dir.endsWith('/src')) continue;
+      await expect(valueOfOp(ensureAirlockLibrary(project, [
+        { module: 'airlocks/unknown.ts', path: 'libs/airlocks/src/unknown.ts', status: 'present' },
+      ], [APP_MAIN], ports))).rejects.toThrow();
+      expect(world.writes).toStrictEqual([]);
+    }
+  });
+
+  it('[ALB-25] a concurrent module survives and is reported as present', async () => {
+    const target = '/p/libs/airlocks/src/unknown.ts';
+    const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+    const ports = racingPorts(world, target);
+    const result = await generateModules(project, [APP_MAIN], ports);
+    expect(world.files.get(target)).toBe('user text');
+    expect(result).toStrictEqual([{ module: 'airlocks/unknown.ts', path: target.slice(3), status: 'present' }]);
+    expect(await generateModules(project, [APP_MAIN], ports)).toStrictEqual(result);
+    expect(world.writes).not.toContain(target);
+  });
+
+  it('[ALB-26] a concurrent manifest stops linking and survives the retry', async () => {
+    const target = '/p/libs/airlocks/package.json';
+    const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+    const ports = racingPorts(world, target);
+    const generated = await generateModules(project, [APP_MAIN], ports);
+    await expect(valueOfOp(ensureAirlockLibrary(project, generated, [APP_MAIN], ports))).rejects.toThrow();
+    expect(world.files.get(target)).toBe('user text');
+    expect(await valueOfOp(ensureAirlockLibrary(project, generated, [APP_MAIN], ports))).toStrictEqual([]);
+    expect(world.files.get('/p/apps/api/package.json')).toBe(LINKED_WORLD['/p/apps/api/package.json']);
+    expect(world.writes).not.toContain(target);
+  });
+
+  it('[ALB-27] only a real override removal prunes the empty holder', async () => {
+    const path = '/p/package.json';
+    for (const [overrides, expected] of [
+      [{}, { pnpm: { overrides: {} } }],
+      [{ effect: '1' }, {}],
+      [{ effect: '1', other: '2' }, { pnpm: { overrides: { other: '2' } }],
+    ] as const) {
+      const original = { pnpm: { overrides } };
+      const text = JSON.stringify(original);
+      const world = fakeWorld({ files: { [path]: text } });
+      await valueOfOp(writeManifest(path, text, original, {
+        packageJsonPath: 'package.json',
+        changes: [{ name: 'effect', field: 'pnpm.overrides', action: 'removed', spec: '1' }],
+        install: false,
+      }, world.ports));
+      expect(JSON.parse(world.files.get(path) ?? 'null')).toStrictEqual(expected);
+    }
+  });
+
+  it('[ALB-28] existing invalid package names preserve bytes and use relative imports', async () => {
+    for (const name of ['..', '.hidden', '_hidden']) {
+      const path = '/p/libs/airlocks/package.json';
+      const original = JSON.stringify({ name });
+      const world = fakeWorld({ files: { ...LINKED_WORLD, [path]: original, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+      expect(await generateLibrary(project, [APP_MAIN], world.ports)).toStrictEqual([]);
+      expect(world.files.get(path)).toBe(original);
+      expect(world.files.get(`/p/${APP_MAIN}`)).toBe("import { UnknownFailure } from '../../../libs/airlocks/src/unknown.ts';");
+      expect(world.files.get('/p/apps/api/package.json')).toBe(LINKED_WORLD['/p/apps/api/package.json']);
+    }
+  });
+
+  it('[ALB-29] a dangling parent or a rejected create stops before import edits', async () => {
+    for (const dangling of [true, false]) {
+      const world = fakeWorld({ files: { ...LINKED_WORLD, [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+      const ports: Ports = {
+        ...world.ports,
+        fs: {
+          ...world.ports.fs,
+          realpath: async (path) => dangling && path === '/p/libs'
+            ? Promise.reject(Object.assign(new Error('dangling'), { code: 'ENOENT' }))
+            : Promise.resolve(path),
+          entryExists: async (path) => Promise.resolve(path === '/p/libs'),
+          createText: async () => Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' })),
+        },
+      };
+      await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(world.writes).toStrictEqual([]);
+      expect(world.files.get(`/p/${APP_MAIN}`)).toBe(RELATIVE_IMPORT);
+      expect(await generateLibrary(project, [APP_MAIN], world.ports)).toContain('libs/airlocks/package.json');
+    }
+  });
+
+  describe('generated helper and library imports', () => {
+    it('[ALB-30] linked event-log imports the library and the root keeps its dependency on retry', async () => {
+      const world = fakeWorld({ files: {
+        ...LINKED_WORLD, '/p/package.json': '{}', '/p/pnpm-lock.yaml': '',
+        [`/p/${APP_MAIN}`]: "import '../../../src/migrated/event-log.ts';",
+      } });
+      const run = async (): Promise<readonly string[]> => generateLibrary(project, [APP_MAIN], world.ports);
+      expect(await run()).toContain('package.json');
+      const helper = '/p/src/migrated/event-log.ts';
+      const text = world.files.get(helper);
+      expect(text).toContain("import type { DatabaseFailure } from '@acme/airlocks/sql-failures';");
+      expect(text).not.toContain('../../airlocks/');
+      expect(world.files.has('/p/libs/airlocks/src/sql-failures.ts')).toBe(true);
+      expect(world.files.has('/p/airlocks/sql-failures.ts')).toBe(false);
+      for (const path of ['/p/package.json', '/p/apps/api/package.json']) {
+        expect(world.files.get(path)).toContain('"@acme/airlocks": "workspace:*"');
+      }
+      const writes = [...world.writes];
+      expect(await run()).toStrictEqual([]);
+      expect(world.writes).toStrictEqual(writes);
+      world.files.set('/p/package.json', '{}');
+      expect(await run()).toStrictEqual(['package.json']);
+      expect(world.files.get(helper)).toBe(text);
+      expect(world.writes.filter((path) => path === helper)).toHaveLength(1);
+    });
+
+    it('[ALB-31] unlinked event-log reaches the library from the helper folder', async () => {
+      for (const extension of ['.ts', '.js', ''] as const) {
+        const world = fakeWorld({ files: {
+          ...UNLINKED_WORLD, '/p/package.json': '{}',
+          [`/p/${APP_MAIN}`]: "import '../../../src/migrated/event-log.ts';",
+        } });
+        const target = { ...project, extension };
+        await generateLibrary(target, [APP_MAIN], world.ports);
+        expect(world.files.get('/p/src/migrated/event-log.ts')).toContain(
+          `import type { DatabaseFailure } from '../../libs/airlocks/src/sql-failures${extension}';`,
+        );
+        expect(world.files.has('/p/libs/airlocks/src/sql-failures.ts')).toBe(true);
+        expect(world.files.has('/p/airlocks/sql-failures.ts')).toBe(false);
+        expect(world.files.get('/p/package.json')).toBe('{}');
+        expect(world.files.get('/p/apps/api/package.json')).toBe(UNLINKED_WORLD['/p/apps/api/package.json']);
+        const writes = [...world.writes];
+        expect(await generateLibrary(target, [APP_MAIN], world.ports)).toStrictEqual([]);
+        expect(world.writes).toStrictEqual(writes);
+      }
+    });
+
+    it('[ALB-32] [regression] a single app retains the complete event-log template', async () => {
+      const world = fakeWorld({ files: {
+        '/p/package.json': '{}', '/p/start.ts': "import './src/migrated/event-log.ts';",
+      } });
+      expect(await generateLibrary(project, ['start.ts'], world.ports)).toStrictEqual([]);
+      const text = world.files.get('/p/src/migrated/event-log.ts');
+      expect(text).toBe(TEMPLATES['src/migrated/event-log.ts'].text(project));
+      expect(text).toContain("from '../../airlocks/sql-failures.ts';");
+      expect(world.files.has('/p/airlocks/sql-failures.ts')).toBe(true);
+      expect(world.files.get('/p/package.json')).toBe('{}');
+      const writes = [...world.writes];
+      await generateLibrary(project, ['start.ts'], world.ports);
+      expect(world.writes).toStrictEqual(writes);
+    });
+
+    it('[ALB-33] changed library modules keep siblings and convert only root references', async () => {
+      const file = 'libs/airlocks/src/pg.ts';
+      const manifest = '{"name":"@team/doors"}';
+      const sibling = "import './sql-failures.ts';\nimport './sql-failures';\n";
+      const world = fakeWorld({ files: {
+        ...LINKED_WORLD, '/p/libs/airlocks/package.json': manifest, '/p/package.json': '{}',
+        [`/p/${file}`]: `${sibling}import '../../../airlocks/unknown.js';`,
+      } });
+      await generateLibrary(project, [file], world.ports);
+      expect(world.files.get(`/p/${file}`)).toBe(`${sibling}import './unknown.js';`);
+      expect(world.files.get('/p/libs/airlocks/package.json')).toBe(manifest);
+      expect(world.files.get('/p/package.json')).toBe('{}');
+      for (const id of ['unknown', 'sql-failures']) {
+        expect(world.files.has(`/p/libs/airlocks/src/${id}.ts`)).toBe(true);
+      }
+      const writes = [...world.writes];
+      await generateLibrary(project, [file], world.ports);
+      expect(world.writes).toStrictEqual(writes);
+    });
+
+    it('[ALB-34] upgrade records the root helper dependency during generation and after repair', async () => {
+      const source = "import '../../../src/migrated/event-log.ts';";
+      for (const afterRepair of [true, false]) {
+        const log: string[] = [];
+        const world = monorepoUpgradeWorld(log, afterRepair ? 'export {};' : source);
+        const stages = installingStages(log, afterRepair ? [] : [APP_MAIN]);
+        const repair: UpgradeStages['repair'] = async () => {
+          await world.ports.fs.writeText(inSrc(APP_MAIN), `${source}\n${NAMED_IMPORT}`);
+          return {
+            rounds: 1, changedFiles: [APP_MAIN], remaining: [],
+            unknownFailureSites: [{ file: APP_MAIN, line: 2 }], exitCode: 0,
+          };
+        };
+        const options = { ...FAKE_BASE, install: true, stages: afterRepair ? { ...stages, repair } : stages };
+        expect(await valueOfOp(upgrade(options, installPorts(world, [])))).toBe(ExitCode.OK);
+        expect(world.files.get(inSrc('package.json'))).toContain('"@acme/airlocks": "workspace:*"');
+        expect(world.files.get(inSrc('src/migrated/event-log.ts'))).toContain(
+          "from '@acme/airlocks/sql-failures';",
+        );
+        expect(formattedArgs(world).flat()).toContain(inSrc('package.json'));
+      }
+    });
+
+    it('[ALB-35] a redirected single-app folder stops creation even inside the root', async () => {
+      const world = fakeWorld({ files: { [`/p/${APP_MAIN}`]: RELATIVE_IMPORT } });
+      const ports: Ports = {
+        ...world.ports,
+        fs: { ...world.ports.fs, realpath: async (path) =>
+          Promise.resolve(path === '/p/airlocks' ? '/p/other' : path) },
+      };
+      await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(world.writes).toStrictEqual([]);
+    });
+
+    it('[ALB-36] repair inside a linked library imports a sibling', () => {
+      const file = 'libs/airlocks/src/pg.ts';
+      const at = locate(CLASSIFY_SOURCE, '=> cause');
+      const fixed = fixUnknownFailure(CLASSIFY_SOURCE, [{
+        file, line: at.line, column: at.column + 3, code: 2322,
+        message: "Type 'unknown' is not assignable to type 'FetchFailed'.",
+      }], { file, importStyle: 'packages', extension: '.ts', airlocks: library });
+      expect(fixed.text).toContain("from './unknown.ts';");
+    });
+
+    it('[ALB-37] retry links an intact helper after the later SQL create failed', async () => {
+      const world = fakeWorld({ files: {
+        ...LINKED_WORLD, '/p/package.json': '{}',
+        [`/p/${APP_MAIN}`]: "import '../../../src/migrated/event-log.ts';",
+      } });
+      const helper = '/p/src/migrated/event-log.ts';
+      const ports: Ports = {
+        ...world.ports,
+        fs: {
+          ...world.ports.fs,
+          createText: async (path, text) => path === helper
+            ? world.ports.fs.writeText(path, text)
+            : Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' })),
+        },
+      };
+      await expect(generateLibrary(project, [APP_MAIN], ports)).rejects.toThrow();
+      expect(world.writes).toStrictEqual([helper]);
+      expect(world.files.get('/p/package.json')).toBe('{}');
+      expect(world.files.get(helper)).toContain("from '@acme/airlocks/sql-failures';");
+      expect(await generateLibrary(project, [APP_MAIN], world.ports)).toContain('package.json');
+      expect(world.files.has('/p/libs/airlocks/src/sql-failures.ts')).toBe(true);
+      expect(world.writes.filter((path) => path === helper)).toHaveLength(1);
     });
   });
 });
