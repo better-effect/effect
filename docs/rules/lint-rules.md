@@ -628,7 +628,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
 
 - An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is
-  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span
+  - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `withSpan('name', x)` only for an extra span
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
