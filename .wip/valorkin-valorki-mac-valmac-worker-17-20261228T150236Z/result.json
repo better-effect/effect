@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T150236Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 8 requests changes on #2090. Six correctness findings affect unrelated pipes, returned runners, consumed results, type-only bindings, shadowed core imports and wrapped keys. Return to planning before the two new RED specs and red review.",
+  "verification": "I compared inputs/issue.md and handler comment 8153437288 with inputs/diff.patch at 54b61a4777, the proof patch, CLI generate.ts and types.ts, the lint binding and migrate-run helpers, kernel run-main.ts, D1 DL-325 and Q522. inputs/plan-base-check.txt exited 1 for #5289, which changed intake settings only. inputs/plan-proof.md reports 1,062 passing tests in 10 specs at 223f7fd30f. With NO_OWNERS corrected at 30e1935e11, inputs/target-runs/r1-1-tools-changed-lint.log exited 0 on 23 files with 0 findings. inputs/test-report-r1-2.md and inputs/test-runs/r1-2-{1,2}-review-2090.spec.ts.log show 52 of 78 rule cases and 11 of 12 CLI cases failed. AC1 upgrade should omit main. NM-01/02 and TR-13 pin absence and 15 recipes, reported passing in round 7 only. AC2 provided calls should import core and use deps. RMC-11/30/34 passed, but the probes show unsafe edits and missing reports. AC3 report.json should list NodeRuntime.runMain. RMC-32, MS-05, FM-08 and the site-key guard passed. AC4 unknown generation and local callers should stay intact. NM-03 is in the earlier trial. RMC-01–04 passed but C01–03 and C11–12 changed local calls. AC5 all gates should pass after regeneration. No full check ran.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
