@@ -20,7 +20,7 @@ Package fate: `ai-docs` is not a library: a private cookbook of runnable example
 
 ## Recipe
 
-```ts
+```ts reference
 import { oc } from '@orpc/contract';
 import { z } from 'zod/mini';
 
@@ -101,7 +101,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { z } from 'zod/mini';
 
 export const UserId = z.uuid().brand<'UserId'>();
@@ -234,7 +234,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { ORPCError, os } from '@orpc/server';
 import { reveal, type Redacted } from '@better-effect/config';
 import { timingSafeEqual } from 'node:crypto';
@@ -256,7 +256,7 @@ export const makeRequireUser = (opts: { token: Redacted<string>; devUser: User }
   });
 ```
 Hono spelling of the same check:
-```ts
+```ts reference
 import { bearerAuth } from 'hono/bearer-auth';
 app.use('/users/*', bearerAuth({ verifyToken: async (t, c) => { const ok = same(t, reveal(token)); if (ok) c.set('user', devUser); return ok; } }));
 ```
@@ -301,7 +301,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, type Op } from '@better-effect/core';
 import type { Kysely } from 'kysely';
 import { trace } from '@opentelemetry/api';
@@ -444,7 +444,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { implement } from '@orpc/server';
 import { opHandler } from './airlocks/orpc-server.ts'; // assumed spelling, Q-C21-01
 import { op, orElse, NamedError } from '@better-effect/core';
@@ -558,7 +558,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op } from '@better-effect/core';
 import { z } from 'zod/mini';
 // gqlOp, GqlTransport, GqlFailure, GqlMiddleware, mapRequest, httpTransport: app-owned recipe, see graphql/index
@@ -663,7 +663,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, ok, err, all, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 import { withSpan } from '@better-effect/opentelemetry';
@@ -766,7 +766,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, ok, err, all, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 
@@ -866,7 +866,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { retry, exponential } from '@better-effect/schedule';
 import { recover } from '@better-effect/core';
 // GqlFailure = GqlResponseError | GqlTransportError | ParseError (graphql/index); the two app-defined
@@ -968,7 +968,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
@@ -1063,7 +1063,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, NamedError } from '@better-effect/core';
 import { fallback } from '@better-effect/schedule'; // N-C09-01
 import { withSpan } from '@better-effect/opentelemetry';
@@ -1145,7 +1145,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, settle, NamedError, type Op } from '@better-effect/core';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01
 import type { LanguageModel } from 'ai';
@@ -1187,7 +1187,7 @@ export const getInventory = tool({
 export const productTools = { SearchProducts: searchProducts, GetInventory: getInventory };
 ```
 Handing tools to a model: convert each `input` to JSON Schema (`@valibot/to-json-schema` or `@standard-community/standard-json`), pass name, description and schema to the SDK's tool list, and execute calls with `run(tool.run(decoded), deps, { signal })`. `failureMode: 'error'` (the default) is "let the failure propagate"; `failureMode: 'return'` is `settle`:
-```ts
+```ts reference
 const execute = async (t: typeof searchProducts, raw: unknown, deps: {}, signal: AbortSignal) => {
   const input = z.parse(t.input, raw);
   const r = await use(settle(t.run(input), deps, { signal })); // { kind: 'ok' | 'failure' | 'defect' | 'aborted', … }
@@ -1195,7 +1195,7 @@ const execute = async (t: typeof searchProducts, raw: unknown, deps: {}, signal:
 };
 ```
 The service itself:
-```ts
+```ts reference
 export const answer = (question: string) =>
   op<{ errors: AiFailure; deps: { model: LanguageModel; tools: typeof productTools } }>('answer')(async ({ use, deps }) => {
     // tools: the SDK tool map; build each entry from deps.tools with toTool (C07, N-C07-04)
@@ -1256,7 +1256,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { op, NamedError } from '@better-effect/core';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01
 import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from 'ai';
@@ -1345,7 +1345,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { z } from 'zod/mini';
 
 export const LaunchPlan = z.object({
@@ -1409,7 +1409,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 ## Recipe
 
-```ts
+```ts reference
 import { DurableObject } from 'cloudflare:workers';
 import { op, run } from '@better-effect/core';
 import { z } from 'zod/mini';
