@@ -6,7 +6,7 @@
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
+ * Runtime exports: 15 (no export limit, DL-356). Type-only exports: 20.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -164,6 +164,12 @@ export type Spacing<E, A> =
   | { readonly delay?: number; readonly policy?: never }
   | { readonly delay?: never; readonly policy?: Policy<E, A> };
 
+/**
+ * The default reader of the `retryAfter` option of `retry` (CC-15: a named default): the failure's
+ * own `retryAfter` field, in ms, when it is a non-negative finite number, else `undefined`.
+ */
+export declare const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
 /** Options of `retry` (the `RetryOptions` type of the conversion ledger). */
 export type RetryOptions<A, E> = Spacing<E, A> & {
   /**
@@ -187,9 +193,10 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
    * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
    * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
-   * to a retry with no policy. Default: the failure's own `retryAfter` field when it is a
-   * non-negative finite number, else no hint. `false` turns the hint off.
-   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfter`, and whether a hint is capped.
+   * to a retry with no policy. Default: `DEFAULT_RETRY_AFTER`, which reads the failure's own
+   * `retryAfter` field when it is a non-negative finite number, else gives no hint.
+   * `false` turns the hint off.
+   * ⚑ Q-API-schedule-08: DL-168 decided the field name `retryAfter`; whether a hint is capped is open.
    */
   readonly retryAfter?: false | ((error: E) => number | undefined);
   /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */
