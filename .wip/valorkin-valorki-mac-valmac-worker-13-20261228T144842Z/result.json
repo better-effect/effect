@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T144842Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "The plan answers plan review round 11: both algorithms compare the clock with the due time from the saved origin, with no allowance, so an earlier reading is refused and the due reading is admitted. LMR-32, LMR-33 and LMS-35 are new, and LMR-26 has corrected times. The merge part is unchanged.",
+  "verification": "Read: the issue, the verdict of plan review round 11, the PR diff of the limiter and its specs, and the earlier proof patch. inputs/plan-base-check.txt: exit code 0, no listed file changed on main since the old Base; the new Base is 53c0a9a2cc. inputs/changed-lint.txt: 1 file, 0 findings. inputs/test-report-r1.md, on 5795deff0a with the new draft and all test code: 35 + 36 + 10 + 12 = 93 cases, 0 failed. inputs/test-report-r1-2.md, the cases of this round without the draft: LMR-26, LMR-32, LMR-33 and LMS-35 fail, no other case fails. inputs/target-runs/r2-1-schedule-typecheck.log: exit 0. inputs/target-runs/r2-2-tools-changed-lint.log: exit 0, 18 files, 0 findings. Both targets held the draft and the four cases of this round, not the test code of rounds 9 and 11. The table 'Scenario and evidence for each criterion' of the plan gives the caller scenario, the expected result and the cases for each of the 15 criteria. Not run: the draft on the newest main or on the merged tree, the generators, the reviewer's own 48 probes and the whole pnpm check.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/test-code.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md"
+    ],
+    "offPath": []
+  }
+}
