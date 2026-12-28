@@ -557,7 +557,7 @@ describe('sync/channel', () => {
   });
 });
 
-describe('sync/channel', () => {
+describe('sync/channel part 2', () => {
   it('[B-TxQueue-coreconc05-06] a batch takes the buffer and a zero max takes nothing', () => {
     const five = channel<number>(5);
     for (const value of [1, 2, 3, 4, 5]) expect(five.trySend(value)).toBe(true);
