@@ -1,5 +1,5 @@
 import { op } from '@better-effect/core';
-import type { Op, OpContext } from '@better-effect/core';
+import type { Op, OpContext, RunContext } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { addAbortListener } from 'node:events';
 import { observe } from '../../kernel/test/support/probes.ts';
@@ -225,15 +225,16 @@ describe('cache/memo refresh abort', () => {
     expect(recorded.map.get(USER_KEY)).toStrictEqual({ kind: 'ok', value: GRACE, expiresAt: null });
   });
 
-  it('[MHD-267-1] a refresh that waits for its turn leaves after an abort event on its live signal', async () => {
+  it('[MHD-267-1] [regression] a refresh that waits for its turn leaves after an abort event on its live signal', async () => {
     const source = stubborn('ignores the signal');
     const m = memo(source.factory, { key: id });
     m.set('a', 'old');
     const signals: AbortSignal[] = [];
     const refresh = m.refresh('a');
-    const watched: Op<string> = async (deps, ctx) => {
+    const watched: Op<string> = async (...args) => {
+      const ctx: RunContext | undefined = args.at(-1);
       if (ctx?.signal !== undefined) signals.push(ctx.signal);
-      return await refresh(deps, ctx);
+      return await refresh(...args);
     };
     const first = start(m.refresh('a'));
     const second = start(watched);
