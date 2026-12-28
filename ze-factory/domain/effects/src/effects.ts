@@ -153,7 +153,7 @@ function firstRead(
     const g = await ctx.use(gathered(rerun.d, given));
     const recheck = () => gateBefore(d, currentRun(d, given), start, backed, true);
     if (isUnreadable(g)) {
-      return { end: (await ctx.use(recheck())) ?? unreadFirst(d, start, g, rerun.step) };
+      return { end: (await ctx.use(recheck())) ?? unreadFirst(d, start, g, rerun.pending) };
     }
     if (ownerOf(claimMarkersOf(g.snapshot.issueComments), given.run.runId).kind === 'lost') {
       const gone = await ctx.use(recheck());

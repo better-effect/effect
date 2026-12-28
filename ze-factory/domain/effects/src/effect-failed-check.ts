@@ -1,4 +1,4 @@
-import { checkStateOf, knownCheckWord } from '@better-effect/zf-model';
+import { checkStateOf, isoOf, knownCheckWord } from '@better-effect/zf-model';
 import type { PullCheck, ResultEffect, WorkState } from '@better-effect/zf-model';
 import { approvedVerdict } from '@better-effect/zf-process-rules';
 import type { LedgerEntry } from '@better-effect/zf-state';
@@ -10,6 +10,9 @@ const REVIEW_CHECKS: readonly string[] = Object.freeze([VERDICT_JOB, VERDICT_CHE
 const AGGREGATE_CHECK = 'CI';
 const LATEST = Number.POSITIVE_INFINITY;
 const EARLIEST = Number.NEGATIVE_INFINITY;
+const TIMESTAMP = Object.freeze(
+  /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u,
+);
 const UNPROVEN_WHY =
   'no proof that Verdict started before the success of review/verdict, so a re-run could repeat: read its log';
 const QUEUED_WHY = 'a QUEUED marker names this head: read the log of Verdict';
@@ -31,9 +34,15 @@ export function reviewOnlyFailure(
   return review && !other ? REVIEW_ONLY_WHY : undefined;
 }
 
+function isCalendarDay(day: string): boolean {
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(at) && isoOf(at).startsWith(day);
+}
+
 function timeOf(check: PullCheck, unread: number): number {
-  const at = Date.parse(check.at ?? '');
-  return Number.isFinite(at) ? at : unread;
+  const at = check.at ?? '';
+  const day = TIMESTAMP.exec(at)?.[1];
+  return day !== undefined && isCalendarDay(day) ? Date.parse(at) : unread;
 }
 
 function newestOf(

@@ -4,7 +4,7 @@ import type { PullSnapshot, StateError } from '@better-effect/zf-model';
 import { entryFor } from '@better-effect/zf-state';
 import { refsOf } from './effect-body.ts';
 import type { Gathered } from './effect-gather.ts';
-import { isFinalStale, markersLooked, rerunLooked } from './effect-look-back.ts';
+import { markersLooked, rerunLooked, staleOnce } from './effect-look-back.ts';
 import { currentRun } from './effect-own.ts';
 import { changedIntent, jobOf, landedEntry, pairEnd, unreadEnd } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
@@ -16,6 +16,7 @@ import { readLedger } from './ledger-safe.ts';
 export interface ResumedRerun {
   readonly d: EffectDeps;
   readonly seen: readonly PullSnapshot[];
+  readonly pending?: number;
   readonly step?: Step;
   readonly end?: EffectEnd | undefined;
 }
@@ -28,18 +29,20 @@ export function resumedRerun(
   return op<{ errors: StateError }>('effect-resumed-rerun')(async (ctx) => {
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
     const { effects } = i.result;
-    const index = effects.findIndex(
-      (_effect, n) => n >= start && entryFor(ledger, n).done === undefined,
-    );
-    const effect = effects[index];
+    const undone = (n: number): boolean => n >= start && entryFor(ledger, n).done === undefined;
+    const pending = effects.findIndex((each, n) => each.kind === 'rerun-verdict' && undone(n));
+    const effect = effects[pending];
     const seen: PullSnapshot[] = [];
-    if (effect?.kind !== 'rerun-verdict' || !entryFor(ledger, index).intent) return { d, seen };
-    const step: Step = { d, i, index, effect, ledger, run: currentRun(d, i) };
+    if (effect === undefined) return { d, seen };
+    const reader = staleOnce(d);
+    const next = effects.findIndex((_each, n) => undone(n));
+    if (next !== pending || !entryFor(ledger, pending).intent) return { d: reader, seen, pending };
+    const step: Step = { d, i, index: pending, effect, ledger, run: currentRun(d, i) };
     const sawPull = (pull: PullSnapshot): void => {
       seen.push(pull);
     };
-    const watched: EffectDeps = { ...d, budgets: { ...d.budgets, stale: 1 }, sawPull };
-    return { d: watched, seen, step, end: await ctx.use(changedIntent(step)) };
+    const watched: EffectDeps = { ...reader, sawPull };
+    return { d: watched, seen, pending, step, end: await ctx.use(changedIntent(step)) };
   });
 }
 
@@ -47,14 +50,20 @@ export function unreadFirst(
   d: EffectDeps,
   start: number,
   read: Unreadable,
-  step: Step | undefined,
+  pending: number | undefined,
 ): EffectEnd {
-  if (step === undefined || !isFinalStale(step.effect, read.unreadable)) {
+  if (pending === undefined || read.unreadable !== 'stale') {
     return unreadableEnd(d, start, read, false);
   }
-  const { index } = step;
   const { detail } = read;
-  return { kind: 'failed', index, cause: 'stale', retry: undefined, stop: undefined, detail };
+  return {
+    kind: 'failed',
+    index: pending,
+    cause: 'stale',
+    retry: undefined,
+    stop: undefined,
+    detail,
+  };
 }
 
 export function settleRerun(

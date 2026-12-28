@@ -25,7 +25,7 @@ import { detailOf } from './effect-detail.ts';
 import { pairProblem, rerunHeadOf } from './effect-failed-check.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { isFinalStale, lookBack } from './effect-look-back.ts';
+import { isFinalStale, lookBack, staleOnce } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
@@ -294,6 +294,16 @@ export function unreadEnd(s: Step, read: Unread): EffectEnd {
   return { ...end, cause: read.unreadable, retry };
 }
 
+function gatheredFor(s: Step): Op<Gathered | Unreadable> {
+  return gathered(s.effect.kind === 'rerun-verdict' ? staleOnce(s.d) : s.d, s.i);
+}
+
+function unreadStep(s: Step, read: Unreadable): EffectEnd {
+  return isFinalStale(s.effect, read.unreadable)
+    ? { ...failedEnd(s.index, 'stale'), ...detailed(read.detail) }
+    : unreadableEnd(s.d, s.index, read, true);
+}
+
 function contentBlocked(s: Step, why: string): Op<EffectEnd> {
   return op('effect-content-blocked')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(s.d, s.run));
@@ -517,8 +527,8 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
     }
     const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
-    const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
-    if (isUnreadable(g)) return { end: unreadableEnd(s.d, s.index, g, true) };
+    const g = s.known ?? (await ctx.use(gatheredFor(s)));
+    if (isUnreadable(g)) return { end: unreadStep(s, g) };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
     const before = s.i.result.effects.slice(0, s.index);

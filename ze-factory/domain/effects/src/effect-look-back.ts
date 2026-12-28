@@ -8,7 +8,7 @@ import { readBack } from './effect-back.ts';
 import { detailOf } from './effect-detail.ts';
 import { rerunSeen, resendProblem } from './effect-failed-check.ts';
 import type { Gathered } from './effect-gather.ts';
-import type { WriteFailure, WriteJob } from './effect-types.ts';
+import type { EffectDeps, WriteFailure, WriteJob } from './effect-types.ts';
 
 export interface Unread {
   readonly kind: 'unread';
@@ -91,6 +91,10 @@ function isSpent(job: WriteJob, error: TrackerError, count: number): boolean {
 
 export function isFinalStale(effect: ResultEffect, cls: FailureClass): boolean {
   return effect.kind === 'rerun-verdict' && cls === 'stale';
+}
+
+export function staleOnce(d: EffectDeps): EffectDeps {
+  return { ...d, budgets: { ...d.budgets, stale: 1 } };
 }
 
 export function lookBack(job: WriteJob): Op<Looked> {
