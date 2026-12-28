@@ -122,6 +122,10 @@ describe('old telemetry files: unit tests generated from this BDD description: G
     expect(look(path.join(folder, 'gone'), 7)).toBeUndefined();
     expect(look(path.relative(process.cwd(), folder), 7)).toBeUndefined();
     expect(look(link, 7)).toBeUndefined();
+    const long = path.join(folder, 'a'.repeat(300));
+    const tooLong = look(long, 7);
+    expect(tooLong).toHaveProperty('folder', long);
+    expect(tooLong).toHaveProperty('problem', expect.stringContaining('ENAMETOOLONG'));
     expect(existsSync(path.join(folder, old))).toBe(true);
     const refused = {
       ...FOLDER_SYSTEM,
