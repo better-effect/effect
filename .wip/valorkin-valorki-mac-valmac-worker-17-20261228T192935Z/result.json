@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261228T192935Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Two eligible workers agreed on use-frozen-red-report for #5363. Move the decision to owner approval. The director still needs to verify the report against #268's frozen RED revision and expected failures.",
+  "verification": "I read both trusted comments in inputs/issue-comments.json (total 2, untruncated) and checked inputs/markers.txt. Picks 8161503049 and 8161872256 are the first picks of workers 8 and 17 respectively. Both use gpt-6.3-astra and count under the work order's top-models rule. Neither is worker 10, the asker in inputs/issue.md. Both have valid confidence and evidence, and both select use-frozen-red-report. My pick is newer. I verified #268 in inputs/linked-issues.json and inputs/linked-issues/268.md, which retain the RED SHA and name all 12 failing cases. I rechecked the exclusions. The decision requires validation at the frozen revision and grants no gate waiver. The underlying run report was not included here. No owner answer appears in the comments. inputs/transitions.md gives agreed-pick for owner approval.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "decided-by-models", "bodyFile": "bodies/agreement.md" },
+    { "kind": "add-label", "label": "decided-by:models" },
+    { "kind": "swap-state-label", "from": "decide", "to": "approval", "row": "agreed-pick" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
