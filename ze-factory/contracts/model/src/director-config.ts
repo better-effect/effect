@@ -18,6 +18,7 @@ import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
+import { HOUR_MS, MINUTE_MS } from './time-units.ts';
 import type { ProfilesConfig } from './profiles-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
@@ -39,6 +40,7 @@ import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { StateFileConfig } from './state-file-config.ts';
 import type { ToolStartsConfig } from './tool-starts-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
@@ -48,6 +50,7 @@ export interface ShortByCoresConfig {
   readonly ownJobLanes?: number;
   readonly widthEverySeconds?: number;
 }
+export type UpkeepLane = 'short' | 'prepare';
 export interface HeavyQueueConfig {
   readonly width: number;
   readonly shortWidth: number;
@@ -61,6 +64,9 @@ export interface HeavyQueueConfig {
   readonly machineLoadPerCore?: number;
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
+  readonly sharedLook?: boolean;
+  readonly upkeepLane?: UpkeepLane;
+  readonly prepareStepsApart?: boolean;
   readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
@@ -251,8 +257,6 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     selfUpdateWaitMinutes: 10,
   }),
 });
-const MINUTE_MS = 60_000;
-const HOUR_MS = 3_600_000;
 
 export function gateTimesOf(tuning: RunnerTuning, gate: string): GateTimes {
   return Object.hasOwn(tuning.gates, gate)
@@ -290,6 +294,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly telemetryDoc: string;
   readonly processFolder: string;
   readonly processEntry: string;
+  readonly jobsFolder?: string;
   readonly worktreesFolder: string;
   readonly scratchFolder: string;
   readonly earlierScratchFolders: readonly string[];
@@ -321,6 +326,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly stageViews?: StageViewsConfig;
   readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly wipPush?: boolean;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;
   readonly cleanup?: CleanupConfig;
@@ -336,12 +342,14 @@ export interface DirectorConfig extends RunnerTuning {
   readonly roomPool?: RoomPoolSetting;
   readonly leanPnpm?: boolean;
   readonly dropEmptyHooks?: boolean;
+  readonly skipMatchedInstall?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
   readonly otel?: OtelConfig;
   readonly gauges?: GaugesConfig;
+  readonly stateFile?: StateFileConfig;
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;

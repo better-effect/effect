@@ -16,6 +16,7 @@
   "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
   "processFolder": "ai-sdlc",
   "processEntry": "AGENTS.md",
+  "jobsFolder": "ze-factory/jobs",
   "worktreesFolder": ".worktrees",
   "scratchFolder": "../.worktrees/runs",
   "earlierScratchFolders": ["ai-sdlc-scratchpad"],
@@ -61,7 +62,8 @@
     "parallel": 4,
     "trees": 3,
     "everySeconds": 15,
-    "maxAgeMinutes": 20
+    "maxAgeMinutes": 20,
+    "keepForRun": true
   },
   "roomPool": {
     "size": "auto",
@@ -73,10 +75,12 @@
     "loadPerCore": 2,
     "minFreeMemoryPercent": 10,
     "mendFirst": true,
-    "clone": true
+    "clone": true,
+    "cloneOnAsk": true
   },
   "leanPnpm": true,
   "dropEmptyHooks": true,
+  "skipMatchedInstall": true,
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -88,6 +92,7 @@
     "maxOpenPrs": 0,
     "softOpenPrs": 0,
     "planBuffer": 0,
+    "readyPlansPerPriority": 5,
     "latestFirst": true,
     "startedFirst": true
   },
@@ -97,7 +102,8 @@
     "serviceName": "zf-director",
     "sample": 1,
     "minSpanMs": 20,
-    "maxSpansPerSecond": 500
+    "maxSpansPerSecond": 500,
+    "removeFilesAfterDays": 0
   },
   "gauges": { "everySeconds": 15 },
   "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
@@ -142,6 +148,9 @@
       "eventEverySeconds": 60
     },
     "backgroundAgeSeconds": 600,
+    "sharedLook": true,
+    "upkeepLane": "prepare",
+    "prepareStepsApart": true,
     "keepPlacesMinutes": 30,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
@@ -191,7 +200,7 @@
     "nxFile": "nx.json"
   },
   "gateExecutor": {
-    "kind": "overflow",
+    "kind": "local",
     "maxLocalWaitSeconds": 300,
     "alwaysCi": ["clean-room"],
     "ciGates": [
@@ -208,7 +217,10 @@
     "limitMinutes": 20,
     "pollSeconds": 40,
     "readPriority": "must",
-    "shareReads": true
+    "shareReads": true,
+    "startNeedsJob": true,
+    "cancelLostRuns": true,
+    "backOffMinutes": 30
   },
   "sessionChecks": {
     "enabled": false,
@@ -264,7 +276,7 @@
       "command": ["pnpm", "nx", "run", "tools:export-migration"]
     },
     {
-      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations\\.md$)",
+      "when": "^(?:packages/lint/src/|docs/architecture/arc42/effect-deviations(?:-part2)?\\.md$)",
       "writes": [
         "docs/migration/effect-to-better-effect.md",
         "docs/agent-guide/llms-migration.txt"
@@ -305,11 +317,13 @@
       ],
       "lint-types-affected": [
         "^ai-sdlc/",
+        "^ze-factory/jobs/[^/]+/docs/",
         "^\\.changeset/",
         "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
       ],
       "red-lint-types": [
         "^ai-sdlc/",
+        "^ze-factory/jobs/[^/]+/docs/",
         "^\\.changeset/",
         "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
       ],
@@ -326,6 +340,7 @@
   "codeReview": { "redChecks": "runner" },
   "redCaseJudge": { "sharedIds": ["^packages/lint/test/(?:rules|kit)/"] },
   "healMainClone": false,
+  "wipPush": true,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "orderSpeed": {
@@ -333,7 +348,8 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
     "parallelRuns": true,
-    "requestSteps": ["install", "build-lint"]
+    "requestSteps": ["install", "build-lint"],
+    "keepUntouchedBuild": true
   },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
@@ -384,7 +400,8 @@
     "mergeMainInRun": true,
     "testsAfterMain": true
   },
-  "cleanup": { "removeMerged": true },
+  "cleanup": { "removeMerged": true, "passSeconds": 120 },
+  "stateFile": { "offLoop": true },
   "start": {
     "claimFirst": true,
     "claimOnReady": true,
@@ -504,7 +521,14 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
+  "intake": {
+    "runnerTakes": true,
+    "skipIdlePass": true,
+    "batch": 10,
+    "setsKinds": true,
+    "readsOnce": true,
+    "clearsEvents": false
+  },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,

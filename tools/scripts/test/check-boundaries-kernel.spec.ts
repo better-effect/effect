@@ -183,11 +183,11 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
+  it('[BK-08] [regression] cache and cli, whose src imports the kernel, list it only as a runtime dependency @DL-293', async () => {
     expect({
       cache: await kernelEntries('packages/cache/package.json'),
       cli: await kernelEntries('packages/cli/package.json'),
-    }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
+    }).toStrictEqual({ cache: KERNEL_AS_LIBRARY_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {

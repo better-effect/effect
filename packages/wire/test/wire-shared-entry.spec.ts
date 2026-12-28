@@ -73,7 +73,7 @@ describe('wire/shared entry', () => {
     expect(log).toStrictEqual(['acquire res', 'release res']);
   });
 
-  it('[B-LayerRef-coreconc02-01] [regression] with keep the second use ends with the same failure and builds nothing', async () => {
+  it('[WSE-01] [regression] B-LayerRef-coreconc02-01: with keep the second use ends with the same failure and builds nothing', async () => {
     const log: string[] = [];
     const { counter, res } = flakyResource(log);
     const app = wire({ res }, { onBuildFailure: 'keep' });
