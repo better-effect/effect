@@ -3,7 +3,6 @@ import path from 'node:path';
 import { causeOf, panic } from '@better-effect/core';
 import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
 import ts from 'typescript';
-import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
 import { readDeclarations } from './airlocks/api-report-io.ts';
 import { projectRootOf } from './api-report-settings.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
@@ -169,7 +168,7 @@ export function docVerdict(findings: readonly DocFinding[], scope: DocScope): Do
     return { failures: findings.map(({ text }) => text), warnings: [], notes: [] };
   }
   const folder = `packages/${project}/src/`;
-  if (!PUBLIC_ENTRIES.some((entry) => entry.startsWith(folder))) {
+  if (!Object.keys(publicExports).some((file) => file.startsWith(folder))) {
     return { failures: [], warnings: [], notes: [] };
   }
   const packageSourceTouched = changed.some((file) => file.startsWith(folder));
