@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261228T120109Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "commit-the-tests",
+  "summary": "RED not handed off: the director cannot update the lockfile offline. The three pr-size dependency edits are restored and listed in bodies/red-edits.md; the director found nothing to commit. Head 64b15285ff holds the case renames and is not pushed.",
+  "cause": "environment: the director's pnpm install --lockfile-only --offline fails in its supply-chain policy check with ERR_PNPM_NO_OFFLINE_META for @clack/core (~/Library/Caches/pnpm/v11/metadata-full/). The change adds only workspace links (core, kernel), no external dependency. The run 20261228T114413Z failed the same way on @clack/prompts. A person must fill that metadata cache or fix the director's install; a retry alone is likely to fail again.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/commit-the-tests.md",
+        "missing": "what to do when the lockfile update fails and the restored worktree is still reported as changed"
+      }
+    ]
+  }
+}
