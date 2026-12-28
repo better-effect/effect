@@ -18,7 +18,6 @@ import { returnedExpressions } from '../kit/scan.ts';
 import { guideURL } from '../mapping.ts';
 import { signalGaps } from './migrate-promise-interop/signal-note.ts';
 import { callbackReplacement } from './migrate-promise-interop/callback.ts';
-import type { CallbackOutcome } from './migrate-promise-interop/callback.ts';
 import { messagesOf } from '../catalogue.ts';
 import { childOf } from '../kit/node-guards.ts';
 
@@ -36,12 +35,6 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 const LIFTERS: ReadonlySet<string> = new Set(['tryPromise', 'try', 'promise', 'callback']);
-
-const CALLBACK_MESSAGES: Readonly<Record<CallbackOutcome, string>> = Object.freeze({
-  value: 'autoCallback',
-  failure: 'autoCallbackFailure',
-  defect: 'autoCallbackDefect',
-});
 
 function resolveCall(call: NodeRecord, bindings: Bindings): EffectMember | undefined {
   const callee = call['callee'];
@@ -160,7 +153,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
         }
         context.report({
           node,
-          messageId: CALLBACK_MESSAGES[result.outcome],
+          messageId: 'autoCallback',
           fix: replaceWith(call, result.text, false),
         });
       };

@@ -48,16 +48,11 @@ function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly s
   });
 }
 
-interface TypeRename {
-  readonly name: string;
-  readonly messageId: string;
-}
-
-const TYPE_NAMES: Readonly<Record<string, TypeRename>> = Object.freeze({
-  Effect: Object.freeze({ name: 'Op', messageId: 'autoEffectType' }),
-  Success: Object.freeze({ name: 'ValueOf', messageId: 'autoValueType' }),
-  Error: Object.freeze({ name: 'ErrorOf', messageId: 'autoErrorType' }),
-  Services: Object.freeze({ name: 'Deps', messageId: 'autoDepsType' }),
+const TYPE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  Effect: 'Op',
+  Success: 'ValueOf',
+  Error: 'ErrorOf',
+  Services: 'Deps',
 });
 
 function needsParens(call: NodeRecord): boolean {
@@ -285,8 +280,8 @@ export const migrateGenRule: YagniRule = Object.freeze(
         const [start, end] = rangeOf(record);
         context.report({
           node,
-          messageId: replacement.messageId,
-          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], replacement.name),
+          messageId: 'autoEffectType',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], replacement),
         });
       };
 

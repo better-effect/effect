@@ -42,11 +42,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoErrorTagRead: [
           'A failure is told apart by `name`, not by the old `_tag` field',
-          "Compare `name` in place of `_tag`, as in `e.name === 'Name'`; see `#tagged-errors`",
-        ],
-        autoErrorTagSwitch: [
-          'A failure is told apart by `name`, not by the old `_tag` field',
-          'Switch on `name` in place of `_tag`, as in `switch (e.name)`; see `#tagged-errors`',
+          "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
         ],
         noteErrorWire: [
           'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
@@ -67,19 +63,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoEffectType: [
         'The Effect type has a counterpart',
-        'Replace the Effect type with `Op<A, E, R>`; see `#generators`',
-      ],
-      autoValueType: [
-        'The Effect success type has a counterpart',
-        'Replace it with `ValueOf<typeof job>`; see `#generators`',
-      ],
-      autoErrorType: [
-        'The Effect error type has a counterpart',
-        'Replace it with `ErrorOf<typeof job>`; see `#generators`',
-      ],
-      autoDepsType: [
-        'The Effect services type has a counterpart',
-        'Replace it with `Deps<typeof job>`; see `#generators`',
+        'Replace the Effect type with `Op<A, E, R>` and read its parts with `ValueOf`, `ErrorOf` and `Deps`; see `#generators`',
       ],
       inlineSpec: [
         'The spec is written with type queries',
@@ -200,6 +184,10 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       fallbackMember: [
         '`{{api}}` has no automatic migration',
         'Rewrite `{{api}}` by hand; see `#{{anchor}}`',
+      ],
+      fallbackBareMember: [
+        '`{{api}}` is used as a value, and only a call of it migrates automatically',
+        'Write an arrow function that calls `{{api}}` with all its arguments, then run `better-effect check --fix` again; see `#{{anchor}}`',
       ],
       fallbackMemberWithReplacement: [
         '`{{api}}` has no automatic migration',

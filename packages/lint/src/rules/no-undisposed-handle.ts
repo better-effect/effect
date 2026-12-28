@@ -93,21 +93,20 @@ export const noUndisposedHandleRule: YagniRule = Object.freeze(
           if (kind !== 'const' && kind !== 'let' && kind !== 'var') return;
           const declarators = nodesOf(declaration['declarations']);
           const keywords = declarators.map((declarator) => keywordOf(declarator['init']));
-          const messageKeyword = keywords.find((keyword) => keyword !== undefined);
-          if (messageKeyword === undefined) return;
+          if (keywords.every((keyword) => keyword === undefined)) return;
           const keyword = keywords[0];
-          const messageId = messageKeyword === 'using' ? 'requireUsing' : 'requireAwaitUsing';
+          const fixable = kind === 'const' && keyword !== undefined && isFixable(declarators);
           const [start] = rangeOf(declaration);
-          if (kind === 'const' && keyword !== undefined && isFixable(declarators)) {
-            context.report({
-              node,
-              messageId,
-              fix: (fixer: Fixer) =>
-                fixer.replaceTextRange([start, start + 'const'.length], keyword),
-            });
-            return;
-          }
-          context.report({ node, messageId });
+          context.report({
+            node,
+            messageId: 'requireUsing',
+            ...(fixable
+              ? {
+                  fix: (fixer: Fixer) =>
+                    fixer.replaceTextRange([start, start + 'const'.length], keyword),
+                }
+              : {}),
+          });
         },
       };
     },

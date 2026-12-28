@@ -139,16 +139,8 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         "Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
       ],
       autoOp: [
-        'A standalone value is an op',
-        "Write `op('loadLimit')(async () => value)`; see `#combinators`",
-      ],
-      autoOpFailure: [
-        'A standalone failure is an op',
-        "Write `op('rejectOrder')(async ({ fail }) => fail(e))`; see `#combinators`",
-      ],
-      autoOpDefect: [
-        'A standalone defect is an op',
-        "Write `op('stopOnBadConfig')(async () => { throw e; })`; see `#combinators`",
+        'A standalone value, failure or defect is an op',
+        "Write `op<{ errors: E }>('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
       ],
       autoFlip: [
         '`flip` has no core counterpart',
@@ -188,11 +180,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoClockMover: [
           'TestClock moves with async mover calls',
-          'Write `await clock.advance(ms)`; see `#time`',
-        ],
-        autoClockSet: [
-          'TestClock moves with async mover calls',
-          'Write `await clock.set(time)`; see `#time`',
+          'Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`',
         ],
         autoParseDuration: [
           'This duration text is not a plain literal of the duration grammar',

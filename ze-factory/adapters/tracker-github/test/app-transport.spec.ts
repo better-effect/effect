@@ -91,7 +91,7 @@ async function gh(exec: Exec, args: readonly string[]): Promise<ExecOutput> {
   return done.kind === 'ok' ? done.value : panic(done);
 }
 
-describe('the transport of the App: unit tests generated from this BDD description: Given a runner with an App and a token of its user, When it calls GitHub, Then the calls go out with the token of the App in the environment of that one process, a refused token is made again once, the calls that only a user can do and the calls that GitHub refuses to an App go out with the token of the user, the budget and the pause of the user never touch those of the App, the budget steps hold for each login apart, and with no App each call goes out once with the arguments and the environment of a runner that knows no App', () => {
+describe('the transport of the App: unit tests generated from this BDD description: Given a runner with an App and a token of its user, When it calls GitHub, Then the calls go out with the token of the App in the environment of that one process, a refused token is made again once, the calls that only a user can do, a new pull request and the calls that GitHub refuses to an App go out with the token of the user, the budget and the pause of the user never touch those of the App, the budget steps hold for each login apart, and with no App each call goes out once with the arguments and the environment of a runner that knows no App', () => {
   it('[GHT-01] a call gets the App token in the environment and not in its arguments, and both variables are forgotten once (valid)', async () => {
     const rig = rigOf(() => FINE);
     rig.login.use(CONFIG);
@@ -122,8 +122,9 @@ describe('the transport of the App: unit tests generated from this BDD descripti
     expect(rig.calls).toHaveLength(0);
   });
 
-  it('[GHT-04] the merge queue, the update of a branch and the write check go to the user; other calls do not (valid, invalid)', () => {
+  it('[GHT-04] a new pull request, the merge queue, the update of a branch and the write check go to the user; other calls do not (valid, invalid)', () => {
     const user: readonly (readonly string[])[] = [
+      ['pr', 'create', '--title', 'x'],
       ['pr', 'merge', '7', '--auto'],
       ['api', 'graphql', '-f', 'query=mutation{enqueuePullRequest(input:{}){x}}'],
       ['api', '-X', 'PUT', 'repos/octo/repo/pulls/7/update-branch'],
@@ -132,7 +133,8 @@ describe('the transport of the App: unit tests generated from this BDD descripti
     ];
     expect(user.map(needsUser)).toStrictEqual(user.map(() => true));
     const app: readonly (readonly string[])[] = [
-      ['pr', 'create', '--title', 'pr merge'],
+      ['pr', 'ready', '7'],
+      ['pr', 'edit', '7', '--title', 'pr create'],
       ['api', 'graphql', '-f', 'query={viewer{login}}'],
       ['api', 'repos/octo/repo/pulls/7'],
       ['run', 'view', '9', '--log-failed'],
@@ -194,7 +196,7 @@ describe('the transport of the App: unit tests generated from this BDD descripti
     expect(lines[2]).toContain(`creator=${encodeURIComponent(BOT)}&`);
   });
 
-  it('[GHT-09] a missing key variable is not checked, no App gives no check, and the counter names the calls of the user (valid, invalid)', async () => {
+  it('[GHT-09] an empty key variable is told and not checked, no App gives no check, and the counter names the calls of the user (valid, invalid)', async () => {
     const calls: string[] = [];
     const exec: Exec = (call) => {
       calls.push(call.command);
@@ -207,7 +209,7 @@ describe('the transport of the App: unit tests generated from this BDD descripti
     expect(await run(login.checkApp('octo/repo'))).toStrictEqual(
       ok({
         kind: 'unchecked',
-        lines: ['GitHub App: not checked: the variable APP_KEY is empty'],
+        lines: ['GitHub App: the variable APP_KEY is empty, the user token sends the calls'],
       }),
     );
     const counter = ghCounter();

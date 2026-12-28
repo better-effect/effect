@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { FAKE_SHA, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { gate, setup, whyOf } from './support/gate-bench.ts';
+import type { FakeGit } from '@better-effect/zf-testkit';
+import { MAIN_SHA, gate, setup, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
 const FROZEN = 'f'.repeat(40);
 const SPEC = 'tools/test/x.spec.ts';
+const CHANGED = [SPEC, 'tools/test/y.spec.ts', 'docs/login.feature.md', 'src/a.ts'];
 const base = setup();
 const OWN = `${SAMPLE_MAIN_CLONE}|${FAKE_SHA}|${FROZEN},origin/main|true`;
 const ALL = `${SAMPLE_MAIN_CLONE}|${FAKE_SHA}|${FROZEN},origin/main|false`;
@@ -16,7 +18,7 @@ const MERGED_TREE = '5'.repeat(40);
 const HAND_TREE = '6'.repeat(40);
 
 function frozenRun(git: NonNullable<Setup['git']>): Setup {
-  return { input: { frozenSha: FROZEN }, git };
+  return { input: { frozenSha: FROZEN }, git: { changed: CHANGED, ...git } };
 }
 
 function mergeGit(patch: NonNullable<Setup['git']>): NonNullable<Setup['git']> {
@@ -27,7 +29,7 @@ function mergeGit(patch: NonNullable<Setup['git']>): NonNullable<Setup['git']> {
   };
 }
 
-describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08), the parents of a merge come from the parents member and a merge of three parents is a fault (GFP-10, GFP-11)', () => {
+describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08), the parents of a merge come from the parents member and a merge of three parents is a fault (GFP-10, GFP-11), a change that GREEN undid is no violation (GFP-20), and the text of the RED commit is no undo when it drops a change of main (GFP-21)', () => {
   it('[GFP-01] a GREEN own commit that changes a spec is a follow-up that names the spec and keeps the lines of main (invalid)', async () => {
     const { result } = await gate(
       frozenRun({
@@ -40,7 +42,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
       gate: 'frozen-paths',
       findings: [
         {
-          what: `GREEN changed frozen paths in commits since the RED commit fffffff: ${SPEC} (1111111). The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main. A commit that another person made is not yours to undo: end with blocked and name it in the question. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
+          what: `GREEN changed frozen paths in commits since the RED commit fffffff: ${SPEC} (1111111). The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main: a file with the text of the RED commit plus the changes of main passes this gate, although old commits touched it. A commit that another person made is not yours to undo: dispute the file. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
           logs: [],
           exit: undefined,
         },
@@ -79,7 +81,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     expect(source.result.kind).toBe('pass');
     const config = await gate({
       input: { frozenSha: FROZEN, commands: { ...base.input.commands, frozenPaths: ['^src/'] } },
-      git,
+      git: { changed: CHANGED, ...git },
     });
     expect(config.result).toMatchObject({ kind: 'follow-up', gate: 'frozen-paths' });
   });
@@ -235,5 +237,40 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     );
     expect(whyOf(hand.result)).toContain(`${SPEC} (2222222)`);
     expect(whyOf(hand.result)).toContain('A commit that another person made is not yours to undo');
+  });
+
+  it('[GFP-20] a spec that one commit changed and a later commit put back passes, also with main merged in between (valid)', async () => {
+    const { result } = await gate(
+      frozenRun({
+        commitLists: { [OWN]: [OWN_COMMIT], [ALL]: [OWN_COMMIT] },
+        changed: ['src/a.ts'],
+        changedBy: { [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC] },
+      }),
+    );
+    expect(result.kind).toBe('pass');
+  });
+
+  it('[GFP-21] a spec that differs from the RED commit plus main, or that both sides changed in one place, stays a violation, and so does a compare that git refuses (invalid, exceptional)', async () => {
+    const own = {
+      commitLists: { [OWN]: [OWN_COMMIT], [ALL]: [OWN_COMMIT] },
+      changedBy: { [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC], [`${HAND_TREE}..${FAKE_SHA}`]: [] },
+    };
+    const conflict = { kind: 'conflict', tree: HAND_TREE, files: [SPEC] } as const;
+    for (const setupOf of [
+      frozenRun({ ...own, changed: [SPEC] }),
+      frozenRun({ ...own, mergeChecks: { [`${FROZEN}|${MAIN_SHA}`]: conflict } }),
+      {
+        ...frozenRun({ ...own, changed: [] }),
+        tweak: (git: FakeGit) => {
+          git.failNext('mergeBase', 'fatal: bad object', 'no base');
+          return git;
+        },
+      },
+    ]) {
+      expect((await gate(setupOf)).result).toMatchObject({
+        kind: 'follow-up',
+        gate: 'frozen-paths',
+      });
+    }
   });
 });

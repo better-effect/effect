@@ -44,6 +44,12 @@ const TEST_FILE: Readonly<RegExp> = Object.freeze(
   /\.(?:spec|test)\.[cm]?[jt]sx?\b|(?:^|[\s`/(])test\/[\w./-]+/mu,
 );
 const NONE_STATED: Readonly<RegExp> = Object.freeze(/\bRED files:\s*none\b/iu);
+const BOLD_NONE_STATED: Readonly<RegExp> = Object.freeze(
+  /^(?:- )?\*\*(?:RED files|Tests \(RED\))(?::\*\*|\*\*:)[ \t]*none[ \t]*(?:[.(]|$)/imu,
+);
+const RED_LIST_EMPTY: Readonly<RegExp> = Object.freeze(
+  /^(?:- )?The RED list and the GREEN list are empty(?:\.|$)/imu,
+);
 const VERDICT_KEYS: readonly MarkerKey[] = Object.freeze<MarkerKey[]>([
   'verdict-approved',
   'verdict-changes-requested',
@@ -62,7 +68,13 @@ export function listsNoRedFiles(issueBody: string, planReady: string | undefined
   const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
   const paths = block.split(/\r?\n/u).filter((line) => line.trim() !== '');
   if (paths.length > 0) return false;
-  return NONE_STATED.test(`${planReady ?? ''}\n${issueBody}`) || !TEST_FILE.test(issueBody);
+  const stated = `${planReady ?? ''}\n${issueBody}`;
+  return (
+    NONE_STATED.test(stated) ||
+    BOLD_NONE_STATED.test(stated) ||
+    RED_LIST_EMPTY.test(stated) ||
+    !TEST_FILE.test(issueBody)
+  );
 }
 
 function approvedOn(

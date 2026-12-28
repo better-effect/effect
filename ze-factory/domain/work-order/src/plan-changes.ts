@@ -13,15 +13,15 @@ const BASE_LINE: Readonly<RegExp> = Object.freeze(
   /^\s*(?:[-*]\s*)?(?:\*\*)?Base:(?:\*\*)?\s*`?([0-9a-f]{7,40})(?![0-9a-f])/mu,
 );
 
-export function wantsPlanChanges(state: WorkState): boolean {
-  return state === 'red';
+export function wantsPlanChanges(state: WorkState, noRedFiles = false): boolean {
+  return state === 'red' || (state === 'green' && noRedFiles);
 }
 
 function namedIn(plan: string, changed: readonly string[]): readonly string[] {
   const words = new Set(
     plan.split(/[\s`()[\],;]+/u).map((word) => word.replace(/(?::\d+(?:-\d+)?)?[.:]?$/u, '')),
   );
-  return changed.filter((path) => words.has(path));
+  return changed.filter((path) => path !== '' && words.has(path));
 }
 
 function changesText(base: string, main: string, paths: readonly string[]): string {

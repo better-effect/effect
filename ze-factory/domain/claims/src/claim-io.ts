@@ -27,7 +27,6 @@ import type { StateCell } from '@better-effect/zf-state';
 import type { Claimed, MainHeadMemory } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
-export const CLAIM_WAIT_MS = 2000;
 const REF_PREFIX = 'refs/heads/';
 
 export interface ClaimPorts {
@@ -42,6 +41,7 @@ export interface ClaimPorts {
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly mainHead?: MainHeadMemory;
   readonly login?: string;
+  readonly createsAfter?: number;
 }
 
 export type Got<A> =
@@ -180,14 +180,6 @@ export function repairDependencyGap(
   });
 }
 
-export function byAge(
-  a: { readonly createdAt: string; readonly id: number },
-  b: { readonly createdAt: string; readonly id: number },
-): number {
-  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  return gap === 0 ? a.id - b.id : gap;
-}
-
 export interface ClaimInput {
   readonly slot: string;
   readonly worker: SlotWorker;
@@ -200,9 +192,21 @@ export interface ClaimInput {
   readonly snapshot: ItemSnapshot;
   readonly runId?: string;
 }
+export interface ClaimLimit {
+  readonly waitMs: number | undefined;
+}
+
+export function limitOf(error: TrackerError): ClaimLimit | undefined {
+  return error.class === 'rate-limited' ? { waitMs: error.retryAfterMs } : undefined;
+}
+
+export function limitedBy(result: ClaimResult, limited: ClaimLimit | undefined): ClaimResult {
+  return result.kind === 'rejected' && limited !== undefined ? { ...result, limited } : result;
+}
+
 export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | ({ readonly kind: 'rejected' } & Skip)
+  | ({ readonly kind: 'rejected'; readonly limited?: ClaimLimit } & Skip)
   | { readonly kind: 'pending'; readonly why: string }
   | { readonly kind: 'own-untrusted'; readonly why: string }
   | { readonly kind: 'lost'; readonly runId: string; readonly why: string };

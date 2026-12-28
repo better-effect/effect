@@ -121,7 +121,7 @@ function planFail(code: SourceCode, a: NodeRecord): Plan {
   const failure = failureTypeOf(a);
   const spec = failure === undefined ? '' : `<{ errors: ${failure} }>`;
   return report(
-    'autoOpFailure',
+    'autoOp',
     `${emittedName(code, 'op')}${spec}()(async ({ fail }) => fail(${textOf(code, a)}))`,
   );
 }
@@ -203,10 +203,7 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
   [
     'die',
     unary((code, a) =>
-      report(
-        'autoOpDefect',
-        `${emittedName(code, 'op')}()(async () => { throw ${textOf(code, a)}; })`,
-      ),
+      report('autoOp', `${emittedName(code, 'op')}()(async () => { throw ${textOf(code, a)}; })`),
     ),
   ],
   ['flip', unary((code, a) => report('autoFlip', `flip(${textOf(code, a)})`))],

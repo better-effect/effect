@@ -454,7 +454,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(other.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
   });
 
-  it('[ADWA-40] STUCK_REASONS lists the seven stuck reasons once each, in one frozen list (valid)', () => {
+  it('[ADWA-40] STUCK_REASONS lists the eight stuck reasons once each, in one frozen list (valid)', () => {
     expect(STUCK_REASONS).toStrictEqual([
       'hung-model',
       'hung-tool',
@@ -463,6 +463,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
       'active-run',
       'unknown-state',
       'provider-wait',
+      'agent-error',
     ]);
     expect(Object.isFrozen(STUCK_REASONS)).toBe(true);
     expect(new Set(STUCK_REASONS).size).toBe(STUCK_REASONS.length);
@@ -528,18 +529,63 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(after.decision).toStrictEqual({ kind: 'stuck', cause: 'provider-wait' });
   });
 
-  it('[ADWA-33] the status error with no result file for 120 minutes ends provider-wait (exceptional)', () => {
+  it('[ADWA-33] the status error with no result file for 120 minutes ends with its own cause agent-error, not as a wait of the provider (exceptional)', () => {
     const run = runOf();
     const seen = lastOf(
       run,
       ticksOf(0, 120 * MINUTE, (at) => statusInput(at, 'error')),
     );
-    expect(seen.decision).toStrictEqual({ kind: 'stuck', cause: 'provider-wait' });
+    expect(seen.decision).toStrictEqual({ kind: 'stuck', cause: 'agent-error' });
     const short = lastOf(
       run,
       ticksOf(0, 30 * MINUTE, (at) => statusInput(at, 'error')),
     );
     expect(short.decision).toMatchObject({ kind: 'provider-wait', verdict: 'agent-error' });
+  });
+
+  it('[ADWA-45] a run that a restart recovers in the status error keeps the time of its error, so restarts do not start the 120 minutes again (valid)', () => {
+    const run = runViewOf(
+      sampleRun({
+        promptSentAt: '2026-12-18T10:01:00Z',
+        lastActivityAt: '2026-12-18T11:15:00Z',
+        lastWorkingAt: '2026-12-18T10:05:00.000Z',
+      }),
+    );
+    const early = lastOf(run, [statusInput(124 * MINUTE, 'error')]);
+    expect(early.decision).toStrictEqual({
+      kind: 'provider-wait',
+      verdict: 'agent-error',
+      first: false,
+    });
+    expect(early.memory.providerSince).toBe(START + 5 * MINUTE);
+    expect(lastOf(run, [statusInput(125 * MINUTE, 'error')]).decision).toStrictEqual({
+      kind: 'stuck',
+      cause: 'agent-error',
+    });
+    const resumed = lastOf(run, [statusInput(76 * MINUTE, 'working')]);
+    expect(resumed.memory.providerSince).toBeUndefined();
+  });
+
+  it('[ADWA-46] with no time of the error in the record the first look counts from the last sign of life: the screen, the prompt or the run folder, whichever is latest (exceptional)', () => {
+    const run = runOf({ promptSentAt: START + MINUTE, lastActivityAt: START + 2 * MINUTE });
+    const at = (minutes: number, patch: Partial<WatchInput> = {}): WatchDecision =>
+      decisionOf(run, [statusInput(minutes * MINUTE, 'error', patch)]);
+    expect(at(121).kind).toBe('provider-wait');
+    expect(at(122)).toStrictEqual({ kind: 'stuck', cause: 'agent-error' });
+    expect(at(122, { runFolderChangedAt: START + 30 * MINUTE }).kind).toBe('provider-wait');
+    const prompted = runOf({ promptSentAt: START + 50 * MINUTE, lastActivityAt: START });
+    expect(decisionOf(prompted, [statusInput(122 * MINUTE, 'error')]).kind).toBe('provider-wait');
+  });
+
+  it('[ADWA-47] a statement of the provider at the first look, and an error after an earlier look, count from now (invalid)', () => {
+    const old = runOf({ lastActivityAt: START });
+    const limited = lastOf(old, [
+      statusInput(300 * MINUTE, 'error', { telemetry: telemetryOf('usage-limit') }),
+    ]);
+    expect(limited.decision).toMatchObject({ kind: 'provider-wait', verdict: 'usage-limit' });
+    expect(limited.memory.providerSince).toBe(START + 300 * MINUTE);
+    const later = lastOf(old, [inputOf(10 * MINUTE), statusInput(10 * MINUTE + TICK, 'error')]);
+    expect(later.memory.providerSince).toBe(START + 10 * MINUTE + TICK);
   });
 
   it('[ADWA-34] a verdict that clears resets the wait, and a new verdict starts it again (valid)', () => {

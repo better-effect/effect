@@ -13,10 +13,6 @@ import { rules } from './rules/index.ts';
 export { borrowed } from './presets/borrowed.ts';
 export type { Borrowed, BorrowedRule } from './presets/borrowed.ts';
 
-/**
- * The rules of one preset with their severity.
- * @see https://better-effect.dev/api/lint/PresetRules
- */
 export type PresetRules = Readonly<Record<string, Severity>>;
 
 export type RuleEntry = Severity | readonly [Severity, ...unknown[]];
@@ -45,10 +41,6 @@ export interface YagniPlugin {
   readonly borrowed: Borrowed;
 }
 
-/**
- * The prefix of every rule name of the plugin.
- * @see https://better-effect.dev/api/lint/PLUGIN_PREFIX
- */
 export const PLUGIN_PREFIX = '@better-effect';
 
 const PLUGIN_VERSION = '0.1.0-alpha.0';
@@ -88,10 +80,6 @@ function levelIn(preset: PresetName, row: CatalogueRow): Severity {
     : row.severity;
 }
 
-/**
- * Builds the rules of each preset from catalogue rows.
- * @see https://better-effect.dev/api/lint/buildPresets
- */
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const out: Record<PresetName, Record<string, Severity>> = {
     recommended: {},
@@ -118,16 +106,8 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   });
 }
 
-/**
- * The rules of every preset, by preset name.
- * @see https://better-effect.dev/api/lint/presets
- */
 export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
 
-/**
- * The file patterns that the borrowed TypeScript rules apply to.
- * @see https://better-effect.dev/api/lint/BORROWED_TYPESCRIPT_FILES
- */
 export const BORROWED_TYPESCRIPT_FILES: readonly string[] = Object.freeze(['**/*.ts']);
 
 const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
@@ -245,10 +225,6 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   ];
 }
 
-/**
- * The ESLint flat config of every preset, by preset name.
- * @see https://better-effect.dev/api/lint/configs
- */
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = Object.freeze({
   recommended: Object.freeze(flatConfigs('recommended')),
   'recommended-type-checked': Object.freeze(flatConfigs('recommended-type-checked')),
@@ -278,10 +254,6 @@ function withShortEntriesOnOneLine(text: string): string {
   return text.replaceAll(/\[\n\s+("\w+"),\n\s+([\w"-]+)\n\s+\]/g, '[$1, $2]');
 }
 
-/**
- * Writes the oxlint config file of a preset as JSON text.
- * @see https://better-effect.dev/api/lint/renderOxlintPreset
- */
 export function renderOxlintPreset(name: PresetName): string {
   const json = {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
@@ -294,19 +266,11 @@ export function renderOxlintPreset(name: PresetName): string {
   return `${withShortEntriesOnOneLine(JSON.stringify(json, null, 2))}\n`;
 }
 
-/**
- * The presets that ship as an oxlint config file.
- * @see https://better-effect.dev/api/lint/OXLINT_PRESET_FILES
- */
 export const OXLINT_PRESET_FILES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
   'migrate-from-effect',
 ]);
 
-/**
- * Lists the ids of the rules that belong to a preset.
- * @see https://better-effect.dev/api/lint/presetRowIds
- */
 export function presetRowIds(name: PresetName): readonly string[] {
   return presetMembers(name);
 }

@@ -16,8 +16,6 @@ export const EFFECT_SHAPE_TAGS: readonly string[] = Object.freeze([
   'Failure',
 ]);
 
-const OPTION_TAGS: readonly string[] = Object.freeze(['Some', 'None']);
-
 export const DEFAULT_ALLOW_TAGS: readonly string[] = Object.freeze([]);
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
@@ -66,10 +64,7 @@ export const noEffectDataShapeRule: YagniRule = Object.freeze(
         ) {
           return;
         }
-        context.report({
-          node: asNode(literal),
-          messageId: OPTION_TAGS.includes(text) ? 'optionDataShape' : 'resultDataShape',
-        });
+        context.report({ node: asNode(literal), messageId: 'effectDataShape' });
       };
 
       return {

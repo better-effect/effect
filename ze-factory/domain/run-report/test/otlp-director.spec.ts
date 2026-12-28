@@ -81,4 +81,58 @@ describe('the starts and the passes of the director: unit tests generated from t
       ['housekeeping:run-folders', '10:05:01', '10:05:05'],
     ]);
   });
+
+  it('[OTD-06] marks with a start of their own are exact, and the calls of the start hang in its trace (valid)', () => {
+    const from = (clock: string): number => Date.parse(at(clock));
+    const exact = (clock: string, step: string, began: string): EventSeed => ({
+      at: at(clock),
+      event: 'start-timing',
+      detail: { step, ms: from(clock) - from('10:00:10'), from: from(began) },
+    });
+    const calls = {
+      at: at('10:01:00'),
+      event: 'call-times',
+      detail: {
+        from: from('10:00:20'),
+        calls: [
+          ['gh.issues.list', 0, 5000],
+          ['git.fetch', 1000, 19],
+          ['a sentence', 0, 900],
+          ['git.push', 0],
+        ],
+        dropped: 0,
+      },
+    };
+    const { spans } = spansOf([
+      RESTART,
+      exact('10:00:30', 'board-read', '10:00:20'),
+      exact('10:00:40', 'first-claim', '10:00:15'),
+      calls,
+    ]);
+    expect(spans.map((span) => [span.name, ...clocksOf(span)])).toStrictEqual([
+      ['director start', '10:00:00', '10:00:40'],
+      ['boot', '10:00:00', '10:00:10'],
+      ['board-read', '10:00:20', '10:00:30'],
+      ['walk', '10:00:15', '10:00:40'],
+      ['gh.issues.list', '10:00:20', '10:00:25'],
+    ]);
+    expect(spans.some((span) => span.attributes['approx'] === true)).toBe(false);
+  });
+
+  it('[OTD-07] a long tick and a claim walk are traces with exact steps, and one with no start gives nothing (valid, invalid)', () => {
+    const from = Date.parse(at('10:00:00'));
+    const times = {
+      totalMs: 4000,
+      steps: { 'tick:core': 3000 },
+      from,
+      spans: [['tick:core', 1000, 3000]],
+    };
+    const tick = { at: at('10:00:04'), event: 'tick-times', detail: { ...times, tick: 9 } };
+    const { spans } = spansOf([tick, { ...tick, detail: { totalMs: 4000 } }]);
+    expect(spans.map((span) => [span.name, ...clocksOf(span)])).toStrictEqual([
+      ['loop-tick', '10:00:00', '10:00:04'],
+      ['tick:core', '10:00:01', '10:00:04'],
+    ]);
+    expect(spans[0]?.attributes).toStrictEqual({ tick: 9 });
+  });
 });

@@ -1,6 +1,14 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  childNodes,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { airlockCall } from '../../kit/airlock-text.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -17,11 +25,7 @@ interface Edit {
 
 export type CallbackProblem = 'resume' | 'finalizer';
 
-export type CallbackOutcome = 'value' | 'failure' | 'defect';
-
-export type CallbackResult =
-  | { readonly text: string; readonly outcome: CallbackOutcome }
-  | { readonly problem: CallbackProblem };
+export type CallbackResult = { readonly text: string } | { readonly problem: CallbackProblem };
 
 const SIGNAL_NAME = 'signal';
 
@@ -33,12 +37,8 @@ const FUNCTIONS: ReadonlySet<string> = new Set([
 
 const RETHROW_CLASSIFY = '(cause) => { throw cause; }';
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
 function isReference(node: NodeRecord, name: string): boolean {
-  if (nameOf(node) !== name) return false;
+  if (identifierName(node) !== name) return false;
   const parent = parentOf(node);
   if (parent === undefined) return true;
   if (parent['type'] === 'MemberExpression' && parent['property'] === node) {
@@ -106,7 +106,7 @@ function failResume(
   valueText: string,
   scan: ResumeScan,
 ): void {
-  const className = nameOf(value['callee']);
+  const className = identifierName(value['callee']);
   if (className === undefined) {
     scan.valid = false;
     return;
@@ -185,7 +185,7 @@ function parseCallback(fn: NodeRecord): Callback | undefined {
     return undefined;
   }
   const params = nodesOf(fn['params']);
-  const resume = nameOf(params[0]);
+  const resume = identifierName(params[0]);
   const body = fn['body'];
   if (resume === undefined || !isRecord(body) || params.length > 2) return undefined;
   if (body['type'] !== 'BlockStatement' && body['type'] !== 'CallExpression') return undefined;
@@ -269,12 +269,6 @@ function airlockText(
   );
 }
 
-function outcomeOf(scan: ResumeScan): CallbackOutcome {
-  if (scan.tags.length > 0) return 'failure';
-  if (scan.usesReject) return 'defect';
-  return 'value';
-}
-
 export function callbackReplacement(
   call: NodeRecord,
   fn: NodeRecord,
@@ -283,7 +277,7 @@ export function callbackReplacement(
 ): CallbackResult | undefined {
   const callback = parseCallback(fn);
   if (callback === undefined) return undefined;
-  const signalName = nameOf(callback.params[1]) ?? SIGNAL_NAME;
+  const signalName = identifierName(callback.params[1]) ?? SIGNAL_NAME;
   const finalizers = finalizerEdits(callback.body, signalName, sourceCode, bindings);
   if (finalizers === undefined) return { problem: 'finalizer' };
   const scan: ResumeScan = { edits: [...finalizers], tags: [], usesReject: false, valid: true };
@@ -291,6 +285,5 @@ export function callbackReplacement(
   if (!scan.valid) return { problem: 'resume' };
   return {
     text: airlockText(call, callback, scan, signalName, finalizers.length > 0, sourceCode),
-    outcome: outcomeOf(scan),
   };
 }

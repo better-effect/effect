@@ -145,27 +145,17 @@ export function isFailureValue(object: unknown, names: CoreNames, sourceCode: So
   );
 }
 
-export type ComparedRead = 'comparison' | 'switch';
-
-function comparesLiteral(parent: NodeRecord, self: NodeRecord): boolean {
-  if (parent['type'] !== 'BinaryExpression' || !COMPARISONS.has(String(parent['operator']))) {
-    return false;
-  }
-  return literalOf(parent['left'] === self ? parent['right'] : parent['left']) !== undefined;
-}
-
-export function comparedReadOf(member: NodeRecord): ComparedRead | undefined {
+export function isComparedRead(member: NodeRecord): boolean {
   const chain = parentOf(member);
   const wrapped = chain?.['type'] === 'ChainExpression';
   const parent = wrapped ? parentOf(chain) : chain;
   const self = wrapped ? chain : member;
-  if (parent === undefined) return undefined;
-  if (parent['type'] === 'SwitchStatement' && parent['discriminant'] === self) return 'switch';
-  return comparesLiteral(parent, self) ? 'comparison' : undefined;
-}
-
-export function isComparedRead(member: NodeRecord): boolean {
-  return comparedReadOf(member) !== undefined;
+  if (parent === undefined) return false;
+  if (parent['type'] === 'SwitchStatement') return parent['discriminant'] === self;
+  if (parent['type'] !== 'BinaryExpression' || !COMPARISONS.has(String(parent['operator']))) {
+    return false;
+  }
+  return literalOf(parent['left'] === self ? parent['right'] : parent['left']) !== undefined;
 }
 
 export function isCertainFailureRead(

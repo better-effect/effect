@@ -10,7 +10,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { coreNames } from '../kit/core-ops.ts';
-import { comparedReadOf, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
+import { isComparedRead, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
 import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
 import {
   failureClassNames,
@@ -218,21 +218,19 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
           const member = asRecord(node);
           const property = member['property'];
           if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
-          const read = comparedReadOf(member);
-          if (read === undefined) return;
+          if (!isComparedRead(member)) return;
           if (!isProvenFailure(member['object'], scope, context.sourceCode)) return;
           const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
           const close = closeTagSwitch
             ? closingInsertion(member, universe, context.sourceCode.text)
             : undefined;
-          const messageId = read === 'switch' ? 'autoErrorTagSwitch' : 'autoErrorTagRead';
           if (close === undefined) {
-            replaceRange(asNode(property), messageId, start, end, text);
+            replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
             return;
           }
           context.report({
             node: asNode(property),
-            messageId,
+            messageId: 'autoErrorTagRead',
             fix: (fixer: Fixer) => [
               fixer.replaceTextRange([start, end], text),
               fixer.insertTextAfterRange([close[0], close[0]], close[1]),
