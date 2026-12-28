@@ -28,7 +28,9 @@
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/packages/*/src/**/*.ts",
         "{workspaceRoot}/ze-factory/*/src/**/*.ts",
-        "{workspaceRoot}/packages/*/etc/*.api.md"
+        "{workspaceRoot}/packages/*/etc/*.api.md",
+        "{workspaceRoot}/docs/migration/effect-to-better-effect.md",
+        "{workspaceRoot}/.gitattributes"
       ]
     },
     "lint": {

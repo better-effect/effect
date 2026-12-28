@@ -257,7 +257,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       lease(5, 'polish', 'b/mac/hd-polish', '2026-12-21T14:00:00Z', '2026-12-21T12:00:00Z'),
       lease(6, 'heal', 'c/mac/hd-heal', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
       lease(9, 'triage', 't/mac/hd-triage', '2026-12-21T19:05:00Z', '2026-12-21T18:45:00Z'),
-      lease(7, 'nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
+      lease(7, 'Nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
       comment(8, SWEEP_LOG, 'valorkin', 'a plain comment on the sweep log', '2026-12-21T18:40:00Z'),
     ]);
     expect(rows).toStrictEqual([
@@ -315,10 +315,21 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       url: urlOf(35, SWEEP_LOG),
     });
     const none = jobsOf([
-      lease(36, 'nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
+      lease(36, 'Nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
       comment(37, SWEEP_LOG, 'valorkin', 'a plain comment', '2026-12-21T18:40:00Z'),
     ]);
     for (const row of none) expect(row).toStrictEqual({ job: row.job });
+  });
+
+  it('[FBM-41] a job outside the list of the board gets a row while its lease is live and none after its end (valid, invalid)', () => {
+    const live = jobsOf([
+      lease(40, 'main-care', 'a/mac/hd-main-care', '2026-12-21T19:30:00Z', '2026-12-21T18:50:00Z'),
+    ]);
+    expect(live.at(-1)).toMatchObject({ job: 'main-care', holder: 'a/mac/hd-main-care' });
+    const ended = jobsOf([
+      lease(41, 'main-care', 'a/mac/hd-main-care', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
+    ]);
+    expect(ended).toHaveLength(5);
   });
 
   it('[FBM-18] the events list CLAIM at its first write only, RELEASED, TRACE, START and END of the last 24 hours with their fields, newest creation time first, and leave out an event older than 24 hours (valid and exceptional)', () => {

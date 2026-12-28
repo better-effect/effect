@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { NAMING_OPTIONS } from '@better-effect/lint/internal';
+import { NAMING_OPTIONS, compatTable } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
 import { CHANGED_SOURCES, KERNEL, PACKAGE_SRC, SRC, TS, ref } from './scope-names.ts';
@@ -142,6 +142,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'warn', files: TS, options: REPO_NAMING_OPTIONS, reason: WARN_REASON },
     { gate: 'changed', level: 'error', files: TS, options: REPO_NAMING_OPTIONS },
   ],
+  ...Object.fromEntries(compatTable().map((piece) => [piece.ruleId, [ROOT_ERROR]])),
 });
 
 export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({

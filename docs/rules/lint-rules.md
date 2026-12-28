@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 195 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 203 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -23,6 +23,7 @@ rslint --max-warnings 0 .
 | `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
 | `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
 | `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
 | `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
 | `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
 | `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
@@ -999,6 +1000,62 @@ Severity: warn. Autofix: none. Presets: strict, strict-type-checked.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks only the public fields of `{{tag}}`
+
+## no-legacy-airlock-no-retry
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- `retryOnError: false` keeps Effect's no-retry behaviour for this airlock
+  - Fix: remove `retryOnError: false` to retry the failures marked transient
+
+## no-legacy-build-not-retried
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- `onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again
+  - Fix: remove `onBuildFailure: 'keep'` to build again on the next use
+
+## no-legacy-fixed-window
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- `algorithm: 'fixed-window'` keeps Effect's rate-limit counting
+  - Fix: remove `algorithm: 'fixed-window'` to use the token bucket
+
+## no-legacy-sequential-concurrency
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- `concurrency: 1` keeps Effect's one-at-a-time default here
+  - Fix: remove `concurrency: 1` when these calls may run in parallel
+
+## no-legacy-tag-kind-codec
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- This `z.codec` maps Effect's `_tag` to `kind` at the edge
+  - Fix: remove `z.codec` once both sides use `kind`
+
+## no-legacy-unbounded-capacity
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- This large `capacity` stands in for Effect's unbounded size
+  - Fix: replace `capacity` with the size the workload needs
+
+## no-legacy-unbounded-retry
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- `times: Infinity` keeps Effect's endless retry
+  - Fix: replace `times: Infinity` with a bounded number of tries
+
+## no-legacy-wire-tag
+
+Severity: warn. Autofix: none. Presets: migrate-from-effect.
+
+- This `_tag` field keeps Effect's wire shape for errors
+  - Fix: replace `_tag` with `name` once every receiver reads `name`
 
 ## no-magic-option-values
 
