@@ -354,6 +354,11 @@ function startBuild(
     const [released] = await captured(async () => release(attempt.value, true));
     if (released.status === 'rejected') reportLate(released.reason);
   };
+  const endsAtCycle = (cycle: WireCycleError | undefined, arrivedClosed: boolean): boolean => {
+    if (cycle === undefined) return false;
+    reportDefect(cycle);
+    return !arrivedClosed;
+  };
   const entry = async (key: string, factory: Factory): Promise<void> => {
     for (;;) {
       const touched: string[] = [];
@@ -376,8 +381,7 @@ function startBuild(
           key,
           touched.find((name) => !built.has(name)),
         );
-        if (cycle !== undefined) reportDefect(cycle);
-        if (cycle !== undefined && !arrivedClosed) return;
+        if (endsAtCycle(cycle, arrivedClosed)) return;
         if (state.closed) return abandon(attempt);
         continue;
       }
