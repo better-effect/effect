@@ -4,9 +4,12 @@ import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
+import { docPagesOf, renderPageList } from './changed-lint-pages.ts';
+import type { DocPage } from './doc-pages-model.ts';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
-import { isTypeOnly } from './lint-api-symbols.ts';
+import { entryExports } from './lint-api-symbols.ts';
+import type { EntryExport } from './lint-api-symbols.ts';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
@@ -258,11 +261,11 @@ function constantValue(context: Context, symbol: ts.Symbol): string | undefined 
   return value === NOT_STATIC ? undefined : JSON.stringify(value);
 }
 
-function kindOf(symbol: ts.Symbol, typeOnly: boolean): ExportKind {
-  const has = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
-  if (!typeOnly && has(ts.SymbolFlags.Class)) return 'class';
-  if (!typeOnly && has(ts.SymbolFlags.Function)) return 'function';
-  if (!typeOnly && has(ts.SymbolFlags.Value)) return 'constant';
+function kindOf({ target, value }: EntryExport): ExportKind {
+  const has = (flags: ts.SymbolFlags): boolean => (target.flags & flags) !== 0;
+  if (value && has(ts.SymbolFlags.Class)) return 'class';
+  if (value && has(ts.SymbolFlags.Function)) return 'function';
+  if (value && has(ts.SymbolFlags.Value)) return 'constant';
   return has(ts.SymbolFlags.Interface) ? 'interface' : 'type';
 }
 
@@ -274,28 +277,20 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
-function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
-  const symbol =
-    (exported.flags & ts.SymbolFlags.Alias) === 0
-      ? exported
-      : context.checker.getAliasedSymbol(exported);
-  const kind = kindOf(symbol, isTypeOnly(context.checker, exported));
-  const base = { name: exported.name, kind, summary: summaryOf(context, symbol) };
+function exportOf(context: Context, exported: EntryExport): ManifestExport {
+  const { name, target } = exported;
+  const kind = kindOf(exported);
+  const base = { name, kind, summary: summaryOf(context, target) };
   if (kind !== 'constant') return base;
-  const value = constantValue(context, symbol);
+  const value = constantValue(context, target);
   return value === undefined ? { ...base, computed: true } : { ...base, value };
 }
 
 function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
-  const source = context.program.getSourceFile(entry.file);
-  const moduleSymbol =
-    source === undefined ? undefined : context.checker.getSymbolAtLocation(source);
-  const exported =
-    moduleSymbol === undefined ? [] : context.checker.getExportsOfModule(moduleSymbol);
   return {
     subpath: entry.subpath,
-    exports: exported
-      .map((symbol) => exportOf(context, symbol))
+    exports: entryExports(context.program, entry)
+      .map((exported) => exportOf(context, exported))
       .toSorted((left, right) => compareText(left.name, right.name)),
   };
 }
@@ -397,12 +392,13 @@ function packageBlock(found: ManifestPackage): string {
   return lines.length === 0 ? head : `${head}\n\n${lines.join('\n')}`;
 }
 
-export function renderLlms(manifest: ApiManifest): string {
+export function renderLlms(manifest: ApiManifest, pages: readonly DocPage[] = []): string {
   const blocks = [
     `# ${LLMS_TITLE}`,
     `> ${LLMS_SUMMARY} Release ${manifest.release}.`,
     `Every package is published under \`@better-effect/*\` and shares one version. \`${MANIFEST_FILE}\` next to this file lists every export as JSON, with the value of each constant.`,
     ...manifest.packages.map((found) => packageBlock(found)),
+    ...(pages.length === 0 ? [] : [renderPageList(pages)]),
     `## Optional\n\n- [Migrating from Effect](${path.basename(MIGRATION_GUIDE)}): the upgrade and check commands, their exit codes and the migrate-from-effect rules`,
   ];
   return `${blocks.join('\n\n')}\n`;
@@ -467,10 +463,16 @@ function readGuide(root: string): Buffer {
     : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
+function listedPages(root: string, manifest: ApiManifest): readonly DocPage[] {
+  const folders = new Set(manifest.packages.map((found) => path.basename(found.name)));
+  return docPagesOf(root).filter((page) => folders.has(page.folder));
+}
+
 function generate(args: readonly string[], root: string): void {
   const out = parseOut(args);
   const manifest = buildManifest(root);
   const guide = readGuide(root);
+  const pages = listedPages(root, manifest);
   const folder = path.join(
     out === undefined ? path.join(root, DEFAULT_OUT_DIR) : path.resolve(out),
     manifest.release,
@@ -478,7 +480,7 @@ function generate(args: readonly string[], root: string): void {
   mkdirSync(folder, { recursive: true });
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
-    [LLMS_FILE, renderLlms(manifest)],
+    [LLMS_FILE, renderLlms(manifest, pages)],
     [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];

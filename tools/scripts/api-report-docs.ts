@@ -3,11 +3,11 @@ import path from 'node:path';
 import { causeOf, panic } from '@better-effect/core';
 import { DEFAULT_BASE, changedPaths } from '@better-effect/tools-changed-files/changed-files';
 import ts from 'typescript';
-import { PUBLIC_ENTRIES } from '../config/lint/public-entries.ts';
 import { readDeclarations } from './airlocks/api-report-io.ts';
 import { projectRootOf } from './api-report-settings.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import type { PublicExports } from './changed-lint-public.ts';
+import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 
 export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
 
@@ -35,16 +35,7 @@ function isMemberNode(node: ts.Node): boolean {
 }
 
 function isExportNode(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node) ||
-    ts.isModuleDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isVariableStatement(node)
-  );
+  return isNamedDeclaration(node) || ts.isVariableDeclaration(node) || ts.isVariableStatement(node);
 }
 
 function chainAt(node: ts.Node, source: ts.SourceFile, position: number): readonly ts.Node[] {
@@ -78,13 +69,7 @@ function nameOf(node: ts.Node | undefined): string | undefined {
 }
 
 function namedDeclaration(node: ts.Node): ts.Declaration | undefined {
-  return ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node)
-    ? node
-    : undefined;
+  return isNamedDeclaration(node) && !ts.isModuleDeclaration(node) ? node : undefined;
 }
 
 export interface DocFinding {
@@ -169,7 +154,7 @@ export function docVerdict(findings: readonly DocFinding[], scope: DocScope): Do
     return { failures: findings.map(({ text }) => text), warnings: [], notes: [] };
   }
   const folder = `packages/${project}/src/`;
-  if (!PUBLIC_ENTRIES.some((entry) => entry.startsWith(folder))) {
+  if (!Object.keys(publicExports).some((file) => file.startsWith(folder))) {
     return { failures: [], warnings: [], notes: [] };
   }
   const packageSourceTouched = changed.some((file) => file.startsWith(folder));

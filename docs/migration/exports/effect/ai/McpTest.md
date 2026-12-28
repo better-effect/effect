@@ -36,7 +36,7 @@ In-memory testing of a protocol server. The SDK ships the two-ended pipe; `fakeD
 
 ### Recipe: test an MCP server in memory
 
-```ts
+```ts reference
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { Client } from '@modelcontextprotocol/client';
 

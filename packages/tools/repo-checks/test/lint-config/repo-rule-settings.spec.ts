@@ -221,6 +221,14 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
+  });
+
   it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
     expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
@@ -239,5 +247,16 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(typeImports).toStrictEqual(
       recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
     );
+  });
+
+  it('[NLC-07] airlock-needs-library-call is in no preset, warns at the root gate and is an error on changed files, with the border scope', () => {
+    expect(rowOf('airlock-needs-library-call')?.presets).toStrictEqual([]);
+    const options = [{ airlockDirs: scopeRef('tools-border') }];
+    const reason = 'warn for the repository; enforced on touched files';
+    expect(settingsOfID('airlock-needs-library-call')).toStrictEqual([
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'warn', options, reason },
+      { gate: 'changed', level: 'error', options },
+    ]);
   });
 });

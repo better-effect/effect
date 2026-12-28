@@ -2,7 +2,7 @@ import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { publicSignatureSites } from '../lint-api-signals.ts';
-import type { SignatureSite } from '../lint-api-signals.ts';
+import type { SignatureSite } from '../lint-api-signals-sites.ts';
 import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
