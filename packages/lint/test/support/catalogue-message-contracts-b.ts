@@ -375,4 +375,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'use `Result` from `@better-effect/core`',
     ],
   },
+  'no-unchecked-path': {
+    uncheckedPath: [
+      '`{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder',
+      'Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin',
+    ],
+  },
 };

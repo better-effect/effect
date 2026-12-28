@@ -201,6 +201,8 @@ jobs:
 
       - name: Doc samples (pnpm nx run-many -t doc-samples -p tools)
         run: pnpm nx run-many -t doc-samples -p tools --output-style=static
+      - name: DocsCI (pnpm nx run-many -t docs-ci -p tools)
+        run: pnpm nx run-many -t docs-ci -p tools --output-style=static
 
       - name: RED scope (pnpm nx run-many -t red-scope -p tools)
         run: pnpm nx run-many -t red-scope -p tools --output-style=static

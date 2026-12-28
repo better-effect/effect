@@ -144,7 +144,7 @@ An MCP server implemented on a house RPC framework, which then needs protocol re
 
 Type-checked against `@modelcontextprotocol/server@2.4.0`; the round trip (list, call, typed failure, defect) was run over `InMemoryTransport`.
 
-```ts
+```ts reference
 import { run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { McpServer } from '@modelcontextprotocol/server';

@@ -34,7 +34,7 @@ Five combinators for "run the query, then validate the rows". It is two lines; h
 
 ### Recipe: one checked query, start to finish
 
-```ts
+```ts reference
 import { NamedError, airlock, op } from '@better-effect/core';
 import { decode, type ParseError } from '@better-effect/schema';
 import { z } from 'zod/mini';

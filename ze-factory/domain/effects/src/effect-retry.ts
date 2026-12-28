@@ -12,7 +12,7 @@ import type { Receipt } from '@better-effect/zf-state';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
 import { STAGE } from './effect-kinds.ts';
-import { lookBack } from './effect-look-back.ts';
+import { isFinalStale, lookBack } from './effect-look-back.ts';
 import type { Unread } from './effect-look-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
@@ -88,8 +88,11 @@ function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<numbe
   return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
 }
 
-function earlyEnd(error: WriteFailure, sent: number): Written | undefined {
+function earlyEnd(job: WriteJob, error: WriteFailure, sent: number): Written | undefined {
   if (isLeftStage(error)) return { kind: 'used-up', cls: 'stale', attempts: sent };
+  if (isFinalStale(job.effect, classOf(error))) {
+    return { kind: 'used-up', cls: 'stale', attempts: sent, detail: detailOf(error) };
+  }
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
   const defect = defectOfFailure(error);
@@ -106,11 +109,18 @@ function stopOf(job: WriteJob, first: boolean): Op<Written | undefined> {
   });
 }
 
-function ambiguousEnd(job: WriteJob, count: number): Op<Written | undefined> {
-  return op('write-ambiguous-end')(async (ctx) => {
+function lookedOr<A>(job: WriteJob, open: Op<A>): Op<A | Written> {
+  return op('write-looked-or')(async (ctx) => {
     const looked = await ctx.use(lookBack(job));
     if (looked.kind === 'unread') return looked;
-    if (looked.receipt !== undefined) return { kind: 'ok', receipt: looked.receipt };
+    return looked.receipt === undefined
+      ? await ctx.use(open)
+      : { kind: 'ok', receipt: looked.receipt };
+  });
+}
+
+function unlandedEnd(job: WriteJob, count: number): Op<Written | undefined> {
+  return op('write-unlanded-end')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(job.d, job.i.run));
     if (gate.kind === 'lost') return { kind: 'lost', holderState: gate.holderState };
     return gate.kind === 'unknown-used-up'
@@ -185,6 +195,12 @@ function swapMoved(job: WriteJob, sent: number): Op<SwapState> {
   });
 }
 
+function beforeRetry(job: WriteJob, sent: number): Op<SwapState> {
+  return job.effect.kind === 'rerun-verdict'
+    ? lookedOr(job, stopOf(job, false))
+    : swapMoved(job, sent);
+}
+
 function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
   return op<{ errors: WriteFailure }>('write-target-label')(async (ctx) => {
     const { effect, d, i } = job;
@@ -200,7 +216,7 @@ type NextWrite =
 
 function nextWrite(job: WriteJob, first: boolean, sent: number): Op<NextWrite> {
   return op('retry-next-write')(async (ctx) => {
-    const state = first ? await ctx.use(stopOf(job, true)) : await ctx.use(swapMoved(job, sent));
+    const state = first ? await ctx.use(stopOf(job, true)) : await ctx.use(beforeRetry(job, sent));
     if (state === undefined) return { write: writeEffect };
     return state === 'add-target' ? { write: targetLabel } : { end: state };
   });
@@ -217,11 +233,13 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       errors.push(tried.error);
       sent = await ctx.use(sentCount(job, action, tried.error));
-      const early = earlyEnd(tried.error, sent);
+      const early = earlyEnd(job, tried.error, sent);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =
-        cls === 'ambiguous-write' ? await ctx.use(ambiguousEnd(job, sent)) : undefined;
+        cls === 'ambiguous-write'
+          ? await ctx.use(lookedOr(job, unlandedEnd(job, sent)))
+          : undefined;
       if (settled !== undefined) return settled;
       if (isSpent(job, tried.error, sent)) {
         return {

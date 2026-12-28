@@ -68,7 +68,7 @@ Target: better-effect site page "Not found". Reason: Every static site needs a 4
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 const outcome = await use(settle(findPage(location.pathname)));
 // outcome.kind === 'failure' → you are here
 ```
@@ -286,7 +286,7 @@ Target: better-effect site page "Playground and examples", section "Sharing code
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 // Platform way: no server. CompressionStream + base64url into the hash.
 export async function shareUrl(code: string): Promise<string> {
   const gz = new Blob([code]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -1204,7 +1204,7 @@ Target: better-effect site page "Home". Reason: A landing page is needed; the pi
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
 
 const getUser = (id: string) =>
@@ -1551,7 +1551,7 @@ Target: better-effect site page "Playground and examples". Reason: Whether to ho
 
 Sketch (better-effect TypeScript, written for this mapping; example only, not guidance):
 
-```ts
+```ts reference
 import sdk from '@stackblitz/sdk';
 
 export const openExample = (title: string, code: string) =>
