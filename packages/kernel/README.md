@@ -73,8 +73,6 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/abandon.ts`      | `startAbandonable` | `.then`                 | 1     | b      | answers when the run ends, unless it was abandoned first                                                  |
 | `src/internal/abandon.ts`      | `startAbandonable` | `Promise.withResolvers` | 1     | b      | the answer that the deadline settles when it abandons the run                                             |
 | `src/internal/abandon.ts`      | `startAbandonable` | `new AbortController`   | 1     | b      | the own signal of the run, aborted when it is abandoned                                                   |
-| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `.addEventListener`     | 1     | b      | an abort ends the wait at once, also when the work never answers                                          |
-| `src/internal/abort-wait.ts`   | `waitOrAbort`      | `.removeEventListener`  | 1     | b      | a wait that has ended leaves no listener on the signal of the caller                                      |
 | `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.race`          | 1     | b      | ends at the abort or at the answer; the abort stands first, so it wins when both are settled              |
 | `src/internal/abort-wait.ts`   | `waitOrAbort`      | `Promise.withResolvers` | 1     | b      | the promise that the abort listener settles                                                               |
 | `src/internal/abort-wait.ts`   | `waitOrAbort`      | `try`                   | 1     | a      | removes the listener however the wait ends                                                                |

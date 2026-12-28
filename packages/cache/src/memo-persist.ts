@@ -2,8 +2,6 @@ import { DEFAULT_CLOCK, err, ok, op, scope, settle } from '@better-effect/core';
 import type { Err, KeyValueStore, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
 
-export { waitOrAbort } from '@better-effect/kernel/internal';
-
 /**
  * The structural Standard Schema v1 validator that checks what a store gives back.
  * @see https://better-effect.dev/api/cache/StandardSchemaLike
