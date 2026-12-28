@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { API_RULES, noNodeBuiltinsInRoot } from '../../../../tools/scripts/lint-api-model.ts';
 import { formatFinding } from '../../../../tools/scripts/lint-api.ts';
-import type { ApiFinding } from '../../../../tools/scripts/lint-api.ts';
+import type { ApiFinding } from '../../../../tools/scripts/lint-api-types.ts';
 import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
 import {
   createFixtureRoot,
@@ -28,8 +28,31 @@ function demoRoot(
 const check = (root: string): readonly ApiFinding[] =>
   reportOk(root, [noNodeBuiltinsInRoot], SOURCES).findings;
 
-const places = (root: string): readonly string[] =>
-  check(root).map(({ file, line, name }) => `${file}:${String(line)} ${name}`);
+const placesOf = (findings: readonly ApiFinding[]): readonly string[] =>
+  findings.map(({ file, line, name }) => `${file}:${String(line)} ${name}`);
+
+const places = (root: string): readonly string[] => placesOf(check(root));
+
+const MIRROR = '/** @mirrors node */';
+const SHAPE = 'interface Shape { readonly value: string }';
+const EMPTY_ALIAS = 'export type { Shape as "" };';
+const BUILTIN_PLACES = [
+  'packages/demo/src/index.ts:1 node:fs',
+  'packages/demo/src/index.ts:2 path',
+  'packages/demo/src/inner.ts:1 node:os',
+];
+
+function aliasRoot(declaration: string): string {
+  return demoRoot({
+    'src/index.ts': lines(
+      "import 'node:fs';",
+      "import 'path';",
+      "import './inner.ts';",
+      declaration,
+    ),
+    'src/inner.ts': lines("import 'node:os';", MIRROR, `export ${SHAPE}`),
+  });
+}
 
 afterEach(removeFixtureRoots);
 
@@ -198,6 +221,36 @@ describe('lint:api/no-node-builtins-in-root', () => {
       ),
     });
     expect(places(root)).toStrictEqual(['packages/demo/src/index.ts:1 path']);
+  });
+
+  it.each([
+    ['an interface', lines(MIRROR, SHAPE, EMPTY_ALIAS)],
+    ['a type alias', lines(MIRROR, 'type Shape = { readonly value: string };', EMPTY_ALIAS)],
+    ['a class', lines(MIRROR, 'class Shape {}', 'export { Shape as "" };')],
+    ['a re-export', 'export type { Shape as "" } from "./inner.ts";'],
+    ['a repeated export', lines(MIRROR, SHAPE, 'export type { Shape, Shape as "" };')],
+  ])('[NBR-1214-4] an empty mirrored name on %s hides only itself (invalid)', (_kind, source) => {
+    const root = aliasRoot(source);
+    const member: ApiFinding = {
+      rule: 'probe',
+      packageName: '@better-effect/demo',
+      subpath: '.',
+      exportName: '',
+      file: 'packages/demo/src/index.ts',
+      line: 4,
+      name: 'member',
+      message: 'reported by the probe',
+    };
+    const probe = { id: member.rule, check: () => [member] };
+    const { findings } = reportOk(root, [noNodeBuiltinsInRoot, probe], SOURCES);
+    expect(placesOf(findings)).toStrictEqual(BUILTIN_PLACES);
+  });
+
+  it.each([
+    ['a named mirror', lines(MIRROR, SHAPE, 'export type { Shape as Named };')],
+    ['an untagged empty name', lines(SHAPE, EMPTY_ALIAS)],
+  ])('[NBR-1214-5] [regression] %s leaves all builtin findings (invalid)', (_kind, source) => {
+    expect(places(aliasRoot(source))).toStrictEqual(BUILTIN_PLACES);
   });
 
   it('[NBR-11] a project file that is not JSON stops the check (exceptional)', () => {
