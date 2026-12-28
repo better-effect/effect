@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261228T154549Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 9: one critical finding [fix:bug] and three notes. runMain(program, { deps: layer }) gets an unbuilt factory map when the layer is a const, an import or a merge: the migrated file fails the type check and prints label=undefined. The six findings of round 8 are fixed in the plan.",
+  "verification": "User scenario of criterion 2: migrate an entry file that provides a layer to NodeRuntime.runMain, type-check it and run it. Expected: no type error and label=main. inputs/test-report-r1.md, on the branch merged with main at fab738069d: packages/cli/test/review-2090-maps.spec.ts 6 tests, 3 failed (P1, P2, P3 with TS2322 and label=undefined; P4, P5 and the runPromise control P6 pass); packages/lint/test/rules/review-2090-maps.spec.ts 12 tests, 10 failed on both hosts; catalogue 16, catalogue-contracts 24 and catalogue-fix-format-repo 6 tests, 0 failed. inputs/target-runs/r1-2-tools-changed-lint.log: exit 0, 24 files, 0 findings. inputs/plan-base-check.txt: exit 0, no listed file changed. inputs/plan-proof.md: 10 specs, 1146 cases, 0 failed. I read the plan, the two comments with the specs and the handler, inputs/plan-proof.patch, the verdicts of rounds 6 to 8 with their answers, and provide-calls.ts, run-env.ts and factory-deps.ts on main. The table in the verdict gives the scenario, the expected result and the evidence for each of the five criteria. Criterion 5 (pnpm check) is not measured.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
