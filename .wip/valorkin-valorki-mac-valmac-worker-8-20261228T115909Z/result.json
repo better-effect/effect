@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T115909Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved round 3 at 54b61a4777d944d0f5c1b239648d7edde7e06471. Both round 2 findings are fixed. The merge showed 42 expected assertion failures across 122 cases. All 122 passed with the planned source edits. Freeze the reviewed tests and hand off to GREEN.",
+  "verification": "Reviewed the approved issue, body history, RED READY, prior verdicts, all 16 paths and CI run 52289562974. inputs/test-report.md shows 41 AssertionError failures in 114 cases at 54b61a4777. With site-key-guard included, inputs/test-report-r1.md shows 42 AssertionError failures in 122 cases on the merge 4acd232805. inputs/test-report-r1-2.md shows 122/122 passing on that merge with only planned source edits. AC1. Upgrade a main import without writing or registering it. NM-01 and NM-02 see a write and key on RED. TR-13 sees 16 instead of 15, then passes with the retained problems list. AC2. Migrate a provided Node program to core runMain with deps. RMC-11 checks one report and the layer, RMC-30 checks the import. The 34 rule failures across ESLint and Oxlint clear in the trial. AC3. Read the entry file site in report.json. RMC-32 initially sees only the platform subpath. The trial confirms NodeRuntime.runMain, both MS-05 keys, the catalogue guard and FM-08 hash e4dd500c. AC4. Generate the unknown module and preserve unrelated calls. NM-03 verifies the version line and full file, and RMC-01 through RMC-04 pass before and after the patch. AC5. The finished change must pass all gates. The director's format, changed-lint, lint, typecheck and clean-room logs pass. CI shows expected RED failures and an outstanding code verdict. The full pnpm check after regeneration remains unmeasured.",
+  "effects": [
+    {"kind": "comment", "on": "pr", "marker": "verdict-approved", "bodyFile": "bodies/verdict.md"},
+    {"kind": "edit-pr-body", "bodyFile": "bodies/pr.md"},
+    {"kind": "swap-state-label", "from": "red-review", "to": "green", "row": "tests-approve"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
