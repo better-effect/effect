@@ -70,6 +70,15 @@
       "warn",
       {
         "publicExports": {
+          "packages/cache/src/batch.ts": [
+            "BatchLoader",
+            "BatchLoaderContext",
+            "BatchLoaderResult",
+            "BatchOptions",
+            "DEFAULT_BATCH_WINDOW",
+            "DEFAULT_MAX_BATCH",
+            "batch"
+          ],
           "packages/cache/src/memo-persist.ts": [
             "KeyValueStore",
             "MemoPersistOptions",
@@ -555,6 +564,15 @@
           "error",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
@@ -979,6 +997,15 @@
           "warn",
           {
             "publicExports": {
+              "packages/cache/src/batch.ts": [
+                "BatchLoader",
+                "BatchLoaderContext",
+                "BatchLoaderResult",
+                "BatchOptions",
+                "DEFAULT_BATCH_WINDOW",
+                "DEFAULT_MAX_BATCH",
+                "batch"
+              ],
               "packages/cache/src/memo-persist.ts": [
                 "KeyValueStore",
                 "MemoPersistOptions",
@@ -1458,6 +1485,20 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts",
+        "tools/scripts/**/*.ts",
+        "packages/*/test/**",
+        "tools/**/test/**",
+        "**/*.spec.ts"
+      ],
+      "rules": {
+        "local/no-shared-copy": "warn"
       }
     },
     {
