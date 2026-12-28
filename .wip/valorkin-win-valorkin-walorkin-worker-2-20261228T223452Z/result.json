@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261228T223452Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding. The guard against a change of form after inlining covers only Option.some and Option.none. Option.fromNullOr and Option.liftPredicate with a wider parameter still end as a plain value beside a tagged none, with no later report. The other three findings of round 4 are answered in the plan.",
+  "verification": "Read: the plan in inputs/issue.md, the earlier verdicts and answers, and rewrites.ts, representation.ts, bridges.ts and migrate-option.ts on main. Read all of the trial's declared-form.ts; the end of its callbacks.ts is cut in inputs/issue-comments.json. inputs/plan-base-check.txt: exit code 0. inputs/changed-lint.txt: exit code 0, 13 files, 0 findings. inputs/test-report-r1.md: probe on origin/main 322abd13, 4 tests, 0 failed. It shows that fromNullOr gives the tagged form for the wider parameter and the plain form after inlining, with no report on the next pass. The first pass of the plan is read, not run.\nCriteria, with the counts of the plan's Measurements, not repeated here: 1 map to a length gives a plain conditional (callbacks 40), not met for the finding. 2 a wider parameter keeps the call with a report (untraced 40), not met for the finding. 3 a PR passes every gate: pnpm check did not run, it is for GREEN and CI. 4 a call with no types gets needsTypes (shapes 125). 5 a bare read gets one report and seven rows exist (bare-member 88, mapping-table 10, mapping-frozen 8). 6 the codemod run twice type-checks and is stable (OC-74, 1). 7 the older members keep their reports (298 tests and OC-37).",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/sources.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan-review/review-a-plan.md",
+        "missing": "The plan has no proof patch, and inputs/issue-comments.json cuts both stored trial diffs. The step does not say what to do when a stored diff is cut. I probed the part of the behaviour that already exists on origin/main and read the rest."
+      }
+    ]
+  }
+}
