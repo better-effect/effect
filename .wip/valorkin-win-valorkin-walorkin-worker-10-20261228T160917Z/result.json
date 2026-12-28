@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261228T160917Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested with one critical finding: for reads in class initializers the planned entry facts leave out compound, switch, type-predicate and continue exits, while AC 1 promises a report whenever the checker narrows before the call, and no planned case pins the result. Three notes. The requested test run was refused, so the RED counts of the plan are not reproduced.",
+  "verification": "Read: the plan in inputs/issue.md, the rule sources, support files and fixtures in inputs/diff.patch, the code review rounds 4 to 6 and the planner's answer with the trial (cut in the input inside initializer-flow.ts). inputs/plan-base-check.txt: exit 1, two listed files changed (#5316, #5040); both read on main, no planned step breaks. inputs/changed-lint.txt: exit 1, one finding in presets.spec.ts on main text. inputs/test-report-r1.md: the run-tests request was refused (no remote branch issue-2697), so no test ran in this review and the finding rests on the plan text and TypeScript narrowing rules. The verdict holds a table with the user scenario, the expected result and the evidence for each of AC 1 to 8, and marks which results are only reported by the plan.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
