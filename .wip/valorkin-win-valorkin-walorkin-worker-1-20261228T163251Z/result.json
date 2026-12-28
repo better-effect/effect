@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261228T163251Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 10 answers the round 9 finding: a generic zipWith combiner gets a report when the call has type arguments, or when its result is not string, number, boolean or a bare type parameter. A probe showed the second case fails with no type arguments. New cases fail on the branch and pass with the fix. The six planned diffs have not run together.",
+  "verification": "Read: the issue body, the round 9 verdict, the five earlier edit comments and the branch diff. inputs/plan-base-check.txt: exit 0, no listed file changed since 53c0a9a2; Base is now b80aad5262. inputs/changed-lint.txt: 9 files, 0 findings. inputs/test-report-r1.md (new cases, no fix, on 8361d869c7): Combine 71 tests, 4 failed; Codemod 5 tests, 2 failed, one of them a probe that fails on purpose and shows TS2322 for cell(w, b) with no type arguments. inputs/test-report-r1-2.md (new cases with the fix): Combine 71 tests, 0 failed; Codemod 4 tests, 0 failed. inputs/target-runs/r1-3-lint-typecheck.log: exit 0. inputs/target-runs/r1-4-tools-changed-lint.log: exit 0, 21 files, 0 findings. Those two targets ran without the edit of combine.ts and without the new cases. The body table 'Scenario and evidence for each criterion' gives each criterion a user scenario, the expected result and its spec. Not run: the six diffs together, the sixth diff in its posted form (written on top of the other five), the full lint and CLI suites and pnpm check. The size of bodies/plan.md was estimated by a character count at under 65536 bytes, not measured in bytes.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/edits.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/answers.md" },
+    { "kind": "comment", "on": "issue", "marker": "criterion-reworded", "bodyFile": "bodies/ac-reword.md" },
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+        "missing": "How to mark a rewording that the planner adds beyond the text of a finding. It stands in the AC REWORD comment, marked for plan review to confirm."
+      }
+    ]
+  }
+}
