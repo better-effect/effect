@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T095457Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Round 2 covers 89 new cases and two revised option cases. The merged implementation fails 84 distinct IDs across 136 runs. Seven new controls pass. FM-08 now pins the merged hash measured at 3eb9ca3c. The two site-keys.ts documentation links remain for GREEN.",
+  "verification": "I read inputs/issue.md, inputs/test-report-r1.md (original RED c3e44f25), inputs/test-report-r1-2.md and logs/gate-1-red-proof-{1,2}.log (merged 3eb9ca3c, 32 CLI and 104 lint failures). RTC IDs below refer to those reports and the linked specs.\n1. Migrate run, exit and disposal calls twice, then execute the result. RTC-01–05,20–21,171 require typed, stable rewrites. 171 still imports Exit.\n2. Reject a run. RTC-21–22 check the guide’s four rejection values.\n3. Look up the three auto rows. RTC-30 found undefined on original RED. FM-08 now pins 7f5de3c0… from inputs/test-runs/r2-1-mapping-frozen.spec.ts.log after merging main.\n4. Call an unmapped member. RTC-93,134–144,161–170 require a finding per call and unchanged text. Member reports are missing.\n5. Pass an exit to log. RTC-10–11,34–36 expect fallbackExitUsage at the use, absent on original RED.\n6. Run a failing named op. RTC-12,25,37–38 require typed wrapper errors, absent on original RED.\n7. Leave caches and unrelated sources alone. RTC-14–15,19,133 and the cache specs cover this.\n8. Full checks remain for GREEN/CI. logs/gate-1-red-repository.log names two planned site-keys.ts link repairs.\n9. An immovable operand must stay with a finding. RTC-13,42–45 lacked the member diagnostic on original RED.\n10. A blocked or uncertain factory must stay with consumers. RTC-74–82,113–117,121–126,130,155–159 show unsafe wire edits.\n11. Evaluate once before options. RTC-110,150–153 print [4,4] instead of [1,1].\n12. Keep unrelated clients unchanged. RTC-84–89,91–92,118 expose conflated bindings and cover method reads.\n13. Avoid name collisions. RTC-111–112,119 expect clean tsc but get TS2345 or TS2315.\n14. Late assignments must stay with findings. RTC-132,160 show missed runFork and a wired assignment.",
+  "expectedRedFailures": true,
+  "change": {
+    "base": "3eb9ca3c29242b23605ee845d759244a736df749",
+    "message": "test(lint): merged ManagedRuntime mapping hash red"
+  },
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/commands/commit-messages.md"
+    ],
+    "offPath": []
+  }
+}
