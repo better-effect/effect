@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261228T143331Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 11 requests changes for one new critical timing bug. Both limiter algorithms admit calls early on exact clock readings. The director reproduced 24 failures in 48 probes, including five runs where two were due. The plan covers all four confirmed merge conflicts.",
+  "verification": "Reviewed #268, earlier verdicts and answers, DL-171.7, the PR #5080 diff and frozen cases, the draft and both test comments, and the cache and schedule readers. The verdict maps all 15 criteria to caller scenarios, expected outcomes and evidence. inputs/plan-base-check.txt exited 0 at dd1ded35, no listed changes. inputs/changed-lint.txt exited 0 on memo-persist.ts, 1 file and 0 findings. inputs/plan-proof.md reports 33 + 35 + 10 + 12 limiter cases passed with the draft on 5795deff0a. The director reran the combined proof patch on that head. inputs/target-runs/r1-2-schedule-typecheck.log and r1-3-tools-changed-lint.log both show exit 0, 18 files and 0 lint findings. inputs/test-report-r1.md and inputs/test-runs/r1-1-limiter-early-review.spec.ts.log show exit 1, 24 passed and 24 failed on the draft source with the early-call probe. F01–24 cover memory, Map and rejected get for both algorithms. work-order-2.md and the stopped merge confirm conflicts in .oxlintrc.json, packages/cache/src/memo-persist.ts, packages/kit/src/schedule.ts and packages/schedule/etc/schedule.api.md, each covered by the plan. No merged run, generators or full check. The proposed repair has not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
