@@ -4,7 +4,7 @@ import { asOp } from '../../kernel/test/support/call.ts';
 import { wire } from '../src/index.ts';
 
 describe('wire sub-op deps', () => {
-  it('[DL-182] a sub-op run by use receives empty deps, not the deps of the wiring call', async () => {
+  it('[SOD-01] a sub-op run by use receives empty deps, not the deps of the wiring call @DL-182', async () => {
     let received: unknown;
     const sub = asOp(async (options) => {
       received = options?.deps;
