@@ -1,0 +1,128 @@
+
+ NX   Running target api-report for 2 projects and 10 tasks they depend on:
+
+- cli
+- lint
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.13s
+ready   declaration files generated in 1.04 s (esm)
+
+32 files generated in dist, total: 54.6 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.10s
+start   generating declaration files... (esm)
+ready   declaration files generated in 1.10 s (esm)
+
+12 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run sql-pg:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/sql-pg --emitDeclarationOnly
+
+
+> nx run sql-pg:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.17s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.88 s (esm)
+
+3 files generated in dist, total: 14.7 kB (esm)
+
+
+> nx run lint:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/lint --emitDeclarationOnly
+
+
+> nx run lint:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.28s
+ready   declaration files generated in 2.35 s (esm)
+
+431 files generated in dist, total: 1869.4 kB (esm)
+
+
+> nx run cli:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/cli --emitDeclarationOnly
+
+
+> nx run lint:api-report
+
+> node --conditions=@better-effect/source tools/scripts/api-report.ts lint
+
+warning: packages/lint/dist/rules/migrate-combinators/call-spec.d.ts:5: ae-undocumented Missing documentation for "callSpecOf". Add a doc block above it: one summary sentence and one @see link (DL-217).
+warning: packages/lint/dist/rules/migrate-combinators/query-parts.d.ts:3: ae-undocumented Missing documentation for "CallSpec". Add a doc block above it: one summary sentence and one @see link (DL-217).
+warning: packages/lint/dist/rules/migrate-combinators/query-parts.d.ts:15: ae-undocumented Missing documentation for "TextOf". Add a doc block above it: one summary sentence and one @see link (DL-217).
+packages/lint/etc/lint.api.md: unchanged
+
+> nx run cli:build
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.37s
+ready   declaration files generated in 4.09 s (esm)
+
+145 files generated in dist, total: 674.3 kB (esm)
+
+
+> nx run cli:api-report
+
+> node --conditions=@better-effect/source tools/scripts/api-report.ts cli
+
+packages/cli/etc/cli.api.md: unchanged
+
+
+
+ NX   Successfully ran target api-report for 2 projects and 10 tasks they depend on
+
+Nx read the output from the cache instead of running the command for 6 out of 12 tasks.
+
+  Run duration:      8.9s
+  Cache:             6/12 hit (50%)
+  Critical path:     8.2s (5 tasks)
+  Recoverable time:  <1ms
