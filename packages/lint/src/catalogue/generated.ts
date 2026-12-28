@@ -10,6 +10,7 @@ import { row as noMixedBreakersRow } from '../rules/no-mixed-breakers/row.ts';
 import { row as noMixedRateLimitersRow } from '../rules/no-mixed-rate-limiters/row.ts';
 import { row as noOkFlagUnionRow } from '../rules/no-ok-flag-union/row.ts';
 import { row as noRepoPathsRow } from '../rules/no-repo-paths/row.ts';
+import { row as noUncheckedPathRow } from '../rules/no-unchecked-path/row.ts';
 import { row as noUnwrapAsThrowRow } from '../rules/no-unwrap-as-throw/row.ts';
 
-export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS, airlockNeedsLibraryCallRow, fallibleReturnsResultRow, noConflictingDepNamesRow, noHandRolledCacheRow, noIoOutsideOpRow, noMixedBreakersRow, noMixedRateLimitersRow, noOkFlagUnionRow, noRepoPathsRow, noUnwrapAsThrowRow]));
+export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS, airlockNeedsLibraryCallRow, fallibleReturnsResultRow, noConflictingDepNamesRow, noHandRolledCacheRow, noIoOutsideOpRow, noMixedBreakersRow, noMixedRateLimitersRow, noOkFlagUnionRow, noRepoPathsRow, noUncheckedPathRow, noUnwrapAsThrowRow]));

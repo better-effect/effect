@@ -65,6 +65,10 @@
       "reason": "It builds every package first and runs every sample. CI runs it on every pull request."
     },
     {
+      "target": "docs-ci",
+      "reason": "It runs doc-samples, which builds every package first. CI runs it on every pull request."
+    },
+    {
       "target": "red-scope",
       "reason": "It needs the RED-SHA line of the pull request. The agent-director runs it as its own gate."
     }

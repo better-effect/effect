@@ -23,7 +23,8 @@ import type {
   ReleaseOutcome,
 } from '../effect-types.ts';
 import { runEffects } from '../effects.ts';
-import { releasePlan, tableOf } from '../transitions.ts';
+import { releasePlan } from '../transitions.ts';
+import { tableOf } from '@better-effect/zf-process-rules';
 import { stateCell } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 import {
