@@ -1,0 +1,729 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T21:29:32.191Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-1471-3/packages/lint"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 22,
+    "failedFiles": 7,
+    "tests": 239,
+    "failedTests": 10,
+    "passedTests": 229,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 47330,
+    "build": 155,
+    "tests": 47175
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/borrowed-typescript-rules.spec.ts :: DL-166 generated presets > [DL-166] the oxlint presets switch the rule on under oxlint's own id
+
+repro:
+
+```bash
+pnpm exec rstest 'test/borrowed-typescript-rules.spec.ts' --testNamePattern 'DL-166 generated presets > \[DL-166\] the oxlint presets switch the rule on under oxlint'\''s own id'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/borrowed-typescript-rules.spec.ts",
+  "project": "rstest",
+  "fullName": "DL-166 generated presets > [DL-166] the oxlint presets switch the rule on under oxlint's own id",
+  "status": "fail",
+  "duration": 13,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: expected [ '@better-effect/migrate-run', …(77) ] to have a length of 86 but got 78",
+      "topFrame": {
+        "file": "test/borrowed-typescript-rules.spec.ts",
+        "line": 437,
+        "column": 42,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/borrowed-typescript-rules.spec.ts",
+      "line": 437
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 86
++ 78
+```
+
+codeFrame (error 1):
+
+```text
+435 |         );
+436 |         expect(stray, name).toStrictEqual([]);
+437 |         expect(Object.keys(rules), name).toHaveLength(count);
+    |                                          ^
+438 |       }
+439 |     }
+```
+
+### [F02] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-01] the generated rows file is the generator output for the repository input, byte for byte
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-01\] the generated rows file is the generator output for the repository input, byte for byte'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-01] the generated rows file is the generator output for the repository input, byte for byte",
+  "status": "fail",
+  "duration": 65,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "packages/lint/src/compat/generated.ts is stale: run pnpm --filter @better-effect/lint gen:compat: expected false to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/compat/drift.spec.ts",
+        "line": 78,
+        "column": 86,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 78
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+76 |   it('[CPD-01] the generated rows file is the generator output for the repository input, byte for byte', () => {
+77 |     const fresh = repositoryOutput().generated;
+78 |     expect(textOf(GENERATED) === fresh, `${GENERATED} is stale: run ${GEN_COMMAND}`).toBe(true);
+   |                                                                                      ^
+79 |   });
+80 | 
+```
+
+### [F03] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-02] the compat block of the migration guide is the generator output
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-02\] the compat block of the migration guide is the generator output'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-02] the compat block of the migration guide is the generator output",
+  "status": "fail",
+  "duration": 50,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "run pnpm --filter @better-effect/lint gen:compat: expected '' to be '### rule-no-legacy-sequential-concurr…' // Object.is equality",
+      "topFrame": {
+        "file": "test/compat/drift.spec.ts",
+        "line": 83,
+        "column": 70,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 83
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- ### rule-no-legacy-sequential-concurrency
+- `concurrency: 1` keeps Effect's one-at-a-time default here (DL-59, SP-01). Severity: warn. Fix: remove `concurrency: 1` when these calls may run in parallel.
+-
+- ### rule-no-legacy-airlock-no-retry
+- `retryOnError: false` keeps Effect's no-retry behaviour for this airlock (DL-54, DL-169, SP-09, SP-12). Severity: warn. Fix: remove `retryOnError: false` to retry the failures marked transient.
+-
+- ### rule-no-legacy-build-not-retried
+- `onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again (DL-93, DL-271). Severity: warn. Fix: remove `onBuildFailure: 'keep'` to build again on the next use.
+-
+- ### rule-no-legacy-fixed-window
+- `algorithm: 'fixed-window'` keeps Effect's rate-limit counting (DL-81, DV-40). Severity: warn. Fix: remove `algorithm: 'fixed-window'` to use the token bucket.
+-
+- ### rule-no-legacy-wire-tag
+- This `_tag` field keeps Effect's wire shape for errors (DL-96, DL-115). Severity: warn. Fix: replace `_tag` with `name` once every receiver reads `name`.
+-
+- ### rule-no-legacy-tag-kind-codec
+- This `z.codec` maps Effect's `_tag` to `kind` at the edge (DL-118). Severity: warn. Fix: remove `z.codec` once both sides use `kind`.
+-
+- ### rule-no-legacy-unbounded-capacity
+- This large `capacity` stands in for Effect's unbounded size (DL-109, SP-27, DV-44). Severity: warn. Fix: replace `capacity` with the size the workload needs.
+-
+- ### rule-no-legacy-unbounded-retry
+- `times: Infinity` keeps Effect's endless retry (DL-242). Severity: warn. Fix: replace `times: Infinity` with a bounded number of tries.
+```
+
+codeFrame (error 1):
+
+```text
+81 |   it('[CPD-02] the compat block of the migration guide is the generator output', () => {
+82 |     const fresh = repositoryOutput().guideBlock;
+83 |     expect(guideBlockOf(textOf(GUIDE)).trim(), `run ${GEN_COMMAND}`).toBe(fresh.trim());
+   |                                                                      ^
+84 |   });
+85 | 
+```
+
+### [F04] test/compat/drift.spec.ts :: [compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-03] the repository files have no drift finding
+
+repro:
+
+```bash
+pnpm exec rstest 'test/compat/drift.spec.ts' --testNamePattern '\[compat-drift\]\[DL-219\] the generated compat outputs agree with the compat table > \[CPD-03\] the repository files have no drift finding'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/compat/drift.spec.ts",
+  "project": "rstest",
+  "fullName": "[compat-drift][DL-219] the generated compat outputs agree with the compat table > [CPD-03] the repository files have no drift finding",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ …(24) ] to strictly equal []",
+      "topFrame": {
+        "file": "test/compat/drift.spec.ts",
+        "line": 94,
+        "column": 56,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/compat/drift.spec.ts",
+      "line": 94
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "no-legacy-sequential-concurrency: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-sequential-concurrency: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-sequential-concurrency: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-airlock-no-retry: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-airlock-no-retry: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-airlock-no-retry: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-build-not-retried: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-build-not-retried: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-build-not-retried: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-fixed-window: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-fixed-window: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-fixed-window: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-wire-tag: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-wire-tag: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-wire-tag: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-tag-kind-codec: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-tag-kind-codec: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-tag-kind-codec: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-capacity: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-capacity: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-capacity: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-retry: generated-row differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-retry: marker differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++   "no-legacy-unbounded-retry: doc-page differs from the compat table; run `pnpm --filter @better-effect/lint gen:compat`",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+92 |       guideBlock: guideBlockOf(textOf(GUIDE)),
+93 |     });
+94 |     expect(findings.map((finding) => finding.message)).toStrictEqual([]);
+   |                                                        ^
+95 |   });
+96 | 
+```
+
+### [F05] test/eval-ban-presets.spec.ts :: borrowed no-eval and no-new-func > [EV-04] only the recommended oxlint preset switches them on
+
+repro:
+
+```bash
+pnpm exec rstest 'test/eval-ban-presets.spec.ts' --testNamePattern 'borrowed no-eval and no-new-func > \[EV-04\] only the recommended oxlint preset switches them on'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/eval-ban-presets.spec.ts",
+  "project": "rstest",
+  "fullName": "borrowed no-eval and no-new-func > [EV-04] only the recommended oxlint preset switches them on",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ '@better-effect/migrate-run', …(77) ] to have a length of 86 but got 78",
+      "topFrame": {
+        "file": "test/eval-ban-presets.spec.ts",
+        "line": 134,
+        "column": 78,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/eval-ban-presets.spec.ts",
+      "line": 134
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 86
++ 78
+```
+
+codeFrame (error 1):
+
+```text
+132 |     ])
+133 |       for (const id of EVAL_RULES) expect(Object.keys(oxlintRulesOf(text))).not.toContain(id);
+134 |     expect(Object.keys(oxlintRulesOf(shippedPreset('migrate-from-effect')))).toHaveLength(
+    |                                                                              ^
+135 |       MIGRATE_OXLINT_ENTRIES,
+136 |     );
+```
+
+### [F06] test/preset-tiers.spec.ts :: user preset tiers > [TN-10][regression] the oxlint files and OXLINT_PRESET_FILES are unchanged (exceptional: adopt and the type-checked tiers have no oxlint file)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/preset-tiers.spec.ts' --testNamePattern 'user preset tiers > \[TN-10\]\[regression\] the oxlint files and OXLINT_PRESET_FILES are unchanged \(exceptional: adopt and the type-checked tiers have no oxlint file\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/preset-tiers.spec.ts",
+  "project": "rstest",
+  "fullName": "user preset tiers > [TN-10][regression] the oxlint files and OXLINT_PRESET_FILES are unchanged (exceptional: adopt and the type-checked tiers have no oxlint file)",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: expected '{\\n  \"jsPlugins\": [\\n    {\\n      \"na…' to be '{\\n  \"jsPlugins\": [\\n    {\\n      \"na…' // Object.is equality",
+      "topFrame": {
+        "file": "test/preset-tiers.spec.ts",
+        "line": 188,
+        "column": 29,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/preset-tiers.spec.ts",
+      "line": 188
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -80,18 +80,10 @@
+      "@better-effect/no-unused-deps": "error",
+      "@better-effect/fallible-returns-result": "error",
+      "@better-effect/no-hand-rolled-cache": "error",
+      "@better-effect/no-mixed-breakers": "error",
+      "@better-effect/no-mixed-rate-limiters": "error",
+-     "@better-effect/no-legacy-sequential-concurrency": "warn",
+-     "@better-effect/no-legacy-airlock-no-retry": "warn",
+-     "@better-effect/no-legacy-build-not-retried": "warn",
+-     "@better-effect/no-legacy-fixed-window": "warn",
+-     "@better-effect/no-legacy-wire-tag": "warn",
+-     "@better-effect/no-legacy-tag-kind-codec": "warn",
+-     "@better-effect/no-legacy-unbounded-capacity": "warn",
+-     "@better-effect/no-legacy-unbounded-retry": "warn",
+      "no-empty": [
+        "error",
+        {
+          "allowEmptyCatch": false
+        }
+```
+
+codeFrame (error 1):
+
+```text
+186 |     for (const name of OXLINT_PRESET_FILES) {
+187 |       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
+188 |       expect(shipped, name).toBe(renderOxlintPreset(name));
+    |                             ^
+189 |     }
+190 |     for (const name of ['adopt', 'strict', 'recommended-type-checked', 'strict-type-checked']) {
+```
+
+### [F07] test/presets-oxlint.spec.ts :: [presets] generated presets > [presets] oxlint JSON presets equal the generated presets (no drift)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets-oxlint.spec.ts' --testNamePattern '\[presets\] generated presets > \[presets\] oxlint JSON presets equal the generated presets \(no drift\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] generated presets > [presets] oxlint JSON presets equal the generated presets (no drift)",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: @better-effect/no-legacy-sequential-concurrency: expected undefined to be 'warn' // Object.is equality",
+      "topFrame": {
+        "file": "test/presets-oxlint.spec.ts",
+        "line": 164,
+        "column": 44,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets-oxlint.spec.ts",
+      "line": 164
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"warn"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+162 |       );
+163 |       for (const [id, level] of Object.entries(generated)) {
+164 |         expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+    |                                            ^
+165 |       }
+166 |     }
+```
+
+### [F08] test/presets-oxlint.spec.ts :: [presets] literal member lists (T-990 drift test) > [presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets-oxlint.spec.ts' --testNamePattern '\[presets\] literal member lists \(T-990 drift test\) > \[presets\] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets-oxlint.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] literal member lists (T-990 drift test) > [presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: expected [ 'bound-hard-deadlines', …(75) ] to strictly equal [ 'bound-hard-deadlines', …(83) ]",
+      "topFrame": {
+        "file": "test/presets-oxlint.spec.ts",
+        "line": 186,
+        "column": 9,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets-oxlint.spec.ts",
+      "line": 186
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -42,18 +42,10 @@
+    "no-handle-in-op-body",
+    "no-ignored-outcome",
+    "no-instanceof-failure",
+    "no-instant-network-retry",
+    "no-leaked-secret",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+-   "no-legacy-wire-tag",
+    "no-manual-release",
+    "no-mixed-breakers",
+    "no-mixed-rate-limiters",
+    "no-name-class-mismatch",
+    "no-nested-run",
+```
+
+codeFrame (error 1):
+
+```text
+184 |         ),
+185 |         name,
+186 |       ).toStrictEqual(expected);
+    |         ^
+187 |       expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
+188 |       for (const id of expected)
+```
+
+### [F09] test/presets.spec.ts :: [presets] generated presets > [presets] oxlint JSON presets equal the generated presets (no drift)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/presets.spec.ts' --testNamePattern '\[presets\] generated presets > \[presets\] oxlint JSON presets equal the generated presets \(no drift\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/presets.spec.ts",
+  "project": "rstest",
+  "fullName": "[presets] generated presets > [presets] oxlint JSON presets equal the generated presets (no drift)",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "migrate-from-effect: @better-effect/no-legacy-sequential-concurrency: expected undefined to be 'warn' // Object.is equality",
+      "topFrame": {
+        "file": "test/presets.spec.ts",
+        "line": 280,
+        "column": 44,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/presets.spec.ts",
+      "line": 280
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"warn"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+278 |       );
+279 |       for (const [id, level] of Object.entries(generated)) {
+280 |         expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+    |                                            ^
+281 |       }
+282 |     }
+```
+
+### [F10] test/rules/no-legacy.spec.ts :: [no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset
+
+repro:
+
+```bash
+pnpm exec rstest 'test/rules/no-legacy.spec.ts' --testNamePattern '\[no-legacy-sequential-concurrency\]\[no-legacy-airlock-no-retry\]\[no-legacy-build-not-retried\]\[no-legacy-fixed-window\]\[no-legacy-wire-tag\]\[no-legacy-tag-kind-codec\]\[no-legacy-unbounded-capacity\]\[no-legacy-unbounded-retry\]\[DL-236\] one migrate rule per compat piece > \[NLR-06\] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/rules/no-legacy.spec.ts",
+  "project": "rstest",
+  "fullName": "[no-legacy-sequential-concurrency][no-legacy-airlock-no-retry][no-legacy-build-not-retried][no-legacy-fixed-window][no-legacy-wire-tag][no-legacy-tag-kind-codec][no-legacy-unbounded-capacity][no-legacy-unbounded-retry][DL-236] one migrate rule per compat piece > [NLR-06] migrate-from-effect holds each generated rule at warn, in the flat config and the oxlint preset",
+  "status": "fail",
+  "duration": 8,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-legacy-sequential-concurrency: expected undefined to be 'warn' // Object.is equality",
+      "topFrame": {
+        "file": "test/rules/no-legacy.spec.ts",
+        "line": 105,
+        "column": 38,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/rules/no-legacy.spec.ts",
+      "line": 105
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"warn"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+103 |       expect(presets['migrate-from-effect'][fullId(id)], id).toBe('warn');
+104 |       expect(flat[fullId(id)], id).toBe('warn');
+105 |       expect(oxlint[fullId(id)], id).toBe('warn');
+    |                                      ^
+106 |     }
+107 |   });
+```
+

@@ -1,0 +1,424 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T21:15:36.989Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/green-1471-3/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 5,
+    "failedFiles": 2,
+    "tests": 74,
+    "failedTests": 4,
+    "passedTests": 70,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 6334,
+    "build": 1140,
+    "tests": 5194
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/lint-config/repo-rule-settings.spec.ts :: [repo-rule-settings] the repository config says where each catalogue rule runs > [NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/repo-rule-settings.spec.ts' --testNamePattern '\[repo-rule-settings\] the repository config says where each catalogue rule runs > \[NUP-20\] no-unchecked-path is an error on all files at both gates, and it is in no user preset'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/repo-rule-settings.spec.ts",
+  "project": "rstest",
+  "fullName": "[repo-rule-settings] the repository config says where each catalogue rule runs > [NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset",
+  "status": "fail",
+  "duration": 15,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ { gate: 'changed', level: 'error' } ] to strictly equal [ …(2) ]",
+      "topFrame": {
+        "file": "test/lint-config/repo-rule-settings.spec.ts",
+        "line": 225,
+        "column": 47,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/repo-rule-settings.spec.ts",
+      "line": 225
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    {
+-     "gate": "root",
+-     "level": "error",
+-   },
+-   {
+      "gate": "changed",
+      "level": "error",
+    },
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+223 | 
+224 |   it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+225 |     expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+    |                                               ^
+226 |       { gate: 'root', level: 'error' },
+227 |       { gate: 'changed', level: 'error' },
+```
+
+### [F02] test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-01] no built rule with a host is left uncovered by the coverage helper
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/root-coverage.spec.ts' --testNamePattern '\[root-coverage\]\[DL-135\] every built rule is on at the repository root or in the off-at-root table > \[RCV-01\] no built rule with a host is left uncovered by the coverage helper'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/root-coverage.spec.ts",
+  "project": "rstest",
+  "fullName": "[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-01] no built rule with a host is left uncovered by the coverage helper",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'no-unchecked-path' ] to strictly equal []",
+      "topFrame": {
+        "file": "test/lint-config/root-coverage.spec.ts",
+        "line": 174,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/root-coverage.spec.ts",
+      "line": 174
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- []
++ [
++   "no-unchecked-path",
++ ]
+```
+
+codeFrame (error 1):
+
+```text
+172 | describe('[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table', () => {
+173 |   it('[RCV-01] no built rule with a host is left uncovered by the coverage helper', () => {
+174 |     expect(uncovered(SETTLED)).toStrictEqual([]);
+    |                                ^
+175 |   });
+176 | 
+```
+
+### [F03] test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-02] the group B rules and the oxlint migrate rules are in the root oxlint blocks at the levels of their rows
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/root-coverage.spec.ts' --testNamePattern '\[root-coverage\]\[DL-135\] every built rule is on at the repository root or in the off-at-root table > \[RCV-02\] the group B rules and the oxlint migrate rules are in the root oxlint blocks at the levels of their rows'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/root-coverage.spec.ts",
+  "project": "rstest",
+  "fullName": "[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-02] the group B rules and the oxlint migrate rules are in the root oxlint blocks at the levels of their rows",
+  "status": "fail",
+  "duration": 16,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-unchecked-path has root settings: expected false to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/lint-config/root-coverage.spec.ts",
+        "line": 180,
+        "column": 62,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/root-coverage.spec.ts",
+      "line": 180
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- true
++ false
+```
+
+codeFrame (error 1):
+
+```text
+178 |     for (const id of GROUP_B) {
+179 |       const settings = rootSettingsOf(id);
+180 |       expect(settings.length > 0, `${id} has root settings`).toBe(true);
+    |                                                              ^
+181 |       if (GROUP_B_COPIED.includes(id)) {
+182 |         expect(settings, `${id} copies its changed settings`).toStrictEqual(
+```
+
+### [F04] test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-08] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/root-coverage.spec.ts' --testNamePattern '\[root-coverage\]\[DL-135\] every built rule is on at the repository root or in the off-at-root table > \[RCV-08\] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/root-coverage.spec.ts",
+  "project": "rstest",
+  "fullName": "[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-08] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names",
+  "status": "fail",
+  "duration": 14,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "@better-effect/no-unchecked-path in the committed config: expected [ Array(130) ] to include '@better-effect/no-unchecked-path'",
+      "topFrame": {
+        "file": "test/lint-config/root-coverage.spec.ts",
+        "line": 310,
+        "column": 64,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/root-coverage.spec.ts",
+      "line": 310
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"@better-effect/no-unchecked-path"
+
++ Received:
+[
+  "@better-effect/migrate-run",
+  "@better-effect/migrate-schedule",
+  "@better-effect/migrate-cache",
+  "@better-effect/migrate-services",
+  "@better-effect/migrate-error-handling",
+  "@better-effect/migrate-combinators",
+  "@better-effect/migrate-time",
+  "@better-effect/migrate-tagged-error",
+  "@better-effect/migrate-resources",
+  "@better-effect/migrate-logging",
+  "@better-effect/migrate-imports",
+  "@better-effect/migrate-pipe",
+  "@better-effect/migrate-schema",
+  "@better-effect/no-nonexhaustive-switch",
+  "@better-effect/no-duplicate-error-name",
+  "@better-effect/no-foreign-fail",
+  "@better-effect/no-fail-without-return",
+  "@better-effect/no-throw-in-op",
+  "@better-effect/no-nested-run",
+  "@better-effect/no-instanceof-failure",
+  "@better-effect/no-name-class-mismatch",
+  "@better-effect/no-ignored-outcome",
+  "@better-effect/no-signal-swallow",
+  "@better-effect/no-promise-all-in-op",
+  "@better-effect/no-ambient-clock",
+  "@better-effect/no-undisposed-handle",
+  "@better-effect/no-suspicious-duration",
+  "@better-effect/no-escaping-lease-value",
+  "@better-effect/no-unannotated-factory",
+  "@better-effect/no-result-in-factory",
+  "@better-effect/no-handle-in-op-body",
+  "@better-effect/no-unfiltered-retry",
+  "@better-effect/no-unbounded-repeat",
+  "@better-effect/no-unbounded-capacity",
+  "@better-effect/no-use-in-stream-callback",
+  "@better-effect/no-throwing-parse",
+  "@better-effect/no-leaked-secret",
+  "@better-effect/no-unlisted-secret",
+  "@better-effect/no-dynamic-span-name",
+  "@better-effect/no-ambient-deps",
+  "@better-effect/bound-hard-deadlines",
+  "@better-effect/no-manual-release",
+  "@better-effect/no-floating-spawn",
+  "@better-effect/no-detached-work",
+  "@better-effect/check-signal-in-loops",
+  "@better-effect/no-generic-error",
+  "@better-effect/no-comments",
+  "@better-effect/no-wildcard-module-syntax",
+  "@better-effect/see-link-resolves",
+  "@better-effect/no-catch-all-in-op",
+  "@better-effect/no-shared-op-state",
+  "@better-effect/name-your-ops",
+  "@better-effect/no-generator-ops",
+  "@better-effect/no-pipe-chains",
+  "@better-effect/max-wrapper-depth",
+  "@better-effect/suggest-extract",
+  "@better-effect/no-platform-duplicate",
+  "@better-effect/no-unsafe-transient",
+  "@better-effect/transient-flag",
+  "@better-effect/no-effect-import",
+  "@better-effect/explicit-scope-exit",
+  "@better-effect/no-instant-network-retry",
+  "@better-effect/no-duration-string",
+  "@better-effect/no-effect-data-shape",
+  "@better-effect/core-mcwa-only",
+  "@better-effect/no-top-level-await",
+  "@better-effect/no-runtime-sniffing",
+  "@better-effect/no-magic-option-values",
+  "@better-effect/kernel-boundary",
+  "@better-effect/no-weakmap-side-table",
+  "@better-effect/airlock-at-edges",
+  "@better-effect/race-semantics",
+  "@better-effect/unwrap-at-edges",
+  "@better-effect/no-renamed-api",
+  "@better-effect/no-underscore-tag",
+  "@better-effect/no-traced-single-op",
+  "@better-effect/no-unused-deps",
+  "@better-effect/airlock-needs-library-call",
+  "@better-effect/fallible-returns-result",
+  "@better-effect/no-hand-rolled-cache",
+  "@better-effect/no-mixed-breakers",
+  "@better-effect/no-mixed-rate-limiters",
+  "@better-effect/no-ok-flag-union",
+  "@better-effect/no-legacy-sequential-concurrency",
+  "@better-effect/no-legacy-airlock-no-retry",
+  "@better-effect/no-legacy-build-not-retried",
+  "@better-effect/no-legacy-fixed-window",
+  "@better-effect/no-legacy-wire-tag",
+  "@better-effect/no-legacy-tag-kind-codec",
+  "@better-effect/no-legacy-unbounded-capacity",
+  "@better-effect/no-legacy-unbounded-retry",
+  "@better-effect/no-raw-throw",
+  "@better-effect/no-unwrap-as-throw",
+  "oxc/no-accumulating-spread",
+  "unicorn/no-abusive-eslint-disable",
+  "oxc/bad-array-method-on-arguments",
+  "oxc/bad-char-at-comparison",
+  "oxc/bad-comparison-sequence",
+  "oxc/bad-match-all-arg",
+  "oxc/bad-min-max-func",
+  "oxc/bad-object-literal-comparison",
+  "oxc/bad-replace-all-arg",
+  "oxc/const-comparisons",
+  "oxc/double-comparisons",
+  "oxc/erasing-op",
+  "oxc/missing-throw",
+  "oxc/number-arg-out-of-range",
+  "oxc/only-used-in-recursion",
+  "oxc/uninvoked-array-callback",
+  "@better-effect/no-duplicate-error-name",
+  "@better-effect/no-comments",
+  "@better-effect/core-mcwa-only",
+  "@better-effect/no-top-level-await",
+  "@better-effect/no-runtime-sniffing",
+  "@better-effect/no-weakmap-side-table",
+  "@better-effect/no-io-outside-op",
+  "local/no-guard-copy",
+  "local/no-constant-copy",
+  "@better-effect/core-mcwa-only",
+  "@better-effect/no-runtime-sniffing",
+  "@better-effect/kernel-boundary",
+  "@better-effect/no-io-outside-op",
+  "local/no-literal-expect",
+  "local/no-constant-restatement",
+  "@better-effect/no-repo-paths",
+  "local/no-guard-copy",
+  "local/no-shared-copy",
+  "local/no-reflect-get",
+  "local/no-pass-through-module",
+  "local/no-file-wide-disable",
+]
+```
+
+codeFrame (error 1):
+
+```text
+308 |     const names = [...top, ...overrides];
+309 |     for (const id of [...GROUP_B, ...MIGRATE_OXLINT]) {
+310 |       expect(names, `${ruleName(id)} in the committed config`).toContain(ruleName(id));
+    |                                                                ^
+311 |     }
+312 |   });
+```
+

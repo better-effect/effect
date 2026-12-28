@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20261228T202823Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "green-repository",
+  "summary": "The remaining jscpd failure is present in unchanged files from origin/main and cannot be repaired within this plan.",
+  "cause": "environment: tools:jscpd reports duplicate blocks in cache/rslib.config.ts, cli/rslib.config.ts and core/rslib.config.ts; `git diff --exit-code origin/main HEAD --` for those paths returned exit code 0, and none is in the approved plan. The green-repository order directs a blocked exit for this baseline finding.",
+  "effects": [],
+  "trace": {
+    "read": [
+      "ai-sdlc/tasks/work-a-work-order.md",
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "I tried conventional project.json and package.json paths from the run directory before locating the assigned worktree. The run directory has no source package files; the worktree is <clone>/.worktrees/green-1471-3."
+      }
+    ]
+  }
+}
