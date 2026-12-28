@@ -1,0 +1,7 @@
+plan-base-check: no listed file changed on main since the plan base f97dc57f.
+plan-measures: 4 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/core/test/outcome-direct-settle.spec.ts is not on main
+- the path packages/wire/test/sub-op-deps.spec.ts is not on main
+- the path packages/cache/test/memo-call-object.spec.ts is not on main
+- the path packages/cache/test/memo-lost-errors.spec.ts is not on main
+plan-readers: no changed file.
