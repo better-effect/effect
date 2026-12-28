@@ -227,7 +227,7 @@ describe('ze-factory and tools/scripts', () => {
     expect(entries.map((entry) => entry['instead']).join(' ')).toContain('packages/tools/');
   });
 
-  it('[ZNS-10] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
+  it('[ZNS-10] [regression] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);

@@ -55,7 +55,7 @@ const commandTarget = (entry: string, projects: string) => ({
 });
 
 describe('doc sample gate: wiring', () => {
-  it('[DX-32] the tools targets docs-samples and doc-samples run the package commands with --config, are not cached and build what they load', () => {
+  it('[DX-32] [regression] the tools targets docs-samples and doc-samples run the package commands with --config, are not cached and build what they load', () => {
     expect({ check: targetOf(GATE), run: targetOf('doc-samples') }).toStrictEqual({
       check: commandTarget('docs-samples.ts', 'core'),
       run: commandTarget('doc-sample-run.ts', 'packages/*'),
