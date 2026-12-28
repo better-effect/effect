@@ -1,7 +1,10 @@
-import { matchesGlob, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { matchesGlob, posix, resolve } from 'node:path';
+import { causeOf, cryptoIds, NamedError, op, panic, provide } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
+import type { AirlockPlacement } from './airlock-clashes.ts';
+import { fixAndPlace } from './airlock-placement.ts';
+import { readAirlockPolicy } from './airlock-policy.ts';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import { readMarks, textOrEmpty, tidyChanged } from './codemod-files.ts';
@@ -23,6 +26,7 @@ import {
 } from './codemod-rules.ts';
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
+import { NO_RETRY_FILE } from './no-retry-helper.ts';
 import type { Ports } from './ports.ts';
 import { followSites } from './site-positions.ts';
 import type { FormatterName } from './tidy.ts';
@@ -47,6 +51,7 @@ export interface CodemodResult {
   readonly residual: readonly SiteDraft[];
   readonly applied?: readonly SiteDraft[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly airlockPlacement?: AirlockPlacement;
   readonly maxPassesReached: boolean;
   readonly errors: readonly CodemodWriteError[];
   readonly formatter?: FormatterName;
@@ -103,6 +108,17 @@ const passConfigs = (run: CodemodRun) =>
 
 function failFile(run: CodemodRun, file: string, cause: unknown): void {
   run.errors.set(file, { file, message: errorMessage(cause) });
+}
+
+function errorsOf(
+  files: readonly string[],
+  errors: ReadonlyMap<string, CodemodWriteError>,
+): readonly CodemodWriteError[] {
+  const listed = files.flatMap((file) => errors.get(file) ?? []);
+  const helpers = [...errors.values()].filter(
+    ({ file }) => posix.basename(file) === NO_RETRY_FILE && !files.includes(file),
+  );
+  return [...listed, ...helpers];
 }
 
 async function activeFiles(
@@ -332,14 +348,21 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
     const active = await activeFiles(run, options.files, options.only);
     const before = await ctx.use(readAll(run, active));
 
-    const { passes, applied, residual, texts, maxPassesReached } = await ctx.use(
-      fixToFixpoint(run, before, options.maxPasses ?? DEFAULT_MAX_PASSES),
+    const fail = (file: string, cause: unknown): void => {
+      failFile(run, file, cause);
+    };
+    const policy = await ctx.use(readAirlockPolicy(cwd, active, ports));
+    const maxPasses = options.maxPasses ?? DEFAULT_MAX_PASSES;
+    const placing = fixAndPlace(run, policy, fail, (marked) =>
+      fixToFixpoint(marked, before, maxPasses),
+    );
+    const { passes, applied, residual, texts, maxPassesReached, airlockPlacement } = await ctx.use(
+      provide(placing, { ids: cryptoIds }),
     );
 
+    const written = airlockPlacement?.written ?? [];
     const { formatter, formatError } = await ctx.use(
-      tidyChanged(cwd, [...run.changed], ports, (file, cause) => {
-        failFile(run, file, cause);
-      }),
+      tidyChanged(cwd, [...run.changed, ...written], ports, fail),
     );
     const tidied = await ctx.use(readAll(run, active));
     const idempotentMarks = await ctx.use(readMarks(cwd, before, run.changed, ports));
@@ -353,9 +376,7 @@ export const runCodemod = (options: CodemodOptions, ports: Ports): Op<CodemodRes
       residual: followSites(residual, texts, tidied),
       applied: followSites(applied, texts, tidied).filter((draft) => run.changed.has(draft.file)),
       maxPassesReached,
-      errors: options.files.flatMap((file) => {
-        const error = run.errors.get(file);
-        return error === undefined ? [] : [error];
-      }),
+      ...(airlockPlacement === undefined ? {} : { airlockPlacement }),
+      errors: errorsOf(options.files, run.errors),
     };
   });

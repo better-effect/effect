@@ -252,6 +252,7 @@ function airlockText(
   signalName: string,
   needsSignal: boolean,
   sourceCode: SourceCode,
+  mark: { readonly mark?: string },
 ): string {
   const text = sourceCode.text;
   const [bodyStart, bodyEnd] = rangeOf(callback.body);
@@ -265,7 +266,7 @@ function airlockText(
   return airlockCall(
     classifyText(scan.tags, failureText),
     `${signalParam} => new Promise${promiseType}(${executor} => ${converted})`,
-    { name: emittedName(sourceCode, 'airlock') },
+    { name: emittedName(sourceCode, 'airlock'), ...mark },
   );
 }
 
@@ -274,6 +275,7 @@ export function callbackReplacement(
   fn: NodeRecord,
   sourceCode: SourceCode,
   bindings: Bindings,
+  mark: { readonly mark?: string } = {},
 ): CallbackResult | undefined {
   const callback = parseCallback(fn);
   if (callback === undefined) return undefined;
@@ -284,6 +286,6 @@ export function callbackReplacement(
   scanResumes(callback.body, callback.resume, sourceCode, bindings, scan);
   if (!scan.valid) return { problem: 'resume' };
   return {
-    text: airlockText(call, callback, scan, signalName, finalizers.length > 0, sourceCode),
+    text: airlockText(call, callback, scan, signalName, finalizers.length > 0, sourceCode, mark),
   };
 }

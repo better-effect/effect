@@ -3,7 +3,7 @@ import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockCall } from '../kit/airlock-text.ts';
-import { defineYagniRule } from '../kit/create-rule.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
@@ -94,17 +94,24 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
     meta: {
       type: 'problem',
       fixable: 'code',
-      schema: [],
+      schema: [
+        {
+          type: 'object',
+          properties: { createdMark: { type: 'string', pattern: '^[a-z0-9-]+$' } },
+          additionalProperties: false,
+        },
+      ],
       docs: {
         description: 'Replace Effect promise interop constructors with inline airlock calls.',
         url: guideURL('promise-interop'),
       },
       messages: messagesOf('migrate-promise-interop'),
     },
-    defaultOptions: [],
+    defaultOptions: [{}],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let program: NodeRecord = {};
+      let mark: { readonly mark?: string } = {};
 
       const returnsEffect = (fn: unknown): boolean =>
         isRecord(fn) &&
@@ -142,7 +149,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
       };
 
       const checkCallback = (node: Node, call: NodeRecord, first: NodeRecord): void => {
-        const result = callbackReplacement(call, first, context.sourceCode, bindings);
+        const result = callbackReplacement(call, first, context.sourceCode, bindings, mark);
         if (result === undefined) return;
         if ('problem' in result) {
           context.report({
@@ -167,7 +174,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
           return;
         }
         const source = context.sourceCode.text;
-        const airlockOptions = { name: emittedName(context.sourceCode, 'airlock') };
+        const airlockOptions = { name: emittedName(context.sourceCode, 'airlock'), ...mark };
         const tryText = propertyFunctionText(source, tryProperty);
         const catchText = propertyFunctionText(source, catchProperty);
         if (tryText === undefined || catchText === undefined) return;
@@ -187,7 +194,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
         const first = args[0];
         if (args.length !== 1 || first === undefined) return;
         const argText = context.sourceCode.text.slice(...rangeOf(first));
-        const airlockOptions = { name: emittedName(context.sourceCode, 'airlock') };
+        const airlockOptions = { name: emittedName(context.sourceCode, 'airlock'), ...mark };
         if (used.member === 'callback') {
           checkCallback(node, call, first);
         } else if (used.member === 'promise') {
@@ -210,6 +217,12 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
       };
 
       return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly createdMark?: string }]>(context, [
+            {},
+          ]);
+          mark = options.createdMark === undefined ? {} : { mark: options.createdMark };
+        },
         Program(root: Node): void {
           program = asRecord(root);
           bindings = bindingsOfProgram(context.sourceCode, root);

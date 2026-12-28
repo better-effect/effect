@@ -4,11 +4,13 @@ import {
   createSourceFile,
   forEachChild,
   isArrowFunction,
+  isCallExpression,
   isIdentifier,
   isObjectLiteralExpression,
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
+import { helperNamesIn } from './no-retry-helper.ts';
 import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';
@@ -44,9 +46,20 @@ function nodeAt(file: SourceFile, position: number): Node {
   return found;
 }
 
-function classifyArrowAt(file: SourceFile, position: number): ArrowFunction | undefined {
+function isHelperClassifier(arrow: ArrowFunction, helpers: ReadonlySet<string>): boolean {
+  const call = arrow.parent;
+  if (!isCallExpression(call) || !isIdentifier(call.expression)) return false;
+  return call.arguments[0] === arrow && helpers.has(call.expression.text);
+}
+
+function classifyArrowAt(
+  file: SourceFile,
+  position: number,
+  helpers: ReadonlySet<string>,
+): ArrowFunction | undefined {
   const arrow = closest(nodeAt(file, position), (node) => {
     if (!isArrowFunction(node)) return false;
+    if (isHelperClassifier(node, helpers)) return true;
     const property = node.parent;
     if (!isPropertyAssignment(property) || property.name.getText(file) !== 'classify') return false;
     const literal = property.parent;
@@ -61,10 +74,11 @@ function unknownClassifyArrows(
   diagnostics: readonly TsDiagnostic[],
 ): ReadonlyMap<number, ArrowFunction> {
   const arrows = new Map<number, ArrowFunction>();
+  const helpers = helperNamesIn(file);
   for (const diagnostic of diagnostics) {
     if (!diagnostic.message.includes("'unknown'")) continue;
     const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, diagnostic.column - 1);
-    const arrow = classifyArrowAt(file, position);
+    const arrow = classifyArrowAt(file, position, helpers);
     if (arrow !== undefined) arrows.set(arrow.getStart(file), arrow);
   }
   return arrows;

@@ -107,7 +107,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03] ./internal exports the repository-only run-time names, the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findConflictingDepNames and findUndeclaredUses and nothing else at run time, and no scope name of a repository', async () => {
+  it('[IE-03] ./internal exports the repository-only run-time names, the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findBorder, findConflictingDepNames, findUndeclaredUses, isInBorder and isUnderRootDir and nothing else at run time, and no scope name of a repository', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
     expect(Object.keys(loaded)).toStrictEqual([
       'GENERATED_NAMES',
@@ -123,9 +123,12 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       'checkFixMessages',
       'deepFreeze',
       'defineRow',
+      'findBorder',
       'findConflictingDepNames',
       'findUndeclaredUses',
       'gateBlocks',
+      'isInBorder',
+      'isUnderRootDir',
       'presets',
       'repoConfigsFor',
       'rootBlocks',

@@ -1,5 +1,7 @@
 import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { snapshotOf, snapshotPlacement } from '../airlock-clashes.ts';
+import type { AirlockPlacement } from '../airlock-clashes.ts';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
@@ -9,7 +11,7 @@ import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
 import { batchOf, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
-import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
+import { effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
@@ -23,69 +25,43 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
+import type { ReportInputs } from './report-stage.ts';
 import {
   StageFailure,
   beginStage,
   exitCodeOf,
   recordBefore,
   recordHarness,
-  recordNode,
   recordPolished,
-  recordStart,
   stageFailureExit,
   writeRecord,
 } from './run.ts';
 import type { Run } from './run.ts';
+import { initStage, preflightStage } from './pipeline-preflight.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
+type Migrated = Pick<ReportInputs, 'codemod' | 'placement'>;
 
-const preflightStage = (
-  run: Run,
-): Op<{ readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }> =>
-  op('preflightStage')(
-    async (
-      ctx,
-    ): Promise<
-      { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
-    > => {
-      const { options, ports, cwd } = run;
-      const project = await ctx.use(
-        loadProject(cwd, options.importStyle, ports, await ctx.use(bundlerEntriesOf(cwd, ports))),
-      );
-      const refusal = await run.stages.preflight(project, ports, {
-        allowNodeMismatch: options.allowNodeMismatch,
-        ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
-      });
-      if (!refusal.ok) return { stop: refusal.exitCode };
-      run.ran.push('preflight');
-      recordStart(run, refusal.gitSha);
-      recordNode(run, nodeOf(refusal));
-      run.notes.push(
-        `semantics: timeout=${options.timeout}, airlockTransient=${options.airlockTransient ?? 'preserve'} (recorded; the migrate rules take no option yet)`,
-      );
-      return { project, gitSha: refusal.gitSha };
-    },
-  );
-
-function nodeOf(refusal: Preflighted): Run['node'] {
-  return {
-    version: refusal.node.version,
-    ...(refusal.node.engines === undefined ? {} : { engines: refusal.node.engines }),
-    mismatch: refusal.node.mismatch,
-    allowed: refusal.node.allowed,
-  };
+function placementOf(run: Run, result: CodemodResult): AirlockPlacement | undefined {
+  const field = snapshotOf(() => result.airlockPlacement);
+  if (field.kind === 'unreadable') {
+    run.notes.push(`codemod: the airlock placement cannot be read: ${field.message}`);
+    return undefined;
+  }
+  if (field.value === undefined) return undefined;
+  const read = snapshotPlacement(field.value);
+  if (read.kind === 'unreadable') {
+    run.notes.push(`codemod: the airlock placement cannot be read: ${read.message}`);
+    return undefined;
+  }
+  for (const file of read.value.written) run.changed.add(file);
+  run.notes.push(...read.value.notes);
+  return read.value;
 }
 
-async function initStage(run: Run): Promise<void> {
-  beginStage(run, 'init');
-  const { lines } = await run.stages.init(run.cwd, run.ports);
-  run.notes.push(...lines);
-}
-
-async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
+async function codemodStage(run: Run, files: readonly string[]): Promise<Migrated> {
   beginStage(run, 'codemod');
   const { only } = run.options;
   const codemod = await run.stages.codemod(
@@ -93,6 +69,7 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
     run.ports,
   );
   for (const file of codemod.changedFiles) run.changed.add(file);
+  const placement = placementOf(run, codemod);
   if (codemod.errors.length > 0) {
     return panic(
       new StageFailure({
@@ -100,7 +77,7 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
       }),
     );
   }
-  return codemod;
+  return { codemod, placement };
 }
 
 function siteFilesOf(codemod: CodemodResult): readonly string[] {
@@ -339,7 +316,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     }
     const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
     const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
-    const codemod = await codemodStage(run, sourceBefore);
+    const { codemod, placement } = await codemodStage(run, sourceBefore);
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
     const firstGenerated = await generateStage(run, preflighted.project);
@@ -362,6 +339,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
         hashAfter,
         codemod,
         codemodTexts,
+        placement,
         used: deps.used,
         plan: deps.plan,
         outcome: deps.outcome,

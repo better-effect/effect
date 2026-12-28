@@ -80,6 +80,11 @@ export interface DependencyRecord {
   readonly effectFree: true;
 }
 
+export interface AirlockClash {
+  readonly path: string;
+  readonly inlineFiles: readonly string[];
+}
+
 export interface MigrationReport {
   readonly schemaVersion: 1;
   readonly tool: {
@@ -135,6 +140,7 @@ export interface MigrationReport {
   readonly spansNote?: string;
   readonly testsRewritten?: readonly TestRewrite[];
   readonly idempotentMarks: readonly IdempotentMark[];
+  readonly airlockClashes?: readonly AirlockClash[];
   readonly problems: readonly string[];
   readonly exitCode: number;
 }
@@ -163,6 +169,7 @@ export interface ReportParts {
   readonly spansNote?: string;
   readonly testsRewritten?: readonly TestRewrite[];
   readonly idempotentMarks?: readonly IdempotentMark[];
+  readonly airlockClashes?: readonly AirlockClash[];
 }
 
 export const OUTCOMES: readonly SiteOutcome[] = Object.freeze([

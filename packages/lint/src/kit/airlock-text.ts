@@ -4,6 +4,7 @@ export interface AirlockCallOptions {
   readonly airlockTransient?: AirlockTransientSemantics;
   readonly indent?: string;
   readonly name?: string;
+  readonly mark?: string;
 }
 
 function indentContinuation(text: string, indent: string): string {
@@ -19,5 +20,6 @@ export function airlockCall(
   const classify = indentContinuation(classifyText, indent);
   const call = indentContinuation(callText, indent);
   const retry = options?.airlockTransient === 'enable' ? '' : ', retryOnError: false';
-  return `${options?.name ?? 'airlock'}({ classify: ${classify}${retry} })(${call})`;
+  const mark = options?.mark === undefined ? '' : `, '${options.mark}': true`;
+  return `${options?.name ?? 'airlock'}({ classify: ${classify}${retry}${mark} })(${call})`;
 }

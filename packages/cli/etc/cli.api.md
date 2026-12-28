@@ -212,6 +212,10 @@ export interface CodemodOptions {
 
 // @public (undocumented)
 export interface CodemodResult {
+    // Warning: (ae-forgotten-export) The symbol "AirlockPlacement" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly airlockPlacement?: AirlockPlacement;
     // (undocumented)
     readonly applied?: readonly SiteDraft[];
     // (undocumented)
@@ -833,6 +837,10 @@ export const MIGRATION_DEFAULTS: Readonly<{
 
 // @public (undocumented)
 export interface MigrationReport {
+    // Warning: (ae-forgotten-export) The symbol "AirlockClash" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly airlockClashes?: readonly AirlockClash[];
     // (undocumented)
     readonly check: CheckResult;
     // (undocumented)
@@ -1173,6 +1181,8 @@ export const REPORT_DIR = "be-migration";
 
 // @public (undocumented)
 export interface ReportParts {
+    // (undocumented)
+    readonly airlockClashes?: readonly AirlockClash[];
     // (undocumented)
     readonly check: CheckResult;
     // (undocumented)
