@@ -1,9 +1,9 @@
-# BatchResult
+# BatchLoaderResult
 
 What a batch loader returns: one result for each key in key order, or one result that wraps that array.
 
 ```dts
-export type BatchResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
+export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
 ```
 
 ## Examples

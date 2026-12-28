@@ -4975,7 +4975,7 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
 | Runtime exports | no limit (DL-356; QG-01 budgets core only) | 6 | — |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 13 | — |
+| Type-only exports | no limit (DL-356; QG-01 budgets core only) | 13 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
 - Runtime list: `memo`, `batch`, `DEFAULT_MEMO_CAPACITY`, `DEFAULT_MEMO_IN_FLIGHT`, `DEFAULT_MAX_BATCH`, `DEFAULT_BATCH_WINDOW`.
@@ -5149,7 +5149,10 @@ export declare function memo<Args extends readonly [] | readonly [key: MemoKey],
 // 3. batch
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** No limit on the number of keys in a loader call. */
 export declare const DEFAULT_MAX_BATCH: number;
+
+/** The default batching window: one host macrotask turn. */
 export declare const DEFAULT_BATCH_WINDOW: 0;
 
 /**
@@ -5161,15 +5164,23 @@ export type BatchLoaderResult<V, E> =
   | readonly Result<V, E>[]
   | Result<readonly Result<V, E>[], E>;
 
-/** The shared signal of a loader chunk, with the opening caller's clock and random source. */
+/**
+ * The shared signal of a loader chunk, with the opening caller's clock and random source.
+ * Pass this context directly to `run` when the loader wraps an op.
+ */
 export interface BatchLoaderContext {
   readonly signal: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
 }
 
-/** The function that loads a chunk of keys with its shared context. */
-export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
+/**
+ * The function that loads a chunk of keys with its shared context.
+ */
+export type BatchLoader<K, V, E> = (
+  keys: readonly K[],
+  context: BatchLoaderContext,
+) => PromiseLike<BatchLoaderResult<V, E>>;
 
 /** Options of `batch`. */
 export interface BatchOptions<K> {
@@ -5233,7 +5244,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-cache-13** Calls of the batched function are collected into a window that opens with the first key and stays open for `window` ms. The default 0 yields one host macrotask turn with `yieldNow()`, so calls made in the same tick or after awaited microtasks join. A positive window is waited with the first caller's clock (⚑ D-11), so `fakeClock.advance` closes it. Then the loader is called with the keys in call order, in chunks of at most `maxBatch`. `maxBatch` is a positive integer or `Infinity` (default), and `window` a non-negative finite number; anything else throws `RangeError` when `batch(…)` is called (misuse, DL-27; ⚑ D-48 / Q-B-coreconc03-01). B-ids: B-Request-coreother04-01, B-Request-coreother04-19, B-Request-coreother04-22.
 - **S-cache-14** Equal keys inside one window are de-duplicated: the loader sees the key once and every caller of that key gets the same outcome. The loader receives the unique keys in first-seen order. Equality is `options.key(k)` as a `Map` key; the default compares the key itself (strings and numbers by value, objects by reference). B-ids: B-Request-coreother04-02, B-batch-misc02-01.
-- **S-cache-15** The loader returns one `Result` per key in key order, or one `Result` wrapping that array. A per-key `err(e)` reaches only that key's callers. A whole-batch `err(e)` gives every waiter of that call `failure` with the same `e`. A throw or rejection gives every waiter `defect` with the original value. A returned `defect` preserves identity; a returned `aborted` while the shared signal is live is a defect with its reason. An array of the wrong length is a `RangeError` defect for every waiter naming both lengths; a hole is a `TypeError` defect for that key's callers. B-ids: B-Request-coreother04-03, B-Request-coreother04-04 (re-based).
+- **S-cache-15** The loader returns one `Result` per key in key order, or one `Result` wrapping that array. A per-key `err(e)` reaches only that key's callers. A whole-batch `err(e)` gives every waiter of that call `failure` with the same `e`. A throw or rejection gives every waiter `defect` with the original value. A returned `defect` preserves identity; a returned `aborted` while the shared signal is live is a defect with its reason. An array of the wrong length is a `RangeError` defect for every waiter of that loader call, naming both lengths: the number of keys that the call had when it started, and the number of results. The other loader calls of the window are not affected. A hole is a `TypeError` defect for that key's callers only. B-ids: B-Request-coreother04-03, B-Request-coreother04-04 (re-based).
 - **S-cache-16** Cancellation follows S-cache-08. A caller aborting while its key still waits for the window settles `aborted` with its reason; remove the pending key only after its last waiter leaves. An empty window calls no loader and retains no timer. After dispatch, abort only that loader call when its last waiter leaves, using that waiter's reason. A cancelled caller never makes another caller of the same key fail, and a new call made from inside the cancelled caller's abort listener gets a fresh pending entry; a cancelled caller is completed at most once. A batched call inside `shield` reaches the loader even if the caller aborts, and settles `aborted` after the shield ends (core rule, ⚑ D-38). B-ids: B-Request-coreother04-05, B-Request-coreother04-06, B-Request-coreother04-07, B-Request-coreother04-14.
 - **S-cache-17** The batched function takes no deps (`Op<V, E, {}>`): the loader closes over its deps where it is built, typically inside a `wire` factory, and receives the keys and a `BatchLoaderContext` with the chunk's shared signal and the opening caller's clock and random source (DL-348, DL-621). An op-shaped loader can pass that context directly to `run` (example 4); the context does not promise span propagation. A per-caller difference (tenant, credential) is part of the key; later callers in the window do not change the context. B-ids: B-Request-coreother04-20 (re-based), B-Request-coreother04-21 (re-based).
 - **S-cache-18** Nothing inside `batch` keeps a key or a caller after the caller has settled (a `WeakRef` to a settled key can be collected). B-ids: B-Request-coreother04-23.
@@ -5259,7 +5270,7 @@ These statements belong to another package or to a docs recipe; they are listed 
 
 | Group | B-ids | Owner | Rule relied on |
 |---|---|---|---|
-| Spans of memoised and batched loads | B-Cache-coreconc01-24, B-Request-coreother04-24 | `@better-effect/opentelemetry` `withSpan` (⚑ D-42) | S-cache-12 (the load runs in the starting call's context, so its span parents correctly) |
+| Spans of memoised and batched loads | B-Cache-coreconc01-24, B-Request-coreother04-24 | `@better-effect/opentelemetry` `withSpan` (⚑ D-42) | S-cache-12 (a `memo` load runs in the starting call's context, so its span parents correctly); S-cache-17 (a batch loader gets only the signal, clock and random source in its second argument, with no span guarantee) |
 | Batching in the AI recipes | B-EmbeddingModel-ai01-02 | AI airlock recipe R-07, `airlocks/ai.ts` (no package, DL-05; N-C07-02) | S-cache-13, S-cache-15 |
 | OpenAPI document served once | B-HttpApiDocumentation-http02-01, B-HttpApiDocumentation-http02-02 | recipe "HTTP APIs: serve the OpenAPI document" (Q-B-http02-02) | S-cache-03, S-cache-04 (defect not cached) |
 | Typed store wrapper | B-KeyValueStore-misc01-03 | `@better-effect/schema` recipe (Q-C08-11) | S-cache-21 (the port it wraps) |
@@ -5287,7 +5298,8 @@ These statements belong to another package or to a docs recipe; they are listed 
 | Defect | When |
 |---|---|
 | `RangeError` | At construction: `capacity` not a positive integer or `Infinity`; `maxBatch` not a positive integer or `Infinity`; `window` negative, `NaN` or infinite |
-| `Error` naming both lengths | A batch loader returned an array whose length differs from the key count (every waiter of that call) |
+| `RangeError` naming both lengths | A batch loader returned an array whose length differs from the number of keys that the call had when it started (every waiter of that loader call) |
+| `TypeError` | The array of a batch loader has a hole (only the callers of that key) |
 | The thrown value itself | The loader or `make` threw or rejected (every waiter; never cached, never stored); `key` or `ttl` threw (that call only) |
 
 ### Abort reasons
@@ -5438,10 +5450,10 @@ Generated from `ledger/conv-*.jsonl`: every row with disposition `core`, `packag
 | C11:109 | `effect/Request` | package | `batch` |  |
 | C11:114 | `effect/Request#Error` | new-in-be | `batch` |  |
 | C11:115 | `effect/Request#Success` | new-in-be | `batch` |  |
-| C11:124 | `effect/Request#complete` | package | `BatchResult` |  |
-| C11:125 | `effect/Request#completeEffect` | package | `BatchResult` |  |
-| C11:126 | `effect/Request#fail` | package | `BatchResult` |  |
-| C11:128 | `effect/Request#succeed` | package | `BatchResult` |  |
+| C11:124 | `effect/Request#complete` | package | `BatchLoaderResult` |  |
+| C11:125 | `effect/Request#completeEffect` | package | `BatchLoaderResult` |  |
+| C11:126 | `effect/Request#fail` | package | `BatchLoaderResult` |  |
+| C11:128 | `effect/Request#succeed` | package | `BatchLoaderResult` |  |
 | C11:131 | `effect/RequestResolver` | package | `memo`, `batch` |  |
 | C11:132 | `effect/RequestResolver#RequestResolver` | package | `BatchLoader` |  |
 | C11:135 | `effect/RequestResolver#makeWith` | package | `batch` |  |
@@ -5509,7 +5521,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | D-11 | Q-P03-04, Q-C08-05 | Batch window waits on the first caller's clock | Real timers |
 | D-48 | Q-B-coreconc03-01 | Size options throw `RangeError` | Normalised silently |
 | D-38 | Q-B-coreconc01-06 | Batched call inside `shield` | — |
-| D-42 | — | The load inherits the starting call's context fields (active span) | — |
+| D-42 | — | A `memo` load inherits the starting call's context fields (active span); the context of a batch loader does not promise it | — |
 | D-21 | Q-C08-06 | TTLs and windows in ms | — |
 | D-13 (**decided, DL-36**), D-26 (**changed by DL-30**) | — | Node ≥ 24; separate packages plus the umbrella `@better-effect/kit` with subpath exports (`@better-effect/kit/cache`) | — |
 
@@ -5527,6 +5539,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 | Q-API-cache-08 | A plain loader that rejects because of its own internal abort (for example `AbortSignal.timeout` inside): defect or `aborted`? | Defect, unless the shared signal aborted: only the library's own signal means "cancelled" | Classify `AbortError` / `TimeoutError` rejections as aborted |
 | Q-API-schedule-04 (shared with the schedule spec) | Export budget for S2 packages (QG-01 budgets core only) | Decided 6 Dec, DL-356: no package has an export count limit | — |
 | Q-API-cache-09 | Store failures (`store.get` / `store.set` throw): miss and ignore, or a typed failure? | Miss on read, ignored on write; the in-memory tier keeps working | A `StoreFailed` tag added to every memo with a store |
+| Q-API-cache-10 | How does a batch loader reach the clock, the random source and the span of a caller? | Decided, DL-348: the second argument is one `BatchLoaderContext` with `signal`, `clock` and `random`; it gives no span guarantee | — |
 
 ### 8.3 Places where R5, conversion rows or finished batches disagree
 

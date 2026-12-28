@@ -3,7 +3,7 @@
 The function that loads the values of many keys in one call.
 
 ```dts
-export type BatchLoader<K, V, E> = (keys: readonly K[], context: LoaderContext) => PromiseLike<BatchResult<V, E>>;
+export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
 ```
 
 ## Examples

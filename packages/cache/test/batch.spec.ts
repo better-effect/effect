@@ -1,36 +1,15 @@
 import { err, ok, run } from '@better-effect/core';
 import type { Clock, Op, Result } from '@better-effect/core';
+import { cancellation } from '@better-effect/kernel/internal';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { batch } from '../src/index.ts';
-import type { BatchLoader, BatchLoaderContext, BatchLoaderResult } from '../src/index.ts';
+import type { BatchLoaderContext, BatchLoaderResult } from '../src/index.ts';
+import { MISSING, answerOf, okFor, recording } from './support/batch.ts';
 import { call, deferred, flush, throwNow, untilAborted } from './support/ops.ts';
 
-const MISSING = new Error('missing');
 const BOOM = new Error('boom');
 const WINDOW_MS = 10;
-
-interface Recording {
-  readonly seen: (readonly number[])[];
-  readonly load: BatchLoader<number, string, Error>;
-}
-
-const textOf = (key: number): string => `v${String(key)}`;
-
-function answerOf(key: number): Result<string, Error> {
-  return key < 0 ? err(MISSING) : ok(textOf(key));
-}
-
-const okFor = (key: number): Result<string, Error> => ({ kind: 'ok', value: textOf(key) });
-
-function recording(): Recording {
-  const seen: (readonly number[])[] = [];
-  const load: BatchLoader<number, string, Error> = async (keys) => {
-    seen.push(keys);
-    return await Promise.resolve(keys.map((key) => answerOf(key)));
-  };
-  return { seen, load };
-}
 
 async function callAll(
   get: (key: number) => Op<string, Error>,
@@ -50,20 +29,13 @@ const isCount = (value: unknown): value is number =>
 
 const asCount = (value: unknown): number => [value].find(isCount) ?? 0;
 
-const BAD_MAX_BATCHES: readonly (readonly [string, unknown])[] = Object.freeze([
-  ['0', 0],
-  ['-1', -1],
-  ['1.5', 1.5],
-  ['NaN', Number.NaN],
-  ['2n', 2n],
-]);
-
-const BAD_WINDOWS: readonly (readonly [string, unknown])[] = Object.freeze([
-  ['-1', -1],
-  ['NaN', Number.NaN],
-  ['Infinity', Number.POSITIVE_INFINITY],
-  ['2n', 2n],
-]);
+function refused(field: 'maxBatch' | 'window', bad: unknown): readonly (readonly number[])[] {
+  const { seen, load } = recording();
+  const create = (): unknown => batch(load, { [field]: asCount(bad) });
+  expect(create).toThrow(RangeError);
+  expect(create).toThrow(field === 'window' ? /window/u : /maxBatch/u);
+  return seen;
+}
 
 describe('cache/batch', () => {
   it('[B-Request-coreother04-22] calls of one tick become one loader call in call order', async () => {
@@ -73,7 +45,7 @@ describe('cache/batch', () => {
     expect(seen).toEqual([[3, 1, 2]]);
   });
 
-  it('[BATCH478-01] ledger B-Request-coreother04-22: a call made after awaited microtasks joins the open window', async () => {
+  it('[BCW-12] B-Request-coreother04-22 a call made after awaited microtasks joins the open window', async () => {
     const { seen, load } = recording();
     const get = batch(load);
     const first = call(get(1));
@@ -92,19 +64,19 @@ describe('cache/batch', () => {
     }
   });
 
-  it('[BATCH478-02] ledger B-Request-coreother04-03: a failure of the whole call reaches every caller', async () => {
+  it('[BCW-13] B-Request-coreother04-03 a failure of the whole call reaches every caller', async () => {
     const get = batch<number, string, Error>(async () => await Promise.resolve(err(MISSING)));
     for (const outcome of await callAll(get, [1, 2])) {
       expect(outcome.kind === 'failure' && outcome.error).toBe(MISSING);
     }
   });
 
-  it('[BATCH478-03] ledger B-Request-coreother04-03: a loader that throws gives every caller the same defect', async () => {
+  it('[BCW-14] B-Request-coreother04-03 a loader that throws gives every caller the same defect', async () => {
     const get = batch<number, string, Error>(() => throwNow(BOOM));
     expectSameDefect(await callAll(get, [1, 2]), BOOM);
   });
 
-  it('[BATCH478-04] ledger B-Request-coreother04-03: a loader that rejects gives every caller the same defect', async () => {
+  it('[BCW-15] B-Request-coreother04-03 a loader that rejects gives every caller the same defect', async () => {
     const get = batch<number, string, Error>(async () => await Promise.reject(BOOM));
     expectSameDefect(await callAll(get, [1, 2]), BOOM);
   });
@@ -117,24 +89,53 @@ describe('cache/batch', () => {
     expectSameDefect(await callAll(get, [1, 2]), own);
   });
 
-  it.each([
-    ['short', 2],
-    ['long', 4],
-  ] as const)(
-    '[BATCH478-05] ledger B-Request-coreother04-04: an array that is too %s is a RangeError with both lengths for every caller',
-    async (_label, count) => {
-      const rows = Array.from({ length: count }, () => ok('row'));
-      const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
-      for (const outcome of await callAll(get, [1, 2, 3])) {
-        const defect = outcome.kind === 'defect' ? outcome.defect : undefined;
-        expect(defect).toBeInstanceOf(RangeError);
-        expect(String(defect)).toMatch(/\b3\b/u);
-        expect(String(defect)).toMatch(new RegExp(`\\b${String(count)}\\b`, 'u'));
-      }
-    },
-  );
+  async function wrongLength(count: number): Promise<readonly Result<string, Error>[]> {
+    const rows = Array.from({ length: count }, () => ok('row'));
+    const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
+    const outcomes = await callAll(get, [1, 2, 3]);
+    for (const outcome of outcomes) {
+      const defect = outcome.kind === 'defect' ? outcome.defect : undefined;
+      expect(defect).toBeInstanceOf(RangeError);
+      expect(String(defect)).toMatch(/\b3\b/u);
+      expect(String(defect)).toMatch(new RegExp(`\\b${String(count)}\\b`, 'u'));
+    }
+    return outcomes;
+  }
 
-  it('[BATCH478-09] ledger B-Request-coreother04-04: an array with a hole is a TypeError for the callers of that key', async () => {
+  it('[BCW-16] B-Request-coreother04-04 too few rows report both lengths', async () => {
+    expect(await wrongLength(2)).toHaveLength(3);
+  });
+
+  it('[BCW-17] B-Request-coreother04-04 too many rows report both lengths', async () => {
+    expect(await wrongLength(4)).toHaveLength(3);
+  });
+
+  it('[BCW-37] B-Request-coreother04-04 a short answer leaves the next chunk intact', async () => {
+    const seen: (readonly number[])[] = [];
+    const get = batch<number, string, Error>(
+      async (keys) => {
+        seen.push(keys);
+        return await Promise.resolve(keys.slice(-1).map((key) => answerOf(key)));
+      },
+      { maxBatch: 2 },
+    );
+    const [first, second, third] = await callAll(get, [1, 2, 3]);
+    expect(seen).toEqual([[1, 2], [3]]);
+    expect(first?.kind === 'defect' && first.defect).toBeInstanceOf(RangeError);
+    expect(second?.kind === 'defect' && second.defect).toBeInstanceOf(RangeError);
+    expect(third).toEqual(okFor(3));
+  });
+
+  it('[BCW-38] B-Request-coreother04-04 a loader can empty its key array after mapping', async () => {
+    const get = batch<number, string, Error>(async (keys) => {
+      const rows = keys.map((key) => answerOf(key));
+      Reflect.set(keys, 'length', 0);
+      return await Promise.resolve(rows);
+    });
+    expect(await callAll(get, [1, 2])).toEqual([okFor(1), okFor(2)]);
+  });
+
+  it('[BCW-18] B-Request-coreother04-04 an array with a hole is a TypeError for the callers of that key', async () => {
     const rows: Result<string, Error>[] = [];
     rows[1] = ok('v2');
     const get = batch<number, string, Error>(async () => await Promise.resolve(rows));
@@ -156,17 +157,17 @@ describe('cache/batch', () => {
     expect(good).toEqual(okFor(3));
   });
 
-  it.each([
-    ['defect', { kind: 'defect', defect: BOOM }, BOOM],
-    ['aborted', { kind: 'aborted', reason: 'own' }, 'own'],
-  ] as const)(
-    '[BCW-09] one %s result for the whole call ends every caller as a defect',
-    async (_label, whole, expected) => {
-      const returned: BatchLoaderResult<string, Error> = whole;
-      const get = batch<number, string, Error>(async () => await Promise.resolve(returned));
-      expectSameDefect(await callAll(get, [1, 2]), expected);
-    },
-  );
+  it('[BCW-09] a wrapped defect reaches every caller', async () => {
+    const returned: BatchLoaderResult<string, Error> = { kind: 'defect', defect: BOOM };
+    const get = batch<number, string, Error>(async () => await Promise.resolve(returned));
+    expectSameDefect(await callAll(get, [1, 2]), BOOM);
+  });
+
+  it('[BCW-19] a wrapped abort with a live signal is a defect for every caller', async () => {
+    const returned: BatchLoaderResult<string, Error> = { kind: 'aborted', reason: 'own' };
+    const get = batch<number, string, Error>(async () => await Promise.resolve(returned));
+    expectSameDefect(await callAll(get, [1, 2]), 'own');
+  });
 
   it('[B-batch-misc02-01] equal keys are asked once, in first-seen order', async () => {
     const { seen, load } = recording();
@@ -177,7 +178,7 @@ describe('cache/batch', () => {
 
   it('[B-Request-coreother04-02] the key option decides which keys are equal', async () => {
     interface UserKey {
-      readonly id: number;
+      readonly id: number | string;
       readonly from: string;
     }
     const seen: (readonly UserKey[])[] = [];
@@ -193,13 +194,15 @@ describe('cache/batch', () => {
       call(get(page)),
       call(get({ id: 1, from: 'menu' })),
       call(get({ id: 2, from: 'menu' })),
+      call(get({ id: '1', from: 'search' })),
     ]);
     expect(outcomes).toEqual([
       { kind: 'ok', value: '1 page' },
       { kind: 'ok', value: '1 page' },
       { kind: 'ok', value: '2 menu' },
+      { kind: 'ok', value: '1 search' },
     ]);
-    expect(seen).toEqual([[page, { id: 2, from: 'menu' }]]);
+    expect(seen).toEqual([[page, { id: 2, from: 'menu' }, { id: '1', from: 'search' }]]);
   });
 
   it('[B-Request-coreother04-01] 26 keys with maxBatch 15 are loaded as 15 and 11, in call order', async () => {
@@ -250,23 +253,40 @@ describe('cache/batch', () => {
     expect(await Promise.all([first, second])).toEqual([okFor(1), okFor(1)]);
   });
 
-  it('[BCW-04] the loader gets a signal and the clock and random source of the first caller', async () => {
+  it('[BCW-04] each loader call gets its own signal, and the clock and random source of the first caller', async () => {
     const contexts: BatchLoaderContext[] = [];
-    const get = batch<number, string, Error>(async (keys, context) => {
-      contexts.push(context);
-      return await Promise.resolve(keys.map((key) => answerOf(key)));
-    });
+    const started = [deferred<undefined>(), deferred<undefined>()];
+    const gate = deferred<undefined>();
+    const get = batch<number, string, Error>(
+      async (keys, context) => {
+        started[contexts.length]?.resolve(undefined);
+        contexts.push(context);
+        await gate.promise;
+        return keys.map((key) => answerOf(key));
+      },
+      { maxBatch: 2 },
+    );
     const clock = fakeClock();
     const random = (): number => 0.25;
-    await Promise.all([
-      call(get(1), { clock, random }),
-      call(get(2), { clock: fakeClock(), random: () => 0.75 }),
-    ]);
-    expect(contexts).toHaveLength(1);
-    expect(contexts[0]?.clock).toBe(clock);
-    expect(contexts[0]?.random).toBe(random);
-    expect(contexts[0]?.signal).toBeInstanceOf(AbortSignal);
-    expect(contexts[0]?.signal.aborted).toBe(false);
+    const one = cancellation();
+    const two = cancellation();
+    const first = call(get(1), { clock, random, signal: one.signal });
+    const second = call(get(2), { clock: fakeClock(), random: () => 0.75, signal: two.signal });
+    const third = call(get(3), { clock: fakeClock(), random: () => 0.75 });
+    await started[1]?.promise;
+    const aborted = (): readonly boolean[] => contexts.map(({ signal }) => signal.aborted);
+    expect(contexts.map((context) => context.clock === clock)).toEqual([true, true]);
+    expect(contexts.map((context) => context.random === random)).toEqual([true, true]);
+    expect(aborted()).toEqual([false, false]);
+    one.abort('one');
+    expect(await first).toEqual({ kind: 'aborted', reason: 'one' });
+    expect(aborted()).toEqual([false, false]);
+    two.abort('two');
+    expect(await second).toEqual({ kind: 'aborted', reason: 'two' });
+    expect(aborted()).toEqual([true, false]);
+    expect(contexts[0]?.signal.reason).toBe('two');
+    gate.resolve(undefined);
+    expect(await third).toEqual(okFor(3));
   });
 
   it('[B-Request-coreother04-20] every loader call sees the deps the loader closed over, not those of a caller', async () => {
@@ -316,46 +336,69 @@ describe('cache/batch', () => {
     expect(seen).toEqual([[north, south]]);
   });
 
-  for (const [name, bad] of BAD_MAX_BATCHES) {
-    it(`[BCW-06] batch refuses maxBatch ${name} at the call`, () => {
-      const { seen, load } = recording();
-      const create = (): unknown => batch(load, { maxBatch: asCount(bad) });
-      expect(create).toThrow(RangeError);
-      expect(create).toThrow(/maxBatch/u);
-      expect(seen).toEqual([]);
-    });
-  }
+  it('[BCW-06] refuses maxBatch 0', () => {
+    expect(refused('maxBatch', 0)).toEqual([]);
+  });
+  it('[BCW-20] refuses maxBatch -1', () => {
+    expect(refused('maxBatch', -1)).toEqual([]);
+  });
+  it('[BCW-21] refuses maxBatch 1.5', () => {
+    expect(refused('maxBatch', 1.5)).toEqual([]);
+  });
+  it('[BCW-22] refuses maxBatch NaN', () => {
+    expect(refused('maxBatch', Number.NaN)).toEqual([]);
+  });
+  it('[BCW-23] refuses maxBatch 2n', () => {
+    expect(refused('maxBatch', 2n)).toEqual([]);
+  });
+  it('[BCW-24] refuses window -1', () => {
+    expect(refused('window', -1)).toEqual([]);
+  });
+  it('[BCW-25] refuses window NaN', () => {
+    expect(refused('window', Number.NaN)).toEqual([]);
+  });
+  it('[BCW-26] refuses window Infinity', () => {
+    expect(refused('window', Number.POSITIVE_INFINITY)).toEqual([]);
+  });
+  it('[BCW-27] refuses window 2n', () => {
+    expect(refused('window', 2n)).toEqual([]);
+  });
 
-  for (const [name, bad] of BAD_WINDOWS) {
-    it(`[BCW-478-01] BCW-06: batch refuses window ${name} at the call`, () => {
-      const { seen, load } = recording();
-      const create = (): unknown => batch(load, { window: asCount(bad) });
-      expect(create).toThrow(RangeError);
-      expect(create).toThrow(/window/u);
-      expect(seen).toEqual([]);
-    });
-  }
-
-  it('[BCW-478-04] BCW-06: batch accepts maxBatch Infinity and window 0', async () => {
+  it('[BCW-28] batch accepts maxBatch Infinity and window 0', async () => {
     const { seen, load } = recording();
     const get = batch(load, { maxBatch: Number.POSITIVE_INFINITY, window: 0 });
     expect(await callAll(get, [1, 2])).toEqual([okFor(1), okFor(2)]);
     expect(seen).toEqual([[1, 2]]);
   });
 
-  it('[BCW-07] batch keeps the options it was called with', async () => {
+  it('[BCW-07] batch reads each option once, at the call, and keeps it', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
-    const options = { key: (key: number): number => key, maxBatch: 2, window: WINDOW_MS };
-    const get = batch(load, options);
-    Reflect.set(options, 'key', () => 'same');
-    Reflect.set(options, 'maxBatch', 1);
-    Reflect.set(options, 'window', 1000);
+    const current = { key: (key: number): number | string => key, maxBatch: 2, window: WINDOW_MS };
+    const reads = { key: 0, maxBatch: 0, window: 0 };
+    const get = batch(load, {
+      get key() {
+        reads.key += 1;
+        return current.key;
+      },
+      get maxBatch() {
+        reads.maxBatch += 1;
+        return current.maxBatch;
+      },
+      get window() {
+        reads.window += 1;
+        return current.window;
+      },
+    });
+    current.key = () => 'same';
+    current.maxBatch = 1;
+    current.window = 1000;
     const pending = [1, 2, 3].map(async (key) => await call(get(key), { clock }));
     await flush();
     await clock.advance(WINDOW_MS);
     expect(seen).toEqual([[1, 2], [3]]);
     expect(await Promise.all(pending)).toEqual([okFor(1), okFor(2), okFor(3)]);
+    expect(reads).toEqual({ key: 1, maxBatch: 1, window: 1 });
   });
 
   it('[BCW-10] a key function that throws is a defect for that call only', async () => {

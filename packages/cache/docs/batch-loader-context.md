@@ -1,9 +1,9 @@
-# LoaderContext
+# BatchLoaderContext
 
 What a batch loader gets next to its keys: the shared signal, and the clock and random source of the first caller.
 
 ```dts
-export interface LoaderContext {
+export interface BatchLoaderContext {
     readonly signal: AbortSignal;
     readonly clock?: Clock;
     readonly random?: () => number;

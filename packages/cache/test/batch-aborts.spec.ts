@@ -1,54 +1,26 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { any, err, ok, op, shield } from '@better-effect/core';
+import { any, ok, op, shield } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { onAborted } from '@better-effect/kernel/internal';
 import { fakeClock } from '@better-effect/test';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { batch, memo } from '../src/index.ts';
-import type { BatchLoader } from '../src/index.ts';
+import { MISSING, answerOf, okFor, recording, textOf } from './support/batch.ts';
 import { HOUR } from './support/memo-fixtures.ts';
 import { call, deferred, flush, untilAborted } from './support/ops.ts';
 import { start } from './support/scoped-call.ts';
 import { stopWatching, watchUnhandled } from './support/stores.ts';
 
-const MISSING = new Error('missing');
 const WINDOW_MS = 10;
 const LEFT = { kind: 'aborted', reason: 'left' };
-
-interface Recording {
-  readonly seen: (readonly number[])[];
-  readonly load: BatchLoader<number, string, Error>;
-}
 
 interface LoaderStart {
   readonly keys: readonly number[];
   readonly signal: AbortSignal;
 }
 
-const textOf = (key: number): string => `v${String(key)}`;
-
-function answerOf(key: number): Result<string, Error> {
-  return key < 0 ? err(MISSING) : ok(textOf(key));
-}
-
-const okFor = (key: number): Result<string, Error> => ({ kind: 'ok', value: textOf(key) });
-
-function recording(): Recording {
-  const seen: (readonly number[])[] = [];
-  const load: BatchLoader<number, string, Error> = async (keys) => {
-    seen.push(keys);
-    return await Promise.resolve(keys.map((key) => answerOf(key)));
-  };
-  return { seen, load };
-}
-
 type Lookup = (key: number) => Op<string, Error>;
-
-const WRAPPERS: readonly (readonly [string, (lookup: Lookup) => Lookup])[] = [
-  ['batch(loader)', (lookup) => lookup],
-  ['memo(batch(loader))', (lookup) => memo(lookup)],
-];
 
 type Collector = (options: {
   readonly type: 'major';
@@ -92,7 +64,7 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[2]]);
   });
 
-  it('[BATCH478-06] ledger B-Request-coreother04-05: a key stays in the window while another caller waits for it', async () => {
+  it('[BCW-29] B-Request-coreother04-05 a key stays in the window while another caller waits for it', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
@@ -106,17 +78,17 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[1]]);
   });
 
-  it('[BATCH478-07] ledger B-Request-coreother04-05: an empty window calls no loader, holds no timer and leaves nothing behind', async () => {
+  it('[BCW-30] B-Request-coreother04-05 an empty window calls no loader, holds no timer and leaves nothing behind', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
     const leaver = start(get(1), { clock });
     await flush();
-    expect(clock.pending).toEqual([WINDOW_MS]);
+    expect(clock.pending()).toEqual([WINDOW_MS]);
     leaver.abort('left');
     expect(await leaver.done).toEqual(LEFT);
     await flush();
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     await clock.advance(WINDOW_MS);
     expect(seen).toEqual([]);
     const later = call(get(1), { clock });
@@ -145,7 +117,7 @@ describe('cache/batch aborts', () => {
     expect(signal.reason).toBe('second');
   });
 
-  it('[BCW-478-02] BCW-01: callers that stay get their value after another caller left the started loader', async () => {
+  it('[BCW-31] callers that stay get their value after another caller left the started loader', async () => {
     const started = deferred<undefined>();
     const gate = deferred<undefined>();
     const get = batch<number, string, Error>(async (keys) => {
@@ -162,34 +134,41 @@ describe('cache/batch aborts', () => {
     expect(await stayer.done).toEqual(okFor(2));
   });
 
-  it('[BCW-478-03] BCW-01: a caller whose signal is already aborted opens no window', async () => {
+  it('[BCW-32] a caller whose signal is already aborted opens no window', async () => {
     const clock = fakeClock();
     const { seen, load } = recording();
     const get = batch(load, { window: WINDOW_MS });
     const outcome = await call(get(1), { clock, signal: AbortSignal.abort('left') });
     expect(outcome).toEqual(LEFT);
     await flush();
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     expect(seen).toEqual([]);
   });
 
-  it.each(WRAPPERS)(
-    '[B-Request-coreother04-07] %s loads a key once for a caller that asks after another one left',
-    async (_label, wrap) => {
-      const clock = fakeClock();
-      const { seen, load } = recording();
-      const get = wrap(batch(load, { window: WINDOW_MS }));
-      const leaver = start(get(1), { clock });
-      await flush();
-      leaver.abort('left');
-      expect(await leaver.done).toEqual(LEFT);
-      const later = call(get(1), { clock });
-      await flush();
-      await clock.advance(WINDOW_MS);
-      expect(await later).toEqual(okFor(1));
-      expect(seen).toEqual([[1]]);
-    },
-  );
+  async function afterLeaving(
+    wrap: (lookup: Lookup) => Lookup,
+  ): Promise<readonly (readonly number[])[]> {
+    const clock = fakeClock();
+    const { seen, load } = recording();
+    const get = wrap(batch(load, { window: WINDOW_MS }));
+    const leaver = start(get(1), { clock });
+    await flush();
+    leaver.abort('left');
+    expect(await leaver.done).toEqual(LEFT);
+    const later = call(get(1), { clock });
+    await flush();
+    await clock.advance(WINDOW_MS);
+    expect(await later).toEqual(okFor(1));
+    return seen;
+  }
+
+  it('[B-Request-coreother04-07] batch loads once after a caller leaves', async () => {
+    expect(await afterLeaving((lookup) => lookup)).toEqual([[1]]);
+  });
+
+  it('[BCW-33] B-Request-coreother04-07 memo over batch loads once after a caller leaves', async () => {
+    expect(await afterLeaving((lookup) => memo(lookup))).toEqual([[1]]);
+  });
 
   it('[B-Request-coreother04-08] memo over batch drops the key of a caller that left and loads it when asked again', async () => {
     const clock = fakeClock();
@@ -209,25 +188,30 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[2], [1]]);
   });
 
-  it.each([
-    ['first', 0, 1],
-    ['second', 1, 0],
-  ] as const)(
-    '[BATCH478-08] ledger B-Request-coreother04-08: memo over batch keeps a shared load when the %s caller leaves',
-    async (_label, leaving, staying) => {
-      const clock = fakeClock();
-      const { seen, load } = recording();
-      const get = memo(batch(load, { window: WINDOW_MS }));
-      const callers = [start(get(1), { clock }), start(get(1), { clock })];
-      await flush();
-      callers[leaving]?.abort('left');
-      expect(await callers[leaving]?.done).toEqual(LEFT);
-      await clock.advance(WINDOW_MS);
-      expect(await callers[staying]?.done).toEqual(okFor(1));
-      expect(await call(get(1), { clock })).toEqual(okFor(1));
-      expect(seen).toEqual([[1]]);
-    },
-  );
+  async function sharedLoad(
+    leaving: number,
+    staying: number,
+  ): Promise<readonly (readonly number[])[]> {
+    const clock = fakeClock();
+    const { seen, load } = recording();
+    const get = memo(batch(load, { window: WINDOW_MS }));
+    const callers = [start(get(1), { clock }), start(get(1), { clock })];
+    await flush();
+    callers[leaving]?.abort('left');
+    expect(await callers[leaving]?.done).toEqual(LEFT);
+    await clock.advance(WINDOW_MS);
+    expect(await callers[staying]?.done).toEqual(okFor(1));
+    expect(await call(get(1), { clock })).toEqual(okFor(1));
+    return seen;
+  }
+
+  it('[BCW-34] B-Request-coreother04-08 memo shares when the first caller leaves', async () => {
+    expect(await sharedLoad(0, 1)).toEqual([[1]]);
+  });
+
+  it('[BCW-35] B-Request-coreother04-08 memo shares when the second caller leaves', async () => {
+    expect(await sharedLoad(1, 0)).toEqual([[1]]);
+  });
 
   it('[B-Request-coreother04-10] memo over batch keeps a typed failure', async () => {
     const { seen, load } = recording();
@@ -257,31 +241,38 @@ describe('cache/batch aborts', () => {
     expect(seen).toEqual([[1], [1]]);
   });
 
-  it.each(WRAPPERS)(
-    '[B-Request-coreother04-14] %s serves a call made from the abort listener of the last caller',
-    async (_label, wrap) => {
-      const clock = fakeClock();
-      const { seen, load } = recording();
-      const get = wrap(batch(load, { window: WINDOW_MS }));
-      const retries: Promise<Result<string, Error>>[] = [];
-      const retrying: Op<string, Error> = async (deps, ctx) => {
-        const pending = get(1)(deps, ctx);
-        onAborted(ctx?.signal, () => {
-          retries.push(call(get(1), { clock }));
-        });
-        return await pending;
-      };
-      const leaver = start(retrying, { clock });
-      await flush();
-      leaver.abort('left');
-      leaver.abort('left again');
-      expect(await leaver.done).toEqual(LEFT);
-      await flush();
-      await clock.advance(WINDOW_MS);
-      expect(await Promise.all(retries)).toEqual([okFor(1)]);
-      expect(seen).toEqual([[1]]);
-    },
-  );
+  async function fromListener(
+    wrap: (lookup: Lookup) => Lookup,
+  ): Promise<readonly (readonly number[])[]> {
+    const clock = fakeClock();
+    const { seen, load } = recording();
+    const get = wrap(batch(load, { window: WINDOW_MS }));
+    const retries: Promise<Result<string, Error>>[] = [];
+    const retrying: Op<string, Error> = async (deps, ctx) => {
+      const pending = get(1)(deps, ctx);
+      onAborted(ctx?.signal, () => {
+        retries.push(call(get(1), { clock }));
+      });
+      return await pending;
+    };
+    const leaver = start(retrying, { clock });
+    await flush();
+    leaver.abort('left');
+    leaver.abort('left again');
+    expect(await leaver.done).toEqual(LEFT);
+    await flush();
+    await clock.advance(WINDOW_MS);
+    expect(await Promise.all(retries)).toEqual([okFor(1)]);
+    return seen;
+  }
+
+  it('[B-Request-coreother04-14] batch serves the retry inside the abort listener', async () => {
+    expect(await fromListener((lookup) => lookup)).toEqual([[1]]);
+  });
+
+  it('[BCW-36] B-Request-coreother04-14 memo over batch serves the retry inside the abort listener', async () => {
+    expect(await fromListener((lookup) => memo(lookup))).toEqual([[1]]);
+  });
 
   it('[B-Request-coreother04-15] memo over batch keeps the winner of competing sources, not the abort of the loser', async () => {
     const clock = fakeClock();
@@ -326,7 +317,7 @@ describe('cache/batch aborts', () => {
     await flush();
     caller.abort('left');
     await flush();
-    expect(clock.pending).toEqual([WINDOW_MS]);
+    expect(clock.pending()).toEqual([WINDOW_MS]);
     expect(seen).toEqual([]);
     await clock.advance(WINDOW_MS);
     expect(await caller.done).toEqual(LEFT);
