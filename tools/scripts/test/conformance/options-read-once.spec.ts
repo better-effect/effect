@@ -97,6 +97,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'startOpen',
     provedIn: 'packages/sync/test/gate.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    field: 'overflow, handOff',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
 ]);
 
 const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema']);
