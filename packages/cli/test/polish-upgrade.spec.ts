@@ -121,11 +121,11 @@ describe('[polish] inside upgrade', () => {
       ),
     );
     expect(code).toBe(ExitCode.OK);
-    expect(p.calls).toEqual([3]);
+    expect(p.calls).toStrictEqual([3]);
     expect(log.length).toBeGreaterThanOrEqual(3);
     const report = reportOf(w);
     expect(report['polish']).toMatchObject({ harness: 'codex', stoppedBecause: 'zero-findings' });
-    expect(report['testsRewritten']).toEqual([]);
+    expect(report['testsRewritten']).toStrictEqual([]);
     const record: unknown = JSON.parse(w.files.get(`${CWD}/be-migration/upgrade.json`) ?? '{}');
     expect(record).toHaveProperty('polish');
   });
