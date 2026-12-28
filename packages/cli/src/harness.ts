@@ -2,6 +2,8 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { measureProjectBenches } from './bench/project-benches.ts';
+import type { ProjectBenches } from './bench/project-benches.ts';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
 import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
@@ -88,6 +90,7 @@ export interface HarnessResult {
     readonly after: readonly RuntimeSeries[];
   };
   readonly gateMisses: readonly GateMiss[];
+  readonly benches?: ProjectBenches;
   readonly exitCode: 0 | 4;
 }
 
@@ -270,6 +273,7 @@ export const runHarness = (
     const entries = await ctx.use(measures.readEntries(after, ports));
     const was = await ctx.use(measureSide(before, entries, options, measures, ports));
     const now = await ctx.use(measureSide(after, entries, options, measures, ports));
+    const benches = await ctx.use(measureProjectBenches(before, after, ports));
     const comparison = compareTests(was.tests, now.tests);
     const misses = gateMisses(was, now);
     const model = cpus()[0]?.model ?? 'unknown';
@@ -293,6 +297,7 @@ export const runHarness = (
       typecheck: { before: was.typecheck, after: now.typecheck },
       runtime: { before: was.runtime, after: now.runtime },
       gateMisses: misses,
+      ...(benches === undefined ? {} : { benches }),
       exitCode: comparison.exitCode === 4 ? 4 : 0,
     };
   });
