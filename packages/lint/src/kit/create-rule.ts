@@ -1,7 +1,7 @@
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Rule, RuleMeta, VisitorWithHooks } from '@oxlint/plugins';
 import { NamedError, panic } from '@better-effect/kernel';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { isRecord } from './ast.ts';
 
 export class RuleNameError extends NamedError('RuleNameError')<{
@@ -29,7 +29,7 @@ export function defineYagniRule<O extends readonly unknown[], M extends string>(
   if (spec.name === '') return panic(new RuleNameError({ message: RULE_NAME_MISSING }));
   const docs = Object.freeze({
     ...spec.meta.docs,
-    url: spec.meta.docs?.url ?? guideUrl(`rule-${spec.name}`),
+    url: spec.meta.docs?.url ?? guideURL(`rule-${spec.name}`),
   });
   const rule = defineRule({
     meta: Object.freeze({ ...spec.meta, docs }),

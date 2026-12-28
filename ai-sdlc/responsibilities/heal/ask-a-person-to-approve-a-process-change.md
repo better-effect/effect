@@ -34,5 +34,6 @@
 - `ai-sdlc/common-knowledge/questions/how-to-ask.md`
 - `ai-sdlc/common-knowledge/healing/a-change-proposal.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

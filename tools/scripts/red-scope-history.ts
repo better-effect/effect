@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { git } from '@better-effect/tools-io/git';
 import { nulPaths } from './frozen-diff.ts';
 import type { GateFailure } from './frozen-history.ts';
 

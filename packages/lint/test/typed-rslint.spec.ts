@@ -15,7 +15,7 @@ const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules/.bin/eslint');
 const COMPAT_ENTRY = pathToFileURL(
   path.join(REPO_ROOT, 'node_modules/@oxlint/plugins/index.js'),
 ).href;
-const PLUGIN_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'packages/lint/src/index.ts')).href;
+const PLUGIN_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'packages/lint/src/lint.plugin.ts')).href;
 const TSESLINT_ENTRY = pathToFileURL(
   path.join(REPO_ROOT, 'node_modules/typescript-eslint/dist/index.js'),
 ).href;

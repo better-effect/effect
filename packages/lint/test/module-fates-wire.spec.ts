@@ -19,16 +19,16 @@ const MAPPED_RUNTIME_MEMBER = [
   'export const runtime = ManagedRuntime.make(layer);',
 ].join('\n');
 
-const UNMAPPED_EFFECT_MEMBER = [
-  "import { Effect } from 'effect';",
-  'export const other = Effect.unknownMember(layer);',
+const UNMAPPED_TEST_CLOCK_MEMBER = [
+  "import { TestClock } from 'effect';",
+  'export const other = TestClock.unknownMember(layer);',
 ].join('\n');
 
 const RUNTIME_REWRITE =
   '`ManagedRuntime.unknownMember` has no automatic migration. Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`';
 
 const GENERAL_REWRITE =
-  '`Effect.unknownMember` has no automatic migration. Fix: Rewrite `Effect.unknownMember` by hand; see `#generators`';
+  '`TestClock.unknownMember` has no automatic migration. Fix: Rewrite `TestClock.unknownMember` by hand; see `#not-yet-covered`';
 
 function importMessages(source: string): readonly string[] {
   return reportedDiagnostics('migrate-imports', migrateImportsRule, source, 'src/runtime.js').map(
@@ -69,7 +69,7 @@ describe('the ManagedRuntime module fate', () => {
     expect(importMessages(MAPPED_RUNTIME_MEMBER)).toStrictEqual([]);
   });
 
-  it('[MF-06] an unmapped member of another module keeps the general hand rewrite', () => {
-    expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
+  it('[MF-06] [regression] an unmapped member of a module without a fate keeps the general hand rewrite', () => {
+    expect(importMessages(UNMAPPED_TEST_CLOCK_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
   });
 });

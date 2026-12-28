@@ -5,7 +5,13 @@ import type { SyncResult } from '@better-effect/core';
 import { readPages, runSample, runTsc, withScratch } from './airlocks/doc-sample-io.ts';
 import type { Scratch } from './airlocks/doc-sample-io.ts';
 import { samplesOfPage } from './doc-sample-blocks.ts';
-import { SAMPLE_PAGE_GLOBS, SAMPLE_TIMEOUT_MS, SETUP_FILE, USAGE } from './doc-sample-model.ts';
+import {
+  referenceLine,
+  SAMPLE_PAGE_GLOBS,
+  SAMPLE_TIMEOUT_MS,
+  SETUP_FILE,
+  USAGE,
+} from './doc-sample-model.ts';
 import type {
   DocSample,
   DocSampleOptions,
@@ -19,15 +25,15 @@ import {
   summaryLine,
   tscProblems,
 } from './doc-sample-report.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 const PAGES_OPTION = '--pages';
 const USAGE_EXIT = 2;
 
-function settled<T>(
+function settled<T, Empty>(
   result: SyncResult<T, ScriptIoError>,
-  empty: T,
-): readonly [T, readonly SampleProblem[]] {
+  empty: Empty,
+): readonly [T | Empty, readonly SampleProblem[]] {
   switch (result.kind) {
     case 'ok':
       return [result.value, []];
@@ -53,13 +59,16 @@ function checkSamples(
   samples: readonly DocSample[],
   timeoutMs: number,
 ): readonly SampleProblem[] {
-  const typed = tscProblems(runTsc(scratch), samples);
+  const [output, outputProblems] = settled(runTsc(scratch), undefined);
+  if (output === undefined) return outputProblems;
+  const typed = tscProblems(output, samples);
   if (typed.some(({ kind }) => kind === 'setup')) return typed;
-  const ran = samples.flatMap((sample, index) =>
-    sample.mode === 'fragment' || hasTypeProblem(sample, typed)
-      ? []
-      : (resultProblem(sample, runSample(scratch, index, timeoutMs), timeoutMs) ?? []),
-  );
+  const ran = samples.flatMap((sample, index) => {
+    if (sample.mode === 'fragment' || hasTypeProblem(sample, typed)) return [];
+    const [outcome, outcomeProblems] = settled(runSample(scratch, index, timeoutMs), undefined);
+    if (outcome === undefined) return outcomeProblems;
+    return resultProblem(sample, outcome, timeoutMs) ?? [];
+  });
   return [...typed, ...ran];
 }
 
@@ -86,6 +95,7 @@ export function runDocSamples({
     pages: pages.size,
     samples: samples.length,
     problems: sortProblems([...found, ...checked, ...runProblems]),
+    references: scans.reduce((total, scan) => total + scan.references, 0),
   };
 }
 
@@ -99,6 +109,7 @@ export function main(args: readonly string[], cwd: string): number {
   const pageRoot = folder === undefined ? cwd : path.resolve(cwd, folder);
   const report = runDocSamples({ pageRoot, workspace: cwd });
   for (const problem of report.problems) console.error(formatProblem(problem));
+  if (report.references > 0) console.log(referenceLine(report.references));
   console.log(summaryLine(report));
   return report.problems.length === 0 ? 0 : 1;
 }

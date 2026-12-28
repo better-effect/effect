@@ -31,7 +31,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
 
 // 1. follow Retry-After, never faster than the backoff
@@ -159,7 +159,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { Cron } from "croner";
 
 class InvalidCron extends NamedError("InvalidCron")<{ text: string; cause: unknown }> {}
@@ -258,7 +258,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const checkJobStatus = op<{ deps: { jobs: Jobs } }>('checkJobStatus')(async ({ deps, signal }) => deps.jobs.status("job-1", signal));
 
 // poll every 100 ms, at most ten checks, stop when complete
@@ -350,7 +350,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Product = z.object({
   quantity: z.pipe(z.nullish(z.pipe(z.pipe(z.unknown(), z.transform(Number)), z.number())), z.transform((v) => v ?? 1)),   // missing, undefined or null → 1
   name: z.optional(z.string()),                                       // string | undefined
@@ -544,7 +544,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Password = z.string("not a string")
   .min(1, { error: "required" })
   .max(10, { error: "must be at most 10 characters long" })
@@ -674,7 +674,7 @@ Target: better-effect page "Testing" (`@better-effect/test`), section "Property-
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import fc from "fast-check";
 
 const personArb = fc.record({ name: fc.string({ minLength: 1 }), age: fc.integer({ min: 18, max: 80 }) });
@@ -814,7 +814,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Circle = z.object({ kind: z.literal("circle"), radius: z.number() });
 const Square = z.object({ kind: z.literal("square"), sideLength: z.number() });
 const Shape = z.discriminatedUnion("kind", [Circle, Square]);
@@ -1004,7 +1004,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const IsoDate = { schema: z.pipe(z.iso.datetime(), z.transform((s) => new Date(s))), encode: (d) => d.toISOString() };
 const Href = { schema: z.pipe(z.url(), z.transform((s) => new URL(s))), encode: (u) => u.href };
 const Event = z.object({ createdAt: IsoDate, links: z.array(Href) });
@@ -1125,7 +1125,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Person = z.object({ id: z.number(), name: z.string().check(z.minLength(1)) });
 type Person = z.output<typeof Person>;
 const upperName = (p: Person) => p.name.toUpperCase();
@@ -1334,7 +1334,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Person = z.object({
   name: z.string().check(z.minLength(1)),
   age: z.prefault(z.number(), 0),
@@ -1452,7 +1452,7 @@ Target: better-effect page "Plain data: use the platform", section "Wire formats
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const ResultOf = <A extends z.ZodType, E extends z.ZodType>(value: A, error: E) =>
   z.discriminatedUnion("ok", [
     z.object({ ok: z.literal(true), value }),
@@ -1574,7 +1574,7 @@ Target: better-effect page "Plain data: use the platform", section "Equality fro
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { isDeepStrictEqual } from "node:util";
 
 const a = z.parse(Person, { name: "John", age: 23, tags: ["admin"], extra: 1 });   // extra is stripped
@@ -1656,7 +1656,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { getDotPath } from "@standard-schema/utils";
 
 const r = await run(decode(Person)({}), {});
@@ -1740,7 +1740,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Text = z.string("error_invalid_outcome_type")
   .min(1, { error: "error_required_field" })
   .max(50, { error: "error_max_length_field" });
@@ -1852,7 +1852,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Password = z.string().check(z.trim(), z.minLength(2));
 const MyForm = z.object({ password: Password, confirm_password: Password, name: z.optional(z.string()), surname: z.optional(z.string()) })
   .superRefine((input, ctx) => {
@@ -1998,7 +1998,7 @@ Target: better-effect page "Plain data: use the platform", section "Printing val
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 JSON.stringify({ name: "Alice", age: 30 });                               // {"name":"Alice","age":30}
 JSON.stringify(person, (_key, v) => (typeof v === "string" ? "<" + v + ">" : v));   // every string wrapped
 const formatCount = (n: number) => "my format: " + n;
@@ -2076,7 +2076,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Person = z.object({ name: z.string(), age: z.number() });
 type Person = z.output<typeof Person>;                 // { name: string; age: number }
 type PersonWire = z.input<typeof Person>;
@@ -2212,7 +2212,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import * as z from 'zod/mini';
 import { decode } from "@better-effect/schema";
 
@@ -2322,7 +2322,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const Name = z.string().check(z.meta({ id: "Name", title: "Username", description: "A user name", examples: ["alice", "bob"] }));
 const Person = z.object({ name: Name, nickname: z.optional(z.string()) });
 
@@ -2435,7 +2435,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const QuantityWire = z.string();
 const Quantity = z.number().check(z.gte(2));
 const QuantityCodec = { schema: z.pipe(QuantityWire, z.transform(Number)), encode: String };
@@ -2517,7 +2517,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 // what @better-effect/schema does, in essence
@@ -2627,7 +2627,7 @@ Target: better-effect page "Validation with Standard Schema" (`@better-effect/sc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // two-way pair until Q-C08-11: the decode side is a schema, the encode side a plain function
 const OnOff = {
   schema: z.pipe(z.enum(["on", "off"]), z.transform((s) => s === "on")),
@@ -2800,7 +2800,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Common 
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const s = () => [1, 2, 2, 3, 4, 4];
 
 let count = 0, sum = 0, last: number | undefined;
@@ -2921,7 +2921,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Consume
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const takeTwo = async (src: AsyncIterable<number>) => {
   const out: number[] = [];
   for await (const n of src) { out.push(n); if (out.length === 2) break; }
@@ -2987,7 +2987,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Stoppin
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const it = [1, 2, 3, 4, 5][Symbol.iterator]();
 const head: number[] = [];
 while (head.length < 3) { const r = it.next(); if (r.done) break; head.push(r.value); }
@@ -3057,7 +3057,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Adaptin
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const sum = async (src: AsyncIterable<number> | Iterable<number>) => { let t = 0; for await (const n of src) t += n; return t; };
 
 const total = String(await sum(map(["1", "2", "3", "4", "5"], Number.parseFloat)));   // "15"
@@ -3134,7 +3134,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const makeCounter = () => {
   let value = 0;
   return { inc: () => { value += 1; }, dec: () => { value -= 1; }, get: () => value };
@@ -3231,7 +3231,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const observable = <T>(initial: T) => {
   let value = initial;
   const events = new EventTarget();
@@ -3338,7 +3338,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 let ages: number[] = [];
 const lock = semaphore(1);
 
@@ -3421,7 +3421,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Consumi
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const total = op()(async () => {
   let acc = 0;
   for await (const n of [1, 2, 3, 4, 5]) {
@@ -3511,7 +3511,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Sources
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // pagination: a batch per step, then the next cursor
 const users = (start: number) => op<{ deps: { api: Api } }>('users')(async ({ use }) =>
   (async function* () {
@@ -3677,7 +3677,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Failure
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // fallback source
 async function* withFallback<A, B>(primary: () => AsyncIterable<A>, fallback: () => AsyncIterable<B>) {
   try { yield* primary(); } catch { yield* fallback(); }
@@ -3807,7 +3807,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`). Reason: G1 parit
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const empty: number[] = [];
 const one = [3];
 const finite = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -3906,7 +3906,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Operato
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 // concurrency-limited op per element, results in order
 const pages = mapOp(urls, (url) => fetchUrl(url), { concurrency: 2 });
 
@@ -4101,7 +4101,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`), section "Resourc
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { open } from "node:fs/promises";
 
 async function* lines(path: string) {
@@ -4188,7 +4188,7 @@ Target: better-effect page "Testing" (`@better-effect/test`), section "Controlli
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { fakeClock } from "@better-effect/test";
 
 const slow = op()(async ({ sleep }) => { await sleep(5 * 60_000); return "done" as const; });
@@ -4300,7 +4300,7 @@ Target: better-effect page "Plain data: use the platform", section "Equality (up
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 import { isDeepStrictEqual } from "node:util";
 
 isDeepStrictEqual({ name: "Alice", age: 30 }, { name: "Alice", age: 30 }); // true
@@ -4386,7 +4386,7 @@ Target: better-effect page "Plain data: use the platform", section "Hashing (ups
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
-```ts
+```ts reference
 const byId = new Map<number, Person>([[alice.id, alice]]);
 byId.has(1);                                    // true
 

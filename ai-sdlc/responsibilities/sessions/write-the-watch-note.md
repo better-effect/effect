@@ -9,7 +9,8 @@
 <do>
 
 - Log one "watch note" line in the sweep log.
-- When every issue of the goal epics is closed: post the <fact>tracker.markers:goal-done</fact> marker on the epics and on the question queue. Disable the watch task.
+- Count in `stopped` the stuck runs that this watch named. Count in `shortages` the shortage lines of this watch.
+- When every issue of the goal epics is closed: post the <fact>tracker.markers:goal-done</fact> marker on the epics and on the question queue, and say in the note that a person can stop the watch job.
 
 </do>
 

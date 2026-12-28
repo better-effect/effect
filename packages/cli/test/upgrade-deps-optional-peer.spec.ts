@@ -11,6 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const BASE = JSON.stringify({ name: 'worker', version: '1.0.0', dependencies: { hono: '^4.0.0' } });
@@ -57,7 +58,7 @@ describe('upgrade-deps-optional-peer', () => {
       const manifest = JSON.stringify({ name: 'worker', [field]: { zod: '^4.0.0' } });
       const project = await projectInfo(await makeProject({ 'package.json': manifest }));
       const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
-      expect(zodChanges(plan), field).toEqual([]);
+      expect(zodChanges(plan), field).toStrictEqual([]);
     }
   });
 
@@ -65,7 +66,9 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(await makeProject({ 'package.json': BASE }));
     const used: readonly UsedImport[] = [{ specifier: 'zod/mini', production: false }];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(zodChanges(plan)).toEqual([containing({ field: 'devDependencies', action: 'added' })]);
+    expect(zodChanges(plan)).toStrictEqual([
+      containing({ field: 'devDependencies', action: 'added' }),
+    ]);
   });
 
   it('[zod] migrated code without any zod specifier adds no zod', async () => {
@@ -76,7 +79,7 @@ describe('upgrade-deps-optional-peer', () => {
       { specifier: '@acme/zod', production: true },
     ];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(zodChanges(plan)).toEqual([]);
+    expect(zodChanges(plan)).toStrictEqual([]);
   });
 
   it('[zod] the import scan reports zod specifiers (static, dynamic, type-only) and ignores lookalikes', async () => {
@@ -89,21 +92,21 @@ describe('upgrade-deps-optional-peer', () => {
       'src/d.test.ts': "import * as z from 'zod/v4';\n",
     });
     const files = ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.test.ts'];
-    const found = await usedImports(dir, files, realPorts);
+    const found = await valueOfOp(usedImports(dir, files, realPorts));
     const bySpecifier = new Map(found.map((item) => [item.specifier, item.production]));
     expect(bySpecifier.get('zod/mini')).toBe(true);
     expect(bySpecifier.get('zod')).toBe(true);
     expect(bySpecifier.get('zod/v4')).toBe(false);
     expect(
       [...bySpecifier.keys()].filter((name) => name.includes('zodiac') || name.startsWith('@acme')),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[zod] applying the plan writes zod and the outcome lists it as added with its version', async () => {
     const dir = await makeProject({ 'package.json': BASE });
     const project = await projectInfo(dir);
     const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
-    const outcome = await applyDependencies(project, plan, realPorts);
+    const outcome = await valueOfOp(applyDependencies(project, plan, realPorts));
     const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     const spec = written.dependencies?.['zod'] ?? '';
     expect(satisfiesPeer(spec)).toBe(true);

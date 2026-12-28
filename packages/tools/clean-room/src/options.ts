@@ -1,34 +1,16 @@
-import { pathExists, readJsonFile } from '@better-effect/tools-io';
+import { readJsonFile } from '@better-effect/tools-io';
 import path from 'node:path';
-import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-
-export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
-
-export const DEFAULT_ALLOW_FILE = 'tools/scripts/clean-room-allow.json';
-
-export function repoRoot(): string {
-  return path.resolve(import.meta.dirname, '..', '..', '..', '..');
-}
-
-const SIZE_CONFIG = '.jscpd.json';
-const VALUE_OPTIONS: readonly string[] = Object.freeze([
-  '--upstream',
-  '--root',
-  '--allow',
-  '--skip',
-]);
-const ISSUE_PATTERN = Object.freeze(/#[1-9][0-9]*/);
+import { parseArgs } from 'node:util';
+import { err, ok, settleSync } from '@better-effect/kernel';
+import type { Err, Ok } from '@better-effect/kernel';
+import { errorMessage, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { CleanRoomError, CleanRoomUsageError } from './errors.ts';
 
 export interface Options {
   readonly paths: readonly string[];
   readonly skips: readonly string[];
   readonly upstream: string;
-  readonly allow: string;
-}
-
-export interface AllowEntry {
-  readonly ours: string;
-  readonly upstream: string;
+  readonly size: string;
 }
 
 export interface Size {
@@ -36,63 +18,44 @@ export interface Size {
   readonly minLines: number;
 }
 
-export function parseArgs(args: readonly string[]): Options | string {
-  const paths: string[] = [];
-  const skips: string[] = [];
-  const settings = { upstream: DEFAULT_UPSTREAM, allow: DEFAULT_ALLOW_FILE };
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index] ?? '';
-    if (!VALUE_OPTIONS.includes(arg)) {
-      if (arg.startsWith('--')) return `unknown option: ${arg}`;
-      paths.push(arg);
-      continue;
-    }
-    const value = args[index + 1];
-    if (value === undefined) return `missing value for ${arg}`;
-    index++;
-    if (arg === '--upstream') settings.upstream = value;
-    else if (arg === '--allow') settings.allow = value;
-    else if (arg === '--skip') skips.push(value);
-    else paths.push(value);
-  }
-  return { paths, skips, upstream: settings.upstream, allow: settings.allow };
+function refused(message: string): Err<CleanRoomUsageError> {
+  return err(new CleanRoomUsageError({ message }));
 }
 
-function parseAllowEntry(entry: unknown): AllowEntry | undefined {
-  if (!isRecord(entry)) return undefined;
-  const { ours, upstream, reason } = entry;
-  if (typeof ours !== 'string' || typeof upstream !== 'string' || typeof reason !== 'string') {
-    return undefined;
-  }
-  return ISSUE_PATTERN.test(reason) ? { ours, upstream } : undefined;
+export function optionsOf(args: readonly string[]): Ok<Options> | Err<CleanRoomUsageError> {
+  const parsed = settleSync(() =>
+    parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        upstream: { type: 'string' },
+        size: { type: 'string' },
+        root: { type: 'string', multiple: true, default: [] },
+        skip: { type: 'string', multiple: true, default: [] },
+      },
+    }),
+  );
+  if (parsed.kind !== 'ok') return refused(errorMessage(parsed.defect));
+  const { upstream, size, root, skip } = parsed.value.values;
+  const paths = [...parsed.value.positionals, ...root];
+  if (upstream === undefined) return refused('missing option: --upstream');
+  if (size === undefined) return refused('missing option: --size');
+  if (paths.length === 0) return refused('missing roots: name each folder to scan');
+  return ok({ paths, skips: skip, upstream, size });
 }
 
-export function loadAllowed(file: string): readonly AllowEntry[] | string {
-  if (!pathExists(file)) return [];
-  const data = readJsonFile(file);
-  if (data.kind !== 'ok') return `${file}: ${outcomeMessage(data)}`;
-  const entries = isRecord(data.value) ? data.value['clones'] : undefined;
-  if (!Array.isArray(entries)) {
-    return `${file}: expected { "clones": [{ "ours", "upstream", "reason" }] }`;
-  }
-  const allowed: AllowEntry[] = [];
-  for (const entry of entries) {
-    const parsed = parseAllowEntry(entry);
-    if (parsed === undefined) {
-      return `${file}: every entry needs a string "ours", "upstream" and a "reason" with #<issue>`;
-    }
-    allowed.push(parsed);
-  }
-  return allowed;
+function badSize(message: string): Err<CleanRoomError> {
+  return err(new CleanRoomError({ message }));
 }
 
-export function loadSize(): Size | string {
-  const data = readJsonFile(path.join(repoRoot(), SIZE_CONFIG));
-  if (data.kind !== 'ok') return `${SIZE_CONFIG}: ${outcomeMessage(data)}`;
-  if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
+export function loadSize(file: string, cwd: string): Ok<Size> | Err<CleanRoomError> {
+  const name = path.basename(file);
+  const data = readJsonFile(path.resolve(cwd, file));
+  if (data.kind !== 'ok') return badSize(`${name}: ${outcomeMessage(data)}`);
+  if (!isRecord(data.value)) return badSize(`${name}: expected an object`);
   const { minTokens, minLines } = data.value;
   if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
-    return `${SIZE_CONFIG}: needs numbers minTokens and minLines`;
+    return badSize(`${name}: needs numbers minTokens and minLines`);
   }
-  return { minTokens, minLines };
+  return ok({ minTokens, minLines });
 }

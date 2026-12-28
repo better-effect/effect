@@ -33,5 +33,6 @@
 - `ai-sdlc/common-knowledge/schemas/flows.md`
 - `ai-sdlc/common-knowledge/schemas/setup-file.md`
 - `ai-sdlc/common-knowledge/schemas/folders.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

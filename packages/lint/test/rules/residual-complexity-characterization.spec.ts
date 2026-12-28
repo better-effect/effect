@@ -99,7 +99,7 @@ describe('queryOf (characterization)', () => {
       'mapError(f(), g)',
       'all({ a: f(), ...rest })',
     ]) {
-      expect([code, query(code)]).toEqual([code, undefined]);
+      expect([code, query(code)]).toStrictEqual([code, undefined]);
     }
   });
 
@@ -111,16 +111,16 @@ describe('queryOf (characterization)', () => {
     expect(queryOf(migrated.node, coreOf)).toBeUndefined();
     const plain = expressionOf("op('n')(async () => 1)");
     expect(queryOf(plain.node, coreOf, plain.text)).toBe('ReturnType<ReturnType<typeof op<{}>>>');
-    expect(callSpecOf(expressionOf('recover(f(), h)').node, coreOf)).toEqual({
+    expect(callSpecOf(expressionOf('recover(f(), h)').node, coreOf)).toStrictEqual({
       error: '',
       deps: `Deps<${R}>`,
     });
-    expect(callSpecOf(expressionOf('mapError(f(), g)').node, coreOf)).toEqual({
+    expect(callSpecOf(expressionOf('mapError(f(), g)').node, coreOf)).toStrictEqual({
       error: '',
       deps: undefined,
     });
     expect(callSpecOf(expressionOf('make()()').node, coreOf)).toBeUndefined();
-    expect(callSpecOf(expressionOf('settle(f())').node, coreOf)).toEqual({
+    expect(callSpecOf(expressionOf('settle(f())').node, coreOf)).toStrictEqual({
       error: `ErrorOf<Op<unknown, never, Deps<${R}>>>`,
       deps: `Deps<Op<unknown, never, Deps<${R}>>>`,
     });
@@ -135,14 +135,14 @@ function readsOf(fn: string): readonly string[] | 'whole' {
 
 describe('depReadsOf (characterization)', () => {
   it('[T-1365] lists the dep names a body reads', () => {
-    expect(readsOf('({ deps: { a, b } }) => 0')).toEqual(['a', 'b']);
-    expect(readsOf("({ deps }) => deps.a + deps['b']")).toEqual(['a', 'b']);
-    expect(readsOf('({ deps: d = {} }) => d.c')).toEqual(['c']);
-    expect(readsOf('({ deps: { "q": x } }) => x')).toEqual(['q']);
-    expect(readsOf('(ctx) => ctx.deps.a')).toEqual(['a']);
-    expect(readsOf('(ctx) => { const { a } = ctx.deps; return a; }')).toEqual(['a']);
-    expect(readsOf('(ctx = {}) => ctx.deps.a')).toEqual(['a']);
-    expect(readsOf('({ deps, fail }) => fail(deps.z)')).toEqual(['z']);
+    expect(readsOf('({ deps: { a, b } }) => 0')).toStrictEqual(['a', 'b']);
+    expect(readsOf("({ deps }) => deps.a + deps['b']")).toStrictEqual(['a', 'b']);
+    expect(readsOf('({ deps: d = {} }) => d.c')).toStrictEqual(['c']);
+    expect(readsOf('({ deps: { "q": x } }) => x')).toStrictEqual(['q']);
+    expect(readsOf('(ctx) => ctx.deps.a')).toStrictEqual(['a']);
+    expect(readsOf('(ctx) => { const { a } = ctx.deps; return a; }')).toStrictEqual(['a']);
+    expect(readsOf('(ctx = {}) => ctx.deps.a')).toStrictEqual(['a']);
+    expect(readsOf('({ deps, fail }) => fail(deps.z)')).toStrictEqual(['z']);
   });
 
   it('[T-1365] is whole when deps escape (invalid input)', () => {
@@ -160,17 +160,17 @@ describe('depReadsOf (characterization)', () => {
       '([a]) => a',
       '({ deps: d }) => g(d)',
     ]) {
-      expect([fn, readsOf(fn)]).toEqual([fn, 'whole']);
+      expect([fn, readsOf(fn)]).toStrictEqual([fn, 'whole']);
     }
   });
 
   it('[T-1365] does not count names that are not references (exceptional)', () => {
-    expect(readsOf('() => 0')).toEqual([]);
-    expect(readsOf('(ctx) => ctx.fail')).toEqual([]);
-    expect(readsOf('({ deps }) => ({ deps: 1 })')).toEqual([]);
-    expect(readsOf('({ deps }) => class { deps = 1; }')).toEqual([]);
-    expect(readsOf('({ deps }) => x.deps')).toEqual([]);
-    expect(readsOf('({ fail }) => fail')).toEqual([]);
+    expect(readsOf('() => 0')).toStrictEqual([]);
+    expect(readsOf('(ctx) => ctx.fail')).toStrictEqual([]);
+    expect(readsOf('({ deps }) => ({ deps: 1 })')).toStrictEqual([]);
+    expect(readsOf('({ deps }) => class { deps = 1; }')).toStrictEqual([]);
+    expect(readsOf('({ deps }) => x.deps')).toStrictEqual([]);
+    expect(readsOf('({ fail }) => fail')).toStrictEqual([]);
   });
 });
 
@@ -198,7 +198,7 @@ describe('typedEntry (characterization)', () => {
       '() => make()',
       'make',
     ]) {
-      expect([value, entry('sync', value)]).toEqual([value, `k: ${value}`]);
+      expect([value, entry('sync', value)]).toStrictEqual([value, `k: ${value}`]);
     }
   });
 
@@ -227,19 +227,19 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
         'let n = 1, C = class extends Error { readonly transient = false; };',
         'airlock({ retryOnError: (error) => error instanceof A || error instanceof B || error instanceof C });',
       ),
-    ).toEqual(['5:retryNotTransient', '5:retryNotTransient', '5:retryNotTransient']);
+    ).toStrictEqual(['5:retryNotTransient', '5:retryNotTransient', '5:retryNotTransient']);
     expect(
       airlockReports(
         'export default class D extends Error { readonly transient = false; }',
         'airlock({ retryOnError: (error) => error instanceof D });',
       ),
-    ).toEqual(['3:retryNotTransient']);
+    ).toStrictEqual(['3:retryNotTransient']);
     expect(
       airlockReports(
         'class M extends Error { transient() { return true; } }',
         'airlock({ retryOnError: (error) => error instanceof M });',
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[T-1365] [regression] ignores non-classes, cycles and imported or member bases @D-169', () => {
@@ -257,7 +257,7 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
         'class O extends Alias {}',
         'airlock({ retryOnError: (error) => error instanceof E || error instanceof I || error instanceof K || error instanceof L || error instanceof N || error instanceof O });',
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[T-1365] a side-effect import and an empty file are handled @D-169', () => {
@@ -267,7 +267,7 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
         'class P extends Error { readonly transient = false; }',
         'airlock({ retryOnError: (error) => error instanceof P });',
       ),
-    ).toEqual(['4:retryNotTransient']);
-    expect(lintWith(noUnsafeTransientRule, '')).toEqual([]);
+    ).toStrictEqual(['4:retryNotTransient']);
+    expect(lintWith(noUnsafeTransientRule, '')).toStrictEqual([]);
   });
 });

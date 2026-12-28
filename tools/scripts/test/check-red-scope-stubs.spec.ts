@@ -1,7 +1,11 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { addedLines } from '../red-scope-stubs.ts';
-import { commit, expectEnding, makeRepo, tempDirs } from './support/pr-frozen.ts';
+import {
+  commit,
+  expectEnding,
+  makeRepo,
+  removeTempDirs,
+} from '@better-effect/tools-test-support/pr-frozen';
 import { listedFiles, runRedScope } from './support/red-scope.ts';
 
 const KERNEL_IMPORT = "import { notImplemented } from '@better-effect/kernel';\n";
@@ -16,7 +20,17 @@ const CORE_OUTER = 'packages/core/src/outer.ts';
 
 const CORE_TYPES = 'packages/core/src/types.d.ts';
 
+const CORE_ARROW = 'packages/core/src/arrow.ts';
+
+const CORE_TEST = 'packages/core/test/x.ts';
+
+const CORE_SOURCE_TEST = 'packages/core/src/test/x.ts';
+
+const CORE_JSON = 'packages/core/src/data.json';
+
 const LOGIC_OP = 'export function op(a: number): number { return a + 1; }\n';
+
+const ARROW_OP = 'export const op = (a: number): number => a + 1;\n';
 
 const STUB_OP = `${KERNEL_IMPORT}export function op(): number {\n  return notImplemented();\n}\n`;
 
@@ -26,17 +40,24 @@ const IMPORT_MESSAGE = 'uses notImplemented but does not import it.';
 
 const NOT_CHECKED_MESSAGE = 'red-scope: the stub shape is not checked';
 
-const STUB_GUIDE_LINE = 'Guide: ai-sdlc/common-knowledge/commands/stubs.md';
+const STUB_GUIDE_LINE = 'Guide: ai-sdlc/repository/knowledge/stubs.md';
+
+const CORE_CTX = 'packages/core/src/ctx.ts';
+
+const CTX_HEAD =
+  'export function run(ctx: Ctx, a: number): Ctx {\n  const bodyCtx = {\n    ...ctx,\n';
+
+const CTX_TAIL = '  };\n  return bodyCtx;\n}\n';
+
+function ctxSource(extra: string, imports: string): string {
+  return `${imports}${CTX_HEAD}${extra}${CTX_TAIL}`;
+}
 
 function logicLines(output: string): readonly string[] {
   return output.split('\n').filter((line) => line.includes(LOGIC_MESSAGE));
 }
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope reports logic that a RED commit adds to a function body', () => {
   it('[RSS-01] a function with logic in packages/*/src is reported with its file, line, header and fix (invalid)', () => {
@@ -97,7 +118,7 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     expect(result.output).toContain(STUB_GUIDE_LINE);
   });
 
-  it('[RSS-07] an arrow with an expression body, a constructor, an accessor and a method with logic are each reported (invalid)', () => {
+  it('[RSS-07] [regression] an arrow with an expression body, a constructor, an accessor and a method with logic are each reported (invalid)', () => {
     const box = [
       'export class Box {',
       '  readonly value: number;',
@@ -114,14 +135,15 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
       '',
     ].join('\n');
     const repo = makeRepo({
-      red: { [CORE_OP]: LOGIC_OP, [CORE_BOX]: box },
+      red: { [CORE_OP]: LOGIC_OP, [CORE_BOX]: box, [CORE_ARROW]: ARROW_OP },
     });
     const result = runRedScope(repo, [repo.redSha]);
     expectEnding(result, 1, `red-scope: ${CORE_BOX}:3 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_OP}:1 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_BOX}:6 ${LOGIC_MESSAGE}`);
     expect(result.output).toContain(`red-scope: ${CORE_BOX}:9 ${LOGIC_MESSAGE}`);
-    expect(logicLines(result.output)).toHaveLength(4);
+    expect(result.output).toContain(`red-scope: ${CORE_ARROW}:1 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(5);
   });
 
   it('[RSS-08] a nested arrow with logic is reported once, and its enclosing stub is not (edge)', () => {
@@ -145,8 +167,16 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     expect(listedFiles(result)).toEqual([]);
   });
 
-  it('[RSS-10] a declaration file and a file outside the stub scope are not parsed for the stub shape (edge)', () => {
-    const repo = makeRepo({ red: { [CORE_TYPES]: LOGIC_OP } });
+  it('[RSS-10] [regression] a declaration file and a file outside the stub scope are not parsed for the stub shape (edge)', () => {
+    const repo = makeRepo({
+      base: { [CORE_JSON]: '{}\n' },
+      red: {
+        [CORE_TYPES]: LOGIC_OP,
+        [CORE_TEST]: LOGIC_OP,
+        [CORE_SOURCE_TEST]: LOGIC_OP,
+        [CORE_JSON]: `{}\n${LOGIC_OP}`,
+      },
+    });
     const result = runRedScope(repo, [repo.redSha]);
     expect(result.status).toBe(0);
     expect(result.output).not.toContain(LOGIC_MESSAGE);
@@ -173,5 +203,86 @@ describe('check-red-scope reports logic that a RED commit adds to a function bod
     const result = runRedScope(repo, [repo.redSha]);
     expect(result.status).toBe(0);
     expect(result.output).not.toContain(LOGIC_MESSAGE);
+  });
+
+  it('[RSS-13] an added property set to notImplemented inside a function with logic passes (valid)', () => {
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: ctxSource('    yield: notImplemented,\n', KERNEL_IMPORT) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expect(result.status).toBe(0);
+    expect(result.output).not.toContain(LOGIC_MESSAGE);
+    expect(result.output).not.toContain(IMPORT_MESSAGE);
+  });
+
+  it('[RSS-14] [regression] an added property whose value is an arrow or a call is reported (invalid)', () => {
+    const arrow = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: ctxSource('    yield: () => 2,\n', KERNEL_IMPORT) },
+    });
+    const arrowResult = runRedScope(arrow, [arrow.redSha]);
+    expectEnding(arrowResult, 1, `red-scope: ${CORE_CTX}:5 ${LOGIC_MESSAGE}`);
+
+    const call = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: ctxSource('    yield: notImplemented(),\n', KERNEL_IMPORT) },
+    });
+    const callResult = runRedScope(call, [call.redSha]);
+    expectEnding(callResult, 1, `red-scope: ${CORE_CTX}:2 ${LOGIC_MESSAGE}`);
+  });
+
+  it('[RSS-15] [regression] a stub property and a line of logic in the same function report the function once (edge)', () => {
+    const red = `${KERNEL_IMPORT}${CTX_HEAD}    yield: notImplemented,\n  };\n  return { ...bodyCtx, a };\n}\n`;
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: red },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, `red-scope: ${CORE_CTX}:2 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(1);
+  });
+
+  it('[RSS-16] a stub property without the kernel import is reported as a missing import only (invalid)', () => {
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', '') },
+      red: { [CORE_CTX]: ctxSource('    yield: notImplemented,\n', '') },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, `red-scope: ${CORE_CTX} ${IMPORT_MESSAGE}`);
+    expect(result.output).not.toContain(LOGIC_MESSAGE);
+  });
+
+  it('[RSS-17] a stub property that shares its line with an arrow property reports the arrow once (invalid, edge)', () => {
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: ctxSource('    yield: notImplemented, next: () => 2,\n', KERNEL_IMPORT) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, `red-scope: ${CORE_CTX}:5 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(1);
+  });
+
+  it('[RSS-18] [regression] a stub property with a computed key that calls a function is reported (invalid)', () => {
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', KERNEL_IMPORT) },
+      red: { [CORE_CTX]: ctxSource('    [getKey()]: notImplemented,\n', KERNEL_IMPORT) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, `red-scope: ${CORE_CTX}:2 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(1);
+  });
+
+  it('[RSS-19] [regression] a stub property is reported when the file declares its own notImplemented (invalid, edge)', () => {
+    const declaration = 'const notImplemented = (): number => 2;\n';
+    const repo = makeRepo({
+      base: { [CORE_CTX]: ctxSource('', `${KERNEL_IMPORT}${declaration}`) },
+      red: {
+        [CORE_CTX]: ctxSource('    yield: notImplemented,\n', `${KERNEL_IMPORT}${declaration}`),
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, `red-scope: ${CORE_CTX}:3 ${LOGIC_MESSAGE}`);
+    expect(logicLines(result.output)).toHaveLength(1);
   });
 });

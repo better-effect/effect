@@ -1,20 +1,20 @@
-import { mkdtempSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { err, ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { createOxlintReplay } from '../airlocks/oxlint-fix.ts';
 import { SweepError } from '../sweep-error.ts';
-import { LISTED_FILE, readListed } from '../changed-lint-listed.ts';
-import { settled } from '../changed-lint-sweep.ts';
-import { writeTree } from './support/isolated-git.ts';
+import {
+  OXLINT_SUFFIX,
+  createOxlintReplay,
+  createSweeper,
+  settled,
+} from '../changed-lint-sweep.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const STOPPED = 'stopped by the caller';
 const BROKEN = new Error('the sweeper broke');
-const NOT_JSON = '{ not json';
-const NOT_STRINGS = '[1, 2]';
-const LISTED_FILES = ['packages/cache/src/memo.ts'];
 
 const temporary: string[] = [];
 
@@ -81,40 +81,14 @@ describe('[changed-lint-sweep] the one sweep error', () => {
     expect(answer.kind === 'failure' && answer.error).toBeInstanceOf(SweepError);
     expect(answer.kind === 'failure' && answer.error.message).toContain('oxlint cannot read');
   });
-});
 
-describe('[changed-lint-listed] the listed files are read through script-io', () => {
-  it('[ACL-69] a missing list is empty', async () => {
-    expect(await readListed(rootWith({}))).toStrictEqual({ ok: true, files: [] });
-  });
-
-  it('[ACL-69] a list of strings is read', async () => {
-    const root = rootWith({ [LISTED_FILE]: JSON.stringify(LISTED_FILES) });
-    expect(await readListed(root)).toStrictEqual({ ok: true, files: LISTED_FILES });
-  });
-
-  it('[ACL-69] a list that is not JSON names the file', async () => {
-    const root = rootWith({ [LISTED_FILE]: NOT_JSON });
-    expect(await readListed(root)).toStrictEqual({
-      ok: false,
-      reason: `${LISTED_FILE} is not valid JSON`,
-    });
-  });
-
-  it('[ACL-69] a list that is not an array of strings is refused', async () => {
-    const root = rootWith({ [LISTED_FILE]: NOT_STRINGS });
-    expect(await readListed(root)).toStrictEqual({
-      ok: false,
-      reason: `${LISTED_FILE} is not an array of strings`,
-    });
-  });
-
-  it('[ACL-69] a list that cannot be read gives the error code', async () => {
-    const root = rootWith({});
-    mkdirSync(path.join(root, LISTED_FILE), { recursive: true });
-    expect(await readListed(root)).toStrictEqual({
-      ok: false,
-      reason: `${LISTED_FILE} cannot be read: EISDIR`,
-    });
+  it('[ACL-104] a sweeper with its own config folder reads the oxlint config there and not in the linted worktree', async () => {
+    const rule = 'unicorn/no-array-sort';
+    const config = JSON.stringify({ plugins: ['unicorn'], rules: { [rule]: 'error' } });
+    const own = rootWith({ '.oxlintrc.json': config });
+    const guest = rootWith({ '.oxlintrc.json': 'broken' });
+    const entry = `${rule}${OXLINT_SUFFIX}`;
+    expect(await createSweeper([], guest, own).hasAutofix('a.ts', entry)).toStrictEqual(ok(true));
+    expect((await createSweeper([], guest).hasAutofix('a.ts', entry)).kind).toBe('failure');
   });
 });

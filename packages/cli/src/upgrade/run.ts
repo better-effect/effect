@@ -1,5 +1,5 @@
-import { NamedError } from '@better-effect/core';
-import type { RunContext } from '@better-effect/core';
+import { NamedError, op, panic } from '@better-effect/core';
+import type { Op, RunContext } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -43,6 +43,11 @@ export interface Run {
   readonly notes: string[];
   readonly results: ExitCode[];
   readonly changed: Set<string>;
+  readonly cleanup: Ports;
+  readonly signal: AbortSignal | undefined;
+  readonly committed: Set<string>;
+  commit: 'none' | 'pending';
+  startSha: string;
   node: UpgradeRecord['node'];
   harness?: HarnessResult;
   polished?: PolishOutcome;
@@ -67,6 +72,11 @@ export function newRun(
     notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
     changed: new Set<string>(),
+    cleanup: ports,
+    signal: undefined,
+    committed: new Set<string>(),
+    commit: 'none',
+    startSha: '',
     node: {
       version: options.nodeVersion ?? process.version,
       mismatch: false,
@@ -75,36 +85,82 @@ export function newRun(
   };
 }
 
-export async function portableFor(run: Run): Promise<Portable> {
-  return portableOf(run.cwd, run.ports, run.before);
+export function checkSignal(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) panic(signal.reason);
 }
 
-export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
-  const filesRewritten = run.changed.size > 0 && code !== ExitCode.OK;
-  if (filesRewritten) {
-    run.notes.push(
-      'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).',
-    );
-  }
-  const record: UpgradeRecord = {
-    exitCode: code,
-    stages: run.ran,
-    node: run.node,
-    filesRewritten,
-    notes: run.notes,
-    ...(run.harness === undefined ? {} : { harness: run.harness }),
-    ...(run.polished === undefined ? {} : { polish: run.polished.result }),
-  };
-  const portable = await portableFor(run);
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'upgrade.json'),
-    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
-  );
-  if (run.harness === undefined) return;
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'harness.json'),
-    `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
-  );
+export function beginStage(run: Run, name: string): void {
+  checkSignal(run.signal);
+  run.ran.push(name);
 }
+
+export function recordStart(run: Run, sha: string): void {
+  run.startSha = sha;
+}
+
+export function recordCommitPending(run: Run): void {
+  run.commit = 'pending';
+}
+
+export function recordCommitted(run: Run, files: readonly string[]): void {
+  for (const file of files) run.committed.add(file);
+  run.commit = 'none';
+}
+
+export function recordNode(run: Run, node: Run['node']): void {
+  run.node = node;
+}
+
+export function recordPolished(run: Run, polished: PolishOutcome): void {
+  run.polished = polished;
+}
+
+export function recordHarness(run: Run, harness: HarnessResult): void {
+  run.harness = harness;
+}
+
+export function recordBefore(run: Run, before: BeforeWorktree): void {
+  run.before = before;
+}
+
+export const portableFor = (run: Run): Op<Portable> =>
+  op('portableFor')(async (ctx): Promise<Portable> =>
+    ctx.use(portableOf(run.cwd, run.ports, run.before)),
+  );
+
+const RESTORE_NOTE =
+  'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
+
+export const writeRecord = (
+  run: Run,
+  code: ExitCode,
+  filesRewritten: boolean = run.changed.size > 0 && code !== ExitCode.OK,
+): Op<void> =>
+  op('writeRecord')(async (ctx): Promise<void> => {
+    if (filesRewritten && !run.notes.includes(RESTORE_NOTE)) run.notes.push(RESTORE_NOTE);
+    const record: UpgradeRecord = {
+      exitCode: code,
+      stages: run.ran,
+      node: run.node,
+      filesRewritten,
+      notes: run.notes,
+      ...(run.harness === undefined ? {} : { harness: run.harness }),
+      ...(run.polished === undefined ? {} : { polish: run.polished.result }),
+    };
+    const portable = await ctx.use(portableFor(run));
+    await ctx.use(
+      writeAtomic(
+        run.ports,
+        join(run.reportRoot, 'upgrade.json'),
+        `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
+      ),
+    );
+    if (run.harness === undefined) return;
+    await ctx.use(
+      writeAtomic(
+        run.ports,
+        join(run.reportRoot, 'harness.json'),
+        `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
+      ),
+    );
+  });

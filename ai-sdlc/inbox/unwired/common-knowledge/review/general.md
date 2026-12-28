@@ -27,7 +27,6 @@
        - (c) security: tokens, secrets, permissions, network, untrusted input, supply chain.
        - (d) irreversible actions: a release or publish, a history rewrite, deleting data, repository settings.
        - (e) reversing a DL, Q or S decision.
-       - (f) a clean-room overlap that needs an allow entry.
   - **A `decision` finding:** "file a decision question".
   - **A dispute:** when the author disputes a finding, the next fresh reviewer rules on it.
   - **Round 5 and later:** only non-critical findings left means `APPROVED` as above. A `[decision]` finding left is "escalate to a person" (`wait:owner`). Critical `[fix]` findings go back to the author ("request changes").

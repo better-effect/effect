@@ -12,16 +12,11 @@ export interface LiteralSite {
   readonly shape: 'single' | 'record';
 }
 
-export const LITERAL_SITES: readonly LiteralSite[] = Object.freeze([
-  Object.freeze({ file: 'packages/cli/src/deps.ts', name: 'RELEASE_VERSIONS', shape: 'record' }),
-  Object.freeze({ file: 'packages/cli/src/upgrade/run.ts', name: 'CLI_VERSION', shape: 'single' }),
-  Object.freeze({ file: 'packages/lint/src/presets.ts', name: 'PLUGIN_VERSION', shape: 'single' }),
-  Object.freeze({
-    file: 'tools/scripts/new-package.ts',
-    name: 'SCAFFOLD_VERSION',
-    shape: 'single',
-  }),
-]);
+export interface ReleaseTree {
+  readonly root: string;
+  readonly groups: readonly string[];
+  readonly sites: readonly LiteralSite[];
+}
 
 export const GROUP_PREFIX = '@better-effect/';
 export const PRERELEASE_MODE = 'pre';
@@ -37,8 +32,6 @@ export const CHANGESET_DIR = '.changeset';
 export const CONSUMED_DIR = '.changeset/pre';
 export const CONFIG_FILE = '.changeset/config.json';
 export const PRE_FILE = '.changeset/pre.json';
-export const PACKAGES_DIR = 'packages';
-export const TOOLS_DIR = 'packages/tools';
 export const MANIFEST = 'package.json';
 export const CHANGELOG = 'CHANGELOG.md';
 export const NOT_A_CHANGESET: Readonly<RegExp> = Object.freeze(

@@ -18,6 +18,7 @@ Rules of the migrate-from-effect preset:
 - check-signal-in-loops
 - consistent-type-imports
 - explicit-scope-exit
+- fallible-returns-result
 - forward-signal
 - max-wrapper-depth
 - migrate-cache
@@ -28,6 +29,7 @@ Rules of the migrate-from-effect preset:
 - migrate-gen
 - migrate-imports
 - migrate-logging
+- migrate-option
 - migrate-pipe
 - migrate-promise-interop
 - migrate-resources
@@ -54,6 +56,7 @@ Rules of the migrate-from-effect preset:
 - no-foreign-fail
 - no-generator-ops
 - no-generic-error
+- no-hand-rolled-cache
 - no-handle-in-op-body
 - no-ignored-outcome
 - no-instanceof-failure
@@ -83,13 +86,14 @@ Rules of the migrate-from-effect preset:
 - no-unbounded-repeat
 - no-undeclared-use
 - no-underscore-tag
+- no-undisposed-handle
 - no-unfiltered-retry
 - no-unmapped-failure
 - no-unsafe-transient
 - no-unused-deps
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
+- no-wire-deps
 - race-semantics
-- require-using
 - transient-flag
 - unwrap-at-edges

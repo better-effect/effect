@@ -1,13 +1,12 @@
 import type { Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { airlockWrappers, coreNames } from '../kit/core-ops.ts';
+import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
 import type { Insertion } from './forward-signal/insertion.ts';
@@ -23,6 +22,12 @@ import {
   linkEdit,
 } from './forward-signal/controller-signal.ts';
 import { typedTarget } from './forward-signal/typed-callee.ts';
+import {
+  createRawCallFinder,
+  DEFAULT_RAW_CALL_OPTIONS,
+  RAW_CALL_OPTIONS_SCHEMA,
+} from './no-raw-library-call/raw-call-finder.ts';
+import type { RawCallOptions } from './no-raw-library-call/raw-call-finder.ts';
 
 export type { SignalFunction } from './forward-signal/matching.ts';
 
@@ -69,7 +74,8 @@ function controllerFix(
   scope: Scope | null,
   run: string,
 ) {
-  if (signal === undefined || isShadowed(scope, place, signal.guardName, signal.adds)) return {};
+  if (signal?.writable !== true || isShadowed(scope, place, signal.guardName, signal.adds))
+    return {};
   return {
     fix: (fixer: Parameters<typeof signal.edits>[0]) => [
       linkEdit(found, run, fixer),
@@ -104,6 +110,7 @@ const createForwardSignalRule = (): YagniRule =>
                 additionalProperties: false,
               },
             },
+            noRawLibraryCall: RAW_CALL_OPTIONS_SCHEMA,
           },
           additionalProperties: false,
         },
@@ -114,11 +121,11 @@ const createForwardSignalRule = (): YagniRule =>
       },
       messages: messagesOf('forward-signal'),
     },
-    defaultOptions: [{ functions: DEFAULT_FUNCTIONS }],
+    defaultOptions: [{ functions: DEFAULT_FUNCTIONS, noRawLibraryCall: DEFAULT_RAW_CALL_OPTIONS }],
     createOnce: (context) => {
+      const rawCalls = createRawCallFinder(context);
       let functions: readonly SignalFunction[] = DEFAULT_FUNCTIONS;
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let imports: ReadonlyMap<string, ImportBinding> = new Map();
 
       const targetOf = (call: NodeRecord, callee: NodeRecord): SignalTarget | undefined => {
@@ -135,12 +142,12 @@ const createForwardSignalRule = (): YagniRule =>
         const call = asRecord(node);
         const callee = call['callee'];
         if (!isRecord(callee)) return;
-        const place = placeFunction(call, names, wrappers, (candidate) =>
+        const place = placeFunction(call, context.sourceCode, names, (candidate) =>
           isAirlockCallee(context, names, candidate),
         );
         if (place === undefined) return;
         const target = targetOf(call, callee);
-        if (target === undefined) return;
+        if (target === undefined || rawCalls.reports(node)) return;
         const source = context.sourceCode.text;
         const signal = signalPlace(place, names, source);
         const insertion =
@@ -160,7 +167,8 @@ const createForwardSignalRule = (): YagniRule =>
         signal: Signal | undefined,
         insertion: Insertion | undefined,
       ) => {
-        if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
+        if (insertion?.kind !== 'fix' || signal?.writable !== true || place === undefined)
+          return {};
         if (isShadowed(scopeAt(context.sourceCode, call), place, signal.guardName, signal.adds))
           return {};
         return { suggest: [suggestion(signal, insertion)] };
@@ -171,7 +179,7 @@ const createForwardSignalRule = (): YagniRule =>
         const scope = scopeAt(context.sourceCode, node);
         const found = controllerSignalAt(member, scope);
         if (found === undefined) return;
-        const place = placeFunction(member, names, wrappers, (candidate) =>
+        const place = placeFunction(member, context.sourceCode, names, (candidate) =>
           isAirlockCallee(context, names, candidate),
         );
         if (place === undefined) return;
@@ -190,13 +198,21 @@ const createForwardSignalRule = (): YagniRule =>
       return {
         before(): void {
           const [options] = readOptions<
-            readonly [{ readonly functions: readonly SignalFunction[] }]
-          >(context, [{ functions: DEFAULT_FUNCTIONS }]);
+            readonly [
+              {
+                readonly functions: readonly SignalFunction[];
+                readonly noRawLibraryCall: Partial<RawCallOptions>;
+              },
+            ]
+          >(context, [
+            { functions: DEFAULT_FUNCTIONS, noRawLibraryCall: DEFAULT_RAW_CALL_OPTIONS },
+          ]);
           functions = options.functions;
+          rawCalls.configure(options.noRawLibraryCall);
         },
         Program(program: Node): void {
+          rawCalls.read(program);
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
           const body = asRecord(program)['body'];
           imports = importBindings(listOf(body));
         },
@@ -206,6 +222,4 @@ const createForwardSignalRule = (): YagniRule =>
     },
   });
 
-export const forwardSignalRule: YagniRule = Object.freeze(
-  withEslintCreate('forward-signal', createForwardSignalRule()),
-);
+export const forwardSignalRule: YagniRule = Object.freeze(createForwardSignalRule());

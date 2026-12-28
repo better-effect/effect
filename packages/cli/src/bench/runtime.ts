@@ -1,6 +1,7 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { causeOf, NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
@@ -178,24 +179,29 @@ async function measureLive(
   }
 }
 
-export async function measureRuntime(
+export const measureRuntime = (
   side: Worktree,
   entry: RuntimeEntry,
   fixtures: readonly RuntimeFixture[],
   ports: Ports,
   options: RuntimeOptions = RUNTIME_DEFAULTS,
-): Promise<RuntimeSeries> {
-  const measured = await attempt(async (): Promise<RuntimeSeries> => {
-    if (fixtures.length === 0) {
-      await runTests(side, options.rounds, ports);
-      return { entry: entry.name, proxy: true };
-    }
-    return await measureLive(side, entry, fixtures, ports, options);
+): Op<RuntimeSeries> =>
+  op('measureRuntime')(async (ctx): Promise<RuntimeSeries> => {
+    const measured = await attempt(async (): Promise<RuntimeSeries> => {
+      if (fixtures.length === 0) {
+        await ctx.use(runTests(side, options.rounds, ports));
+        return { entry: entry.name, proxy: true };
+      }
+      return await measureLive(side, entry, fixtures, ports, options);
+    });
+    return measured.kind === 'ok'
+      ? measured.value
+      : {
+          entry: entry.name,
+          proxy: fixtures.length === 0,
+          failure: errorMessage(causeOf(measured)),
+        };
   });
-  return measured.kind === 'ok'
-    ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(causeOf(measured)) };
-}
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
 const [file, json] = process.argv.slice(1);

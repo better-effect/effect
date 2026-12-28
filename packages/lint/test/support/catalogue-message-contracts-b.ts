@@ -6,6 +6,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
       "use this op's own `fail` and declare the error in this op's spec",
     ],
+    foreignUse: [
+      "this `use(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so a failure of its sub-op ends the run as a defect",
+      "use this op's own `use` and declare the errors and deps of the sub-op in this op's spec",
+    ],
   },
   'no-result-in-factory': {
     resultInFactory: [
@@ -29,11 +33,11 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   },
   'airlock-at-edges': {
     airlockOutsideEdge: [
-      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      '`airlock(...)` or `airlockSync(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the function that holds the call from there and import it where it is used',
     ],
     borderConfigUnreadable: [
-      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      '`airlock(...)` or `airlockSync(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
       'make `{{config}}` valid JSON; comments are allowed in it',
     ],
   },
@@ -109,6 +113,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+    panicInOp: [
+      'A `panic` of a failure that the op declares ends the run as a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return ctx.fail(new X(...))`',
     ],
   },
   'no-throwing-parse': {
@@ -190,6 +198,20 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'return the op instead of calling `use`',
     ],
   },
+  'no-wire-deps': {
+    wireDepsRun: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `run(app.deps)` with `run(app)`',
+    ],
+    wireDepsUse: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `use(app.deps)` with `use(app)`',
+    ],
+    wireDepsRead: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `app.deps` with `app`',
+    ],
+  },
   'race-semantics': {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
@@ -232,6 +254,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     unwrapInOp: [
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+    ],
+    unwrapInAirlock: [
+      '`unwrap(...)` is called inside the callback of `{{door}}`; it throws the failure, and `{{door}}` takes each throw as an error of the wrapped call, so the typed failure is lost',
+      'check `result.kind` outside the callback of `{{door}}`, where the failure keeps its type, and keep only the third-party call inside it',
     ],
     unwrapOutsideEdge: [
       '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
@@ -290,6 +316,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
     ],
+    transientDeadlock: [
+      'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+      "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+    ],
   },
   'no-mixed-breakers': {
     mixedBreakers: [
@@ -301,6 +331,54 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     mixedRateLimiters: [
       'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
       'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
+    ],
+  },
+  'no-hand-rolled-cache': {
+    handRolledCache: [
+      '`{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)',
+      'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
+    ],
+  },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
+    ],
+  },
+  'no-io-outside-op': {
+    ioOutsideOp: [
+      'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
+      "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
+    ],
+  },
+  'no-unwrap-as-throw': {
+    unwrapAsThrow: [
+      '`unwrap` is called on a failed `Result` built in place, which is a throw that `no-raw-throw` cannot see',
+      'call `panic(<error>)` with the value itself',
+    ],
+    callPanic: [
+      '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
+      'replace the call with `panic(<value>)`',
+    ],
+  },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
+    ],
+  },
+  'no-unchecked-path': {
+    uncheckedPath: [
+      '`{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder',
+      'Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin',
     ],
   },
 };

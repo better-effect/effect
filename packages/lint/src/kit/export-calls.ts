@@ -1,7 +1,7 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { identifierName, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { visibleVariable } from './core-callee.ts';
+import { visibleVariable } from './node-guards.ts';
 import type { ScopeVariable } from './core-callee.ts';
 import { importsModule } from './edges.ts';
 import { keyName } from './failure-provenance.ts';

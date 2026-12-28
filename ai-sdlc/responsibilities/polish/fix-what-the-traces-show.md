@@ -9,7 +9,7 @@
 <do>
 
 - Read the "trace" notes newer than the newest <fact>tracker.markers:polish</fact> marker.
-- For each guess, search or stop, fix the named file so the next agent needs no guess. At most five fixes.
+- For each guess, search or stop, fix the named file so the next agent needs no guess. Fix each gap that the traces show.
 - Run the process check. Push to the open process PR, or open one.
 - Post one <fact>tracker.markers:polish</fact> marker: the time of the newest trace read, and each fix with its trace link.
 
@@ -32,7 +32,9 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracing/polish.md`
+- `ai-sdlc/common-knowledge/healing/rule-changes.md`
 - `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
 - `ai-sdlc/common-knowledge/commands/process-docs-check.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

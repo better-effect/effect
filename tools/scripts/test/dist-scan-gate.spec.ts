@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { parseSource } from '../typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES = 'packages';
@@ -18,6 +18,7 @@ const BUILD_TARGET = 'es2022';
 const SIZE_CHECK = 'tools/scripts/size-check.ts';
 const SIZE_CHECK_IO = 'tools/scripts/airlocks/size-check-io.ts';
 const SIZE_TARGET_NAME = 'SIZE_BUILD_TARGET';
+const BUILD_TASK = 'build';
 const LOAD_TIMEOUT_MS = 30_000;
 const PRINT_SYNTAXES = [
   'const found = [];',
@@ -52,9 +53,9 @@ const publishedFolders = (): readonly string[] =>
     (folder) => jsonOf(`${PACKAGES}/${folder}/package.json`)['private'] !== true,
   );
 
-function targetOf(folder: string): unknown {
+function targetOf(folder: string, name = TARGET): unknown {
   const file = `${PACKAGES}/${folder}/project.json`;
-  return recordOf(jsonOf(file)['targets'], file)[TARGET];
+  return recordOf(jsonOf(file)['targets'], file)[name];
 }
 
 function nodesOf(node: ts.Node): readonly ts.Node[] {
@@ -131,18 +132,22 @@ describe('dist scan gate wiring', () => {
   it('[DG-13] pnpm check and the local preflight run the target (valid)', () => {
     const scripts = recordOf(jsonOf('package.json')['scripts'], 'scripts');
     expect(targetList(CHECK_TARGETS, String(scripts['check']), ',')).toContain(TARGET);
-    expect(targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/setup/build.md'), ',')).toContain(TARGET);
+    expect(
+      targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/repository/setup/build.md'), ','),
+    ).toContain(TARGET);
   });
 
   it(
-    '[DG-14] every build and the size measure target ES2022 (valid)',
+    '[DG-14] [regression] every build and the size measure target ES2022 (valid)',
     async () => {
-      const configs = packageFolders().map((folder) => `${PACKAGES}/${folder}/rslib.config.ts`);
+      const built = packageFolders().filter((folder) => targetOf(folder, BUILD_TASK) !== undefined);
+      expect(built.length).toBeGreaterThanOrEqual(PUBLISHED_PACKAGES_AT_LEAST);
+      const configs = built.map((folder) => `${PACKAGES}/${folder}/rslib.config.ts`);
       for (const [file, syntaxes] of suppliedSyntaxes(configs)) {
         expect([...new Set(Array.isArray(syntaxes) ? syntaxes : [])], file).toEqual([BUILD_TARGET]);
       }
-      const sizeTarget: unknown = Reflect.get(await import('../size-check.ts'), SIZE_TARGET_NAME);
-      expect(sizeTarget).toBe(BUILD_TARGET);
+      const sizeCheck = await import('../size-check.ts');
+      expect(sizeCheck.SIZE_BUILD_TARGET).toBe(BUILD_TARGET);
       expect(buildTargets(SIZE_CHECK, 'bundleSize', 1)).toEqual([SIZE_TARGET_NAME]);
       expect(buildTargets(SIZE_CHECK_IO)).toEqual([undefined]);
     },

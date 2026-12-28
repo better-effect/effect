@@ -1,14 +1,15 @@
 # Reviews
 
-- Every artifact (plan, RED tests, GREEN code) is reviewed by a model from a different vendor than its author. When no such reviewer is available, a reviewer on a fallback model of the setup file reviews. As the last resort, the same model reviews. The verdict names the reviewer model. If your brief would have you review your own vendor's work without this fallback, stop and tell the sweep.
+- Every artifact (plan, RED tests, GREEN code) gets a review. Who may review it is in `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`. If your brief would have you review an artifact that this rule does not permit, stop and tell the sweep.
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
-- Only a critical finding blocks approval; non-critical findings go to one follow-up issue and the review approves.
+- Only a critical finding blocks approval. `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md` says where a non-critical finding goes: a `[note]` line of a change request, or the one follow-up issue of an approval.
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
 - A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`. Never a formal "Approve" or "Request changes" review of the tracker.
-- A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3 it raises only unfixed earlier findings, problems the latest change introduced, and new correctness or security bugs; anything else becomes a follow-up issue (Q106). A gap of another kind is no finding of the verdict, but it is not dropped: file it in the follow-up issue, also when it is small or was not raised in an earlier round. A round-3 plan review of #2277 left missing 5W1H rows out of both (14 Dec).
+- A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3 it raises only unfixed earlier findings, problems the latest change introduced, and new correctness or security bugs; anything else is a non-critical finding. It is not dropped, also when it is small or was not raised in an earlier round.
+- From round 3, each critical finding that is no `[decision]` finding names its class in its tag: `[fix:unfixed]`, `[fix:latest-change]`, `[fix:bug]`, `[fix:security]` or `[fix:owner-decision]`. A finding that fits none of these classes, and a finding of form (the wording of a criterion, the shape of a section, a list that a later gate checks), is no critical finding, and it does not stop an approval. Before you post the verdict, read the tag of each critical finding again: a plain `[fix]` is not valid from round 3. A planner or an author may answer a finding without a class with `out of round-3 scope` and nothing more.
 
 <setup>
 
-- `ai-sdlc/setup/models.md`
+- `ai-sdlc/repository/config/models.md`
 
 </setup>

@@ -24,11 +24,19 @@ const SPAWN_TIMEOUT_MS = 30_000;
 const THIRD_PARTY = 'A configured third-party rule.';
 const FRONT_MATTER = /^---\ntitle: Lint rules\n(?:.*\n)*?---\n/;
 const SECTION_START = /^## /m;
-const OFF_AT_ROOT = 'Rules that are off at the repository root';
+const OFF_AT_ROOT = 'Rules that warn at the repository root';
 const USAGE = /usage:/i;
 const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
 const QUIET_FLAG = /--quiet/g;
 const WARNING_WORD = /warning/i;
+const ENFORCED = 'warn for the repository; enforced on touched files';
+const EARLIER_WARNINGS: readonly string[] = [
+  `| \`kernel-boundary\` | ${ENFORCED} |`,
+  `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`no-comments\` | ${ENFORCED} |`,
+  `| \`suggest-extract\` | ${ENFORCED} |`,
+];
 
 const tempDirs: string[] = [];
 
@@ -221,16 +229,28 @@ describe('render-rules-page text', () => {
     expect(prose).toMatch(WARNING_WORD);
   });
 
-  it('[RP-13] each built row that is off at the root for the whole repo gets one table row with its reason, sorted by id', () => {
+  it('[RP-17] the intro says which presets also run the rules of a base preset', () => {
+    const prose = withoutBlocksOf(introOf(textOf(renderRulesPage([row('own-rule')]))));
+    expect(prose).toContain(
+      '`recommended-type-checked` also runs every rule of `recommended`, `strict-type-checked` also runs every rule of `strict`',
+    );
+    expect(prose).toContain('`adopt` runs every rule of `strict` as a warning');
+  });
+
+  it('[RP-13] each built row that warns at the root for the whole repo gets one table row with its reason, sorted by id', () => {
     const text = textOf(
       renderRulesPage([
         row('later-rule', { status: 'backlog' }),
         row('foreign-rule', { kind: 'borrowed' }),
         row('z-kept-rule', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3128' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
         }),
         row('a-kept-rule', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3127' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3127' },
+          ],
         }),
         row('plain-rule'),
       ]),
@@ -243,46 +263,40 @@ describe('render-rules-page text', () => {
     ]);
   });
 
-  it('[RP-14] [regression] the off-at-root table is absent when no built row is off at the root for the whole repo', () => {
+  it('[RP-14] [regression] the warn-at-root table is absent when no built row warns at the root', () => {
     const text = textOf(
       renderRulesPage([
         row('changed-only', { internal: [{ gate: 'changed', level: 'error' }] }),
-        row('filed-off', {
-          internal: [
-            {
-              gate: 'root',
-              level: 'off',
-              files: ['packages/kernel/**'],
-              reason: 'turns on in #3126',
-            },
-          ],
-        }),
         row('plain-rule'),
       ]),
     );
     expect(sectionOf(text, OFF_AT_ROOT)).toEqual([]);
   });
 
-  it('[RP-15] [regression] a row off at the root for a file list keeps its own section and stays out of the table', () => {
+  it('[RP-15] [regression] a row that warns at the root for a file list is in the table with its scopes', () => {
     const text = textOf(
       renderRulesPage([
         row('filed-off', {
           internal: [
             {
               gate: 'root',
-              level: 'off',
+              level: 'warn',
               files: ['packages/kernel/**'],
               reason: 'turns on in #3126',
             },
           ],
         }),
         row('whole-off', {
-          internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3128' }],
+          internal: [
+            { gate: 'root', level: 'warn', reason: 'findings on main; turns on in #3128' },
+          ],
         }),
       ]),
     );
     expect(sectionOf(text, 'filed-off').length).toBeGreaterThan(0);
-    expect(tableLinesOf(text).some((line) => line.includes('filed-off'))).toBe(false);
+    expect(tableLinesOf(text)).toContain(
+      '| `filed-off` | turns on in #3126; in `packages/kernel/**` |',
+    );
   });
 
   it('[RP-16] a pipe in a reason is escaped so the table keeps its columns', () => {
@@ -290,7 +304,7 @@ describe('render-rules-page text', () => {
       renderRulesPage([
         row('piped-rule', {
           internal: [
-            { gate: 'root', level: 'off', reason: 'findings on main | more; turns on in #3127' },
+            { gate: 'root', level: 'warn', reason: 'findings on main | more; turns on in #3127' },
           ],
         }),
       ]),
@@ -309,6 +323,37 @@ describe('render-rules-page command', () => {
     const run = runScript(['--check'], temporaryFolder());
     expect(run.status).toBe(0);
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
+  });
+
+  it('[RP-19] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
+    const rows = tableLinesOf(committedPage())
+      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-constant-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
+        '',
+      ],
+    ]);
+  });
+
+  it('[RP-4599-1] the written page holds the root warning of the borrowed row local/no-shared-copy', () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    expect(runScript(['--write', '--file', target], folder).status).toBe(0);
+    const rows = tableLinesOf(readFileSync(target, 'utf8'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => cells[1] === '`local/no-shared-copy`');
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-shared-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files`',
+        '',
+      ],
+    ]);
   });
 
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
@@ -362,6 +407,32 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+  });
+
+  it('[RP-4606-1] [regression] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
+    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
+      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
+    ]);
+  });
+
+  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
+    const folder = temporaryFolder();
+    const target = path.join(folder, 'page.md');
+    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
+    expect(await runRulesPage(['--write', '--file', target], usable)).toBe(0);
+    const tableRow = tableLinesOf(readFileSync(target, 'utf8')).find((line) =>
+      line.startsWith('| `local/no-reflect-get` '),
+    );
+    expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
+  });
+
+  it('[RP-21] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
+    const tableRow = tableLinesOf(committedPage()).find((line) =>
+      line.startsWith('| `local/no-pass-through-module` '),
+    );
+    expect(tableRow ?? '').toContain('in `src`, `tool-package-src`, `tool-scripts`');
   });
 });

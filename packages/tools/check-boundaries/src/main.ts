@@ -7,7 +7,7 @@ class BoundariesExit extends NamedError('BoundariesExit')<{ readonly code: numbe
 if (argv[1] === import.meta.filename) {
   runMain(
     op<{ errors: BoundariesExit }>('check-boundaries-entry')(async (ctx) => {
-      const code = await main(argv.slice(2), process.cwd());
+      const code = await ctx.use(main(argv.slice(2), process.cwd()));
       return code === EXIT_OK ? code : ctx.fail(new BoundariesExit({ code }));
     }),
     { exitCode: (failure) => failure.code, report: false, signals: [] },

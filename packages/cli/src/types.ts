@@ -5,7 +5,7 @@ export type ImportExtension = '.ts' | '.js' | '';
 export interface ProjectInfo {
   readonly cwd: string;
   readonly tsconfig: string;
-  readonly packageJson: Readonly<Record<string, unknown>>;
+  readonly packageJSON: Readonly<Record<string, unknown>>;
   readonly bundlerEntries: readonly string[];
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
@@ -13,7 +13,7 @@ export interface ProjectInfo {
 
 export interface SiteDraft {
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly file: string;
   readonly line: number;
   readonly column: number;
@@ -34,6 +34,8 @@ export type GeneratedModuleId =
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
   | 'src/migrated/hash-ring.ts'
+  | 'src/migrated/event-log.ts'
+  | 'src/migrated/bun-sqlite.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
   | 'airlocks/http.ts'

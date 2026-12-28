@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { MAX_NPM_NESTING } from '../../src/check/lockfile-reader.ts';
 import {
   PNPM,
@@ -21,8 +19,6 @@ import {
   classic,
   nestedV1,
 } from './lockfile-samples.ts';
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 type Item = readonly [name: string, chain: string];
 
@@ -113,6 +109,37 @@ export const FOUND: readonly Found[] = [
       ...resolved('/effect@3.10.0'),
     ),
     [['effect', 'bar@1.0.0 > effect@3.10.0']],
+  ],
+  [
+    'pnpm v5 peer suffixes',
+    PNPM,
+    text(
+      'lockfileVersion: 5.4',
+      'specifiers:',
+      '  bar: ^2.0.0',
+      '  foo: ^1.0.0',
+      "  '@scope/foo': ^1.0.0",
+      'dependencies:',
+      '  bar: 2.0.0',
+      '  foo: 1.0.0_bar@2.0.0',
+      "  '@scope/foo': 1.0.0_bar@2.0.0",
+      'packages:',
+      ...resolved('/foo/1.0.0_bar@2.0.0'),
+      '    dependencies:',
+      '      bar: 2.0.0',
+      '      effect: 3.10.0',
+      ...resolved('/@scope/foo/1.0.0_bar@2.0.0'),
+      '    dependencies:',
+      '      bar: 2.0.0',
+      '      effect: 3.9.0',
+      ...resolved('/bar/2.0.0'),
+      ...resolved('/effect/3.10.0'),
+      ...resolved('/effect/3.9.0'),
+    ),
+    [
+      ['effect', '@scope/foo@1.0.0 > effect@3.9.0'],
+      ['effect', 'foo@1.0.0 > effect@3.10.0'],
+    ],
   ],
   [
     'yarn berry',
@@ -309,7 +336,6 @@ export const CLEAN: readonly Clean[] = [
     YARN,
     classic('foo@^1.0.0:', '  version "1.0.0"', '  optionalDependencies:', '    fsevents "^2.3.0"'),
   ],
-  ['this repository', PNPM, readFileSync(path.join(REPO_ROOT, PNPM), 'utf8')],
 ];
 
 export const RECOGNISED: readonly Clean[] = [

@@ -9,8 +9,9 @@
 <do>
 
 - Add each named file to the plan as a conversion file, with its 5W1H block.
-- Post the <fact>tracker.markers:plan-files-added</fact> marker.
-- When the conversion takes the PR over <fact>limits:pr-size</fact>: file it as its own issue that merges first. Add it as a dependency.
+- Add the effect `comment` with the marker <fact>tracker.markers:plan-files-added</fact>.
+- When the conversion takes the PR over <fact>limits:pr-size</fact>: add the effect `file-issue` for it as its own issue that merges first. Add the effect `add-dependency` with the `id` of that effect as the blocker.
+- Add the effect `swap-state-label` from `plan` to `red` when an added file is frozen or the gap came from the tests, otherwise to `green`, with the row `lint-gap-files`. It is the last effect. The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

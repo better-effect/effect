@@ -4,6 +4,7 @@ import type { PresetRules } from '../../src/presets.ts';
 export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
+  'fallible-returns-result',
   'forward-signal',
   'check-signal-in-loops',
   'max-wrapper-depth',
@@ -21,6 +22,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-foreign-fail',
   'no-generator-ops',
   'no-generic-error',
+  'no-hand-rolled-cache',
   'no-handle-in-op-body',
   'no-ignored-outcome',
   'no-instanceof-failure',
@@ -56,7 +58,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unused-deps',
   'no-use-in-stream-callback',
   'bound-hard-deadlines',
-  'require-using',
+  'no-undisposed-handle',
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
@@ -64,6 +66,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'check-signal-in-loops',
+  'fallible-returns-result',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',
@@ -85,6 +88,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'airlock-at-edges',
   'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
@@ -104,6 +108,7 @@ export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-gen',
   'migrate-imports',
   'migrate-logging',
+  'migrate-option',
   'migrate-pipe',
   'migrate-promise-interop',
   'migrate-resources',
@@ -114,6 +119,7 @@ export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-tagged-error',
   'migrate-time',
   'no-effect-import',
+  'no-wire-deps',
   'race-semantics',
 ];
 
@@ -123,9 +129,14 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
+  'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
+  'no-io-outside-op',
+  'no-ok-flag-union',
+  'no-repo-paths',
+  'no-unchecked-path',
+  'airlock-needs-library-call',
 ];
 
 export const TYPES_ROWS: readonly string[] = [
@@ -151,6 +162,6 @@ export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
 }
 
-export function plainIds(rulesOfPreset: PresetRules): string[] {
+export function plainIDs(rulesOfPreset: PresetRules): string[] {
   return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
 }

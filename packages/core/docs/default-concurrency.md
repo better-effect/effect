@@ -1,6 +1,6 @@
 # DEFAULT_CONCURRENCY
 
-No summary yet.
+The default `concurrency` of `all` and `allSettled`: every op starts at once.
 
 ```dts
 export declare const DEFAULT_CONCURRENCY = "unbounded";

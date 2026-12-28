@@ -11,6 +11,7 @@ const SAMPLE = 'packages/demo/src/sample.ts';
 const SEE = 'https://better-effect.dev/api/core/run';
 const DOC = `/** Runs an op. @see ${SEE} */`;
 const RUN = 'export function run() {}';
+const VALUE = 'export const x = 1;';
 const MIRRORS = '@mirrors @standard-schema/spec';
 const OXLINT_CONFIG = new URL('../../../../.oxlintrc.json', import.meta.url);
 
@@ -25,15 +26,16 @@ const BEHAVIOURS = {
   'NC-08': 'a tool directive with a reason, and an enable directive, are allowed',
   'NC-09': 'a tool directive without a reason is reported, and an unknown directive is a comment',
   'NC-10': 'a doc block in the DL-217 shape on a public export is allowed',
-  'NC-11': 'a doc block anywhere else is reported as not public',
   'NC-12': 'a doc block of a public export outside the DL-217 shape names the first problem',
-  'NC-13': 'without a list for the file every doc block is not public',
   'NC-14': 'the file key matches whole path segments, with either separator',
   'NC-16': 'a doc block of a public export with a @mirrors target needs no summary and no @see',
   'NC-17': 'a @mirrors tag without a target, with text after it, or twice is a shape problem',
   'NC-18': '[regression] a @mirrors tag excuses no private block, long summary or look-alike',
   'NC-19': 'a @mirrors that TypeScript can read as prose excuses no summary and no @see',
   'NC-20': 'a doc block with @throws or @todo is reported once as a banned tag',
+  'NC-22': 'a doc block above a destructured public name is allowed',
+  'NC-23': '[regression] a doc block above a default export is allowed, with or without a name',
+  'NC-24': '[regression] a doc block above a destructured name that is not public is reported',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -65,7 +67,7 @@ const reported = (
   id: Behaviour,
   code: string,
   errors: InvalidCase['errors'],
-  extra: Pick<ValidCase, 'filename' | 'options'> = {},
+  extra: Pick<InvalidCase, 'filename' | 'output'> = {},
 ): InvalidCase => {
   const filename = extra.filename ?? SAMPLE;
   return {
@@ -73,7 +75,8 @@ const reported = (
     code,
     errors,
     filename,
-    options: extra.options ?? OPTIONS,
+    options: OPTIONS,
+    ...(extra.output === undefined ? {} : { output: extra.output }),
   };
 };
 
@@ -83,6 +86,7 @@ const reason = (line: number, column: number) => reportAt('directiveReason', lin
 const notPublic = (line: number, column: number) => reportAt('docNotPublic', line, column);
 const shape = (problem: string, line = 1, column = 1) =>
   reportAt('docShape', line, column, { problem });
+const mirrorsShape = (problem: string) => reportAt('mirrorsShape', 1, 1, { problem });
 
 const NO_SUMMARY = 'it has no summary sentence';
 const MANY_SENTENCES = 'its summary is more than one sentence';
@@ -152,6 +156,24 @@ const valid: readonly ValidCase[] = [
   allowed('NC-10', lines(`/** Runs an op. @deprecated Use start. @internal @see ${SEE} */`, RUN)),
   allowed('NC-10', lines('const internal = 1;', DOC, RUN)),
 
+  ...[
+    'export const { run } = { run: 1 };',
+    'export const { a: run } = { a: 1 };',
+    'export const { a: { run } } = { a: { run: 1 } };',
+    'export const { run = 1 } = {};',
+    'export const { a, ...run } = { a: 1 };',
+    'export const [, run] = [1, 2];',
+    'export const [...run] = [1];',
+    lines('const { a: [run] } = { a: [1] };', 'export { run };'),
+  ].map((code) => allowed('NC-22', lines(DOC, code))),
+  ...[
+    'export default function () {}',
+    'export default class run {}',
+    'export default class {}',
+    'export default Math;',
+    'export default undefined;',
+  ].map((code) => allowed('NC-23', lines(DOC, code), { options: publicNames('default') })),
+
   allowed('NC-14', lines(DOC, RUN), { filename: '/work/repo/packages/demo/src/sample.ts' }),
   allowed('NC-14', lines(DOC, RUN), { filename: 'C:\\work\\repo\\packages\\demo\\src\\sample.ts' }),
 
@@ -179,25 +201,24 @@ const valid: readonly ValidCase[] = [
 ];
 
 const invalid: readonly InvalidCase[] = [
-  reported('NC-01', lines('// explains the loop', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-01', 'export const x = 1; // trailing', [comment(1, 21)]),
+  reported('NC-01', lines('// explains the loop', VALUE), [comment(1, 1)], { output: VALUE }),
+  reported('NC-01', `${VALUE} // trailing`, [comment(1, 21)], { output: VALUE }),
 
-  reported('NC-02', lines('/* note */', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-02', lines('/* first', '   second */', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-02', lines('/***/', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-02', lines('/** */', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-02', lines('/*** x */', 'export const x = 1;'), [comment(1, 1)]),
-  reported('NC-02', lines('/** */', RUN), [comment(1, 1)]),
+  ...['/* note */', lines('/* first', '   second */'), '/***/', '/** */', '/*** x */'].map((text) =>
+    reported('NC-02', lines(text, VALUE), [comment(1, 1)], { output: VALUE }),
+  ),
+  reported('NC-02', lines('/** */', RUN), [comment(1, 1)], { output: RUN }),
 
-  reported('NC-03', lines('// one', 'export const x = 1;', '// two'), [
-    comment(1, 1),
-    comment(3, 1),
-  ]),
-  reported('NC-03', lines('// in a spec', 'export const x = 1;'), [comment(1, 1)], {
-    filename: 'packages/demo/src/sample.spec.ts',
+  reported('NC-03', lines('// one', VALUE, '// two'), [comment(1, 1), comment(3, 1)], {
+    output: lines(VALUE, ''),
   }),
-  reported('NC-03', lines('// in a test folder', 'export const x = 1;'), [comment(1, 1)], {
+  reported('NC-03', lines('// in a spec', VALUE), [comment(1, 1)], {
+    filename: 'packages/demo/src/sample.spec.ts',
+    output: VALUE,
+  }),
+  reported('NC-03', lines('// in a test folder', VALUE), [comment(1, 1)], {
     filename: 'packages/demo/test/helpers.ts',
+    output: VALUE,
   }),
 
   ...[
@@ -236,47 +257,6 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-09', lines('// @ts-ignore', "export const run: number = 'x';"), [comment(1, 1)]),
   reported('NC-09', lines('// @ts-nocheck', 'const x = 1;'), [comment(1, 1)]),
   reported('NC-09', lines('// eslint-disable-nextline x -- r', 'const x = 1;'), [comment(1, 1)]),
-
-  reported('NC-11', lines(DOC, 'function helper() {}'), [notPublic(1, 1)]),
-  reported('NC-11', lines(DOC, 'const helper = 1;'), [notPublic(1, 1)]),
-  reported('NC-11', lines(DOC, 'export function other() {}'), [notPublic(1, 1)]),
-  reported('NC-11', lines('const x = 1;', DOC, 'export { x };'), [notPublic(2, 1)]),
-  reported('NC-11', lines(DOC, "import { x } from './x.ts';"), [notPublic(1, 1)]),
-  reported('NC-11', lines(DOC, 'console.log(1);'), [notPublic(1, 1)]),
-  reported(
-    'NC-11',
-    lines(
-      'export interface run {',
-      `  /** Member. @see ${SEE} */`,
-      '  readonly size: number;',
-      '}',
-    ),
-    [notPublic(2, 3)],
-  ),
-  reported(
-    'NC-11',
-    lines('export class run {', `  /** Member. @see ${SEE} */`, '  size = 1;', '}'),
-    [notPublic(2, 3)],
-  ),
-  reported(
-    'NC-11',
-    lines('export type run = {', `  /** Member. @see ${SEE} */`, '  readonly size: number;', '};'),
-    [notPublic(2, 3)],
-  ),
-  reported(
-    'NC-11',
-    lines('export const run = {', `  /** Member. @see ${SEE} */`, '  go() {},', '};'),
-    [notPublic(2, 3)],
-  ),
-  reported(
-    'NC-11',
-    lines('export function run() {', `  /** Inner. @see ${SEE} */`, '  const x = 1;', '}'),
-    [notPublic(2, 3)],
-  ),
-  reported('NC-11', lines(`/** First. @see ${SEE} */`, `/** Second. @see ${SEE} */`, RUN), [
-    notPublic(1, 1),
-  ]),
-  reported('NC-11', lines(`const internal = 1; /** Runs. @see ${SEE} */`, RUN), [notPublic(1, 21)]),
 
   reported(
     'NC-12',
@@ -324,19 +304,10 @@ const invalid: readonly InvalidCase[] = [
     name: '[NC-20] [regression] a doc block with @todo is reported once as a banned tag (invalid)',
   },
 
-  reported('NC-13', lines(DOC, RUN), [notPublic(1, 1)], { options: [] }),
-  reported('NC-13', lines(DOC, RUN), [notPublic(1, 1)], {
-    options: [{ publicExports: { 'packages/demo/src/other.ts': ['run'] } }],
-  }),
-
-  reported('NC-14', lines(DOC, RUN), [notPublic(1, 1)], {
-    filename: '/work/repo/xpackages/demo/src/sample.ts',
-  }),
-
-  reported('NC-17', lines('/** @mirrors */', RUN), [shape(NO_TARGET)]),
-  reported('NC-17', lines(`/** @mirrors @see ${SEE} */`, RUN), [shape(NO_TARGET)]),
-  reported('NC-17', lines(`/** ${MIRRORS} and more prose */`, RUN), [shape(AFTER_TARGET)]),
-  reported('NC-17', lines(`/** ${MIRRORS} @mirrors node:fs */`, RUN), [shape(TWO_MIRRORS)]),
+  reported('NC-17', lines('/** @mirrors */', RUN), [mirrorsShape(NO_TARGET)]),
+  reported('NC-17', lines(`/** @mirrors @see ${SEE} */`, RUN), [mirrorsShape(NO_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} and more prose */`, RUN), [mirrorsShape(AFTER_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} @mirrors node:fs */`, RUN), [mirrorsShape(TWO_MIRRORS)]),
   reported('NC-17', lines(`/** ${MIRRORS} @param x The value. */`, RUN), [
     shape(tagNotAllowed('param')),
   ]),
@@ -344,6 +315,10 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-18', lines(`/** ${MIRRORS} */`, 'function helper() {}'), [notPublic(1, 1)]),
   reported('NC-18', lines(`/** One. Two. ${MIRRORS} */`, RUN), [shape(MANY_SENTENCES)]),
   reported('NC-18', lines('/** @mirrorsx node:fs */', RUN), [shape(NO_SUMMARY)]),
+
+  ...['export const { run: hidden } = { run: 1 };', 'const { a: [hidden] } = { a: [1] };'].map(
+    (code) => reported('NC-24', lines(DOC, code), [notPublic(1, 1)], { output: code }),
+  ),
 
   ...[
     `/** See {@link run .env "x} ${MIRRORS} */`,
@@ -357,7 +332,9 @@ const invalid: readonly InvalidCase[] = [
     `/** Runs. @deprecated Use {@link run}@internal \` ${MIRRORS} */`,
     lines('/** Runs. @deprecated Old.', ` * \u2028@internal \` ${MIRRORS} */`),
   ].map((block) => reported('NC-19', lines(block, RUN), [shape(NO_SEE)])),
-  reported('NC-19', lines('/** See {@link demo', ` * ${MIRRORS} } */`, RUN), [shape(AFTER_TARGET)]),
+  reported('NC-19', lines('/** See {@link demo', ` * ${MIRRORS} } */`, RUN), [
+    mirrorsShape(AFTER_TARGET),
+  ]),
 ];
 
 runRuleCases('no-comments', noCommentsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

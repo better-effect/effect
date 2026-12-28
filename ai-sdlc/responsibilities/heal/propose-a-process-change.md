@@ -11,6 +11,7 @@
 - For each sign, search the open issues for a proposal that covers it. Skip a sign that has one.
 - Write one proposal for each other sign, as a new issue.
 - Give the evidence, the cause and the change.
+- Give the class of each finding: infrastructure or instruction.
 
 </do>
 
@@ -31,6 +32,8 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/healing/a-change-proposal.md`
+- `ai-sdlc/common-knowledge/healing/rule-changes.md`
 - `ai-sdlc/common-knowledge/tracker/templates.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

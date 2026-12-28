@@ -19,6 +19,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -145,7 +146,7 @@ function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   return readJson(text, isNotes, 'upgrade.json');
 }
 
-function isPlainJson(text: string | undefined): boolean {
+function isPlainJSON(text: string | undefined): boolean {
   if (text === undefined) return false;
   return text === `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 }
@@ -156,22 +157,21 @@ describe('[upgrade-format] with fake ports', () => {
   it('[upgrade-format] formats the union of changed files once before check, then the report files', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
     );
     expect(code).toBe(0);
     const calls = formatterCalls(w);
     expect(calls[0]?.command).toBe(OXFMT);
-    expect(sorted(calls[0]?.args ?? [])).toEqual(
+    expect(sorted(calls[0]?.args ?? [])).toStrictEqual(
       sorted([`${CWD}/src/index.ts`, `${CWD}/src/migrated/log.ts`, `${CWD}/src/repaired.ts`]),
     );
-    expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toEqual([
+    expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toStrictEqual([
       'repair',
       'format',
       'check',
     ]);
-    expect(sorted(calls.slice(1).flatMap((call) => call.args))).toEqual(
+    expect(sorted(calls.slice(1).flatMap((call) => call.args))).toStrictEqual(
       sorted(reportFiles('be-migration')),
     );
     expect(calls.flatMap((call) => call.args)).not.toContain(`${CWD}/src/keep.ts`);
@@ -181,55 +181,61 @@ describe('[upgrade-format] with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
     const options = { ...FAKE_BASE, reportDir: 'out/rep' };
-    expect(await upgrade({ ...options, stages: reportingStages(log, ALL_CHANGES) }, w.ports)).toBe(
-      0,
-    );
+    expect(
+      await valueOfOp(upgrade({ ...options, stages: reportingStages(log, ALL_CHANGES) }, w.ports)),
+    ).toBe(0);
     expect(
       sorted(
         formatterCalls(w)
           .slice(1)
           .flatMap((call) => call.args),
       ),
-    ).toEqual(sorted(reportFiles('out/rep')));
+    ).toStrictEqual(sorted(reportFiles('out/rep')));
   });
 
   it('[upgrade-format] does not use a prettier without a prettier config', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['prettier']);
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await valueOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
-    expect(formatterCalls(w)).toEqual([]);
+    expect(formatterCalls(w)).toStrictEqual([]);
   });
 
   it('[upgrade-format] keeps the written text when the project has no formatter', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, []);
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await valueOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
-    expect(formatterCalls(w)).toEqual([]);
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(formatterCalls(w)).toStrictEqual([]);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] notes a failing formatter, keeps the text and keeps the exit code', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt'], { code: 2, stdout: '', stderr: 'boom\n' });
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await valueOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
-    expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
+    expect(isPlainJSON(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    expect(await upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)).toBe(
-      0,
-    );
+    expect(
+      await valueOfOp(upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)),
+    ).toBe(0);
     const calls = formatterCalls(w);
     expect(calls.length).toBeGreaterThan(0);
     const reports = reportFiles('be-migration');
@@ -316,7 +322,7 @@ describe('[upgrade-format] with the real oxfmt', () => {
       const dir = await oxfmtProject();
       expect((await formatCheck(dir)).code).toBe(0);
       const ports = projectPorts();
-      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await valueOfOp(upgrade(realOptions(dir, ports), ports))).toBe(0);
       expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
       expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
       const checked = await formatCheck(dir);
@@ -331,10 +337,10 @@ describe('[upgrade-format] with the real oxfmt', () => {
     async () => {
       const dir = await oxfmtProject();
       const ports = projectPorts();
-      await upgrade(realOptions(dir, ports), ports);
+      await valueOfOp(upgrade(realOptions(dir, ports), ports));
       const first = await sourceTree(dir);
-      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-      expect(await sourceTree(dir)).toEqual(first);
+      expect(await valueOfOp(upgrade(realOptions(dir, ports), ports))).toBe(0);
+      expect(await sourceTree(dir)).toStrictEqual(first);
       expect((await formatCheck(dir)).code).toBe(0);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

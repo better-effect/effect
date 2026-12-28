@@ -6,7 +6,7 @@ const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LINT_SOURCE = 'packages/lint/src/';
-const NOT_SWEPT_YET: readonly string[] = Object.freeze(['rules/', 'catalogue', 'mapping']);
+const NOT_SWEPT_YET: readonly string[] = Object.freeze(['rules/', 'catalogue']);
 const REPORT_TIMEOUT_MS = 120_000;
 
 describe('tools/lint-module-state-kit', () => {
