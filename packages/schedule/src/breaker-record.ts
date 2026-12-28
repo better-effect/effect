@@ -74,21 +74,11 @@ function after(period: number): number {
   return period === Number.MAX_SAFE_INTEGER ? 0 : period + 1;
 }
 
-function twoSumError(left: number, right: number, sum: number): number {
-  const rightVirtual = sum - left;
-  const leftVirtual = sum - rightVirtual;
-  return left - leftVirtual + (right - rightVirtual);
-}
-
-function twoDiff(left: number, right: number): { readonly value: number; readonly error: number } {
-  const value = left - right;
-  const rightVirtual = left - value;
-  const leftVirtual = value + rightVirtual;
-  return {
-    value,
-    error: left - leftVirtual + (rightVirtual - right),
-  };
-}
+const FRACTION_WIDTH = 52n;
+const HIDDEN_BIT = 1n << FRACTION_WIDTH;
+const EXPONENT_MASK = 0x7ffn;
+const ONE_MS = 1n << 1074n;
+const BEYOND_CLOCK = -Number.MAX_VALUE;
 
 function nextUp(value: number): number {
   if (value === 0) return Number.MIN_VALUE;
@@ -98,28 +88,36 @@ function nextUp(value: number): number {
   return bits.getFloat64(0);
 }
 
+function exact(value: number): bigint {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  const bits = view.getBigUint64(0);
+  const exponent = (bits >> FRACTION_WIDTH) & EXPONENT_MASK;
+  const fraction = bits & (HIDDEN_BIT - 1n);
+  const size = exponent === 0n ? fraction : (fraction | HIDDEN_BIT) << (exponent - 1n);
+  return value < 0 ? -size : size;
+}
+
 function deadline(now: number, wait: number): number {
   const sum = now + wait;
-  if (!Number.isFinite(sum)) return Number.MAX_VALUE;
-  return twoSumError(now, wait, sum) > 0 ? nextUp(sum) : sum;
+  if (!Number.isFinite(sum)) return sum > 0 ? BEYOND_CLOCK : Number.MAX_VALUE;
+  const end = exact(sum) < exact(now) + exact(wait) ? nextUp(sum) : sum;
+  return Number.isFinite(end) ? end : BEYOND_CLOCK;
 }
 
 export function waitLeft(record: BreakerRecord, limits: Limits, now: number): number {
-  const elapsed = twoDiff(now, record.openedAt);
-  if (!Number.isFinite(elapsed.value)) {
-    return elapsed.value > 0 ? 0 : Number.MAX_VALUE;
-  }
-  const remaining = twoDiff(limits.open, elapsed.value);
-  const error = remaining.error - elapsed.error;
-  if (remaining.value < 0 || (remaining.value === 0 && error <= 0)) return 0;
-  const roundedUp = Math.ceil(remaining.value);
-  return Number.isInteger(remaining.value) && error > 0
-    ? Math.min(roundedUp + 1, Number.MAX_VALUE)
-    : roundedUp;
+  const elapsed = now - record.openedAt;
+  if (!Number.isFinite(elapsed)) return elapsed > 0 ? 0 : Number.MAX_VALUE;
+  const left = exact(limits.open) + exact(record.openedAt) - exact(now);
+  if (left <= 0n) return 0;
+  const ms = (left + ONE_MS - 1n) / ONE_MS;
+  const hint = Number(ms);
+  if (!Number.isFinite(hint)) return Number.MAX_VALUE;
+  return BigInt(hint) < ms ? Math.min(nextUp(hint), Number.MAX_VALUE) : hint;
 }
 
 function admitTrial(record: BreakerRecord, limits: Limits, now: number): Admission {
-  const running = record.trials.filter((end) => end > now);
+  const running = record.trials.filter((end) => end === BEYOND_CLOCK || end > now);
   if (running.length > 0 && record.successes + running.length >= limits.halfOpenTrials) {
     return { record, retryAfter: 0 };
   }
