@@ -67,8 +67,7 @@ function cellsOf(line: string): readonly string[] {
     .map((cell) => cell.trim());
 }
 
-function tableOf(heading: string, headers: readonly string[]): readonly (readonly string[])[] {
-  const section = sectionOf(heading);
+function tableStartsIn(section: string): readonly number[] {
   const lines = section.split('\n');
   const starts: number[] = [];
   let inFence = false;
@@ -90,12 +89,23 @@ function tableOf(heading: string, headers: readonly string[]): readonly (readonl
       starts.push(index);
     }
   }
-  expect(starts, `tables in ${heading}`).toHaveLength(1);
-  const tableLines: string[] = [];
-  for (const line of lines.slice(starts[0] ?? 0)) {
+  return starts;
+}
+
+function tableLinesAt(lines: readonly string[], start: number): readonly string[] {
+  const found: string[] = [];
+  for (const line of lines.slice(start)) {
     if (!line.startsWith('|') || !line.endsWith('|')) break;
-    tableLines.push(line);
+    found.push(line);
   }
+  return found;
+}
+
+function tableOf(heading: string, headers: readonly string[]): readonly (readonly string[])[] {
+  const lines = sectionOf(heading).split('\n');
+  const starts = tableStartsIn(lines.join('\n'));
+  expect(starts, `tables in ${heading}`).toHaveLength(1);
+  const tableLines = tableLinesAt(lines, starts[0] ?? 0);
   const [head = [], divider = [], ...rows] = tableLines.map(cellsOf);
   expect(head).toStrictEqual(headers);
   expect(divider).toHaveLength(headers.length);
@@ -123,7 +133,7 @@ function taskRows(): readonly TaskRow[] {
 
 function callsNameInStatement(text: string, name: string): boolean {
   const source = ts.createSourceFile('agent-guide-example.ts', text, ts.ScriptTarget.Latest, true);
-  if (source.parseDiagnostics.length > 0 || source.statements.length !== 1) return false;
+  if (hasParseErrors(source) || source.statements.length !== 1) return false;
   let found = false;
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
@@ -137,8 +147,15 @@ function callsNameInStatement(text: string, name: string): boolean {
     }
     ts.forEachChild(node, visit);
   };
-  visit(source.statements[0]!);
+  const statement = source.statements[0];
+  if (statement === undefined) return false;
+  visit(statement);
   return found;
+}
+
+function hasParseErrors(source: ts.SourceFile): boolean {
+  const diagnostics: unknown = source.parseDiagnostics;
+  return Array.isArray(diagnostics) && diagnostics.length > 0;
 }
 
 function hasExport(statement: ts.Statement): boolean {
@@ -157,36 +174,25 @@ function namedCall(statement: ts.Expression, name: string): ts.CallExpression | 
     : undefined;
 }
 
-function airlockSampleIsTyped(sample: string): boolean {
-  const source = ts.createSourceFile(
-    'agent-guide-airlocks.ts',
-    sample,
-    ts.ScriptTarget.Latest,
-    true,
+function hasNamedErrorClass(source: ts.SourceFile, name: string): boolean {
+  const declaration = source.statements.find(
+    (statement): statement is ts.ClassDeclaration =>
+      ts.isClassDeclaration(statement) && statement.name?.text === name,
   );
-  if (source.parseDiagnostics.length > 0) return false;
-  const classes = new Map(
-    source.statements
-      .filter(ts.isClassDeclaration)
-      .filter((statement) => statement.name !== undefined)
-      .map((statement) => [statement.name!.text, statement]),
+  const heritage = declaration?.heritageClauses?.flatMap(({ types }) => types) ?? [];
+  const parent = heritage.map(({ expression }) => namedCall(expression, 'NamedError'))[0];
+  const literalName = parent?.arguments[0];
+  return (
+    declaration !== undefined &&
+    hasExport(declaration) &&
+    parent !== undefined &&
+    literalName !== undefined &&
+    ts.isStringLiteral(literalName) &&
+    literalName.text === name
   );
-  for (const name of ['UniqueViolation', 'DatabaseError']) {
-    const declaration = classes.get(name);
-    const heritage = declaration?.heritageClauses?.flatMap(({ types }) => types) ?? [];
-    const parent = heritage.map(({ expression }) => namedCall(expression, 'NamedError'))[0];
-    const literalName = parent?.arguments[0];
-    if (
-      declaration === undefined ||
-      !hasExport(declaration) ||
-      parent === undefined ||
-      literalName === undefined ||
-      !ts.isStringLiteral(literalName) ||
-      literalName.text !== name
-    ) {
-      return false;
-    }
-  }
+}
+
+function hasExportedFailureUnion(source: ts.SourceFile): boolean {
   const union = source.statements.find(
     (statement): statement is ts.TypeAliasDeclaration =>
       ts.isTypeAliasDeclaration(statement) && statement.name.text === 'PostgresFailure',
@@ -200,10 +206,14 @@ function airlockSampleIsTyped(sample: string): boolean {
   if (
     union === undefined ||
     !hasExport(union) ||
-    [...unionNames].sort().join('|') !== 'DatabaseError|UniqueViolation'
+    unionNames.toSorted().join('|') !== 'DatabaseError|UniqueViolation'
   ) {
     return false;
   }
+  return true;
+}
+
+function hasClassifierSignature(source: ts.SourceFile): boolean {
   const classifier = source.statements.find(
     (statement): statement is ts.FunctionDeclaration =>
       ts.isFunctionDeclaration(statement) && statement.name?.text === 'toPostgresFailure',
@@ -219,6 +229,10 @@ function airlockSampleIsTyped(sample: string): boolean {
   ) {
     return false;
   }
+  return true;
+}
+
+function hasAirlockOptions(source: ts.SourceFile): boolean {
   const airlockCall = source.statements
     .filter(ts.isVariableStatement)
     .flatMap(({ declarationList }) => declarationList.declarations)
@@ -243,6 +257,23 @@ function airlockSampleIsTyped(sample: string): boolean {
     ts.isIdentifier(classify) &&
     classify.text === 'toPostgresFailure' &&
     property('retryOnError')?.kind === ts.SyntaxKind.FalseKeyword
+  );
+}
+
+function airlockSampleIsTyped(sample: string): boolean {
+  const source = ts.createSourceFile(
+    'agent-guide-airlocks.ts',
+    sample,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  return (
+    !hasParseErrors(source) &&
+    hasNamedErrorClass(source, 'UniqueViolation') &&
+    hasNamedErrorClass(source, 'DatabaseError') &&
+    hasExportedFailureUnion(source) &&
+    hasClassifierSignature(source) &&
+    hasAirlockOptions(source)
   );
 }
 
