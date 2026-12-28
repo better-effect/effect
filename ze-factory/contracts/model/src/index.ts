@@ -453,6 +453,8 @@ export {
   instanceIDOf,
   isHarnessID,
   isJobName,
+  jobSlotPart,
+  ownValue,
   isoOf,
   leaseUntilOf,
   runFolderOf,

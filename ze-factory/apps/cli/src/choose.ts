@@ -16,6 +16,7 @@ import {
   WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
+  isJobName,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
 import { offeredModel } from '@better-effect/zf-eligibility';
@@ -251,7 +252,7 @@ function savedJobsOf(text: string | undefined, saved: Answer | undefined): reado
   if (saved !== undefined) return saved.jobs;
   const parsed = text === undefined ? undefined : parseJson(text);
   return parsed?.kind === 'ok' && isRecord(parsed.value)
-    ? decodeJobLines(parsed.value['jobs'])
+    ? decodeJobLines(parsed.value['jobs'], isJobName)
     : [];
 }
 

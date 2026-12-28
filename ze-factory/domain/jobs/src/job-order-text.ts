@@ -97,7 +97,7 @@ export function jobLine(input: {
   readonly orderFile: string;
   readonly phrase: string;
 }): Line {
-  const line = `You are ${input.job} ${input.agentId}, model ${input.model}. Job order ${input.runId}, ${input.phrase}: read the file ${input.orderFile} and do exactly what it says. ${TEST_REQUEST}`;
+  const line = `You are ${input.job} ${input.agentId}, model ${input.model}. Job order ${input.runId}${input.phrase === '' ? '' : `, ${input.phrase}`}: read the file ${input.orderFile} and do exactly what it says. ${TEST_REQUEST}`;
   const unsafe = unsafeOf(line);
   return unsafe.length > 0 ? { unsafe } : { line, proof: `Job order ${input.runId}` };
 }

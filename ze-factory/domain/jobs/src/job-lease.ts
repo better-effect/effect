@@ -4,7 +4,7 @@ import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { blankRun } from '@better-effect/zf-claims';
 import { partnerIn } from '@better-effect/zf-job-contract';
 import type { VendorPair } from '@better-effect/zf-job-contract';
-import { LEASE_MS, leaseUntilOf, oldestFirst } from '@better-effect/zf-model';
+import { LEASE_MS, leaseUntilOf, oldestFirst, jobSlotPart } from '@better-effect/zf-model';
 import type {
   TrackerComment,
   StateError,
@@ -142,7 +142,7 @@ export function beatReset(mem: SlotLeaseMemory): void {
 }
 
 export function jobSlotNameOf(prefix: string, job: JobName): string {
-  return `${prefix}-${job}`;
+  return `${prefix}-${jobSlotPart(job)}`;
 }
 
 export function jobRef(job: JobName): string {

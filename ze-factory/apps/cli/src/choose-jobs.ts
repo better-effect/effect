@@ -6,7 +6,7 @@ import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { DEFAULT_JOB_MINUTES, vendorLineOf } from '@better-effect/zf-job-contract';
 import type { VendorPair } from '@better-effect/zf-job-contract';
-import { CheckFailed, isHarnessID, isoOf } from '@better-effect/zf-model';
+import { CheckFailed, isHarnessID, isJobName, isoOf, ownValue } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { JOB_NAMES } from '@better-effect/zf-registry';
 import { offeredModel } from '@better-effect/zf-eligibility';
@@ -33,19 +33,22 @@ function isJob(text: unknown): text is JobName {
   return JOB_NAMES.some((known) => known === text);
 }
 
-function jobLineOf(item: unknown): JobLine | undefined {
+function jobLineOf(item: unknown, named: (text: unknown) => boolean): JobLine | undefined {
   if (!isRecord(item)) return undefined;
   const { job, harness, model, everyMinutes } = item;
-  if (!isJob(job) || !isHarnessID(harness)) return undefined;
+  if (!isJobName(job) || !named(job) || !isHarnessID(harness)) return undefined;
   if (typeof model !== 'string' || typeof everyMinutes !== 'number') return undefined;
   return Number.isInteger(everyMinutes) ? { job, harness, model, everyMinutes } : undefined;
 }
 
-export function decodeJobLines(raw: unknown): readonly JobLine[] {
+export function decodeJobLines(
+  raw: unknown,
+  named: (text: unknown) => boolean = isJob,
+): readonly JobLine[] {
   if (!isArray(raw)) return [];
   const lines: JobLine[] = [];
   for (const item of raw) {
-    const line = jobLineOf(item);
+    const line = jobLineOf(item, named);
     if (line !== undefined && !lines.some((each) => each.job === line.job)) lines.push(line);
   }
   return lines;
@@ -64,7 +67,7 @@ export function jobChoiceOf(
         job: line.job,
         harness: line.harness,
         model: line.model,
-        everyMinutes: minutes[line.job] ?? line.everyMinutes,
+        everyMinutes: ownValue(minutes, line.job) ?? line.everyMinutes,
         vendor: offered.vendor,
       };
 }
@@ -124,7 +127,7 @@ function askOne(
       job,
       harness: kind,
       model: chosen.model,
-      everyMinutes: input.minutes[job] ?? DEFAULT_JOB_MINUTES,
+      everyMinutes: ownValue(input.minutes, job) ?? DEFAULT_JOB_MINUTES,
       vendor: chosen.vendor,
     };
   });
