@@ -1,0 +1,266 @@
+
+ NX   Running targets lint, typecheck, build for 77 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run tools-test-support:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-io:lint  [existing outputs match the cache, left as is]
+✔  nx run kernel:build  [local cache]
+✔  nx run tools-lint-parity:typecheck
+✔  nx run tools-entry:typecheck
+✔  nx run core:typecheck
+✔  nx run core:build  [local cache]
+✔  nx run lint:typecheck
+✔  nx run lint:build  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run test:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run sql-pg:typecheck
+✔  nx run sql-pg:build  [local cache]
+✔  nx run schedule:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run cli:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run cache:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run schema:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run zf-eligibility:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run zf-state:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run tools-plan-readers:typecheck
+✔  nx run website:sync
+✔  nx run zf-worktrees:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run test:lint
+✔  nx run schedule:lint
+✔  nx run kernel:lint
+✔  nx run core:lint
+✔  nx run tools-entry:lint
+✔  nx run zf-model:lint
+✔  nx run cache:lint
+✔  nx run zf-ports:lint
+✔  nx run tools-pick:lint
+
+> nx run zf-state:lint
+
+> oxlint ze-factory/domain/state
+
+ze-factory/domain/state/src/state-cell.ts:43:16: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+> eslint ze-factory/domain/state
+
+Warning: command "eslint ze-factory/domain/state" exited with non-zero status code
+> nx run zf-harness-contract:lint
+
+> oxlint ze-factory/contracts/harness
+
+> eslint ze-factory/contracts/harness
+
+Warning: command "eslint ze-factory/contracts/harness" exited with non-zero status code
+> nx run zf-testkit:lint
+
+> oxlint ze-factory/support/testkit
+
+ze-factory/support/testkit/src/fake-runtime.ts:66:7: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+ze-factory/support/testkit/src/fake-tracker.ts:30:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./fake-tracker-types.ts"
+ze-factory/support/testkit/src/model-double.ts:12:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:14:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:15:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:16:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/src/model-double.ts:19:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+ze-factory/support/testkit/test/fakes.spec.ts:282:39: warning @better-effect(kernel-boundary): `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+> eslint ze-factory/support/testkit
+
+Warning: command "eslint ze-factory/support/testkit" exited with non-zero status code
+> nx run zf-session-host-contract:lint
+
+> oxlint ze-factory/contracts/session-host
+
+ze-factory/contracts/session-host/src/testkit/cases.ts:24:6: warning @better-effect(no-ok-flag-union): The type `Settled` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+> eslint ze-factory/contracts/session-host
+
+Warning: command "eslint ze-factory/contracts/session-host" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 77 projects and 1 task they depend on did not complete
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- cli:build
+- cli:lint
+- kit:lint
+- lint:lint
+- schema:lint
+- sql-pg:lint
+- sync:lint
+- tools-banned-words:lint
+- tools-behaviour-coverage:lint
+- tools-build-info-check:lint
+- tools-changed-files:lint
+- tools-check-boundaries:lint
+- tools-clean-room:lint
+- tools-dependencies-migration:lint
+- tools-docs-nav:lint
+- tools-global-changes:lint
+- tools-hooks:lint
+- tools-lint-config:lint
+- tools-lint-parity:lint
+- tools-new-package:lint
+- tools-otel-report:lint
+- tools-package-check:lint
+- tools-plan-base-check:lint
+- tools-plan-readers:lint
+- tools-plan-shape:lint
+- tools-pr-size:lint
+- tools-preflight:lint
+- tools-process-docs:lint
+- tools-queue-verdict:lint
+- tools-release-version:lint
+- tools-repo-checks:lint
+- tools-worker-report:lint
+- tools:lint
+- tools:typecheck
+- website:lint
+- wire:lint
+- zf-claims:lint
+- zf-cli:lint
+- zf-director:lint
+- zf-effects:lint
+- zf-eligibility:lint
+- zf-factory-board:lint
+- zf-gates:lint
+- zf-git:lint
+- zf-harness-claude:lint
+- zf-harness-codex:lint
+- zf-harness-grok:lint
+- zf-harness-opencode:lint
+- zf-heavy-queue:lint
+- zf-host-node:lint
+- zf-jobs:lint
+- zf-otel-setup:lint
+- zf-pricing:lint
+- zf-process-rules:lint
+- zf-registry:lint
+- zf-run-report:lint
+- zf-session-check:lint
+- zf-session-host-herdr:lint
+- zf-sessions:lint
+- zf-tap-bridge:lint
+- zf-tracing:lint
+- zf-tracker-github:lint
+- zf-work-order:lint
+- zf-worktrees:lint
+
+Tasks stopped before they finished:
+
+- zf-state:lint
+- zf-harness-contract:lint
+- zf-testkit:lint
+- zf-session-host-contract:lint
+
+
+Output of 60 successful tasks and 4 stopped tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      27.3s
+  Cache:             7/60 hit (12%)
+  Critical path:     13.9s (1 task)
+  Recoverable time:  13.4s (49% of the run)

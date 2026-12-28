@@ -1,0 +1,174 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-28T16:38:44.743Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-1471/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 2,
+    "tests": 21,
+    "failedTests": 2,
+    "passedTests": 19,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 1360,
+    "build": 288,
+    "tests": 1072
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/lint-config/root-coverage.spec.ts :: [root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-09] each compat rule is in the root oxlint blocks at the top level as an error
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint-config/root-coverage.spec.ts' --testNamePattern '\[root-coverage\]\[DL-135\] every built rule is on at the repository root or in the off-at-root table > \[RCV-09\] each compat rule is in the root oxlint blocks at the top level as an error'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint-config/root-coverage.spec.ts",
+  "project": "rstest",
+  "fullName": "[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table > [RCV-09] each compat rule is in the root oxlint blocks at the top level as an error",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "no-legacy-sequential-concurrency: expected undefined to be 'error' // Object.is equality",
+      "topFrame": {
+        "file": "test/lint-config/root-coverage.spec.ts",
+        "line": 293,
+        "column": 64,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint-config/root-coverage.spec.ts",
+      "line": 293
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+"error"
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+291 |   it('[RCV-09] each compat rule is in the root oxlint blocks at the top level as an error', () => {
+292 |     for (const piece of compatTable()) {
+293 |       expect(topEntryAt('oxlint', piece.ruleId), piece.ruleId).toBe('error');
+    |                                                                ^
+294 |     }
+295 |   });
+```
+
+### [F02] test/lint/catalogue-define-row-repo.spec.ts :: [catalogue-define-row][DL-427] a rule folder holds a typed row and the catalogue index is generated from those rows > [CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, then the compat rows in table order, and messagesOf, presets and the docs table read the legacy rows unchanged
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint/catalogue-define-row-repo.spec.ts' --testNamePattern '\[catalogue-define-row\]\[DL-427\] a rule folder holds a typed row and the catalogue index is generated from those rows > \[CDR-16\] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, then the compat rows in table order, and messagesOf, presets and the docs table read the legacy rows unchanged'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint/catalogue-define-row-repo.spec.ts",
+  "project": "rstest",
+  "fullName": "[catalogue-define-row][DL-427] a rule folder holds a typed row and the catalogue index is generated from those rows > [CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, then the compat rows in table order, and messagesOf, presets and the docs table read the legacy rows unchanged",
+  "status": "fail",
+  "duration": 11,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'migrate-run', …(193) ] to strictly equal [ 'migrate-run', …(201) ]",
+      "topFrame": {
+        "file": "test/lint/catalogue-define-row-repo.spec.ts",
+        "line": 36,
+        "column": 44,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint/catalogue-define-row-repo.spec.ts",
+      "line": 36
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -191,14 +191,6 @@
+    "no-mixed-breakers",
+    "no-mixed-rate-limiters",
+    "no-ok-flag-union",
+    "no-repo-paths",
+    "no-unwrap-as-throw",
+-   "no-legacy-sequential-concurrency",
+-   "no-legacy-airlock-no-retry",
+-   "no-legacy-build-not-retried",
+-   "no-legacy-fixed-window",
+-   "no-legacy-wire-tag",
+-   "no-legacy-tag-kind-codec",
+-   "no-legacy-unbounded-capacity",
+-   "no-legacy-unbounded-retry",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+34 |     const folderNames = ruleFoldersWithRow(RULES_DIR);
+35 |     const compatIDs = compatTable().map((piece) => piece.ruleId);
+36 |     expect(CATALOGUE.map((row) => row.id)).toStrictEqual([
+   |                                            ^
+37 |       ...LEGACY_ROWS.map((row) => row.id),
+38 |       ...folderNames,
+```
+

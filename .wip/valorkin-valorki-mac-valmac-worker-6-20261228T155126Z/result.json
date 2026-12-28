@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261228T155126Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Accepted the dispute at d8bf7ad9. The name map holds main's rules plus the eight compat ids, [IE-03] includes compatTable, and the getter case is [CPG-1471-1]. The changed-lint fixture stays main's rule-digest map. The red-proof reports still list the stub failures GREEN owes.",
+  "verification": "Repair commit d8bf7ad9f6eb2c329d759f1c7cd46c30efbacaba, the commit the follow-up names. I read dispute comment 8155758427, the merged name map and internal export list, and logs/gate-4-red-proof-1.log through logs/gate-4-red-proof-4.log. Criterion 1: a kept sequential-concurrency marker should be one warning and a clean check. [CPG-01] to [CPG-04], [NLR-01], [NLR-02], [NLR-05], [NLR-06], [NLR-09] and [CP-14] to [CP-16] fail there because the generator and compatRule are NotImplemented and the rules are not registered. Criterion 2: a missing marker id or a clashing rule id must fail the generator and name the id. [CPG-05] is NotImplemented. [CPG-06] and [CPG-07] fail because the stub error is not a CompatGenerateError. [CPG-1471-1] fails because the stub error is not the getter's Error. Criterion 3: a hand edit must fail the drift check and name the row. [CPD-01] to [CPD-08] and [CPD-11] to [CPD-14] are NotImplemented. [CPD-09] fails because the .gitattributes line is absent. [CPD-10] fails because the two test inputs are absent. Criterion 4: recommended and strict must not report a compat rule. [NLR-07] fails while no compat rule is registered. Criterion 5: check must include the drift gate, generated-paths and CompatRuleName. [CPD-01] to [CPD-03], [CPD-10], [GP-14] and [CPG-03] fail on the stubs. [GP-14] expects 13 patterns and sees 12. RuleName is CompatRuleName plus main's names. Criterion 6: race-semantics stays an error. [NLR-08] and [CP-17] are not in the failure lists. [CP-05] fails with 3 migrate-only ids against 11. The repaired [names] case fails 102 plugin keys against 110. [IE-03] and the RuleName source case are not in the failure list.",
+  "expectedRedFailures": true,
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/dispute-accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "dispute-accept"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
