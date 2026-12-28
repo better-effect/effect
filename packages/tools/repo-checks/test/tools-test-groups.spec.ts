@@ -22,6 +22,7 @@ const PICK_SUITES: readonly string[] = [
   'limits-file',
   'main-entry',
   'model-family',
+  'person-built',
   'pick',
   'pick-access',
   'pick-approved',

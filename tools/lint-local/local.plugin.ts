@@ -7,6 +7,7 @@ import { noGuardCopy } from './no-guard-copy.ts';
 import { noLiteralExpect } from './no-literal-expect.ts';
 import { noLoopOnlyExpect } from './no-loop-only-expect.ts';
 import { noModuleState } from './no-module-state.ts';
+import { noPassThroughModule } from './no-pass-through-module.ts';
 import { noReflectGet } from './no-reflect-get.ts';
 
 export default eslintCompatPlugin({
@@ -20,6 +21,7 @@ export default eslintCompatPlugin({
     'no-literal-expect': noLiteralExpect,
     'no-loop-only-expect': noLoopOnlyExpect,
     'no-module-state': noModuleState,
+    'no-pass-through-module': noPassThroughModule,
     'no-reflect-get': noReflectGet,
   },
 });

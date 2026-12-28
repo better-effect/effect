@@ -45,6 +45,7 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const REFLECT_FILES: readonly string[] = [...TOOL_PACKAGE_SRC, 'tools/scripts/**/*.ts'];
 const NO_REFLECT_GET = 'local/no-reflect-get';
+const PASS_THROUGH = 'local/no-pass-through-module';
 const ZE_FACTORY_FILES = 'ze-factory/**/*.ts';
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
@@ -157,6 +158,17 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toMatchObject([
       { gate: 'root', level: 'warn', files: REFLECT_FILES },
       { gate: 'changed', level: 'error', files: REFLECT_FILES },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
+  it('[BR-4601-1] local/no-pass-through-module is an oxlint-only row that warns for the repository and fails a touched file', () => {
+    const found = rowOf(PASS_THROUGH);
+    const files = [...SRC, ...REFLECT_FILES];
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'warn', files },
+      { gate: 'changed', level: 'error', files },
     ]);
     expect(found?.internal).toHaveLength(2);
   });
