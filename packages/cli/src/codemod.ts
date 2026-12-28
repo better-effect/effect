@@ -1,12 +1,12 @@
-import { matchesGlob, resolve } from 'node:path';
+import { matchesGlob, posix, resolve } from 'node:path';
 import { causeOf, cryptoIds, NamedError, op, panic, provide } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import type { AirlockPlacement } from './airlock-clashes.ts';
+import { fixAndPlace } from './airlock-placement.ts';
 import { readAirlockPolicy } from './airlock-policy.ts';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { errorsOf, fixAndPlace } from './codemod-airlocks.ts';
 import { readMarks, textOrEmpty, tidyChanged } from './codemod-files.ts';
 import {
   DEFAULT_MAX_PASSES,
@@ -26,6 +26,7 @@ import {
 } from './codemod-rules.ts';
 import type { CodemodWriteError, FileHintOptions, KeyChannel } from './codemod-rules.ts';
 import { loadMappingTable, loadMessageKeyWins, loadMessageKeys } from './mapping-table.ts';
+import { NO_RETRY_FILE } from './no-retry-helper.ts';
 import type { Ports } from './ports.ts';
 import { followSites } from './site-positions.ts';
 import type { FormatterName } from './tidy.ts';
@@ -107,6 +108,17 @@ const passConfigs = (run: CodemodRun) =>
 
 function failFile(run: CodemodRun, file: string, cause: unknown): void {
   run.errors.set(file, { file, message: errorMessage(cause) });
+}
+
+function errorsOf(
+  files: readonly string[],
+  errors: ReadonlyMap<string, CodemodWriteError>,
+): readonly CodemodWriteError[] {
+  const listed = files.flatMap((file) => errors.get(file) ?? []);
+  const helpers = [...errors.values()].filter(
+    ({ file }) => posix.basename(file) === NO_RETRY_FILE && !files.includes(file),
+  );
+  return [...listed, ...helpers];
 }
 
 async function activeFiles(

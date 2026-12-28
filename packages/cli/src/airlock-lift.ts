@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
 import type {
   CallExpression,
-  CompilerHost,
   Expression,
   Identifier,
   ImportDeclaration,
@@ -13,7 +12,6 @@ import type {
 } from 'typescript';
 import {
   ScriptTarget,
-  createProgram,
   createSourceFile,
   forEachChild,
   isCallExpression,
@@ -27,7 +25,7 @@ import {
   isShorthandPropertyAssignment,
   isStringLiteral,
 } from 'typescript';
-import { NO_RETRY_NAME } from './no-retry-helper.ts';
+import { NO_RETRY_NAME, checkerOf } from './no-retry-helper.ts';
 import { applyEdits, importEdit, relativeSpecifier } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import type { ImportExtension } from './types.ts';
@@ -38,6 +36,7 @@ export interface LiftInput {
   readonly mark: string;
   readonly target: string;
   readonly style: ImportExtension;
+  readonly source?: SourceFile;
 }
 
 interface MarkedCall {
@@ -96,7 +95,11 @@ function styleOfModule(module: string): ImportExtension | undefined {
   return ASSET_OR_UNKNOWN_SUFFIX.test(module) ? undefined : '';
 }
 
-function styleOf(
+export function parseCaller(file: string, text: string): SourceFile {
+  return createSourceFile(`/caller${posix.extname(file)}`, text, ScriptTarget.Latest, true);
+}
+
+export function styleOf(
   imports: readonly ImportDeclaration[],
   fallback: ImportExtension,
 ): ImportExtension {
@@ -105,23 +108,6 @@ function styleOf(
     if (style !== undefined) return style === '.ts' ? fallback : style;
   }
   return fallback;
-}
-
-function checkerOf(source: SourceFile): TypeChecker {
-  const { fileName } = source;
-  const host: CompilerHost = {
-    getSourceFile: (name) => (name === fileName ? source : undefined),
-    getDefaultLibFileName: () => 'lib.d.ts',
-    writeFile: () => undefined,
-    getCurrentDirectory: () => '/',
-    getCanonicalFileName: (name) => name,
-    useCaseSensitiveFileNames: () => true,
-    getNewLine: () => '\n',
-    fileExists: (name) => name === fileName,
-    readFile: () => undefined,
-  };
-  const options = { allowJs: true, noLib: true, noResolve: true };
-  return createProgram([fileName], options, host).getTypeChecker();
 }
 
 function referencedBy(node: Identifier, checker: TypeChecker): SymbolOfName | undefined {
@@ -213,8 +199,7 @@ export function unmarkAirlocks(text: string, mark: string): string | undefined {
 export function liftAirlocks(input: LiftInput): string | undefined {
   const { text, mark, target } = input;
   if (!text.includes(mark)) return undefined;
-  const virtualName = `/caller${posix.extname(input.file)}`;
-  const file = createSourceFile(virtualName, text, ScriptTarget.Latest, true);
+  const file = input.source ?? parseCaller(input.file, text);
   const nodes = nodesIn(file);
   const marked = nodes.flatMap((node) => markedCallOf(node, mark) ?? []);
   if (marked.length === 0) return unmarkAirlocks(text, mark);
