@@ -7,6 +7,9 @@ const TASK = 'ai-sdlc/tasks/work-a-work-order.md';
 const ROUTE = 'ai-sdlc/routes/run-a-sweep.md';
 const TASK_LINK =
   '<a href="?process=ai-sdlc%2Ftasks%2Fwork-a-work-order.md#/workflows">Work a work order</a>';
+const JOB_TASK = 'ze-factory/jobs/heal/docs/task.md';
+const JOB_TASK_LINK =
+  '<a href="?process=ze-factory%2Fjobs%2Fheal%2Fdocs%2Ftask.md#/workflows">Heal the process</a>';
 const ROUTE_LINK =
   '<a href="?process=ai-sdlc%2Froutes%2Frun-a-sweep.md#/workflows">Choose a sweep</a>';
 
@@ -26,6 +29,7 @@ const INDEX: readonly ProcessEntry[] = [
     steps: steps(2, []),
     related: [],
   },
+  { file: JOB_TASK, title: 'Heal the process', category: 'Task', steps: steps(2, []), related: [] },
   { file: TASK, title: 'Work a work order', category: 'Task', steps: steps(7, []), related: [] },
   {
     file: ROUTE,
@@ -94,6 +98,10 @@ it('[FBW-01] [regression] the entry file and a task that the process index holds
   const html = await homePage();
   expect(html).toContain('<a href="?process=AGENTS.md#/workflows">How requests are routed →</a>');
   expect(html).toContain(`<div>${TASK_LINK}</div>`);
+});
+
+it('[FBW-5295-1] a job task in the docs folder of its package links to its page by its title (valid)', async () => {
+  expect(await homePage()).toContain(`<div>${JOB_TASK_LINK}</div>`);
 });
 
 it('[FBW-02] a task that the process index does not hold shows its name with no link, also when a route has the same file name (exceptional)', async () => {
