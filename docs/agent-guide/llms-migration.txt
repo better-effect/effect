@@ -72,6 +72,7 @@ Rules of the migrate-from-effect preset:
 - no-platform-duplicate
 - no-promise-all-in-op
 - no-raw-library-call
+- no-redundant-span
 - no-renamed-api
 - no-result-in-factory
 - no-retry-if
@@ -80,7 +81,6 @@ Rules of the migrate-from-effect preset:
 - no-suspicious-duration
 - no-throw-in-op
 - no-throwing-parse
-- no-traced-single-op
 - no-unannotated-factory
 - no-unbounded-repeat
 - no-undeclared-use
