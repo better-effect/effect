@@ -1,8 +1,16 @@
-import { err, ok, settle } from '@better-effect/core';
-import type { Err, KeyValueStore, Ok } from '@better-effect/core';
+import { DEFAULT_CLOCK, err, ok, op, panic, scope, settle } from '@better-effect/core';
+import type { Err, Ok } from '@better-effect/core';
 import type { MemoKey } from './memo.ts';
 
-export { waitOrAbort } from '@better-effect/kernel/internal';
+/**
+ * The key-value port that a `memo` store fits, such as a `Map` or a Keyv instance.
+ * @see https://better-effect.dev/api/cache/KeyValueStore
+ */
+export interface KeyValueStore<V = unknown> {
+  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+  readonly set: (key: string, value: V, ttl?: number) => unknown;
+  readonly delete: (key: string) => unknown;
+}
 
 /**
  * The structural Standard Schema v1 validator that checks what a store gives back.
@@ -127,20 +135,60 @@ function entryOf<A, E>(result: Ok<A> | Err<E>, expiresAt: number | null): Stored
     : { kind: 'failure', error: wireForm(result.error), expiresAt };
 }
 
+export type StoreReport = 'done' | 'failed' | 'skipped';
+
 export async function writeStored<A, E>(
   persist: MemoPersistOptions<A, E>,
   key: MemoKey,
   result: Ok<A> | Err<E>,
   now: number,
   ms: number,
-): Promise<void> {
-  if (result.kind === 'failure' && persist.failure === undefined) return;
-  await attempt(async () => {
+): Promise<StoreReport> {
+  if (result.kind === 'failure' && persist.failure === undefined) return 'skipped';
+  const written = await attempt(async () => {
     const expiresAt = Number.isFinite(ms) ? now + ms : null;
     const name = storeKey(persist.namespace, key);
     const entry = entryOf(result, expiresAt);
     await (expiresAt === null
       ? persist.store.set(name, entry)
       : persist.store.set(name, entry, ms));
+    return true;
   });
+  return written === true ? 'done' : 'failed';
+}
+
+export async function deleteStored<A, E>(
+  persist: MemoPersistOptions<A, E>,
+  key: MemoKey,
+): Promise<StoreReport> {
+  const deleted = await attempt(async () => {
+    await persist.store.delete(storeKey(persist.namespace, key));
+    return true;
+  });
+  return deleted === true ? 'done' : 'failed';
+}
+
+export async function settledOrAborted(work: Promise<unknown>, signal: AbortSignal): Promise<void> {
+  const finished = Promise.allSettled([work]);
+  if (signal.aborted) return;
+  const waiting = scope(
+    async (s) => {
+      const sleep = op('memo-abort-wait')(async (ctx) => {
+        await DEFAULT_CLOCK.sleep(Number.POSITIVE_INFINITY, { signal: ctx.signal });
+      });
+      const sleeper = s.spawn(settle(sleep));
+      await Promise.race([finished, sleeper.done]);
+    },
+    { onExit: 'abort' },
+  );
+  await settle(waiting)({}, { signal });
+}
+
+export async function waitOrAbort<T>(
+  work: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  if (signal === undefined) return await work;
+  await settledOrAborted(work, signal);
+  return signal.aborted ? panic(signal.reason) : await work;
 }
