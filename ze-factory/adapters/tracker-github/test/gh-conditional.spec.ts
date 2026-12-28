@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { ok, run as runOp } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -83,7 +83,7 @@ async function call(
   options: GhRunOptions = { write: false },
 ): Promise<string> {
   const time: Clock = { now: () => START, sleep: async () => Promise.resolve() };
-  const result = await rig.run(args, options)({}, { clock: time });
+  const result = await runOp(rig.run(args, options), {}, { clock: time });
   if (result.kind === 'ok') return `ok:${result.value}`;
   if (result.kind !== 'failure') return result.kind;
   return `${result.error.class}:${String(result.error.status)}:${String(result.error.retryAfterMs)}`;

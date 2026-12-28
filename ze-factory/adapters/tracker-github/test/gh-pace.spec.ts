@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { ok, panic } from '@better-effect/kernel';
+import { ok, panic, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { GhBudgetConfig, TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
@@ -73,7 +73,7 @@ function rigOf(folder: string, budget: Partial<GhBudgetConfig> = {}): Rig {
 
 async function outcome<A>(rig: Rig, made: Op<A, TrackerError>): Promise<string> {
   const time: Clock = { now: () => rig.clock.now, sleep: async () => Promise.resolve() };
-  const result = await made({}, { clock: time });
+  const result = await runOp(made, {}, { clock: time });
   if (result.kind === 'ok') return 'ok';
   if (result.kind !== 'failure') return result.kind;
   return `${result.error.class}:${result.error.refused ?? 'none'}`;
@@ -266,7 +266,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
     expect(pace.budget(RESET)?.graphqlRemaining).toBe(5000);
   });
 
-  it('[GHRB-04] the runner reads the graphql headers of a graphql call that is not paged, gives back only the body, and a paged graphql call keeps its plain arguments (valid, exceptional)', async () => {
+  it('[GHRB-04] [regression] the runner reads the graphql headers of a graphql call that is not paged, gives back only the body, and a paged graphql call keeps its plain arguments (valid, exceptional)', async () => {
     const spawned: ExecInput[] = [];
     const answers: ExecOutput[] = [
       { code: 0, stdout: `${head(448)}${ISSUE_JSON}`, stderr: '' },
@@ -288,9 +288,9 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       pace,
     });
     const time: Clock = { now: () => START, sleep: async () => Promise.resolve() };
-    const issue = await run(ISSUE, { write: false })({}, { clock: time });
+    const issue = await runOp(run(ISSUE, { write: false }), {}, { clock: time });
     expect(issue.kind).toBe('ok');
-    const graph = await run(GRAPH, { write: false })({}, { clock: time });
+    const graph = await runOp(run(GRAPH, { write: false }), {}, { clock: time });
     expect(graph.kind === 'ok' ? graph.value : graph.kind).toBe('{"data":{}}');
     expect(spawned[1]?.args.slice(0, 3)).toStrictEqual(['api', '-i', 'graphql']);
     expect(pace.budget(START)).toStrictEqual({
@@ -303,7 +303,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       graphqlResetAt: RESET,
     });
     const paged = [...GRAPH, '--paginate'];
-    const pages = await run(paged, { write: false })({}, { clock: time });
+    const pages = await runOp(run(paged, { write: false }), {}, { clock: time });
     expect(pages.kind === 'ok' ? pages.value : pages.kind).toBe('{"data":{"page":1}}');
     expect(spawned[2]?.args).toStrictEqual(paged);
   });

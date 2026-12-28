@@ -8,6 +8,8 @@ import { NamedError } from '../src/named-error.ts';
 import type { Op, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { throwNow } from './support/ops.ts';
+import { abortController } from './support/abort-controller.ts';
+import { asOp, callWith } from './support/call.ts';
 
 class NotFound extends NamedError('NotFound')<{
   message: string;
@@ -56,18 +58,19 @@ describe('core/run', () => {
       await Promise.resolve();
       return deps.n * 2;
     });
-    const spy: Op<number, never, { n: number }> = async (deps, ctx) => {
-      seen.push(ctx);
-      return doubled(deps, ctx);
-    };
-    const ctx: RunContext = {};
+    const spy = asOp<number, never, { n: number }>(async (options) => {
+      seen.push(options);
+      return callWith(doubled, options);
+    });
+    const controller = abortController();
+    const ctx: RunContext = { signal: controller.signal };
     const viaRun = await run(spy, { n: 4 }, ctx);
-    const direct = await spy({ n: 4 }, ctx);
+    const direct = await callWith(spy, { ...ctx, deps: { n: 4 } });
     expect(viaRun).toStrictEqual({ kind: 'ok', value: 8 });
     expect(direct).toStrictEqual({ kind: 'ok', value: 8 });
     expect(seen).toHaveLength(2);
-    expect(seen[0]).toBe(ctx);
-    expect(seen[1]).toBe(ctx);
+    expect(seen[0]).toMatchObject({ deps: { n: 4 }, signal: ctx.signal });
+    expect(seen[1]).toMatchObject({ deps: { n: 4 }, signal: ctx.signal });
   });
 
   it('[B-Effect-coreconc01-06] run without deps when none are required', async () => {
@@ -93,8 +96,43 @@ describe('core/run', () => {
   });
 
   it('[B-Effect-coreconc01-06] a hand-written function is run like any op', async () => {
-    const fn: Op<number, never, { v: number }> = async (deps) => Promise.resolve(ok(deps.v + 1));
+    const fn = asOp<number, never, { v: number }>(async (options) =>
+      Promise.resolve(ok((options?.deps?.v ?? 0) + 1)),
+    );
     expect(await run(fn, { v: 1 })).toStrictEqual({ kind: 'ok', value: 2 });
+  });
+
+  it('[PC-053:05] [regression] run resolves a defect when a context getter throws', async () => {
+    const thrown = new Error('clock getter');
+    const context: RunContext = Object.defineProperty({}, 'clock', {
+      enumerable: true,
+      get: () => throwNow(thrown),
+    });
+    const readsClock = op('readsClock')(async (ctx) => await Promise.resolve(ctx.now()));
+    expectDefect(await run(readsClock, {}, context), thrown);
+  });
+
+  it('[PC-053:03] run returns a defect when the deps getter throws', async () => {
+    const thrown = new Error('deps getter');
+    const context: RunContext = Object.defineProperty({}, 'deps', {
+      enumerable: true,
+      get: () => throwNow(thrown),
+    });
+    const one = asOp<number>(async () => Promise.resolve(ok(1)));
+    expectDefect(await run(one, {}, context), thrown);
+  });
+
+  it('[PC-053:04] run returns a defect when a non-extensible proxy ownKeys trap throws', async () => {
+    const thrown = new Error('ownKeys trap');
+    const context: RunContext = new Proxy(Object.preventExtensions({}), {
+      ownKeys: () => throwNow(thrown),
+    });
+    const one = op('one')(async () => await Promise.resolve(1));
+    const [settled] = await Promise.allSettled([run(one, {}, context)]);
+    expect(settled).toStrictEqual({
+      status: 'fulfilled',
+      value: { kind: 'defect', defect: thrown },
+    });
   });
 
   it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {

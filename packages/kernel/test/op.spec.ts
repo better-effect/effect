@@ -195,6 +195,37 @@ describe('core/op', () => {
     expect(reads).toBe(2);
   });
 
+  it('[PC-053:06] a built op reads non-enumerable deps once and keeps the reference', async () => {
+    const deps = { n: 1 };
+    let reads = 0;
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: false,
+      get: () => {
+        reads += 1;
+        return deps;
+      },
+    });
+    const seesCallerDeps = op<{ deps: { n: number } }>('seesCallerDeps')(
+      async (ctx) => await Promise.resolve(Object.is(ctx.deps, deps)),
+    );
+
+    expect(await callWith(seesCallerDeps, options)).toEqual(ok(true));
+    expect(reads).toBe(1);
+  });
+
+  it('[PC-053:07] a built op rejects with the error of a non-enumerable deps getter', async () => {
+    const thrown = new Error('deps getter');
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: false,
+      get: () => throwNow(thrown),
+    });
+    const needsDeps = op<{ deps: { n: number } }>('needsDeps')(
+      async ({ deps }) => await Promise.resolve(deps.n),
+    );
+
+    await expect(callWith(needsDeps, options)).rejects.toBe(thrown);
+  });
+
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {
     const log: string[] = [];
     const first = op('first')(async () => Promise.resolve(1));

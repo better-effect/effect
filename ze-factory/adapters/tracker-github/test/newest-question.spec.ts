@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, run as runOp } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
@@ -80,7 +80,7 @@ function rigOf(): Rig {
 
 async function ask(rig: Rig, queue = 730): Promise<number | string> {
   const time: Clock = { now: () => rig.clock.now, sleep: async () => Promise.resolve() };
-  const result = await rig.port.newestQuestion(queue)({}, { clock: time });
+  const result = await runOp(rig.port.newestQuestion(queue), {}, { clock: time });
   return result.kind === 'ok'
     ? result.value
     : `${result.kind}:${result.kind === 'failure' ? result.error.class : ''}`;

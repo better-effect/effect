@@ -40,7 +40,7 @@ function rigOf(fail: readonly (TrackerError | undefined)[] = []) {
     },
   };
   const get = async (made: Op<HeldItems, TrackerError>): Promise<readonly number[] | string> => {
-    const got = await made({}, { clock });
+    const got = await run(made, {}, { clock });
     if (got.kind === 'ok') return [...got.value.keys()];
     return got.kind === 'failure' ? got.error.class : got.kind;
   };

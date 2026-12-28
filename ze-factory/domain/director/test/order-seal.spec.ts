@@ -78,24 +78,26 @@ describe('order seal: unit tests generated from this BDD description: Given an o
     expect(orderChanged(orderSealOf(FLOW), undefined)).toBe(true);
   });
 
-  it('[OSL-02] the loop records the digest of a plain order in the state, and the state file keeps it (valid)', async () => {
+  it('[OSL-02] [regression] the loop records the digest of a plain order in the state, and the state file keeps it (valid)', async () => {
     const parts: ReturnType<typeof build> = build({
       claimForFreeSlots: claimOnce(sampleClaimed()),
-      prepareOrder: () => async (given, ctx) => {
-        const claimed = patchSlot(parts.cell, SAMPLE_SLOT, (record) => ({
-          ...record,
-          run: sampleRun({}),
-        }));
-        await run(claimed);
-        return done({
-          kind: 'ordered' as const,
-          order: PLAIN,
-          step: 'read-the-item',
-          targetBranch: 'main',
-          stageSince: null,
-          note: undefined,
-        })(given, ctx);
-      },
+      prepareOrder:
+        () =>
+        async (...args) => {
+          const claimed = patchSlot(parts.cell, SAMPLE_SLOT, (record) => ({
+            ...record,
+            run: sampleRun({}),
+          }));
+          await run(claimed);
+          return done({
+            kind: 'ordered' as const,
+            order: PLAIN,
+            step: 'read-the-item',
+            targetBranch: 'main',
+            stageSince: null,
+            note: undefined,
+          })(...args);
+        },
       sendOrder: () => done({ kind: 'waiting' as const, why: 'test' }),
     });
     const driven = drive(parts);

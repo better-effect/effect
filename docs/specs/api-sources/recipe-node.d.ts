@@ -142,7 +142,7 @@ export type RunMainArgs<A, E, R> = {} extends R
  *
  * Order of events (S-node-01 … S-node-12):
  * 1. Listeners for `signals` are installed; a root `AbortController` is created.
- * 2. The op runs once: `op(deps, { signal: root.signal })`.
+ * 2. The op runs once: `op({ deps, signal: root.signal })`.
  * 3. The first listened-for signal aborts the root signal with a `DOMException` named
  *    `AbortError` whose message names the signal. The op winds down through its own cleanup
  *    while the deps are still alive (⚑ D-25 / Q-B-coreconc02-09). A second signal ends the

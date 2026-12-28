@@ -79,7 +79,7 @@ function rigOf(folder: string, createsPerHour = 0): Rig {
     lane: writeLane({ gapMs: 1000, createsPerHour }),
   });
   const call: Rig['call'] = async (args, options) => {
-    const got = await gh(args, options)({}, { clock });
+    const got = await run(gh(args, options), {}, { clock });
     if (got.kind === 'ok') return `ok:${got.value}`;
     if (got.kind !== 'failure') return got.kind;
     return `${got.error.class}:${String(got.error.retryAfterMs)}`;
