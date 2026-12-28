@@ -123,7 +123,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-3435-1] a generic combiner whose result can change stays',
+    '[COM-3435-1] [regression] a generic combiner whose result can change stays',
     async () => {
       const calls = [
         'Option.zipWith<string | number, number, Cell<string | number>>(a, b, cell)',
@@ -153,7 +153,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-06] [regression] a combiner that accepts both values is called and the text type-checks',
+    '[COM-06] a combiner that accepts both values is called and the text type-checks',
     async () => {
       const { first, diagnostics } = await migrate(
         lines(
@@ -169,6 +169,8 @@ describe('full codemod rewrites the combining Option members', () => {
         ),
       );
       expect(first).not.toContain('Option.');
+      expect(first).toMatch(/export const extra = .*\? f\(a, b\) : undefined;/);
+      expect(first).toMatch(/export const rest = .*\? f\(a, b\) : undefined;/);
       expect(first).toContain('? pair(a, b) : undefined');
       expect(first).toContain('? same(a, c) : undefined');
       expect(first).toContain('=> a ?? null;');
@@ -178,10 +180,11 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-01] [regression] each call has its direct form and the text type-checks',
+    '[COM-01] each call has its direct form and the text type-checks',
     async () => {
       const { first, diagnostics } = await migrate(SOURCE);
       expect(first).not.toContain('Option.');
+      expect(first).toMatch(/export const list = .*\? \[a, b, c\] as const : undefined;/);
       expect(first).toContain('=> a ?? c;');
       expect(first).toContain('? join(a, b) : undefined;');
       expect(first).toContain("unwrap(a !== undefined ? { kind: 'some' as const, value: a }");
@@ -192,7 +195,7 @@ describe('full codemod rewrites the combining Option members', () => {
   );
 
   it(
-    '[COM-02] [regression] a second run changes nothing',
+    '[COM-02] a second run changes nothing',
     async () => {
       const { first, second } = await migrate(SOURCE);
       expect(first).toContain('=> a ?? c;');
