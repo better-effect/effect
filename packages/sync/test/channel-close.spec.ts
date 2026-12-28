@@ -508,6 +508,7 @@ describe('sync/channel close', () => {
     expect(
       thrownNow(() =>
         queue.close({
+          reason: Symbol('R'),
           get discard(): boolean {
             return panic(error);
           },

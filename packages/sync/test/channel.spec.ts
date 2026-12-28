@@ -6,7 +6,14 @@ import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
-import type { Channel, ReceiveOptions } from '../src/index.ts';
+import type {
+  Channel,
+  ChannelOptions,
+  CloseOptions,
+  ReceiveOptions,
+  SendOptions,
+  TryReceiveAllOptions,
+} from '../src/index.ts';
 import { channel } from '../src/index.ts';
 
 function expectRangeError(thunk: () => unknown, argument: string): void {
@@ -39,6 +46,22 @@ function onInstall(signal: AbortSignal, action: () => void): void {
 
 function failInstall(signal: AbortSignal, error: Error): void {
   Reflect.set(signal, 'addEventListener', () => panic(error));
+}
+
+function failingField<T extends object>(
+  empty: T,
+  field: keyof T & string,
+  error: Error,
+): { readonly options: T; readonly reads: () => number } {
+  let reads = 0;
+  const options = new Proxy<T>(empty, {
+    get: (_target, key): undefined => {
+      if (key !== field) return undefined;
+      reads += 1;
+      return panic(error);
+    },
+  });
+  return { options, reads: () => reads };
 }
 
 type Consume = (queue: Channel<number>, signal: AbortSignal, into: number[]) => Promise<void>;
@@ -482,6 +505,37 @@ describe('sync/channel', () => {
       }),
     ).toStrictEqual([1, 2, 3]);
     expect(grown.size).toBe(0);
+
+    const trapped = new Error('proxy read');
+    const overflow = failingField<ChannelOptions>({}, 'overflow', trapped);
+    expect(thrownNow(() => channel<number>(1, overflow.options))).toBe(trapped);
+    expect(overflow.reads()).toBe(1);
+    const handOff = failingField<ChannelOptions>({}, 'handOff', trapped);
+    expect(thrownNow(() => channel<number>(0, handOff.options))).toBe(trapped);
+    expect(handOff.reads()).toBe(1);
+
+    const held = channel<number>(1);
+    const sendTrap = failingField<SendOptions>({}, 'signal', trapped);
+    await expect(held.send(8, sendTrap.options)).rejects.toBe(trapped);
+    expect(sendTrap.reads()).toBe(1);
+    expect(held.size).toBe(0);
+    expect(held.trySend(7)).toBe(true);
+    const receiveTrap = failingField<ReceiveOptions>({}, 'signal', trapped);
+    await expect(held.receive(receiveTrap.options)).rejects.toBe(trapped);
+    expect(receiveTrap.reads()).toBe(1);
+    expect(held.size).toBe(1);
+
+    const max = failingField<TryReceiveAllOptions>({}, 'max', trapped);
+    expect(thrownNow(() => held.tryReceiveAll(max.options))).toBe(trapped);
+    expect(max.reads()).toBe(1);
+    expect(held.tryReceive()).toBe(7);
+
+    for (const field of ['reason', 'discard'] as const) {
+      const closeTrap = failingField<CloseOptions>({}, field, trapped);
+      expect(thrownNow(() => held.close(closeTrap.options))).toBe(trapped);
+      expect(closeTrap.reads()).toBe(1);
+      expect([held.closed, held.closeReason]).toStrictEqual([false, undefined]);
+    }
   });
 
   it('[B-Queue-coreconc03-27] a non-waiting read returns undefined when empty', async () => {
