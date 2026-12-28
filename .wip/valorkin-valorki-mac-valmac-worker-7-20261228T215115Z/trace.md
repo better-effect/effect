@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20261228T215115Z outcome=blocked off-path=0 tokens=1546660 tokens-in=81130 tokens-cached=1461734 tokens-out=3796 cost=1.3699 price=2026-12-24 usage=reported issue=653 stage=plan round=2 harness=codex stage-since=2026-12-02T03:23:13Z claimed=2026-12-28T21:51:36Z ended=2026-12-28T21:56:00Z agent-s=113 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md repository/knowledge/sources.md
+steps: claim-an-item:123,in-plan:142
+self-check: no worktree
+cause: Open issue #2330 owns the missing kernel doc blocks and depends on #5356 for the page generator. On df7613bf1ff2cc4d38a92a22d55067a9fcb5bfe4, packages/kernel/etc/kernel.api.md marks airlockSync, ok and other public exports as undocumented. This prevents #653 from enforcing the zero-gap criterion across all packages while keeping pnpm check green.
+summary: The CLI engine is internal under DL-268 and DL-217. The owner retained the repository-wide gate in #653. The existing API-report check warns on untouched files under DL-556. Requiring every public export to pass would fail on kernel until #2330 lands. #3453 already depends on #653.

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T215115Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "The CLI engine is internal under DL-268 and DL-217. The owner retained the repository-wide gate in #653. The existing API-report check warns on untouched files under DL-556. Requiring every public export to pass would fail on kernel until #2330 lands. #3453 already depends on #653.",
+  "cause": "Open issue #2330 owns the missing kernel doc blocks and depends on #5356 for the page generator. On df7613bf1ff2cc4d38a92a22d55067a9fcb5bfe4, packages/kernel/etc/kernel.api.md marks airlockSync, ok and other public exports as undocumented. This prevents #653 from enforcing the zero-gap criterion across all packages while keeping pnpm check green.",
+  "verification": "The 7 Dec owner-desk comment on #653 retains the gate. The owner answer on #649 limits it to public-entry declarations. tools/scripts/changed-lint-public.ts excludes command packages by bin, and tools/scripts/test/api-report-docs.spec.ts covers the distinction in DC-18 and DC-19. tools/scripts/api-report-docs.ts docVerdict and DC-08 distinguish warnings on untouched files from failures on touched files. packages/kernel/src/index.ts re-exports airlockSync and ok, whose source declarations lack blocks and whose committed report entries are marked undocumented. inputs/issue-526.md and inputs/issue-2330.md assign these gaps to #2330. inputs/issue-2330-comments.json confirms its dependency on #5356. inputs/issue-3453.md lists #653 as a prerequisite. The pending list it proposed removing is already absent from docVerdict. No new file under tools/scripts/ is proposed (DL-580). The supplied plan-base and changed-lint reports both exited 1 on the obsolete plan. No fresh gate run is claimed.",
+  "effects": [
+    {"kind": "add-dependency", "blocker": 2330}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md"
+    ],
+    "offPath": []
+  }
+}
