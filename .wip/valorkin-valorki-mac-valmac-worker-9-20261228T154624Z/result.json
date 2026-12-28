@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261228T154624Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "PR #3612 at 6828b1f77c needs one critical fix. Remove the unplanned .changeset/live-registry.md, which duplicates the approved kernel release note and adds a core patch. GREEN can restore the approved diff without expanding the plan. One note asks for refreshed AC 15 measurements. Owner merge approval remains pending.",
+  "verification": "I read inputs/diff.patch and all 15 paths including both changesets, kernel op, registry, manifest, README, API report, core page, probes, specs and MS-04. inputs/body-history.json ends before plan approval. inputs/frozen-diff.md shows no changes since 789eccb0a2. inputs/pr-checks.json run 52327057041 reports successful Static checks, Unit tests, all Tools shards, Gates, CLI and smoke. inputs/gate-logs/index.md reports no local logs. The verdict maps all criteria to scenarios and evidence. AC 1–12 in LVR-01–12 cover linked held calls, five endings, distinct concurrent ids, abort until release, scope children, empty default results, packed condition order, frozen copies, hook re-entry, pre-abort and throwing or changing getters. AC 13 keeps ADHD-102 at three ticks and signatures unchanged. AC 14 MS-04 pins the tracker directive and op has the import directive. AC 15 inputs/pr.json gives earlier default off/0 and development tracker/1 results for both bundles, with unchanged import targets and passing head Static checks. AC 16 CI covers page generation, samples and release checks. tools/scripts/api-changeset.ts accepts one added file, but the diff adds an unplanned second changeset naming core. AC 17 owner approval is pending with no queue action. AC 18 LVR-13 keeps the detached link through sink completion. AC 19 LVR-14–17 check parent links, first removal, held siblings and final cleanup. inputs/pr-threads.json has zero threads.",
+  "effects": [
+    {
+      "kind": "review",
+      "file": "bodies/review.json"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 1 by gpt-6.3-astra"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "green",
+      "row": "code-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
