@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261228T164753Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "summary": "The conflict with main is not cleared and no worktree file changed. Clearing it needs main's text copied byte for byte into many large files, and this session has no copy or merge tool.",
+  "cause": "environment: this worker has only file read, search, write and edit tools and cannot reliably retype main's text to clear the merge conflict. A session with a shell, or the agent-director, must copy the files or merge.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blocked.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/write-the-backbone.md",
+        "missing": "a way to put main's text into large conflicted files with file tools only, such as a file copy or a merge by the agent-director"
+      }
+    ]
+  }
+}
