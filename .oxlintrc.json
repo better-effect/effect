@@ -497,7 +497,7 @@
     ],
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
-    "@better-effect/no-traced-single-op": "warn",
+    "@better-effect/no-redundant-span": "warn",
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/airlock-needs-library-call": [
       "warn",

@@ -1192,6 +1192,13 @@ Severity: error. Autofix: none. Presets: none.
 - a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find
   - Fix: return the failure with `fail` in an op
 
+## no-redundant-span
+
+Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
+  - Fix: remove `withSpan`; the op name already gives you a span
+
 ## no-redundant-type-constituents
 
 Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
@@ -1327,13 +1334,6 @@ Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
-
-## no-traced-single-op
-
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
-  - Fix: remove `withSpan`; the op name already gives you a span
 
 ## no-unannotated-factory
 
