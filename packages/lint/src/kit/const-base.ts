@@ -4,7 +4,7 @@ import type { NodeRecord } from './ast.ts';
 import type { BeName } from './better-effect-imports.ts';
 import type { ScopeVariable } from './core-callee.ts';
 import { isNamedErrorCall, taggedHeritage } from './failure-tag.ts';
-import { isImportedCallee, scopeOf } from './imports.ts';
+import { isImportedCallee, scopeOf, variableNamed } from './imports.ts';
 import { visibleVariable } from './node-guards.ts';
 
 export interface BetterEffectImports {
@@ -35,11 +35,7 @@ export function isValueDefinition(definition: { readonly type: string }): boolea
 }
 
 export function valueVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
-  for (let current = scope; current !== null; current = current.upper) {
-    const variable = current.set.get(name);
-    if (variable?.defs.some(isValueDefinition) === true) return variable;
-  }
-  return undefined;
+  return variableNamed(scope, name, (variable) => variable.defs.some(isValueDefinition));
 }
 
 function isObjectFreeze(callee: unknown): boolean {

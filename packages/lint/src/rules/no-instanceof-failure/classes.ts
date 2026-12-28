@@ -54,10 +54,10 @@ function classAt(
   name: string,
 ): FailureClass | undefined {
   const variable = valueVariable(scope, name);
-  if (variable === undefined) return listed.get(name);
-  const node: unknown = variable.defs.find(({ type }) => type === 'ClassName')?.node;
-  if (isRecord(node)) return declared.get(nodeKey(node));
-  return variable.defs.some(isImportDefinition) ? imported.get(name) : undefined;
+  const node: unknown = variable?.defs.find(({ type }) => type === 'ClassName')?.node;
+  if (isRecord(node)) return declared.get(nodeKey(node)) ?? listed.get(name);
+  if (variable?.defs.some(isImportDefinition) === true) return imported.get(name);
+  return listed.get(name);
 }
 
 function addTaggedClasses(

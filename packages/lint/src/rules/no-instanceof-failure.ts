@@ -1,7 +1,7 @@
 import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { isValueDefinition } from '../kit/const-base.ts';
+import { isValueDefinition, valueVariable } from '../kit/const-base.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -31,12 +31,12 @@ function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean
   );
 }
 
-function declaringScopeOf(scope: Scope | null, name: string): Scope | null {
-  let current = scope;
-  while (current !== null && current.set.get(name)?.defs.some(isValueDefinition) !== true) {
-    current = current.upper;
-  }
-  return current;
+function isOptionalParameter(definition: {
+  readonly type: string;
+  readonly name: unknown;
+}): boolean {
+  const { type, name } = definition;
+  return type === 'Parameter' && isRecord(name) && name['optional'] === true;
 }
 
 function isTypedOperand(
@@ -44,9 +44,11 @@ function isTypedOperand(
   scope: Scope | null,
   name: string,
 ): boolean {
-  if (classes === undefined) return false;
-  const declaring = declaringScopeOf(scope, name);
-  return isTypedFailureOperand(declaring, name, classes.visibleFrom(declaring));
+  const variable = valueVariable(scope, name);
+  if (classes === undefined || variable === undefined) return false;
+  const definition = variable.defs.find(isValueDefinition);
+  if (definition !== undefined && isOptionalParameter(definition)) return false;
+  return isTypedFailureOperand(variable.scope, name, classes.visibleFrom(variable.scope));
 }
 
 export const noInstanceofFailureRule: YagniRule = Object.freeze(

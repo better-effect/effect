@@ -1,7 +1,6 @@
 import type { Scope } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { isValueDefinition, valueVariable } from '../../kit/const-base.ts';
 import { listOf } from '../../kit/node-guards.ts';
 import type { FailureClass } from './classes.ts';
 
@@ -51,7 +50,6 @@ function hasFailureAnnotation(
   if (!isTypedBindingKind(def)) return false;
   const id: unknown = def.name;
   if (!isRecord(id) || id['type'] !== 'Identifier') return false;
-  if (def.type === 'Parameter' && id['optional'] === true) return false;
   const annotation = id['typeAnnotation'];
   return isRecord(annotation) && isFailureType(annotation['typeAnnotation'], classes);
 }
@@ -61,8 +59,15 @@ export function isTypedFailureOperand(
   name: string,
   classes: ReadonlyMap<string, FailureClass>,
 ): boolean {
-  const definition = valueVariable(scope, name)?.defs.find(isValueDefinition);
-  return hasFailureAnnotation(definition, classes);
+  let current = scope;
+  while (current !== null) {
+    const variable = current.set.get(name);
+    if (variable !== undefined) {
+      return hasFailureAnnotation(variable.defs[0], classes);
+    }
+    current = current.upper;
+  }
+  return false;
 }
 
 const TIGHT_PARENTS: ReadonlySet<string> = new Set([
