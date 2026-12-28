@@ -6,6 +6,7 @@ import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-mode
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { EndedFacts } from './finish-ended.ts';
+import { endCommit, traceComment } from './wip-end.ts';
 import { keepUnposted, tracePostedEvent } from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import {
@@ -128,12 +129,15 @@ function postPending(d: PostDeps, at: TailAt, record: TailRecord): Op<string> {
   return op('tail-recover-post')(async (ctx) => {
     const text = await ctx.use(pendingText(d, at.runDir));
     if (text === undefined || !isTraceOf(text, at.runId)) return ctx.use(refused(d, at, 'text'));
-    const { issue } = record.facts;
+    const { issue, state, outcome } = record.facts;
     const marks = await ctx.use(marksOf(d, issue, at.runId, !record.noWrite));
     if (marks.kind === 'unreadable') return 'unreadable';
     if (marks.trace) return 'present';
     if (!marks.claim) return ctx.use(refused(d, at, 'no-claim'));
-    const posted = await ctx.use(attempt(d.tracker.postComment(issue, text)));
+    const ask = { ...at, issue, state, outcome, text };
+    const end = await ctx.use(endCommit(d, ask));
+    const body = traceComment(ask, end, text);
+    const posted = await ctx.use(attempt(d.tracker.postComment(issue, body)));
     if (posted.kind === 'ok') return 'posted';
     await ctx.use(keepUnposted(d, at, posted.error.class, text));
     return isUnsent(posted.error) ? 'owed' : 'kept';

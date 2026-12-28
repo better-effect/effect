@@ -114,15 +114,21 @@ function meter(options: {
   };
 }
 
-async function chosen(board: Board, details: Details, limit = 100): Promise<readonly Pick[]> {
-  return valueOf(await runOp(choose(board, WORKER, details, limit)));
+async function chosen(
+  board: Board,
+  details: Details,
+  limit = 100,
+  warmWidth?: number,
+): Promise<readonly Pick[]> {
+  const made = choose(board, WORKER, details, limit, undefined, undefined, {}, warmWidth);
+  return valueOf(await runOp(made));
 }
 
 const byNumber = (a: number, b: number): number => a - b;
 
 const numbers = (picks: readonly Pick[]): readonly number[] => picks.map((pick) => pick.number);
 
-describe('pick details warm-up: unit tests generated from this BDD description: Given a ranked list of candidates and details whose reads are slow, When the pick chooses, Then the comments and the blockers of the claimed candidates and of the first candidates of the list are read at the same time up to a bound, each item is read once, a blocker is read only for an item that has one, and the picks are the same as with a serial read', () => {
+describe('pick details warm-up: unit tests generated from this BDD description: Given a ranked list of candidates and details whose reads are slow, When the pick chooses, Then the comments and the blockers of the claimed candidates and of the first candidates of the list are read at the same time up to a bound, each item is read once, a blocker is read only for an item that has one, the picks are the same as with a serial read, and a caller can set the bound', () => {
   it('[PK-127] reads the comments of many candidates at the same time within the bound and reads each item once (valid)', async () => {
     const reads = meter({});
     const found = await chosen(boardOf(12), reads.details);
@@ -157,6 +163,27 @@ describe('pick details warm-up: unit tests generated from this BDD description: 
     expect(found).toHaveLength(count);
     expect(reads.commentReads()).toHaveLength(count);
     expect(new Set(reads.commentReads()).size).toBe(count);
+  });
+
+  it('[PK-154] a wider bound reads more items at the same time, and the picks and the reads stay the same (valid)', async () => {
+    const usual = meter({});
+    const wide = meter({});
+    const board = boardOf(WARM_LIMIT);
+    const picks = await chosen(board, usual.details);
+    expect(await chosen(board, wide.details, 100, 25)).toStrictEqual(picks);
+    expect(usual.peak()).toBeLessThanOrEqual(WARM_CONCURRENCY);
+    expect(wide.peak()).toBeGreaterThan(WARM_CONCURRENCY);
+    expect(wide.peak()).toBeLessThanOrEqual(25);
+    expect(wide.commentReads().toSorted()).toStrictEqual(usual.commentReads().toSorted());
+  });
+
+  it('[PK-155] a bound of one reads one item after another, and a blocked list still gives no pick (invalid, exceptional)', async () => {
+    const reads = meter({});
+    expect(await chosen(boardOf(5), reads.details, 100, 1)).toHaveLength(5);
+    expect(reads.peak()).toBe(1);
+    const open: Blocker = { number: 99, open: true, labels: ['kind:feature'] };
+    const blocked = meter({ blockers: [open] });
+    expect(await chosen(boardOf(5, [], 1), blocked.details, 100, 25)).toStrictEqual([]);
   });
 
   it('[PK-130] the limit of picks still applies when the details are warmed (exceptional)', async () => {

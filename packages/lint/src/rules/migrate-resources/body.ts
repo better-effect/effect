@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -27,14 +27,14 @@ export interface BodyPlan {
 
 export const FINALIZER_NAME = 'finalizer';
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
 function awaitedUse(node: unknown, useName: string): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'AwaitExpression') return undefined;
   const call = node['argument'];
-  if (!isRecord(call) || call['type'] !== 'CallExpression' || nameOf(call['callee']) !== useName) {
+  if (
+    !isRecord(call) ||
+    call['type'] !== 'CallExpression' ||
+    identifierName(call['callee']) !== useName
+  ) {
     return undefined;
   }
   const args = nodesOf(call['arguments']);
@@ -56,7 +56,7 @@ function acquireSiteOf(
   const declarations = nodesOf(statement['declarations']);
   const declarator = declarations[0];
   const call = declarator === undefined ? undefined : awaitedUse(declarator['init'], useName);
-  const binding = nameOf(declarator?.['id']);
+  const binding = identifierName(declarator?.['id']);
   if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
   return calledEffectMember(call, bindings) === 'acquireRelease'
     ? { kind: 'acquire', statement, call, binding }

@@ -175,6 +175,33 @@ function remember(g: Gate, unit: Unit, input: { key: PassKey; ran: Step }): Op<v
   });
 }
 
+function earlyFound(g: Gate, unit: Unit, key: PassKey): Op<Cached | undefined> {
+  return op('gate-early-pass')(async (ctx) => {
+    if (g.d.early === undefined) return undefined;
+    const commit = await ctx.use(attempt(g.d.git.commitFacts(g.i.worktree, key.head)));
+    if (commit.kind !== 'ok') return undefined;
+    const found = await ctx.use(g.d.early.passOf(key, commit.value));
+    if (found === undefined) return undefined;
+    g.d.log.event({
+      slot: g.i.slot,
+      runId: g.i.runID,
+      event: 'gate-pass-early',
+      detail: {
+        issue: g.i.issue,
+        gate: found.gate,
+        tree: commit.value.tree,
+        head: key.head,
+        snapshot: found.head,
+        passedAt: found.passedAt,
+      },
+    });
+    const { notes } = found;
+    const step: Step = { kind: 'ok', ...(notes === undefined ? {} : { notes }) };
+    await ctx.use(remember(g, unit, { key, ran: step }));
+    return { step, note: `${found.gate}: passed on the same files before the commit` };
+  });
+}
+
 function sameFailure(g: Gate, key: PassKey): Op<Step | undefined> {
   return op('gate-failure-same-inputs')(async (ctx) => {
     if (key.content === undefined) return undefined;
@@ -215,12 +242,17 @@ export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>
   return op('gate-cached-step')(async (ctx) => {
     const unit: Unit = { gate: name };
     const key = await ctx.use(keyOf(g, unit, head));
-    if (key === undefined)
+    if (key === undefined) {
+      g.d.began?.(name, undefined);
       return { step: await ctx.use(noted(g, name, head, step)), note: undefined };
+    }
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, unit, found);
+    const early = await ctx.use(earlyFound(g, unit, key));
+    if (early !== undefined) return early;
     const failed = await ctx.use(sameFailure(g, key));
     if (failed !== undefined) return { step: failed, note: undefined, key, repeated: true };
+    g.d.began?.(name, key);
     const ran = await ctx.use(noted(g, name, head, step));
     await ctx.use(remember(g, unit, { key, ran }));
     return { step: ran, note: undefined, key };

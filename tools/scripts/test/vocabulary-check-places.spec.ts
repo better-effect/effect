@@ -149,4 +149,47 @@ describe('finding names', () => {
     expect(done.code).toBe(0);
     expect(done.out).toContain('1 entries are review only');
   });
+
+  it('[V-1239-5] [regression] a subpath finding names the line of its key in exports, also when an earlier value repeats the key (valid)', () => {
+    const root = makeRoot({
+      demo: {
+        files: {},
+        manifest: {
+          name: '@better-effect/demo',
+          description: './types',
+          publishConfig: { exports: { './types': './dist/types.js' } },
+          exports: { '.': './types', './types': './src/types.ts' },
+        },
+      },
+    });
+    const manifest = readFileSync(path.join(root, 'packages/demo/package.json'), 'utf8');
+    const line = lineOf(manifest, '"./types": "./src/types.ts"');
+    const types = entry('@better-effect/demo/types', [{ kind: 'subpath' }]);
+
+    expect(line).toBeGreaterThan(lineOf(manifest, './types'));
+    expect(places(find([types], subpathOccurrences(root)))).toEqual([
+      `packages/demo/package.json:${String(line)} @better-effect/demo/types`,
+    ]);
+  });
+
+  it('[V-1239-6] [regression] a fence under a list item is read from the content column of the item, with a tab or two spaces after the marker (valid)', () => {
+    const fence = ['       ```ts', '       class RunContext {}', '       ```', ''];
+    for (const item of ['1.\titem', '1.  item']) {
+      const text = [item, '', ...fence].join('\n');
+      expect(places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)))).toEqual([
+        'docs/guide.md:4 RunContext',
+      ]);
+    }
+  });
+
+  it('[V-1239-7] [regression] a top-level fence opens at three spaces, and at four spaces the block stays code (valid)', () => {
+    const found = (indent: string): readonly string[] => {
+      const lines = ['```ts', 'class RunContext {}', '```', ''];
+      const text = lines.map((line) => `${indent}${line}`).join('\n');
+      return places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)));
+    };
+
+    expect(found('   ')).toEqual(['docs/guide.md:2 RunContext']);
+    expect(found('    ')).toEqual([]);
+  });
 });
