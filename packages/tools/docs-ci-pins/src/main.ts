@@ -1,13 +1,25 @@
-import process from 'node:process';
-import { NamedError, op, runMain } from '@better-effect/kernel';
-import { EXIT_PASS, main } from './docs-ci-pins.ts';
+import { NamedError, op } from '@better-effect/kernel';
+import { runTool } from '@better-effect/tools-entry';
+import type { ToolInput } from '@better-effect/tools-entry';
+import { EXIT_PASS, EXIT_PROBLEMS, EXIT_USAGE, main } from './docs-ci-pins.ts';
 
-class DocsCiPinsExit extends NamedError('DocsCiPinsExit')<{ readonly code: number }> {}
+class PinProblemsError extends NamedError('PinProblemsError')<{ readonly message: string }> {}
 
-runMain(
-  op<{ errors: DocsCiPinsExit }>('docs-ci-pins-entry')(async (ctx) => {
-    const code = await Promise.resolve(main(process.argv.slice(2), process.cwd(), console.log));
-    return code === EXIT_PASS ? code : ctx.fail(new DocsCiPinsExit({ code }));
-  }),
-  { exitCode: (failure) => failure.code, report: false, signals: [] },
+class PinUsageError extends NamedError('PinUsageError')<{ readonly message: string }> {}
+
+const checkPins = op<{ errors: PinProblemsError | PinUsageError; deps: ToolInput }>('docs-ci-pins')(
+  async (ctx) => {
+    const code = await Promise.resolve(main(ctx.deps.args, ctx.deps.cwd, console.log));
+    if (code === EXIT_PASS) return code;
+    const message = `docs-ci-pins exits with ${String(code)}`;
+    return ctx.fail(
+      code === EXIT_USAGE ? new PinUsageError({ message }) : new PinProblemsError({ message }),
+    );
+  },
+);
+
+runTool(
+  checkPins,
+  { PinProblemsError: EXIT_PROBLEMS, PinUsageError: EXIT_USAGE },
+  { report: false },
 );
