@@ -146,45 +146,65 @@ function targetsRule(rules: readonly string[], rule: string): boolean {
   return rules.length === 0 || rules.includes(rule);
 }
 
+interface LintDirective {
+  readonly line: number;
+  readonly end: number;
+  readonly kind: string | undefined;
+  readonly rules: readonly string[];
+}
+
+function lintDirectiveOf(
+  sourceCode: SourceCode,
+  comment: ReturnType<SourceCode['getAllComments']>[number],
+): LintDirective {
+  const [start, end] = rangeOf(asRecord(comment));
+  const [, kind, rawRules] = LINT_DIRECTIVE.exec(comment.value) ?? [];
+  return {
+    line: sourceCode.getLocFromIndex(start).line,
+    end,
+    kind,
+    rules: directiveRules(rawRules),
+  };
+}
+
+function disablesLine(comment: LintDirective, line: number, rule: string): boolean {
+  return (
+    targetsRule(comment.rules, rule) &&
+    ((comment.kind === 'disable-line' && comment.line === line) ||
+      (comment.kind === 'disable-next-line' && comment.line + 1 === line))
+  );
+}
+
+function regionState(comments: readonly LintDirective[], offset: number, rule: string): boolean {
+  let disabled = false;
+  for (const comment of comments) {
+    if (comment.end > offset || !targetsRule(comment.rules, rule)) continue;
+    if (comment.kind === 'disable') disabled = true;
+    if (comment.kind === 'enable') disabled = false;
+  }
+  return disabled;
+}
+
 function isDisabledAt(sourceCode: SourceCode, offset: number, rule: string): boolean {
   const line = sourceCode.getLocFromIndex(offset).line;
-  const comments = sourceCode.getAllComments().map((comment) => ({
-    line: sourceCode.getLocFromIndex(rangeOf(comment)[0]).line,
-    end: rangeOf(comment)[1],
-    directive: LINT_DIRECTIVE.exec(comment.value),
-  }));
-  let allDisabled = false;
-  let ruleDisabled = false;
-  for (const comment of comments) {
-    const [, kind, rawRules] = comment.directive ?? [];
-    if (kind === undefined) continue;
-    const rules = directiveRules(rawRules);
-    if (kind === 'disable-next-line' && comment.line + 1 === line && targetsRule(rules, rule)) {
-      return true;
-    }
-    if (kind === 'disable-line' && comment.line === line && targetsRule(rules, rule)) return true;
-    if (comment.end > offset) continue;
-    if (kind === 'disable') {
-      if (rules.length === 0) allDisabled = true;
-      else if (rules.includes(rule)) ruleDisabled = true;
-    } else if (kind === 'enable') {
-      if (rules.length === 0) {
-        allDisabled = false;
-        ruleDisabled = false;
-      } else if (rules.includes(rule)) ruleDisabled = false;
-    }
-  }
-  return allDisabled || ruleDisabled;
+  const comments = sourceCode
+    .getAllComments()
+    .map((comment) => lintDirectiveOf(sourceCode, comment));
+  return (
+    comments.some((comment) => disablesLine(comment, line, rule)) ||
+    regionState(comments, offset, rule)
+  );
 }
 
 function decoderIsMigrated(call: NodeRecord, file: SchemaFile): boolean {
   const callee = childOf(call, 'callee');
   if (callee === undefined) return false;
   const [start] = rangeOf(call);
+  const [calleeStart, calleeEnd] = rangeOf(callee);
   return (
     !isDisabledAt(file.sourceCode, start, 'migrate-schema') &&
     keepsFix(file.sourceCode, {
-      range: rangeOf(callee),
+      range: [calleeStart, calleeEnd],
       text: emittedName(file.sourceCode, 'decode'),
     })
   );
