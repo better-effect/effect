@@ -1,0 +1,37 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 289ms on 6755 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+tools/scripts/red-scope-plan.ts:194:1 complexity Function 'ownWordsOf' has a complexity of 11. Maximum allowed is 10.
+tools/scripts/red-scope-plan.ts:220:1 complexity Function 'maskReferenceDefinitions' has a complexity of 14. Maximum allowed is 10.
+tools/scripts/red-scope-plan.ts:227:48 @typescript-eslint/no-unnecessary-condition Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.
+changed-lint: 7 files, 3 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      8.9s
+  Cache:             0/1 hit (0%)
+  Critical path:     8.9s (1 task)
+  Recoverable time:  <1ms
