@@ -7,6 +7,7 @@ import { readDeclarations } from './airlocks/api-report-io.ts';
 import { projectRootOf } from './api-report-settings.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import type { PublicExports } from './changed-lint-public.ts';
+import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 
 export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
 
@@ -34,16 +35,7 @@ function isMemberNode(node: ts.Node): boolean {
 }
 
 function isExportNode(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node) ||
-    ts.isModuleDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isVariableStatement(node)
-  );
+  return isNamedDeclaration(node) || ts.isVariableDeclaration(node) || ts.isVariableStatement(node);
 }
 
 function chainAt(node: ts.Node, source: ts.SourceFile, position: number): readonly ts.Node[] {
@@ -77,13 +69,7 @@ function nameOf(node: ts.Node | undefined): string | undefined {
 }
 
 function namedDeclaration(node: ts.Node): ts.Declaration | undefined {
-  return ts.isFunctionDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node)
-    ? node
-    : undefined;
+  return isNamedDeclaration(node) && !ts.isModuleDeclaration(node) ? node : undefined;
 }
 
 export interface DocFinding {
