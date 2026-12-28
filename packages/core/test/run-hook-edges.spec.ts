@@ -174,7 +174,10 @@ describe('core/run-hook', () => {
       hosted.push(work);
     };
     const withSink = recorder({ root: forwarded });
-    await callWith(root, { ...caller, waitUntil: sink, runHook: withSink.runHook });
+    const direct = callWith(root, { ...caller, waitUntil: sink, runHook: withSink.runHook });
+    expect(await Promise.allSettled([direct])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: 4 } },
+    ]);
     expect(withSink.ctxOf('child')?.waitUntil).toBe(sink);
     expect([hosted.length, dropped.length]).toStrictEqual([1, 0]);
     expect(other.calls).toStrictEqual([]);

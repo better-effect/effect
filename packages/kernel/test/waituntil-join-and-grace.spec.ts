@@ -24,10 +24,9 @@ describe('core/attempt-waituntil', () => {
       await ctx.use(child);
       return 'parent';
     });
-    expect(await callWith(parent, { waitUntil: sink })).toEqual({
-      kind: 'ok',
-      value: 'parent',
-    });
+    expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: 'parent' } },
+    ]);
     expect(seen).toHaveLength(1);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'later' });
   });
@@ -156,7 +155,9 @@ describe('core/attempt-waituntil', () => {
     expect(typeof missingDeps).toBe('function');
     expect(typeof wrongDeps).toBe('function');
     expect(typeof declaredDeps).toBe('function');
-    await callWith(parent, { waitUntil: sink });
+    expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: null } },
+    ]);
     expect(seen).toHaveLength(1);
   });
 

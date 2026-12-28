@@ -98,7 +98,9 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(7);
     });
     const ctx: Ctx = { waitUntil: sink };
-    expect(await callWith(parent, ctx)).toEqual({ kind: 'ok', value: 7 });
+    expect(await Promise.allSettled([callWith(parent, ctx)])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: 7 } },
+    ]);
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
@@ -120,7 +122,8 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(null);
     });
     const ctx: Ctx = { waitUntil: sink, clock, random };
-    await callWith(parent, { ...ctx, deps: { tag: 'd' } });
+    const called = await Promise.allSettled([callWith(parent, { ...ctx, deps: { tag: 'd' } })]);
+    expect(called).toStrictEqual([{ status: 'fulfilled', value: { kind: 'ok', value: null } }]);
     expect(await seen[0]).toEqual({ kind: 'ok', value: ['d', 500, 0.25] });
   });
 
@@ -131,7 +134,9 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
-    await callWith(parent, { waitUntil: sink });
+    expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: null } },
+    ]);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 5 });
   });
 
@@ -144,10 +149,9 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await callWith(parent, { waitUntil: sink })).toEqual({
-        kind: 'ok',
-        value: 'done',
-      });
+      expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+        { status: 'fulfilled', value: { kind: 'ok', value: 'done' } },
+      ]);
       expect(await seen[0]).toEqual({ kind: 'failure', error });
     });
     expect(unhandled).toEqual([]);
@@ -162,10 +166,9 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await callWith(parent, { waitUntil: sink })).toEqual({
-        kind: 'ok',
-        value: 'done',
-      });
+      expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+        { status: 'fulfilled', value: { kind: 'ok', value: 'done' } },
+      ]);
       expect(await seen[0]).toEqual({ kind: 'defect', defect: boom });
     });
     expect(unhandled).toEqual([]);
@@ -219,7 +222,9 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(outer);
       return Promise.resolve(null);
     });
-    await callWith(parent, { waitUntil: sink });
+    expect(await Promise.allSettled([callWith(parent, { waitUntil: sink })])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: null } },
+    ]);
     await flushAll();
     expect(seen).toHaveLength(2);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'out' });
@@ -264,7 +269,10 @@ describe('core/attempt-waituntil', () => {
       signal: controller.signal,
       waitUntil: sink,
     });
+    const probe = settledProbe(running);
     controller.abort('stop');
+    await flushAll();
+    expect(probe.isDone()).toBe(true);
     await expect(running).rejects.toBe('stop');
     expect(seen).toHaveLength(0);
     expect(started).toBe(false);
@@ -327,7 +335,9 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(ctx.attempt);
     });
     const ctx: Ctx = { attempt: 3, waitUntil: sink };
-    expect(await callWith(parent, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await Promise.allSettled([callWith(parent, ctx)])).toStrictEqual([
+      { status: 'fulfilled', value: { kind: 'ok', value: 3 } },
+    ]);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 3 });
   });
 });
