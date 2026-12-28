@@ -58,10 +58,7 @@ export function bare(node: ESTree.Node): ESTree.Node {
 }
 
 export function keyOf(member: ESTree.MemberExpression): string | undefined {
-  const property = bare(member.property);
-  return property.type === 'Identifier' || property.type === 'Literal'
-    ? syntaxKeyOf({ ...member, property })
-    : undefined;
+  return syntaxKeyOf(member, bare(member.property));
 }
 
 function isTypeImport({ node, parent }: Definition): boolean {
