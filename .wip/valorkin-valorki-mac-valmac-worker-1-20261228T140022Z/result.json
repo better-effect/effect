@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261228T140022Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 8 answers the four findings of plan review round 7 with a new handler in three files and two extended specs for RED. A returned call is rewritten only when its argument is shown to be a program, pipes get every check before the first edit, wrapped and namespaced calls are reported, and a default import stays valid.",
+  "verification": "Read: the verdict of round 7, the issue body, the lint kit files that the handler imports, and the reports below. inputs/plan-base-check.txt: exit code 0, no listed file changed since the old Base. inputs/test-report-r2.md, on the branch merged with main at 223f7fd30f with the whole GREEN patch: 10 specs, 1062 cases, 0 failed. Criterion 1: a project that imports airlocks/main.ts gets no file; NM-01, NM-02 and TR-13 passed in the run of round 7 (inputs/plan-proof.md) and did not run again. Criterion 2: a developer migrates an entry file and gets runMain(program, { deps: layer }), and an unsafe form keeps its text with one report; migrate-run-main-shapes 216, migrate-run-main 54, codemod-run-main-shapes 10 and codemod-run-main 2 passed. Criterion 3: report.json lists NodeRuntime.runMain; RMC-32, site-keys 10, site-key-guard 8 and mapping-frozen 8 passed. Criterion 4: unrelated calls stay; RMC-01 to 04, 80 to 83, 150 and 151 passed, and NM-03 passed in round 7. Criterion 5: pnpm check did not run. inputs/target-runs/r3-1-lint-typecheck.log: exit code 0. inputs/target-runs/r3-2-tools-changed-lint.log: exit code 1, 4 files, 1 finding, local/no-module-state on NO_OWNERS in run-main-values.ts; the plan writes the type of that constant out, and nothing ran after that edit. Also not run: changed-lint on the two specs, the new cases without the handler, the type check of cli, and the full cli and lint test targets.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "import-cut",
+      "title": "fix(lint): the fix of no-platform-duplicate keeps a default import valid",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 2090
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/handler.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ze-factory/domain/work-order/src/plan-proof.ts",
+        "missing": "the work order names a patch by the path inputs/plan-proof.patch and does not say that every other patch must be the text of the diff"
+      }
+    ]
+  }
+}
