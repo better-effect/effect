@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261228T190552Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 11 answers both findings of plan review round 10. It says how RED clears the conflict with main in five files, and it brings back main's sample text in five conversion pages and three export pages. Criterion 17 is new. The planned edits of the two lint rules and their tests are those of round 10.",
+  "verification": "Read: the issue, the verdict of plan review round 10, its earlier comments, the branch and main in the two scratch worktrees. inputs/plan-base-check.txt: exit code 0, no change of main that the plan must follow. inputs/changed-lint.txt: 4 files, 0 findings on main e1c0941b. inputs/test-report-r1.md (probe of the pages of the PR head against main): 177 cases, 87 failed; it lists each line that is no rename. inputs/test-report-r2.md (the planned replacements, merged with main e1c0941b): 127 cases, 10 failed. No page conflicts. 9 of the 10 are pages where the rename also changes words or order, each one read; the last one lists the new lines of main with the old name. Behaviour before and after, with the public names, is in the table of the plan: this round changes no public interface. Not run: the lint targets on the merge with this main, because the merge waits for RED; the lint runs that the plan cites are those of round 10 on an older main. cli:test with the planned edits, the generators and the full pnpm check did not run either.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/team-tools/work-order.md",
+      "ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md",
+      "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/responsibilities/plan/answer-plan-findings.md",
+        "missing": "how a planner with no shell gets the full branch diff when inputs/diff.patch is cut"
+      }
+    ]
+  }
+}
