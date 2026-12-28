@@ -80,7 +80,6 @@
             "batch"
           ],
           "packages/cache/src/memo-persist.ts": [
-            "KeyValueStore",
             "MemoPersistOptions",
             "StandardSchemaLike",
             "StoredEntry"
@@ -152,6 +151,7 @@
             "propertyOf"
           ],
           "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+          "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
           "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
           "packages/kernel/src/internal/combine.ts": [
             "CombinedEnding",
@@ -188,7 +188,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
-          "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
+          "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
             "NamedErrorConstructor",
@@ -375,6 +375,13 @@
             "RuleName",
             "RuleOptions",
             "Severity"
+          ],
+          "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+          "packages/schedule/src/breaker.ts": [
+            "BREAKER_DEFAULTS",
+            "BreakerOptions",
+            "CircuitOpen",
+            "breaker"
           ],
           "packages/schedule/src/policies.ts": [
             "DEFAULT_EXPONENTIAL_FACTOR",
@@ -580,7 +587,6 @@
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -652,6 +658,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -688,7 +695,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
-              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -880,6 +887,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
@@ -1018,7 +1032,6 @@
                 "batch"
               ],
               "packages/cache/src/memo-persist.ts": [
-                "KeyValueStore",
                 "MemoPersistOptions",
                 "StandardSchemaLike",
                 "StoredEntry"
@@ -1090,6 +1103,7 @@
                 "propertyOf"
               ],
               "packages/kernel/src/internal/abandon.ts": ["Abandonable", "startAbandonable"],
+              "packages/kernel/src/internal/abort-wait.ts": ["waitOrAbort"],
               "packages/kernel/src/internal/cancellation.ts": ["Cancellation", "cancellation"],
               "packages/kernel/src/internal/combine.ts": [
                 "CombinedEnding",
@@ -1126,7 +1140,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
-              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
+              "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
                 "NamedErrorConstructor",
@@ -1318,6 +1332,13 @@
                 "RuleName",
                 "RuleOptions",
                 "Severity"
+              ],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
               ],
               "packages/schedule/src/policies.ts": [
                 "DEFAULT_EXPONENTIAL_FACTOR",
