@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isRecord } from '../src/guards.ts';
 import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
@@ -34,6 +35,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'rethrowDefect',
   'sinkOf',
   'startAbandonable',
+  'waitOrAbort',
   'withSink',
 ];
 
@@ -212,10 +214,6 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .toSorted();
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function child(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
@@ -267,13 +265,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[KEX-01] [regression] the internal entry exports exactly the 26 runtime and 10 type names', async () => {
+  it('[KEX-01] [regression] the internal entry exports exactly the 27 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(26);
+    expect(PLUMBING_RUNTIME).toHaveLength(27);
     expect(PLUMBING_TYPES).toHaveLength(10);
   });
 
