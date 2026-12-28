@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261228T121541Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "commit-the-tests",
+  "summary": "The planned workspace links cannot be committed because pnpm's offline metadata cache is missing @clack/prompts. The source files were restored, but the staged index cannot be cleared in this sandbox.",
+  "cause": "environment: the director's offline lockfile update cannot resolve cached metadata for @clack/prompts, and this sandbox denies writes to the worktree Git index lock when restoring the staged files.",
+  "effects": [],
+  "trace": { "read": [], "offPath": [] }
+}
