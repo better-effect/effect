@@ -29,7 +29,7 @@ function setReportError(value: unknown): void {
 
 describe('wire/error reporter', () => {
   it.each(['defect', 'typed failure'] as const)(
-    '[OER-01] reports an abandoned build that ends late in a %s',
+    '[OER-01] [regression] reports an abandoned build that ends late in a %s',
     async (kind) => {
       const buildGate = gate();
       const reported: unknown[] = [];
@@ -60,7 +60,7 @@ describe('wire/error reporter', () => {
     },
   );
 
-  it('[OER-02] reports the defect with a cleanup error after gated cleanup drains', async () => {
+  it('[OER-02] [regression] reports the defect with a cleanup error after gated cleanup drains', async () => {
     const cleanupGate = gate();
     const reported: unknown[] = [];
     const defect = new Error('build defect');
@@ -99,7 +99,7 @@ describe('wire/error reporter', () => {
     expect(combined.suppressed).toBe(defect);
   });
 
-  it('[OER-03] reports a late value disposal rejection after the run received the build defect', async () => {
+  it('[OER-03] [regression] reports a late value disposal rejection after the run received the build defect', async () => {
     const lateGate = gate();
     const reported: unknown[] = [];
     const buildError = new Error('build failed');
@@ -125,7 +125,7 @@ describe('wire/error reporter', () => {
     expect(reported[0]).toBe(cleanupError);
   });
 
-  it('[OER-04] reports a provisional attempt disposal rejection after its build closes', async () => {
+  it('[OER-04] [regression] reports a provisional attempt disposal rejection after its build closes', async () => {
     const slowGate = gate();
     const brokenGate = gate();
     const reported: unknown[] = [];
@@ -175,7 +175,7 @@ describe('wire/error reporter', () => {
     ['typed failure', 'retry'],
     ['typed failure', 'keep'],
   ] as const)(
-    '[OER-05] reports an eager %s with %s once, by the first disposal',
+    '[OER-05] [regression] reports an eager %s with %s once, by the first disposal',
     async (kind, onBuildFailure) => {
       const error = new Error('eager failure');
       const reported: unknown[] = [];
@@ -202,7 +202,7 @@ describe('wire/error reporter', () => {
     },
   );
 
-  it('[OER-06] uses globalThis.reportError when it is a function', async () => {
+  it('[OER-06] [regression] uses globalThis.reportError when it is a function', async () => {
     const error = new Error('default report');
     const reported: unknown[] = [];
     setReportError((value: unknown) => {
@@ -217,7 +217,7 @@ describe('wire/error reporter', () => {
     expect(consoleError.mock.calls).toStrictEqual([]);
   });
 
-  it('[OER-07] uses console.error when globalThis.reportError is not a function', async () => {
+  it('[OER-07] [regression] uses console.error when globalThis.reportError is not a function', async () => {
     const error = new Error('console report');
     setReportError('not a function');
     const consoleError = rs.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -308,7 +308,7 @@ describe('wire/error reporter', () => {
     expect(reported).toStrictEqual([]);
   });
 
-  it('[OER-10] reports a sibling factory failure after the run has the first failure', async () => {
+  it('[OER-10] [regression] reports a sibling factory failure after the run has the first failure', async () => {
     const siblingGate = gate();
     const reported: unknown[] = [];
     const first = new Error('first factory failure');
@@ -334,7 +334,7 @@ describe('wire/error reporter', () => {
     expect(reported[0]).toBe(later);
   });
 
-  it('[OER-11] keeps outcomes when onError throws and reports both errors', async () => {
+  it('[OER-11] [regression] keeps outcomes when onError throws and reports both errors', async () => {
     const buildGate = gate();
     const original = new Error('abandoned build failure');
     const thrown = new Error('reporter threw');
@@ -369,7 +369,7 @@ describe('wire/error reporter', () => {
     expect(defaultReports[1]).toBe(thrown);
   });
 
-  it('[OER-12] reads the onError getter once and keeps the first reporter', async () => {
+  it('[OER-12] [regression] reads the onError getter once and keeps the first reporter', async () => {
     const firstReports: unknown[] = [];
     const laterReports: unknown[] = [];
     const error = new Error('getter report');
@@ -403,7 +403,7 @@ describe('wire/error reporter', () => {
     wire({ value: () => 1 }, { onError: 'report' });
   });
 
-  it('[OER-14] with keep, rebuilds after an abandoned build ends in a cleanup error', async () => {
+  it('[OER-14] [regression] with keep, rebuilds after an abandoned build ends in a cleanup error', async () => {
     const slowGate = gate();
     const reported: unknown[] = [];
     const cleanupError = new Error('abandoned cleanup failure');
