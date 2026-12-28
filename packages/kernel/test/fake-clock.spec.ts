@@ -6,6 +6,7 @@ import { early, flush } from './support/ops.ts';
 
 const MINUTE = 60_000;
 
+// eslint-disable-next-line @typescript-eslint/promise-function-async -- return the tracked sleep chain without an extra microtask
 function record(clock: FakeClock, ms: number, log: string[], name: string): Promise<void> {
   return early(
     clock.sleep(ms).then(() => {
@@ -115,7 +116,7 @@ describe('kernel/fake-clock', () => {
     const log: string[] = [];
     const due = record(clock, 100, log, 'due');
     const notDue = record(clock, 10 * MINUTE, log, 'not-due');
-    await clock.set(1_500);
+    await clock.setTime(1_500);
     await due;
     expect(clock.now()).toBe(1_500);
     expect(log).toEqual(['due']);
@@ -131,21 +132,26 @@ describe('kernel/fake-clock', () => {
     expect(clock.monotonic() - start).toBe(0);
     await clock.advance(1_000);
     expect(clock.monotonic() - start).toBe(1_000);
-    await clock.set(500);
+    await clock.setTime(500);
     expect(clock.now()).toBe(500);
     expect(clock.monotonic() - start).toBe(1_000);
-    await clock.set(1_000);
+    await clock.setTime(1_000);
     expect(clock.monotonic() - start).toBe(1_500);
   });
 
   it('[new] a start that is not finite and a movement that is invalid throw a RangeError', () => {
     expect(() => fakeClock({ now: Number.NaN })).toThrow(RangeError);
     const clock = fakeClock({ now: 42 });
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(-1)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() => clock.set(Number.NaN)).toThrow(RangeError);
-    expect(() => clock.set(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
+    expect(() => clock.setTime(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
+    expect(() => clock.setTime(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
   });
 
@@ -163,6 +169,7 @@ describe('kernel/fake-clock', () => {
   it('[new] a sleep of 0, below 0 or NaN never creates a virtual timer in either mode', async () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ now: 7, sleep: mode });
+      // eslint-disable-next-line @typescript-eslint/promise-function-async -- Promise.all observes the original tracked sleeps
       const sleeps = [0, -1, Number.NaN].map((ms) => early(clock.sleep(ms)));
       expect(clock.pending).toEqual([]);
       await Promise.all(sleeps);

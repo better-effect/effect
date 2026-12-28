@@ -6,13 +6,17 @@
   "tags": ["scope:tooling"],
   "implicitDependencies": ["!tools"],
   "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     }

@@ -6,6 +6,8 @@ export const SITE_TITLE = 'better-effect';
 export const REPOSITORY_URL = 'https://github.com/better-effect/effect';
 export const RELEASES_FEED_URL = `${REPOSITORY_URL}/releases.atom`;
 
+const LINT_RULES_ENTRY = { label: 'Lint rules', link: '/docs/rules/lint-rules/' };
+
 export default defineConfig({
   site: SITE_URL,
   integrations: [
@@ -15,7 +17,10 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub repository', href: REPOSITORY_URL },
         { icon: 'rss', label: 'Releases (Atom feed)', href: RELEASES_FEED_URL },
       ],
-      sidebar: [{ label: 'Start here', items: [{ slug: 'docs' }] }],
+      sidebar: [
+        { label: 'Start here', items: [{ slug: 'docs' }] },
+        { label: 'Reference', items: [LINT_RULES_ENTRY] },
+      ],
     }),
   ],
 });

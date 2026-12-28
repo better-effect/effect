@@ -12,7 +12,7 @@
 - Post the <fact>tracker.markers:answer</fact> marker on the work issue. Link the decision record.
 - When the answer names an issue that must close first, add it as a dependency of the work issue with <action>tracker:add-dependency</action>. The pick tool reads the dependencies, not the text of the answer.
 - Remove the wait on a person.
-- Move the issue to the state that the answer names (<fact>tracker.labels:swap</fact>).
+- Move the issue to the state that the answer names (<fact>tracker.labels:swap</fact>). This is the row `answer-moves`.
 
 </do>
 

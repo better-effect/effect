@@ -1,7 +1,9 @@
-import { unreachable } from '@better-effect/core';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import { benchmarkLines } from './report-benchmark.ts';
+import { summaryOf } from './report-summary.ts';
 import type { Ports } from './ports.ts';
 import {
   CONFIDENCES,
@@ -36,26 +38,15 @@ export type {
   TargetKind,
 } from './report-model.ts';
 
-function countBy<K extends string>(keys: readonly K[], values: readonly K[]): Record<K, number> {
-  const counts: Partial<Record<K, number>> = {};
-  for (const key of keys) counts[key] = 0;
-  for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
-  const isComplete = (candidate: Partial<Record<K, number>>): candidate is Record<K, number> =>
-    keys.every((key) => candidate[key] !== undefined);
-  return isComplete(counts) ? counts : unreachable('countBy lost a key');
-}
-
 const firstDifference = (...orders: readonly number[]): number =>
   orders.find((order) => order !== 0) ?? 0;
 
-function tally(values: readonly string[]): Record<string, number> {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return Object.fromEntries([...counts].toSorted(([a], [b]) => compare(a, b)));
+function uniqueSiteId(site: SiteInput, seen: Map<string, number>): string {
+  const position = `${site.file}:${String(site.line)}:${String(site.column)}`;
+  const count = (seen.get(position) ?? 0) + 1;
+  seen.set(position, count);
+  return count === 1 ? position : `${position}#${String(count)}`;
 }
-
-const siteId = (site: SiteInput): string =>
-  `${site.file}:${String(site.line)}:${String(site.column)}`;
 
 const missingRow = (site: SiteInput): MappingRow => ({
   row: { id: site.key, ref: '' },
@@ -66,10 +57,10 @@ const missingRow = (site: SiteInput): MappingRow => ({
   decisions: [],
 });
 
-function recordOf(site: SiteInput, row: MappingRow | undefined): SiteRecord {
+function recordOf(id: string, site: SiteInput, row: MappingRow | undefined): SiteRecord {
   const mapped = row ?? missingRow(site);
   return {
-    id: siteId(site),
+    id,
     line: site.line,
     column: site.column,
     from: site.from,
@@ -84,8 +75,12 @@ function recordOf(site: SiteInput, row: MappingRow | undefined): SiteRecord {
   };
 }
 
-function siteProblems(site: SiteInput, row: MappingRow | undefined, known: ReadonlySet<string>) {
-  const id = siteId(site);
+function siteProblems(
+  id: string,
+  site: SiteInput,
+  row: MappingRow | undefined,
+  known: ReadonlySet<string>,
+): string[] {
   const problems: string[] = [];
   if (row === undefined) problems.push(`site ${id}: no mapping entry for \`${site.key}\``);
   if (!known.has(site.file)) problems.push(`site ${id}: file is not in the scanned files`);
@@ -109,33 +104,6 @@ function fileRecords(
   }));
 }
 
-function summaryOf(
-  files: readonly FileRecord[],
-  sites: readonly SiteRecord[],
-  repairRounds: number,
-): MigrationReport['summary'] {
-  return {
-    files: files.length,
-    filesChanged: files.filter((file) => file.changed).length,
-    sites: sites.length,
-    byOutcome: countBy(
-      OUTCOMES,
-      sites.map((site) => site.outcome),
-    ),
-    byConfidence: countBy(
-      CONFIDENCES,
-      sites.map((site) => site.confidence),
-    ),
-    byTarget: countBy(
-      TARGETS,
-      sites.map((site) => site.to.kind),
-    ),
-    byGroup: tally(sites.map((site) => site.group)),
-    semantics: tally(sites.flatMap((site) => site.semantics)),
-    repairRounds,
-  };
-}
-
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
   return {
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
@@ -154,10 +122,12 @@ export function buildReport(parts: ReportParts): MigrationReport {
   );
   const known = new Set(parts.files.map((entry) => entry.file));
   const byFile = new Map<string, SiteRecord[]>();
+  const seen = new Map<string, number>();
   for (const site of sorted) {
     const row = parts.mapping[site.key];
-    problems.push(...siteProblems(site, row, known));
-    byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(site, row)]);
+    const id = uniqueSiteId(site, seen);
+    problems.push(...siteProblems(id, site, row, known));
+    byFile.set(site.file, [...(byFile.get(site.file) ?? []), recordOf(id, site, row)]);
   }
   const files = fileRecords(parts.files, byFile);
   const sites = files.flatMap((file) => file.sites);
@@ -377,7 +347,7 @@ export function renderMarkdown(report: MigrationReport): string {
 const finish = (text: string, filter?: (text: string) => string): string =>
   filter === undefined ? text : filter(text);
 
-export async function writeReport(
+export const writeReport = (
   dir: string,
   report: MigrationReport,
   ports: Ports,
@@ -385,10 +355,13 @@ export async function writeReport(
     readonly json: (text: string) => string;
     readonly markdown: (text: string) => string;
   },
-): Promise<{ readonly json: string; readonly markdown: string }> {
-  const json = join(dir, REPORT_DIR, 'report.json');
-  const markdown = join(dir, REPORT_DIR, 'report.md');
-  await writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json));
-  await writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown));
-  return { json, markdown };
-}
+): Op<{ readonly json: string; readonly markdown: string }> =>
+  op('writeReport')(async (ctx): Promise<{ readonly json: string; readonly markdown: string }> => {
+    const json = join(dir, REPORT_DIR, 'report.json');
+    const markdown = join(dir, REPORT_DIR, 'report.md');
+    await ctx.use(
+      writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json)),
+    );
+    await ctx.use(writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown)));
+    return { json, markdown };
+  });

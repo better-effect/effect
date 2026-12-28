@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -43,7 +44,7 @@ async function upgradeDeps(
   const dir = await makeProject(files);
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
-  const outcome = await applyDependencies(project, plan, portsWith(exec));
+  const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
   return { dir, outcome };
 }
 
@@ -72,7 +73,7 @@ describe('upgrade tooling cleanup', () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'effect-language-service patch', test: 'vitest run' }),
     });
-    expect(await scriptsOf(dir)).toEqual({ test: 'vitest run' });
+    expect(await scriptsOf(dir)).toStrictEqual({ test: 'vitest run' });
     expect(toolingOf(outcome)).toContainEqual(
       containing({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
     );
@@ -82,14 +83,14 @@ describe('upgrade tooling cleanup', () => {
     const { dir } = await upgradeDeps({
       'package.json': manifest({ setup: 'pnpm exec effect-language-service patch', a: 'b' }),
     });
-    expect(await scriptsOf(dir)).toEqual({ a: 'b' });
+    expect(await scriptsOf(dir)).toStrictEqual({ a: 'b' });
   });
 
   it('[tooling] the binary segment of an && chain is stripped', async () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'husky && effect-language-service patch' }),
     });
-    expect(await scriptsOf(dir)).toEqual({ prepare: 'husky' });
+    expect(await scriptsOf(dir)).toStrictEqual({ prepare: 'husky' });
     expect(toolingOf(outcome)).toContainEqual(
       containing({
         kind: 'script-changed',
@@ -104,7 +105,9 @@ describe('upgrade tooling cleanup', () => {
     const { dir, outcome } = await upgradeDeps({
       'package.json': manifest({ prepare: 'effect-language-service patch || true' }),
     });
-    expect(await scriptsOf(dir)).toEqual({ prepare: 'effect-language-service patch || true' });
+    expect(await scriptsOf(dir)).toStrictEqual({
+      prepare: 'effect-language-service patch || true',
+    });
     expect(toolingOf(outcome)).toContainEqual(containing({ kind: 'script-left', name: 'prepare' }));
   });
 
@@ -137,7 +140,7 @@ describe('upgrade tooling cleanup', () => {
     });
     const text = await readFileText(dir, 'tsconfig.json');
     expect(text).not.toContain('plugins');
-    expect(JSON.parse(text)).toEqual({ compilerOptions: { strict: true } });
+    expect(JSON.parse(text)).toStrictEqual({ compilerOptions: { strict: true } });
   });
 
   it('[tooling] nothing changes without the tooling package', async () => {
@@ -148,7 +151,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await readFileText(dir, 'package.json')).toBe(original);
     expect(await readFileText(dir, 'tsconfig.json')).toBe(TSCONFIG_OTHER);
-    expect(toolingOf(outcome)).toEqual([]);
+    expect(toolingOf(outcome)).toStrictEqual([]);
   });
 
   it('[tooling] the install step does not see the removed script', async () => {
@@ -164,7 +167,7 @@ describe('upgrade tooling cleanup', () => {
     };
     const project = await projectInfo(dir);
     const plan = planDependencies(project, [], { kind: 'registry' }, { install: true });
-    await applyDependencies(project, plan, portsWith(exec));
+    await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(seen).toBeDefined();
     expect(seen).not.toContain('effect-language-service');
     expect(join(dir, 'package.json')).toContain(dir);

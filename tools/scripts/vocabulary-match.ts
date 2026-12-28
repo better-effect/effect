@@ -1,5 +1,4 @@
 import type {
-  AllowEntry,
   Finding,
   Occurrence,
   Scope,
@@ -72,24 +71,6 @@ export function findBanned(
     }
   }
   return [...found.values()].toSorted(comparePlace);
-}
-
-export function isLive(entry: AllowEntry, today: string): boolean {
-  return entry.expires >= today;
-}
-
-export function applyAllow(
-  findings: readonly Finding[],
-  allow: readonly AllowEntry[],
-  today: string,
-): { readonly reported: readonly Finding[]; readonly tolerated: readonly Finding[] } {
-  const live = allow.filter((entry) => isLive(entry, today));
-  const isTolerated = (finding: Finding): boolean =>
-    live.some((entry) => entry.path === finding.file && entry.names.includes(finding.name));
-  return {
-    reported: findings.filter((finding) => !isTolerated(finding)),
-    tolerated: findings.filter(isTolerated),
-  };
 }
 
 export function formatFinding(finding: Finding): string {

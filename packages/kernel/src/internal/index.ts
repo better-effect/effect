@@ -1,6 +1,10 @@
+export { startAbandonable } from './abandon.ts';
+export type { Abandonable } from './abandon.ts';
 export { FailSignal, isFailSignal } from './fail-signal.ts';
 export { checkMs, isAborted, linkAbort, monotonicNow, resolveContext } from './context.ts';
 export type { ResolvedContext } from './context.ts';
+export { cancellation } from './cancellation.ts';
+export type { Cancellation } from './cancellation.ts';
 export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';
 export { MAX_SYNC_DEPTH, invoke } from './invoke.ts';
 export { ENDING_SINK, reportEnding, rethrowDefect, withSink } from './ending.ts';

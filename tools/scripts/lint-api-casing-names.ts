@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
+import type { ApiEntry, ApiFinding, PublicApi } from './lint-api-types.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
 type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;
@@ -223,14 +223,18 @@ function namesOfEntry(
     .flatMap((exported) => namesOfExport(reader, entry, exported));
 }
 
-export function publicNames(api: PublicApi): readonly PublicName[] {
+export function publicNames(
+  api: PublicApi,
+  isPreferred: (found: PublicName) => boolean = () => true,
+): readonly PublicName[] {
   const reader: Reader = { root: api.root, checker: api.program.getTypeChecker() };
   const once = new Map<string, PublicName>();
   const listed = api.entries.flatMap((entry) =>
     namesOfEntry(reader, entry, api.program.getSourceFile(entry.file)),
   );
   for (const { key, found } of listed) {
-    if (!once.has(key)) once.set(key, found);
+    const kept = once.get(key);
+    if (kept === undefined || (!isPreferred(kept) && isPreferred(found))) once.set(key, found);
   }
   return [...once.values()];
 }

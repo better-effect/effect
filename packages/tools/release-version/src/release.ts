@@ -1,4 +1,5 @@
-import { ok } from '@better-effect/kernel';
+import { ok, op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { callRunner, runChangesetVersion } from './airlocks/changeset-process.ts';
 import {
   ALPHA_VERSION_PATTERN,
@@ -11,16 +12,16 @@ import {
   PRERELEASE_MODE,
   PRERELEASE_TAG,
 } from './constants.ts';
-import type { VersionRunner } from './constants.ts';
+import type { ReleaseTree, VersionRunner } from './constants.ts';
 import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
 import { majorChangesets, markdownFiles } from './changesets.ts';
 import { readVersionConstants, syncVersionConstants } from './literals.ts';
 import { members, readGroupVersion, readJson, writeManifestVersion } from './manifests.ts';
 import type { Member } from './manifests.ts';
-import { restoringOnFailure } from './restore.ts';
+import { restoringOnFailure, restoringOnFailureOf } from './restore.ts';
 
-function checkNeverCommits(root: string): Step<void> {
+function checkNeverCommits({ root }: ReleaseTree): Step<void> {
   const config = readJson(root, CONFIG_FILE);
   if (config.kind !== 'ok') return config;
   const { commit } = config.value;
@@ -31,7 +32,7 @@ function checkNeverCommits(root: string): Step<void> {
       );
 }
 
-function checkPrereleaseMode(root: string): Step<void> {
+function checkPrereleaseMode({ root }: ReleaseTree): Step<void> {
   const pre = readJson(root, PRE_FILE);
   if (pre.kind !== 'ok') return pre;
   const { mode, tag } = pre.value;
@@ -42,8 +43,8 @@ function checkPrereleaseMode(root: string): Step<void> {
       );
 }
 
-function checkLiterals(root: string, expected: string): Step<void> {
-  const constants = readVersionConstants(root);
+function checkLiterals(tree: ReleaseTree, expected: string): Step<void> {
+  const constants = readVersionConstants(tree);
   if (constants.kind !== 'ok') return constants;
   const wrong = constants.value.find((constant) => constant.version !== expected);
   return wrong === undefined
@@ -51,7 +52,7 @@ function checkLiterals(root: string, expected: string): Step<void> {
     : fail(`${wrong.file}: ${wrong.name} reads ${wrong.version}, expected ${expected}`);
 }
 
-function checkNoMajor(root: string): Step<void> {
+function checkNoMajor({ root }: ReleaseTree): Step<void> {
   const majors = majorChangesets(root);
   if (majors.kind !== 'ok') return majors;
   return majors.value.length === 0
@@ -61,8 +62,8 @@ function checkNoMajor(root: string): Step<void> {
       );
 }
 
-function checkGroupVersion(root: string): Step<void> {
-  const version = readGroupVersion(root);
+function checkGroupVersion(tree: ReleaseTree): Step<void> {
+  const version = readGroupVersion(tree);
   if (version.kind !== 'ok') return version;
   if (version.value === BOOTSTRAP_SOURCE_VERSION) {
     return fail(
@@ -72,49 +73,55 @@ function checkGroupVersion(root: string): Step<void> {
   if (!ALPHA_VERSION_PATTERN.test(version.value)) {
     return fail(`the group version ${version.value} is off the 0.1.0-alpha.N line`);
   }
-  return checkLiterals(root, version.value);
+  return checkLiterals(tree, version.value);
 }
 
-function checkReleaseStart(root: string): Step<void> {
+function checkReleaseStart(tree: ReleaseTree): Step<void> {
   for (const check of [checkNeverCommits, checkPrereleaseMode, checkNoMajor, checkGroupVersion]) {
-    const checked = check(root);
+    const checked = check(tree);
     if (checked.kind !== 'ok') return checked;
   }
   return ok(undefined);
 }
 
-export function releaseVersion(
-  root: string,
-  run: VersionRunner = runChangesetVersion,
-): Step<string> {
-  const started = checkReleaseStart(root);
-  if (started.kind !== 'ok') return started;
-  return restoringOnFailure(root, () => {
-    const ran = callRunner(run, root);
-    if (ran.kind !== 'ok') return ran;
-    const next = readGroupVersion(root);
-    if (next.kind !== 'ok') return next;
+const versioned = (tree: ReleaseTree, run: VersionRunner): Op<Step<string>> =>
+  op('changeset-version')(async () => {
+    const ran = callRunner(run, tree.root);
+    if (ran.kind !== 'ok') return Promise.resolve(ran);
+    const next = readGroupVersion(tree);
+    if (next.kind !== 'ok') return Promise.resolve(next);
     if (!ALPHA_VERSION_PATTERN.test(next.value)) {
-      return fail(
-        `changeset version produced ${next.value}, which is off the 0.1.0-alpha.N line; the tree is restored`,
+      return Promise.resolve(
+        fail(
+          `changeset version produced ${next.value}, which is off the 0.1.0-alpha.N line; the tree is restored`,
+        ),
       );
     }
-    const synced = syncVersionConstants(root, next.value);
-    return synced.kind === 'ok' ? ok(next.value) : synced;
+    const synced = syncVersionConstants(tree, next.value);
+    return Promise.resolve(synced.kind === 'ok' ? ok(next.value) : synced);
   });
-}
 
-function checkBootstrapStart(root: string): Step<readonly Member[]> {
-  const mode = checkPrereleaseMode(root);
+export const releaseVersion = (
+  tree: ReleaseTree,
+  run: VersionRunner = runChangesetVersion,
+): Op<Step<string>> =>
+  op('release-version')(async (ctx) => {
+    const started = checkReleaseStart(tree);
+    if (started.kind !== 'ok') return started;
+    return ctx.use(restoringOnFailureOf(tree, versioned(tree, run)));
+  });
+
+function checkBootstrapStart(tree: ReleaseTree): Step<readonly Member[]> {
+  const mode = checkPrereleaseMode(tree);
   if (mode.kind !== 'ok') return mode;
-  const consumed = markdownFiles(root, CONSUMED_DIR);
+  const consumed = markdownFiles(tree.root, CONSUMED_DIR);
   if (consumed.kind !== 'ok') return consumed;
   if (consumed.value.length > 0) {
     return fail(
       `consumed changesets exist, so a release has already run: ${consumed.value.join(', ')}`,
     );
   }
-  const group = members(root);
+  const group = members(tree);
   if (group.kind !== 'ok') return group;
   const moved = group.value.find((member) => member.version !== BOOTSTRAP_SOURCE_VERSION);
   if (moved !== undefined) {
@@ -122,19 +129,19 @@ function checkBootstrapStart(root: string): Step<readonly Member[]> {
       `${moved.file}: ${moved.name} reads ${moved.version}, the bootstrap starts from ${BOOTSTRAP_SOURCE_VERSION}`,
     );
   }
-  const literals = checkLiterals(root, BOOTSTRAP_SOURCE_VERSION);
+  const literals = checkLiterals(tree, BOOTSTRAP_SOURCE_VERSION);
   return literals.kind === 'ok' ? group : literals;
 }
 
-export function bootstrapAlpha(root: string): Step<readonly string[]> {
-  const group = checkBootstrapStart(root);
+export function bootstrapAlpha(tree: ReleaseTree): Step<readonly string[]> {
+  const group = checkBootstrapStart(tree);
   if (group.kind !== 'ok') return group;
-  return restoringOnFailure(root, () => {
+  return restoringOnFailure(tree, () => {
     for (const member of group.value) {
-      const written = writeManifestVersion(root, member.file, BOOTSTRAP_TARGET_VERSION);
+      const written = writeManifestVersion(tree.root, member.file, BOOTSTRAP_TARGET_VERSION);
       if (written.kind !== 'ok') return written;
     }
-    const sites = syncVersionConstants(root, BOOTSTRAP_TARGET_VERSION);
+    const sites = syncVersionConstants(tree, BOOTSTRAP_TARGET_VERSION);
     if (sites.kind !== 'ok') return sites;
     return ok([...group.value.map((member) => member.file), ...sites.value]);
   });

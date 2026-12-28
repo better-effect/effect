@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { readPackages, resolveMainEntry } from '../api-map-workspace.ts';
+import { readPackages, resolveMainEntry } from '../package-exports.ts';
 import { checkPages, planPages } from '../doc-pages.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');

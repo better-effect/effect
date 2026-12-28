@@ -11,6 +11,7 @@ import type { MigrationReport, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const EXPECTED_MARKDOWN = [
   '# be-codemod migration report',
@@ -102,7 +103,7 @@ describe('report', () => {
       expect(['high', 'medium', 'low']).toContain(site.confidence);
       expect(['exact', 'inferred', 'defaulted', 'fallback']).toContain(site.outcome);
     }
-    expect(sites.map((s) => s.id)).toEqual(['src/a.ts:3:5', 'src/a.ts:9:1', 'src/b.ts:2:1']);
+    expect(sites.map((s) => s.id)).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:9:1', 'src/b.ts:2:1']);
     expect(sites[1]).toMatchObject({
       group: 'MG-07',
       confidence: 'medium',
@@ -110,13 +111,36 @@ describe('report', () => {
       decisions: ['D-05'],
       row: { id: 'packages/effect/Effect#timeoutOrElse', ref: 'C08:20' },
     });
-    expect(validateReport(report)).toEqual([]);
+    expect(validateReport(report)).toStrictEqual([]);
   });
 
   it('[report] sites are ordered by file, line and column', () => {
     const one = buildReport(parts({ sites: [SLEEP, TIMEOUT, FORK] }));
     const two = buildReport(parts({ sites: [FORK, TIMEOUT, SLEEP] }));
-    expect(two).toEqual(one);
+    expect(two).toStrictEqual(one);
+  });
+
+  it('[SLN-11] a second row at the same position gets its own id', () => {
+    const report = buildReport(parts({ sites: [TIMEOUT, SLEEP, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:9:1']);
+    expect(validateReport(report)).toStrictEqual([]);
+  });
+
+  it('[SLN-12] the rows at one position are counted up, for each file on its own', () => {
+    const other: SiteInput = { ...FORK, line: 3, column: 5 };
+    const report = buildReport(parts({ sites: [other, SLEEP, { ...SLEEP }, { ...SLEEP }] }));
+    const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));
+    expect(ids).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:3:5#2', 'src/a.ts:3:5#3', 'src/b.ts:3:5']);
+  });
+
+  it('[SLN-13] a problem line names the one row that it is about', () => {
+    const lost: SiteInput = { ...SLEEP, key: 'Effect.noSuchThing' };
+    const report = buildReport(parts({ sites: [lost, { ...lost }] }));
+    expect(report.problems).toStrictEqual([
+      'site src/a.ts:3:5: no mapping entry for `Effect.noSuchThing`',
+      'site src/a.ts:3:5#2: no mapping entry for `Effect.noSuchThing`',
+    ]);
   });
 
   it('[report] the summary counts by outcome, confidence, target kind, group and rule', () => {
@@ -124,9 +148,9 @@ describe('report', () => {
     expect(summary.files).toBe(3);
     expect(summary.filesChanged).toBe(1);
     expect(summary.sites).toBe(3);
-    expect(summary.byOutcome).toEqual({ exact: 1, inferred: 1, defaulted: 0, fallback: 1 });
-    expect(summary.byConfidence).toEqual({ high: 1, medium: 1, low: 1 });
-    expect(summary.byTarget).toEqual({
+    expect(summary.byOutcome).toStrictEqual({ exact: 1, inferred: 1, defaulted: 0, fallback: 1 });
+    expect(summary.byConfidence).toStrictEqual({ high: 1, medium: 1, low: 1 });
+    expect(summary.byTarget).toStrictEqual({
       native: 1,
       'better-effect': 1,
       'added-package': 0,
@@ -135,8 +159,8 @@ describe('report', () => {
       generated: 0,
       deleted: 0,
     });
-    expect(summary.byGroup).toEqual({ 'MG-01': 1, 'MG-07': 1, 'MG-13': 1 });
-    expect(summary.semantics).toEqual({ 'SP-04': 1 });
+    expect(summary.byGroup).toStrictEqual({ 'MG-01': 1, 'MG-07': 1, 'MG-13': 1 });
+    expect(summary.semantics).toStrictEqual({ 'SP-04': 1 });
     expect(summary.repairRounds).toBe(1);
   });
 
@@ -144,7 +168,7 @@ describe('report', () => {
     const report = buildReport(parts());
     const fork = report.files.flatMap((file) => file.sites).find((s) => s.id === 'src/b.ts:2:1');
     expect(fork?.outcome).toBe('fallback');
-    expect(fork?.fallback).toEqual({ kind: 'F1', reason: 'no equivalent runtime' });
+    expect(fork?.fallback).toStrictEqual({ kind: 'F1', reason: 'no equivalent runtime' });
     const markdown = renderMarkdown(report);
     expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 F1 no equivalent runtime\n');
   });
@@ -169,13 +193,13 @@ describe('report', () => {
   it('[report] the report carries the schema version, tool name and check result', () => {
     const clean = buildReport(parts());
     expect(clean.schemaVersion).toBe(1);
-    expect(clean.tool).toEqual({
+    expect(clean.tool).toStrictEqual({
       name: '@better-effect/cli',
       version: '0.1.0',
       mappingsHash: 'abc123',
     });
     expect(clean.exitCode).toBe(0);
-    expect(clean.problems).toEqual([]);
+    expect(clean.problems).toStrictEqual([]);
     const dirty = buildReport(
       parts({
         check: {
@@ -219,22 +243,24 @@ describe('report', () => {
   it('[report] writing the report puts the JSON and the Markdown below be-migration', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const written = await writeReport('/p', report, portsWith(fs));
-    expect(written).toEqual({
+    const written = await valueOfOp(writeReport('/p', report, portsWith(fs)));
+    expect(written).toStrictEqual({
       json: `/p/${REPORT_DIR}/report.json`,
       markdown: `/p/${REPORT_DIR}/report.md`,
     });
-    expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
+    expect(JSON.parse(files.get(written.json) ?? 'null')).toStrictEqual(report);
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
   });
 
   it('[report] writing the report applies each text filter to its own file', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const written = await writeReport('/p', report, portsWith(fs), {
-      json: (text) => text.replaceAll('src/a.ts', 'JSON'),
-      markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
-    });
+    const written = await valueOfOp(
+      writeReport('/p', report, portsWith(fs), {
+        json: (text) => text.replaceAll('src/a.ts', 'JSON'),
+        markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
+      }),
+    );
     const jsonText = files.get(written.json) ?? '';
     const markdownText = files.get(written.markdown) ?? '';
     expect(jsonText).toContain('JSON');

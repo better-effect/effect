@@ -1,6 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import type { ApiEntry } from './lint-api-model.ts';
+import type { ApiEntry } from './lint-api-types.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
@@ -97,6 +97,7 @@ export function isValueExport(
 
 export interface EntryExport {
   readonly name: string;
+  readonly written: ts.Symbol;
   readonly target: ts.Symbol;
   readonly value: boolean;
 }
@@ -111,6 +112,7 @@ export function entryExports(
   if (moduleSymbol === undefined) return [];
   return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
     name: exported.name,
+    written: exported,
     target:
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
     value: isValueExport(checker, moduleSymbol, exported.name),

@@ -1,5 +1,5 @@
 import { NamedError } from '@better-effect/kernel';
 
-export class AllowListError extends NamedError('AllowListError')<{
+export class ExceptionsError extends NamedError('ExceptionsError')<{
   readonly message: string;
 }> {}

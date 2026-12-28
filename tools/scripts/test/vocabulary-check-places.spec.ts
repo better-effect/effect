@@ -14,7 +14,7 @@ import {
   INDEX,
   MCP_ERROR,
   RUN_OPTIONS,
-  V,
+  vocabularyOf,
   checkRoot,
   entry,
   find,
@@ -81,7 +81,7 @@ describe('finding names', () => {
       },
       hidden: {
         files: { 'src/index.ts': 'export const three = 3;\n' },
-        packageJson: {
+        manifest: {
           name: '@better-effect/hidden',
           private: true,
           exports: { './unstable': { '@better-effect/source': './src/index.ts' } },
@@ -112,7 +112,7 @@ describe('finding names', () => {
   });
 
   it('[V-15] an entry with an empty place list is for review only (valid)', async () => {
-    const vocabulary = V([MCP_ERROR]);
+    const vocabulary = vocabularyOf([MCP_ERROR]);
     const root = checkRoot({
       vocabulary,
       files: { [INDEX]: 'export class UnsupportedError {}\n' },
@@ -123,5 +123,48 @@ describe('finding names', () => {
     const done = await run(root);
     expect(done.code).toBe(0);
     expect(done.out).toContain('1 entries are review only');
+  });
+
+  it('[V-1239-5] [regression] a subpath finding names the line of its key in exports, also when an earlier value repeats the key (valid)', () => {
+    const root = makeRoot({
+      demo: {
+        files: {},
+        manifest: {
+          name: '@better-effect/demo',
+          description: './types',
+          publishConfig: { exports: { './types': './dist/types.js' } },
+          exports: { '.': './types', './types': './src/types.ts' },
+        },
+      },
+    });
+    const manifest = readFileSync(path.join(root, 'packages/demo/package.json'), 'utf8');
+    const line = lineOf(manifest, '"./types": "./src/types.ts"');
+    const types = entry('@better-effect/demo/types', [{ kind: 'subpath' }]);
+
+    expect(line).toBeGreaterThan(lineOf(manifest, './types'));
+    expect(places(find([types], subpathOccurrences(root)))).toEqual([
+      `packages/demo/package.json:${String(line)} @better-effect/demo/types`,
+    ]);
+  });
+
+  it('[V-1239-6] [regression] a fence under a list item is read from the content column of the item, with a tab or two spaces after the marker (valid)', () => {
+    const fence = ['       ```ts', '       class RunContext {}', '       ```', ''];
+    for (const item of ['1.\titem', '1.  item']) {
+      const text = [item, '', ...fence].join('\n');
+      expect(places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)))).toEqual([
+        'docs/guide.md:4 RunContext',
+      ]);
+    }
+  });
+
+  it('[V-1239-7] [regression] a top-level fence opens at three spaces, and at four spaces the block stays code (valid)', () => {
+    const found = (indent: string): readonly string[] => {
+      const lines = ['```ts', 'class RunContext {}', '```', ''];
+      const text = lines.map((line) => `${indent}${line}`).join('\n');
+      return places(find([RUN_OPTIONS], docOccurrences('docs/guide.md', text)));
+    };
+
+    expect(found('   ')).toEqual(['docs/guide.md:2 RunContext']);
+    expect(found('    ')).toEqual([]);
   });
 });

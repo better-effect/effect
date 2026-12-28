@@ -1,6 +1,6 @@
 # memo
 
-No summary yet.
+Caches the outcomes of an op factory under the key that `key` makes from its arguments.
 
 ```dts
 export declare function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {

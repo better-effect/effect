@@ -1,3 +1,5 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
@@ -36,10 +38,11 @@ function chain(start: string): string[] {
   return found;
 }
 
-async function realOf(path: string, ports: Ports): Promise<string> {
-  const real = await attempt(async () => ports.fs.realpath?.(path));
-  return real.kind === 'ok' ? (real.value ?? path) : path;
-}
+const realOf = (path: string, ports: Ports): Op<string> =>
+  op('realOf')(async (): Promise<string> => {
+    const real = await attempt(async () => ports.fs.realpath?.(path));
+    return real.kind === 'ok' ? (real.value ?? path) : path;
+  });
 
 async function gitRootOf(cwd: string, ports: Ports): Promise<string | undefined> {
   for (const dir of chain(cwd)) {
@@ -96,17 +99,19 @@ function filterOf(swaps: readonly Swap[], spelling: Spelling): (value: string) =
     });
 }
 
-export async function portableOf(
-  cwd: string,
-  ports: Ports,
-  before?: BeforeRoots,
-): Promise<Portable> {
-  const gitRoot = await gitRootOf(cwd, ports);
-  const root = gitRoot === undefined ? '' : posixOf(relative(gitRoot, cwd));
-  const swaps = swapsOf(cwd, await realOf(cwd, ports), await realOf(tmpdir(), ports), before);
-  return {
-    root: root === '' ? '.' : root,
-    text: filterOf(swaps, 'plain'),
-    scrubJson: filterOf(swaps, 'json'),
-  };
-}
+export const portableOf = (cwd: string, ports: Ports, before?: BeforeRoots): Op<Portable> =>
+  op('portableOf')(async (ctx): Promise<Portable> => {
+    const gitRoot = await gitRootOf(cwd, ports);
+    const root = gitRoot === undefined ? '' : posixOf(relative(gitRoot, cwd));
+    const swaps = swapsOf(
+      cwd,
+      await ctx.use(realOf(cwd, ports)),
+      await ctx.use(realOf(tmpdir(), ports)),
+      before,
+    );
+    return {
+      root: root === '' ? '.' : root,
+      text: filterOf(swaps, 'plain'),
+      scrubJson: filterOf(swaps, 'json'),
+    };
+  });

@@ -18,7 +18,6 @@ import {
   committedFiles,
   fixBatch,
   expectBytes,
-  noProgressLine,
   dogfoodLine,
   STRICT_ONLY,
   drive,
@@ -37,6 +36,12 @@ const SPEC_CONFIG = 'tsconfig.spec.json';
 const KERNEL_HELPER = 'packages/kernel/test/support/classifying-airlock.ts';
 
 const HELPER_SOURCE = 'export const classifyingAirlock = 0;\n';
+
+const COMPANION_PACKAGE = JSON.stringify({
+  name: 'fixture',
+  dependencies: { '@better-effect/core': '1.0.0' },
+  'better-effect': { companions: { [AIRLOCK_RULE]: [KERNEL_HELPER] } },
+});
 
 const HELPER_CHANGED = 'export const classifyingAirlock = 1;\n';
 
@@ -66,6 +71,7 @@ const AIRLOCK_AND_LATE = [
 const AIRLOCK_FIXED = 'export const subject = 1;\n';
 
 const AIRLOCK_FILES: Readonly<Record<string, string>> = {
+  'package.json': COMPANION_PACKAGE,
   [AIRLOCK_FILE]: AIRLOCK_SOURCE,
   [SPEC_CONFIG]: SPEC_BASE,
   [KERNEL_HELPER]: HELPER_SOURCE,
@@ -117,7 +123,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });
   });
 
-  it('[AG-24] a batch that turns a file into a link out of the project is dropped', async () => {
+  it('[AG-24] [regression] a batch that turns a file into a link out of the project is dropped', async () => {
     const outside = await makeProject({ 'out.ts': FIXED_SOURCE });
     const { dir, base, outcome, text } = await drive({
       act: async (request) => {
@@ -132,7 +138,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
         /outside (?:the )?project|symlink|symbolic link/i.test(line),
     );
     expect(refusedLink, text).toBe(true);
-    expect(text).not.toContain(noProgressLine(1));
+    expect(text).not.toContain('batch 1 stopped: no progress');
     expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toStrictEqual([
       1,
       base,
@@ -162,11 +168,11 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(outcome.lines).toContain(
       `check --fix: this batch may also change: ${KERNEL_HELPER}, ${SPEC_CONFIG}`,
     );
-    expect(outcome.lines).toContain(dogfoodLine([1, 0, 1, 0], STRICT_ONLY));
+    expect(outcome.lines).toContain(dogfoodLine([2, 0, 2, 0], STRICT_ONLY));
     expect([outcome.exitCode, requests.length, subjects(dir)]).toStrictEqual([
       0,
       1,
-      ['base', batchSubject(1, 1, 0)],
+      ['base', batchSubject(1, 2, 0)],
     ]);
     expect(committedFiles(dir).toSorted()).toStrictEqual([
       KERNEL_HELPER,
@@ -199,8 +205,8 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(requests[0]?.batch).toContain(`${AIRLOCK_FILE}:4: `);
     expect(requests[1]?.batch).toContain(`${AIRLOCK_FILE}:2: `);
     expect(requests[1]?.batch).not.toContain(`${AIRLOCK_FILE}:4: `);
-    expect(outcome.lines).toContain(dogfoodLine([2, 0, 1, 1], STRICT_ONLY));
-    expect(subjects(dir)).toStrictEqual(['base', batchSubject(2, 2, 1)]);
+    expect(outcome.lines).toContain(dogfoodLine([3, 0, 1, 2], STRICT_ONLY));
+    expect(subjects(dir)).toStrictEqual(['base', batchSubject(2, 3, 2)]);
     expect(existsSync(join(dir, SPEC_CONFIG))).toBe(false);
     await expectBytes(dir, { [AIRLOCK_FILE]: AIRLOCK_SOURCE });
   });

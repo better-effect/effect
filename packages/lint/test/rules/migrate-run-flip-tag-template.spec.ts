@@ -7,9 +7,9 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEADER = "import { Effect } from 'effect';";
 const FLIP = 'const e = await Effect.runPromise(Effect.flip(write));';
-const TAGGED = "const e = expectFailure(await run(write, {}), 'Boom');";
+const TAGGED = "const e = assertFailure(await run(write, {}), 'Boom');";
 const taggedWith = (literal: string): string =>
-  `const e = expectFailure(await run(write, {}), ${literal});`;
+  `const e = assertFailure(await run(write, {}), ${literal});`;
 const TAGLESS =
   "const e = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));";
 const FILENAME = 'src/sample.test.ts';

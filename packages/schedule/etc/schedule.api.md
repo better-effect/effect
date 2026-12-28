@@ -15,14 +15,47 @@ import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
-// @public (undocumented)
+// @public
+export const DEFAULT_EXPONENTIAL_FACTOR = 2;
+
+// @public
+export const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
+// @public
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
+// @public
+export function exponential(options: ExponentialOptions): Policy;
+
+// @public
+export interface ExponentialOptions {
+    // (undocumented)
+    readonly base: number;
+    // (undocumented)
+    readonly factor?: number;
+    // (undocumented)
+    readonly maxDelay?: number;
+}
+
+// @public
+export function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
+
+// @public
+export interface JitterRange {
+    // (undocumented)
+    readonly max: number;
+    // (undocumented)
+    readonly min: number;
+}
+
+// @public
+export function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Policy<E, A>;
 
 export { Policy }
 
 export { PolicyInfo }
 
-// @public (undocumented)
+// @public
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
 export { RetryDelay }
@@ -31,7 +64,7 @@ export { RetryOnError }
 
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //
-// @public (undocumented)
+// @public
 export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly times: number;
     readonly policy?: Policy<E, A>;
@@ -40,7 +73,7 @@ export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly policy: Policy<E, A>;
 });
 
-// @public (undocumented)
+// @public
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [] : [Extract<ErrorOf<O>, {
     readonly name: 'TimeoutLimitError';
 }>] extends [never] ? [] : O extends Idempotent ? [] : [markTheOpIdempotent: never];

@@ -18,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -137,7 +138,7 @@ async function migrate(source: string): Promise<{
 }> {
   const dir = await makeProject({ 'src/a.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
+  const result = await valueOfOp(runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts));
   return { marks: result.idempotentMarks ?? [], text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -229,13 +230,17 @@ describe('[report idempotent marks] upgrade', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       const written: unknown = JSON.parse(
         await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),

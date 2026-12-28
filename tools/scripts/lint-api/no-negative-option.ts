@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { isHidden, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const NO_NEGATIVE_OPTION_RULE = 'no-negative-option';
 export const NEGATED_PREFIX = /^(?:no|disable)[A-Z]/u;
