@@ -1,5 +1,5 @@
 import { signalRule } from '../lint-api-signals.ts';
-import type { SignalParameter, SignatureSite } from '../lint-api-signals.ts';
+import type { SignalParameter, SignatureSite } from '../lint-api-signals-sites.ts';
 import type { ApiFinding, ApiRule } from '../lint-api-types.ts';
 
 export const SIGNAL_IN_OPTIONS_RULE = 'signal-in-options';
