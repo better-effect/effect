@@ -1,12 +1,8 @@
 import type { Context, Fixer } from '@oxlint/plugins';
 import { asNode, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import {
-  declaredVariablesAt,
-  importedNames,
-  resolvesToImport,
-  scopeOf,
-} from '../../kit/imports.ts';
+import { importedNames, resolvesToImport, scopeOf } from '../../kit/imports.ts';
+import { declaredVariablesAt } from '../../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../../kit/ownership.ts';
 import { importRemoval } from '../no-platform-duplicate/edits.ts';
 import type { RunEnv } from './run-env.ts';
@@ -93,7 +89,10 @@ function mainRoot(callee: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
-function removableImport(context: Context, callee: NodeRecord): readonly [number, number][] {
+function removableImport(
+  context: Context,
+  callee: NodeRecord,
+): readonly (readonly [number, number])[] {
   const root = mainRoot(callee);
   if (root === undefined || programOf(root) === undefined || identifierName(root) === undefined) {
     return [];
@@ -198,11 +197,13 @@ export function runMainCheck(env: RunEnv): (record: NodeRecord) => boolean {
     const operand = pipeCallback(context, record);
     if (operand === undefined || args.length < 1) return false;
     if (isRecord(callee) && callee['type'] === 'Identifier' && args.length < 2) return false;
-    const callback = args.at(-1)!;
+    if (!isRecord(callee)) return false;
+    const callback = args.at(-1);
+    if (callback === undefined) return false;
     if (runMainLocal(context, callback) === undefined) return false;
     const innerArgs = args.slice(0, -1);
     const inner =
-      isRecord(callee) && callee['type'] === 'MemberExpression'
+      callee['type'] === 'MemberExpression'
         ? `${env.textOf(operand)}.pipe(${innerArgs.map(env.textOf).join(', ')})`
         : `${env.textOf(callee)}(${innerArgs.map(env.textOf).join(', ')})`;
     return report(record, callback, operand, `${env.emitted('runMain')}(${inner})`);
