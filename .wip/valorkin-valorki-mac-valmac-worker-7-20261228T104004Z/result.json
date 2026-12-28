@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261228T104004Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 17 of #454 addresses the four review findings on current main, including moved cases, additional callers, boundary conversions, DL-217 documentation and single-read deps. The plan folds #1248 and links the director’s scratch patches and per-spec rows.",
+  "verification": "Read #454, the round 16 verdict, #3733, #1248, #2681, decisions and current callers, specs, templates, kernel types, op, run, invoke, ending, core wrappers, retry, memo and wire. Op changes from (deps, ctx?) to one CallOptions<R>, required with deps when R needs them. Public run(op, deps, ctx) and Clock stay unchanged. Matching calls retain identity. Rebuilds avoid a second deps read. inputs/plan-base-check.txt exited 1 on nine stale paths. Reworked all nine at 6b4aaf607ce43634bd501821939efcc833093123. Director reruns the gate on handoff. inputs/changed-lint.txt exited 1 (26 files/8 findings). inputs/target-runs/*-tools-changed-lint.log files/findings: r1-1 78/12, r1-6 4/4, r2-3 84/8, r3-1 47/0, r3-3 84/2, final r4-1 RED 48/0 and r4-4 implementation 86/0. All zf-director:typecheck reports (r1-2, r2-1/4, r3-2/4, r4-2/5) exited 0, final pair with 18 projects via temporary references. inputs/test-report-*.md tests/failed: r1-3 132/37 expected RED, r1-4 132/0, r1-5 107/0, r1-7 46/0, r2-2 51/0, r2-5 93/0, r2-6 189/0, r2-7 142/0, r3-5 149/0, r3-6 214/0, r4-3 11/1 expected BK-08, r4-6 55/0 with manifest and generated readers. inputs/plan-proof.md prior copied-context mutation 1/1 expected. Trial groups overlap. Full PR, generation, docs and CI remain. Verified six body sizes and exact reconstruction of the final lint and typecheck patches.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/proof-1.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/proof-2.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/proof-3.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/worktree.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
