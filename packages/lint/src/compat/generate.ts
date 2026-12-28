@@ -24,14 +24,14 @@ export interface CompatPieceTexts {
   readonly docSection: string;
 }
 
-const NAME_DOC = [
+const NAME_DOC = Object.freeze([
   '/**',
   ' * The name of a rule that reports a kept Effect behaviour.',
   ' * @see https://better-effect.dev/api/lint/CompatRuleName',
   ' */',
-].join('\n');
+]).join('\n');
 
-const SHARED_FIELDS = [
+const SHARED_FIELDS = Object.freeze([
   "  kind: 'enforce',",
   "  goal: 'A kept Effect behaviour is reported until it is removed (DL-236)',",
   "  severity: 'warn',",
@@ -42,7 +42,7 @@ const SHARED_FIELDS = [
   "  host: Object.freeze(['oxlint'] as const),",
   "  status: 'built',",
   "  docRow: 'compat table (DL-236)',",
-];
+]);
 
 function quote(value: string): string {
   return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
@@ -146,51 +146,10 @@ export function generateCompat(input: CompatGenerateInput): CompatOutput {
 }
 
 function withoutComments(source: string): string {
-  const output = [...source];
-  let quoteCharacter = '';
-  let escaped = false;
-  let lineComment = false;
-  let blockComment = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index] ?? '';
-    const next = source[index + 1] ?? '';
-    if (lineComment) {
-      if (character === '\n') lineComment = false;
-      else output[index] = ' ';
-      continue;
-    }
-    if (blockComment) {
-      if (character === '*' && next === '/') {
-        output[index] = ' ';
-        output[index + 1] = ' ';
-        index += 1;
-        blockComment = false;
-      } else if (character !== '\n') {
-        output[index] = ' ';
-      }
-      continue;
-    }
-    if (quoteCharacter !== '') {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quoteCharacter) quoteCharacter = '';
-      continue;
-    }
-    if (character === '/' && next === '/') {
-      output[index] = ' ';
-      output[index + 1] = ' ';
-      index += 1;
-      lineComment = true;
-    } else if (character === '/' && next === '*') {
-      output[index] = ' ';
-      output[index + 1] = ' ';
-      index += 1;
-      blockComment = true;
-    } else if (character === "'" || character === '"' || character === '`') {
-      quoteCharacter = character;
-    }
-  }
-  return output.join('');
+  return source.replace(
+    /(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
+    (token) => (token.startsWith('/') ? token.replace(/[^\r\n]/gu, ' ') : token),
+  );
 }
 
 export function markerIDsIn(source: string): readonly string[] {

@@ -77,10 +77,6 @@ function hasFixPart(text: unknown): boolean {
   return at >= 0 && /[\p{L}\p{N}]/u.test(text.slice(at + 4));
 }
 
-/**
- * Lists each rule message of a plugin that does not say how to fix the problem.
- * @see https://better-effect.dev/api/lint/checkFixMessages
- */
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
   const found: FixMessageFinding[] = [];
   for (const [rule, definition] of Object.entries(plugin.rules)) {
