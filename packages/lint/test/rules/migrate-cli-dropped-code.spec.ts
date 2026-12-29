@@ -337,6 +337,85 @@ const invalid: readonly InvalidCase[] = [
     2,
     15,
   ),
+  unsupported(
+    '[migrate-cli][MC-23] a version that reads deps.version keeps the tree',
+    'deps.version',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'Command.run(app, { version: deps.version }).pipe(NodeRuntime.runMain);',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a version that reads a free deps keeps the tree',
+    'deps',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'Command.run(app, { version: deps }).pipe(NodeRuntime.runMain);',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a version that reads a block binding keeps the tree',
+    'tag',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      '{',
+      "  const tag = '1';",
+      '  Command.run(app, { version: tag }).pipe(NodeRuntime.runMain);',
+      '}',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a version that reads a block binding inside a call keeps the tree',
+    'format(tag)',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      '{',
+      "  const tag = '1';",
+      '  Command.run(app, { version: format(tag) }).pipe(NodeRuntime.runMain);',
+      '}',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a handler named args keeps the tree',
+    'args',
+    lines(
+      FLAG_IMPORT,
+      'const args = ({ color }) => { paint(color); };',
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, args);",
+    ),
+    3,
+    66,
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a handler named deps keeps the tree',
+    'deps',
+    lines(
+      FLAG_IMPORT,
+      'const deps = ({ color }) => { paint(color); };',
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, deps);",
+    ),
+    3,
+    66,
+  ),
+  unsupported(
+    '[migrate-cli][MC-23] a child referenced as deps keeps the tree',
+    'deps',
+    lines(
+      COMMAND_IMPORT,
+      "const deps = Command.make('deps', {}, () => {});",
+      "const app = Command.make('app').pipe(Command.withSubcommands([deps]));",
+    ),
+    3,
+    63,
+  ),
 ];
 
 runRuleCases(
