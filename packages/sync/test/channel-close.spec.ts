@@ -490,9 +490,11 @@ describe('sync/channel close', () => {
     expect(Object.keys(entry).toSorted()).toStrictEqual([
       'CHANNEL_DEFAULTS',
       'DEFAULT_IF_BUSY',
+      'DEFAULT_PERMITS',
       'GATE_DEFAULTS',
       'channel',
       'gate',
+      'semaphore',
       'taskMap',
       'taskSlot',
     ]);
