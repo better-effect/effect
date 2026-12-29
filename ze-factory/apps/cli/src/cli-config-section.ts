@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isArray, isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { AUTO_SIZE } from '@better-effect/zf-model';
 import type { PoolSize } from '@better-effect/zf-model';
@@ -8,9 +9,16 @@ export interface Section {
   readonly flag: (key: string, fallback: boolean) => boolean;
   readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
   readonly part: (key: string) => Section;
+  readonly list: <Item>(
+    key: string,
+    fallback: readonly Item[],
+    accept: Accept<Item>,
+  ) => readonly Item[];
+  readonly refuse: (key: string, why?: string) => void;
 }
 
 type Field<Value> = (at: Section, key: string) => Value;
+type Accept<Item> = (found: readonly unknown[]) => readonly Item[] | undefined;
 type Fields = Readonly<Record<string, Field<unknown>>>;
 type Values<Shape extends Fields> = {
   readonly [
@@ -78,6 +86,8 @@ export function sectionOf(source: unknown, path: string, problems: string[]): Se
       if (!isRecord(found)) problems.push(named(key));
       return sectionOf(isRecord(found) ? found : {}, named(key), problems);
     },
+    list: notImplemented,
+    refuse: notImplemented,
   };
 }
 
@@ -88,6 +98,11 @@ export function whole(fallback: number, options?: { readonly min?: number }): Fi
 export function flag(fallback: boolean): Field<boolean> {
   return (at, key) => at.flag(key, fallback);
 }
+
+const listField: <Item>(fallback: readonly Item[], accept: Accept<Item>) => Field<readonly Item[]> =
+  notImplemented;
+
+export { listField as list };
 
 export function optional<Value>(field: Field<Value>, omit?: Value): Field<Value | undefined> {
   return (at, key) => {
