@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { samplesOfPage } from '../../../../tools/scripts/doc-sample-blocks.ts';
+import { samplesOfPage } from '../../doc-samples/test/support/doc-sample-guide.ts';
 import { parsedText } from './support/source-scan.ts';
 
 const PAGE = path.resolve(import.meta.dirname, '../../../../docs/recipes/time-and-random.md');

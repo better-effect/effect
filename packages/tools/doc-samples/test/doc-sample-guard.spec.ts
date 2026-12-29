@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
-const GUARD = pathToFileURL(path.resolve(import.meta.dirname, '../doc-sample-guard.ts')).href;
+const GUARD = pathToFileURL(path.resolve(import.meta.dirname, '../src/doc-sample-guard.ts')).href;
 const REFUSED = 'doc-sample-guard: network connection refused (';
 const REFUSED_EXIT = 97;
 const SPAWN_TIMEOUT_MS = 30_000;

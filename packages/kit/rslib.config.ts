@@ -7,6 +7,7 @@ export default defineConfig({
   source: {
     entry: {
       cache: ['./src/cache.ts'],
+      config: ['./src/config.ts'],
       core: ['./src/core.ts'],
       schedule: ['./src/schedule.ts'],
       schema: ['./src/schema.ts'],

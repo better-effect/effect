@@ -1,9 +1,11 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { checkDocSamples } from '../../../../tools/scripts/docs-samples.ts';
+import { checkDocSamples } from '@better-effect/tools-doc-samples/docs-samples';
+import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
 import { REPOSITORY_ROOT } from '../src/index.ts';
 
+const SETTINGS_FILE = 'tools/config/doc-samples/doc-samples.json';
 const BUNDLE_FOLDER = 'docs/conversion/';
 const EXPORT_FOLDER = 'docs/migration/exports/';
 const PLACEHOLDER = /\b(?:op(?:<[^()]*>)?|traced|startActiveSpan)\(\s*(['"`])name\1/u;
@@ -35,7 +37,10 @@ describe('[DSC] op and span names in the conversion pages', () => {
   });
 
   it('[DSC-03] [regression] the docs sample check reads both conversion folders and finds no placeholder op name @DL-97', () => {
-    const { checked, findings } = checkDocSamples(REPOSITORY_ROOT);
+    const settings = docSampleSettingsOf(SETTINGS_FILE, REPOSITORY_ROOT);
+    expect(settings).toBeDefined();
+    if (settings === undefined) return;
+    const { checked, findings } = checkDocSamples(REPOSITORY_ROOT, settings.check);
     const placeholders = findings.filter(
       ({ file, rule }) =>
         rule === 'placeholder-op-name' &&
