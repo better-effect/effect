@@ -1,8 +1,12 @@
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv, env } from 'node:process';
+import { env } from 'node:process';
 import { fencedBlocks, sampleShapes } from './doc-sample-blocks.ts';
 import { REFERENCE_MARKER } from './doc-sample-model.ts';
+import { sampleCommandInputOf, startSampleCommand } from './sample-command.ts';
+import { sampleFiles } from './sample-files.ts';
+import type { SampleCheckSettings } from './settings.ts';
+import { EXIT_SETUP } from '@better-effect/tools-changed-files/exit-codes';
 import { BASE_FLAG, baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name' | 'wildcard-module-syntax';
@@ -18,13 +22,7 @@ export interface SampleReport {
   readonly findings: readonly SampleFinding[];
 }
 
-export const SAMPLE_PAGES: readonly string[] = [
-  'docs/**/*.md',
-  'packages/*/README.md',
-  'packages/*/docs/*.md',
-];
-
-export const SAMPLE_SOURCES: readonly string[] = ['docs/**/*.ts', 'docs/**/*.tsx'];
+const USAGE = 'usage: docs-samples --config <file> [<root>] [--base <ref>]';
 
 export const SAMPLE_LANGUAGES: ReadonlyMap<string, string> = new Map([
   ['ts', '.ts'],
@@ -37,36 +35,29 @@ export const SAMPLE_LANGUAGES: ReadonlyMap<string, string> = new Map([
   ['jsx', '.jsx'],
 ]);
 
-export const RESULT_KINDS: readonly string[] = ['ok', 'failure', 'defect', 'aborted'];
+export const RESULT_KINDS: readonly string[] = Object.freeze([
+  'ok',
+  'failure',
+  'defect',
+  'aborted',
+]);
 
-export const NAMED_BUILDERS: readonly string[] = ['op', 'traced'];
+export const NAMED_BUILDERS: readonly string[] = Object.freeze(['op', 'traced']);
 
 export const PLACEHOLDER_OP_NAME = 'name';
 
-export const RULE_MESSAGES: Readonly<Record<SampleRule, string>> = {
+export const RULE_MESSAGES: Readonly<Record<SampleRule, string>> = Object.freeze({
   'copied-result-switch':
     'a switch over all four result kinds is a copy: use use() in an op, unwrap() in a script or a test, or one edge helper such as toResponse',
   'placeholder-op-name': `"${PLACEHOLDER_OP_NAME}" is a placeholder: give the op a descriptive name, such as 'loadUser'`,
   'wildcard-module-syntax':
     "a wildcard import or export hides what the sample takes (DL-264): name each import and export, for example import { z } from 'zod/mini'",
-};
+});
 
 interface Sample {
   readonly name: string;
   readonly code: string;
   readonly offset: number;
-}
-
-function compareText(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
-function checkedFiles(root: string): readonly string[] {
-  return globSync([...SAMPLE_PAGES, ...SAMPLE_SOURCES], { cwd: root })
-    .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => !file.split('/').includes('node_modules'))
-    .toSorted(compareText);
 }
 
 function samplesOf(file: string, text: string): readonly Sample[] {
@@ -106,27 +97,31 @@ function fileFindings(root: string, file: string): readonly SampleFinding[] {
     .toSorted((left, right) => left.line - right.line);
 }
 
-export function checkDocSamples(root: string): SampleReport {
-  const checked = checkedFiles(root);
+export function checkDocSamples(root: string, settings: SampleCheckSettings): SampleReport {
+  const checked = sampleFiles(root, [...settings.pages, ...settings.sources]);
   return { checked, findings: checked.flatMap((file) => fileFindings(root, file)) };
 }
 
-function main(args: readonly string[]): number {
-  const root = args.find(
-    (arg) => !arg.startsWith('--') && args[args.indexOf(arg) - 1] !== BASE_FLAG,
+function main(args: readonly string[], cwd: string): number {
+  const input = sampleCommandInputOf(args, cwd);
+  if (input === undefined) {
+    console.error(USAGE);
+    return EXIT_SETUP;
+  }
+  const { settings, rest } = input;
+  const root = rest.find(
+    (arg) => !arg.startsWith('--') && rest[rest.indexOf(arg) - 1] !== BASE_FLAG,
   );
-  const folder = root ?? path.resolve(import.meta.dirname, '../..');
-  const { findings } = checkDocSamples(folder);
+  const folder = root ?? cwd;
+  const { findings } = checkDocSamples(folder, settings.check);
   return touchedGate({
     label: 'docs samples',
     findings,
     format: ({ file, line, rule }) => `${file}:${String(line)} ${rule}: ${RULE_MESSAGES[rule]}`,
     root: folder,
-    base: baseOf(args),
+    base: baseOf(rest),
     environment: env,
   });
 }
 
-if (argv[1] === import.meta.filename) {
-  process.exitCode = main(argv.slice(2));
-}
+startSampleCommand(import.meta.filename, main);
