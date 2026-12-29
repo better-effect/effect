@@ -3,7 +3,8 @@ import type { KeyValueStore } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { failureOf, reasonOf } from '../../kernel/test/support/ops.ts';
+import { reasonOf } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { observe } from '../../kernel/test/support/probes.ts';
 import { CircuitOpen, breaker } from '../src/index.ts';
 import type { BreakerRecord } from '../src/index.ts';
@@ -243,7 +244,7 @@ describe('schedule/breaker over a store', () => {
     });
     const wire = JSON.stringify(shared.map.get(KEY));
     expect(JSON.parse(wire)).toStrictEqual(shared.map.get(KEY));
-    const error = failureOf(await run(target, {}, { clock }));
+    const error = assertFailure(await run(target, {}, { clock }));
     if (!(error instanceof CircuitOpen)) return throwNow(new Error('expected a CircuitOpen'));
     expect(error.toJSON()).toStrictEqual({
       name: 'CircuitOpen',

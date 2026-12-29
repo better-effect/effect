@@ -5,7 +5,8 @@ import { decode, jsonSchema } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import type { JSONSchemaDocument } from '../src/types.ts';
 import { expectMutual, typeOnly } from './support/expect-type.ts';
-import { throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 import { withConverter } from './support/validators.ts';
 import { Plain } from './airlocks/zod-fixtures.ts';
@@ -94,7 +95,9 @@ describe('schema/json-schema', () => {
       // @ts-expect-error -- no JSON Schema interface, on purpose
       const thrown = await thrownBy(() => jsonSchema(Plain, options));
       ok(thrown instanceof TypeError);
-      expect(thrown.message).toContain('zod');
+      expect(thrown.message).toBe(
+        "jsonSchema: the 'zod' validator does not implement Standard JSON Schema",
+      );
     }
     typeOnly(() => {
       // @ts-expect-error -- zod/mini does not implement the Standard JSON Schema interface
@@ -130,7 +133,7 @@ describe('schema/json-schema', () => {
     const person = withConverter(() => ({ ...personShape }));
     const decoder = decode(person);
     expectMutual<typeof decoder, Decoder<unknown>>();
-    expect(valueOf(await run(decoder('x')))).toBe('x');
+    expect(assertOk(await run(decoder('x')))).toBe('x');
     expect(Reflect.get(jsonSchema(person), 'type')).toBe('object');
   });
 });

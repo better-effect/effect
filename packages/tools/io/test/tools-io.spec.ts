@@ -34,7 +34,7 @@ import {
   writeFile,
 } from '../src/index.ts';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { fixtureGit, isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const MISSING_NAME = 'absent';
@@ -76,7 +76,7 @@ describe('tools-io', () => {
   it('[ACL-90] readBytes gives the bytes of a file, even bytes that are no UTF-8 (valid)', () => {
     treeWith({ 'a.bin': '' });
     writeFileSync(path.join(root, 'a.bin'), Buffer.from(NOT_UTF8));
-    expect([...valueOf(readBytes(path.join(root, 'a.bin')))]).toStrictEqual([...NOT_UTF8]);
+    expect([...assertOk(readBytes(path.join(root, 'a.bin')))]).toStrictEqual([...NOT_UTF8]);
   });
 
   it('[ACL-90] readBytes of a missing file is a ToolIoError that holds ENOENT (invalid)', () => {
@@ -92,7 +92,7 @@ describe('tools-io', () => {
 
   it('[ACL-91] readText gives the text of a file (valid)', () => {
     treeWith({ 'a.txt': 'one line\n' });
-    expect(valueOf(readText(path.join(root, 'a.txt')))).toBe('one line\n');
+    expect(assertOk(readText(path.join(root, 'a.txt')))).toBe('one line\n');
   });
 
   it('[ACL-91] readText of a missing file keeps the system message and the thrown cause (invalid)', () => {
@@ -113,7 +113,7 @@ describe('tools-io', () => {
   });
 
   it('[ACL-92] parseJson gives the parsed value (valid)', () => {
-    expect(valueOf(parseJson('{"packages":["core"]}'))).toStrictEqual({ packages: ['core'] });
+    expect(assertOk(parseJson('{"packages":["core"]}'))).toStrictEqual({ packages: ['core'] });
   });
 
   it('[ACL-92] parseJson of broken text fails with the given message, or with the parser message that names JSON (invalid)', () => {
@@ -129,7 +129,7 @@ describe('tools-io', () => {
 
   it('[ACL-93] readJsonFile gives the parsed value of a JSON file (valid)', () => {
     treeWith({ 'data.json': '{"minTokens":50,"list":[1,2]}' });
-    expect(valueOf(readJsonFile(path.join(root, 'data.json')))).toStrictEqual({
+    expect(assertOk(readJsonFile(path.join(root, 'data.json')))).toStrictEqual({
       minTokens: 50,
       list: [1, 2],
     });
@@ -149,9 +149,9 @@ describe('tools-io', () => {
 
   it('[ACL-94] writeFile writes text and bytes (valid)', () => {
     const file = path.join(root, 'out.json');
-    valueOf(writeFile(file, '{"x":1}'));
+    assertOk(writeFile(file, '{"x":1}'));
     expect(readFileSync(file, 'utf8')).toBe('{"x":1}');
-    valueOf(writeFile(file, Buffer.from(NOT_UTF8)));
+    assertOk(writeFile(file, Buffer.from(NOT_UTF8)));
     expect([...readFileSync(file)]).toStrictEqual([...NOT_UTF8]);
   });
 
@@ -167,8 +167,8 @@ describe('tools-io', () => {
 
   it('[ACL-95] removePath removes a file and, with recursive, a folder with content (valid)', () => {
     treeWith({ 'gone.txt': 'x', 'tree/inner/b.txt': 'y' });
-    valueOf(removePath(path.join(root, 'gone.txt')));
-    valueOf(removePath(path.join(root, 'tree'), true));
+    assertOk(removePath(path.join(root, 'gone.txt')));
+    assertOk(removePath(path.join(root, 'tree'), true));
     expect(existsSync(path.join(root, 'gone.txt'))).toBe(false);
     expect(existsSync(path.join(root, 'tree'))).toBe(false);
   });
@@ -185,7 +185,7 @@ describe('tools-io', () => {
   });
 
   it('[ACL-96] makeDirectory creates a folder with its parents (valid)', () => {
-    valueOf(makeDirectory(path.join(root, 'a/b/c')));
+    assertOk(makeDirectory(path.join(root, 'a/b/c')));
     expect(entryKind(path.join(root, 'a/b/c')).kind).toBe('ok');
     expect(existsSync(path.join(root, 'a/b/c'))).toBe(true);
   });
@@ -220,6 +220,8 @@ describe('tools-io', () => {
     expect(valueOf(entryKind(path.join(root, 'a.txt')))).toBe('file');
     expect(valueOf(entryKind(path.join(root, 'inner')))).toBe('directory');
     expect(valueOf(entryKind(path.join(root, MISSING_NAME)))).toBe('missing');
+    expect(assertOk(entryKind(path.join(root, 'inner')))).toBe('directory');
+    expect(assertOk(entryKind(path.join(root, MISSING_NAME)))).toBe('missing');
   });
 
   it('[ACL-98] entryKind of a name that is too long is a failure with ENAMETOOLONG (invalid)', () => {
@@ -232,11 +234,11 @@ describe('tools-io', () => {
     treeWith({ 'a.txt': '', 'inner/b.txt': '' });
     symlinkSync(path.join(root, 'inner'), path.join(root, 'to-inner'));
     symlinkSync(path.join(root, 'nowhere'), path.join(root, 'dangling'));
-    expect(valueOf(entryKind(path.join(root, 'to-inner')))).toBe('link');
-    expect(valueOf(entryKind(path.join(root, 'to-inner'), true))).toBe('directory');
-    expect(valueOf(entryKind(path.join(root, 'dangling')))).toBe('link');
-    expect(valueOf(entryKind(path.join(root, 'dangling'), true))).toBe('missing');
-    expect(valueOf(entryKind(path.join(root, 'a.txt/x')))).toBe('missing');
+    expect(assertOk(entryKind(path.join(root, 'to-inner')))).toBe('link');
+    expect(assertOk(entryKind(path.join(root, 'to-inner'), true))).toBe('directory');
+    expect(assertOk(entryKind(path.join(root, 'dangling')))).toBe('link');
+    expect(assertOk(entryKind(path.join(root, 'dangling'), true))).toBe('missing');
+    expect(assertOk(entryKind(path.join(root, 'a.txt/x')))).toBe('missing');
   });
 
   it('[ACL-99] pathExists is true for a file and a folder (valid)', () => {
@@ -261,7 +263,7 @@ describe('tools-io', () => {
     treeWith({ 'a.txt': '', 'inner/b.txt': '' });
     symlinkSync(path.join(root, 'a.txt'), path.join(root, 'to-a'));
     expect(
-      valueOf(listEntries(root)).toSorted((left, right) => left.name.localeCompare(right.name)),
+      assertOk(listEntries(root)).toSorted((left, right) => left.name.localeCompare(right.name)),
     ).toStrictEqual([
       { name: 'a.txt', kind: 'file' },
       { name: 'inner', kind: 'directory' },
@@ -277,19 +279,19 @@ describe('tools-io', () => {
   it('[ACL-100] listEntries of a missing folder, of a dangling link and of a path below a file lists nothing (exceptional)', () => {
     treeWith({ 'a.txt': '' });
     symlinkSync(path.join(root, 'nowhere'), path.join(root, 'dangling'));
-    expect(valueOf(listEntries(path.join(root, MISSING_NAME)))).toStrictEqual([]);
-    expect(valueOf(listEntries(path.join(root, 'dangling')))).toStrictEqual([]);
-    expect(valueOf(listEntries(path.join(root, 'a.txt/x')))).toStrictEqual([]);
+    expect(assertOk(listEntries(path.join(root, MISSING_NAME)))).toStrictEqual([]);
+    expect(assertOk(listEntries(path.join(root, 'dangling')))).toStrictEqual([]);
+    expect(assertOk(listEntries(path.join(root, 'a.txt/x')))).toStrictEqual([]);
   });
 
   it('[ACL-101] git gives the output as bytes and runs in the given folder (valid)', () => {
     initRepo();
     expect(
-      valueOf(git(root, ['rev-parse', '--show-toplevel']))
+      assertOk(git(root, ['rev-parse', '--show-toplevel']))
         .toString('utf8')
         .trim(),
     ).toBe(root);
-    expect(valueOf(git(root, ['hash-object', '--stdin'], 'abc\n')).toString('utf8')).toMatch(
+    expect(assertOk(git(root, ['hash-object', '--stdin'], 'abc\n')).toString('utf8')).toMatch(
       /^[0-9a-f]{40}\n$/,
     );
   });
@@ -305,13 +307,13 @@ describe('tools-io', () => {
     initRepo();
     rs.stubEnv('GIT_DIR', path.join(root, 'elsewhere'));
     expect(
-      valueOf(git(root, ['rev-parse', '--show-toplevel']))
+      assertOk(git(root, ['rev-parse', '--show-toplevel']))
         .toString('utf8')
         .trim(),
     ).toBe(root);
     expect(REPOSITORY_LOCAL_VARIABLES).toContain('GIT_DIR');
     expect(GIT_OUTPUT_LIMIT).toBeGreaterThan(0);
-    expect(valueOf(git(root, ['ls-files', '--', '*.txt'])).toString('utf8')).toBe('');
+    expect(assertOk(git(root, ['ls-files', '--', '*.txt'])).toString('utf8')).toBe('');
   });
 
   it('[ACL-102] mapIoError keeps an ok result as it is (valid)', () => {
