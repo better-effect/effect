@@ -4,6 +4,30 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { checkScript, readRepoFile } from './support/ci-workflow-test-support.ts';
 
 const MANIFEST_ONLY_EXPORTS = { './package.json': './package.json' };
+const DEPENDENCY_KINDS = Object.freeze([
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+]);
+const OTHER_TEST_RUNNERS = Object.freeze([
+  '@jest/core',
+  '@playwright/test',
+  'ava',
+  'jasmine',
+  'jest',
+  'mocha',
+  'tap',
+  'uvu',
+  'vitest',
+]);
+
+function otherTestRunners(manifest: Readonly<Record<string, unknown>>): readonly string[] {
+  return DEPENDENCY_KINDS.flatMap((kind) => {
+    const dependencies = manifest[kind];
+    return isRecord(dependencies) ? Object.keys(dependencies) : [];
+  }).filter((name) => OTHER_TEST_RUNNERS.includes(name));
+}
 
 function readRepoJSON(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readRepoFile(file));
@@ -47,14 +71,13 @@ describe('docs CI repository wiring', () => {
     expect(target).toContain('"doc-samples"');
   });
 
-  it('[DOCI-06] acceptance DC-06: the recipes package is private and its test target uses Rstest with the empty case enabled', () => {
-    const manifestText = readRepoFile('packages/recipes/package.json');
+  it('[DOCI-06] [regression] acceptance DC-06: the recipes package is private and its test target uses Rstest with the empty case enabled', () => {
     const manifest = readRepoJSON('packages/recipes/package.json');
     expect(manifest).toMatchObject({ private: true });
     expect(manifest['exports']).toStrictEqual(MANIFEST_ONLY_EXPORTS);
     expect(manifest['main']).toBeUndefined();
     expect(manifest['bin']).toBeUndefined();
-    expect(manifestText).not.toContain('jest');
+    expect(otherTestRunners(manifest)).toStrictEqual([]);
     expect(readRepoJSON('packages/recipes/project.json')).toMatchObject({
       name: 'recipes',
       targets: {
@@ -65,6 +88,22 @@ describe('docs CI repository wiring', () => {
       },
     });
     expect(readRepoFile('packages/recipes/rstest.config.ts')).toContain('passWithNoTests: true');
+  });
+
+  it('[DOCI-3620-3] [regression] another test runner in any dependency kind is named, and a name that only holds a runner name is not', () => {
+    for (const kind of [
+      'dependencies',
+      'devDependencies',
+      'optionalDependencies',
+      'peerDependencies',
+    ] as const) {
+      expect(otherTestRunners({ [kind]: { zod: '4.1.0', vitest: '4.0.0' } })).toStrictEqual([
+        'vitest',
+      ]);
+    }
+    expect(
+      otherTestRunners({ devDependencies: { '@rstest/core': '0.5.0', 'jest-diff': '30.0.0' } }),
+    ).toStrictEqual([]);
   });
 
   it('[DOCI-07] acceptance DC-07: the private recipes package adds no public entry points', () => {
