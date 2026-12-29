@@ -246,4 +246,16 @@ describe('migrate rules keep comments', () => {
       unfixed(sweptRules, SCHEMA_BESIDE_DIVISION, lineComment),
     ]).toStrictEqual([[], []]);
   });
+
+  it('[migrate-cli][MK-02][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
+    const code = [
+      "import { Command, Flag } from 'effect/cli';",
+      "const/*keep*/app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+    ].join('\n');
+    const output = rewrite(sweptRules, { rule: 'migrate-cli', code }, code);
+    const comments = parsed(output)?.comments.filter((comment) => comment.value.trim() === 'keep');
+
+    expect(comments?.map((comment) => comment.value)).toStrictEqual(['keep']);
+    expect(output.includes('constapp')).toBe(false);
+  });
 });

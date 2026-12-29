@@ -368,6 +368,25 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-cli][MC-23] a grouped deps sequence stays grouped',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(Effect.provide((record(), AppLayer)), NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      RUN_IMPORT,
+      ...appOut(VERSIONED),
+      'await runCli(app((record(), AppLayer)));',
+    ),
+  },
+  {
     name: '[migrate-cli][MC-05][MCS-186] a merged platform layer keeps the tree',
     code: lines(
       "import { NodeRuntime, NodeServices } from '@effect/platform-node';",
