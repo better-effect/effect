@@ -52,6 +52,7 @@ function repairResult(
 function quietStages(log: string[]): Partial<UpgradeStages> {
   return {
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () =>
       Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
