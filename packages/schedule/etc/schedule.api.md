@@ -61,14 +61,14 @@ export function breaker(options?: BreakerOptions): <O extends AnyOp>(target: O) 
 // @public
 export const BREAKER_DEFAULTS: Readonly<{
     readonly failureThreshold: 5;
-    readonly open: 30000;
+    readonly cooldown: 30000;
     readonly halfOpenTrials: 1;
 }>;
 
 // @public
 export type BreakerOptions = {
     readonly failureThreshold?: number;
-    readonly open?: number;
+    readonly cooldown?: number;
     readonly halfOpenTrials?: number;
 } & ({
     readonly store?: undefined;
