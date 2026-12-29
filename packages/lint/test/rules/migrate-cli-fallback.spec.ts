@@ -266,6 +266,14 @@ const invalid: InvalidCase[] = [
     lines("import { defineCommand } from 'citty';", CLI_IMPORT, LEAF),
   ),
   unsupported(
+    '[migrate-cli][MC-09] [regression] an inline command in withSubcommands keeps the tree',
+    'Command.make',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app').pipe(Command.withSubcommands([Command.make('ship', {}, () => {})]));",
+    ),
+  ),
+  unsupported(
     '[migrate-cli][MC-10] an exported command is a reference across files and stays',
     'deploy',
     lines(CLI_IMPORT, `export ${LEAF}`),

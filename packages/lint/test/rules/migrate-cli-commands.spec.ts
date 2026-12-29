@@ -37,6 +37,15 @@ const valid: ValidCase[] = [
     ),
     filename: FILENAME,
   },
+  {
+    name: '[migrate-cli][MC-12] [regression] a citty file with only a flag is left unchanged',
+    code: lines(
+      "import { defineCommand } from 'citty';",
+      "import { Flag } from 'effect/cli';",
+      "const verbose = Flag.Boolean('verbose');",
+    ),
+    filename: FILENAME,
+  },
 ];
 
 const invalid: InvalidCase[] = [
