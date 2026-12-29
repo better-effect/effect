@@ -127,6 +127,51 @@ const invalid: readonly InvalidCase[] = [
     '...children',
     lines(COMMAND_IMPORT, ship('a', "'ship'"), 'const children = [a];', parent('[...children]')),
   ),
+  unsupported(
+    '[migrate-cli][MC-20] a number default on a string flag keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const token = Flag.String('token').pipe(Flag.withDefault(1));",
+      "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-20] a string default on a boolean flag keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withDefault(Flag.Boolean('color'), 'yes');",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-20] a literal default outside the listed values keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const mode = Flag.Literals('mode', ['fast', 'safe']).pipe(Flag.withDefault('slow'));",
+      "const app = Command.make('app', { mode }, ({ mode }) => { pick(mode); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-20] a default that is a call keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const token = Flag.String('token').pipe(Flag.withDefault(readToken()));",
+      "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-20] a number default on a positional keeps the tree',
+    'Argument.withDefault',
+    lines(
+      ARGUMENT_IMPORT,
+      "const target = Argument.String('target').pipe(Argument.withDefault(1));",
+      "const app = Command.make('app', { target }, ({ target }) => { open(target); });",
+    ),
+  ),
 ];
 
 runRuleCases(
