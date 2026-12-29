@@ -100,6 +100,7 @@ export function abortableStages(stages: UpgradeStages, signal: AbortSignal): Upg
   return {
     preflight: checked(stages.preflight),
     init: checked(stages.init),
+    appLayout: checked(stages.appLayout),
     codemod: checked(stages.codemod),
     compose: checked(stages.compose),
     generate: checked(stages.generate),
