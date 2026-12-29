@@ -3,19 +3,8 @@ import { CommitOutcomeUnknown, ConnectionFailed, ConstraintViolation } from './f
 import { DatabaseError, DatabaseTimeout, Deadlock } from './failures.ts';
 import { SerializationFailure, UniqueViolation } from './failures.ts';
 import { mssqlClassOf, mssqlRestVerdict, mssqlVerdict } from './mssql.ts';
-import {
-  CHECK,
-  CONNECTION,
-  DEADLOCK,
-  EXCLUSION,
-  FOREIGN_KEY,
-  NOT_NULL,
-  OTHER_CONSTRAINT,
-  SERIALIZATION,
-  TIMEOUT,
-  TRIGGER,
-  UNIQUE,
-} from './verdict.ts';
+import { CHECK, CONNECTION, DEADLOCK, EXCLUSION, FOREIGN_KEY, NOT_NULL } from './verdict.ts';
+import { OTHER_CONSTRAINT, SERIALIZATION, TIMEOUT, TRIGGER, UNIQUE } from './verdict.ts';
 import { nameIn, otherVerdict, ownValue, textOf, verdictOf } from './verdict.ts';
 import type { Rule, Verdict } from './verdict.ts';
 import type { ClassifyOptions, DatabaseFailure } from './failures.ts';
