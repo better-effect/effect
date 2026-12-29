@@ -127,19 +127,19 @@ The runner reads the team state before it writes a job order, and it writes it t
 
 ## The main-care job
 
-The main-care job reads the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
+The main-care job counts the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
 
 The seven rules:
 
-1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target>`. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
+1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target> <error>`. The error is the first error line in the order of the text, with its file and without its line number. A task that prints no such line gives only its name. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
 2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
-3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. A parent that still runs, or whose log is not read, holds the run back.
-4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause.
+3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. For a gate the task is enough, also with another error. A parent that still runs, or whose log is not read, holds the run back. The job reads the runs of 48 hours for this rule, so that a parent does not leave before its child.
+4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause. A new cause also needs a run that ended in the last two hours, so that a repaired cause gives no late issue. An older cause takes no run away from a newer one.
 5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
-6. **The issue of a cause.** An open P0 issue of a trusted author that names the test or the task in its title, or holds the line `queue-cause: <key>` in its body or in a trusted comment. The job reads the labelled issues before the count and again before a filing.
-7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once.
+6. **The issue of a cause.** An open P0 issue of a trusted author that names the test or the task in its title, or holds the line `queue-cause: <key>` in its body or in a trusted comment. An issue that a person lowered to another priority stays the issue of its cause: the line, or the title that the job gave it, is enough. The job reads the issues with `priority:P0` and with `scope:test` before the count and again before a filing.
+7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
 
-The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
 
 ## The beat of the start comment
 

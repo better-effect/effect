@@ -25,8 +25,8 @@ const SUMMARY_LINE: Readonly<RegExp> = Object.freeze(/^\s*Test Files/u);
 const FILE_END: Readonly<RegExp> = Object.freeze(
   /\.(?:ts|tsx|mts|json|jsonl|md|mdx|yml|yaml|astro|css|snap)$/u,
 );
+const ERROR_LINE: Readonly<RegExp> = Object.freeze(/^(\S+?):\d+:\d+\s+(\S.*)$/u);
 const REPEAT_STEP = 'Every job succeeded';
-const PATHS_MAX = 50;
 const TITLE_MAX = 80;
 const TASK_MAX = 200;
 
@@ -38,6 +38,7 @@ interface Found {
 interface Task {
   readonly name: string;
   readonly paths: Set<string>;
+  error: string | undefined;
   tests: number;
 }
 
@@ -48,7 +49,8 @@ interface Walk {
   depth: number;
 }
 
-const safe = (text: string, max: number): string => oneLineOf(text.replaceAll('`', "'"), max);
+const safe = (text: string, max: number): string =>
+  oneLineOf(text.replaceAll('`', "'"), max).trimEnd();
 
 const cleanOf = (line: string): string =>
   stripVTControlCharacters(line.replace(STAMP, '')).trimEnd();
@@ -61,9 +63,7 @@ function pathsIn(line: string): readonly string[] {
 }
 
 function addPaths(into: Set<string>, line: string): void {
-  for (const path of pathsIn(line)) {
-    if (into.size < PATHS_MAX) into.add(path);
-  }
+  for (const path of pathsIn(line)) into.add(path);
 }
 
 function foundOf(walk: Walk, named: NotedKey): Set<string> {
@@ -74,12 +74,23 @@ function foundOf(walk: Walk, named: NotedKey): Set<string> {
   return paths;
 }
 
-function testKeyOf(task: string, spec: string, title: string | undefined): NotedKey {
+function errorOf(line: string): string | undefined {
+  const [, file = '', text = ''] = ERROR_LINE.exec(line) ?? [];
+  return FILE_END.test(file) ? `${safe(file, TASK_MAX)} ${safe(text, TITLE_MAX)}` : undefined;
+}
+
+function testKeyOf(task: string, file: string, title: string | undefined): NotedKey {
+  const spec = safe(file, TASK_MAX);
   const parts = title?.split(' > ') ?? [];
   const id = parts.map((part) => TEST_ID.exec(part)?.[1]).findLast((found) => found !== undefined);
   const last = parts.at(-1);
   const named = last === undefined ? spec : `${spec} > ${safe(last, TITLE_MAX)}`;
-  return { key: `test ${task} ${id ?? named}`, kind: 'test', task, id };
+  return { key: `test ${task} ${id ?? named}`, kind: 'test', task, id, spec };
+}
+
+function noteError(task: Task, line: string): void {
+  const error = errorOf(line);
+  if (error !== undefined && (task.error === undefined || error < task.error)) task.error = error;
 }
 
 function closeTask(walk: Walk): void {
@@ -88,10 +99,11 @@ function closeTask(walk: Walk): void {
   walk.test = undefined;
   if (task === undefined || task.tests > 0) return;
   const named: NotedKey = {
-    key: `gate ${task.name}`,
+    key: ['gate', task.name, task.error].filter((part) => part !== undefined).join(' '),
     kind: 'gate',
     task: task.name,
     id: undefined,
+    spec: undefined,
   };
   const paths = foundOf(walk, named);
   for (const path of task.paths) paths.add(path);
@@ -100,7 +112,7 @@ function closeTask(walk: Walk): void {
 function openTask(walk: Walk, line: string): void {
   const name = FAILED_TASK.exec(line)?.[1];
   if (name === undefined) return;
-  walk.task = { name: safe(name, TASK_MAX), paths: new Set(), tests: 0 };
+  walk.task = { name: safe(name, TASK_MAX), paths: new Set(), error: undefined, tests: 0 };
   walk.depth = 1;
 }
 
@@ -116,12 +128,20 @@ function inTask(walk: Walk, task: Task, line: string): void {
     task.tests += 1;
     walk.test = foundOf(walk, testKeyOf(task.name, failed[1] ?? '', failed[2]));
   } else if (SUMMARY_LINE.test(line)) walk.test = undefined;
+  noteError(task, line);
   addPaths(walk.test ?? task.paths, line);
 }
 
 function stepKeyOf(step: string): FailedKey {
   const name = safe(step.split(' (')[0] ?? '', TASK_MAX);
-  return { key: `step ${name}`, kind: 'step', task: name, id: undefined, paths: [] };
+  return {
+    key: `step ${name}`,
+    kind: 'step',
+    task: name,
+    id: undefined,
+    spec: undefined,
+    paths: [],
+  };
 }
 
 export function failedKeysOf(log: string, step: string): readonly FailedKey[] {

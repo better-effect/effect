@@ -12,10 +12,16 @@ const KINDS: readonly FailedKind[] = Object.freeze(['test', 'gate', 'step']);
 
 function keyOf(value: unknown): NotedKey | undefined {
   if (!isRecord(value)) return undefined;
-  const { key, task, id } = value;
+  const { key, task, id, spec } = value;
   const kind = KINDS.find((each) => each === value['kind']);
   if (!isString(key) || !isString(task) || kind === undefined) return undefined;
-  return { key, kind, task, id: isString(id) ? id : undefined };
+  return {
+    key,
+    kind,
+    task,
+    id: isString(id) ? id : undefined,
+    spec: isString(spec) ? spec : undefined,
+  };
 }
 
 function noteOf(value: unknown): RunNote | undefined {
@@ -34,6 +40,14 @@ export function notesOf(value: unknown): ReadonlyMap<number, RunNote> {
   return new Map(read.map((note) => [note.id, note]));
 }
 
-export function storedNotes(notes: ReadonlyMap<number, RunNote>): object {
-  return { version: VERSION, notes: [...notes.values()] };
+export function missedOf(value: unknown): ReadonlySet<number> {
+  if (!isRecord(value) || !isArray(value['missed'])) return new Set();
+  return new Set(value['missed'].filter(isNumber));
+}
+
+export function storedNotes(
+  notes: ReadonlyMap<number, RunNote>,
+  missed: ReadonlySet<number>,
+): object {
+  return { version: VERSION, notes: [...notes.values()], missed: [...missed] };
 }

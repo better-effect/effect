@@ -5,6 +5,7 @@ import type { RunNote } from './run-notes.ts';
 export const CAUSE_PULLS = 3;
 export const CAUSE_WINDOW_MS = 86_400_000;
 export const CAUSE_FRESH_MS = 7_200_000;
+export const RUNS_READ_MS = 2 * CAUSE_WINDOW_MS;
 export const KEYS_PER_CAUSE = 100;
 
 export interface Counted {
@@ -33,9 +34,12 @@ export interface SharedCause {
   readonly pulls: readonly number[];
 }
 
-export function isRecentFailure(run: MergeGroupRun, now: number): boolean {
+function isRecentFailure(run: MergeGroupRun, now: number): boolean {
   return run.state === 'failed' && Date.parse(run.startedAt) >= now - CAUSE_WINDOW_MS;
 }
+
+const chainKeyOf = ({ key, kind, task }: NotedKey): string =>
+  kind === 'gate' ? `gate ${task}` : key;
 
 function inheritedBy(
   run: MergeGroupRun,
@@ -51,7 +55,7 @@ function inheritedBy(
     if (parent.state === 'failed') {
       const note = notes.get(parent.id);
       if (note === undefined) return undefined;
-      for (const { key } of note.keys) inherited.add(key);
+      for (const key of note.keys) inherited.add(chainKeyOf(key));
     }
     parent = byHead.get(parent.baseSha);
   }
@@ -65,7 +69,7 @@ export function countedRunsOf({ runs, notes, now }: RunsInput): readonly Counted
     if (!isRecentFailure(run, now) || note?.outside !== true) return [];
     const inherited = inheritedBy(run, byHead, notes);
     if (inherited === undefined) return [];
-    const keys = note.keys.filter(({ key, kind }) => kind !== 'step' && !inherited.has(key));
+    const keys = note.keys.filter((key) => key.kind !== 'step' && !inherited.has(chainKeyOf(key)));
     return keys.length === 0 ? [] : [{ run, keys }];
   });
 }
@@ -102,12 +106,9 @@ function knownCauses(live: readonly Counted[], known: ReadonlyMap<string, number
   const held = new Map<number, Counted[]>();
   const rest: Counted[] = [];
   for (const each of live) {
-    const issues = each.keys.flatMap(({ key }) => known.get(key) ?? []);
-    if (issues.length === 0) rest.push(each);
-    else {
-      const issue = Math.min(...issues);
-      held.set(issue, [...(held.get(issue) ?? []), each]);
-    }
+    const issue = [...known].find(([key]) => each.keys.some((own) => own.key === key))?.[1];
+    if (issue === undefined) rest.push(each);
+    else held.set(issue, [...(held.get(issue) ?? []), each]);
   }
   const causes = [...held].flatMap(([issue, runs]) => {
     const own = runs.flatMap(({ keys }) => keys).filter(({ key }) => known.get(key) === issue);
@@ -117,7 +118,13 @@ function knownCauses(live: readonly Counted[], known: ReadonlyMap<string, number
   return { causes, rest };
 }
 
-function topKeyOf(rest: readonly Counted[]): NotedKey | undefined {
+const isFresh = (run: MergeGroupRun, now: number): boolean =>
+  Date.parse(run.endedAt ?? run.startedAt) >= now - CAUSE_FRESH_MS;
+
+function topKeyOf(rest: readonly Counted[], now: number): NotedKey | undefined {
+  const fresh = new Set(
+    rest.filter(({ run }) => isFresh(run, now)).flatMap(({ keys }) => keys.map(({ key }) => key)),
+  );
   const pulls = new Map<string, { readonly key: NotedKey; readonly seen: Set<number> }>();
   for (const { run, keys } of rest) {
     for (const key of keys) {
@@ -127,18 +134,23 @@ function topKeyOf(rest: readonly Counted[]): NotedKey | undefined {
     }
   }
   return [...pulls.values()]
-    .filter(({ seen }) => seen.size >= CAUSE_PULLS)
+    .filter(({ key, seen }) => seen.size >= CAUSE_PULLS && fresh.has(key.key))
     .toSorted((a, b) =>
       a.seen.size === b.seen.size ? byText(a.key, b.key) : b.seen.size - a.seen.size,
     )[0]?.key;
 }
 
-export function sharedCausesOf({ counted, known, repaired }: CauseInput): readonly SharedCause[] {
+export function sharedCausesOf({
+  counted,
+  known,
+  repaired,
+  now,
+}: CauseInput): readonly SharedCause[] {
   const live = counted.flatMap((each) => afterRepair(each, repaired));
   const { causes, rest } = knownCauses(live, known);
   const found = [...causes];
   let left = rest;
-  for (let top = topKeyOf(left); top !== undefined; top = topKeyOf(left)) {
+  for (let top = topKeyOf(left, now); top !== undefined; top = topKeyOf(left, now)) {
     const { key } = top;
     const holds = ({ keys }: Counted): boolean => keys.some((each) => each.key === key);
     found.push(causeOf(left.filter(holds), top, undefined));

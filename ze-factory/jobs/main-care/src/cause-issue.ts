@@ -11,7 +11,9 @@ import type { NotedKey } from './failed-run.ts';
 
 export const RIGHT = 'file-p0';
 export const CAUSE_LABEL = 'priority:P0';
-const LABELS: readonly string[] = Object.freeze([CAUSE_LABEL, 'scope:tools', 'scope:test']);
+const TEST_LABEL = 'scope:test';
+const LABELS: readonly string[] = Object.freeze([CAUSE_LABEL, 'scope:tools', TEST_LABEL]);
+const TITLE_END = 'fails the merge queue';
 const LINE = 'queue-cause:';
 const RELATED_MAX = 5;
 
@@ -27,13 +29,20 @@ type ByKey = (
   keys: readonly NotedKey[],
 ) => Op<ReadonlyMap<string, number>, TrackerError>;
 
+const isUrgent = ({ labels }: LabelledIssue): boolean => labels.includes(CAUSE_LABEL);
+const isCause = (row: LabelledIssue): boolean => isUrgent(row) || row.title.endsWith(TITLE_END);
+
 export function causeRows(ports: IssuePorts): Op<readonly LabelledIssue[], TrackerError> {
   return op<{ errors: TrackerError }>('main-care-causes')(async (ctx) => {
     const since = isoOf(ports.clock.now() - CAUSE_WINDOW_MS);
-    const rows = await ctx.use(ports.tracker.issuesWithLabel(CAUSE_LABEL, since));
-    return rows
-      .filter((row) => row.trusted && row.labels.includes(CAUSE_LABEL))
-      .toSorted((a, b) => a.number - b.number);
+    const rows = new Map<number, LabelledIssue>();
+    for (const label of [CAUSE_LABEL, TEST_LABEL]) {
+      for (const row of await ctx.use(ports.tracker.issuesWithLabel(label, since))) {
+        if (row.trusted && row.labels.includes(label)) rows.set(row.number, row);
+      }
+    }
+    const byNumber = [...rows.values()].toSorted((a, b) => a.number - b.number);
+    return [...byNumber.filter(isUrgent), ...byNumber.filter((row) => !isUrgent(row))];
   });
 }
 
@@ -41,12 +50,13 @@ function termOf({ id, kind, task }: NotedKey): string | undefined {
   return id ?? (kind === 'gate' ? task : undefined);
 }
 
-function namesTerm(title: string, key: NotedKey): boolean {
-  const term = termOf(key);
+function holdsWord(text: string, term: string | undefined): boolean {
   if (term === undefined) return false;
   const escaped = term.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
-  return new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, 'u').test(title);
+  return new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, 'u').test(text);
 }
+
+const namesTerm = (title: string, key: NotedKey): boolean => holdsWord(title, termOf(key));
 
 const lineOf = (key: NotedKey): string => `${LINE} \`${key.key}\``;
 
@@ -57,8 +67,23 @@ function holdsLine(text: string, key: NotedKey): boolean {
 
 function namedIn(rows: readonly LabelledIssue[], key: NotedKey): LabelledIssue | undefined {
   return (
-    rows.find((row) => namesTerm(row.title, key)) ?? rows.find((row) => holdsLine(row.body, key))
+    rows.find((row) => isCause(row) && namesTerm(row.title, key)) ??
+    rows.find((row) => holdsLine(row.body, key))
   );
+}
+
+function saidOn(
+  ports: IssuePorts,
+  number: number,
+  keys: readonly NotedKey[],
+): Op<readonly NotedKey[], TrackerError> {
+  return op<{ errors: TrackerError }>('main-care-said')(async (ctx) => {
+    if (keys.length === 0) return [];
+    const bodies = (await ctx.use(ports.tracker.comments(number)))
+      .filter(({ trusted, body }) => trusted && body.startsWith(LINE))
+      .map(({ body }) => body);
+    return keys.filter((key) => bodies.some((body) => holdsLine(body, key)));
+  });
 }
 
 export const openIssueOf: ByKey = (ports, rows, keys) =>
@@ -69,21 +94,14 @@ export const openIssueOf: ByKey = (ports, rows, keys) =>
       const row = namedIn(open, key);
       if (row !== undefined) found.set(key.key, row.number);
     }
-    const left = keys.filter(({ key }) => !found.has(key));
-    if (left.length === 0) return found;
-    const named = new Set(found.values());
-    for (const { number } of open.filter((row) => !named.has(row.number))) {
-      const comments = await ctx.use(ports.tracker.comments(number));
-      const bodies = comments
-        .filter(({ trusted, body }) => trusted && body.startsWith(LINE))
-        .map(({ body }) => body);
-      for (const key of left) {
-        if (!found.has(key.key) && bodies.some((body) => holdsLine(body, key))) {
-          found.set(key.key, number);
-        }
+    for (const row of open) {
+      const left = keys.filter(({ key }) => !found.has(key));
+      if (!isCause(row) && !left.some((key) => namesTerm(row.title, key))) continue;
+      for (const { key } of await ctx.use(saidOn(ports, row.number, left))) {
+        found.set(key, row.number);
       }
     }
-    return found;
+    return new Map(open.flatMap((row) => [...found].filter(([, number]) => number === row.number)));
   });
 
 function mergedAtOf(ports: IssuePorts, issue: number): Op<number, TrackerError> {
@@ -97,13 +115,13 @@ function mergedAtOf(ports: IssuePorts, issue: number): Op<number, TrackerError> 
 export const repairOf: ByKey = (ports, rows, keys) =>
   op<{ errors: TrackerError }>('main-care-repairs')(async (ctx) => {
     const repaired = new Map<string, number>();
-    const times = new Map<number, number>();
     for (const row of rows.filter(({ open }) => !open)) {
-      for (const key of keys.filter((each) => namedIn([row], each) !== undefined)) {
-        const at = times.get(row.number) ?? (await ctx.use(mergedAtOf(ports, row.number)));
-        times.set(row.number, at);
-        repaired.set(key.key, Math.max(at, repaired.get(key.key) ?? 0));
-      }
+      const named = keys.filter((key) => namedIn([row], key) !== undefined);
+      const left = isCause(row) ? keys.filter((key) => !named.includes(key)) : [];
+      const held = [...named, ...(await ctx.use(saidOn(ports, row.number, left)))];
+      if (held.length === 0) continue;
+      const at = await ctx.use(mergedAtOf(ports, row.number));
+      for (const { key } of held) repaired.set(key, Math.max(at, repaired.get(key) ?? 0));
     }
     return repaired;
   });
@@ -127,22 +145,41 @@ function criteriaOf({ main }: SharedCause): readonly string[] {
   ];
 }
 
-function relatedOf(ports: IssuePorts, key: NotedKey): Op<readonly string[]> {
+function relatedOf(ports: IssuePorts, key: NotedKey): Op<readonly number[]> {
   return op('main-care-related')(async (ctx) => {
     const read = await ctx.use(attempt(ports.board(ports.clock.now())));
     if (read.kind !== 'ok') return [];
-    const found = read.value.board.issues
-      .filter(({ title }) => namesTerm(title, key))
-      .slice(0, RELATED_MAX)
-      .map(({ number }) => `#${String(number)}`);
-    return found.length === 0 ? [] : [`Related: ${found.join(' ')}`, ''];
+    const { issues } = read.value.board;
+    const found = [
+      ...issues.filter(({ title }) => namesTerm(title, key)),
+      ...issues.filter(({ title, body }) => holdsWord(`${title}\n${body}`, key.spec)),
+      ...issues.filter(({ body }) => holdsWord(body, key.id)),
+    ];
+    return [...new Set(found.map(({ number }) => number))].slice(0, RELATED_MAX);
   });
 }
 
-function newIssue(ports: IssuePorts, cause: SharedCause): Op<number, TrackerError> {
+function loweredOf(
+  ports: IssuePorts,
+  related: readonly number[],
+  key: NotedKey,
+): Op<number | undefined, TrackerError> {
+  return op<{ errors: TrackerError }>('main-care-lowered')(async (ctx) => {
+    for (const number of related) {
+      if ((await ctx.use(saidOn(ports, number, [key]))).length > 0) return number;
+    }
+    return undefined;
+  });
+}
+
+function newIssue(
+  ports: IssuePorts,
+  cause: SharedCause,
+  related: readonly number[],
+): Op<number, TrackerError> {
   return op<{ errors: TrackerError }>('main-care-file')(async (ctx) => {
     const { task, id } = cause.main;
-    const related = await ctx.use(relatedOf(ports, cause.main));
+    const others = related.map((number) => `#${String(number)}`).join(' ');
     const body = [
       `The merge queue failed for ${String(cause.pulls.length)} pull requests on one cause outside each of them.`,
       '',
@@ -150,44 +187,53 @@ function newIssue(ports: IssuePorts, cause: SharedCause): Op<number, TrackerErro
       '',
       ...evidenceOf(ports, cause),
       '',
-      ...related,
+      ...(others === '' ? [] : [`Related: ${others}`, '']),
       ...criteriaOf(cause),
     ].join('\n');
-    const title = `fix(${task.split(':')[0] ?? task}): ${id ?? task} fails the merge queue`;
+    const title = `fix(${task.split(':')[0] ?? task}): ${id ?? task} ${TITLE_END}`;
     const filed = await ctx.use(ports.tracker.fileIssue({ title, body, labels: LABELS }));
     return filed.number;
   });
 }
 
-function mainLineKey(cause: SharedCause, row: LabelledIssue | undefined): NotedKey {
+function mainLineKey(
+  { main }: SharedCause,
+  own: readonly NotedKey[],
+  row: LabelledIssue | undefined,
+): NotedKey {
   const lines = row?.body.split('\n') ?? [];
   for (const line of lines) {
-    const key = cause.keys.find((each) => holdsLine(line, each));
+    const key = own.find((each) => holdsLine(line, each));
     if (key !== undefined) return key;
   }
-  return cause.main;
+  return own.includes(main) ? main : (own[0] ?? main);
 }
 
 export function fileCause(ports: IssuePorts, cause: SharedCause): Op<Filed, TrackerError> {
   return op<{ errors: TrackerError }>('main-care-cause')(async (ctx): Promise<Filed> => {
     if (!ports.setup.may(RIGHT)) return { kind: 'off' };
     const rows = await ctx.use(causeRows(ports));
-    const open = cause.issue ?? (await ctx.use(openIssueOf(ports, rows, cause.keys)));
-    const known =
-      typeof open === 'number'
-        ? open
-        : cause.keys.map(({ key }) => open.get(key)).find((found) => found !== undefined);
-    const number = known ?? (await ctx.use(newIssue(ports, cause)));
+    const open = await ctx.use(openIssueOf(ports, rows, cause.keys));
+    const listed = cause.issue ?? [...open.values()][0];
+    const related = listed === undefined ? await ctx.use(relatedOf(ports, cause.main)) : [];
+    const known = listed ?? (await ctx.use(loweredOf(ports, related, cause.main)));
+    const number = known ?? (await ctx.use(newIssue(ports, cause, related)));
+    const own = cause.keys.filter(({ key }) => known === undefined || open.get(key) === number);
     const main = mainLineKey(
       cause,
+      own,
       rows.find((row) => row.number === number),
     );
-    const others = cause.keys.filter(({ key }) => key !== main.key);
+    const others = cause.keys.filter((key) => key !== main);
     const said = await ctx.use(
       sayOnce(ports, {
         item: number,
         firstLine: lineOf(main),
-        lines: [...others.map(lineOf), '', ...evidenceOf(ports, cause)],
+        lines: [
+          ...others.map((key) => (own.includes(key) ? lineOf(key) : `Also failed: \`${key.key}\``)),
+          '',
+          ...evidenceOf(ports, cause),
+        ],
       }),
     );
     return { kind: known === undefined ? 'filed' : said, number };

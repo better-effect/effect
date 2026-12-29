@@ -5,7 +5,7 @@ import { attempt, isoOf } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
 import type { CiRunsPort, MergeGroupRun } from '@better-effect/zf-ports';
-import { CAUSE_WINDOW_MS, countedRunsOf, isRecentFailure, sharedCausesOf } from './cause-count.ts';
+import { RUNS_READ_MS, countedRunsOf, sharedCausesOf } from './cause-count.ts';
 import type { Counted } from './cause-count.ts';
 import { causeRows, fileCause, openIssueOf, repairOf } from './cause-issue.ts';
 import type { Filed } from './cause-issue.ts';
@@ -13,7 +13,7 @@ import { failedKeysOf } from './failed-run.ts';
 import type { FailedKey } from './failed-run.ts';
 import { isOutsidePull } from './outside-cause.ts';
 import type { PullFacts } from './outside-cause.ts';
-import { notesOf, storedNotes } from './run-notes.ts';
+import { missedOf, notesOf, storedNotes } from './run-notes.ts';
 import type { RunNote } from './run-notes.ts';
 
 export const RUNS_PER_PASS = 20;
@@ -67,7 +67,7 @@ function noteOf(ports: JobPassPorts, ci: CiRunsPort, run: MergeGroupRun): Op<Run
     const outside = isOutsidePull(merged, await ctx.use(factsOf(ports, run.pull)));
     return {
       id: run.id,
-      keys: merged.map(({ key, kind, task, id }) => ({ key, kind, task, id })),
+      keys: merged.map(({ key, kind, task, id, spec }) => ({ key, kind, task, id, spec })),
       outside,
     };
   });
@@ -79,19 +79,31 @@ function readRuns(
   input: { readonly ci: CiRunsPort; readonly failed: readonly MergeGroupRun[] },
 ): Op<Read, JobFault> {
   return op<{ errors: JobFault }>('main-care-read')(async (ctx) => {
-    const stored = notesOf(await ctx.use(ports.store.read()));
+    const value = await ctx.use(ports.store.read());
+    const stored = notesOf(value);
     const known = new Set(input.failed.map(({ id }) => id));
     const notes = new Map([...stored].filter(([id]) => known.has(id)));
     const unread = input.failed.filter(({ id }) => !notes.has(id));
     if (unread.length === 0) return { notes, stopped: false };
     await ctx.use(ports.git.fetch());
-    const before = notes.size;
-    for (const run of unread.slice(0, RUNS_PER_PASS)) {
+    const before = missedOf(value);
+    const waiting = new Map(unread.map((run) => [run.id, run]));
+    const missed = new Set([...before].filter((id) => waiting.has(id)));
+    const inOrder = [
+      ...unread.filter(({ id }) => !before.has(id)),
+      ...[...missed].flatMap((id) => waiting.get(id) ?? []),
+    ];
+    for (const run of inOrder.slice(0, RUNS_PER_PASS)) {
       if (!pass.mayGoOn()) break;
       const note = await ctx.use(attempt(noteOf(ports, input.ci, run)));
-      if (note.kind === 'ok') notes.set(run.id, note.value);
+      missed.delete(run.id);
+      if (note.kind !== 'ok') {
+        missed.add(run.id);
+        continue;
+      }
+      notes.set(run.id, note.value);
     }
-    if (notes.size > before) await ctx.use(ports.store.write(storedNotes(notes)));
+    await ctx.use(ports.store.write(storedNotes(notes, missed)));
     return { notes, stopped: !pass.mayGoOn() };
   });
 }
@@ -109,7 +121,7 @@ function causesOf(
     const known = await ctx.use(openIssueOf(ports, rows, keys));
     const repaired = await ctx.use(repairOf(ports, rows, keys));
     const said: string[] = [];
-    for (const cause of sharedCausesOf({ counted, known, repaired })) {
+    for (const cause of sharedCausesOf({ counted, known, repaired, now: ports.clock.now() })) {
       const filed = await ctx.use(fileCause(ports, cause));
       said.push(textOf(filed, cause.main.key, cause.pulls));
     }
@@ -135,10 +147,10 @@ const done = (summary: string) => ({ kind: 'done', summary }) as const;
 function mainCarePass(ports: JobPassPorts, pass: JobPass): Op<ReturnType<typeof done>, JobFault> {
   return op<{ errors: JobFault }>('main-care-pass')(async (ctx) => {
     const now = ports.clock.now();
-    const since = isoOf(now - CAUSE_WINDOW_MS);
+    const since = isoOf(now - RUNS_READ_MS);
     const runs = await ctx.use(mayOf(ports.tracker).mergeGroupRuns(since));
     const failed = runs
-      .filter((run) => isRecentFailure(run, now))
+      .filter((run) => run.state === 'failed')
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
     if (failed.length === 0) return done('no failed queue run');
     const ci = ports.tracker.ciRuns;
