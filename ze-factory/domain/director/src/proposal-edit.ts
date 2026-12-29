@@ -18,7 +18,7 @@ import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
 import { stuckStep } from './generate-failures.ts';
 import { changedOnBranch, regenerated } from './proposal-generate.ts';
-import type { Regenerated } from './proposal-generate.ts';
+import type { GenerateInput, Regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
@@ -144,9 +144,10 @@ function generationStopped(made: Regenerated): GenerationStop | undefined {
 function completedGeneration(
   a: ActInput,
   held: Held,
-  made: Regenerated,
+  input: GenerateInput,
 ): Op<CompletedGeneration | Step, StateError> {
   return op<{ errors: StateError }>('edit-generation-result')(async (inner) => {
+    const made = await inner.use(regenerated(a, held, input));
     const stopped = generationStopped(made);
     if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
     if (stopped !== undefined) return stopped;
@@ -215,8 +216,9 @@ function generatedEdit(
     const { path, head, change, changed, files, upkept } = input;
     const sources = await inner.use(changedOnBranch(a, path, files));
     const beside = earlyGatesStarted(a, held, { path, message: change.message });
-    const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
-    const completed = await inner.use(completedGeneration(a, held, made));
+    const completed = await inner.use(
+      completedGeneration(a, held, { path, files: sources, beside }),
+    );
     if (completed.kind !== 'done') return completed;
     return inner.use(
       commitChecked(a, held, {
@@ -284,8 +286,9 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
   return op<{ errors: StateError }>('edit-generated')(async (inner) => {
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
-    const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
-    const completed = await inner.use(completedGeneration(a, held, made));
+    const completed = await inner.use(
+      completedGeneration(a, held, { path, files: sources, fresh: true }),
+    );
     if (completed.kind !== 'done') return completed;
     const { written, notes } = completed;
     if (written.length === 0) {
