@@ -17,7 +17,7 @@ export interface TaskMap<E, R> extends Disposable {
     readonly run: <A>(key: PropertyKey, target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
     readonly get: (key: PropertyKey) => Task<unknown, E> | undefined;
     readonly has: (key: PropertyKey) => boolean;
-    readonly delete: ((key: PropertyKey, reason?: unknown) => Promise<void>) & ((key: PropertyKey, reason?: unknown) => boolean);
+    readonly delete: (key: PropertyKey, reason?: unknown) => boolean;
     readonly size: number;
     readonly abort: (reason?: unknown) => Promise<void>;
     readonly whenEmpty: (options?: WhenEmptyOptions) => Promise<void>;
@@ -59,4 +59,30 @@ const outcome = await run(
 assert.ok(outcome.kind === 'failure');
 assert.equal(outcome.error, 'too large');
 assert.deepEqual(aborted, ['report.pdf']);
+```
+
+A user cancels one upload by its file name. `delete` tells at once whether the upload was there, and the saved handle waits for its end.
+
+```ts
+import { strict as assert } from 'node:assert';
+import { op, run, scope } from '@better-effect/kernel';
+import { taskMap } from '@better-effect/sync';
+
+const upload = op('upload-file')(async (ctx) => {
+  await ctx.sleep(1000);
+  return 'sent';
+});
+
+const outcome = await run(
+  scope(async (s) => {
+    using uploads = taskMap(s);
+    const report = uploads.run('report.pdf', upload);
+    assert.equal(uploads.delete('report.pdf', 'canceled by the user'), true);
+    assert.equal(uploads.delete('photo.png'), false);
+    return await report.done;
+  }),
+);
+
+assert.ok(outcome.kind === 'ok');
+assert.deepEqual(outcome.value, { kind: 'aborted', reason: 'canceled by the user' });
 ```

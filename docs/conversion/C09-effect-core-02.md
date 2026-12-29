@@ -335,7 +335,7 @@ Package fate: see package summary
 | `get` | const | `new-in-be` | `tasks.get(key)` | N-C09-02 |
 | `hasUnsafe` | const | `new-in-be` | `tasks.has(key)` | N-C09-02; one accessor |
 | `has` | const | `new-in-be` | `tasks.has(key)` | N-C09-02 |
-| `remove` | const | `new-in-be` | `tasks.abort(key, reason)` | N-C09-02 |
+| `remove` | const | `new-in-be` | `tasks.delete(key, reason)` | N-C09-02 |
 | `clear` | const | `new-in-be` | `tasks.abort(reason)` | N-C09-02 |
 | `run` | const | `new-in-be` | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | N-C09-02 |
 | `runtime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture |
@@ -361,8 +361,8 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
-- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `delete(key, reason?)` that aborts one child and returns a boolean at once, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.delete(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 
 ---
