@@ -17,7 +17,7 @@ export interface TaskMap<E, R> extends Disposable {
     readonly run: <A>(key: PropertyKey, target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
     readonly get: (key: PropertyKey) => Task<unknown, E> | undefined;
     readonly has: (key: PropertyKey) => boolean;
-    readonly delete: (key: PropertyKey, reason?: unknown) => Promise<void>;
+    readonly delete: ((key: PropertyKey, reason?: unknown) => Promise<void>) & ((key: PropertyKey, reason?: unknown) => boolean);
     readonly size: number;
     readonly abort: (reason?: unknown) => Promise<void>;
     readonly whenEmpty: (options?: WhenEmptyOptions) => Promise<void>;

@@ -1,4 +1,4 @@
-import { panic, settleSync } from '@better-effect/kernel';
+import { notImplemented, panic, settleSync } from '@better-effect/kernel';
 import type { Op, Scope, Task } from '@better-effect/kernel';
 import { gate } from './gate.ts';
 
@@ -18,7 +18,8 @@ export interface TaskMap<E, R> extends Disposable {
   readonly run: <A>(key: PropertyKey, target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
   readonly get: (key: PropertyKey) => Task<unknown, E> | undefined;
   readonly has: (key: PropertyKey) => boolean;
-  readonly delete: (key: PropertyKey, reason?: unknown) => Promise<void>;
+  readonly delete: ((key: PropertyKey, reason?: unknown) => Promise<void>) &
+    ((key: PropertyKey, reason?: unknown) => boolean);
   readonly size: number;
   readonly abort: (reason?: unknown) => Promise<void>;
   readonly whenEmpty: (options?: WhenEmptyOptions) => Promise<void>;
@@ -120,10 +121,7 @@ export function taskMap<E, R>(scope: Scope<E, R>): TaskMap<E, R> {
     run,
     get: (key: PropertyKey) => current.get(key)?.task,
     has: (key: PropertyKey) => current.has(key),
-    delete: async (key: PropertyKey, reason?: unknown) => {
-      const child = current.get(key);
-      await stop(child === undefined ? [] : [child], reason);
-    },
+    delete: notImplemented,
     get size() {
       return current.size;
     },
