@@ -4,7 +4,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { collectEffectBindings } from '../kit/effect-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import {
   additionFindings,
   blockEdit,
@@ -24,9 +23,6 @@ import {
 } from './migrate-imports/support.ts';
 import type { Finding, ImportStyle } from './migrate-imports/support.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-
-export { DEFAULT_IMPORT_STYLE, PACKAGE_ORDER } from './migrate-imports/support.ts';
-export type { ImportStyle } from './migrate-imports/support.ts';
 
 function collectFindings(
   context: Context,
@@ -79,9 +75,7 @@ export const migrateImportsRule: YagniRule = Object.freeze(
         description: 'Move effect imports to the better-effect packages.',
         url: guideURL('imports'),
       },
-      messages: messagesOf('migrate-imports'),
     },
-    defaultOptions: [{ importStyle: DEFAULT_IMPORT_STYLE }],
     createOnce: (context) => {
       let style: ImportStyle = DEFAULT_IMPORT_STYLE;
       return {

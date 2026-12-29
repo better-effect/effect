@@ -11,7 +11,6 @@ import {
   narrowsCaught,
 } from './no-catch-all-in-op/handler.ts';
 import { narrowByName } from './no-catch-all-in-op/suggest.ts';
-import { messagesOf } from '../catalogue.ts';
 
 function catchProperty(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
@@ -67,9 +66,7 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
       hasSuggestions: true,
       schema: [],
       docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
-      messages: messagesOf('no-catch-all-in-op'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
 

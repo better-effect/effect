@@ -18,7 +18,6 @@ import { returnedExpressions } from '../kit/scan.ts';
 import { guideURL } from '../mapping.ts';
 import { signalGaps } from './migrate-promise-interop/signal-note.ts';
 import { callbackReplacement } from './migrate-promise-interop/callback.ts';
-import { messagesOf } from '../catalogue.ts';
 import { childOf } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -99,9 +98,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
         description: 'Replace Effect promise interop constructors with inline airlock calls.',
         url: guideURL('promise-interop'),
       },
-      messages: messagesOf('migrate-promise-interop'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let program: NodeRecord = {};

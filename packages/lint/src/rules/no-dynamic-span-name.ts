@@ -10,7 +10,6 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf } from '../kit/node-guards.ts';
-import { messagesOf } from '../catalogue.ts';
 
 function isConstantText(node: unknown): boolean {
   if (!isRecord(node)) return false;
@@ -51,9 +50,7 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
       type: 'suggestion',
       schema: [],
       docs: { description: 'Report a span name that is built from a run-time value.' },
-      messages: messagesOf('no-dynamic-span-name'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let names: ReadonlyMap<string, BeName> = new Map();
       let namespaces: ReadonlyMap<string, string> = new Map();

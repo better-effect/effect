@@ -9,7 +9,6 @@ import { freshName, hoistableStatement } from '../kit/hoist.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { wrapperChain } from '../kit/wrappers.ts';
 import type { WrapperLink } from '../kit/wrappers.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_MAX_WRAPPER_DEPTH = 2;
 
@@ -47,9 +46,7 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report wrappers nested deeper than the limit.' },
-      messages: messagesOf('max-wrapper-depth'),
     },
-    defaultOptions: [DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS],
     createOnce: (context) => {
       let names: ReadonlyMap<string, BeName> = new Map();
       let namespaces: ReadonlyMap<string, string> = new Map();
