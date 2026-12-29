@@ -220,6 +220,43 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[migrate-cli][MCS-183] [regression] an ordinary boolean flag named color is rewritten',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, ({ color }) => { paint(color); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = ({ color }: { readonly color: boolean }) => { paint(color); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { color: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ color: args.color }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-04][MCS-185] [regression] the same command name under two parents is rewritten in each list',
+    code: lines(
+      FLAG_IMPORT,
+      "const shipLeft = Command.make('ship', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); });",
+      "const left = Command.make('left').pipe(Command.withSubcommands([shipLeft]));",
+      "const shipRight = Command.make('ship', { dry: Flag.Boolean('dry') }, ({ dry }) => { sail(dry); });",
+      "const right = Command.make('right').pipe(Command.withSubcommands([shipRight]));",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const shipLeftHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
+      "const shipLeft = (deps: Deps<ReturnType<typeof shipLeftHandler>>) => defineCommand({ meta: { name: 'ship' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(shipLeftHandler({ dry: args.dry }), { deps }) });",
+      "const left = (deps: Parameters<typeof shipLeft>[0]) => defineCommand({ meta: { name: 'left' }, subCommands: { ship: shipLeft(deps) } });",
+      'const shipRightHandler = ({ dry }: { readonly dry: boolean }) => { sail(dry); };',
+      "const shipRight = (deps: Deps<ReturnType<typeof shipRightHandler>>) => defineCommand({ meta: { name: 'ship' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(shipRightHandler({ dry: args.dry }), { deps }) });",
+      "const right = (deps: Parameters<typeof shipRight>[0]) => defineCommand({ meta: { name: 'right' }, subCommands: { ship: shipRight(deps) } });",
+    ),
+  },
+  {
     name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
     code: lines(
       FLAG_IMPORT,
