@@ -113,11 +113,14 @@ function forwardedConsumers(
   const factory = fn === undefined ? undefined : factoryOf(fn);
   if (factory === undefined || visited.has(factory.id)) return NO_CONSUMERS;
   visited.add(factory.id);
-  const consumers = consumersOf(sourceCode, factory, visited);
+  return joined(consumersOf(sourceCode, factory, visited), true);
+}
+
+function joined(consumers: readonly FactoryConsumers[], blocked: boolean): FactoryConsumers {
   return {
     holders: consumers.flatMap((consumer) => consumer.holders),
     findings: consumers.flatMap((consumer) => consumer.findings),
-    blocked: true,
+    blocked,
   };
 }
 
@@ -166,9 +169,8 @@ export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): Facto
   if (factory === undefined) return NO_CONSUMERS;
   const consumers = consumersOf(sourceCode, factory, new Set([factory.id]));
   const isProved = !slot.branched && !factory.branched && alwaysReturns(fn, slot.node);
-  return {
-    holders: consumers.flatMap((consumer) => consumer.holders),
-    findings: consumers.flatMap((consumer) => consumer.findings),
-    blocked: consumers.some((consumer) => consumer.blocked || !isProved),
-  };
+  return joined(
+    consumers,
+    consumers.some((consumer) => consumer.blocked || !isProved),
+  );
 }
