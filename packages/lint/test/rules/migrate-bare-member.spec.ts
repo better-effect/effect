@@ -26,6 +26,10 @@ const READ_WITHOUT_CALL: ReadonlySet<string> = new Set([
   'Option.fromNullOr',
   'Option.getOrUndefined',
   'Option.getOrNull',
+  'Option.all',
+  'Option.product',
+  'Option.zipWith',
+  'Option.firstSomeOf',
 ]);
 
 const config: Linter.Config[] = [

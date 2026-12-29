@@ -34,10 +34,18 @@ import {
   isExtractMember,
 } from './migrate-option/bridges.ts';
 import type { BridgeMember, ExtractMember } from './migrate-option/bridges.ts';
+import { combineFinding, isCombineMember } from './migrate-option/combine.ts';
+import type { CombineMember } from './migrate-option/combine.ts';
 import { getOrElseFinding, matchFinding, valueCallFinding } from './migrate-option/rewrites.ts';
 
 type ValueMember = 'some' | 'none' | 'isSome' | 'isNone';
-type OptionMember = ValueMember | BridgeMember | ExtractMember | 'match' | 'getOrElse';
+type OptionMember =
+  | ValueMember
+  | BridgeMember
+  | ExtractMember
+  | CombineMember
+  | 'match'
+  | 'getOrElse';
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 const LOGICAL: ReadonlySet<string> = new Set(['&&', '||']);
@@ -48,7 +56,7 @@ function isValueMember(member: string): member is ValueMember {
 
 function isOptionMember(member: string): member is OptionMember {
   if (isValueMember(member) || member === 'match' || member === 'getOrElse') return true;
-  return isBridgeMember(member) || isExtractMember(member);
+  return isBridgeMember(member) || isExtractMember(member) || isCombineMember(member);
 }
 
 function optionMemberOf(
@@ -128,6 +136,7 @@ function callFinding(scan: Scan, node: NodeRecord): Finding | undefined {
   if (member === 'getOrElse') return getOrElseFinding(scan, node);
   if (isBridgeMember(member)) return bridgeFinding(scan, node, member);
   if (isExtractMember(member)) return extractFinding(scan, node, member);
+  if (isCombineMember(member)) return combineFinding(scan, node, member);
   return valueCallFinding(scan, node, member);
 }
 

@@ -1,4 +1,4 @@
-import type { CallExpression, Node as TsNode } from 'typescript';
+import type { CallExpression, Expression, Node as TsNode, Type } from 'typescript';
 import { asNode } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { typeArgumentsOf } from '../../kit/type-flags.ts';
@@ -60,16 +60,21 @@ function rewriteFinding(
     : { node: call, messageId, edit: editOf(call, wrapInContext(call, text)) };
 }
 
-const isCallNode = (node: TsNode): node is CallExpression =>
+export const isCallNode = (node: TsNode): node is CallExpression =>
   'expression' in node && 'arguments' in node;
 
-function expectedRepresentation(scan: Scan, call: NodeRecord): Representation | undefined {
+const mayBeExpression = (node: TsNode): node is Expression => 'parent' in node;
+
+export function contextualTypeOf(scan: Scan, value: NodeRecord): Type | undefined {
   const services = scan.typed;
-  const node = services?.toTsNode(asNode(call));
-  if (services === undefined || node === undefined || !isCallNode(node)) return undefined;
-  const { checker } = services;
-  const expected = checker.getContextualType(node);
-  if (expected === undefined) return undefined;
+  const node = services?.toTsNode(asNode(value));
+  if (services === undefined || node === undefined || !mayBeExpression(node)) return undefined;
+  return services.checker.getContextualType(node);
+}
+
+export function representationOfExpected(scan: Scan, expected: Type): Representation | undefined {
+  const checker = scan.typed?.checker;
+  if (checker === undefined) return undefined;
   const parts = expected.isUnion() ? expected.types : [expected];
   const options = parts.filter((part) => isOptionConstituent(checker, part));
   if (options.length === 0) {
@@ -77,6 +82,11 @@ function expectedRepresentation(scan: Scan, call: NodeRecord): Representation | 
   }
   const values = options.flatMap((part) => typeArgumentsOf(checker, part));
   return representationOfValues(checker, values, scan.strict);
+}
+
+function expectedRepresentation(scan: Scan, call: NodeRecord): Representation | undefined {
+  const expected = contextualTypeOf(scan, call);
+  return expected === undefined ? undefined : representationOfExpected(scan, expected);
 }
 
 function representationOfBridge(scan: Scan, call: NodeRecord): Representation {

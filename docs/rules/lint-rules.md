@@ -383,6 +383,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`
 - This Option extractor has a direct value form
   - Fix: Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`
+- This combination of Option values has a direct conditional form
+  - Fix: Compare each plain operand with `undefined`, check `kind === 'some'` of each tagged operand, then build the value; use `a ?? b` for `firstSomeOf` of plain values without `null`; see `#rule-migrate-option`
 - This Option use has a shape without a safe automatic rewrite
   - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
 - The type does not establish which Option representation is safe
