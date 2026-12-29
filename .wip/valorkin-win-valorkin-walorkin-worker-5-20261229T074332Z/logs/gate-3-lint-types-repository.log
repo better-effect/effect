@@ -1,0 +1,56 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 134ms on 6991 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:60:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:60:26 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:61:19 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:62:16 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:63:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:63:62 @typescript-eslint/no-unsafe-member-access Unsafe member access .value on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:64:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:64:21 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:65:12 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:65:12 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:65:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:65:41 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any`.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:65:50 @typescript-eslint/no-unsafe-member-access Unsafe member access .toSorted on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:67:21 @typescript-eslint/no-unsafe-member-access Unsafe member access .problem on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:67:30 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string | undefined`.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:67:37 @typescript-eslint/no-unsafe-member-access Unsafe member access .pattern on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:68:28 @typescript-eslint/no-unsafe-member-access Unsafe member access .generator on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:68:39 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string | undefined`.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:68:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .pattern on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:69:28 @typescript-eslint/no-unsafe-member-access Unsafe member access .gate on a type that cannot be resolved.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:69:34 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string | undefined`.
+packages/tools/repo-checks/test/generated-paths-wiring.spec.ts:69:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .pattern on a type that cannot be resolved.
+changed-lint: 9 files, 22 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      6.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     6.6s (1 task)
+  Recoverable time:  <1ms
