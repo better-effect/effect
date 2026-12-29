@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261229T062652Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved, no critical finding. The three new cases fail at 0066210a on the wrong values that the plan names. With the three planned GREEN edits all 43 cases of the four changed specs pass. Two files that are not frozen conflict with main: GREEN clears them.",
+  "verification": "Behavior before and after: I read command.spec.ts, generated-paths.spec.ts and generated-paths-wiring.spec.ts, and the sources settings.ts, generated-paths.ts and references.ts at 0066210a, against the approved plan. inputs/test-report.md: command.spec.ts 15 tests, 3 failed with AssertionError ([GP-4074-14] exit 0 where 2 is expected, [GP-4074-15] a real line break, [GP-4074-16] no finding); the other three specs 14, 3 and 11 tests, 0 failed. inputs/test-report-r1.md, with the three planned GREEN edits as a patch: 15, 14, 3 and 11 tests, 0 failed. Public interfaces: the planned edits change no exported name, type or exit code. inputs/red-commit.patch changes only command.spec.ts and no existing case. Not run: any spec on the tree merged with main, because the merge conflicts in packages/tools/repo-checks/package.json and pnpm-lock.yaml, which are not frozen.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
