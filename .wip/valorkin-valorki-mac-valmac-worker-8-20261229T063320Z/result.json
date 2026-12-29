@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261229T063320Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 2 requests changes on #5348 with seven critical findings and two notes. Round 1 was addressed. The revised plan needs a lint conversion, strict ownership, parked-screen protection, stop revalidation and retry, safe reload ordering, and handling of malformed inventory rows.",
+  "verification": "I compared the saved issue, its history, the round 1 verdict and planner answers, and inputs/plan-proof.patch with the 23 plan paths and relevant callers on 606bbba9. inputs/plan-base-check.txt exited 0 with no listed change since 5658ad22. inputs/changed-lint.txt exited 1 on 22 files with 9 findings. The start-retry.ts block and patch leave lines 51 and 53 untouched, with no conversion for those two findings. I used the supplied patch and report without rebuilding. inputs/plan-proof.md confirms 180 tests and 0 failures in 10 specs at 5658ad22, including stop (67), core-contract (7), core-decode (15), core-id (8), registry session-hosts (21) and five CLI specs (62). ADSCLOSE-22 checks that only the released run's idle shell closes. I checked the ordinary list, shared kit, claim-first, coreProbe, reload, finish, resume and stop callers, the session guide and hc-openrpc.json. The CLI e2e wrapper omits the inclusive option. The report does not verify the planner's other nine specs, CLI typecheck or live shell exit. Additional failure scenarios are static review findings marked not run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/criteria.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
