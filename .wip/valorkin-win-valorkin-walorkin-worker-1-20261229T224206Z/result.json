@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261229T224206Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "No plan is written. #357 adds policies to the file that #311 (open PR #5488) creates, and it needs the marker helper and the report section of #347. Neither is on main, so a trial patch cannot compile. Both become dependencies, and a comment gives the next planner the design points found.",
+  "cause": "Blocked by two open issues. #311 creates the policies module and changes the CLI stages that this issue extends. #347 adds markCompat, compatMarksIn and the compatMarks report section that the owner answer needs.",
+  "verification": "Read: the issue, its comments, #2319, #2896, #347, #311, #935, the three searches, and the code at ea1d134ee52b87b0ee96f7d0ebe8b1ac39505af7. inputs/issue-311.md and inputs/issue-347.md show both issues open in plan-review, and inputs/search-1-2.json shows PR #5488 open. No test, build or measurement was requested or run for this result.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/waiting.md"
+    },
+    { "kind": "add-dependency", "blocker": 311 },
+    { "kind": "add-dependency", "blocker": 347 }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md"
+    ],
+    "offPath": []
+  }
+}
