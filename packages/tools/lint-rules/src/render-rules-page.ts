@@ -20,11 +20,12 @@ export interface RulesPageRow {
   readonly messages: Readonly<Record<string, RulesPageMessage>>;
   readonly internal?: readonly RulesPageInternal[];
 }
+export type RepositoryRow = Pick<RulesPageRow, 'id' | 'internal'>;
 export type RulesPage =
   | { readonly kind: 'page'; readonly text: string }
   | { readonly kind: 'incomplete'; readonly ids: readonly string[] };
 export const renderRulesPage: (
   rows: readonly RulesPageRow[],
-  repositoryRows?: readonly unknown[],
+  repositoryRows?: readonly RepositoryRow[],
 ) => RulesPage = notImplemented;
 export const runRulesPage: (args: readonly string[]) => Promise<number> = notImplemented;
