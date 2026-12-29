@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20261229T090950Z outcome=blocked off-path=0 tokens=1344590 tokens-in=74208 tokens-cached=1264337 tokens-out=6045 cost=1.3256 price=2026-12-24 usage=reported issue=5532 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T09:10:15Z ended=2026-12-29T09:16:57Z agent-s=138 gates-s=0 heavy-wait-s=8 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/planning.md
+steps: claim-an-item:171,in-plan:231
+self-check: no worktree
+cause: Criterion 2 requires real imports for every supported rendering. On main the kit rendering fails TS2307 on both imports from @better-effect/kit. The same setup resolves @better-effect/kit/core. Open #376 already changes packages/cli/src/templates/imports.ts and the old kit expectation in packages/cli/test/templates-fs.spec.ts under DL-575. This issue needs that shared correction to verify the kit output without substitute declarations.
+summary: Reproduced all five reported lint failures independently in the package rendering and published module. Both compile. All 18 CLI tests and 3 documentation tests pass. Criterion 2 needs #376 for the kit rendering. Recheck both styles after its shared import change lands.

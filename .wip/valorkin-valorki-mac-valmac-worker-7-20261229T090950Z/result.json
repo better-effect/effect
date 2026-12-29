@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T090950Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Reproduced all five reported lint failures independently in the package rendering and published module. Both compile. All 18 CLI tests and 3 documentation tests pass. Criterion 2 needs #376 for the kit rendering. Recheck both styles after its shared import change lands.",
+  "cause": "Criterion 2 requires real imports for every supported rendering. On main the kit rendering fails TS2307 on both imports from @better-effect/kit. The same setup resolves @better-effect/kit/core. Open #376 already changes packages/cli/src/templates/imports.ts and the old kit expectation in packages/cli/test/templates-fs.spec.ts under DL-575. This issue needs that shared correction to verify the kit output without substitute declarations.",
+  "verification": "At 6b28bb517df7a9689b0dcb6b074afb3814ff59e0, inputs/test-report-r1.md shows 18/18 CLI cases passed, including behavior, cancellation, containment and user-owned files. inputs/test-report-r1-2.md shows 3/3 docs cases passed including FS-12, and 3/4 throwaway cases failed on assertions. Render fsTemplate for packages and kit with .ts, .js and empty extensions, and extract the published TypeScript fence. Check each distinct copy as airlocks/fs.ts in its own project with linked core and kit, real Node types, TypeScript 7 --noEmit, Oxlint and ESLint. Expect no errors. inputs/test-runs/r1-2-2-fs5532-probe.spec.ts.log shows packages and docs tsc 0, each with 10 fallible-returns-result and 2 no-raw-throw errors, 6 promise-function-async, 2 catch-error-name and 1 prefer-template. Exclude two fixture diagnostics per copy from that attribution: mixed-case temporary directory and missing engines.node defaulting to Node 16. Use a kebab-case folder and the repository Node range on rerun. Kit tsc failed TS2307 at lines 1 and 2 before lint, while the kit/core control compiled. packages/kit/package.json exports ./core and no root. inputs/linked-issues/376.md records the shared writer and spec changes on its unmerged branch. No post-fix run or full check yet.",
+  "effects": [
+    { "kind": "add-dependency", "blocker": 376 }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
