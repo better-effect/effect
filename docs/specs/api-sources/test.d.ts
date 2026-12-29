@@ -6,7 +6,7 @@
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
+ * Runtime exports: 7 (`fakeClock`, `DEFAULT_FAKE_CLOCK_START`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
  * Budget: G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`);
  * R5 fix 31 / D-53 adds `assertOk` and the seeded generator; the deterministic scheduler is
  * folded into `fakeClock.advance` (Q-API-test-01); `Unimplemented` is new (Q-API-test-04).
@@ -24,6 +24,9 @@ import type { Clock, Result, NameOf } from "./core.js";
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Wall time a `fakeClock` starts at when `now` is not given, in epoch ms (CC-15: a named default). */
+export declare const DEFAULT_FAKE_CLOCK_START: 0;
 
 /** Options of `fakeClock`. */
 export interface FakeClockOptions {
@@ -43,9 +46,10 @@ export interface FakeClockOptions {
  * third-party libraries) are not affected.
  *
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
- * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
+ * the object keeps working (`pending()` on a spread copy reads the live timers of the clock).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided;
+ * DL-250 decided `pending` and `sleep(0)`).
  */
 export interface FakeClock extends Clock {
   /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
@@ -56,17 +60,18 @@ export interface FakeClock extends Clock {
    */
   monotonic(): number;
   /**
-   * Registers a sleeper with deadline `monotonic() + ms`. Resolves when a move of the clock
-   * reaches the deadline. `ms <= 0` (or `NaN`) resolves on its own at the next microtask, without
-   * a move. Rejects at once with `signal.reason` when `signal` is already aborted or aborts
-   * later; an aborted sleeper is removed and never stops a later move.
+   * Registers a sleeper with deadline `now() + ms` when `ms` is positive. Resolves when a move
+   * of the clock reaches the deadline. `ms === 0` resolves on the next settle turn (`setImmediate`,
+   * else a `MessageChannel` task), without a move, a virtual timer or `setTimeout`. `ms < 0` and
+   * `NaN` resolve on a host timer turn. Rejects at once with `signal.reason` when `signal` is
+   * already aborted or aborts later; an aborted sleeper is removed and never stops a later move.
    */
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /**
    * Moves the clock forward by `ms`, stepping through each due deadline in order: at each step
-   * `now()` and `monotonic()` read the deadline, the sleepers due then are resolved in the order
-   * they were registered, and woken code runs until it next waits (microtasks drained, one host
-   * macrotask turn). Sleepers registered by woken code during the move are honoured if their
+   * `now()` reads the absolute deadline and `monotonic()` has increased by the elapsed forward
+   * step, the sleepers due then are resolved in the order they were registered, and woken code
+   * runs until it next waits (microtasks drained, one host macrotask turn). Sleepers registered by woken code during the move are honoured if their
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
@@ -80,10 +85,11 @@ export interface FakeClock extends Clock {
    */
   setTime(time: Date | number): Promise<void>;
   /**
-   * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
-   * creation), soonest first; ties in registration order. A fresh snapshot on each read.
+   * Deadlines of the sleepers still waiting, as absolute `now()` readings in epoch ms, soonest
+   * first; ties in registration order. Each call returns a new array that later moves of the
+   * clock do not change (DL-250).
    */
-  readonly pending: readonly number[];
+  readonly pending: () => number[];
 }
 
 /**
@@ -179,7 +185,7 @@ export interface TestAssertionError extends Error {
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
- * `settle` (`settle` was dropped, DL-91). Throws a `TestAssertionError` when the argument is:
+ * `settle` or `asResult` (DL-153). Throws a `TestAssertionError` when the argument is:
  * - a typed failure: the message names its `name` and message; `actual` is the argument;
  * - a defect: the message names the thrown value, and `cause` is that original object, so the
  *   test runner prints the real stack;

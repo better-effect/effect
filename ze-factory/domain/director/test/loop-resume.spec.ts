@@ -1,15 +1,19 @@
+import { once } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
-import { op, run, settle } from '@better-effect/kernel';
+import { op, run, scope, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
 import { DEFAULT_ROOM_POOL, HOME_FILES, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import {
+  sampleKnowledge,
   sampleConfig,
   sampleRun,
   sampleSlot,
   sampleState,
   SAMPLE_TIME,
 } from '@better-effect/zf-testkit';
+import { watchResume } from '../src/loop-resume.ts';
+import { newMemory } from '../src/loop-context.ts';
 import type { LoopMemory } from '../src/loop-context.ts';
 import { parseResume } from '../src/resume-file.ts';
 import type { Steps } from '../src/steps.ts';
@@ -55,10 +59,6 @@ function forbidden(seen: Seen): Partial<Steps> {
       seen.calls.push('endSession');
       return done('skipped');
     },
-    postEndLine: () => {
-      seen.calls.push('postEndLine');
-      return done({ kind: 'posted', id: 1 });
-    },
     applyStop: () => {
       seen.calls.push('applyStop');
       return done(undefined);
@@ -69,7 +69,7 @@ function forbidden(seen: Seen): Partial<Steps> {
     },
     endAll: () => {
       seen.calls.push('endAll');
-      return done({ exit: 0, endPosted: true, lines: [] });
+      return done({ exit: 0, lines: [] });
     },
   };
 }
@@ -123,12 +123,8 @@ const eventsOf = (parts: TestDeps, name: string) =>
 
 function hanging(seen: Seen, name: string): ReturnType<Steps['readTeamStop']> {
   return op('hangs')(async (task) => {
-    await new Promise<void>((resolve) => {
-      task.signal.addEventListener('abort', () => {
-        seen.calls.push(`aborted ${name}`);
-        resolve();
-      });
-    });
+    await once(task.signal, 'abort');
+    seen.calls.push(`aborted ${name}`);
     return undefined;
   });
 }
@@ -154,7 +150,52 @@ async function resumed(parts: TestDeps, driven: Driven): Promise<void> {
   await flushed(parts);
 }
 
-describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before; When a stronger word comes during the resume stop, Then now runs the stop now (RSM-75), drain goes to the next start (RSM-76), and resume changes nothing (RSM-77); When the stop aborts a slot task, Then no new task of that slot starts (RSM-84), and the event log holds one stop-ended (RSM-85); When the pool makes a room, Then the resume stop aborts it and removes no room (RSM-88)', () => {
+describe('loop resume stop', () => {
+  it('[RSM-89] the guard keeps a resume consumed by the reader while its own read is pending', async () => {
+    const parts = build({ stopKind });
+    let reads = 0;
+    let ticks = 0;
+    const removed = Promise.withResolvers<undefined>();
+    const stop = {
+      ...parts.files.stop,
+      read: () =>
+        op('guard-read')(async () => {
+          reads += 1;
+          if (reads === 1) return 'resume';
+          await removed.promise;
+          await flushed(parts);
+          return undefined;
+        }),
+      remove: () =>
+        op('reader-remove')(async () => {
+          removed.resolve(undefined);
+          await Promise.resolve();
+        }),
+    };
+    const context = {
+      ...parts,
+      knowledge: sampleKnowledge(),
+      deps: { ...parts.deps, files: { ...parts.files, stop } },
+    };
+    const result = await run(
+      scope(async (tasks) => {
+        const watch = watchResume(context, newMemory(), tasks);
+        const tick = op('unexpected-tick')(async () => {
+          ticks += 1;
+          return Promise.resolve(undefined);
+        });
+        const ended = await tasks.spawn(watch.guard(tick)).done;
+        watch.close();
+        return ended;
+      }),
+    );
+    expect(ticks).toBe(0);
+    expect(result).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'ok', value: { kind: 'ok', value: { exit: 76, reason: 'resume' } } },
+    });
+  });
+
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
     const state = sampleState({ slots: [slotOf('w-1', 7, FRESH), slotOf('w-2', 8, LATE)] });
     const { parts, driven, seen } = worldOf(state);
@@ -260,11 +301,7 @@ describe('loop resume stop: unit tests generated from this BDD description: Give
       watchSlot: () =>
         op('hangs')(async (task) => {
           watched += 1;
-          await new Promise<void>((resolve) => {
-            task.signal.addEventListener('abort', () => {
-              resolve();
-            });
-          });
+          await once(task.signal, 'abort');
           return { kind: 'keep' as const, memory: WATCH_MEMORY, lastActivityAt: 0 };
         }),
     };

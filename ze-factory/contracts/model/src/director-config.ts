@@ -6,16 +6,19 @@ import type { StartConfig } from './start-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
 import type { FlowConfig } from './flow-config.ts';
 import type { ChangeFeedConfig } from './change-feed-config.ts';
+import type { GaugesConfig, OtelConfig } from './otel-config.ts';
 import type { StallConfig } from './stall-config.ts';
 import type { PrLinesConfig } from './pr-lines-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { GateReuseConfig } from './gate-reuse-config.ts';
+import type { CommitAllowEntry } from './commit-allow-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
+import { HOUR_MS, MINUTE_MS } from './time-units.ts';
 import type { ProfilesConfig } from './profiles-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
@@ -31,11 +34,13 @@ import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { GateExecutorConfig } from './gate-executor-config.ts';
 import type { EarlyGatesConfig } from './early-gates-config.ts';
 import type { RequestExecutorConfig } from './request-executor-config.ts';
+import type { CodeReviewConfig } from './code-review-config.ts';
 import type { GateJudgeConfig } from './gate-judge-config.ts';
 import type { GateLanesConfig } from './gate-lanes-config.ts';
 import type { LintPartsConfig } from './lint-parts-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 import type { RoomPoolSetting } from './room-pool-config.ts';
+import type { StateFileConfig } from './state-file-config.ts';
 import type { ToolStartsConfig } from './tool-starts-config.ts';
 import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 
@@ -45,6 +50,7 @@ export interface ShortByCoresConfig {
   readonly ownJobLanes?: number;
   readonly widthEverySeconds?: number;
 }
+export type UpkeepLane = 'short' | 'prepare';
 export interface HeavyQueueConfig {
   readonly width: number;
   readonly shortWidth: number;
@@ -58,6 +64,10 @@ export interface HeavyQueueConfig {
   readonly machineLoadPerCore?: number;
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeSeconds?: number;
+  readonly sharedLook?: boolean;
+  readonly upkeepLane?: UpkeepLane;
+  readonly prepareStepsApart?: boolean;
+  readonly keepPlacesMinutes?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -87,6 +97,8 @@ export interface DecideConfig {
   readonly unstaffedMinutes?: number;
   readonly quorum?: DecideQuorumName;
   readonly checkAsker?: boolean;
+  readonly checkQuestions?: boolean;
+  readonly numberQuestions?: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
@@ -123,6 +135,8 @@ export interface BreakerConfig {
   readonly holdMaxMinutes: number;
   readonly vendorBaseMinutes: number;
   readonly vendorMaxMinutes: number;
+  readonly vendorAgentErrorSlots: number;
+  readonly vendorAgentErrorWindowMinutes: number;
   readonly slotParkBaseMinutes: number;
   readonly slotParkMaxHours: number;
   readonly jobParkBaseMinutes: number;
@@ -193,6 +207,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export interface RedCaseJudgeConfig {
+  readonly sharedIds: readonly string[];
+}
+
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
@@ -203,6 +221,8 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     holdMaxMinutes: 30,
     vendorBaseMinutes: 15,
     vendorMaxMinutes: 120,
+    vendorAgentErrorSlots: 3,
+    vendorAgentErrorWindowMinutes: 10,
     slotParkBaseMinutes: 15,
     slotParkMaxHours: 4,
     jobParkBaseMinutes: 60,
@@ -237,8 +257,6 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
     selfUpdateWaitMinutes: 10,
   }),
 });
-const MINUTE_MS = 60_000;
-const HOUR_MS = 3_600_000;
 
 export function gateTimesOf(tuning: RunnerTuning, gate: string): GateTimes {
   return Object.hasOwn(tuning.gates, gate)
@@ -276,6 +294,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly telemetryDoc: string;
   readonly processFolder: string;
   readonly processEntry: string;
+  readonly jobsFolder?: string;
   readonly worktreesFolder: string;
   readonly scratchFolder: string;
   readonly earlierScratchFolders: readonly string[];
@@ -307,6 +326,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly stageViews?: StageViewsConfig;
   readonly claims?: ClaimsConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly wipPush?: boolean;
   readonly finish?: FinishPoolConfig;
   readonly faults?: FaultsConfig;
   readonly cleanup?: CleanupConfig;
@@ -322,16 +342,22 @@ export interface DirectorConfig extends RunnerTuning {
   readonly roomPool?: RoomPoolSetting;
   readonly leanPnpm?: boolean;
   readonly dropEmptyHooks?: boolean;
+  readonly skipMatchedInstall?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
   readonly changeFeed?: ChangeFeedConfig;
+  readonly otel?: OtelConfig;
+  readonly gauges?: GaugesConfig;
+  readonly stateFile?: StateFileConfig;
   readonly stall?: StallConfig;
   readonly prLines?: PrLinesConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
+  readonly closedFolders?: string;
+  readonly publicEntries?: string;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
@@ -341,9 +367,12 @@ export interface DirectorConfig extends RunnerTuning {
   readonly generators?: readonly GeneratorConfig[];
   readonly gateReuse?: GateReuseConfig;
   readonly gateJudge?: GateJudgeConfig;
+  readonly codeReview?: CodeReviewConfig;
+  readonly redCaseJudge?: RedCaseJudgeConfig;
   readonly gateLanes?: GateLanesConfig;
   readonly earlyGates?: EarlyGatesConfig;
   readonly lintParts?: LintPartsConfig;
+  readonly commitAllow?: readonly CommitAllowEntry[];
 }
 
 export function gitExtrasOf(

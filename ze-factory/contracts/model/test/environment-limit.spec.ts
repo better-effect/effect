@@ -41,8 +41,9 @@ describe('environment limit: unit tests generated from this BDD description: Giv
     expect(environmentCountOf(ON, -3)).toBe(6);
   });
 
-  it('[ADEW-05] provider-wait is the only vendor-scoped cause, and no other cause, no text around it and no cause at all is (valid, invalid)', () => {
+  it('[ADEW-05] provider-wait and agent-error are the only vendor-scoped causes, and no other cause, no text around it and no cause at all is (valid, invalid)', () => {
     expect(isVendorScopedCause('provider-wait')).toBe(true);
+    expect(isVendorScopedCause('agent-error')).toBe(true);
     for (const cause of ['outage', 'died', 'provider-wait: x', 'Provider-wait', '', undefined]) {
       expect([cause, isVendorScopedCause(cause)]).toStrictEqual([cause, false]);
     }

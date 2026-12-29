@@ -44,6 +44,7 @@ export type RuleName =
   | "no-leaked-secret"
   | "no-unlisted-secret"
   | "no-dynamic-span-name"
+  | "no-race-with-sleep"
   | "no-unmapped-failure"
   | "no-leaky-failure-body"
   | "name-your-ops"
@@ -116,8 +117,8 @@ export interface RuleOptions {
     readonly minimum?: number;
   };
   "no-ambient-clock": {
-    /** Which ambient sources to flag inside an op body. Default all four. */
-    readonly sources?: readonly ("Date.now" | "new Date" | "setTimeout" | "Math.random")[];
+    /** Which ambient sources to flag inside an op body. Default all. */
+    readonly sources?: readonly ("Date.now" | "new Date" | "setTimeout" | "setInterval" | "Math.random" | "crypto.randomUUID" | "crypto.getRandomValues")[];
   };
   "no-undisposed-handle": {
     /** Extra factories whose result must be bound with `using` or `await using`. Name -> which keyword. */

@@ -7,7 +7,25 @@ import {
   readOptions,
 } from '../../src/kit/create-rule.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { messagesOf } from '../../src/catalogue.ts';
 import { guideURL } from '../../src/mapping.ts';
+import { explicitReturnTypeRule } from '../../src/rules/explicit-return-type.ts';
+import { forwardSignalRule } from '../../src/rules/forward-signal.ts';
+import { migrateConcurrencyRule } from '../../src/rules/migrate-concurrency.ts';
+import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling.ts';
+import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import { noFloatingOpRule } from '../../src/rules/no-floating-op.ts';
+import { noHandRolledCacheRule } from '../../src/rules/no-hand-rolled-cache.ts';
+import { noIoOutsideOpRule } from '../../src/rules/no-io-outside-op.ts';
+import { noMixedBreakersRule } from '../../src/rules/no-mixed-breakers.ts';
+import { noMixedRateLimitersRule } from '../../src/rules/no-mixed-rate-limiters.ts';
+import { noEffectImportRule } from '../../src/rules/no-effect-import.ts';
+import { noNameClassMismatchRule } from '../../src/rules/no-name-class-mismatch.ts';
+import { noRawLibraryCallRule } from '../../src/rules/no-raw-library-call.ts';
+import { noRepoPathsRule } from '../../src/rules/no-repo-paths.ts';
+import { noUndeclaredUseRule } from '../../src/rules/no-undeclared-use.ts';
+import { noWireDepsRule } from '../../src/rules/no-wire-deps.ts';
+import { suggestExtractRule } from '../../src/rules/suggest-extract.ts';
 import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
@@ -19,6 +37,24 @@ const PROBE: unique symbol = Symbol('probe');
 const OWN_URL = 'https://example.test/own-url';
 const RULE_NAME = 'prefix';
 const FOUND_CODE = 'const fooA = 1;';
+const ESLINT_READY_RULES = Object.freeze({
+  explicitReturnTypeRule,
+  forwardSignalRule,
+  migrateConcurrencyRule,
+  migrateErrorHandlingRule,
+  noDuplicateErrorNameRule,
+  noFloatingOpRule,
+  noHandRolledCacheRule,
+  noIoOutsideOpRule,
+  noMixedBreakersRule,
+  noMixedRateLimitersRule,
+  noNameClassMismatchRule,
+  noRawLibraryCallRule,
+  noRepoPathsRule,
+  noUndeclaredUseRule,
+  noWireDepsRule,
+  suggestExtractRule,
+});
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
@@ -62,7 +98,7 @@ describe('defineYagniRule', () => {
   it('produces a rule with createOnce that reports through ESLint', () => {
     const rule = prefixRule();
     expect(typeof rule).toBe('object');
-    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toEqual(['found']);
+    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toStrictEqual(['found']);
   });
 
   it('uses default options and then the overriding options', () => {
@@ -143,7 +179,9 @@ describe('defineYagniRule returns a finished frozen rule', () => {
   });
 
   it('[MR-02] a write to the rule, its meta or its docs throws a TypeError (invalid)', () => {
-    for (const target of frozenTargets(prefixRule())) {
+    const targets = frozenTargets(prefixRule());
+    expect(targets).not.toHaveLength(0);
+    for (const target of targets) {
       expect(() => Object.assign(target, { [PROBE]: true })).toThrow(TypeError);
     }
   });
@@ -162,8 +200,8 @@ describe('defineYagniRule returns a finished frozen rule', () => {
     const rule = prefixRule();
     const before = lintWith(rule, FOUND_CODE).map((m) => m.messageId);
     secondPass(rule);
-    expect(lintWith(rule, FOUND_CODE).map((m) => m.messageId)).toEqual(before);
-    expect(before).toEqual(['found']);
+    expect(lintWith(rule, FOUND_CODE).map((m) => m.messageId)).toStrictEqual(before);
+    expect(before).toStrictEqual(['found']);
   });
 
   it('[MR-04][regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
@@ -172,14 +210,130 @@ describe('defineYagniRule returns a finished frozen rule', () => {
   });
 });
 
+describe('rule messages and defaults', () => {
+  it('[CR-4640-1] an omitted message map for no-effect-import uses the catalogue row @DL-427', () => {
+    const name = 'no-effect-import';
+    const rule = defineYagniRule<[], 'effectImport'>({
+      name,
+      meta: { type: 'problem' },
+      createOnce: () => ({}),
+    });
+
+    expect(rule.meta?.messages).toStrictEqual(messagesOf(name));
+    expect(rule.meta?.messages?.['effectImport']).toBeDefined();
+  });
+
+  it('[CR-4640-2] [regression] an explicit message map for no-effect-import wins @DL-427', () => {
+    const messages = { effectImport: 'custom message' };
+    const rule = defineYagniRule<[], 'effectImport'>({
+      name: 'no-effect-import',
+      meta: { type: 'problem', messages },
+      createOnce: () => ({}),
+    });
+    const empty: Record<string, string> = {};
+    const emptyRule = defineYagniRule<[], never>({
+      name: 'no-effect-import',
+      meta: { type: 'problem', messages: empty },
+      createOnce: () => ({}),
+    });
+
+    expect(rule.meta?.messages).toBe(messages);
+    expect(rule.meta?.messages).toStrictEqual({ effectImport: 'custom message' });
+    expect(emptyRule.meta?.messages).toBe(empty);
+    expect(emptyRule.meta?.messages).toStrictEqual({});
+  });
+
+  it('[CR-4640-3] an unknown rule without messages throws a RuleNameError @DL-427', () => {
+    const create = () =>
+      defineYagniRule<[], 'missing'>({
+        name: 'missing-catalogue-rule',
+        meta: { type: 'problem' },
+        createOnce: () => ({}),
+      });
+
+    expect(create).toThrow(RuleNameError);
+    expect(create).toThrow('no catalogue row for missing-catalogue-rule');
+  });
+
+  it('[CR-4640-4] [regression] an explicit empty message map allows an unknown rule @DL-427', () => {
+    const messages: Record<string, string> = {};
+    const rule = defineYagniRule<[], never>({
+      name: 'missing-catalogue-rule',
+      meta: { type: 'problem', messages },
+      createOnce: () => ({}),
+    });
+
+    expect(rule.meta?.messages).toBe(messages);
+  });
+
+  it('[CR-4640-5] [regression] no-effect-import keeps its full rule metadata @DL-427', () => {
+    expect(noEffectImportRule.meta).toStrictEqual({
+      type: 'problem',
+      schema: [
+        {
+          type: 'object',
+          properties: { aliases: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description: 'Report every way a file can still import Effect.',
+        url: guideURL('rule-no-effect-import'),
+      },
+      messages: messagesOf('no-effect-import'),
+    });
+  });
+
+  it('[CR-4640-6] [regression] no-effect-import resets omitted alias options between files @DL-427', () => {
+    const code = [
+      "import { Effect } from 'effect';",
+      "import { VendorEffect } from '@/vendor/effect';",
+      'export const keep = [Effect, VendorEffect];',
+    ].join('\n');
+    const message = noEffectImportRule.meta?.messages?.['effectImport'];
+    const reports = (options?: unknown[]) =>
+      lintWith(noEffectImportRule, code, options).map(
+        ({ messageId, line, column, message: text }) => ({
+          messageId,
+          message: text,
+          line,
+          column,
+        }),
+      );
+    const expected = (line: number, column: number) => ({
+      messageId: 'effectImport',
+      message,
+      line,
+      column,
+    });
+
+    expect(reports()).toStrictEqual([expected(1, 24)]);
+    expect(reports([{ aliases: ['@/vendor/effect'] }])).toStrictEqual([
+      expected(1, 24),
+      expected(2, 30),
+    ]);
+    expect(reports()).toStrictEqual([expected(1, 24)]);
+  });
+});
+
+describe('the rules that are ready for ESLint', () => {
+  it('[MR-4639-1] [regression] each rule is frozen and has a create and a createOnce function', () => {
+    for (const [name, rule] of Object.entries(ESLINT_READY_RULES)) {
+      expect(typeof rule.create, name).toBe('function');
+      expect('createOnce' in rule && typeof rule.createOnce, name).toBe('function');
+      expect(Object.isFrozen(rule), name).toBe(true);
+    }
+  });
+});
+
 describe('readOptions', () => {
   it('returns the defaults when the context carries no options', () => {
     const context = optionsContextOf([]);
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'x' }]);
   });
 
   it('prefers the options of the context', () => {
     const context = optionsContextOf([{ prefix: 'y' }]);
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'y' }]);
   });
 });

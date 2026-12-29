@@ -1,5 +1,5 @@
 import type { MappingTable } from './mapping-table.ts';
-import type { MappingRow, SiteInput } from './report.ts';
+import type { MappingRow, SiteInput } from './report-model.ts';
 import type { SiteDraft } from './types.ts';
 
 export const UNMAPPED_GROUP = 'unmapped';

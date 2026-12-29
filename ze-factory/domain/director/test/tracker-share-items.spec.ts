@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
-import type { TrackerComment } from '@better-effect/zf-model';
+import type { ItemReads, TrackerComment } from '@better-effect/zf-model';
 import { freshComments, prefetchItems, sharedOf } from '@better-effect/zf-ports';
 import type { HeldItem, HeldItems, ItemsOptions, TrackerPort } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
@@ -36,7 +36,7 @@ function itemOf(n: number, comments: readonly TrackerComment[] | undefined): Hel
   };
 }
 
-function rigOf(shareMs = SHARE_MS, flush?: () => void): Rig {
+function rigOf(shareMs = SHARE_MS, flush?: () => void, itemReads?: ItemReads): Rig {
   const time = { at: START };
   const clock: Clock = { now: () => time.at, sleep: async () => Promise.resolve() };
   const fake = fakeTracker(
@@ -76,7 +76,11 @@ function rigOf(shareMs = SHARE_MS, flush?: () => void): Rig {
         return ok(items);
       },
   };
-  const share = shareTracker(port, { now: () => time.at, shareMs });
+  const share = shareTracker(port, {
+    now: () => time.at,
+    shareMs,
+    ...(itemReads === undefined ? {} : { itemReads }),
+  });
   const count = (method: string): number =>
     fake.calls.filter((call) => call.method === method).length;
   return { fake, share, time, queries, asked, count, gate };
@@ -87,7 +91,7 @@ async function value<A>(operation: Op<A, TrackerError>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(result);
 }
 
-describe('the GraphQL item reads of the share: unit tests generated from this BDD description: Given the share of the tracker port and a port that reads items in one GraphQL query, When a safety read or a prefetch asks for items, Then the fresh read always queries, its answer feeds the shared view of this tick for the issue, the comments and the blockers, an item with more than 100 comments keeps no comment list, an item written while the query was in flight is not kept, a prefetch skips the items that the share already has, and a share time of 0 turns the prefetch off', () => {
+describe('the GraphQL item reads of the share: unit tests generated from this BDD description: Given the share of the tracker port and a port that reads items in one GraphQL query, When a safety read or a prefetch asks for items, Then the fresh read always queries, its answer feeds the shared view of this tick for the issue, the comments and the blockers, an item with more than 100 comments keeps no comment list, an item written while the query was in flight is not kept, a prefetch skips the items that the share already has, and a share time of 0 turns the prefetch off, and with itemReads at graphql the shared view asks the batched query first and REST after a miss (SHI-20 to SHI-22)', () => {
   it('[SHI-01] a fresh read queries each time, and the shared view then reads issue, comments and blockers with no REST call (valid)', async () => {
     const rig = rigOf();
     const port = rig.share.port;
@@ -160,5 +164,35 @@ describe('the GraphQL item reads of the share: unit tests generated from this BD
     rig.share.port.flush?.();
     expect(flushed).toBe(1);
     expect(rigOf().share.port.flush).toBeUndefined();
+  });
+
+  it('[SHI-20] with itemReads at graphql the shared view reads the issue, the comments and the blockers through the batched query, and the plain view stays on REST (valid)', async () => {
+    const rig = rigOf(SHARE_MS, undefined, 'graphql');
+    const shared = sharedOf(rig.share.port);
+    expect((await value(shared.issue(12))).title).toBe('graph 12');
+    expect((await value(shared.comments(12))).map((each) => each.body)).toStrictEqual([
+      'CLAIM graph',
+    ]);
+    expect(await value(shared.dependencies(12))).toHaveLength(1);
+    expect(rig.count('issue') + rig.count('comments') + rig.count('dependencies')).toBe(0);
+    expect(rig.queries.length).toBeGreaterThan(0);
+    expect((await value(rig.share.port.issue(12))).title).not.toBe('graph 12');
+    expect(rig.count('issue')).toBe(1);
+  });
+
+  it('[SHI-21] an item with too many comments and a query that fails both fall back to REST (invalid, exceptional)', async () => {
+    const rig = rigOf(SHARE_MS, undefined, 'graphql');
+    const shared = sharedOf(rig.share.port);
+    expect((await value(shared.comments(13))).map((each) => each.body)).toStrictEqual(['rest']);
+    expect(rig.count('comments')).toBe(1);
+    rig.gate.fail = true;
+    await value(shared.issue(12));
+    expect(rig.count('issue')).toBe(1);
+  });
+
+  it('[SHI-22] with itemReads at rest the shared view asks no batched query (invalid)', async () => {
+    const rig = rigOf(SHARE_MS, undefined, 'rest');
+    await value(sharedOf(rig.share.port).issue(12));
+    expect([rig.queries.length, rig.count('issue')]).toStrictEqual([0, 1]);
   });
 });

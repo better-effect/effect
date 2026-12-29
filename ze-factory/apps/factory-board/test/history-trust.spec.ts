@@ -159,7 +159,13 @@ describe('history reader trust: unit tests are generated from this BDD descripti
       const node = comment(CLAIM, { author, authorAssociation: 'NONE' });
       return historyItem(pageOf(issue, [node]), trust)?.events[1]?.marker?.kind;
     };
-    expect(kindOf({ __typename: 'Bot', login: 'runner-app' })).toBe('claim');
+    const bot = { __typename: 'Bot', login: 'runner-app' };
+    const actorOf = (author: object): string | undefined =>
+      historyItem(pageOf(issue, [comment('text', { author })]), trust)?.events[1]?.actor;
+    expect(actorOf(bot)).toBe('carol');
+    expect(actorOf({ __typename: 'User', login: 'runner-app' })).toBe('runner-app');
+    expect(actorOf({})).toBe('Unknown account');
+    expect(kindOf(bot)).toBe('claim');
     expect(kindOf({ __typename: 'Bot', login: 'other-app' })).toBeUndefined();
     expect(kindOf({ __typename: 'User', login: 'runner-app' })).toBeUndefined();
     expect(kindOf({ __typename: 'Bot' })).toBeUndefined();

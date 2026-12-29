@@ -34,7 +34,7 @@ Keyless auth, done carefully. The careful part is worth keeping; the HttpClient 
 
 ### Recipe: exchanged token on a provider's `fetch`
 
-```ts
+```ts reference
 class TokenExchangeFailed extends NamedError('TokenExchangeFailed')<{ status: number | undefined }> {}
 
 const exchange = op<{ errors: TokenExchangeFailed; deps: { identityToken: () => Promise<string>; fetch: typeof fetch } }>('exchange')(

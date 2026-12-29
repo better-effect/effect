@@ -2,10 +2,16 @@ import { op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { sameModelOrFamily } from '@better-effect/tools-pick';
 import type { UnpricedUse, Usage, Limits } from '@better-effect/zf-model';
-import { gapUsage, reportedUsage, startedAtOf, TELEMETRY_STALE_MS } from '@better-effect/zf-model';
+import {
+  gapUsage,
+  MINUTE_MS,
+  reportedUsage,
+  startedAtOf,
+  TELEMETRY_STALE_MS,
+} from '@better-effect/zf-model';
 import { plainModelOf } from '@better-effect/zf-pricing';
 import type {
   Exec,
@@ -22,7 +28,6 @@ export const TELEMETRY_TIMEOUT_MS = 60_000;
 export const MIN_WINDOW_MINUTES = 10;
 export const LOOP_MARGIN_MINUTES = 5;
 export const OTEL_PACKAGE = '@better-effect/zf-cli';
-const MINUTE_MS = 60_000;
 
 export interface TelemetryInput {
   readonly exec: Exec;
@@ -80,6 +85,7 @@ export function otelArgs(
     layout.folder,
     '--process-entry',
     layout.entry,
+    ...(layout.jobs === undefined ? [] : ['--jobs-folder', layout.jobs]),
     '--window',
     String(window),
     '--hung-tool',
@@ -174,13 +180,13 @@ export function rowsOf(
   stdout: string,
   runs: readonly TimedRun[],
 ): ReadonlyMap<string, TelemetryReading> | undefined {
-  const parsed = parseJson(stdout);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const list = parsed.value['sessions'];
+  const parsed = recordOfJSON(stdout);
+  if (parsed === undefined) return undefined;
+  const list = parsed['sessions'];
   if (!isArray(list)) return undefined;
   const sessions = list.map(sessionRowOf).filter((row) => row !== undefined);
   const rows = new Map<string, TelemetryReading>();
-  const checked = checkedOf(parsed.value);
+  const checked = checkedOf(parsed);
   for (const run of runs) {
     const reading = readingOf(
       sessions.filter((row) => isWithin(row, run)),

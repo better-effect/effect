@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run as runOp } from '@better-effect/kernel';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
 
 describe('disk: unit tests generated from this BDD description: Given the director files of a home folder, When the free bytes of a path are asked, Then an existing folder gives a positive number, a missing path gives undefined, and no input makes it throw', () => {
   let folder = '';

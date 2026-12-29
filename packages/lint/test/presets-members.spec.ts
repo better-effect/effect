@@ -12,7 +12,7 @@ import {
   RECOMMENDED_WARN,
   STRICT_EXTRA,
   TYPES_ROWS,
-  plainIds,
+  plainIDs,
   sorted,
 } from './support/preset-members.ts';
 import { TYPE_CHECKED_TIERS } from './support/catalogue-constants.ts';
@@ -23,7 +23,7 @@ const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] recommended holds exactly the listed rules (60) with the listed warnings', () => {
     expect(RECOMMENDED_IDS).toHaveLength(60);
-    expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
+    expect(plainIDs(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
         RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
@@ -31,15 +31,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the nine strict rows, all at error', () => {
-    expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(69);
+  it('[presets] strict holds recommended plus the eleven strict rows, all at error', () => {
+    expect(plainIDs(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
+    expect(Object.keys(presets.strict)).toHaveLength(71);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
   it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import, no-wire-deps and the 17 migrate rules', () => {
     expect(MIGRATE_EXTRA).toHaveLength(20);
-    expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
+    expect(plainIDs(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
     expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(80);
@@ -49,8 +49,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] strict-type-checked holds the seven needs-types rows and recommended-type-checked the four of letter R', () => {
-    expect(plainIds(presetMap['strict-type-checked'] ?? {})).toStrictEqual(sorted(TYPES_ROWS));
-    expect(plainIds(presetMap['recommended-type-checked'] ?? {})).toStrictEqual(
+    expect(plainIDs(presetMap['strict-type-checked'] ?? {})).toStrictEqual(sorted(TYPES_ROWS));
+    expect(plainIDs(presetMap['recommended-type-checked'] ?? {})).toStrictEqual(
       sorted(RECOMMENDED_TYPES_ROWS),
     );
   });
@@ -146,6 +146,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
         fullId('explicit-return-type'),
       );
+    }
+  });
+
+  it('[NR-26] no-race-with-sleep is in strict at error and in adopt at warn only', () => {
+    expect(Object.keys(rules)).toContain('no-race-with-sleep');
+    expect(presets.strict[fullId('no-race-with-sleep')]).toBe('error');
+    expect(presets.adopt[fullId('no-race-with-sleep')]).toBe('warn');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict' && tier !== 'adopt')) {
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-race-with-sleep'));
     }
   });
 

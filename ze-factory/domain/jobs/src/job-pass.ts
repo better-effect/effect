@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   CORE_LABELS,
+  MINUTE_MS,
   NO_LIMIT,
   causeNoted,
   causesCleared,
@@ -12,7 +13,7 @@ import {
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
-import { MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
+import { passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { postJobTrace } from './job-trace.ts';

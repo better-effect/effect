@@ -67,7 +67,7 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
       .filter((name): name is string => name !== undefined);
   });
 
-  it('[NCB-5][regression] the untyped tiers, both oxlint renders, the oxlint JSON presets and the repo .oxlintrc.json name no naming-convention entry', () => {
+  it('[NCB-13][regression] the untyped tiers, both oxlint renders, the oxlint JSON presets and the repo .oxlintrc.json name no naming-convention entry', () => {
     for (const tier of OTHER_TIERS) {
       const keys = entriesOf(tier).flatMap((entry) => Object.keys(entry.rules));
       expect(
@@ -88,11 +88,11 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     }
   });
 
-  it('[NCB-7] ESLint with the repo config reports exactly the function toJson, the types JsonValue and urlPattern and the variable baseUrl, and no key of an object literal or a type', () => {
+  it('[NCB-14] ESLint with the repo config reports exactly the function toJson, the types JsonValue and urlPattern and the variable baseUrl, and no key of an object literal or a type', () => {
     expect(reported).toStrictEqual(EXPECTED_NAMES);
   });
 
-  it('[NCB-8] the same run reports none of the keys isOpen, userId and isError (properties of types and object literals are not checked) and none of closed, userID, toJSON, jsonSchema, isRedacted, messageId, ruleId, Content-Id, HTTPStatus, AIFailure and DEFAULT_ID (invalid: a boolean with a prefix is caught, the rest are valid)', () => {
+  it('[NCB-15] the same run reports none of the keys isOpen, userId and isError (properties of types and object literals are not checked) and none of closed, userID, toJSON, jsonSchema, isRedacted, messageId, ruleId, Content-Id, HTTPStatus, AIFailure and DEFAULT_ID (invalid: a boolean with a prefix is caught, the rest are valid)', () => {
     expect(reported.length).toBeGreaterThan(0);
     for (const name of NEVER_REPORTED) {
       expect(reported, name).not.toContain(name);

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { hostRunProblems, runLintHost } from '../../scripts/lint-host-run.ts';
-import type { HostRunResult } from '../../scripts/lint-host-run.ts';
+import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
+import type { HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
 import { isRecord, parsePayload } from './hosts/expectations.ts';
 
 type HostName = 'oxlint' | 'eslint';

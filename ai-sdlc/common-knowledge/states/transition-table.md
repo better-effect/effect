@@ -161,7 +161,7 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `quorum-unreachable`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: the step that escalates an unreachable quorum.
-  - Guards: two short passes in a row found the same roster and the same missing count, or the asker is unknown, or two picks stand with no result.
+  - Guards: two short passes in a row found the same roster and the same missing count, or the asker is unknown, or two picks stand with no result, or the body holds no option that a pick can name.
   - Event: <fact>tracker.markers:question</fact>.
   - To: decide.
   - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>. No disagreement marker is posted.
@@ -248,7 +248,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: no critical finding. The plan lists no RED files.
   - Event: a plan verdict that approves, with `stage=plan-review` and `sha=-`.
   - To: green.
-  - After: the findings that are not critical are in one follow-up issue. The swap comes before the release.
+  - After: the findings that are not critical are in at most one follow-up issue. The swap comes before the release.
 - `plan-approve`: plan review to red.
   - From: plan review.
   - Entry: `in-plan-review-by-conclusion` "Otherwise".
@@ -327,7 +327,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Evidence, for the repair source only: the tests-ready marker that the verdict names is the newest stage marker before the verdict.
   - Event: <fact>tracker.markers:verdict-approved</fact> on the PR, with `stage=red-review` and the `sha=` of the newest tests-ready marker. A later merge of main is not that sha. When the review finds this verdict already there, the event is none: the row writes only the missing postconditions.
   - To: green.
-  - After: the tests-frozen line names that sha. The findings that are not critical are in one follow-up issue.
+  - After: the tests-frozen line names that sha. The findings that are not critical are in at most one follow-up issue.
 - `tests-changes`: red review to red.
   - From: red review.
   - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.

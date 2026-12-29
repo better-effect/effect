@@ -1,6 +1,15 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -21,20 +30,15 @@ import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
-import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
 function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
   const useName = localNameOf(enclosingFunction(call), 'use');
-  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== useName) {
+  if (wrapper?.['type'] !== 'CallExpression' || identifierName(wrapper['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(wrapper);
@@ -111,9 +115,7 @@ export const migrateLoggingRule: YagniRule = Object.freeze(
           'Replace Effect log calls and logger layers with the declared logger dependency.',
         url: guideURL('logging'),
       },
-      messages: messagesOf('migrate-logging'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let groups = new WeakMap<object, GroupPlan>();

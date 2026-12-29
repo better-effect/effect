@@ -1,3 +1,5 @@
+import { JOB_NAMES } from '@better-effect/zf-registry';
+
 export const USAGE: string = Object.freeze(
   [
     'Usage: pnpm contribute [flags]',
@@ -14,12 +16,14 @@ export const USAGE: string = Object.freeze(
     '  --report [--since <hours>]   print what each run and the director did in the last hours (default 24), and the tables of the runs that ended; start nothing, take no lock',
     '                               --since also takes 15m, 6h or 2d; --from <UTC time> [--to <UTC time>] names a window; --json prints one JSON document',
     '                               --otlp sends the spans of the window to the collector of this machine (127.0.0.1:4318); --otlp-file <path> writes them to a new file; both print one line and no report',
+    '                               --otlp-all also takes the traces that a director with telemetry on sent live',
     '  --cleanup [--apply]          list the worktrees of the director that the cleanup would remove and those it keeps, with the reason; with --apply remove the ones that are owned, ended, clean and pushed (needs no running director)',
     '  --login <harness>            print the login command of a harness in its profile home (see the config key profiles); it logs in nowhere itself',
+    '  --otel                       send live spans of this start to the collector of this machine, as the config key otel.enabled does',
     '  --first <n,n>                work the listed items first',
     '  --only <n,n>                 work only the listed items',
     '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
-    '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal, triage',
+    `  --jobs <name,name>           also run the single-job slots: ${JOB_NAMES.join(', ')}`,
     '  --hc "<command>"             the command that reaches herdr-core (default: hc connect)',
     '  --space <id>                 the Herdr space where the slot terminals show as tabs (default: AGENT_DIRECTOR_SPACE, or the space of this terminal, or the name of the repository)',
     '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',

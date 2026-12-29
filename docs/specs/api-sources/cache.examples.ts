@@ -1,7 +1,7 @@
 // Examples of the @better-effect/cache API spec (§6). Type-checked with the same tsc command as cache.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/cache", "@better-effect/schema",
 // "@better-effect/opentelemetry" and "valibot" (any Standard Schema validator works).
-import { NamedError, op, ok, err, run, airlock } from "./core.js";
+import { NamedError, op, ok, err, run, unwrap, airlock } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
 import type { KeyValueStore, StoredEntry } from "./cache.js";
@@ -37,12 +37,11 @@ export const accessToken = memo(() => exchange, {
 
 export const authFetch = (fetchImpl: typeof fetch) =>
   async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const token = await run(accessToken(), {}, { signal: init.signal ?? undefined });
-    if (token.kind !== "ok") throw new Error("token exchange did not succeed", { cause: token.kind === "failure" ? token.error : token.kind === "defect" ? token.defect : token.reason });
-    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.value.accessToken}` } });
+    const token = unwrap(await run(accessToken(), {}, { signal: init.signal ?? undefined }));
+    const res = await fetchImpl(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token.accessToken}` } });
     if (res.status === 401) {
       const current = accessToken.peek();
-      if (current?.kind === "ok" && current.value.accessToken === token.value.accessToken) accessToken.invalidate();
+      if (current?.kind === "ok" && current.value.accessToken === token.accessToken) accessToken.invalidate();
     }
     return res;
   };
@@ -51,7 +50,7 @@ export const authFetch = (fetchImpl: typeof fetch) =>
 // #region ex3
 // 3. DataLoader-style batching built where the deps are known (⚑ D-49), with memo on top
 export const makeUserLoader = (db: Db) => {
-  const load = batch(async (ids: readonly string[], signal) => {
+  const load = batch(async (ids: readonly string[], { signal }) => {
     const rows = await db.selectUsers(ids, { signal });
     const byId = new Map<string, unknown>();
     for (const row of rows) byId.set((row as { id: string }).id, row);
@@ -68,11 +67,10 @@ export const makeUserLoader = (db: Db) => {
 // #endregion ex3
 
 // #region ex4
-// 4. An op-shaped loader with a span: run it inside the plain loader signature. `ctx` is the run context of
-//    the call that opened the window (its otelContext, clock, random), so the span nests under that caller's span.
+// 4. Pass `context` to `run` with the shared `signal` and the opening caller's optional `clock` and `random`.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
-  batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
+  batch<string, User, NotFound | DbError>((ids, context) => run(withSpan("users.batch", loadManyOp(ids)), deps, context));
 // #endregion ex4
 
 // #region ex5
