@@ -11,7 +11,6 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { listOf } from '../kit/node-guards.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_TIME_KEYS: readonly string[] = Object.freeze([
   'delay',
@@ -57,9 +56,7 @@ export const noDurationStringRule: YagniRule = Object.freeze(
       docs: {
         description: 'Report durations written as strings; durations are plain milliseconds.',
       },
-      messages: messagesOf('no-duration-string'),
     },
-    defaultOptions: [{ timeKeys: DEFAULT_TIME_KEYS }],
     createOnce: (context) => {
       let timeKeys: readonly string[] = DEFAULT_TIME_KEYS;
       let names: CoreNames = new Map();

@@ -18,7 +18,6 @@ import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideURL } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
 import { DEFAULT_MIN_MS } from './no-suspicious-duration.ts';
-import { messagesOf } from '../catalogue.ts';
 import { listOf, isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -374,9 +373,7 @@ export const migrateScheduleRule: YagniRule = Object.freeze(
         description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
         url: guideURL('retry'),
       },
-      messages: messagesOf('migrate-schedule'),
     },
-    defaultOptions: [{ modernize: DEFAULT_MODERNIZE }],
     createOnce: (context) => {
       let modernize = DEFAULT_MODERNIZE;
       let file: ScheduleFile | undefined;
