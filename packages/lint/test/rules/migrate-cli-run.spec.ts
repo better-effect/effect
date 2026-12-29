@@ -289,6 +289,25 @@ const invalid: InvalidCase[] = [
       "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
     ),
   },
+  {
+    name: '[migrate-cli][MC-05] [regression] a shorthand version moves into meta as written',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      APP_IN,
+      'Command.run(app, { version }).pipe(NodeRuntime.runMain);',
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      RUN_IMPORT,
+      ...appOut("{ name: 'app', version: version }"),
+      'await runCli(app({}));',
+    ),
+  },
   ...importForms.map(importCase),
 ];
 

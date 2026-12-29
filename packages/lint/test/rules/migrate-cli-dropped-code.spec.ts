@@ -515,6 +515,21 @@ const invalid: readonly InvalidCase[] = [
     2,
     72,
   ),
+  unsupported(
+    '[migrate-cli][MC-09] a spread config keeps the tree',
+    '...shared',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', { ...shared }, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a spread in the run options keeps the tree',
+    '...extra',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run(app, { version: '1.0.0', ...extra }).pipe(NodeRuntime.runMain);",
+    ),
+  ),
 ];
 
 runRuleCases(

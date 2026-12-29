@@ -577,6 +577,23 @@ const invalid: InvalidCase[] = [
       "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
     ),
   },
+  {
+    name: '[migrate-cli][MC-23] [regression] a child named args is rewritten outside the run parameter',
+    code: lines(
+      FLAG_IMPORT,
+      "const args = Command.make('args', {}, () => {});",
+      "const app = Command.make('app').pipe(Command.withSubcommands([args]));",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const argsHandler = () => {};',
+      "const args = (deps: Deps<ReturnType<typeof argsHandler>>) => defineCommand({ meta: { name: 'args' }, run: ({ args }) => runMain(argsHandler({ }), { deps }) });",
+      "const app = (deps: Parameters<typeof args>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { args: args(deps) } });",
+    ),
+  },
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
