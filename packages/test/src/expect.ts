@@ -3,6 +3,18 @@ import { NamedError, causeOf, panic } from '@better-effect/kernel';
 
 export const CIRCULAR_MARK = '[Circular]';
 
+/**
+ * The error that `assertOk` and `assertFailure` throw; a test runner prints its fields as a diff.
+ *
+ * @see https://better-effect.dev/api/test/TestAssertionError
+ */
+export interface TestAssertionError extends Error {
+  readonly actual: unknown;
+  readonly expected: unknown;
+  readonly name: 'AssertionError';
+  readonly operator: 'assertOk' | 'assertFailure';
+}
+
 class AssertionError extends NamedError('AssertionError') {}
 
 function read(value: unknown, key: string): unknown {
