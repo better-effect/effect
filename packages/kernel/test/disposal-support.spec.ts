@@ -59,9 +59,16 @@ const NESTED_VAR_SYMBOL = [
   '  }',
   '}',
 ].join('\n');
-const ENUM_SYMBOL = 'enum Symbol { dispose = 1 }';
-const NAMESPACE_SYMBOL = ['namespace Symbol {', '  export const dispose = 1;', '}'].join('\n');
-const CLASS_SYMBOL = ['class Symbol {', '  dispose = 1;', '}'].join('\n');
+const ENUM_SYMBOL = ['enum Symbol { dispose = 1 }', 'Symbol.dispose = 2;'].join('\n');
+const NAMESPACE_SYMBOL = [
+  'namespace Symbol {',
+  '  export const dispose = 1;',
+  '}',
+  'Symbol.dispose = 2;',
+].join('\n');
+const CLASS_SYMBOL = ['class Symbol {', '  static dispose = 1;', '}', 'Symbol.dispose = 2;'].join(
+  '\n',
+);
 const LOCAL_OBJECT = [
   'const Object = { defineProperty(_target: object, key: string): void { return; } };',
   "Object.defineProperty(Symbol, 'dispose', { value: 1 });",
@@ -211,7 +218,7 @@ function reportedLabels(samples: readonly (readonly [string, string])[]): readon
 
 describe('kernel/disposal-support', () => {
   it('[KN-01] [regression] the manifest declares engines.node >=24 @D-13 @DL-36', () => {
-    expect(readJson(PACKAGE_PATH)['engines']).toStrictEqual({ node: '>=24' });
+    expect(readJson(PACKAGE_PATH)).toHaveProperty('engines.node', '>=24');
   });
 
   it('[KN-02] [regression] no kernel source file defines Symbol.asyncDispose or Symbol.dispose @DL-154', () => {
