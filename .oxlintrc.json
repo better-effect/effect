@@ -274,6 +274,7 @@
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
           "packages/lint/src/catalogue.ts": [
+            "CATALOGUE",
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
             "FixMessagePlugin",
@@ -799,6 +800,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
@@ -1257,6 +1259,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
