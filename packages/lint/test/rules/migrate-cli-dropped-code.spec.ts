@@ -461,6 +461,60 @@ const invalid: readonly InvalidCase[] = [
       "Command.run?.(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
     ),
   ),
+  unsupported(
+    '[migrate-cli][MC-18] a description applied twice on a command keeps the tree',
+    'Command.withDescription',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {}).pipe(Command.withDescription('a'), Command.withDescription('b'));",
+    ),
+    2,
+    82,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an alias applied twice in a pipe keeps the tree',
+    'Flag.withAlias',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color').pipe(Flag.withAlias('a'), Flag.withAlias('b'));",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    63,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a default applied twice in a pipe keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color').pipe(Flag.withDefault(false), Flag.withDefault(true));",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    67,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] two flags with one decoded name keep the tree',
+    'Flag.Boolean',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color');",
+      "const again = Flag.Boolean('color');",
+      "const app = Command.make('app', { color, again }, ({ color, again }) => { paint(color, again); });",
+    ),
+    3,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] two inline flags with one decoded name keep the tree',
+    'Flag.Boolean',
+    lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color'), again: Flag.Boolean('color') }, ({ color, again }) => { paint(color, again); });",
+    ),
+    2,
+    72,
+  ),
 ];
 
 runRuleCases(
