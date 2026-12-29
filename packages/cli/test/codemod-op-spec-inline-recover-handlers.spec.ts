@@ -143,7 +143,7 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
-    [tscPath, '--noEmit', '-p', 'tsconfig.json'],
+    [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],
     dir,
   );
   await valueOfOp(runCodemod(options, realPorts));

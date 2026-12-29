@@ -140,7 +140,7 @@ interface Migrated {
 async function tscOf(dir: string): Promise<string> {
   const checked = await realPorts.exec.run(
     process.execPath,
-    [tscPath, '--noEmit', '-p', 'tsconfig.json'],
+    [tscPath, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'],
     dir,
   );
   return checked.stdout + checked.stderr;

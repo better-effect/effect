@@ -6,7 +6,7 @@ Effect ships a TypeScript language-service plugin and the same service inside Ty
 
 Open the repository in VS Code and accept the recommended extensions from `.vscode/extensions.json`: ESLint (`dbaeumer.vscode-eslint`) and oxlint (`oxc.oxc-vscode`). Both speak the language-server protocol, so the editor shows the findings that CI reports.
 
-- The typed ESLint rules run on TypeScript 5.9.3, the compiler API that typescript-eslint uses.
+- The typed ESLint rules run on TypeScript 6.0.3, the compiler API that typescript-eslint uses.
 - The compiler of record for type checking is TypeScript 7.0.2.
 - No TypeScript language-service plugin is needed, and none is provided: TypeScript 7 does not load TypeScript 5 language-service plugins.
 
