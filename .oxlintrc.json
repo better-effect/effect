@@ -95,6 +95,9 @@
             "Memoized",
             "memo"
           ],
+          "packages/config/src/config-error.ts": ["ConfigError"],
+          "packages/config/src/config.ts": ["config"],
+          "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
           "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -377,6 +380,7 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
           "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
           "packages/schedule/src/breaker.ts": [
             "BREAKER_DEFAULTS",
@@ -551,6 +555,7 @@
       }
     ],
     "@better-effect/no-hand-rolled-cache": "error",
+    "@better-effect/no-manual-cause": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
@@ -615,6 +620,9 @@
                 "Memoized",
                 "memo"
               ],
+              "packages/config/src/config-error.ts": ["ConfigError"],
+              "packages/config/src/config.ts": ["config"],
+              "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
               "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
               "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
               "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -902,6 +910,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
@@ -1073,6 +1082,9 @@
                 "Memoized",
                 "memo"
               ],
+              "packages/config/src/config-error.ts": ["ConfigError"],
+              "packages/config/src/config.ts": ["config"],
+              "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
               "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
               "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
               "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -1360,6 +1372,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
@@ -1472,6 +1485,7 @@
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
+        "packages/config/src/**/*.ts",
         "packages/core/src/**/*.ts",
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",
@@ -1489,6 +1503,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/doc-samples/src/**/*.ts",
         "packages/tools/docs-ci-pins/src/**/*.ts",
         "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",

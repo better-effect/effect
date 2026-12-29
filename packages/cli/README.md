@@ -19,6 +19,8 @@ Options:
 
 The upgrade command migrates Effect code and writes a migration report.
 
+Ctrl+C (SIGINT) or SIGTERM stops `upgrade` cleanly: it removes the temporary worktree and writes the abort record to `be-migration/upgrade.json`, or to `upgrade.json` in the folder of `--report-dir`. The process then exits with 130 for SIGINT and 143 for SIGTERM. A second SIGINT or SIGTERM ends the process at once, so the cleanup can stay incomplete.
+
 The check command verifies a migrated tree.
 
 ## upgrade

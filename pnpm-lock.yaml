@@ -316,18 +316,12 @@ importers:
       '@rstest/core':
         specifier: 'catalog:'
         version: 0.12.6
-      '@types/commonmark':
-        specifier: 'catalog:'
-        version: 0.27.10
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
       '@types/pako':
         specifier: 'catalog:'
         version: 2.0.3
-      commonmark:
-        specifier: 'catalog:'
-        version: 0.31.2
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -441,6 +435,25 @@ importers:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
+  packages/config:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
+      '@better-effect/schema':
+        specifier: workspace:*
+        version: link:../schema
+      valibot:
+        specifier: 1.5.0
+        version: 1.5.0(typescript@5.9.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/core:
     dependencies:
       '@better-effect/kernel':
@@ -454,6 +467,9 @@ importers:
       '@better-effect/cache':
         specifier: workspace:^
         version: link:../cache
+      '@better-effect/config':
+        specifier: workspace:^
+        version: link:../config
       '@better-effect/core':
         specifier: workspace:^
         version: link:../core
@@ -659,6 +675,34 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
+
+  packages/tools/doc-samples:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-changed-files':
+        specifier: workspace:*
+        version: link:../changed-files
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      commonmark:
+        specifier: 'catalog:'
+        version: 0.31.2
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@types/commonmark':
+        specifier: 'catalog:'
+        version: 0.27.10
 
   packages/tools/docs-ci-pins:
     dependencies:
@@ -904,24 +948,33 @@ importers:
         specifier: workspace:*
         version: link:../../core
     devDependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../cache
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/sync':
+        specifier: workspace:*
+        version: link:../../sync
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:../changed-files
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
+      '@better-effect/tools-doc-samples':
+        specifier: workspace:*
+        version: link:../doc-samples
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
-      '@better-effect/tools-generated-paths':
-        specifier: workspace:*
-        version: link:../generated-paths
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
