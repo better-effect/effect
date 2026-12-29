@@ -18,6 +18,7 @@ import {
   settledPlain,
   suppressedOf,
   throwNow,
+  throwing,
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
 import { reasonRecorder } from '../../kernel/test/support/scope.ts';
@@ -28,6 +29,7 @@ import { any, race } from '../src/race-any.ts';
 const WAIT_MS = 10;
 const CALLER = 'caller';
 const REGRESSION_ID = 56;
+const EXTERNAL = 'external';
 
 interface ParentFailure {
   readonly code: string;
@@ -64,6 +66,13 @@ interface StopPath {
   readonly firstId: number;
   readonly kind: 'ok' | 'failure' | 'aborted';
   readonly start: (child: Op<never>, value: unknown) => Promise<Result<unknown, unknown>>;
+}
+
+interface InterruptedStop {
+  readonly name: string;
+  readonly firstId: number;
+  readonly kind: 'failure' | 'defect';
+  readonly start: (children: readonly Op<never>[], value: unknown) => Op<unknown, unknown>;
 }
 
 function spawnAll<A, E>(children: readonly Op<A, E>[]): Op<string, E> {
@@ -122,6 +131,31 @@ function nestedFail(
 
 function carries(outcome: Result<unknown, unknown>, value: unknown): boolean {
   return outcome.kind === 'ok' || Object.is(causeOf(outcome), value);
+}
+
+function interruptingChild(reasons: unknown[], interrupt: () => void): Op<never> {
+  return op('child')<never>(async (ctx) => {
+    onAbort(ctx.signal, () => {
+      reasons.push(ctx.signal.reason);
+      interrupt();
+    });
+    return untilAborted(ctx.signal);
+  });
+}
+
+function nestedStop(
+  start: (children: readonly Op<never, unknown>[]) => Op<unknown, unknown>,
+): InterruptedStop['start'] {
+  return (children, value) =>
+    op<{ errors: unknown }>('parent')(async (ctx) =>
+      ctx.use(
+        start([...children, scope<never, unknown>(() => ctx.fail(value), { onExit: 'join' })]),
+      ),
+    );
+}
+
+function isStopReason(reason: unknown, value: unknown): boolean {
+  return value === undefined ? reason instanceof DOMException : Object.is(reason, value);
 }
 
 const STARTERS: readonly Starter[] = [
@@ -261,6 +295,45 @@ const STOP_PATHS: readonly StopPath[] = [
       return pending;
     },
   },
+];
+
+const INTERRUPTED_STOPS: readonly InterruptedStop[] = [
+  {
+    name: 'a failure in all',
+    firstId: 69,
+    kind: 'failure',
+    start: (children, value) => all([...children, failing(value)]),
+  },
+  {
+    name: 'a defect in all',
+    firstId: 72,
+    kind: 'defect',
+    start: (children, value) => all([...children, throwing(value)]),
+  },
+  {
+    name: 'a failure of the enclosing op in all',
+    firstId: 75,
+    kind: 'failure',
+    start: nestedStop((children) => all(children)),
+  },
+  {
+    name: 'a defect in allSettled',
+    firstId: 78,
+    kind: 'defect',
+    start: (children, value) => allSettled([...children, throwing(value)]),
+  },
+  {
+    name: 'a failure of the enclosing op in allSettled',
+    firstId: 81,
+    kind: 'failure',
+    start: nestedStop((children) => allSettled(children)),
+  },
+];
+
+const STOP_VALUES: readonly (readonly [string, unknown])[] = [
+  ['a string', 'failed'],
+  ['undefined', undefined],
+  ['NaN', Number.NaN],
 ];
 
 describe('core structured concurrency conformance', () => {
@@ -587,6 +660,26 @@ describe('core structured concurrency conformance', () => {
           carried: carries(outcome, value),
           seen: reasons.map((seen) => Object.is(seen, value)),
         }).toStrictEqual({ kind: path.kind, carried: true, seen: [true] });
+      });
+    }
+  }
+
+  for (const stop of INTERRUPTED_STOPS) {
+    for (const [offset, [name, value]] of STOP_VALUES.entries()) {
+      it(`[SCF-${String(stop.firstId + offset)}] ${stop.name} with ${name} stays the ending, and the reason of each child, when the first abort listener aborts the caller @D-38`, async () => {
+        const caller = cancellation();
+        const reasons: unknown[] = [];
+        const first = interruptingChild(reasons, () => {
+          caller.abort(EXTERNAL);
+        });
+        const target = stop.start([first, rejectingChild(reasons)], value);
+        const outcome = await run(target, {}, { signal: caller.signal });
+        expect({
+          kind: outcome.kind,
+          carried: carries(outcome, value),
+          lost: suppressedOf(outcome),
+          seen: reasons.map((reason) => isStopReason(reason, value)),
+        }).toStrictEqual({ kind: stop.kind, carried: true, lost: [EXTERNAL], seen: [true, true] });
       });
     }
   }

@@ -147,13 +147,16 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 ];
 
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
-  ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['recover', ['invoke']],
   ['resource', ['checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
   ['shield', ['reportEnding']],
   ['timeout', ['checkMs', 'endWith', 'invoke', 'reportEnding', 'resolveContext']],
   ['transform', ['invoke']],
+];
+
+const RACER_FILES: readonly (readonly [string, readonly string[]])[] = [
+  ['all', ['endWith', 'isAborted', 'ObservedEnding']],
+  ['race-any', ['endWith', 'isAborted', 'ObservedEnding']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -240,6 +243,14 @@ function packageSources(): string[] {
 
 function missingFrom(expected: readonly string[], actual: readonly string[]): string[] {
   return expected.filter((name) => !actual.includes(name));
+}
+
+function misplacedImports(file: string, names: readonly string[]): Record<string, string[]> {
+  const source = readSource(new URL(`../../core/src/${file}.ts`, import.meta.url));
+  return {
+    missing: missingFrom(names, importedFrom(source, INTERNAL_SPECIFIER)),
+    fromRoot: importedFrom(source, KERNEL_SPECIFIER).filter((name) => names.includes(name)),
+  };
 }
 
 function sorted(names: readonly string[]): string[] {
@@ -341,4 +352,17 @@ describe('kernel/entry-points', () => {
       );
     },
   );
+
+  it.each(RACER_FILES)(
+    '[regression] %s imports its remaining plumbing from the kernel internal subpath',
+    (file, names) => {
+      expect(misplacedImports(file, names)).toEqual({ missing: [], fromRoot: [] });
+    },
+  );
+
+  it('[KEX-257-1] racer-pool imports its ending plumbing from the kernel internal subpath', () => {
+    const names = ['reportEnding', 'EndingKind', 'ObservedEnding'];
+    expect(existsSync(new URL('../../core/src/racer-pool.ts', import.meta.url))).toBe(true);
+    expect(misplacedImports('racer-pool', names)).toEqual({ missing: [], fromRoot: [] });
+  });
 });
