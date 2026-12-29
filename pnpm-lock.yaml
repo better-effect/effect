@@ -917,9 +917,18 @@ importers:
         specifier: workspace:*
         version: link:../../core
     devDependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../cache
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/sync':
+        specifier: workspace:*
+        version: link:../../sync
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:../changed-files

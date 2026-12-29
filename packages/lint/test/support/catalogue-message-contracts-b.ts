@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-manual-cause': {
+    manualCause: [
+      'This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed',
+      'call `causeOf({{result}})` from `@better-effect/core`',
+    ],
+  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",

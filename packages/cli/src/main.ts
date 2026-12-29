@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { causeOf, NamedError, op, panic, runMain } from '@better-effect/core';
+import { causeOf, DEFAULT_SIGNALS, NamedError, op, panic, runMain } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './node-host.ts';
@@ -136,37 +136,35 @@ const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
 
 class CommandFailed extends NamedError('CommandFailed')<{ readonly code: number }> {}
 
-const internalErrorLine = (error: unknown): Op<string> =>
-  op('internalErrorLine')(async (): Promise<string> => {
-    const detail = await attempt(() =>
-      error instanceof Error ? (error.stack ?? error.message) : String(error),
-    );
-    return `${INTERNAL_ERROR_PREFIX}${detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION}\n`;
-  });
-
 export const exitCodeOf = (pending: Promise<number>, report: (text: string) => void): Op<number> =>
   op('exitCodeOf')(async (ctx): Promise<number> => {
     const settled = await attempt(async () => await pending);
     if (settled.kind === 'ok') {
       return settled.value;
     }
-    await attempt(async () => {
-      report(await ctx.use(internalErrorLine(causeOf(settled))));
+    const error = causeOf(settled);
+    if (ctx.signal.aborted && error === ctx.signal.reason) return panic(error);
+    const detail = await attempt(() =>
+      error instanceof Error ? (error.stack ?? error.message) : String(error),
+    );
+    await attempt(() => {
+      const text = detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION;
+      report(`${INTERNAL_ERROR_PREFIX}${text}\n`);
     });
     return ExitCode.INTERNAL;
   });
 
-const runCli = (): Op<number> =>
+const runCli = (args: readonly string[]): Op<number> =>
   op('runCli')(async (ctx): Promise<number> => {
     const cwd = workingDirectory();
     if (cwd.kind !== 'ok') return panic(causeOf(cwd));
-    return ctx.use(main(commandLineArgs(), nodeIo(cwd.value)));
+    return ctx.use(main(args, nodeIo(cwd.value)));
   });
 
-const startCli = (): Op<number> =>
+const startCli = (args: readonly string[]): Op<number> =>
   op('startCli')(async (ctx): Promise<number> =>
     ctx.use(
-      exitCodeOf(ctx.use(runCli()), (text) => {
+      exitCodeOf(ctx.use(runCli(args)), (text) => {
         const written = writeStderr(text);
         if (written.kind !== 'ok') panic(causeOf(written));
       }),
@@ -174,11 +172,16 @@ const startCli = (): Op<number> =>
   );
 
 if (entryPath() === import.meta.filename) {
+  const args = commandLineArgs();
+  const stopping =
+    args[0] === 'upgrade'
+      ? { signals: { once: DEFAULT_SIGNALS }, exitTimeout: Number.POSITIVE_INFINITY }
+      : { signals: [] };
   runMain(
     op<{ errors: CommandFailed }>('better-effect')(async (context) => {
-      const code = await context.use(startCli());
+      const code = await context.use(startCli(args));
       return code === ExitCode.OK ? undefined : context.fail(new CommandFailed({ code }));
     }),
-    { exitCode: ({ code }) => code, report: false, signals: [] },
+    { exitCode: ({ code }) => code, report: false, ...stopping },
   );
 }
