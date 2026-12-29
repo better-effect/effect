@@ -8,6 +8,58 @@ const HEAD_BARREL = "import { Model } from 'effect/unstable/schema';";
 const HEAD_SCHEMA = "import { Schema } from 'effect';";
 const USER_CLASS = "class User extends Model.Class<User>('User')({ id: userId }) {}";
 const SCHEMA_FIELDS = '{ id: Schema.String, address: Schema.Struct({ street: Schema.String }) }';
+const PLAIN_USER = "class User extends Model.Class<User>('User')({ id: Schema.String }) {}";
+const userWith = (fields: string): string =>
+  `class User extends Model.Class<User>('User')(${fields}) {}`;
+const siblings = (shape: string, keyword = ''): string =>
+  lines(
+    `${keyword}const User = z.object(${shape});`,
+    `${keyword}type User = z.infer<typeof User>;`,
+    `${keyword}const UserInsert = User;`,
+    `${keyword}const UserUpdate = User;`,
+    `${keyword}const UserJson = User;`,
+  );
+const KEPT_CLASSES: readonly (readonly [string, ...string[]])[] = [
+  ['a field with no rewrite', userWith('{ id: Schema.String, age: Schema.Number }')],
+  ['a field of Model', userWith('{ id: Model.GeneratedByDb(Schema.String) }')],
+  ['a field with a message', userWith("{ id: Schema.String.annotate({ message: 'Text' }) }")],
+  ['spread fields', userWith('{ ...base, id: Schema.String }')],
+  ['a second argument', userWith("{ id: Schema.String }, { title: 'User' }")],
+  ['a local sibling name', 'const UserJson = 1;', PLAIN_USER],
+  ['an imported sibling name', "import { UserInsert } from './user.ts';", PLAIN_USER],
+  ['a re-exported sibling name', `export ${PLAIN_USER}`, "export { UserInsert } from './user.ts';"],
+  [
+    'a renamed sibling export',
+    `export ${PLAIN_USER}`,
+    'const row = 1;',
+    'export { row as UserInsert };',
+  ],
+  ['a sibling type export', `export ${PLAIN_USER}`, "export type { UserJson } from './user.ts';"],
+  [
+    'a sibling namespace export',
+    `export ${PLAIN_USER}`,
+    "export * as UserUpdate from './user.ts';",
+  ],
+  ['a new expression', PLAIN_USER, "export const user = new User({ id: 'a' });"],
+  ['a read of a variant', PLAIN_USER, 'export const row = User.insert;'],
+  [
+    'an instanceof test',
+    PLAIN_USER,
+    'export const isUser = (value: unknown) => value instanceof User;',
+  ],
+  ['a type query', PLAIN_USER, 'export type Row = typeof User.Type;'],
+  ['an export list', PLAIN_USER, 'export { User };'],
+  ['a merged interface', PLAIN_USER, 'interface User { extra: string }'],
+  ['a default export', `export default ${PLAIN_USER}`],
+  ['an abstract class', `abstract ${PLAIN_USER}`],
+  ['a class in a function', `export function make() { ${PLAIN_USER} }`],
+  ['a getter in the class body', PLAIN_USER.replace('{}', '{ get label() { return 1; } }')],
+];
+const OTHER_Z: readonly (readonly [string, string])[] = [
+  ['a local z', 'export const z = 1;'],
+  ['a z from another file', "import { z } from './zones.ts';"],
+  ['a type-only import of z', "import type { z } from 'zod/mini';"],
+];
 
 const valid: ValidCase[] = [
   {
@@ -117,14 +169,18 @@ const invalid: InvalidCase[] = [
     followUp: true,
   },
   {
-    name: '[MCL-09] a Model.Class with Effect schema fields is reported once and keeps its text @DL-134',
+    name: '[MCL-09] a Model.Class with plain fields is four sibling schemas @DL-134',
     code: lines(
       HEAD_SCHEMA,
       HEAD_BARREL,
       `class User extends Model.Class<User>('User')(${SCHEMA_FIELDS}) {}`,
     ),
-    errors: [reportAt('fallbackModelClass', 3, 20)],
-    output: null,
+    errors: [reportAt('autoModelClass', 3, 20)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      siblings('{ id: z.string(), address: z.object({ street: z.string() }) }'),
+    ),
   },
   {
     name: '[MCL-10] a bare Class call with Effect schema fields is reported once and keeps its text @DL-134',
@@ -284,6 +340,90 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('fallbackModelClass', 6, 23)],
     output: null,
   },
+  {
+    name: '[MCL-20] an exported class with an optional field, a type use and a decode is four sibling schemas @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "export class User extends Model.Class<User>('app/User')({ id: Schema.String, nick: Schema.optionalKey(Schema.String) }) {}",
+      'export const load = Schema.decodeUnknownEffect(User);',
+      'export const nameOf = (user: User): string => user.id;',
+    ),
+    errors: [reportAt('autoModelClass', 3, 27), report('autoDecode')],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      siblings('{ id: z.string(), nick: z.optional(z.string()) }', 'export '),
+      'export const load = decode(User);',
+      'export const nameOf = (user: User): string => user.id;',
+    ),
+  },
+  {
+    name: '[MCL-21] a comment between the fields stays in the rewrite @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "class User extends Model.Class<User>('User')({",
+      '  // primary key',
+      '  id: Schema.String,',
+      '}) {}',
+    ),
+    errors: [reportAt('autoModelClass', 3, 20)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      siblings(lines('{', '  // primary key', '  id: z.string(),', '}')),
+    ),
+  },
+  {
+    name: '[MCL-22] a class that is kept does not hold back the class beside it @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      PLAIN_USER,
+      "class Post extends Model.Class<Post>('Post')({ id: postId }) {}",
+    ),
+    errors: [reportAt('autoModelClass', 3, 20), reportAt('fallbackModelClass', 4, 20)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      siblings('{ id: z.string() }'),
+      "class Post extends Model.Class<Post>('Post')({ id: postId }) {}",
+    ),
+    followUp: true,
+  },
+  ...KEPT_CLASSES.map(([reason, ...rows]): InvalidCase => ({
+    name: `[MCL-23] [regression] a Model.Class with ${reason} is reported and keeps its text @DL-134`,
+    code: lines(HEAD_SCHEMA, HEAD_BARREL, ...rows),
+    errors: [report('fallbackModelClass')],
+    output: null,
+  })),
+  ...OTHER_Z.map(([reason, row]): InvalidCase => ({
+    name: `[MCL-25] [regression] a Model.Class beside ${reason} is reported and keeps its text @DL-134`,
+    code: lines(HEAD_SCHEMA, HEAD_BARREL, row, PLAIN_USER),
+    errors: [report('fallbackModelClass')],
+    output: null,
+  })),
+  {
+    name: '[MCL-26] [regression] a class that a kept class decodes is kept too @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "import { fromDecoder } from './fields.ts';",
+      PLAIN_USER,
+      "class Post extends Model.Class<Post>('Post')({ author: fromDecoder(Schema.decodeUnknownEffect(User)) }) {}",
+    ),
+    errors: [reportAt('fallbackModelClass', 4, 20), reportAt('fallbackModelClass', 5, 20)],
+    output: null,
+  },
+  ...["import { z } from 'zod/mini';", "import * as z from 'zod/mini';"].map(
+    (row): InvalidCase => ({
+      name: `[MCL-27] a Model.Class beside ${row} is four sibling schemas @DL-134`,
+      code: lines(HEAD_SCHEMA, HEAD_BARREL, row, PLAIN_USER),
+      errors: [reportAt('autoModelClass', 4, 20)],
+      output: lines(HEAD_SCHEMA, HEAD_BARREL, row, siblings('{ id: z.string() }')),
+    }),
+  ),
 ];
 
 runRuleCases(

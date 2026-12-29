@@ -543,7 +543,9 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `z.object({ kind: z.literal('Circle'), ... })` by hand, and `z.discriminatedUnion('kind', [...])` for a union; see `#rule-migrate-schema`
 - This tagged schema keeps `_tag`, because `kind` is not safe here: it, or a schema of the same union, is exported, decoded, encoded, used as a value or not mapped, or a comment or another `z` is in the way
   - Fix: Write the `kind` schema by hand, with a `z.codec` that maps `_tag` to `kind` where the other side still sends `_tag`; see `#rule-migrate-schema`
-- A `Model.Class` has no automatic rewrite yet
+- A `Model.Class` whose fields are all plain is four sibling schemas
+  - Fix: Write `User = z.object({ ... })` from `zod/mini`, and give `UserInsert`, `UserUpdate` and `UserJson` the same schema; see `#rule-migrate-schema`
+- This `Model.Class` has no automatic rewrite
   - Fix: Write the sibling schemas by hand: `User = z.object({ ... })`, `UserInsert = z.omit(User, { id: true })`, `UserUpdate = z.partial(UserInsert)`, `UserJson = z.omit(User, { passwordHash: true })`, from `zod/mini`; see `#rule-migrate-schema`
 
 ## migrate-services
