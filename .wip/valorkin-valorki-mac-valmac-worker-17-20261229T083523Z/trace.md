@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261229T083523Z outcome=blocked off-path=0 tokens=1145557 tokens-in=80396 tokens-cached=1061776 tokens-out=3385 cost=1.1873 price=2026-12-24 usage=reported issue=342 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T08:35:58Z ended=2026-12-29T08:40:24Z agent-s=91 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/sources.md
+steps: claim-an-item:96,in-plan:170
+self-check: no worktree
+cause: DL-509 forbids adding a package without a row in the BYO table. #304 supplies BYO_PACKAGES, byoAreaOf and DependencyPlan.byo. #403 supplies THIRD_PARTY_ADDITIONS and a registry test that currently expects only Zod. Neither table nor its tests exist on origin/main. #342 must extend both without duplicating BYO or bypassing the registry check.
+summary: Record #304 and #403 as dependencies of #342. Both open plans explicitly assign #342 the extension of their tables and tests. The replacement picks in #2782 are settled by DL-604 through DL-606. Its lint and documentation changes can land independently.

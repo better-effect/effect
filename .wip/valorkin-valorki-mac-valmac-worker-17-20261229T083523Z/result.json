@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T083523Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Record #304 and #403 as dependencies of #342. Both open plans explicitly assign #342 the extension of their tables and tests. The replacement picks in #2782 are settled by DL-604 through DL-606. Its lint and documentation changes can land independently.",
+  "cause": "DL-509 forbids adding a package without a row in the BYO table. #304 supplies BYO_PACKAGES, byoAreaOf and DependencyPlan.byo. #403 supplies THIRD_PARTY_ADDITIONS and a registry test that currently expects only Zod. Neither table nor its tests exist on origin/main. #342 must extend both without duplicating BYO or bypassing the registry check.",
+  "verification": "Read inputs/issue-304.md and the owner answer to Q406 at https://github.com/better-effect/effect/issues/304#issuecomment-7711289708, inputs/issue-403.md criteria 2–3, and inputs/issue-2782.md. On bbfb54db23c71abb5ee6ddf2de6fa713900f8044, packages/cli/src/deps.ts handles better-effect packages and Zod, packages/cli/src/deps-types.ts lacks DependencyPlan.byo and packages/cli/src/upgrade/report-stage.ts writes mode default and unverified licences. No BYO_PACKAGES or THIRD_PARTY_ADDITIONS found in packages/cli. The existing blockers #419, #420 and #422 are closed. The supplied plan-base check exited 1 for the missing Base line on the original issue. Changed-lint did not run. No tests requested or run.",
+  "effects": [
+    {
+      "kind": "add-dependency",
+      "blocker": 304
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 403
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md"
+    ],
+    "offPath": []
+  }
+}
