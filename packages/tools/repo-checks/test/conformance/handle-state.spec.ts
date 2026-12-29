@@ -4,7 +4,8 @@ import path from 'node:path';
 import { memo } from '@better-effect/cache';
 import { op, panic, run, scope } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
-import { gate } from '@better-effect/sync';
+import type { Receiver, Sender } from '@better-effect/sync';
+import { channel, gate } from '@better-effect/sync';
 import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
@@ -30,6 +31,9 @@ const HANDLE_STATE: readonly StateRow[] = Object.freeze([
   { packageName: 'kernel', handle: 'FakeClock', member: 'pending', provedIn: THIS_SPEC },
   { packageName: 'kernel', handle: 'Scope', member: 'size', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'Gate', member: 'closed', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'Receiver', member: 'closed', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'Receiver', member: 'size', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'Sender', member: 'closed', provedIn: THIS_SPEC },
 ]);
 
 const INPUT_MEMBERS: readonly string[] = Object.freeze([]);
@@ -326,6 +330,47 @@ describe('[conformance] state a user reads on a handle changes only between task
     expect(stretch(() => lengthOf.size)).toStrictEqual(same(1));
     await invalidated;
     expect(lengthOf.size).toBe(0);
+  });
+
+  it('[HSS-22] [regression] Receiver.size holds until a queued send runs', async () => {
+    const queue = channel<number>(3);
+    const reader: Receiver<number> = queue;
+    const sendLater = async (): Promise<void> => {
+      await Promise.resolve();
+      expect(queue.trySend(3)).toBe(true);
+    };
+    expect([queue.trySend(1), queue.trySend(2)]).toStrictEqual([true, true]);
+    const sent = sendLater();
+    expect(stretch(() => reader.size)).toStrictEqual(same(2));
+    await sent;
+    expect(reader.size).toBe(3);
+  });
+
+  it('[HSS-23] [regression] Sender.closed holds until a queued close runs', async () => {
+    const queue = channel<number>(1);
+    const writer: Sender<number> = queue;
+    const closeLater = async (): Promise<void> => {
+      await Promise.resolve();
+      expect(queue.close()).toBe(true);
+    };
+    const ended = closeLater();
+    expect(stretch(() => writer.closed)).toStrictEqual(same(false));
+    await ended;
+    expect(writer.closed).toBe(true);
+  });
+
+  it('[HSS-24] [regression] Receiver.closed holds until the released receive resumes', async () => {
+    const queue = channel<number>(1);
+    const reader: Receiver<number> = queue;
+    const closeOnItem = async (): Promise<void> => {
+      expect(await reader.receive()).toBe(7);
+      expect(queue.close()).toBe(true);
+    };
+    const ended = closeOnItem();
+    expect(queue.trySend(7)).toBe(true);
+    expect(stretch(() => reader.closed)).toStrictEqual(same(false));
+    await ended;
+    expect(reader.closed).toBe(true);
   });
 
   it('[HSS-15] [regression] a second handle of one package is reported with its handle and member', () => {
