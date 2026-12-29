@@ -70,7 +70,7 @@ function packs(objects: string): readonly string[] {
   return readdirSync(path.join(objects, 'pack')).filter((name) => name.endsWith('.pack'));
 }
 
-describe('hardened git words: unit tests generated from this BDD description: Given a main clone and a linked worktree whose local git config and .git file a model could have written, When the runner runs a git call, Then every call carries the hardened words once after the pins, also in the main clone (ZGH-01, ZGH-08), no hook, fsmonitor, replace ref, signature program, background gc or submodule update of the model runs (ZGH-02 to ZGH-07), a forged .git file or a core.worktree changes no read (ZGH-09, ZGH-10), a folder that the main clone does not list runs no verb (ZGH-11), the listed admin folder is exact (ZGH-12), and each word is a name that the installed git documents (ZGH-14)', () => {
+describe('hardened git words', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
