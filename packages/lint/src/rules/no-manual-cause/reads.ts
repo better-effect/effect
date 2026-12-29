@@ -1,12 +1,7 @@
 import { entityPath, identifierName, isRecord, nodesOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { childOf, listOf } from '../../kit/node-guards.ts';
-
-export const PAYLOADS: ReadonlyMap<string, string> = new Map([
-  ['failure', 'error'],
-  ['defect', 'defect'],
-  ['aborted', 'reason'],
-]);
+import { PAYLOAD_KEYS } from '../no-unwrap-as-throw/built-result.ts';
 
 export interface CauseRead {
   readonly result: string;
@@ -36,7 +31,7 @@ function payload(node: unknown, result: string, wrapper: string): Arm | undefine
   if (node['computed'] === true || node['optional'] === true) return undefined;
   if (pathOf(node['object']) !== result) return undefined;
   const property = identifierName(node['property']);
-  for (const [kind, name] of PAYLOADS) {
+  for (const [kind, name] of PAYLOAD_KEYS) {
     if (name === property) return { kind, wrapper };
   }
   return undefined;
@@ -79,7 +74,7 @@ export function ternaryRead(node: NodeRecord): CauseRead | undefined {
     const arm = testedArm(current, result);
     if (arm === undefined) return undefined;
     arms.push(arm);
-    if (arms.length >= PAYLOADS.size) return undefined;
+    if (arms.length >= PAYLOAD_KEYS.size) return undefined;
     current = childOf(current, 'alternate');
   }
   const last = armOf(current, result);

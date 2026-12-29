@@ -15,7 +15,7 @@ import { enclosingFunction } from '../../kit/core-ops.ts';
 import { declaredNames } from '../../kit/emitted-names.ts';
 import { importDeclarations, scopeOf, variableNamed } from '../../kit/imports.ts';
 import { childOf } from '../../kit/node-guards.ts';
-import { PAYLOADS } from './reads.ts';
+import { PAYLOAD_KEYS } from '../no-unwrap-as-throw/built-result.ts';
 import type { CauseRead } from './reads.ts';
 
 const SOURCES: ReadonlySet<string> = new Set([
@@ -119,7 +119,7 @@ function kindOf(member: NodeRecord): string | undefined {
   const tag = fields.find((field) => keyTextOf(field) === 'kind');
   const kind = stringTextOf(annotation(tag)?.['literal']);
   if (kind === undefined || tag?.['optional'] === true) return undefined;
-  const payload = PAYLOADS.get(kind);
+  const payload = PAYLOAD_KEYS.get(kind);
   const required = fields.some(
     (field) => keyTextOf(field) === payload && field['optional'] !== true,
   );

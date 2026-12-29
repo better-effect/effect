@@ -35,11 +35,18 @@ function outerRead(node: NodeRecord): CauseRead | undefined {
   return ternaryRead(node);
 }
 
+function gapBefore(node: NodeRecord): string {
+  const parent = parentOf(node);
+  if (parent?.['type'] !== 'ReturnStatement') return '';
+  const keywordEnd = span(parent)[0] + 'return'.length;
+  return span(node)[0] === keywordEnd ? ' ' : '';
+}
+
 function editsOf(group: readonly Match[], access: Access) {
   return (fixer: Fixer) => {
     const edits = group.map(({ node, read }) => {
       const call = `${access.local}(${read.result})`;
-      const text = read.statement ? `return ${call};` : call;
+      const text = read.statement ? `return ${call};` : `${gapBefore(asRecord(node))}${call}`;
       return fixer.replaceTextRange(span(asRecord(node)), text);
     });
     if (access.after === undefined || access.addition === undefined) return edits;
