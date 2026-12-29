@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261229T085920Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "answer-review-findings",
+  "summary": "Unit tests are red from 5000 ms timeouts in tools-worker-report:test, which the branch does not change. Open issue #5441 tracks them. Added it as the blocker; no file changed, nothing pushed, stage kept.",
+  "cause": "The required check Unit tests of PR #5479 fails for a cause outside the PR, tracked by #5441.",
+  "effects": [
+    { "kind": "add-dependency", "blocker": 5441 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/blocked.md" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md"],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md",
+        "missing": "The file asks for a comment with the failed-check marker, but the markers of the green state in the work order hold no such key; the comment uses the key none."
+      }
+    ]
+  }
+}
