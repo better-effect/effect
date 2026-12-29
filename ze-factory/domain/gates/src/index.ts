@@ -1,6 +1,6 @@
 export { gateEnv, gatesLeftOut } from './gate-parse.ts';
 export { CACHED_GATES, MODULES_FILE, foundPass, modulesHashOf, withPass } from './gate-pass.ts';
-export { digestOf, indexedTree } from './gate-inputs.ts';
+export { digestOf, entriesOf, indexedTree } from './gate-inputs.ts';
 export type { TreeEntry } from './gate-inputs.ts';
 export type { GatePass, PassKey } from './gate-pass.ts';
 export { MAX_FAILED_RUNS, memoryPassStore } from './gate-pass-memory.ts';
@@ -14,6 +14,8 @@ export { frozenChangesOf, frozenPaths, OWN_COMMIT_LIMIT } from './gate-frozen.ts
 export type { FrozenChanges, FrozenRange, FrozenRead, FrozenSite } from './gate-frozen.ts';
 export { overflowExecutor } from './overflow-executor.ts';
 export type { OverflowInput } from './overflow-executor.ts';
+export { backOffExecutor, isBackedOff, newCiBackOff } from './ci-back-off.ts';
+export type { BackOffInput, CiBackOff } from './ci-back-off.ts';
 export { ciExecutor } from './ci-executor.ts';
 export type { CiExecutorInput } from './ci-executor.ts';
 export { closedFoldersInPlan } from './gate-closed-folders.ts';

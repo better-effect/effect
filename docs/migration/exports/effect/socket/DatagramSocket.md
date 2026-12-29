@@ -111,7 +111,7 @@ Nothing to install: `node:dgram` (Node, and Bun and Deno through their Node comp
 
 One errno table and one classifier build the open, read and write errors. `code` is the raw errno string and is left out when the cause has none; `kind` is then `Unknown`, as it is for an errno outside the table.
 
-```ts
+```ts reference
 import { NamedError } from '@better-effect/core';
 
 type IoErrorKind = 'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown';

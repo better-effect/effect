@@ -39,7 +39,7 @@ import type {
   TypeChecker,
 } from 'typescript';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
-import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
+import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint/internal';
 
 export interface EstreeView {
   readonly node: NodeRecord;

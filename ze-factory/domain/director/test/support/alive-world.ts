@@ -4,7 +4,7 @@ import { holdPolicyOf, TICK_MS } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import type { DirectorEnd } from '../../src/loop.ts';
+import type { DirectorEnd } from '../../src/loop-context.ts';
 import { runDirector } from '../../src/loop.ts';
 import { selfUpdateSignal } from '../../src/self-update.ts';
 import { exitCodeOf } from '../../src/stop-policy.ts';
@@ -71,7 +71,7 @@ export function aliveWorld(schedule: Schedule): World {
   };
   const steps: Partial<Steps> = {
     ...aliveSteps(env),
-    endAll: (input) => done({ exit: exitCodeOf(input.reason), endPosted: true, lines: [] }),
+    endAll: (input) => done({ exit: exitCodeOf(input.reason), lines: [] }),
     selfUpdateDue: () => done(selfUpdateSignal(parted().plan, parted().cell.get())),
     checkBreakers: (input) => {
       const { cell, log, core, clock } = parted();

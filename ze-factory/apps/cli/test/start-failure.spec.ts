@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -7,8 +7,10 @@ import { run } from '@better-effect/kernel';
 import { execOf } from '@better-effect/zf-host-node';
 import type { JSONValue } from '@better-effect/zf-model';
 import { answeringExec } from '@better-effect/zf-testkit';
-import { ContributeExit } from '../src/main-wiring.ts';
-import { loadCheck, noteEnd, noteFailure, TEXT_LIMIT } from '../src/start-failure.ts';
+import { ContributeExit } from '../src/exit-report.ts';
+
+import { loadProblem, TEXT_LIMIT } from '../src/load-probe.ts';
+import { loadCheck, noteEnd, noteFailure } from '../src/start-failure.ts';
 import type { FailureEvent } from '../src/start-failure.ts';
 
 interface Noted {
@@ -75,7 +77,7 @@ describe('start failure: unit tests generated from this BDD description: Given a
     ]);
   });
 
-  it('[AD-STF-05] a real program that imports a missing file is loaded again with --help and its error text is kept (exceptional)', async () => {
+  it('[AD-STF-05] a real program that imports a missing file is imported without starting work and its error text is kept (exceptional)', async () => {
     const { event, seen } = notes();
     const script = path.join(folder, 'main.mjs');
     writeFileSync(script, "import './gone.mjs';\n");
@@ -89,15 +91,14 @@ describe('start failure: unit tests generated from this BDD description: Given a
     expect(JSON.stringify(seen[0]?.detail)).toContain('gone.mjs');
   });
 
-  it('[AD-STF-06] code that loads writes nothing, and a long life, another code or no entry starts no program (valid, invalid)', async () => {
+  it('[AD-STF-06] code that loads writes nothing, and a long life, or another code starts no program (valid, invalid)', async () => {
     const { event, seen } = notes();
     const exec = answeringExec({ code: 0 });
     const check = loadCheck({ exec, entry: ['node', 'main.ts'], event });
     await run(check({ code: 1, signal: null, livedMs: 300 }));
-    expect(exec.calls.map((call) => call.args)).toStrictEqual([['main.ts', '--help']]);
+    expect(exec.calls[0]?.args.slice(0, 2)).toStrictEqual(['--input-type=module', '--eval']);
     await run(check({ code: 1, signal: null, livedMs: 60_000 }));
     await run(check({ code: 4, signal: null, livedMs: 300 }));
-    await run(loadCheck({ exec, entry: [], event })({ code: 1, signal: null, livedMs: 300 }));
     expect(exec.calls).toHaveLength(1);
     expect(seen).toStrictEqual([]);
   });
@@ -114,4 +115,40 @@ describe('start failure: unit tests generated from this BDD description: Given a
     );
     expect(seen).toStrictEqual([{ name: 'runner-load-failed', detail: { line: 'fake timeout' } }]);
   });
+
+  it('probes each module independently with no argv entry, including paths that need escaping', async () => {
+    const exec = execOf(process.env);
+    const director = path.join(folder, "director's #1.mjs");
+    const supervisor = path.join(folder, 'main.mjs');
+    const good = 'if (process.argv[1]) process.exitCode = 2;';
+    const broken = "import './missing-dependency.mjs';";
+    for (const [loads, fails] of [
+      [director, supervisor],
+      [supervisor, director],
+    ] as const) {
+      writeFileSync(loads, good);
+      writeFileSync(fails, broken);
+      const healthy = await run(loadProblem(exec, [process.execPath, loads]));
+      expect(healthy).toStrictEqual({ kind: 'ok', value: undefined });
+      const unhealthy = await run(loadProblem(exec, [process.execPath, fails]));
+      expect(unhealthy.kind === 'ok' && unhealthy.value).toContain('missing-dependency.mjs');
+    }
+  });
+
+  it('imports both real executables without starting work and runs the CLI through a symlink', async () => {
+    const exec = execOf({ ...process.env, AGENT_DIRECTOR_HOME: folder });
+    const source = '--conditions=@better-effect/source';
+    const link = path.join(folder, 'contribute.ts');
+    symlinkSync(path.resolve(import.meta.dirname, '../src/main.ts'), link);
+    for (const entry of [link, path.resolve(import.meta.dirname, '../src/director-main.ts')]) {
+      expect(await run(loadProblem(exec, [process.execPath, source, entry]))).toStrictEqual({
+        kind: 'ok',
+        value: undefined,
+      });
+    }
+    const result = await run(
+      exec({ command: process.execPath, args: [source, link, '--help'], timeout: 10000 }),
+    );
+    expect(result.kind === 'ok' && result.value.stdout).toContain('--once');
+  }, 30000);
 });

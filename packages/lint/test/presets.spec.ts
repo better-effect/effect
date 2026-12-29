@@ -191,8 +191,8 @@ describe('[presets] generated presets', () => {
     expect(typedRows).toHaveLength(7);
   });
 
-  it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
-    expect(Object.keys(borrowed).toSorted()).toStrictEqual(['recommended', 'typed']);
+  it('[presets] borrowed holds the recommended, typed and unicorn lists only: the repository rules live in the catalogue rows', () => {
+    expect(Object.keys(borrowed).toSorted()).toStrictEqual(['recommended', 'typed', 'unicorn']);
   });
 
   it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', async () => {

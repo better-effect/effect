@@ -2,7 +2,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_CPU_TARGET } from '@better-effect/zf-model';
 import type { CpuTargetConfig } from '@better-effect/zf-model';
 import { boundIn } from './cli-config-machine-load.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { wholeIn } from './cli-config-section.ts';
 
 const KEY = 'cpuTarget';
 const FULL_PERCENT = 100;

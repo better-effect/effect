@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
 import type { LintHost } from '@better-effect/lint/internal';
@@ -36,9 +37,13 @@ const GROUP_B: readonly string[] = Object.freeze([
   'no-dynamic-span-name',
   'no-effect-import',
   'no-magic-option-values',
+  'no-manual-cause',
+  'no-ok-flag-union',
+  'no-race-with-sleep',
   'no-runtime-sniffing',
   'no-top-level-await',
   'no-unbounded-capacity',
+  'no-unchecked-path',
   'no-unlisted-secret',
   'no-weakmap-side-table',
   'race-semantics',
@@ -64,7 +69,6 @@ const GROUP_D: readonly string[] = Object.freeze([
   'no-settled-as-catch',
   'no-comments',
   'suggest-extract',
-  'no-io-outside-op',
 ]);
 
 const MIGRATE_OXLINT: readonly string[] = Object.freeze([
@@ -88,9 +92,6 @@ const MIGRATE_ESLINT: readonly string[] = Object.freeze([
   'migrate-gen',
   'migrate-promise-interop',
 ]);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const ruleName = (id: string): string => `${PLUGIN_PREFIX}/${id}`;
 
@@ -232,7 +233,7 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     }
   });
 
-  it('[RCV-05] each rule with findings on main is a warning at the whole repo and an error on the changed files', () => {
+  it('[RCV-05] [regression] each rule with findings on main is a warning at the whole repo and an error on the changed files', () => {
     for (const id of GROUP_D) {
       expect(rootSettingsOf(id), `${id} is a warning at the whole repo`).toContainEqual(
         expect.objectContaining({ gate: 'root', level: 'warn' }),
@@ -255,11 +256,6 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
       gate: 'changed',
       level: 'error',
-    });
-    expect(changedSettingsOf('no-io-outside-op')).toContainEqual({
-      gate: 'changed',
-      level: 'error',
-      files: ['src', 'tool-package-src'],
     });
   });
 

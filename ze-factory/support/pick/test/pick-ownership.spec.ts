@@ -182,6 +182,34 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(await numbersOf([claim(false)])).toStrictEqual([1]);
   });
 
+  it('[PK-156][regression] a claim is live one millisecond before lease-until or the cap and not at it, and not live with an unreadable lease-until (valid, invalid)', async () => {
+    const until = (leaseUntil: string): string =>
+      `CLAIM stage=red worker=worker-2 model=m lease-until=${leaseUntil}`;
+    const far = until('2099-01-01T00:00:00Z');
+    expect([
+      await numbersOf([claim(true, { body: until(iso(1)) })]),
+      await numbersOf([claim(true, { body: until(iso(0)) })]),
+      await numbersOf([claim(true, { body: far, createdAt: iso(-2 * LEASE + 1) })]),
+      await numbersOf([claim(true, { body: far, createdAt: iso(-2 * LEASE) })]),
+      await numbersOf([claim(true, { body: until('soon') })]),
+    ]).toStrictEqual([[], [1], [], [1], [1]]);
+  });
+
+  it('[PK-157][regression] a newer RELEASED of another run frees the claim in the pick, and an older one does not (valid, invalid)', async () => {
+    const held = claim(true, {
+      body: `CLAIM stage=red worker=worker-2 model=m lease-until=${iso(20 * MIN)} run=run-a`,
+    });
+    const releasedAt = (createdAt: string): Comment => ({
+      createdAt,
+      body: 'RELEASED stage=red worker=worker-3 lease-until=none reason=done run=run-b',
+      trusted: true,
+    });
+    expect([
+      await numbersOf([held, releasedAt(iso(-20 * MIN))]),
+      await numbersOf([held, releasedAt(iso(-5 * MIN))]),
+    ]).toStrictEqual([[], [1]]);
+  });
+
   it('[PK-85] a claim edited more than 2 leases ago is not live in the pick, and an edit moves the cap (exceptional)', async () => {
     const far = `CLAIM stage=red worker=worker-2 model=m lease-until=2099-01-01T00:00:00Z`;
     expect(await numbersOf([claim(true, { body: far, createdAt: iso(-3 * LEASE) })])).toStrictEqual(

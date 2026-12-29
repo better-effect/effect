@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { op, run as runOp } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { choose } from '@better-effect/tools-pick';
+import type { Comment } from '@better-effect/tools-pick';
 import { SKIP_CODES } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
 import { startComment } from '../src/marker-lines.ts';
@@ -28,7 +32,7 @@ import {
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
-import { sampleSnapshot } from '@better-effect/zf-testkit';
+import { sampleSnapshot, valueOf } from '@better-effect/zf-testkit';
 import { itemMarkersOf } from '../src/marker-keys.ts';
 import { SAMPLE_RECORD, SAMPLE_STEPS } from '../src/testkit/trace-fixtures.ts';
 
@@ -66,6 +70,37 @@ function parsed(rows: readonly (readonly [number, string, string])[]): readonly 
 const LEASE = 30 * 60_000;
 const AT = '2026-12-18T09:40:00Z';
 const LATER = '2026-12-18T09:50:00Z';
+
+function resolved<A>(value: A): Op<A> {
+  return op('resolved')(async () => Promise.resolve(value));
+}
+
+async function pickedWith(comments: readonly Comment[]): Promise<readonly number[]> {
+  const issue = {
+    number: 1,
+    title: 'issue 1',
+    labels: ['stage:red'],
+    createdAt: '2026-12-01',
+    body: '',
+    blockedBy: 0,
+    blocking: 0,
+  };
+  const picks = valueOf(
+    await runOp(
+      choose(
+        { issues: [issue], pulls: [], claimRefs: new Set<string>(), now: NOW },
+        { id: 'other', model: 'gpt-6-luna', vendor: 'OpenAI', states: ['red'] },
+        {
+          comments: () => resolved(comments),
+          checksDone: () => resolved(true),
+          blockers: () => resolved([]),
+        },
+        5,
+      ),
+    ),
+  );
+  return picks.map((each) => each.number);
+}
 
 describe('markers: unit tests generated from this BDD description: Given marker comments, When the holder, the newest marker or the ref sort is read, Then the rules of the claim holder file hold; Given fields, When a line is printed and parsed, Then the round trip is equal', () => {
   it('[ADMK-01] a claim line has the word CLAIM and seven named fields', () => {
@@ -384,6 +419,26 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     expect(holderOf(marker === undefined ? [] : [marker], NOW, LEASE)?.run).toBe(RUN_A);
   });
 
+  it('[ADMK-69][regression] holderOf keeps a claim one millisecond before its lease-until and not at it (valid, invalid)', () => {
+    const markers = parsed([[1, AT, claim('red', RUN_A, LIVE)]]);
+    const end = Date.parse(LIVE);
+    expect([
+      holderOf(markers, end - 1, LEASE)?.run,
+      holderOf(markers, end, LEASE)?.run,
+    ]).toStrictEqual([RUN_A, undefined]);
+  });
+
+  it('[ADMK-70][regression] for a newer RELEASED of another run the two rules differ: holderOf keeps the claim, and the pick frees the item (valid)', async () => {
+    const comments: readonly Comment[] = [
+      { createdAt: AT, body: claim('red', RUN_A, LIVE), trusted: true },
+      { createdAt: LATER, body: released('red', RUN_B), trusted: true },
+    ];
+    const markers = parsed(comments.map((each, index) => [index + 1, each.createdAt, each.body]));
+    expect(await pickedWith(comments.slice(0, 1))).toStrictEqual([]);
+    expect(holderOf(markers, NOW, LEASE)?.run).toBe(RUN_A);
+    expect(await pickedWith(comments)).toStrictEqual([1]);
+  });
+
   it('[ADMK-64] itemMarkersOf skips an untrusted VERDICT, RED READY and PLAN READY (invalid)', () => {
     const comment = (id: number, body: string, trusted: boolean): TrackerComment => ({
       id,
@@ -524,8 +579,17 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       ),
     ).toBeUndefined();
     expect(
-      parseJobLease('JOB LEASE job=nap holder=a model=b vendor=c lease-until=d run=none'),
+      parseJobLease('JOB LEASE job=Nap holder=a model=b vendor=c lease-until=d run=none'),
     ).toBeUndefined();
+  });
+
+  it('[ADMK-5262-1] a lease line of a well-formed job that this build does not know is parsed, and a line of the job worker or of a malformed name is not (valid, invalid)', () => {
+    const line = (job: string) =>
+      `JOB LEASE job=${job} holder=a/b/c model=m vendor=v lease-until=${AT} run=none`;
+    expect(parseJobLease(line('main-care'))?.job).toBe('main-care');
+    for (const job of ['worker', 'Main', 'a_b', '']) {
+      expect(parseJobLease(line(job))).toBeUndefined();
+    }
   });
 
   it('[ADMK-16] a start line whose slot holds a harness id that this build does not know is parsed with that id (valid)', () => {

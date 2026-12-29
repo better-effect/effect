@@ -5,6 +5,7 @@
 ```ts
 
 import type { Clock } from '@better-effect/core';
+import { KeyValueStore } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
@@ -23,6 +24,41 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
 }
 
 // @public
+export function batch<K, V, E = never>(loader: BatchLoader<K, V, E>, options?: BatchOptions<K>): (key: K) => Op<V, E>;
+
+// @public
+export type BatchLoader<K, V, E> = (keys: readonly K[], context: BatchLoaderContext) => PromiseLike<BatchLoaderResult<V, E>>;
+
+// @public
+export interface BatchLoaderContext {
+    // (undocumented)
+    readonly clock?: Clock;
+    // (undocumented)
+    readonly random?: () => number;
+    // (undocumented)
+    readonly signal: AbortSignal;
+}
+
+// @public
+export type BatchLoaderResult<V, E> = readonly Result<V, E>[] | Result<readonly Result<V, E>[], E>;
+
+// @public
+export interface BatchOptions<K> {
+    // (undocumented)
+    readonly key?: (key: K) => MemoKey;
+    // (undocumented)
+    readonly maxBatch?: number;
+    // (undocumented)
+    readonly window?: number;
+}
+
+// @public
+export const DEFAULT_BATCH_WINDOW = 0;
+
+// @public
+export const DEFAULT_MAX_BATCH: number;
+
+// @public
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
 // @public
@@ -34,28 +70,39 @@ export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly 
 // @public
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
-// @public
-export interface KeyValueStore<V = unknown> {
-    // (undocumented)
-    readonly delete: (key: string) => unknown;
-    // (undocumented)
-    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
-    // (undocumented)
-    readonly set: (key: string, value: V, ttl?: number) => unknown;
-}
+export { KeyValueStore }
 
 // @public
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {
     readonly key: (...args: Args) => K;
-}): Memoized<Args, A, E, R>;
+}): Memoized<Args, A, E, R, K>;
 
 // @public
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(factory: (...args: Args) => Op<A, E, R>, options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
     readonly key?: undefined;
-}): Memoized<Args, A, E, R>;
+}): Memoized<Args, A, E, R, DefaultKey<Args>>;
 
 // @public
-export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
+export interface Memoized<Args extends readonly unknown[], A, E, R, K extends MemoKey = Extract<DefaultKey<Args>, MemoKey>> {
+    // (undocumented)
+    (...args: Args): Op<A, E, R>;
+    // (undocumented)
+    readonly has: (...key: KeyArg<K>) => boolean;
+    // (undocumented)
+    readonly invalidate: (...key: KeyArg<K>) => void;
+    // (undocumented)
+    readonly invalidateAll: () => void;
+    // (undocumented)
+    readonly invalidateIf: (predicate: (key: K, result: Result<A, E>) => boolean) => void;
+    // (undocumented)
+    readonly peek: (...key: KeyArg<K>) => Result<A, E> | undefined;
+    // (undocumented)
+    readonly refresh: (...args: Args) => Op<A, E, R>;
+    // (undocumented)
+    readonly set: (key: K, value: A) => void;
+    // (undocumented)
+    readonly size: number;
+}
 
 // @public
 export type MemoKey = string | number | bigint | boolean | null | undefined;
