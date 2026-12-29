@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261229T021806Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "implement-a-change",
+  "summary": "Batch 11 records G19, the last group: one lint issue, one dedup issue, its comment and the final group table. The partition check passed, so the item goes to plan review to verify. No repository file changed.",
+  "verification": "No diff, as the plan says. inputs/test-report-r1.md: the partition spec on origin/main ffe74a56be9129acd1a7fa20914d982f8621bdc3 ran 1 test, 0 failed. inputs/search-1.json and search-1-2.json: no existing G19 issue. The batch 10 table in inputs/issue-comments.json shows the other 24 groups done with comment and issue links. G19 sources were read in part; the comment lists the pairs read on both sides. The comments of G02, G08, G19 and G20 are partial reads, as the verified comment says.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "lint",
+      "title": "feat(lint): a repository rule reports a hand-written wait for an abort signal (#2812 G19)",
+      "bodyFile": "bodies/g19-lint.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup",
+      "title": "refactor(ze-factory): the domain and CLI share the steps that they write twice (#2812 G19)",
+      "bodyFile": "bodies/g19-dedup.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g19-comment.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" },
+    { "kind": "comment", "on": "issue", "marker": "verified", "bodyFile": "bodies/verified.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "plan-review", "row": "plan-verify" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
