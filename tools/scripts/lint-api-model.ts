@@ -21,7 +21,6 @@ import { noDuplicateConcept } from './lint-api/no-duplicate-concept.ts';
 import { noNegativeOption } from './lint-api/no-negative-option.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
-export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
