@@ -150,6 +150,7 @@
         "toolsRepo",
         "{projectRoot}/scripts/check-*.ts",
         "{projectRoot}/scripts/frozen-*.ts",
+        "{projectRoot}/scripts/generated-paths*.ts",
         "{projectRoot}/scripts/red-scope-history.ts",
         "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
@@ -575,13 +576,17 @@
     },
     "generated-paths": {
       "cache": false,
-      "executor": "nx:noop",
-      "dependsOn": [{ "projects": ["tools-generated-paths"], "target": "run" }]
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts"
+      }
     },
     "generated-paths-write": {
       "cache": false,
-      "executor": "nx:noop",
-      "dependsOn": [{ "projects": ["tools-generated-paths"], "target": "write" }]
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts --write"
+      }
     },
     "queue-verdict": {
       "cache": false,

@@ -588,7 +588,8 @@ describe('check: presets by Effect in scope', () => {
     const seen: CheckOptions[] = [];
     const stages = {
       ...fakeStages([], { findings: 0 }, { codemodChanged: [], generated: [], install: INSTALLED }),
-      init: async () => Promise.resolve({ detections: [], lines: [] }),
+      init: async () =>
+        Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: [] }),
       check: async (_project: unknown, options: CheckOptions) => {
         seen.push(options);
         return Promise.resolve(withFindings(0));

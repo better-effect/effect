@@ -2,13 +2,14 @@ import { ensureAirlockLibrary } from '../airlock-library.ts';
 import { operationValue } from '../generate.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import type { UpgradeStages } from '../upgrade.ts';
-import type { ProjectInfo } from '../types.ts';
+import type { GeneratedFile, ProjectInfo } from '../types.ts';
 import { beginStage } from './run.ts';
 import type { Run } from './run.ts';
 
 export async function generateStage(
   runState: Run,
   project: ProjectInfo,
+  recipes: readonly GeneratedFile[],
 ): Promise<Awaited<ReturnType<UpgradeStages['generate']>>> {
   beginStage(runState, 'generate');
   const generated = await runState.stages.generate(project, [...runState.changed], runState.ports);
@@ -17,7 +18,8 @@ export async function generateStage(
     ensureAirlockLibrary(project, generated, [...runState.changed], runState.ports),
   ))
     runState.changed.add(file);
-  return generated;
+  const known = new Set(recipes.map((file) => file.module));
+  return [...recipes, ...generated.filter((file) => !known.has(file.module))];
 }
 
 export async function regenerateAfterRepair(
