@@ -1,5 +1,5 @@
 import type { Op, Scope, Task } from '@better-effect/kernel';
-import { expectType } from '../../kernel/test/support/expect-type.ts';
+import { expectEqual, expectType } from '../../kernel/test/support/expect-type.ts';
 import type { TaskMap, TaskSlot } from '../src/index.ts';
 import { taskMap, taskSlot } from '../src/index.ts';
 
@@ -21,6 +21,15 @@ export const acceptedHandles = (): void => {
   expectType<Task<number, 'boom'>>()(slot.run(good, { ifBusy: 'skip', signal }));
   expectType<Task<unknown, 'boom'> | undefined>()(map.get('a'));
   expectType<Task<unknown, 'boom'> | undefined>()(slot.current);
+};
+
+export const acceptedDelete = (): void => {
+  const drop: (key: PropertyKey, reason?: unknown) => boolean = map.delete;
+  expectType<boolean>()(drop('a'));
+  expectType<boolean>()(drop(1, signal));
+  expectType<boolean>()(drop(Symbol('key'), null));
+  expectEqual<Parameters<typeof map.delete>, [key: PropertyKey, reason?: unknown]>();
+  expectEqual<ReturnType<typeof map.delete>, boolean>();
 };
 
 export const refusedDependency = (): void => {

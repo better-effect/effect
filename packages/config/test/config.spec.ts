@@ -19,15 +19,8 @@ import { ConfigError, config } from '../src/index.ts';
 import type { ConfigRecord, SourceFunction } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
-import {
-  defectOf,
-  failureOf,
-  flushAll,
-  onAbort,
-  reasonOf,
-  throwNow,
-  valueOf,
-} from '../../kernel/test/support/ops.ts';
+import { defectOf, flushAll, onAbort, reasonOf, throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { thenableOf } from '../../kernel/test/support/thenable.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 
@@ -145,7 +138,7 @@ describe('config', () => {
 
   it('[B-Config-coreother01-02] [regression] an absent nested key gives an issue with the full path from the root', async () => {
     const source = { database: { port: 5432 }, items: [{ name: 'first' }, {}] };
-    const failure = failureOf(await run(config(Database, source)));
+    const failure = assertFailure(await run(config(Database, source)));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
       { message: 'the database needs a host and a port', path: ['database', 'host'] },
@@ -154,7 +147,7 @@ describe('config', () => {
   });
 
   it('[B-Config-coreother01-03] [regression] present invalid values stay issues at their keys and no default replaces them', async () => {
-    const failure = failureOf(await run(config(WithDefaults, { PORT: 'http', MODE: 'test' })));
+    const failure = assertFailure(await run(config(WithDefaults, { PORT: 'http', MODE: 'test' })));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
       { message: 'PORT must be a number', path: ['PORT'] },
@@ -166,7 +159,7 @@ describe('config', () => {
     const absent = await run(config(WithDefaults, {}));
     const partial = await run(config(WithDefaults, { PORT: 8080, MODE: undefined }));
     const present = await run(config(WithDefaults, { PORT: 9090, MODE: 'prod' }));
-    expect([absent, partial, present].map(valueOf)).toStrictEqual([
+    expect([absent, partial, present].map(assertOk)).toStrictEqual([
       { PORT: 3000, MODE: 'dev' },
       { PORT: 8080, MODE: 'dev' },
       { PORT: 9090, MODE: 'prod' },
@@ -174,9 +167,9 @@ describe('config', () => {
   });
 
   it('[B-Config-coreother01-05] [regression] an absent optional key gives undefined, a valid one its value, and an invalid one an issue', async () => {
-    const absent = valueOf(await run(config(WithLabel, { HOST: 'a.local' })));
-    const present = valueOf(await run(config(WithLabel, { HOST: 'b.local', LABEL: 'blue' })));
-    const invalid = failureOf(await run(config(WithLabel, { HOST: 'c.local', LABEL: 7 })));
+    const absent = assertOk(await run(config(WithLabel, { HOST: 'a.local' })));
+    const present = assertOk(await run(config(WithLabel, { HOST: 'b.local', LABEL: 'blue' })));
+    const invalid = assertFailure(await run(config(WithLabel, { HOST: 'c.local', LABEL: 7 })));
     expect(absent.HOST).toBe('a.local');
     expect(absent.LABEL).toBeUndefined();
     expect(present).toStrictEqual({ HOST: 'b.local', LABEL: 'blue' });
@@ -188,9 +181,9 @@ describe('config', () => {
     const partial = await run(config(WithGroup, { database: { host: 'db.local' } }));
     const empty = await run(config(WithGroup, { database: {} }));
     const message = 'the database group is not complete';
-    expect(valueOf(absent)).toStrictEqual({ database: { host: 'localhost', port: 5432 } });
-    expect(failureOf(partial).issues).toStrictEqual([{ message, path: ['database', 'port'] }]);
-    expect(failureOf(empty).issues).toStrictEqual([
+    expect(assertOk(absent)).toStrictEqual({ database: { host: 'localhost', port: 5432 } });
+    expect(assertFailure(partial).issues).toStrictEqual([{ message, path: ['database', 'port'] }]);
+    expect(assertFailure(empty).issues).toStrictEqual([
       { message, path: ['database', 'host'] },
       { message, path: ['database', 'port'] },
     ]);
@@ -203,7 +196,7 @@ describe('config', () => {
       database: optional(object({ host: string() }, 'database must be a group')),
     });
     const source = { tags: 'blue,green', ports: { first: 8080 }, database: 'db.local' };
-    const failure = failureOf(await run(config(schema, source)));
+    const failure = assertFailure(await run(config(schema, source)));
     expect(failure.issues).toStrictEqual([
       { message: 'tags must be a list', path: ['tags'] },
       { message: 'ports must be a list', path: ['ports'] },
@@ -214,9 +207,9 @@ describe('config', () => {
   it('[B-Config-coreother01-09] [regression] an invalid primary key does not fall through to the secondary key', async () => {
     const portOf = (source: ConfigRecord) =>
       map(config(Ports, source), ({ PRIMARY, SECONDARY }) => PRIMARY ?? SECONDARY ?? DEFAULT_PORT);
-    expect(valueOf(await run(portOf({ SECONDARY: 4000 })))).toBe(4000);
-    expect(valueOf(await run(portOf({})))).toBe(DEFAULT_PORT);
-    const failure = failureOf(await run(portOf({ PRIMARY: 70_000, SECONDARY: 4000 })));
+    expect(assertOk(await run(portOf({ SECONDARY: 4000 })))).toBe(4000);
+    expect(assertOk(await run(portOf({})))).toBe(DEFAULT_PORT);
+    const failure = assertFailure(await run(portOf({ PRIMARY: 70_000, SECONDARY: 4000 })));
     expect(failure.issues).toStrictEqual([
       { message: 'PRIMARY is out of range', path: ['PRIMARY'] },
     ]);
@@ -225,7 +218,7 @@ describe('config', () => {
   it('[B-Config-coreother01-14] [regression] a permissive schema gets the raw value', async () => {
     const schema = object({ LIMIT: unknown(), LEVELS: unknown() });
     const outcome = await run(config(schema, { LIMIT: '8080', LEVELS: ['1', 2] }));
-    expect(valueOf(outcome)).toStrictEqual({ LIMIT: '8080', LEVELS: ['1', 2] });
+    expect(assertOk(outcome)).toStrictEqual({ LIMIT: '8080', LEVELS: ['1', 2] });
   });
 
   it('[B-Config-coreother01-15] [regression] a transform that changes the shape returns its output', async () => {
@@ -242,7 +235,7 @@ describe('config', () => {
     );
     const source = { address: 'db.local:5432', owner: { first: 'Ada', last: 'Byron' } };
     const outcome = await run(config(object({ address, owner }), source));
-    expect(valueOf(outcome)).toStrictEqual({
+    expect(assertOk(outcome)).toStrictEqual({
       address: { host: 'db.local', port: '5432' },
       owner: 'Byron, Ada',
     });
@@ -250,7 +243,7 @@ describe('config', () => {
 
   it('[B-Config-coreother01-16] [regression] unrelated keys cause no failure and are not in the result', async () => {
     const source = { SHELL: '/bin/sh', HOST: 'a.local', NESTED: { deep: [1] } };
-    expect(valueOf(await run(config(Host, source)))).toStrictEqual({ HOST: 'a.local' });
+    expect(assertOk(await run(config(Host, source)))).toStrictEqual({ HOST: 'a.local' });
   });
 
   it('[B-ConfigProvider-coreother01-01] [regression] a function source is called once for each run, with the signal of the run', async () => {
@@ -261,9 +254,9 @@ describe('config', () => {
       signals.push(signal);
       return answers[signals.length - 1] ?? pending.promise;
     });
-    expect(valueOf(await run(target))).toStrictEqual({ HOST: 'a.local' });
+    expect(assertOk(await run(target))).toStrictEqual({ HOST: 'a.local' });
     expect(signals).toHaveLength(1);
-    expect(valueOf(await run(target))).toStrictEqual({ HOST: 'b.local' });
+    expect(assertOk(await run(target))).toStrictEqual({ HOST: 'b.local' });
     expect(signals).toHaveLength(2);
     const stop = new Error('stop');
     const controller = abortController();
@@ -280,8 +273,8 @@ describe('config', () => {
   it('[B-ConfigProvider-coreother01-02] [regression] a source that throws or rejects gives a ConfigError with the same cause, also when each key has a default', async () => {
     const thrown = new Error('disk is gone');
     const rejected = { code: 'EACCES' };
-    const throwing = failureOf(await run(config(WithDefaults, () => throwNow(thrown))));
-    const rejecting = failureOf(
+    const throwing = assertFailure(await run(config(WithDefaults, () => throwNow(thrown))));
+    const rejecting = assertFailure(
       await run(
         config(WithDefaults, async () => {
           await flushAll(1);
@@ -313,7 +306,7 @@ describe('config', () => {
       MODE: boolean('MODE must be true or false'),
     });
     const outcome = await run(config(schema, { MODE: 'on', HOST: 1, PORT: 'http' }));
-    const failure = failureOf(outcome);
+    const failure = assertFailure(outcome);
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
       { message: 'PORT must be a number', path: ['PORT'] },
@@ -329,8 +322,8 @@ describe('config', () => {
     const source = { PORT: '8080' };
     const coerced = await run(config(z.object({ PORT: z.coerce.number() }), source));
     const text = await run(config(object({ PORT: string() }), source));
-    expect(valueOf(coerced)).toStrictEqual({ PORT: 8080 });
-    expect(valueOf(text)).toStrictEqual({ PORT: '8080' });
+    expect(assertOk(coerced)).toStrictEqual({ PORT: 8080 });
+    expect(assertOk(text)).toStrictEqual({ PORT: '8080' });
   });
 
   it('[CNFG-05] [regression] a ConfigError that a source throws, rejects with, returns or resolves with is the failure itself and the validator is not called', async () => {
@@ -347,7 +340,7 @@ describe('config', () => {
     const { schema, seen } = recorder();
     const same: (readonly [string, boolean])[] = [];
     for (const [form, source] of Object.entries(sources)) {
-      same.push([form, failureOf(await run(config(schema, source))) === given]);
+      same.push([form, assertFailure(await run(config(schema, source))) === given]);
     }
     expect(same).toStrictEqual([
       ['throws', true],
@@ -431,7 +424,7 @@ describe('config', () => {
     expect(reads).toStrictEqual([]);
     const values: unknown[] = [];
     for (const target of [fromRecord, fromRecord, fromFunction, fromFunction]) {
-      values.push(valueOf(await run(target)));
+      values.push(assertOk(await run(target)));
     }
     expect(values).toStrictEqual([
       { HOST: 'a.local' },
@@ -447,14 +440,14 @@ describe('config', () => {
     const then = rs.spyOn(thenable, 'then');
     const schema = validator<PromiseLike<number>>(() => ({ value: thenable }));
     const outcome = await run(config(schema, { HOST: 'a.local' }));
-    expect(valueOf(outcome) === thenable).toBe(true);
+    expect(assertOk(outcome) === thenable).toBe(true);
     expect(then).not.toHaveBeenCalled();
   });
 
   it('[CNFG-20] [regression] a thrown error whose name getter throws becomes the cause of one ConfigError', async () => {
     const hostile = new Error('hostile');
     Object.defineProperty(hostile, 'name', { get: () => throwNow(new Error('name exploded')) });
-    const failure = failureOf(await run(config(Host, () => throwNow(hostile))));
+    const failure = assertFailure(await run(config(Host, () => throwNow(hostile))));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.cause === hostile).toBe(true);
     expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
@@ -485,7 +478,7 @@ describe('config', () => {
     const bare = Object.assign(new Error('no list'), { name: 'ConfigError' });
     const text = Object.assign(new Error('text'), { name: 'ConfigError', issues: 'none' });
     for (const thrown of [bare, text]) {
-      const failure = failureOf(await run(config(Host, () => throwNow(thrown))));
+      const failure = assertFailure(await run(config(Host, () => throwNow(thrown))));
       expect(failure).toBeInstanceOf(ConfigError);
       expect(failure.cause).toBe(thrown);
       expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
@@ -555,7 +548,7 @@ describe('config', () => {
     const { schema, seen } = recorder();
     const thrown = new Error('then exploded');
     const source = recordWith('then', () => throwNow(thrown));
-    const failure = failureOf(await run(config(schema, () => source)));
+    const failure = assertFailure(await run(config(schema, () => source)));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.cause).toBe(thrown);
     expect(failure.issues).toStrictEqual([{ message: SOURCE_FAILED, path: [] }]);
@@ -594,7 +587,7 @@ describe('config', () => {
       resolve({ HOST: 'a.local' });
       throwNow(thrown);
     });
-    expect(failureOf(await run(config(schema, () => early))).cause).toBe(thrown);
+    expect(assertFailure(await run(config(schema, () => early))).cause).toBe(thrown);
     expect((await run(config(schema, () => late))).kind).toBe('ok');
     expect(seen).toStrictEqual([withoutPrototype({ HOST: 'a.local' })]);
   });
@@ -722,7 +715,7 @@ describe('config', () => {
       resolve(late);
     });
     expect((await run(config(schema, () => given))).kind).toBe('ok');
-    expect(failureOf(await run(config(schema, () => rejecting))).cause).toBe(refused);
+    expect(assertFailure(await run(config(schema, () => rejecting))).cause).toBe(refused);
     expect(seen).toStrictEqual([withoutPrototype({ HOST: 'a.local' })]);
     expect(reads).toStrictEqual([]);
   });
@@ -738,7 +731,7 @@ describe('config', () => {
       return throwNow(next);
     };
     const record = recordWith('name', get, fields);
-    const failure = failureOf(await run(config(schema, () => record)));
+    const failure = assertFailure(await run(config(schema, () => record)));
     expect(failure.issues).toStrictEqual([
       { message: 'the config value cannot be read', path: ['name'] },
     ]);

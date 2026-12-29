@@ -12587,8 +12587,8 @@ flowchart LR
 | `topic` | function | `topic<T>(capacity, { overflow?, replay? })` → broadcast hub; `subscribe()` gives a `Disposable` cursor | beta (N-C10-02) | 19: PubSub, TxPubSub, Stream#broadcast/share/toPubSub, Channel#fromPubSub, Sink#fromPubSub | 34 (S-sync-12…20) |
 | `semaphore` | function | `semaphore(n)` → `acquire({ permits?, signal?, partition? })` gives a `Disposable` permit; `resize(n)` | stable | 39: Semaphore, TxSemaphore, PartitionedSemaphore, SynchronizedRef, TxReentrantLock | 50 (S-sync-21…26) |
 | `gate` | function | `gate({ open? })` → `open`, `close`, `pulse`, `wait(signal)` | beta (N-C09-03) | 5: Latch | 6 (S-sync-29) |
-| `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | 18 shared with `taskMap` (S-sync-30…33) |
-| `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | as above |
+| `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | Shared with `taskMap` (S-sync-30…33) |
+| `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | As above, plus per-key deletion (S-sync-33) |
 
 The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 44 statements are listed under "Not covered (why)" in §4.
 
@@ -12983,6 +12983,8 @@ export interface TaskMap<E, R> extends Disposable {
   /** Handle of the child running under `key`, or `undefined`. Synchronous. */
   get(key: PropertyKey): Task<unknown, E> | undefined;
   has(key: PropertyKey): boolean;
+  /** Aborts the child under the key and returns at once whether it was present. Save its handle to await cleanup, or use whenEmpty() for all tasks. */
+  delete(key: PropertyKey, reason?: unknown): boolean;
   /** Number of running children; an ended child removes its own entry. */
   readonly size: number;
   /** Aborts every running child; resolves when they have all ended. */
@@ -13112,11 +13114,11 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
   - ⚑ N-C09-02 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-05; B-FiberMap-coreconc02-{03, 05, 07}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberHandle-coreconc02-02 (written for another answer; see "Statements re-based in the behaviour final pass").
-- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
+- **S-sync-32** **Failures.** An abort that the slot or map itself caused (replace, `delete`, `abort`, dispose) is never reported as a failure. A child aborted from outside (its handle, its own signal) is ignored. A child's typed failure or defect fails the owning scope, which aborts its siblings (RT-02); a child that may fail is wrapped with `settle`.
   - ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-{06, 08}. Of these, written as open (assumed answer, matches this rule): B-FiberHandle-coreconc02-{06, 08}.
-- **S-sync-33** **`abort` and `whenEmpty`.** `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
-  - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-08.
+- **S-sync-33** **`delete`, `abort` and `whenEmpty`.** `tasks.delete(key, reason?)` returns false for a missing key. Otherwise it requests abort of the current task and returns true synchronously. An omitted or undefined reason gives AbortError. The first reason wins and the key stays occupied until completion or replacement. `abort()` aborts the running child (or children) and resolves when those have ended, even if a newer child was installed meanwhile (the newer one is not touched). `whenEmpty(signal)` resolves when nothing is running, children started after the call included; aborting its signal rejects only that wait. After the owning scope has ended, `size` is 0.
+  - Tested by: B-FiberHandle-coreconc02-{07, 09}; B-FiberMap-coreconc02-{08, 09, 10, 11, 12}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberMap-coreconc02-06 (written for another answer; see "Statements re-based in the behaviour final pass").
 
 ### Recipe: observable value (no primitive)
@@ -13162,7 +13164,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 |---|---|---|---|
 | `RangeError` | `channel`, `topic`, `semaphore`, `resize`, `tryReceiveAll`, `Subscription.drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `Infinity` for a channel or a topic (DL-109); an invalid `overflow` or `handOff` mode, or `handOff: 'newest'` outside zero-capacity slide; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
 | `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
-| `AbortError` `DOMException` | `taskSlot` / `taskMap` | abort reason given to a replaced child | `ifBusy: 'replace'`, `abort()`, disposal of the slot or map |
+| `AbortError` `DOMException` | `taskSlot` / `taskMap` | default reason for a child abort | `ifBusy: 'replace'`, `delete(key)`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
 
 Upstream's capacity error class has no counterpart (B-Cause-coreconc01-07): a refused offer is `false`.

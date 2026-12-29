@@ -129,7 +129,7 @@ export interface TaskMap<E, R> extends Disposable {
     // (undocumented)
     readonly abort: (reason?: unknown) => Promise<void>;
     // (undocumented)
-    readonly delete: (key: PropertyKey, reason?: unknown) => Promise<void>;
+    readonly delete: (key: PropertyKey, reason?: unknown) => boolean;
     // (undocumented)
     readonly get: (key: PropertyKey) => Task<unknown, E> | undefined;
     // (undocumented)
