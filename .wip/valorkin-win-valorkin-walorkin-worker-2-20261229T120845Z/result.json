@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261229T120845Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan of #1258 approved in round 4: no critical finding. The four critical findings of round 3 are fixed in the plan. Five notes, none blocking, no follow-up issue. The issue moves to red.",
+  "verification": "Read: the plan, the earlier verdicts and answers, the code that the plan edits, DL-606. I ran nothing. Reports: plan-base-check.txt exit 0, no listed file changed since 4fc44cd7. changed-lint.txt: 37 files, 8 findings in five files, each with a conversion in the plan. plan-proof.md: six specs pass; mapping-frozen fails 1 of 8 (FM-08, with the planned hash) and site-keys 2 of 10, as the plan explains. Criteria (scenario -> expected; evidence). The RAT and FRG cases are planned, not written and not run. 1: a file with only table uses -> fraction functions imported from src/migrated/rational.ts; the 18 rows passed mapping-table; RAT-01..04, 09..12, 16, 22. 2: a file with Rational.format or a pipe step -> text kept, each use reported; reports traced in migrate-pipe and migrate-imports; RAT-05..08, 17, 20, 21, 24, 26, 27. 3: totals compared -> exact reduced values or RangeError; no code yet; FRG-03..07. 4: upgrade on code that adds -> only the used functions, no dependency; generateModules read; FRG-01, 08, 09, 11. 5: upgrade again -> file unchanged, present; existing files are not written; FRG-02. 6: report -> OS-15, generated; targetOf read; RAT-18, 19. 7: a project without Rational -> same output; source files are listed only when the module is wanted and missing; RAT-13, 23, FRG-10, 12. 8: pnpm check -> all gates pass; not run, the gate logs of the PR will show it.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
