@@ -40,6 +40,10 @@ describe('wire/background: what the sink reports', () => {
     const reason = new Error('a');
     const lost = new Error('l');
     const broken = new Error('r');
+    const aside = new Error('s');
+    const expected = [failure, defect, lost, reason, broken, aside];
+    const counts = (): number[] =>
+      expected.map((error) => reported.filter((value) => value === error).length);
     let sibling = false;
     await detach(async (ctx) => {
       await ctx.sleep(5);
@@ -48,7 +52,7 @@ describe('wire/background: what the sink reports', () => {
     app.waitUntil(Promise.resolve(ok(1)));
     app.waitUntil(Promise.resolve(err(failure)));
     app.waitUntil(Promise.resolve({ kind: 'defect', defect, errors: [lost, defect] }));
-    app.waitUntil(Promise.resolve({ kind: 'aborted', reason }));
+    app.waitUntil(Promise.resolve({ kind: 'aborted', reason, errors: [aside] }));
     const rejected: Work = Promise.reject(broken);
     app.waitUntil(rejected);
     await detach(async () => {
@@ -57,9 +61,9 @@ describe('wire/background: what the sink reports', () => {
     });
     await tick(5);
     expect(sibling).toBe(true);
-    expect(new Set(reported)).toEqual(new Set([failure, defect, lost, reason, broken]));
-    expect(reported).toHaveLength(6);
+    expect([counts(), reported.length]).toEqual([[1, 2, 1, 1, 1, 1], 7]);
     await dispose();
+    expect([counts(), reported.length]).toEqual([[1, 2, 1, 1, 1, 1], 7]);
   });
 
   it('[WBG-13] after the deadline an error is reported once and the abort reason beside it is not', async () => {
@@ -166,8 +170,10 @@ describe('wire/background: what the sink reports', () => {
       lost,
       thrown,
     ]);
-    const [kept, refused] = await reportsOf({ kind: 'failure', error: main, errors: 5 });
+    const [kept, refused, ...more] = await reportsOf({ kind: 'failure', error: main, errors: 5 });
+    expect(more).toEqual([]);
     expect(kept).toBe(main);
+    expect(refused).toBeInstanceOf(TypeError);
     expect(refused).toHaveProperty(
       'message',
       'wire: the errors of a detached task must be an array, got 5',

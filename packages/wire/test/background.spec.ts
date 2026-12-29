@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { op, panic, run } from '@better-effect/core';
+import { err, op, panic, run } from '@better-effect/core';
 import type { Result, Work } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import type { FactoryContext } from '../src/index.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { deferred, early, untilAborted, watch } from './support/async.ts';
+import type { FactoryContext, WireOptions } from '../src/index.ts';
+import { deferred, early, gate, untilAborted, watch } from './support/async.ts';
 import { detachOn, endWith, setup, tick } from './support/background.ts';
 import { reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
@@ -20,21 +19,42 @@ afterEach(() => {
 const blocked = async (_deps: object, { signal }: FactoryContext): Promise<never> =>
   untilAborted(signal);
 
+function withBackground(background: unknown): WireOptions {
+  const options = {};
+  Reflect.set(options, 'background', background);
+  return options;
+}
+
+async function reactions(count = 20): Promise<void> {
+  if (count === 0) return;
+  await Promise.resolve();
+  await reactions(count - 1);
+}
+
 describe('wire/background: the order of disposal', () => {
-  it('[WBG-01] the default deadline aborts at 30 000 ms and not before, then releases the deps', async () => {
-    const { app, log, reported, detach, dispose } = setup();
-    valueOf(await run(app));
-    await detach(async ({ signal }) => untilAborted(signal));
-    const disposal = early(dispose());
-    const done = watch(disposal);
-    await tick(29_999);
-    expect([app.shutdown.aborted, done.isDone(), log]).toEqual([false, false, ['acquire db']]);
-    await tick(1);
-    await disposal;
-    expect(app.shutdown.reason).toHaveProperty('message', 'wire: disposed');
-    expect(reported).toEqual([app.shutdown.reason]);
-    expect(log).toEqual(['acquire db', 'release db']);
-  });
+  it.each([
+    ['no background', {}],
+    ['an empty background', withBackground({})],
+    ['a deadline of undefined', withBackground({ deadline: undefined })],
+  ])(
+    '[WBG-01] the default deadline aborts at 30 000 ms and not before, then releases the deps: %s',
+    async (_name, options) => {
+      const { app, log, reported, detach, dispose } = setup(options);
+      valueOf(await run(app));
+      await detach(async ({ signal }) => untilAborted(signal));
+      const disposal = early(dispose());
+      const done = watch(disposal);
+      await tick(29_999);
+      expect([app.shutdown.aborted, done.isDone(), log]).toEqual([false, false, ['acquire db']]);
+      await tick(1);
+      await disposal;
+      expect(app.shutdown.reason).toHaveProperty('name', 'WireDisposedError');
+      expect(app.shutdown.reason).toHaveProperty('message', 'wire: disposed');
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toBe(app.shutdown.reason);
+      expect(log).toEqual(['acquire db', 'release db']);
+    },
+  );
 
   it('[WBG-02] disposal waits for the cleanup of an aborted task before it releases the deps', async () => {
     const { app, log, detach, dispose } = setup({ background: { deadline: 10 } });
@@ -90,61 +110,101 @@ describe('wire/background: the order of disposal', () => {
   });
 
   it('[WBG-07] a second disposal shares the first and does not start the deadline again', async () => {
-    const { detach, dispose } = setup({ background: { deadline: 100 } });
+    const { app, detach, dispose } = setup({ background: { deadline: 100 } });
     await detach(async ({ signal }) => untilAborted(signal));
     const first = early(dispose());
+    const firstDone = watch(first);
     await tick(60);
     const second = early(dispose());
-    await tick(40);
+    const secondDone = watch(second);
+    await tick(39);
+    expect([firstDone.isDone(), secondDone.isDone(), app.shutdown.aborted]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    await tick(1);
     await Promise.all([first, second]);
     expect(rs.getTimerCount()).toBe(0);
   });
 
-  it.each([100, Infinity])(
+  it.each([
+    [100, 99],
+    [Infinity, 60_000],
+  ])(
     '[WBG-08] a task can start the disposal without a wait, deadline %s',
-    async (deadline) => {
+    async (deadline, held) => {
       const { app, reported, detach, dispose } = setup({ background: { deadline } });
+      const order: string[] = [];
+      const finish = gate();
       let disposal: Promise<void> | undefined;
+      const disposeThenNote = async (): Promise<void> => {
+        await dispose();
+        order.push('disposed');
+      };
       await detach(async () => {
-        disposal = early(dispose());
-        return Promise.resolve();
+        disposal = early(disposeThenNote());
+        await finish.promise;
+        order.push('task ends');
       });
-      await tick();
+      await tick(held);
+      expect([disposal instanceof Promise, order, app.shutdown.aborted]).toEqual([true, [], false]);
+      finish.resolve();
       await disposal;
-      expect([app.shutdown.aborted, reported, rs.getTimerCount()]).toEqual([true, [], 0]);
+      expect([order, app.shutdown.aborted, reported, rs.getTimerCount()]).toEqual([
+        ['task ends', 'disposed'],
+        true,
+        [],
+        0,
+      ]);
     },
   );
 
-  it('[WBG-09] disposal aborts a running build at once and keeps its built value open until the work ends', async () => {
-    const log: string[] = [];
-    const seen: AbortSignal[] = [];
-    const app = wire({
-      db: () => acquire(log, 'db'),
-      slow: async (_deps: object, { signal }: FactoryContext) => {
-        seen.push(signal);
-        return untilAborted(signal);
-      },
-    });
-    expect(typeof app.waitUntil).toBe('function');
-    const building = early(run(app));
-    const work = deferred<Result<number, never>>();
-    app.waitUntil(work.promise);
-    await tick();
-    const disposal = early(Promise.resolve(app[Symbol.asyncDispose]()));
-    const done = watch(disposal);
-    expect(seen.map((signal) => signal.aborted)).toEqual([true]);
-    await tick(1000);
-    expect([done.isDone(), log]).toEqual([false, ['acquire db']]);
-    expect(reasonOf(await building)).toHaveProperty('message', 'wire: disposed');
-    work.resolve({ kind: 'ok', value: 1 });
-    await disposal;
-    expect(log).toEqual(['acquire db', 'release db']);
-  });
+  it.each([
+    ['before', {}, undefined],
+    [
+      'past',
+      { background: { deadline: 10 } },
+      expect.objectContaining({ message: 'wire: disposed' }),
+    ],
+  ])(
+    '[WBG-09] disposal aborts a running build at once and keeps its built value open until the work ends, %s the deadline',
+    async (_when, options: WireOptions, shutdownReason: unknown) => {
+      const log: string[] = [];
+      const seen: AbortSignal[] = [];
+      const app = wire(
+        {
+          db: () => acquire(log, 'db'),
+          slow: async (_deps: object, { signal }: FactoryContext) => {
+            seen.push(signal);
+            return untilAborted(signal);
+          },
+        },
+        options,
+      );
+      expect(typeof app.waitUntil).toBe('function');
+      const building = early(run(app));
+      const work = deferred<Result<number, never>>();
+      app.waitUntil(work.promise);
+      await tick();
+      const disposal = early(Promise.resolve(app[Symbol.asyncDispose]()));
+      const done = watch(disposal);
+      expect(seen.map((signal) => signal.aborted)).toEqual([true]);
+      await tick(1000);
+      expect([done.isDone(), log]).toEqual([false, ['acquire db']]);
+      expect(app.shutdown.reason).toEqual(shutdownReason);
+      expect(reasonOf(await building)).toHaveProperty('message', 'wire: disposed');
+      work.resolve({ kind: 'ok', value: 1 });
+      await disposal;
+      expect(log).toEqual(['acquire db', 'release db']);
+    },
+  );
 
   it('[WBG-10] deadline 0 aborts on the next timer turn', async () => {
     const { app, detach, dispose } = setup({ background: { deadline: 0 } });
     await detach(async ({ signal }) => untilAborted(signal));
     const disposal = early(dispose());
+    await reactions();
     expect(app.shutdown.aborted).toBe(false);
     await tick();
     await disposal;
@@ -221,33 +281,55 @@ describe('wire/background: the order of disposal', () => {
     expect((await run(failing)).kind).toBe('defect');
     const left = wire({ db: () => acquire(log, 'b'), slow: blocked });
     left.waitUntil(work.promise);
-    const caller = abortController();
-    const leaving = early(run(left, {}, { signal: caller.signal }));
+    const caller = wire({ a: () => 1 });
+    const leaving = early(run(left, {}, { signal: caller.shutdown }));
     await tick();
-    caller.abort(new Error('gone'));
-    expect(reasonOf(await leaving)).toBe(caller.signal.reason);
+    await caller[Symbol.asyncDispose]();
+    expect(reasonOf(await leaving)).toBe(caller.shutdown.reason);
     expect(log).toEqual(['acquire a', 'release a', 'acquire b', 'release b']);
+    const stop = wire({ a: () => 1 });
+    const stopped = wire({ db: () => acquire(log, 'c'), slow: blocked }, { signal: stop.shutdown });
+    stopped.waitUntil(work.promise);
+    const waiting = early(run(stopped));
+    await tick();
+    await stop[Symbol.asyncDispose]();
+    expect(reasonOf(await waiting)).toBe(stop.shutdown.reason);
+    expect(log.slice(4)).toEqual(['acquire c', 'release c']);
     work.resolve({ kind: 'ok', value: 1 });
-    await Promise.all([failing[Symbol.asyncDispose](), left[Symbol.asyncDispose]()]);
+    await Promise.all(
+      [failing, left, stopped].map(async (wiring) => wiring[Symbol.asyncDispose]()),
+    );
   });
 
-  it('[WBG-21] waitUntil returns nothing and takes 2 000 tasks at once', async () => {
-    const { app, reported, dispose } = setup({ background: { deadline: 100 } });
-    expect(typeof app.waitUntil).toBe('function');
-    const works = Array.from({ length: 2000 }, () => deferred<Result<number, never>>());
-    const sink: (work: Work) => unknown = app.waitUntil;
-    const returned = new Set(works.map((work) => sink(work.promise)));
-    expect([...returned]).toEqual([undefined]);
-    const disposal = early(dispose());
-    const done = watch(disposal);
-    for (const work of works.slice(0, -1)) work.resolve({ kind: 'ok', value: 1 });
-    await tick(50);
-    expect(done.isDone()).toBe(false);
-    works.at(-1)?.resolve({ kind: 'ok', value: 1 });
-    await disposal;
-    endWith(app, { kind: 'ok', value: 1 });
-    expect(reported).toEqual([]);
-  });
+  it.each([
+    ['first', 0],
+    ['last', 1999],
+  ])(
+    '[WBG-21] waitUntil returns nothing and takes 2 000 tasks at once, the %s one pending last',
+    async (_name, held) => {
+      const { app, reported, dispose } = setup({ background: { deadline: 100 } });
+      expect(typeof app.waitUntil).toBe('function');
+      const works = Array.from({ length: 2000 }, () => deferred<Result<number, Error>>());
+      const failures = works.map((_work, index) => new Error(`task ${index}`));
+      const sink: (work: Work) => unknown = app.waitUntil;
+      const returned = new Set(works.map((work) => sink(work.promise)));
+      expect([...returned]).toEqual([undefined]);
+      expect(Reflect.has(app, 'size')).toBe(false);
+      const disposal = early(dispose());
+      const done = watch(disposal);
+      for (const [index, failure] of failures.entries()) {
+        if (index !== held) works[index]?.resolve(err(failure));
+      }
+      await tick(50);
+      expect(done.isDone()).toBe(false);
+      works[held]?.resolve(err(failures[held] ?? new Error('no task')));
+      await disposal;
+      endWith(app, { kind: 'ok', value: 1 });
+      const seen = new Set(reported);
+      expect([reported.length, seen.size]).toEqual([2000, 2000]);
+      expect(failures.filter((failure) => !seen.has(failure))).toEqual([]);
+    },
+  );
 
   it.each([100, Infinity])(
     '[WBG-23] the disposal waits for a task that awaits it, deadline %s',
@@ -258,7 +340,7 @@ describe('wire/background: the order of disposal', () => {
       await detach(async () => Promise.race([dispose(), rescue.promise]));
       const disposal = early(dispose());
       const done = watch(disposal);
-      await tick(1000);
+      await tick(60_000);
       expect([done.isDone(), log, app.shutdown.aborted]).toEqual([
         false,
         ['acquire db'],
