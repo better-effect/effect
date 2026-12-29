@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T072639Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #5348 for all seven findings and both notes. Plan round 3 covers guarded cleanup, cancellable retry, parked screens, state-safe stop and restart, staged reload, strict inventory and CLI coverage. The director’s final proof passed changed-lint and both typechecks.",
+  "verification": "Read the issue, WIP and verdict history, both AC reword comments, measurements, prior proof, D1 and the host, state, session, director and CLI paths. inputs/plan-base-check.txt exited 0 with no listed file changed since 5658ad22. Base is 8b060753 from inputs/measurements.md. inputs/search-1.json returned no pending SessionHost decision. Baselines in inputs/changed-lint.txt and inputs/target-runs/r2-1-tools-changed-lint.log showed 9 findings in 22 paths and 0 in 5 extra paths. First requests with filenames ran nothing. Inline proof r2 had 16 lint findings, corrected in r3. At 727b3df8 inputs/target-runs/r3-1 through r3-7 show CLI backbone and full typechecks both exit 0 with 43 dependency tasks, changed-lint 27 files/0 findings, herdr 83, sessions 384, director 2096 plus 1 TODO, testkit 132 passed and 0 failures. inputs/test-report-r3-8.md at 8b060753 shows 127 tests in 10 specs, 0 failures (model 27, registry 21, CLI 79). ADE-01 now checks drain closes a terminal and saves a null address. ADSCLOSE-31 exercises a restart on the same host after failed or interrupted labeling. Resume, ordinary lists, claims, reload and shared kit coverage remain. No live server or full PR check. The director rechecks the amended body.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
