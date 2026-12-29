@@ -95,10 +95,17 @@ function cellsOf(line: string): string[] {
 }
 
 function tableOf(text: string): string[][] {
-  return text
-    .split('\n')
-    .filter((line) => line.startsWith('|'))
-    .map((line) => cellsOf(line));
+  const lines = text.split('\n').map((line) => line.trim());
+  const table = lines.slice(
+    lines.findIndex((line) => line.startsWith('|')),
+    lines.findLastIndex((line) => line.startsWith('|')) + 1,
+  );
+  expect(table.filter((line) => !line.startsWith('|') || !line.endsWith('|'))).toStrictEqual([]);
+  const [header = '', divider = ''] = table;
+  const columns = divider.slice(1, -1).split('|');
+  expect(columns, divider).toHaveLength(cellsOf(header).length);
+  expect(columns.filter((cell) => !/^\s*:?-+:?\s*$/u.test(cell))).toStrictEqual([]);
+  return table.map((line) => cellsOf(line));
 }
 
 function compare(left: string, right: string): number {
@@ -211,9 +218,9 @@ describe('catalogue tables in the agent guide', () => {
     expect(header).toStrictEqual(['Rule', 'Message', 'Severity', 'What', 'Fix']);
     expect(rows).toStrictEqual(expected);
     const prose = table.split('\n').map((line) => line.replaceAll(/`[^`]*`/gu, ''));
-    expect(prose.filter((line) => line.startsWith('|') && /(?<!\\)[<>]/u.test(line))).toStrictEqual(
-      [],
-    );
+    expect(
+      prose.filter((line) => line.trimStart().startsWith('|') && /(?<!\\)[<>]/u.test(line)),
+    ).toStrictEqual([]);
     expect(table).toContain('&lt;https URL or #issue&gt;');
     expect(table).toContain('`// workaround: #<issue>`');
   });
@@ -278,6 +285,8 @@ describe('catalogue tables in the agent guide', () => {
         contents.replace(end, ''),
         contents.replace(markers(name), ''),
         `${contents}\n${markers(name)}`,
+        contents.replace(markers(name), `${start}\nkept before the pair\n${markers(name)}`),
+        contents.replace(markers(name), `${markers(name)}\nkept after the pair\n${end}`),
         contents.replace(markers(name), `${end}\n${start}`),
       ].map((text) => ({ affected, text }));
     });
