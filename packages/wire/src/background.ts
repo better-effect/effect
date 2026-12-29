@@ -3,7 +3,7 @@ import type { Work } from '@better-effect/core';
 import { cancellation } from '@better-effect/kernel/internal';
 import { captured } from './captured.ts';
 import type { ErrorReporter } from './error-reporter.ts';
-import { describeValue, holds } from './values.ts';
+import { holds } from './values.ts';
 
 /**
  * The options for detached work of a wiring: how long disposal waits for it, in milliseconds.
@@ -12,6 +12,8 @@ import { describeValue, holds } from './values.ts';
 export interface BackgroundOptions {
   readonly deadline?: number;
 }
+
+type Describe = (value: unknown) => string;
 
 export interface BackgroundScope {
   readonly waitUntil: (work: Work) => void;
@@ -31,14 +33,14 @@ const PAYLOADS: ReadonlyMap<unknown, string> = new Map([
   ['aborted', 'reason'],
 ]);
 
-export function checkedDeadline(background: unknown, fallback: number): number {
+export function checkedDeadline(background: unknown, fallback: number, describe: Describe): number {
   if (background === undefined) return fallback;
   if (typeof background !== 'object' || background === null) {
-    return panic(new TypeError(`${INVALID_BACKGROUND_MESSAGE}${describeValue(background)}`));
+    return panic(new TypeError(`${INVALID_BACKGROUND_MESSAGE}${describe(background)}`));
   }
   const deadline: unknown = Reflect.get(background, 'deadline');
   if (deadline === undefined) return fallback;
-  const message = `${INVALID_DEADLINE_MESSAGE}${describeValue(deadline)}`;
+  const message = `${INVALID_DEADLINE_MESSAGE}${describe(deadline)}`;
   if (typeof deadline !== 'number') return panic(new TypeError(message));
   return deadline >= 0 ? deadline : panic(new RangeError(message));
 }
@@ -47,15 +49,15 @@ function malformed(got: string, cause: unknown): TypeError {
   return new TypeError(`${INVALID_RESULT_MESSAGE}${got}`, { cause });
 }
 
-function errorsOf(result: unknown, shutdown: AbortSignal): readonly unknown[] {
+function errorsOf(result: unknown, shutdown: AbortSignal, describe: Describe): readonly unknown[] {
   if (typeof result !== 'object' || result === null) {
-    return [malformed(describeValue(result), result)];
+    return [malformed(describe(result), result)];
   }
   const kind = settleSync((): unknown => Reflect.get(result, 'kind'));
   if (kind.kind !== 'ok') return [kind.defect];
   if (kind.value === 'ok') return [];
   const field = PAYLOADS.get(kind.value);
-  if (field === undefined) return [malformed(`kind ${describeValue(kind.value)}`, result)];
+  if (field === undefined) return [malformed(`kind ${describe(kind.value)}`, result)];
   const found: unknown[] = [];
   const add = (error: unknown): void => {
     if (!holds(found, error)) found.push(error);
@@ -66,7 +68,7 @@ function errorsOf(result: unknown, shutdown: AbortSignal): readonly unknown[] {
     const errors: unknown = Reflect.get(result, 'errors');
     if (errors === undefined) return;
     if (!Array.isArray(errors)) {
-      add(new TypeError(`${INVALID_ERRORS_MESSAGE}${describeValue(errors)}`, { cause: errors }));
+      add(new TypeError(`${INVALID_ERRORS_MESSAGE}${describe(errors)}`, { cause: errors }));
       return;
     }
     const list: readonly unknown[] = errors;
@@ -78,11 +80,15 @@ function errorsOf(result: unknown, shutdown: AbortSignal): readonly unknown[] {
   return found;
 }
 
-export function backgroundScope(deadline: number, report: ErrorReporter): BackgroundScope {
+export function backgroundScope(
+  deadline: number,
+  report: ErrorReporter,
+  describe: Describe,
+): BackgroundScope {
   const { signal: shutdown, abort } = cancellation();
   const running = new Map<object, Promise<void>>();
   const observe = async (key: object, work: Work): Promise<void> => {
-    const [ended] = await captured(async () => errorsOf(await work, shutdown));
+    const [ended] = await captured(async () => errorsOf(await work, shutdown, describe));
     const errors: readonly unknown[] = ended.status === 'fulfilled' ? ended.value : [ended.reason];
     for (const error of errors) report(error);
     running.delete(key);

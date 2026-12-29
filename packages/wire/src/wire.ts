@@ -7,7 +7,7 @@ import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 import { errorReporter } from './error-reporter.ts';
 import type { ErrorReporter } from './error-reporter.ts';
-import { describeValue, holds } from './values.ts';
+import { holds } from './values.ts';
 
 declare class Bivariant<E> {
   fail(error: E): never;
@@ -522,7 +522,16 @@ function abortedBy(reason: unknown): Final {
 function keepsFailedBuild(value: unknown): boolean {
   if (value === undefined || value === WIRE_DEFAULTS.onBuildFailure) return false;
   if (value === 'keep') return true;
-  return panic(new TypeError(`${INVALID_ON_BUILD_FAILURE_MESSAGE}${describeValue(value)}`));
+  return panic(
+    new TypeError(`${INVALID_ON_BUILD_FAILURE_MESSAGE}${describeOnBuildFailure(value)}`),
+  );
+}
+
+function describeOnBuildFailure(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number') return String(value);
+  if (value === null) return 'null';
+  return typeof value;
 }
 
 /**
@@ -541,8 +550,12 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
   const buildSignal = options?.signal;
   const report = errorReporter(options?.onError);
-  const deadline = checkedDeadline(options?.background, WIRE_DEFAULTS.backgroundDeadline);
-  const background = backgroundScope(deadline, report);
+  const deadline = checkedDeadline(
+    options?.background,
+    WIRE_DEFAULTS.backgroundDeadline,
+    describeOnBuildFailure,
+  );
+  const background = backgroundScope(deadline, report, describeOnBuildFailure);
   const callers = new Set<(left: CallerLeft) => void>();
   const lingering: Promise<void>[] = [];
   let current: Build | undefined;
