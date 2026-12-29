@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261229T000648Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Accepted DISPUTE round 2. Commit d98a2270bc (non-empty guards in three frozen specs, required by local/no-loop-only-expect) is kept; no file changed. Red review needs to move the frozen commit past it.",
+  "verification": "Test report r1 on head 21371f1db843c49ff30ef876eb404224a71addb0: catalogue.spec.ts 16 tests, kit/imports.spec.ts 12, rule-renames.spec.ts 21, 0 failed. lint:lint log: exit 0, local/no-loop-only-expect warns in other specs, no warning in these three. Read the rule source, the round 1 and round 2 disputes, and the guards in the three specs. No source or public interface changes in this run. I did not diff d98a2270bc against the frozen commit: its content is taken from the disputes, its subject and the current files.",
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "dispute-accept"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "Which sha the DISPUTE ACCEPTED marker takes when the kept repair commit is from an earlier run: the intake refuses that commit, so the pushed head is used."
+      }
+    ]
+  }
+}
