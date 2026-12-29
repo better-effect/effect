@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T202414Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "First move batch of #2812: files record issue 1 with the comments of G14, G15, G17, G22, G25, G08 (and its progress) and G13, then posts table batch 48. No pair read; no ID, owner or state changed. Stays in green.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record1",
+      "title": "Research record 1 of #2812: G14, G15, G17, G22, G25, G08, G13",
+      "bodyFile": "bodies/record-1.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-48.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
