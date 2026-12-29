@@ -287,6 +287,11 @@
       "when": "^(?:packages/lint/src|tools/config/lint|packages/tools/lint-config/src)/",
       "writes": "docs/rules/lint-rules.md",
       "command": ["pnpm", "nx", "run", "tools:rules-page"]
+    },
+    {
+      "when": "^packages/(?:(?:cli|core|kernel)/src/|cli/project\\.json$)",
+      "writes": "tools/gates/effect-deny.mjs",
+      "command": ["pnpm", "nx", "run", "cli:effect-deny-bundle"]
     }
   ],
   "commitAllow": [
@@ -521,7 +526,14 @@
     "mergedBranches": [],
     "mergedBranchDays": 7
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true, "batch": 10 },
+  "intake": {
+    "runnerTakes": true,
+    "skipIdlePass": true,
+    "batch": 10,
+    "setsKinds": true,
+    "readsOnce": true,
+    "clearsEvents": false
+  },
   "jobs": { "fromAnswer": true },
   "chatBridge": {
     "pollSeconds": 3,

@@ -15,7 +15,6 @@ import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/e
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -170,6 +169,11 @@ export function pipeUseOf(context: Context, call: NodeRecord, bindings: Bindings
   return isRecord(callee) && isMethodPipeCallee(callee) ? 'manual' : 'none';
 }
 
+export function isReportedPipe(context: Context, call: NodeRecord): boolean {
+  const imported = effectBindingsOf(context.sourceCode.ast);
+  return classify(context, call, imported).kind !== 'none';
+}
+
 function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings): boolean {
   const stack: NodeRecord[] = [...childNodes(root)];
   while (stack.length > 0) {
@@ -248,9 +252,7 @@ function migratePipe(): YagniRule {
         description: 'Replace Effect pipelines with nested data-first calls.',
         url: guideURL('pipe'),
       },
-      messages: messagesOf('migrate-pipe'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       return {

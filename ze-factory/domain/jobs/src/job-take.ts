@@ -1,11 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { vendorLineOf } from '@better-effect/zf-job-contract';
 import type { StateError } from '@better-effect/zf-model';
 import { beatLease } from './job-beat.ts';
 import {
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
-  VENDOR_LINE,
   beatHeld,
   dropRun,
   jobRef,
@@ -77,8 +77,8 @@ function saySandby(
     ports.log.warn(`another runner works as ${self.agentId}; choose another prefix`);
   }
   ports.log.say(
-    why === 'vendor'
-      ? `${self.job} is refused: ${VENDOR_LINE} (${lease.holder} uses ${lease.vendor})`
+    self.pair !== undefined && why === 'vendor'
+      ? `${self.job} is refused: ${vendorLineOf(self.pair)} (${lease.holder} uses ${lease.vendor})`
       : `${self.job} runs on ${lease.holder} until ${lease.leaseUntil}`,
   );
   ports.log.event({

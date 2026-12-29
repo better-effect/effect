@@ -35,6 +35,7 @@
     "@better-effect/zf-harness-grok": "workspace:*",
     "@better-effect/zf-harness-opencode": "workspace:*",
     "@better-effect/zf-host-node": "workspace:*",
+    "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-jobs": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-otel-setup": "workspace:*",
@@ -55,6 +56,7 @@
   "devDependencies": {
     "@better-effect/tools-process-docs": "workspace:*",
     "@better-effect/zf-heavy-queue": "workspace:*",
+    "@better-effect/zf-team-log": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"
   },
   "engines": {

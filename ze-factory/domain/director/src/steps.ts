@@ -42,7 +42,7 @@ import type {
   StartResult,
 } from '@better-effect/zf-sessions';
 import type { Signals, TelemetryCell } from '@better-effect/zf-ports';
-import type { EndLineInput, FollowResult, StartBeatResult } from '@better-effect/zf-jobs';
+import type { EndLineInput, FollowResult, StartBeatResult } from '@better-effect/zf-team-log';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
 import type { PoolReport } from './pool-state.ts';

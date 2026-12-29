@@ -4,14 +4,14 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { CheckFailed, isHarnessID, isoOf, JOB_NAMES } from '@better-effect/zf-model';
+import { DEFAULT_JOB_MINUTES, vendorLineOf } from '@better-effect/zf-job-contract';
+import type { VendorPair } from '@better-effect/zf-job-contract';
+import { CheckFailed, isHarnessID, isJobName, isoOf, ownValue } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
-import { VENDOR_LINE } from '@better-effect/zf-jobs';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { JOB_NOT_OFFERED } from './jobs-to-start.ts';
+import { JOB_NOT_OFFERED, vendorClash } from './jobs-to-start.ts';
 
-export const JOB_VENDOR_SAY =
-  'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
 
@@ -33,19 +33,22 @@ function isJob(text: unknown): text is JobName {
   return JOB_NAMES.some((known) => known === text);
 }
 
-function jobLineOf(item: unknown): JobLine | undefined {
+function jobLineOf(item: unknown, named: (text: unknown) => boolean): JobLine | undefined {
   if (!isRecord(item)) return undefined;
   const { job, harness, model, everyMinutes } = item;
-  if (!isJob(job) || !isHarnessID(harness)) return undefined;
+  if (!isJobName(job) || !named(job) || !isHarnessID(harness)) return undefined;
   if (typeof model !== 'string' || typeof everyMinutes !== 'number') return undefined;
   return Number.isInteger(everyMinutes) ? { job, harness, model, everyMinutes } : undefined;
 }
 
-export function decodeJobLines(raw: unknown): readonly JobLine[] {
+export function decodeJobLines(
+  raw: unknown,
+  named: (text: unknown) => boolean = isJob,
+): readonly JobLine[] {
   if (!isArray(raw)) return [];
   const lines: JobLine[] = [];
   for (const item of raw) {
-    const line = jobLineOf(item);
+    const line = jobLineOf(item, named);
     if (line !== undefined && !lines.some((each) => each.job === line.job)) lines.push(line);
   }
   return lines;
@@ -64,36 +67,29 @@ export function jobChoiceOf(
         job: line.job,
         harness: line.harness,
         model: line.model,
-        everyMinutes: minutes[line.job],
+        everyMinutes: ownValue(minutes, line.job) ?? line.everyMinutes,
         vendor: offered.vendor,
       };
 }
 
-export function vendorClash(choices: readonly JobChoice[]): boolean {
-  const sweep = choices.find((choice) => choice.job === 'sweep');
-  const watch = choices.find((choice) => choice.job === 'watch');
-  return sweep !== undefined && sweep.vendor === watch?.vendor;
+export function vendorSay(pair: VendorPair): string {
+  return `contribute: ${vendorLineOf(pair)}. Choose the ${pair.job} again.`;
 }
 
 export function mergeJobLines(
   saved: readonly JobLine[],
   chosen: readonly JobChoice[],
 ): readonly JobLine[] {
-  return JOB_NAMES.flatMap((job): readonly JobLine[] => {
+  const known = JOB_NAMES.flatMap((job): readonly JobLine[] => {
     const choice = chosen.find((each) => each.job === job);
     if (choice !== undefined) {
-      return [
-        {
-          job: choice.job,
-          harness: choice.harness,
-          model: choice.model,
-          everyMinutes: choice.everyMinutes,
-        },
-      ];
+      const { harness, model, everyMinutes } = choice;
+      return [{ job, harness, model, everyMinutes }];
     }
     const old = saved.find((each) => each.job === job);
     return old === undefined ? [] : [old];
   });
+  return [...known, ...saved.filter((each) => !JOB_NAMES.includes(each.job))];
 }
 
 function askOne(
@@ -131,7 +127,7 @@ function askOne(
       job,
       harness: kind,
       model: chosen.model,
-      everyMinutes: input.minutes[job],
+      everyMinutes: ownValue(input.minutes, job) ?? DEFAULT_JOB_MINUTES,
       vendor: chosen.vendor,
     };
   });
@@ -151,19 +147,22 @@ function settleClash(
 ): Op<readonly JobChoice[], CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-job-clash')(async (ctx) => {
     let current = choices;
-    for (let clash = 1; vendorClash(current); clash += 1) {
+    let pair = vendorClash(current);
+    for (let clash = 1; pair !== undefined; clash += 1) {
       if (clash >= MAX_CLASHES) {
         return ctx.fail(
           new CheckFailed({
             check: JOBS_CHECK,
-            message: VENDOR_LINE,
-            fix: 'choose a model of another vendor for the watch',
+            message: vendorLineOf(pair),
+            fix: `choose a model of another vendor for the ${pair.job}`,
           }),
         );
       }
-      deps.prompter.say(JOB_VENDOR_SAY);
-      const again = await ctx.use(askOne('watch', input, deps));
-      current = current.map((choice) => (choice.job === 'watch' ? again : choice));
+      deps.prompter.say(vendorSay(pair));
+      const { job } = pair;
+      const again = await ctx.use(askOne(job, input, deps));
+      current = current.map((choice) => (choice.job === job ? again : choice));
+      pair = vendorClash(current);
     }
     return current;
   });
@@ -186,9 +185,11 @@ function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[
       if (found !== undefined) kept.push(found);
       else await ctx.use(leftOutOf(input, deps, job, JOB_NOT_OFFERED));
     }
-    if (!vendorClash(kept)) return kept;
-    await ctx.use(leftOutOf(input, deps, 'watch', 'it runs on the vendor of the sweep'));
-    return kept.filter((choice) => choice.job !== 'watch');
+    const pair = vendorClash(kept);
+    if (pair === undefined) return kept;
+    const reason = `it runs on the vendor of the ${pair.other}`;
+    await ctx.use(leftOutOf(input, deps, pair.job, reason));
+    return kept.filter((choice) => choice.job !== pair.job);
   });
 }
 

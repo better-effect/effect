@@ -1,29 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
-import { CHILD_VARIABLE, EXIT } from '@better-effect/zf-model';
-import type { Environment, JSONValue } from '@better-effect/zf-model';
+import { EXIT } from '@better-effect/zf-model';
+import type { JSONValue } from '@better-effect/zf-model';
 import { LIVE_MAX_BACKOFF_MS } from './live-claims.ts';
-
-export type Role = 'supervisor' | 'child' | 'direct';
+import type { ProcessStartError } from './process-manager.ts';
 
 export const FIRST_BACKOFF_MS = 5000;
 export const MAX_BACKOFF_MS = 600_000;
 export const UPDATE_WAIT_MS = 2000;
 export const STABLE_MS = 1_800_000;
 export const QUICK_MS = 60_000;
-
-const DIRECT_FLAGS: readonly string[] = Object.freeze([
-  '--help',
-  '-h',
-  '--stop',
-  '--status',
-  '--report',
-  '--check-core',
-  '--login',
-  '--dry-run',
-  '--dry-start',
-]);
 
 const FINAL_CODES: readonly number[] = Object.freeze([EXIT.ok, EXIT.interrupted]);
 const FIRST_FINAL_CODES: readonly number[] = Object.freeze([
@@ -32,13 +19,6 @@ const FIRST_FINAL_CODES: readonly number[] = Object.freeze([
   EXIT.declined,
   EXIT.locked,
 ]);
-
-export function roleOf(env: Environment, argv: readonly string[]): Role {
-  const direct = (word: string): boolean =>
-    DIRECT_FLAGS.includes(word) || word.startsWith('--login=');
-  if (argv.some(direct)) return 'direct';
-  return env[CHILD_VARIABLE] === '1' ? 'child' : 'supervisor';
-}
 
 export function childArgs(args: readonly string[], restart: number): readonly string[] {
   return restart === 0 ? args : args.filter((word) => word !== '--setup');
@@ -92,10 +72,10 @@ export interface SupervisorPlace {
 
 export interface SupervisorPorts {
   readonly from?: SupervisorPlace;
-  readonly renew?: (place: SupervisorPlace) => Op<number | undefined>;
+  readonly renew?: (place: SupervisorPlace) => Op<number | undefined, ProcessStartError>;
   readonly stableMs?: () => Op<number>;
   readonly beforeStart?: (info: SupervisorPlace) => Op<void>;
-  readonly start: (restart: number) => Op<ChildEnd>;
+  readonly start: (restart: number) => Op<ChildEnd, ProcessStartError>;
   readonly afterEnd?: (end: ChildEnd) => Op<void>;
   readonly claimsLive?: () => Op<boolean>;
   readonly sleep: (ms: number) => Op<void>;
@@ -138,18 +118,19 @@ function renewed(
   ports: SupervisorPorts,
   end: ChildEnd,
   place: SupervisorPlace,
-): Op<number | undefined> {
-  return op('supervise-renewed')(async (ctx) => {
+): Op<number | undefined, ProcessStartError> {
+  return op<{ errors: ProcessStartError }>('supervise-renewed')(async (ctx) => {
     const newCode = end.code === EXIT.selfUpdate || end.code === EXIT.resume;
     return newCode && ports.renew !== undefined ? ctx.use(ports.renew(place)) : undefined;
   });
 }
 
-export function supervise(ports: SupervisorPorts): Op<number> {
-  return op('supervise')(async (ctx) => {
+export function supervise(ports: SupervisorPorts): Op<number, ProcessStartError> {
+  return op<{ errors: ProcessStartError }>('supervise')(async (ctx) => {
     let { restart, last } = begun(ports);
     let backoffMs = FIRST_BACKOFF_MS;
     for (;;) {
+      if (ports.personStopped()) return interrupted(ports, restart);
       if (ports.beforeStart !== undefined) {
         await ctx.use(ports.beforeStart({ restart, last }));
         if (ports.personStopped()) return interrupted(ports, restart);

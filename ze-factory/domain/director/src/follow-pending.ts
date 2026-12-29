@@ -2,14 +2,13 @@ import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
-import { homeOf, privateFolderOf } from '@better-effect/zf-model';
+import { recordOfJSON } from '@better-effect/tools-io';
+import { SECOND_MS, homeOf, privateFolderOf } from '@better-effect/zf-model';
 import type { FollowUp, RunRecord } from '@better-effect/zf-model';
 import type { BegunSend } from '@better-effect/zf-sessions';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 export const FOLLOW_FILE = 'follow-pending.json';
-const SECOND_MS = 1000;
 
 type FileFollow = Exclude<FollowUp, { readonly kind: 'nudge' }>;
 
@@ -30,17 +29,17 @@ function begunFrom(value: unknown): BegunSend | undefined {
 }
 
 export function parsePending(text: string, run: RunRecord): Pending | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { at, round, file } = parsed.value;
-  const kind = kindOf(parsed.value['kind']);
-  if (kind === undefined || parsed.value['runId'] !== run.runId) return undefined;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { at, round, file } = parsed;
+  const kind = kindOf(parsed['kind']);
+  if (kind === undefined || parsed['runId'] !== run.runId) return undefined;
   if (typeof at !== 'number' || typeof round !== 'number') return undefined;
   if (file !== `${run.runDir}/work-order-${String(round)}.md`) return undefined;
   return {
     at,
     followUp: { kind, runId: run.runId, round, file },
-    begun: begunFrom(parsed.value['sending']),
+    begun: begunFrom(parsed['sending']),
   };
 }
 

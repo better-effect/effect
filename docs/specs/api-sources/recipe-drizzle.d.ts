@@ -20,7 +20,7 @@
  * `TransactionRollbackError`; drivers `NodePgDatabase`, `MySql2Database`, `LibSQLDatabase`,
  * `BetterSQLite3Database`, `DrizzleSqliteDODatabase`, `DrizzleD1Database`, `NeonHttpDatabase`.
  *
- * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
+ * Runtime exports: 11 (`transaction`, `query`, `toDbFailure` and the eight failure
  * classes; proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  */
 import type { PgDatabase } from "drizzle-orm/pg-core";
@@ -31,6 +31,7 @@ import type { DbFailure, TransactionOptions } from "./recipe-sql-common.js";
 
 export {
   ConnectionFailed,
+  CommitOutcomeUnknown,
   Deadlock,
   SerializationFailure,
   DbTimeout,

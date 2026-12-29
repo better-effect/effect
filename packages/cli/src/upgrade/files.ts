@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
 import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps.ts';
 import type { Ports } from '../ports.ts';
+import type { ProjectInfo } from '../types.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
 
 export function sha256(text: string): string {
@@ -41,6 +43,28 @@ export const usedImports = (
       specifier,
       production: isProduction,
     }));
+  });
+
+const DECLARING_FIELDS = Object.freeze(['dependencies', 'devDependencies'] as const);
+
+export const undeclaredImports = (
+  project: ProjectInfo,
+  files: readonly string[],
+  known: readonly UsedImport[],
+  ports: Ports,
+): Op<readonly UsedImport[]> =>
+  op('undeclaredImports')(async (ctx): Promise<readonly UsedImport[]> => {
+    const declared = DECLARING_FIELDS.flatMap((field) => {
+      const held = project.packageJSON[field];
+      return isRecord(held) ? Object.keys(held) : [];
+    });
+    const names = new Set(known.map((used) => used.specifier));
+    const found = await ctx.use(usedImports(project.cwd, files, ports));
+    return found.filter(
+      ({ specifier }) =>
+        !names.has(specifier) &&
+        !declared.some((name) => specifier === name || specifier.startsWith(`${name}/`)),
+    );
   });
 
 export const textsOf = (

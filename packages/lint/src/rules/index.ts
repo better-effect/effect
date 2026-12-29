@@ -54,6 +54,7 @@ import { noIoOutsideOpRule } from './no-io-outside-op.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
+import { noManualCauseRule } from './no-manual-cause.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
@@ -85,6 +86,7 @@ import { noTracedSingleOpRule } from './no-traced-single-op.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
 import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
+import { noUncheckedPathRule } from './no-unchecked-path.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
@@ -97,6 +99,7 @@ import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { noWireDepsRule } from './no-wire-deps.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
+import { noRaceWithSleepRule } from './no-race-with-sleep.ts';
 import { boundHardDeadlinesRule } from './bound-hard-deadlines.ts';
 import { noUndisposedHandleRule } from './no-undisposed-handle.ts';
 import { seeLinkResolvesRule } from './see-link-resolves.ts';
@@ -158,6 +161,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
+  'no-manual-cause': noManualCauseRule,
   'no-manual-release': noManualReleaseRule,
   'no-mixed-breakers': noMixedBreakersRule,
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
@@ -189,6 +193,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unannotated-factory': noUnannotatedFactoryRule,
   'no-unbounded-capacity': noUnboundedCapacityRule,
   'no-unbounded-repeat': noUnboundedRepeatRule,
+  'no-unchecked-path': noUncheckedPathRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
   'no-undeclared-use': noUndeclaredUseRule,
@@ -201,6 +206,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'no-wire-deps': noWireDepsRule,
   'race-semantics': raceSemanticsRule,
+  'no-race-with-sleep': noRaceWithSleepRule,
   'bound-hard-deadlines': boundHardDeadlinesRule,
   'no-undisposed-handle': noUndisposedHandleRule,
   'see-link-resolves': seeLinkResolvesRule,

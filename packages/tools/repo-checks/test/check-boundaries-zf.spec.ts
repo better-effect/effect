@@ -2,7 +2,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { checkEdges, parseGraph, parseRules } from '@better-effect/tools-check-boundaries';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { REPOSITORY_ROOT } from '../src/index.ts';
 
 interface Proj {
@@ -24,6 +24,8 @@ const DOMAIN = zf('domain', 'zf:domain');
 const OTHER_DOMAIN = zf('other-domain', 'zf:domain');
 const DIRECTOR = zf('director', 'zf:director');
 const TESTKIT = zf('testkit', 'zf:testkit');
+const JOB = zf('job', 'zf:job');
+const OTHER_JOB = zf('other-job', 'zf:job');
 const APP = zf('app', 'zf:app');
 const SUPPORT = zf('support', 'zf:support');
 const IO: Proj = { name: 'tools-io', tags: ['scope:tooling'] };
@@ -36,8 +38,8 @@ const REAL_RULES_FILE = path.join(REPOSITORY_ROOT, 'tools/scripts/boundaries.jso
 const realRules: unknown[] = [];
 
 beforeAll(async () => {
-  const text = valueOf(await readText(REAL_RULES_FILE, 'boundaries.json'));
-  realRules.push(valueOf(await parseJson(text, 'boundaries.json')));
+  const text = assertOk(await readText(REAL_RULES_FILE, 'boundaries.json'));
+  realRules.push(assertOk(await parseJson(text, 'boundaries.json')));
 });
 
 function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
@@ -63,7 +65,7 @@ function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readon
       ),
     },
   };
-  return checkEdges(valueOf(parseGraph(graph)), valueOf(parseRules(realRules[0])));
+  return checkEdges(assertOk(parseGraph(graph)), assertOk(parseRules(realRules[0])));
 }
 
 function lineOf(source: Proj, target: Proj): string {
@@ -139,6 +141,35 @@ describe('boundary rules of the zf tags: unit tests generated from this BDD desc
       expect(violationsOf(projects, [[source.name, target.name]])).toStrictEqual([
         lineOf(source, target),
       ]);
+    }
+  });
+
+  it('[BD-5262-1] a job reaches a contract, a domain, the testkit and tools-io, an app reaches a job, and a job reaches no other job, no director, no adapter, no harness and no app (valid, invalid)', () => {
+    const projects = [
+      JOB,
+      OTHER_JOB,
+      DIRECTOR,
+      ADAPTER,
+      HARNESS,
+      APP,
+      DOMAIN,
+      CONTRACT,
+      TESTKIT,
+      IO,
+    ];
+    const allowed: readonly Edge[] = [
+      ['job', 'contract'],
+      ['job', 'domain'],
+      ['job', 'testkit'],
+      ['job', 'tools-io'],
+      ['app', 'job'],
+    ];
+    expect(violationsOf(projects, allowed)).toStrictEqual([]);
+    for (const target of [OTHER_JOB, DIRECTOR, ADAPTER, HARNESS, APP]) {
+      expect(violationsOf(projects, [['job', target.name]])).toStrictEqual([lineOf(JOB, target)]);
+    }
+    for (const source of [DOMAIN, DIRECTOR, CONTRACT]) {
+      expect(violationsOf(projects, [[source.name, 'job']])).toStrictEqual([lineOf(source, JOB)]);
     }
   });
 
