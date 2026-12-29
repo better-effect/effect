@@ -155,7 +155,7 @@ export { RetryOnError }
 //
 // @public
 export type RetryOptions<A, E> = RetryBase<A, E> & {
-    readonly onAttempt?: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void;
+    readonly onAttempt?: (event: AttemptEvent<A, E>) => void;
 } & ({
     readonly times: number;
     readonly policy?: Policy<E, A>;

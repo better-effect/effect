@@ -33,4 +33,21 @@ export type AttemptEvent<A, E> = {
 
 ## Examples
 
-No examples yet.
+Narrow by `kind` before you read the payload:
+
+```ts
+import { strictEqual } from 'node:assert';
+import type { AttemptEvent } from '@better-effect/schedule';
+
+function valueOf(event: AttemptEvent<string, never>): string | undefined {
+  return event.kind === 'ok' ? event.value : undefined;
+}
+
+const position = { attempt: 1, step: 0, stepAttempt: 1 };
+
+strictEqual(valueOf({ kind: 'start', position }), undefined);
+strictEqual(
+  valueOf({ kind: 'ok', position, value: 'done', duration: 0, delay: undefined }),
+  'done',
+);
+```

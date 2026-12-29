@@ -1,6 +1,5 @@
-import { run } from '@better-effect/core';
+import { ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { captureOp } from './airlocks/attempt.ts';
 
 /**
  * The place of one run: its number overall, the index of its step and its number inside that step.
@@ -70,5 +69,5 @@ interface Delivery {
 }
 
 export function deliver<Event>(hook: (event: Event) => unknown, event: Event): Delivery {
-  return { work: run(captureOp(() => hook(event))) };
+  return { work: run(async () => ok(await hook(event))) };
 }
