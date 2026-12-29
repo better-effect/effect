@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261229T011041Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Request a schedule follow-up for DL-566 and make it a prerequisite of #344. The issue comment records how DV-42 and SP-20 affect the omitted-options and custom-classifier cases.",
+  "cause": "DL-566 explicitly rejects open in favour of cooldown. At 95e2e047 packages/schedule/src/breaker.ts and packages/schedule/etc/schedule.api.md expose only open. Emitting cooldown fails #344’s compile requirement and silently loses custom durations at runtime. Changing schedule is outside #344. #4415 excludes package code and #2025’s trial targets openMs, not the shipped open field.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cooldown",
+      "title": "refactor(schedule): rename the breaker duration from open to cooldown (DL-566)",
+      "bodyFile": "bodies/breaker-cooldown.md",
+      "labels": [
+        "scope:lint",
+        "scope:schedule",
+        "priority:P2"
+      ],
+      "parent": 344
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "cooldown"
+      }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
