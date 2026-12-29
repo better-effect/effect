@@ -196,14 +196,14 @@ describe('tools-io', () => {
   });
 
   it('[ACL-96] makeDirectory of a folder that is already there is ok (exceptional)', () => {
-    valueOf(makeDirectory(root));
+    assertOk(makeDirectory(root));
     expect(makeDirectory(root).kind).toBe('ok');
   });
 
   it('[ACL-97] realPath follows a link to its target (valid)', () => {
     treeWith({ 'a.txt': '' });
     symlinkSync(path.join(root, 'a.txt'), path.join(root, 'to-a'));
-    expect(valueOf(realPath(path.join(root, 'to-a')))).toBe(path.join(root, 'a.txt'));
+    expect(assertOk(realPath(path.join(root, 'to-a')))).toBe(path.join(root, 'a.txt'));
   });
 
   it('[ACL-97] realPath of a missing path fails with ENOENT (invalid)', () => {
@@ -217,9 +217,7 @@ describe('tools-io', () => {
 
   it('[ACL-98] entryKind tells a file, a folder and a missing path apart (valid)', () => {
     treeWith({ 'a.txt': '', 'inner/b.txt': '' });
-    expect(valueOf(entryKind(path.join(root, 'a.txt')))).toBe('file');
-    expect(valueOf(entryKind(path.join(root, 'inner')))).toBe('directory');
-    expect(valueOf(entryKind(path.join(root, MISSING_NAME)))).toBe('missing');
+    expect(assertOk(entryKind(path.join(root, 'a.txt')))).toBe('file');
     expect(assertOk(entryKind(path.join(root, 'inner')))).toBe('directory');
     expect(assertOk(entryKind(path.join(root, MISSING_NAME)))).toBe('missing');
   });
