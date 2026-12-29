@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { ok, panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { heldOf, mayOf, sharedOf } from '@better-effect/zf-ports';
-import type { CiRunsPort, CiTextsPort } from '@better-effect/zf-ports';
+import type { CiRunsPort, CiTextsPort, HeldItem, TrackerPort } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { shareTracker } from '../src/tracker-share.ts';
@@ -167,17 +167,11 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
   it('[TSH-10] a read in flight while a write ends is not used after the write (exceptional)', async () => {
     const rig = rigOf();
     const shared = sharedOf(rig.share.port);
-    let release: () => void = () => undefined;
-    rig.fake.before(
-      'comments',
-      async () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const pending = Promise.withResolvers<undefined>();
+    rig.fake.before('comments', async () => pending.promise);
     const early = value(shared.comments(12));
     await value(rig.share.port.addLabel(12, 'stage:code'));
-    release();
+    pending.resolve(undefined);
     await early;
     await value(shared.comments(12));
     expect(rig.count('comments')).toBe(2);
@@ -210,6 +204,60 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
     expect(share.port.budget?.()).toBeUndefined();
     expect(share.port.laneReport).toBe(laneReport);
     expect(mayOf(share.port)).not.toBe(share.port);
+  });
+
+  it('[TSH-12] the outer ports keep flush and a prefetch that reads through the share, and no inner view has a pacing member (valid, invalid)', async () => {
+    const { fake } = rigOf();
+    const ran: string[] = [];
+    const flush = (): void => undefined;
+    const prefetch: NonNullable<TrackerPort['prefetch']> = (numbers) => async () => {
+      ran.push(`raw ${numbers.join()}`);
+      return Promise.resolve(ok(undefined));
+    };
+    const unread = (): never => panic(new Error('no read of the change feed is expected'));
+    const paced = { ...fake, flush, prefetch };
+    const port: TrackerPort = {
+      ...paced,
+      heldItems: (numbers) => async () => {
+        ran.push(`held ${numbers.join()}`);
+        return Promise.resolve(ok(new Map<number, HeldItem>()));
+      },
+      changes: { itemsSince: unread, newestEvents: unread },
+      first: paced,
+      may: paced,
+    };
+    const share = shareTracker(port, {
+      now: () => START,
+      shareMs: SHARE_MS,
+      feed: { enabled: true, everySeconds: 15, maxAgeSeconds: 600 },
+    });
+    const outer = [share.port, share.urgent];
+    for (const [index, each] of outer.entries()) {
+      expect(each.flush).toBe(flush);
+      expect(each.prefetch).toBeTypeOf('function');
+      expect(each.prefetch).not.toBe(prefetch);
+      await each.prefetch?.([12 + index])({});
+    }
+    expect(ran).toStrictEqual(['held 12', 'held 13']);
+    const added = outer
+      .flatMap((each) => [each.shared, each.watched, each.held, each.may])
+      .map((view) =>
+        view === undefined
+          ? 'no view'
+          : Object.keys(view).filter((name) => !Object.hasOwn(fake, name)),
+      );
+    expect(added).toStrictEqual([[], [], [], [], [], [], [], []]);
+  });
+
+  it('[TSH-13] a prefetch of a port with no held read passes through to both outer ports unchanged, and a port with none has no such key (exceptional)', () => {
+    const { fake } = rigOf();
+    const options = { now: () => START, shareMs: SHARE_MS };
+    const prefetch: NonNullable<TrackerPort['prefetch']> = () => async () =>
+      Promise.resolve(ok(undefined));
+    const share = shareTracker({ ...fake, prefetch }, options);
+    expect(share.port.prefetch).toBe(prefetch);
+    expect(share.urgent.prefetch).toBe(prefetch);
+    expect(Object.hasOwn(shareTracker(fake, options).port, 'prefetch')).toBe(false);
   });
 });
 

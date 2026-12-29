@@ -4,7 +4,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { runLintHost } from '../../scripts/lint-host-run.ts';
+import { runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 

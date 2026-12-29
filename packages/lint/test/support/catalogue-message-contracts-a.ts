@@ -34,6 +34,22 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `yieldNow` from `@better-effect/core`',
     ],
+    promiseConstructor: [
+      '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+      'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+    ],
+    promiseThen: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+    ],
+    promiseFinally: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+    ],
+    abortListener: [
+      '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+      'pass `signal` in the options of the call that waits, so that the call ends on abort',
+    ],
   },
   'no-raw-throw': {
     rawThrow: [
@@ -190,8 +206,12 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
     ],
     docShape: [
-      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-      'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+      'This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}',
+      'Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page',
+    ],
+    mirrorsShape: [
+      'The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}',
+      'Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`',
     ],
   },
   'no-wildcard-module-syntax': {

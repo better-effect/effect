@@ -3,13 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { isArray, propertyOf } from '@better-effect/kernel/guards';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = 'docs/migration/exports/platform/browser/Geolocation.md';
 const SECTION = '\n## Use these instead\n';
-const FENCE = /^```ts\n([\s\S]*?)^```$/m;
+const FENCE = /^```ts(?: reference)?\n([\s\S]*?)^```$/m;
 const CHILD_TIMEOUT_MS = 120_000;
 const SETUP_TIMEOUT_MS = 300_000;
 
@@ -174,7 +175,7 @@ const PROBE_KEYS: readonly string[] = ['known', 'unknown', 'operation', 'watch']
 const isProbeReport = (value: unknown): value is ProbeReport =>
   typeof value === 'object' &&
   value !== null &&
-  PROBE_KEYS.every((key) => Array.isArray(Reflect.get(value, key)));
+  PROBE_KEYS.every((key) => propertyOf(value, key, isArray) !== undefined);
 
 const classifiedAs = (name: string): Classified => ({
   classes: [name],

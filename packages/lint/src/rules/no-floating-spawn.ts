@@ -6,7 +6,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { listOf } from '../kit/node-guards.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const LATER_GLOBALS: ReadonlySet<string> = new Set([
   'setTimeout',
@@ -88,9 +87,7 @@ export const noFloatingSpawnRule: YagniRule = Object.freeze(
         description:
           'Report a scope handle used after the scope body returned, so spawned children have no owner.',
       },
-      messages: messagesOf('no-floating-spawn'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
 

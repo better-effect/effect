@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   CORE_ROWS,
   DEFAULT_PACKAGES_ROOT,
@@ -68,7 +68,7 @@ describe('behaviour-coverage targets', () => {
     const root = makeTree({ rows: { core: targetRows('lazy', PENDING) } });
     const result = await run(root, ['--json']);
     expect(result.code).toBe(0);
-    expect(valueOf(await parseJson(result.text, 'the JSON report'))).toMatchObject({
+    expect(assertOk(await parseJson(result.text, 'the JSON report'))).toMatchObject({
       warnings: [],
       waiting: [`core: spec row ${PENDING} waits for the export lazy`],
       failures: [],
