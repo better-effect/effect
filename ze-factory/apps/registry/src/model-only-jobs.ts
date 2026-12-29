@@ -22,6 +22,3 @@ export const polishJob: JobPlugin = Object.freeze(
 export const healJob: JobPlugin = Object.freeze(
   modelJob('heal', 60, 'heal the process', { prepare: askModel }),
 );
-export const triageJob: JobPlugin = Object.freeze(
-  modelJob('triage', 10, 'triage the backlog', { prepare: askModel }),
-);
