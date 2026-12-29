@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261229T084825Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research progress on G20: read both sides of pairs 783-791 and 794-796. G20 stays open with 797-805 and 807-821 pending. No repository change, no owner change, no stage change.",
+  "verification": "Read both spans of pairs 783-791 and 794-796 in the worktree at b4da506, not at the index commit; they match at the index line ranges. 777-782 come from progress comment c8179633032. Read the #5439 body and its empty comment list. No spec ran. The partition is unchanged.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/progress-g20.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
