@@ -99,7 +99,7 @@ async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly T
   return diagnostics;
 }
 
-function relativeFile(project: ProjectInfo, file: string): string {
+export function relativeFile(project: Pick<ProjectInfo, 'cwd'>, file: string): string {
   return (isAbsolute(file) && !/^[A-Za-z]:\\/.test(file) ? relative(project.cwd, file) : file)
     .split(sep)
     .join('/');

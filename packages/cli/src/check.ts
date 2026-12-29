@@ -79,6 +79,7 @@ export interface CheckOptions {
   readonly files?: readonly string[];
   readonly duplicates?: boolean;
   readonly presets?: readonly CheckPreset[];
+  readonly typecheck?: boolean;
 }
 
 export type ParsedCheckArgs = Result<CheckOptions, string>;
