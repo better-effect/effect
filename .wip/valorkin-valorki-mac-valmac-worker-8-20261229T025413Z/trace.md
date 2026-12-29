@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20261229T025413Z outcome=handed-off off-path=0 tokens=1657575 tokens-in=85500 tokens-cached=1562236 tokens-out=9839 cost=1.6867 price=2026-12-24 usage=reported issue=2812 stage=plan round=3 harness=codex stage-since=2026-12-29T02:50:13Z claimed=2026-12-29T02:54:25Z ended=2026-12-29T03:02:40Z agent-s=218 gates-s=0 heavy-wait-s=17 class=none gate=none
+read: common-knowledge/review/round-number.md common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/review/acceptance-criterion-rewording.md repository/knowledge/planning.md
+steps: claim-an-item:165,in-plan:330
+self-check: no worktree
+summary: Plan round 3 for #2812 reopens incomplete groups, caps research batches at 12 pairs and requires evidence for both spans of every ID, lint and dedup ownership, and a fresh partition pass before verification. The original 849 IDs and probes are preserved.
