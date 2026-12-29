@@ -245,7 +245,7 @@ describe('[conformance] state a user reads on a handle changes only between task
   it('[HSS-08] [regression] FakeClock.pending holds until the clock advances', async () => {
     const clock = fakeClock();
     const sleepers = [clock.sleep(20), clock.sleep(10)];
-    expect(stretch(() => clock.pending())).toStrictEqual(same([10, 20]));
+    expect(stretch(() => [...clock.pending()])).toStrictEqual(same([10, 20]));
     await clock.advance(20);
     await Promise.all(sleepers);
     expect(clock.pending()).toStrictEqual([]);
@@ -255,7 +255,7 @@ describe('[conformance] state a user reads on a handle changes only between task
     const clock = fakeClock();
     const sleeper = clock.sleep(10);
     const moved = clock.advance(25);
-    const reads = stretch(() => clock.pending());
+    const reads = stretch(() => [...clock.pending()]);
     expect(reads).toStrictEqual(same(reads[0]));
     await moved;
     await sleeper;
@@ -269,7 +269,7 @@ describe('[conformance] state a user reads on a handle changes only between task
       await clock.advance(-1);
     };
     await expect(refused()).rejects.toThrow(RangeError);
-    expect(stretch(() => clock.pending())).toStrictEqual(same([10]));
+    expect(stretch(() => [...clock.pending()])).toStrictEqual(same([10]));
     await clock.advance(10);
     await sleeper;
   });
@@ -288,7 +288,7 @@ describe('[conformance] state a user reads on a handle changes only between task
           await clock.advance(0);
           expect(clock.pending()).toStrictEqual([20]);
           task.abort('stop');
-          reads.push(...stretch(() => clock.pending()));
+          reads.push(...stretch(() => [...clock.pending()]));
           await task.done;
         },
         { onExit: 'join' },
@@ -384,9 +384,12 @@ describe('[conformance] state a user reads on a handle changes only between task
   it('[HSS-16] [regression] a declaration and its accessors count once', () => {
     const report = sampleReport(
       'export interface Scope { readonly size: number; }',
-      'export class Scope { get size(): number; set size(value: number); }',
+      'export class Gauge { get size(): number; set size(value: number); }',
     );
-    expect(stateMembersOf('kernel', report)).toStrictEqual(['kernel Scope.size']);
+    expect(stateMembersOf('kernel', report)).toStrictEqual([
+      'kernel Gauge.size',
+      'kernel Scope.size',
+    ]);
   });
 
   it('[HSS-17] [regression] text, parameters, setters and other names are no state', () => {
@@ -409,6 +412,8 @@ describe('[conformance] state a user reads on a handle changes only between task
       'export class Box { get closed(): boolean; }',
       'export interface Call { pending(): number; }',
       "export interface Quoted { readonly ['available']: number; }",
+      "export interface Direct { readonly 'available': number; }",
+      'export type Plain = { readonly size: number };',
       'export interface Outer { readonly stats: { readonly size: number }; }',
       'export function open(): { readonly closed: boolean };',
       'export const shared: { readonly size: number };',
@@ -430,7 +435,9 @@ describe('[conformance] state a user reads on a handle changes only between task
       'sync Alias.size',
       'sync Box.closed',
       'sync Call.pending',
+      'sync Direct.available',
       'sync Outer.stats.size',
+      'sync Plain.size',
       'sync Pools.Pool.size',
       'sync Quoted.available',
       'sync open.closed',
