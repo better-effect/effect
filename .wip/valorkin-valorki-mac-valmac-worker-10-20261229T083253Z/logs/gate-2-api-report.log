@@ -1,0 +1,99 @@
+
+ NX   Running target api-report for project schedule and 8 tasks it depends on:
+
+- schedule
+
+
+
+> nx run kernel:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/kernel --emitDeclarationOnly
+
+
+> nx run kernel:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.34s
+ready   declaration files generated in 0.85 s (esm)
+
+35 files generated in dist, total: 56.6 kB (esm)
+
+
+> nx run core:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/core --emitDeclarationOnly
+
+
+> nx run core:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.12s
+ready   declaration files generated in 0.48 s (esm)
+
+12 files generated in dist, total: 26.0 kB (esm)
+
+
+> nx run test:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/test --emitDeclarationOnly
+
+
+> nx run test:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+ready   built in 0.11s
+start   generating declaration files... (esm)
+ready   declaration files generated in 0.80 s (esm)
+
+5 files generated in dist, total: 7.0 kB (esm)
+
+
+> nx run schedule:typecheck  [local cache]
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/schedule --emitDeclarationOnly
+
+
+> nx run schedule:build  [local cache]
+
+> rslib build
+
+Rslib v1.0.7
+
+info    build started...
+start   generating declaration files... (esm)
+ready   built in 0.15s
+ready   declaration files generated in 0.53 s (esm)
+
+9 files generated in dist, total: 23.1 kB (esm)
+
+
+> nx run schedule:api-report
+
+> node --conditions=@better-effect/source tools/scripts/api-report.ts schedule
+
+packages/schedule/etc/schedule.api.md: unchanged
+
+
+
+ NX   Successfully ran target api-report for project schedule and 8 tasks it depends on
+
+Nx read the output from the cache instead of running the command for 8 out of 9 tasks.
+
+  Run duration:      3.0s
+  Cache:             8/9 hit (89%)
+  Critical path:     3.0s (6 tasks)
+  Recoverable time:  <1ms
