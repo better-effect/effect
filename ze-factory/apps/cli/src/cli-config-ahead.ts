@@ -7,8 +7,7 @@ import {
   DEFAULT_PREPARE_AHEAD,
 } from '@better-effect/zf-model';
 import type { AheadState, PrepareAheadConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'prepareAhead';
 
