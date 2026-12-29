@@ -434,6 +434,69 @@ const invalid: InvalidCase[] = [
       "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
     ),
   },
+  {
+    name: '[migrate-cli][MC-01] [regression] a function expression handler is hoisted and typed',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, function ({ color }) { paint(color); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = function ({ color }: { readonly color: boolean }) { paint(color); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { color: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ color: args.color }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] a handler type that starts with a union separator stays verbatim',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }: | boolean) => { ship(dry); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: | boolean) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] a command with no semicolon keeps the guarded call on the next line',
+    code: lines(FLAG_IMPORT, "const app = Command.make('app', {}, () => {})", ';(keep())'),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+      ';(keep())',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-04] [regression] a child declared after its parent is still rewritten',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app').pipe(Command.withSubcommands([deploy, rollback]));",
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); });",
+      "const rollback = Command.make('db-migrate', { dry: Flag.Boolean('dry') }, ({ dry }) => { undo(dry); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      "const app = (deps: Parameters<typeof deploy>[0] & Parameters<typeof rollback>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { deploy: deploy(deps), 'db-migrate': rollback(deps) } });",
+      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+      'const rollbackHandler = ({ dry }: { readonly dry: boolean }) => { undo(dry); };',
+      "const rollback = (deps: Deps<ReturnType<typeof rollbackHandler>>) => defineCommand({ meta: { name: 'db-migrate' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(rollbackHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
