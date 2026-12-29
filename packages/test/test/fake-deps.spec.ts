@@ -36,6 +36,10 @@ interface ScriptedDeps {
   readonly note: string | undefined;
   readonly db: { readonly find: () => string };
   readonly rates: { readonly base: number; readonly twice: () => number };
+  readonly mailer: {
+    readonly limits: { readonly max: number };
+    readonly sender: string | undefined;
+  };
 }
 
 const readOne = op<{ deps: { svc: Service } }>('readOne')(async (ctx) => ctx.use(ctx.deps.svc.one));
@@ -81,7 +85,17 @@ describe('test/fake-deps', () => {
         return this.base * 2;
       },
     };
-    const deps = fakeDeps<ScriptedDeps>({ counter, now, note: undefined, db: { find }, rates });
+    const limits = { max: 3 };
+    const deps = fakeDeps<ScriptedDeps>({
+      counter,
+      now,
+      note: undefined,
+      db: { find },
+      rates,
+      mailer: { limits, sender: undefined },
+    });
+    expect(deps.mailer.limits).toBe(limits);
+    expect(deps.mailer.sender).toBeUndefined();
     expect(deps.counter).toBe(counter);
     expect(deps.counter.read()).toBe(7);
     expect(deps.now).toBe(now);
