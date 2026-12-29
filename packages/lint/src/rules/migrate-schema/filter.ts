@@ -1,6 +1,5 @@
 import { childNodes, isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { unwrapped } from '../../kit/local-binding.ts';
 import { childOf, listOf } from '../../kit/node-guards.ts';
 
 const ARROW_AND_OPENING = Object.freeze(
@@ -49,12 +48,6 @@ function conditionAndMessage(text: string, body: NodeRecord): Condition | undefi
 
 function isSynchronous(fn: NodeRecord): boolean {
   return fn['async'] !== true && fn['generator'] !== true;
-}
-
-export function fallbackFilterMessage(call: NodeRecord, throws: boolean): string {
-  const fn = unwrapped(nodesOf(call['arguments'])[0]);
-  if (fn !== undefined && !isSynchronous(fn)) return 'fallbackFilterAsyncOrGenerator';
-  return throws ? 'fallbackFilterThrows' : 'fallbackFilter';
 }
 
 export function filterParts(text: string, fn: unknown): FilterParts | undefined {
