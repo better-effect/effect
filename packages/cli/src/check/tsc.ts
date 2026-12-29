@@ -153,12 +153,13 @@ const readConfigs = (cwd: string, tsconfig: string, fs: Ports['fs']) =>
       if (read.compile) configs.push(printed);
       if (read.failure !== undefined) failures.push(read.failure);
       for (const reference of read.references) {
-        const target = reference.endsWith('.json')
-          ? join(dirname(path), reference)
-          : join(dirname(path), reference, 'tsconfig.json');
-        const resolved = resolve(target);
+        const normalized = reference.replaceAll('\\', '/');
+        const target = normalized.endsWith('.json')
+          ? normalized
+          : join(normalized, 'tsconfig.json');
+        const resolved = resolve(dirname(path), target);
         if (!names.has(resolved)) {
-          names.set(resolved, relativeFile({ cwd }, resolved));
+          names.set(resolved, projectFile(cwd, resolved));
         }
       }
     }
@@ -183,8 +184,7 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
   }[] = [];
   const failures: CheckFinding[] = [];
   for (const { config, result } of runs) {
-    const stdout: unknown = result.stdout;
-    const stderr: unknown = result.stderr;
+    const { code, stdout, stderr, stopped } = result;
     if (!isString(stdout) || !isString(stderr)) return panic(new TypeError(TSC_OUTPUT_MESSAGE));
     const text = `${stdout}\n${stderr}`.replaceAll(
       /^error TS(\d+): (.*)$/gmu,
@@ -198,11 +198,11 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
         message: diagnostic.message.replaceAll(/\s*\n\s*/gu, ' '),
       });
     }
-    if (result.stopped === 'timeout') {
+    if (stopped !== undefined) {
       failures.push(failed(config, `tsc timed out after ${String(DEFAULT_LANE_TIMEOUT)} ms`));
-    } else if (result.code !== 0 && found.length === 0) {
+    } else if (code !== 0 && found.length === 0) {
       const first = `${stdout}\n${stderr}`.split(/\r?\n/u).find((line) => line.length > 0);
-      failures.push(failed(config, `tsc exited with code ${String(result.code)}`, first));
+      failures.push(failed(config, `tsc exited with code ${String(code)}`, first));
     }
   }
   const sorted = diagnostics.toSorted((left, right) => {
@@ -213,16 +213,18 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
     const byColumn = left.column - right.column;
     return byColumn !== 0 ? byColumn : left.code - right.code;
   });
-  const unique = sorted.filter((diagnostic, index) => {
-    const prior = sorted[index - 1];
-    if (prior === undefined) return true;
-    return (
-      prior.file !== diagnostic.file ||
-      prior.line !== diagnostic.line ||
-      prior.column !== diagnostic.column ||
-      prior.code !== diagnostic.code ||
-      prior.message !== diagnostic.message
-    );
+  const seen = new Set<string>();
+  const unique = sorted.filter((diagnostic) => {
+    const key = JSON.stringify([
+      diagnostic.file,
+      diagnostic.line,
+      diagnostic.column,
+      diagnostic.code,
+      diagnostic.message,
+    ]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
   const typed = unique.map((diagnostic): CheckFinding => {
     const typeErrorNext =
