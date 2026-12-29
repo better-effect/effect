@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T174917Z",
+  "outcome": "needs-input",
+  "step": "accept-a-test-dispute",
+  "summary": "Cleared the two conflicts with main: took the text of main and added the branch's list, case [ZNS-4074-1] and tsconfig reference again, away from the lines that main changed. The list and the case body are unchanged. Hand-off follows after main is merged and the spec is run.",
+  "effects": [],
+  "change": {
+    "base": "0ff8d658263a60f4c9208d7282abcb64dda59c2a",
+    "message": "test(tools): move the generated-paths entries of repo-checks off the lines that main changed"
+  },
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "The dispute places the new entries right after those of main, which would conflict again. Followed inputs/main-conflicts.md and put them on other lines. No run-target request before this change: the worktree references lint-rules of main, which is not merged yet."
+      }
+    ]
+  }
+}
