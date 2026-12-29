@@ -277,6 +277,7 @@
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
           "packages/lint/src/catalogue.ts": [
+            "CATALOGUE",
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
             "FixMessagePlugin",
@@ -464,9 +465,18 @@
             "GateWaitOptions",
             "gate"
           ],
+          "packages/sync/src/task-map.ts": [
+            "DEFAULT_IF_BUSY",
+            "TaskMap",
+            "TaskRunOptions",
+            "WhenEmptyOptions",
+            "taskMap"
+          ],
+          "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/wire/src/background.ts": ["BackgroundOptions"],
           "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
@@ -807,6 +817,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
@@ -994,9 +1005,18 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
@@ -1269,6 +1289,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
@@ -1456,9 +1477,18 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",

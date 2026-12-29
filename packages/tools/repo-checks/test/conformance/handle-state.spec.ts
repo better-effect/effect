@@ -5,7 +5,7 @@ import { memo } from '@better-effect/cache';
 import { op, panic, run, scope } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
 import type { Receiver, Sender } from '@better-effect/sync';
-import { channel, gate } from '@better-effect/sync';
+import { channel, gate, taskMap } from '@better-effect/sync';
 import { isNamedDeclaration } from '@better-effect/tools-io/typescript-source';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
@@ -34,6 +34,7 @@ const HANDLE_STATE: readonly StateRow[] = Object.freeze([
   { packageName: 'sync', handle: 'Receiver', member: 'closed', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'Receiver', member: 'size', provedIn: THIS_SPEC },
   { packageName: 'sync', handle: 'Sender', member: 'closed', provedIn: THIS_SPEC },
+  { packageName: 'sync', handle: 'TaskMap', member: 'size', provedIn: THIS_SPEC },
 ]);
 
 const INPUT_MEMBERS: readonly string[] = Object.freeze([]);
@@ -372,6 +373,24 @@ describe('[conformance] state a user reads on a handle changes only between task
     expect(stretch(() => reader.closed)).toStrictEqual(same(false));
     await ended;
     expect(reader.closed).toBe(true);
+  });
+
+  it('[HSS-25] [regression] TaskMap.size holds while two tasks settle', async () => {
+    const reads: number[] = [];
+    const outcome = await run(
+      scope(
+        async (group) => {
+          using tasks = taskMap(group);
+          const started = [tasks.run('a', settles), tasks.run('b', settles)];
+          reads.push(...stretch(() => tasks.size));
+          await Promise.all(started.map(async ({ done }) => done));
+          reads.push(tasks.size);
+        },
+        { onExit: 'join' },
+      ),
+    );
+    expect(outcome.kind).toBe('ok');
+    expect(reads).toStrictEqual([...same(2), 0]);
   });
 
   it('[HSS-15] [regression] a second handle of one package is reported with its handle and member', () => {
