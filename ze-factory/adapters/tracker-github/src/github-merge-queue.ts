@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { afterSent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
@@ -81,8 +81,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
         const view = await ctx.use(
           afterSent(read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid'])),
         );
-        const parsed = parseJson(view);
-        const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
+        const row = recordOfJSON(view);
         const id = row === undefined ? undefined : textField(row, 'id');
         const sha = head ?? (row === undefined ? undefined : textField(row, 'headRefOid'));
         if (id === undefined || sha === undefined)

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { BoardIssue, StateError } from '@better-effect/zf-model';
 import type { Log, RunFolderPort } from '@better-effect/zf-ports';
 
@@ -45,9 +45,9 @@ function digestsOf(found: unknown): Digests {
 }
 
 function decoded(text: string): TriageMemory | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { version, read, sent } = parsed.value;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { version, read, sent } = parsed;
   if (version !== 1) return undefined;
   const runID = isRecord(sent) ? sent['runId'] : undefined;
   return {

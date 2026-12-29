@@ -65,6 +65,11 @@ const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/docs-samples.spec.ts',
   'tools/scripts/test/support/doc-sample-fixture.ts',
 ]);
+const GENERATED_PATHS_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/generated-paths-attributes.ts',
+  'tools/scripts/generated-paths.ts',
+  'tools/scripts/test/generated-paths.spec.ts',
+]);
 const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
@@ -91,10 +96,35 @@ const PR_SIZE_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/pr-size.spec.ts',
   'tools/scripts/test/support/pr-size.ts',
 ]);
-const GENERATED_PATHS_GROUP: readonly string[] = Object.freeze([
-  'tools/scripts/generated-paths-attributes.ts',
-  'tools/scripts/generated-paths.ts',
-  'tools/scripts/test/generated-paths.spec.ts',
+const LINT_RULES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/lint-rule-rows-io.ts',
+  'tools/scripts/airlocks/module-state-io.ts',
+  'tools/scripts/check-lint-rule-rows.ts',
+  'tools/scripts/lint-host-run.ts',
+  'tools/scripts/lint-rule-rows-error.ts',
+  'tools/scripts/lint-rule-rows.ts',
+  'tools/scripts/module-state-report.ts',
+  'tools/scripts/render-rules-page.ts',
+  'tools/scripts/test/check-lint-rule-rows.spec.ts',
+  'tools/scripts/test/exact-message-assertion.spec.ts',
+  'tools/scripts/test/lint-host-run.spec.ts',
+  'tools/scripts/test/lint-module-state-kit.spec.ts',
+  'tools/scripts/test/lint-module-state-rules.spec.ts',
+  'tools/scripts/test/module-state-cli.spec.ts',
+  'tools/scripts/test/module-state-io.spec.ts',
+  'tools/scripts/test/module-state-report.spec.ts',
+  'tools/scripts/test/module-state-root.spec.ts',
+  'tools/scripts/test/module-state-sweep.spec.ts',
+  'tools/scripts/test/no-file-wide-disable.spec.ts',
+  'tools/scripts/test/no-guard-copy.spec.ts',
+  'tools/scripts/test/no-module-state-fix.spec.ts',
+  'tools/scripts/test/no-module-state.spec.ts',
+  'tools/scripts/test/render-rules-page.spec.ts',
+  'tools/scripts/test/rethrow-sites.spec.ts',
+  'tools/scripts/test/side-table-disables.spec.ts',
+  'tools/scripts/test/support/guard-copy-lint.ts',
+  'tools/scripts/test/support/local-rule-lint.ts',
+  'tools/scripts/test/support/module-state-lint.ts',
 ]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
@@ -238,6 +268,12 @@ describe('ze-factory and tools/scripts', () => {
     ).toStrictEqual([]);
   });
 
+  it('[ZNS-4074-1] no file of the generated-paths group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      GENERATED_PATHS_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
   it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
     expect(
       DELETED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
@@ -256,9 +292,9 @@ describe('ze-factory and tools/scripts', () => {
     ).toStrictEqual([]);
   });
 
-  it('[ZNS-4074-1] no file of the generated-paths group is at its old path under tools/scripts (invalid) @DL-580', () => {
+  it('[ZNS-11] no file of the lint-rules group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
-      GENERATED_PATHS_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+      LINT_RULES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

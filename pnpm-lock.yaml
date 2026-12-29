@@ -286,6 +286,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:packages/tools/lint-config
+      '@better-effect/tools-lint-rules':
+        specifier: workspace:*
+        version: link:packages/tools/lint-rules
       '@better-effect/tools-pr-size':
         specifier: workspace:*
         version: link:packages/tools/pr-size
@@ -813,6 +816,34 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/lint-rules:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:../lint-config
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(jiti@2.7.0)(supports-color@7.2.0)
+      typescript-eslint:
+        specifier: 'catalog:'
+        version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/new-package:
     dependencies:
       '@better-effect/core':
@@ -969,6 +1000,9 @@ importers:
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
+      '@better-effect/tools-lint-rules':
+        specifier: workspace:*
+        version: link:../lint-rules
       '@better-effect/tools-new-package':
         specifier: workspace:*
         version: link:../new-package
@@ -1458,6 +1492,9 @@ importers:
       '@better-effect/tools-entry':
         specifier: workspace:*
         version: link:../../../packages/tools/entry
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
       '@better-effect/tools-otel-report':
         specifier: workspace:*
         version: link:../../adapters/telemetry
@@ -1940,6 +1977,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
