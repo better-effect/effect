@@ -1373,6 +1373,8 @@ The options of a run call become the third argument of `run`.
 
 `runSync`, `runSyncExit`, `runFork` and `runCallback` have no counterpart. A runtime with such a call stays as it is, and the report names each call. Rewrite it by hand, then run the upgrade again.
 
+`runtime.runSync(Cache.make(...))` on a runtime declared in the file becomes `memo(...)`. The cache call does not keep the runtime. The same rewrite applies to `Cache.makeWith(...)`.
+
 Rejection values of the throwing form:
 
 | Case | Effect `runPromise` rejects with | `unwrap(await run(...))` throws |

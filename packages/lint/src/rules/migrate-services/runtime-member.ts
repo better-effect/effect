@@ -17,6 +17,7 @@ const MAPPED_METHODS: ReadonlySet<string> = new Set(['runPromise', 'runPromiseEx
 
 const BRANCH_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
   ['AwaitExpression', ['argument']],
+  ['ChainExpression', ['expression']],
   ['ConditionalExpression', ['consequent', 'alternate']],
   ['LogicalExpression', ['left', 'right']],
 ]);

@@ -288,7 +288,10 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
-          memoNames = memoNamesOnce(asRecord(program), collectEffectBindings(program));
+          memoNames = memoNamesOnce(asRecord(program), {
+            sourceCode: context.sourceCode,
+            bindings: collectEffectBindings(program),
+          });
           reported = new Set();
           for (const fix of staticFixes(
             context.sourceCode,

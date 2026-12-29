@@ -8,7 +8,7 @@ import { effectCombinatorOf } from './combinator.ts';
 import type { CombinatorSite } from './combinator.ts';
 import { effectRunnerOf } from './runner.ts';
 import { receiverText, replaceFix } from './cache-file.ts';
-import type { Bindings, CacheFile, MakeMember } from './cache-file.ts';
+import type { CacheFile, MakeMember } from './cache-file.ts';
 import { SHAPE_PROBLEM, memoCallOf, memoText } from './memo-call.ts';
 import type { MakeProblem } from './memo-call.ts';
 
@@ -38,8 +38,8 @@ function hoistOf(expression: NodeRecord, wrapper: NodeRecord | undefined): Hoist
   return wrapper === undefined ? undefined : planHoist(expression, wrapper);
 }
 
-function plainSite(node: NodeRecord, bindings: Bindings): MemoSite | undefined {
-  const runner = effectRunnerOf(node, bindings);
+function plainSite(node: NodeRecord, file: CacheFile): MemoSite | undefined {
+  const runner = effectRunnerOf(node, file);
   if (runner?.kind === 'fallback' || reachesRunner(node)) return undefined;
   const wrapper = useWrapperOf(node);
   const replaced = runner?.replaced ?? wrapper ?? delegatedYield(node) ?? node;
@@ -50,9 +50,9 @@ function plainSite(node: NodeRecord, bindings: Bindings): MemoSite | undefined {
 function mappedSite(
   call: NodeRecord,
   around: MemoSite['around'],
-  bindings: Bindings,
+  file: CacheFile,
 ): MemoSite | undefined {
-  const runner = effectRunnerOf(call, bindings);
+  const runner = effectRunnerOf(call, file);
   if (runner !== undefined) {
     return runner.kind === 'drop'
       ? { replaced: runner.replaced, around, hoist: undefined }
@@ -63,13 +63,13 @@ function mappedSite(
   return replaced === undefined ? undefined : { replaced, around, hoist: hoistOf(call, wrapper) };
 }
 
-function runsInPlace(call: NodeRecord, bindings: Bindings): boolean {
+function runsInPlace(call: NodeRecord, file: CacheFile): boolean {
   return (
     delegatedYield(call) !== undefined ||
     useWrapperOf(call) !== undefined ||
     reachesRunner(call) ||
-    isProvidedOp(call) ||
-    effectRunnerOf(call, bindings) !== undefined
+    isProvidedOp(call, file.sourceCode) ||
+    effectRunnerOf(call, file) !== undefined
   );
 }
 
@@ -79,18 +79,16 @@ function combinatorSite(
 ): MemoSite | undefined {
   const fn = receiverText(file, site.fn);
   const around = (memo: string): string => `${fn}(${memo})`;
-  if (site.kind === 'map') return mappedSite(site.call, around, file.bindings);
-  return runsInPlace(site.call, file.bindings)
+  if (site.kind === 'map') return mappedSite(site.call, around, file);
+  return runsInPlace(site.call, file)
     ? { replaced: site.call, around, hoist: undefined }
     : undefined;
 }
 
 function memoSiteOf(node: NodeRecord, file: CacheFile): MemoSite | undefined {
   const combinator =
-    effectRunnerOf(node, file.bindings) === undefined
-      ? effectCombinatorOf(node, file.bindings)
-      : undefined;
-  if (combinator === undefined) return plainSite(node, file.bindings);
+    effectRunnerOf(node, file) === undefined ? effectCombinatorOf(node, file.bindings) : undefined;
+  if (combinator === undefined) return plainSite(node, file);
   return combinator.kind === 'fallback' ? undefined : combinatorSite(combinator, file);
 }
 
