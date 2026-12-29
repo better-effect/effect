@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
+import { valueOfOp } from './support/op-value.ts';
 import {
   cleanupProjects,
   loadRealPlugin,
@@ -46,9 +47,11 @@ async function migrate(): Promise<{ readonly first: string; readonly second: str
   const dir = await makeProject({ 'src/main.ts': SAMPLE });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/main.ts'], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  const one = await valueOfOp(runCodemod(options, realPorts));
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/main.ts');
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  const two = await valueOfOp(runCodemod(options, realPorts));
+  expect(two.errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, 'src/main.ts') };
 }
 
@@ -59,7 +62,7 @@ describe('codemod over a single-file Effect command tree', () => {
       const { first } = await migrate();
       expect(first).toContain("import { defineCommand, runMain as runCli } from 'citty';");
       expect(first).toContain('await runCli(app({}));');
-      expect(coreNames(first)).toEqual(expect.arrayContaining(['op', 'runMain', 'Deps']));
+      expect(coreNames(first)).toStrictEqual(expect.arrayContaining(['op', 'runMain', 'Deps']));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

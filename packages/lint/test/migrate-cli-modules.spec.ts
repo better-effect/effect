@@ -43,13 +43,15 @@ const targetsOf = (name: string): readonly string[] =>
 describe('lint/migrate-cli-modules', () => {
   it('[MCM-01] [regression] the entry exports only the rule (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).toSorted()).toEqual(ENTRY_EXPORTS);
+    expect(Object.keys(entry).toSorted()).toStrictEqual(ENTRY_EXPORTS);
   });
 
   it('[MCM-02] each of the six modules exists and exports its own names (valid)', async () => {
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)), name).toEqual(expect.arrayContaining([...exported]));
+      expect(Object.keys(await load(name)), name).toStrictEqual(
+        expect.arrayContaining([...exported]),
+      );
     }
   });
 
@@ -58,25 +60,25 @@ describe('lint/migrate-cli-modules', () => {
     expect(lineCount(`${full}line\n`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(`${full}line`)).toBe(MODULE_LINE_LIMIT + 1);
 
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const tooLong = [ENTRY_NAME, ...MODULE_NAMES].filter(
       (name) => lineCount(readFileSync(rulePath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[MCM-04] the entry depends on the modules and none of them points back (invalid)', () => {
     const spelling = join(RULES_DIR, 'migrate-cli', 'bindings.ts');
     expect(
       relativeTargets(spelling, "import type { YagniRule } from '../migrate-cli.js';"),
-    ).toEqual([ENTRY_PATH]);
-    expect(missingModules()).toEqual([]);
+    ).toStrictEqual([ENTRY_PATH]);
+    expect(missingModules()).toStrictEqual([]);
     for (const name of MODULE_NAMES) {
       expect(targetsOf(name), name).not.toContain(ENTRY_PATH);
     }
     const needed = ['bindings', 'commands', 'run-site', 'edits'].map((name) =>
       rulePath(`migrate-cli/${name}.ts`),
     );
-    expect(targetsOf(ENTRY_NAME)).toEqual(expect.arrayContaining(needed));
+    expect(targetsOf(ENTRY_NAME)).toStrictEqual(expect.arrayContaining(needed));
   });
 });
