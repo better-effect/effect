@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261229T094211Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 24 of plan round 29: approved, no critical finding. The six points of the plan gap of 2026-12-29 are closed. Criterion 1 (new counts) and the new criterion 17 are agreed. Three notes: pr-size at RED, the boundaries rule line, and an unused export.",
+  "verification": "Read: the issue body of plan round 29, the PLAN GAP and the verdicts of rounds 22 and 23, and main's lint-api sources, callers, specs and config files in the scratch worktree at 6b28bb517. inputs/plan-base-check.txt: exit code 0, no listed file changed since the Base. inputs/changed-lint.txt: not run. inputs/plan-proof.md: none. Nothing was built, linted or tested in this review, and files at the newer origin/main 1ecc6b537 were not read. By search, the importers of the 24 moved files are 29 specs and 5 helpers, as in the plan; the public lists hold 42 values and 14 types. Risks: the plan names five with guards; the largest is a rule that loses findings in the merge or through the folder option, guarded by the rule specs, [LAP-09] and equal finding lists before the deletion. Not measured: changed-lint, type check and specs on the merged tree, and the PR size since 7566a1359. Recovery: revert the merge commit of the PR; no data or release is involved; a later PR that imports the package goes back with it, #2171 first. Responsible for the merge: the repository owner, valorkin.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "red",
+      "row": "plan-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
