@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
 import { attempt } from '../airlocks/attempt.ts';
-import type { DepSource, UsedImport } from '../deps.ts';
+import type { DepSource, UsedImport } from '../deps-types.ts';
 import type { Ports } from '../ports.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
