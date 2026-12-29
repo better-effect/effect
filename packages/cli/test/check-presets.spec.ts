@@ -427,7 +427,7 @@ describe('check: presets by Effect in scope', () => {
       'explicit-return-type',
       'no-dynamic-span-name',
       'no-leaky-failure-body',
-      'no-manual-cause',
+      'no-race-with-sleep',
       'no-tag-on-data',
       'no-unbounded-capacity',
       'no-unlisted-secret',
