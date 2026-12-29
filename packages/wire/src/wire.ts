@@ -684,21 +684,15 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     if (final.kind === 'ok') await final.stack?.disposeAsync();
   };
 
-  const dispose = (): Promise<void> => {
+  const dispose = async (): Promise<void> => {
     if (disposing !== undefined) return disposing;
     const build = current;
     disposed = true;
     current = undefined;
-    const completion = Promise.withResolvers<undefined>();
-    disposing = completion.promise;
-    await(async (): Promise<void> => {
-      try {
-        if (build === undefined) await drain();
-        else await release(build);
-        completion.resolve(undefined);
-      } catch (cause) {
-        completion.reject(cause);
-      }
+    disposing = (async (): Promise<void> => {
+      await Promise.resolve();
+      if (build === undefined) await drain();
+      else await release(build);
     })();
     return disposing;
   };
