@@ -1,8 +1,7 @@
 import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_CHANGE_FEED } from '@better-effect/zf-model';
 import type { ChangeFeedConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'changeFeed';
 const EVERY_MIN = 5;

@@ -157,6 +157,13 @@ export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
+  /**
+   * The host's sink for detached work: `waitUntil(op)` of the op context hands it the promise of the
+   * work. `Wiring.waitUntil` of `@better-effect/wire` is one. Without a sink, `run` waits for the work.
+   */
+  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The signal of detached work that a host sink takes (`Wiring.shutdown`): it aborts when the host stops. */
+  readonly shutdown?: AbortSignal;
 }
 
 /**

@@ -242,7 +242,7 @@ describe('generate', () => {
     expect(checked.code).toBe(0);
   }, 60_000);
 
-  it('[generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
+  it('[generate] airlocks/unknown.ts: UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
     const { unknown } = await (await fixture()).probe();
     expect(unknown).toStrictEqual({
       tag: 'UnknownFailure',
@@ -254,19 +254,19 @@ describe('generate', () => {
     );
   }, 60_000);
 
-  it('[generate] flip swaps failure and success', async () => {
+  it('[generate] src/migrated/flip.ts: flip swaps failure and success', async () => {
     const probed = await (await fixture()).probe();
     expect(probed.flippedFailing).toStrictEqual({ kind: 'ok', value: 'boom' });
     expect(probed.flippedOk).toStrictEqual({ kind: 'failure', error: 7 });
   }, 60_000);
 
-  it('[generate] parseDurationMs reads the text grammar and throws outside it', async () => {
+  it('[generate] src/migrated/duration.ts: parseDurationMs reads the text grammar and throws outside it', async () => {
     const probed = await (await fixture()).probe();
     expect(probed.durations).toStrictEqual([90_000, 250, 'Infinity']);
     expect(probed.durationThrows).toBe(true);
   }, 60_000);
 
-  it('[generate] the console logger writes console calls with merged attributes', async () => {
+  it('[generate] src/migrated/log.ts: the console logger writes console calls with merged attributes', async () => {
     const { calls } = await (await fixture()).probe();
     expect(calls).toStrictEqual([
       ['info', 'hello', { service: 'router', id: 1 }],
@@ -276,7 +276,7 @@ describe('generate', () => {
     ]);
   }, 60_000);
 
-  it('[generate] lambda recipe: ok gives 200 with the body of the handle', async () => {
+  it('[generate] airlocks/lambda.ts: ok gives 200 with the body of the handle', async () => {
     const { lambda } = await (await fixture()).probe();
     expect(lambda.ok).toStrictEqual({
       resolved: { statusCode: 200, body: 'hello world' },

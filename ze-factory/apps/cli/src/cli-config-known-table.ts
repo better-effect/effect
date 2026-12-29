@@ -1,6 +1,7 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
 import { JOBS } from '@better-effect/zf-registry';
 import type { KnownKeys } from './cli-config-known-keys.ts';
+import { QUEUE_AGE, QUEUE_LIMITS, ROOT_SECTIONS } from './cli-config-sections.ts';
 
 type KnownKeyEntry =
   | 'own-reader'
@@ -114,8 +115,7 @@ export function knownKeys(): KeyTable {
         slowWaitMinutes: 'value',
         loadLimit: 'value',
         staggerSeconds: 'value',
-        followWindowSeconds: 'value',
-        prepareWidth: 'value',
+        ...QUEUE_LIMITS.keys,
         shortByCores: {
           keys: {
             loadPerCore: 'value',
@@ -135,7 +135,7 @@ export function knownKeys(): KeyTable {
             eventEverySeconds: 'value',
           },
         },
-        backgroundAgeSeconds: 'value',
+        ...QUEUE_AGE.keys,
         sharedLook: 'value',
         upkeepLane: 'value',
         keepPlacesMinutes: 'value',
@@ -171,7 +171,7 @@ export function knownKeys(): KeyTable {
         listSlots: 'value',
       },
     },
-    stageViews: { keys: { perPass: 'value' } },
+    ...ROOT_SECTIONS,
     claims: { keys: { refsBy: 'value', createBy: 'value' } },
     finishTail: { keys: { detach: 'value', scratches: 'value' } },
     finish: { keys: { holdSlot: 'value', poolSize: 'value', carryFacts: 'value' } },
@@ -188,8 +188,6 @@ export function knownKeys(): KeyTable {
         testsAfterMain: 'value',
       },
     },
-    cleanup: { keys: { removeMerged: 'value', passSeconds: 'value' } },
-    detachedJobs: { keys: { enabled: 'value' } },
     intake: {
       keys: {
         runnerTakes: 'value',
@@ -200,7 +198,6 @@ export function knownKeys(): KeyTable {
         clearsEvents: 'value',
       },
     },
-    jobs: { keys: { fromAnswer: 'value' } },
     cloneCare: {
       keys: { everyHours: 'value', mergedBranches: 'value', mergedBranchDays: 'value' },
     },
@@ -342,7 +339,6 @@ export function knownKeys(): KeyTable {
         ownerWaits: 'value',
       },
     },
-    prLines: { keys: { everyMinutes: 'value' } },
     sessionChecks: { keys: { enabled: 'value', width: 'value', command: 'value' } },
     trustedLogins: 'value',
     wipPush: 'value',
@@ -396,11 +392,9 @@ export function knownKeys(): KeyTable {
       each: { when: 'value', repairs: 'value', writes: 'value', command: 'value' },
     },
     gateReuse: { keys: { key: 'value', ignores: 'own-reader' } },
-    gateJudge: { keys: { exact: 'value' } },
     codeReview: { keys: { redChecks: 'value' } },
     redCaseJudge: { keys: { sharedIds: 'value' } },
     gateLanes: 'value',
-    earlyGates: { keys: { enabled: 'value' } },
     lintParts: { keys: { beside: 'value', alone: 'value' } },
     commitAllow: 'own-reader',
     chatBridge: 'own-reader',
