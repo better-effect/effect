@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T102050Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Completes research group G07 (10 string comparator pairs, both spans read at the index commit) and posts group table batch 20. 11 groups stay open, so the item remains in green. No repository change.",
+  "verification": "Spans of all 10 G07 pairs at index commit 322abd13: inputs/test-runs/r1-1-research-2812-spans.spec.ts.log (1 test, failed on purpose to print the text). Current sites, rule code, scope and .oxlintrc.json read in the worktree; the lint predicate was not run. #5404 read in inputs/issue-5404.md, no comments.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g07.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
