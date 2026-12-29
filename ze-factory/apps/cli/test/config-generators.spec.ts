@@ -131,6 +131,7 @@ describe('the generators key of the config', () => {
       'docs/migration/effect-to-better-effect.md',
       'docs/agent-guide/llms-migration.txt',
       'docs/rules/lint-rules.md',
+      'docs/agent-guide/agent-guide.md',
     ]);
     expect(pagesOf('docs/rules/lint-rules.md', 'docs/architecture/arc42/index.md')).toStrictEqual(
       [],
@@ -157,5 +158,34 @@ describe('the generators key of the config', () => {
       ['packages/cli/test/exit-codes.spec.ts', []],
     ];
     expect(expected.map(([file]) => [file, bundled(file)])).toStrictEqual(expected);
+  });
+
+  it('[CGN-5565-1] a lint source and the guarantee matrix start the tables of the agent guide once, and a lint test, another architecture page, the guide and another package do not (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const guide = 'docs/agent-guide/agent-guide.md';
+    const tables = (...files: readonly string[]): readonly unknown[] =>
+      generatorRunsOf(generators, files).filter(
+        (run) =>
+          [run.writes].flat().includes(guide) ||
+          run.command.join(' ').includes('tools-repo-checks:catalogue-tables'),
+      );
+    const wanted = [
+      { writes: guide, command: ['pnpm', 'nx', 'run', 'tools-repo-checks:catalogue-tables'] },
+    ];
+    const row = 'packages/lint/src/catalogue/rows/migrate/schema.ts';
+    const matrix = 'docs/architecture/arc42/G3.md';
+    expect([row, matrix].map((file) => tables(file))).toStrictEqual([wanted, wanted]);
+    expect(tables(row, matrix)).toStrictEqual(wanted);
+    const other = [
+      'packages/lint/test/a.spec.ts',
+      'packages/lint/package.json',
+      'docs/architecture/arc42/G30.md',
+      'docs/architecture/arc42/G3.md.bak',
+      'docs/x/docs/architecture/arc42/G3.md',
+      guide,
+      'packages/kernel/src/scope.ts',
+    ];
+    expect(other.filter((file) => tables(file).length > 0)).toStrictEqual([]);
   });
 });
