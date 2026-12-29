@@ -17,16 +17,18 @@ function refuse(what: string): () => never {
   };
 }
 
-const replacements: readonly (readonly [object, string, string])[] = [
-  [net.Socket.prototype, 'connect', 'net.connect'],
-  [dgram.Socket.prototype, 'send', 'dgram.send'],
-  [dgram.Socket.prototype, 'connect', 'dgram.connect'],
-  [dns, 'lookup', 'dns.lookup'],
-  [dns.promises, 'lookup', 'dns.promises.lookup'],
-  [globalThis, 'fetch', 'fetch'],
-  [globalThis, 'WebSocket', 'WebSocket'],
-];
+function refuseNetwork(): void {
+  const replacements: readonly (readonly [object, string, string])[] = [
+    [net.Socket.prototype, 'connect', 'net.connect'],
+    [dgram.Socket.prototype, 'send', 'dgram.send'],
+    [dgram.Socket.prototype, 'connect', 'dgram.connect'],
+    [dns, 'lookup', 'dns.lookup'],
+    [dns.promises, 'lookup', 'dns.promises.lookup'],
+    [globalThis, 'fetch', 'fetch'],
+    [globalThis, 'WebSocket', 'WebSocket'],
+  ];
+  for (const [target, name, what] of replacements) Reflect.set(target, name, refuse(what));
+  syncBuiltinESMExports();
+}
 
-for (const [target, name, what] of replacements) Reflect.set(target, name, refuse(what));
-
-syncBuiltinESMExports();
+refuseNetwork();
