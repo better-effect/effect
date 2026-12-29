@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261229T195715Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap: verbatim copies of the group comments move into the bodies of record issues, which an issue request returns with no cut, so GREEN reposts nothing. The plan lists the work left for G02, G08, G11 and G19 and has a new Base. Criteria and index are unchanged.",
+  "verification": "Read: the issue body, the comments in the input from c8193798788 to the plan gap c8197518461, inputs/plan-base-check.txt (exit 1, 13 changed files, on the saved body with the old Base), and at 5e7219dd the sources input-cut.ts, gather-reads.ts, inputs.ts (issueText), result-schema.ts, claim-io.ts and effect-checks.ts. They show that the comment list is cut at 200,000 bytes, that gatherIssue returns the body of another issue with no cut, and that file-issue takes a body file of up to 65,536 bytes. inputs/test-report-r1.md (at 5e7219dd): the probe spec, exit 0, 5 tests, 0 failed: the draft body held 60,063 bytes, the index and the 7 criteria equal the saved body, table batch 47 holds 28 groups and 849 IDs once each, and the 28 records hold 113,451 bytes. The copy check of the plan, exit 0, 2 tests, 0 failed, on a sample with the G12 comment. After that run only the Measurements text was filled in. How the result meets the request: the gap asked for a way to hold the evidence that does not depend on reposting every record, and the plan gives it, with the pending pairs of each open group. Not run: the jscpd scan at the new Base, and changed-lint, because no repository file changes. No record issue is filed yet: that is GREEN work.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md",
+        "missing": "How to amend a plan whose gap is the size of the tracker records and names no repository file. I changed where the evidence is kept and left the criteria as they are."
+      }
+    ]
+  }
+}
