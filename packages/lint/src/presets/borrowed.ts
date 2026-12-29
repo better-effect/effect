@@ -5,10 +5,6 @@ import { LIMIT_RULES } from '../limits.ts';
 import { UNICORN_RULES } from './unicorn.ts';
 import type { Severity } from '../types.ts';
 
-/**
- * A rule of ESLint, typescript-eslint or eslint-plugin-unicorn that a config switches on.
- * @see https://better-effect.dev/api/lint/BorrowedRule
- */
 export interface BorrowedRule {
   readonly id: string;
   readonly level: Severity;
@@ -28,10 +24,6 @@ const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
   requireDefaultForNonUnion: false,
 });
 
-/**
- * The rules that a config borrows from ESLint, typescript-eslint and eslint-plugin-unicorn.
- * @see https://better-effect.dev/api/lint/borrowed
- */
 export const borrowed: Borrowed = Object.freeze({
   recommended: Object.freeze([
     Object.freeze({
@@ -164,7 +156,7 @@ export const borrowed: Borrowed = Object.freeze({
       id: '@typescript-eslint/strict-boolean-expressions',
       level: 'error',
       options: Object.freeze([STRICT_BOOLEAN_OPTIONS]),
-      note: "A condition must be a boolean, so compare the value explicitly: write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable object may stand alone in a condition.",
+      note: "Compare strings and numbers explicitly. Write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable boolean or a nullable object may stand alone in a condition.",
     }),
   ]),
   unicorn: UNICORN_RULES,
