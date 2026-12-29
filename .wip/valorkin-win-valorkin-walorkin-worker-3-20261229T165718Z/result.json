@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T165718Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 42: posts the replacement G03 comment (27 pairs, done; reads made on main, not the index commit), an unchanged retention copy of G18 and the updated group table. Open groups: G02, G08, G11, G14, G19. No repository change.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
