@@ -5,7 +5,7 @@ import { JOB_NAMES, JOBS } from '../src/index.ts';
 describe('the jobs of the registry', () => {
   it('[ZFR-24] [regression] the jobs stand in the order of the start, each name is valid and stands once (valid)', () => {
     expect(JOB_NAMES).toStrictEqual(JOBS.map((job) => job.name));
-    expect(JOB_NAMES).toStrictEqual(['sweep', 'watch', 'polish', 'heal', 'triage']);
+    expect(JOB_NAMES).toStrictEqual(['sweep', 'watch', 'polish', 'heal', 'triage', 'close-finished']);
     expect(JOB_NAMES.every((name) => /^[a-z][a-z0-9-]{0,19}$/u.test(name))).toBe(true);
     expect(new Set(JOB_NAMES).size).toBe(JOB_NAMES.length);
   });
