@@ -1,9 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
-import type { NodeRecord } from '../kit/ast.ts';
-import type { CoreCallee } from '../kit/core-callee.ts';
-import type { KnownName } from '../mapping/entry-types.ts';
-import type { CallSpec, TextOf } from '../rules/migrate-combinators/suggest.ts';
-
 export { changedHints, gateBlocks, repoConfigsFor, rootBlocks } from '../repo/repo-configs.ts';
 export type { RepoConfigs, RepoSettings } from '../repo/repo-configs.ts';
 export type {
@@ -31,15 +25,10 @@ export type {
 export { PLUGIN_PREFIX, borrowed, presets } from '../presets.ts';
 export type { BorrowedRule, PresetRules } from '../presets.ts';
 export { CATALOGUE, checkFixMessages } from '../catalogue.ts';
-export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
+export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../mapping/site-keys.ts';
-
-export type { CallSpec, CoreCallee, KnownName, NodeRecord, TextOf };
-export declare const KNOWN_NAMES: readonly KnownName[];
-export const callSpecOf: (
-  node: NodeRecord,
-  coreOf: CoreCallee,
-  text?: TextOf,
-  site?: NodeRecord,
-  hoisted?: ReadonlySet<string>,
-) => CallSpec | undefined = notImplemented;
+export type { KnownName } from '../mapping/entry-types.ts';
+export { callSpecOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CallSpec, TextOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CoreCallee } from '../kit/core-callee.ts';
+export type { NodeRecord } from '../kit/ast.ts';
