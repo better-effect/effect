@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import plugin from '../src/lint.plugin.ts';
-import { rulesOf } from './harness.ts';
+import { rules } from '../src/rules/index.ts';
+import { rulesOf, runRuleCases } from './harness.ts';
+import { BINDING_ROWS, CLASS_ROWS, TYPE_ROWS, rewrittenRow } from './support/builder-rows.ts';
 
 interface Site {
   readonly rule: string;
@@ -523,3 +526,68 @@ describe('migrate rules and shadowed names after a comment or typeof', () => {
     expect(migrated('migrate-error-handling', code).output).toContain('(other) { report(start(');
   });
 });
+
+const BUILDER_ROWS = [...TYPE_ROWS, ...BINDING_ROWS, ...CLASS_ROWS];
+
+const defaultBody = (param: string, local: string): string =>
+  `export function sample(${param}exit = Effect.runPromiseExit(program)) { ${local}return exit; }`;
+
+const typeNameFile = (local: string): string =>
+  lines(
+    "import { Effect } from 'effect';",
+    "import type { ErrorOf } from '@better-effect/core';",
+    `export function sample() { ${local}return Effect.gen(function* () { return yield* program; }); }`,
+    '',
+  );
+
+describe('migrate rules and names that do not hide the import', () => {
+  for (const { title, code, output } of BUILDER_ROWS) {
+    it(`[SHN-37] migrate-gen writes the imported builder beside ${title}`, () => {
+      expect(migrated('migrate-gen', code)).toStrictEqual({ output, reported: false });
+    });
+  }
+
+  it('[SHN-39] a const of the function body does not hide the name from a parameter default', () => {
+    const code = fileOf('run', defaultBody('', 'const start = 1; '));
+
+    expect(migrated('migrate-run', code).output).toContain('(exit = start(program');
+  });
+
+  it('[SHN-40] [regression] a parameter hides the name from a later default', () => {
+    const code = fileOf('run', defaultBody('start: number, ', ''));
+
+    expect(migrated('migrate-run', code)).toStrictEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-41] [regression] a local type withholds a fix that writes the imported type', () => {
+    const code = typeNameFile('type ErrorOf = string; ');
+
+    expect(migrated('migrate-gen', code)).toStrictEqual({ output: code, reported: true });
+  });
+
+  it('[SHN-42] [regression] a fix writes the imported type when no local type hides it', () => {
+    expect(migrated('migrate-gen', typeNameFile('')).output).toContain('ErrorOf<typeof program>');
+  });
+
+  it('[SHN-43] [regression] a generator that reads its own name keeps its text', () => {
+    const code = fileOf(
+      'op',
+      "export const sample = Effect.fn('sample')(function* start() { log(start); return yield* program; });",
+    );
+
+    expect(migrated('migrate-gen', code)).toStrictEqual({ output: code, reported: true });
+  });
+});
+
+const registered = rules['migrate-gen'];
+assert(registered !== undefined, 'the registry has no migrate-gen rule');
+
+runRuleCases(
+  'migrate-gen',
+  registered,
+  {
+    valid: [],
+    invalid: BUILDER_ROWS.map((row) => rewrittenRow('[migrate-gen][SHN-38]', row)),
+  },
+  { hosts: ['eslint', 'oxlint'] },
+);
