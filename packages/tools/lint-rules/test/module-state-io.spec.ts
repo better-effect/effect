@@ -2,16 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { unreachable } from '@better-effect/core';
+import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { isFunction, propertyOf } from '@better-effect/kernel/guards';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
-import { isFunction, isRecordOrArray } from '@better-effect/kernel/guards';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 
-const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/module-state-io.ts');
+const IO_PATH = path.resolve(import.meta.dirname, '../src/airlocks/module-state-io.ts');
 const GLOB = 'packages/*/src/**/*.ts';
 const DEFAULT_ROOT = 'default-root';
 const PARSE_ONLY: readonly Linter.Config[] = [
@@ -36,10 +36,18 @@ interface ModuleStateIo {
     defaultRoot: string,
   ) => Promise<
     Result<
-      { readonly root: string; readonly fix: boolean; readonly files: readonly string[] },
+      {
+        readonly root: string;
+        readonly fix: boolean;
+        readonly files: readonly string[];
+        readonly plugin: string | undefined;
+        readonly glob: string | undefined;
+        readonly ignores: readonly string[];
+      },
       ScriptIoError
     >
   >;
+  readonly loadPlugin: (file: string) => Promise<Result<unknown, ScriptIoError>>;
   readonly writeFixes: (
     results: readonly ESLint.LintResult[],
   ) => Promise<Result<void, ScriptIoError>>;
@@ -47,10 +55,10 @@ interface ModuleStateIo {
 
 function isModuleStateIo(value: unknown): value is ModuleStateIo {
   return (
-    isRecordOrArray(value) &&
-    isFunction(value['lintFiles']) &&
-    isFunction(value['readFlags']) &&
-    isFunction(value['writeFixes'])
+    propertyOf(value, 'lintFiles', isFunction) !== undefined &&
+    propertyOf(value, 'readFlags', isFunction) !== undefined &&
+    propertyOf(value, 'loadPlugin', isFunction) !== undefined &&
+    propertyOf(value, 'writeFixes', isFunction) !== undefined
   );
 }
 
@@ -58,7 +66,7 @@ async function loadIo(): Promise<ModuleStateIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
   return isModuleStateIo(loaded)
     ? loaded
-    : unreachable(`${IO_PATH} does not export lintFiles, readFlags and writeFixes`);
+    : unreachable(`${IO_PATH} does not export lintFiles, readFlags, loadPlugin and writeFixes`);
 }
 
 function failureOf<A>(result: Result<A, ScriptIoError>): string {
@@ -149,26 +157,41 @@ describe('module-state airlocks', () => {
       root,
       fix: false,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(assertOk(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(assertOk(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: true,
       files: ['a.ts', 'b.ts'],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(assertOk(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
       root,
       fix: true,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(assertOk(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: ['a.ts'],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
   });
 
@@ -217,5 +240,60 @@ describe('module-state airlocks', () => {
     const { writeFixes } = await loadIo();
     const outcome = await writeFixes([unusedResult(root, 'let value = 1;\n')]);
     expect(failureOf(outcome)).toMatch(/^ScriptIoError: /);
+  });
+
+  it('[MSI-12] readFlags gives the plugin, the glob and each --ignore in order (valid)', async () => {
+    const { readFlags } = await loadIo();
+    const args = ['--plugin', 'p.ts', '--glob', 'a/*.ts', '--ignore', 'b', '--ignore', 'a'];
+    expect(assertOk(await readFlags(args, DEFAULT_ROOT))).toStrictEqual({
+      root: DEFAULT_ROOT,
+      fix: false,
+      files: [],
+      plugin: 'p.ts',
+      glob: 'a/*.ts',
+      ignores: ['b', 'a'],
+    });
+  });
+
+  it('[MSI-13] loadPlugin gives the default export, and a missing file or a module that throws is a failure, not a rejection (valid, exceptional)', async () => {
+    const { loadPlugin } = await loadIo();
+    const plugin = writeSource('plugin.mjs', 'export default { rules: {} };\n');
+    const broken = writeSource('broken.mjs', "throw new Error('broken plugin');\n");
+    const missing = failureOf(await loadPlugin(path.join(root, 'missing.mjs')));
+    expect(assertOk(await loadPlugin(plugin))).toStrictEqual({ rules: {} });
+    expect(missing).toMatch(/^ScriptIoError: could not load the plugin .+missing\.mjs: /u);
+    expect(failureOf(await loadPlugin(broken))).toBe(
+      `ScriptIoError: could not load the plugin ${broken}: broken plugin`,
+    );
+  });
+
+  it('[MSI-14] an error whose messageTemplate getter throws is returned as a defect with that getter error (exceptional)', async () => {
+    const { lintFiles } = await loadIo();
+    const getterError = new Error('messageTemplate getter');
+    const thrown = Object.defineProperty(new Error('rule error'), 'messageTemplate', {
+      get: () => panic(getterError),
+    });
+    const config: readonly Linter.Config[] = [
+      ...PARSE_ONLY,
+      {
+        files: [GLOB],
+        plugins: {
+          local: {
+            rules: {
+              'throws-template': {
+                meta: { type: 'problem', schema: [], messages: { found: 'found' } },
+                create: () => ({
+                  Program: () => panic(thrown),
+                }),
+              },
+            },
+          },
+        },
+        rules: { 'local/throws-template': 'error' },
+      },
+    ];
+    write(ONE);
+    const result = await lintFiles(root, config, GLOB);
+    expect(result).toMatchObject({ kind: 'defect', defect: getterError });
   });
 });
