@@ -125,6 +125,22 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+## The main-care job
+
+The main-care job reads the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
+
+The seven rules:
+
+1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target>`. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
+2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
+3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. A parent that still runs, or whose log is not read, holds the run back.
+4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause.
+5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
+6. **The issue of a cause.** An open P0 issue of a trusted author that names the test or the task in its title, or holds the line `queue-cause: <key>` in its body or in a trusted comment. The job reads the labelled issues before the count and again before a filing.
+7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once.
+
+The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.
