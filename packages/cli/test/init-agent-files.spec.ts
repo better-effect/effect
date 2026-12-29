@@ -182,6 +182,10 @@ describe('init agent files', () => {
     const cursorLine = 'init: harness = cursor (evidence: .cursor)';
     const first = await init(cursor);
     expect(harnessLines(first.lines)).toStrictEqual([cursorLine]);
+    expect(fileLines(first.lines)).toStrictEqual([
+      note(CURSOR_SKILL, 'written'),
+      note('AGENTS.md', 'section added'),
+    ]);
     const tree = [
       '.cursor',
       '.cursor/rules.md',
@@ -192,6 +196,7 @@ describe('init agent files', () => {
     ];
     expect(treeOf(cursor)).toStrictEqual(tree);
     const agents = textOf(cursor, 'AGENTS.md');
+    expectOneSection(agents);
     const second = await init(cursor);
     expect(harnessLines(second.lines)).toStrictEqual([cursorLine]);
     expect(treeOf(cursor)).toStrictEqual(tree);
@@ -209,6 +214,7 @@ describe('init agent files', () => {
       CODEX_SKILL,
       'AGENTS.md',
     ]);
+    expectPackagedSkill(codex, CODEX_SKILL);
   });
 
   it('[IAF-07] broken markers and the skill of a user keep their bytes', async () => {
@@ -304,5 +310,11 @@ describe('init agent files', () => {
     expect(harnessLines(next.lines)).toStrictEqual([
       'init: harness = gemini (evidence: gemini in PATH)',
     ]);
+    expect(fileLines(next.lines)).toStrictEqual([
+      note(GEMINI_SKILL, 'written'),
+      note('GEMINI.md', 'written'),
+    ]);
+    expectOneSection(textOf(root, 'GEMINI.md'));
+    expectPackagedSkill(root, GEMINI_SKILL);
   });
 });
