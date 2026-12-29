@@ -130,9 +130,19 @@ function textOf(value: unknown): string {
   }
 }
 
+/**
+ * Writes an error that no caller receives to `console.error`, unchanged.
+ *
+ * @internal
+ * @see https://better-effect.dev/api/core/runMain
+ */
+export function writeConsoleError(value: unknown): void {
+  // eslint-disable-next-line no-console -- prints an error that no caller receives: runMain once per ending (DL-240), and the default reporter of wire
+  console.error(value);
+}
+
 function print(value: unknown): void {
-  // eslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
-  console.error(textOf(value));
+  writeConsoleError(textOf(value));
 }
 
 function guardedCode<T>(call: () => T): Attempt<T> {

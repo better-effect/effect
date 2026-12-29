@@ -219,7 +219,8 @@
             "MainContext",
             "MainOptions",
             "MainSignal",
-            "runMain"
+            "runMain",
+            "writeConsoleError"
           ],
           "packages/kernel/src/run.ts": ["run"],
           "packages/kernel/src/scope.ts": [
@@ -450,6 +451,7 @@
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -730,7 +732,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -961,6 +964,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -1174,7 +1178,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -1405,6 +1410,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
