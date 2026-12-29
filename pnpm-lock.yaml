@@ -694,6 +694,22 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/generated-paths:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pr-size':
+        specifier: workspace:*
+        version: link:../pr-size
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':
@@ -897,6 +913,9 @@ importers:
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
+      '@better-effect/tools-generated-paths':
+        specifier: workspace:*
+        version: link:../generated-paths
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
