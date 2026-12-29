@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T020816Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 10 records G02 with two lint issues and one dedup issue. Only part of the G02 pairs was read on both sides, as the comment says. G19 stays open, then the partition check and the plan-verify hand-off.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02.md" },
+    {
+      "kind": "file-issue",
+      "id": "lint-ancestor",
+      "title": "feat(lint): a repository rule reports a hand-written walk to the program or the enclosing function (#2812 G02)",
+      "bodyFile": "bodies/lint-ancestor.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "lint-key",
+      "title": "feat(lint): a repository rule reports a second reader of a property key name (#2812 G02)",
+      "bodyFile": "bodies/lint-key.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup",
+      "title": "refactor(lint): the rules take their small AST readers from the kit (#2812 G02)",
+      "bodyFile": "bodies/dedup.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
