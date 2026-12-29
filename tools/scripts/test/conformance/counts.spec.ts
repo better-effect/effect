@@ -74,21 +74,21 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
   {
     packageName: 'sync',
-    exportName: 'topic',
+    exportName: 'semaphore',
     parameter: 'capacity',
-    provedIn: 'packages/sync/test/topic.spec.ts',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
   },
   {
     packageName: 'sync',
-    exportName: 'topic',
-    parameter: 'replay',
-    provedIn: 'packages/sync/test/topic.spec.ts',
+    exportName: 'Semaphore.acquire',
+    parameter: 'permits',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
   },
   {
     packageName: 'sync',
-    exportName: 'Subscription.tryReceiveAll',
-    parameter: 'max',
-    provedIn: 'packages/sync/test/topic.spec.ts',
+    exportName: 'Semaphore.resize',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
   },
 ]);
 

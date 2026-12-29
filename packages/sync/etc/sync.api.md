@@ -9,6 +9,14 @@ import type { Scope } from '@better-effect/kernel';
 import type { Task } from '@better-effect/kernel';
 
 // @public
+export interface AcquireOptions {
+    // (undocumented)
+    readonly permits?: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export interface Channel<T extends Item> extends Sender<T>, Receiver<T> {
     // (undocumented)
     readonly capacity: number;
@@ -38,6 +46,9 @@ export interface CloseOptions {
 
 // @public
 export const DEFAULT_IF_BUSY = "replace";
+
+// @public
+export const DEFAULT_PERMITS = 1;
 
 // @public
 export interface Gate {
@@ -81,9 +92,9 @@ export type Item = string | number | boolean | bigint | symbol | object | null;
 export type Overflow = 'wait' | 'drop' | 'slide';
 
 // @public
-export interface PublishOptions {
+export interface Permit extends Disposable {
     // (undocumented)
-    readonly signal?: AbortSignal;
+    readonly permits: number;
 }
 
 // @public
@@ -111,6 +122,19 @@ export interface Receiver<T extends Item> extends AsyncIterable<T> {
 }
 
 // @public
+export interface Semaphore {
+    // (undocumented)
+    readonly acquire: (options?: AcquireOptions) => Promise<Permit>;
+    // (undocumented)
+    readonly available: number;
+    // (undocumented)
+    readonly resize: (capacity: number) => void;
+}
+
+// @public
+export function semaphore(capacity: number): Semaphore;
+
+// @public
 export interface Sender<T extends Item> {
     // (undocumented)
     readonly close: (options?: CloseOptions) => boolean;
@@ -128,14 +152,6 @@ export interface Sender<T extends Item> {
 export interface SendOptions {
     // (undocumented)
     readonly signal?: AbortSignal;
-}
-
-// @public
-export interface Subscription<T extends Item> extends Pick<Receiver<T>, 'receive' | 'tryReceive' | 'tryReceiveAll'>, Disposable, AsyncIterable<T> {
-    // (undocumented)
-    readonly closeReason: unknown;
-    // (undocumented)
-    readonly size: number;
 }
 
 // @public
@@ -177,42 +193,6 @@ export interface TaskSlot<E, R> extends Disposable, Pick<TaskMap<E, R>, 'abort' 
 
 // @public
 export function taskSlot<E, R>(scope: Scope<E, R>): TaskSlot<E, R>;
-
-// @public
-export interface Topic<T extends Item> {
-    // (undocumented)
-    readonly capacity: number;
-    // (undocumented)
-    readonly close: (options?: CloseOptions) => boolean;
-    // (undocumented)
-    readonly closed: boolean;
-    // (undocumented)
-    readonly closeReason: unknown;
-    // (undocumented)
-    readonly done: Promise<void>;
-    // (undocumented)
-    readonly publish: (value: T, options?: PublishOptions) => Promise<boolean>;
-    // (undocumented)
-    readonly subscribe: () => Subscription<T>;
-    // (undocumented)
-    readonly subscribers: number;
-    // (undocumented)
-    readonly tryPublish: (value: T) => boolean;
-}
-
-// @public
-export function topic<T extends Item>(capacity: number, options?: TopicOptions): Topic<T>;
-
-// @public
-export const TOPIC_DEFAULTS: Readonly<Required<TopicOptions> & Required<Pick<CloseOptions, 'discard'>>>;
-
-// @public
-export interface TopicOptions {
-    // (undocumented)
-    readonly overflow?: Overflow;
-    // (undocumented)
-    readonly replay?: number;
-}
 
 // @public
 export interface TryReceiveAllOptions {

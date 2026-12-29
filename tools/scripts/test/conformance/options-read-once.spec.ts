@@ -117,9 +117,9 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'sync',
-    exportName: 'topic',
-    field: 'overflow, replay',
-    provedIn: 'packages/sync/test/topic.spec.ts',
+    exportName: 'Semaphore.acquire',
+    field: 'permits, signal',
+    provedIn: 'packages/sync/test/semaphore.spec.ts',
   },
 ]);
 
