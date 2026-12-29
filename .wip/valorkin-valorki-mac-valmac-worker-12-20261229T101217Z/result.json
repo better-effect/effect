@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261229T101217Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Posted G08 progress for pairs 371-373 with current-main findings and explicitly left frozen-index verification pending because the supplied files do not contain the index source snapshot.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g08-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md"
+    ],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/issue.md",
+        "missing": "Source text at the frozen index commit 95e2e047c24477145418a504f0f647ecb9c889ce; the issue body provides paths and line spans only."
+      }
+    ]
+  }
+}
