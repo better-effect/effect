@@ -63,6 +63,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 | DV-47 |
 | `Clock.Clock` | @better-effect/core | exact | high | MG-01 | DV-20 |
 | `Clock.currentTimeMillis` | @better-effect/core | exact | high | MG-01 | DV-20 |
+| `Command.make` | @better-effect/core | inferred | medium | OS-07 |  |
 | `Context.GenericTag` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Context.Reference` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Context.Service` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |

@@ -3,7 +3,7 @@ import { asNode, asRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 import { cliBindingsOf } from './migrate-cli/bindings.ts';
@@ -96,7 +96,7 @@ export const migrateCliRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace an Effect command tree with citty commands.',
-        url: guideUrl('rule-migrate-cli'),
+        url: guideURL('rule-migrate-cli'),
       },
       messages: messagesOf('migrate-cli'),
     },
