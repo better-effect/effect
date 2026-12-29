@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-9@20261229T082012Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 5: approved, no critical finding. The retention rules fix the round 4 finding. Notes: copy the oldest group comments first in batch 12, and record that #1214 closed and removed both copies of pair 469. No RED files, so the issue goes to green.",
+  "verification": "Request against plan: the issue asks for the cause, the preventing lint rule and the dedup of every clone. Criteria 1 to 5 require these for each of the 849 pair IDs, and Delivery says how green records them and hands off for the close. I read the plan in inputs/issue.md, the round 1 to 4 verdicts and the planner answers in inputs/issue-comments.json, and compared the retention rules with input-cut.ts, input-bounds.ts and gather-reads.ts. inputs/plan-base-check.txt has exit code 1: six listed files changed in #5474 and #5179. No step edits them, and each step can still be done as written at 727b3df8e0a05b9e0cfd7ba74355ebb96cdf24c8. I read the sources of the pairs 316 and 816, ambientTypeRoot for pair 469, the no-shared-copy rule and its config, handsOnProblems and the transition rows. inputs/changed-lint.txt: not run, because the plan names no file that the lint reads. No test was run in this review: the final ranges do not exist yet.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "green",
+      "row": "plan-approve-no-red"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
