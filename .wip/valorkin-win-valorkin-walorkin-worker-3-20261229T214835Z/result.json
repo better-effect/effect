@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T214835Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Files research record 3 with the group comments of G04, G19, G27, G11, G20, G26, G09, G28, G01 and G05, and posts table batch 50. 7 groups still wait for their move. G02, G08, G11 and G19 stay open.",
+  "verification": "inputs/test-report-r2.md: the copy check on origin/main 5deea00 ran 11 tests, 0 failed (10 copies equal their comments, and the size limit). inputs/search-1.json: records #5625 and #5630 exist, no record 3. No repository file changed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "r3",
+      "title": "Research record 3 of #2812: G04, G19, G27, G11, G20, G26, G09, G28, G01, G05",
+      "bodyFile": "bodies/record-3.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-50.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
