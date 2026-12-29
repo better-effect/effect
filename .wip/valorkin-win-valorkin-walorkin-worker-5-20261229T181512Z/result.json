@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T181512Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Dispute accepted: treeOf in init-agent-files.spec.ts leaves out .gitignore, which main's new init step creates. main is merged and the agent files install runs after that step. No case is expected to fail.",
+  "verification": "Commit 333629deb36f5876a2f4777b512a605f9c2a80d1. Read git-ignore.ts of main: it creates .gitignore in a folder that has none. Report inputs/test-report-r1-4.md, run at 4d3e145679c4f7bcfa963ced53333fbfab3653d4 with the edits of this commit: init-agent-files 11/11, init-git-ignore 12/12, init-stage 8/8. Logs in inputs/target-runs: cli typecheck and lint exit 0, changed-lint 0 findings. Criteria: 1 IAF-01 (.claude project: section and skill, no AGENTS.md); 2 IAF-02, IAF-03 (own CLAUDE.md: text stays, one section); 3 IAF-04 (no agent: no file, one note); 4 full check not run, CI on the PR; 5 IAF-05 (Gemini project with claude in PATH: Gemini only); 6 IAF-06 (Cursor, Codex: own skill folders); 7 IAF-07 to IAF-09 (unsafe file keeps its bytes, note); 8 IAF-10, IAF-11 (failure reported, unreadable PATH folder skipped); 9 ASG-01 to ASG-03 (stale skill fails), not run again this round; 10 init-stage and init-git-ignore pass, other callers not run again this round.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "comment", "on": "issue", "marker": "dispute-accepted", "bodyFile": "bodies/accepted.md" },
+    { "kind": "comment", "on": "issue", "marker": "tests-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

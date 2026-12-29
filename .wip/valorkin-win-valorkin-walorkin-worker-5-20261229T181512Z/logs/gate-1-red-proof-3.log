@@ -1,0 +1,70 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T18:28:37.677Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-307/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 21,
+    "failedTests": 0,
+    "passedTests": 21,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 349,
+    "build": 59,
+    "tests": 290
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-11] every published package has the dist-scan target (valid)
+- scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-12] the target runs after the build and is never cached (valid)
+- scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-13] pnpm check and the local preflight run the target (valid)
+- scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-14] [regression] every build and the size measure target ES2022 (valid)
+- scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-15] the runner is never shipped (valid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-01] only lines that set linguist-generated are read, with their generator and gate
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-02] a quoted pattern, a macro line and a line with no pattern are reported (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-03] a repository where every pattern is backed and the block is fresh has no finding (valid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-04] a pattern with no generator is reported with the allowed forms (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-05] a pattern with no gate is reported with the allowed forms (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-06] a generator that does not resolve is reported by its reference (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-07] a gate that does not resolve is reported by its reference (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-08] a reference with an unknown form lists the known forms (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-09] a block that is stale, missing or out of order is reported with its entries (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-10] a hand-written entry that equals a generated pattern is reported as a second list (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-11] the writer puts the block first, keeps every other key and is idempotent (exceptional)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-12] an entry of another tool config that mentions generated needs a backing (invalid)
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-14] the real repository has no finding and every real pattern keeps its generated mark
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-15] the check script and the CI gate step list generated-paths
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input
+- scripts/test/generated-paths.spec.ts :: generated-paths > [GP-17] the generator form tool:nx resolves when nx is a devDependency and is reported when it is not (valid, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
