@@ -5,7 +5,7 @@ The options of `breaker`: when it opens, how long it stays open, how many trials
 ```dts
 export type BreakerOptions = {
     readonly failureThreshold?: number;
-    readonly open?: number;
+    readonly cooldown?: number;
     readonly halfOpenTrials?: number;
 } & ({
     readonly store?: undefined;
