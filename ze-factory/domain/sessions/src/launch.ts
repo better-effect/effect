@@ -21,15 +21,9 @@ import {
 } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
-import { started } from './launch-turn.ts';
+import { sameTarget, started } from './launch-turn.ts';
 import { nowIso, patchSession, recordOf } from './session-kit.ts';
 import type { BegunSend, FollowSend, SendInput, SendOutcome } from './launch-types.ts';
-
-export { answerDialog } from './launch-dialog.ts';
-export { followUpLine, orderLine, unsafeOf } from './launch-lines.ts';
-export type { Line, OrderLineInput } from './launch-lines.ts';
-export { launchMemory } from './launch-kit.ts';
-export type { LaunchDeps, LaunchMemory } from './launch-kit.ts';
 
 type FollowInput = SendInput & Pick<FollowSend, 'onSend'>;
 type Go = Extract<Ready, { go: true }>;
@@ -123,14 +117,16 @@ function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutco
   });
 }
 
-function turnNoted(deps: LaunchDeps, target: Target): Op<void> {
+function turnNoted(deps: LaunchDeps, target: Target): Op<boolean> {
   return op('launch-turn-noted')(async (ctx) => {
     const found = await ctx.use(tried(deps.core.agent(target.slot)));
-    if (found.ok && found.value !== undefined) {
-      deps.memory.turnAtSend.set(target.key, found.value.turn);
-    } else {
+    if (!found.ok) {
       deps.memory.turnAtSend.delete(target.key);
+      return true;
     }
+    if (found.value === undefined || !sameTarget(deps, target, found.value)) return false;
+    deps.memory.turnAtSend.set(target.key, found.value.turn);
+    return true;
   });
 }
 
@@ -144,7 +140,7 @@ function dispatch(
       const { target, line } = ready;
       if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
       await ctx.use(intent(deps, target));
-      await ctx.use(turnNoted(deps, target));
+      if (!(await ctx.use(turnNoted(deps, target)))) return failed('session-lost');
       if (onSend !== undefined) await ctx.use(onSend(deps.memory.turnAtSend.get(target.key)));
       const sent = await ctx.use(tried(deps.core.send(target.slot, line)));
       if (sent.ok) {
@@ -168,6 +164,9 @@ function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
   return op<{ errors: StateError }>('launch-resume')(async (ctx): Promise<SendOutcome> => {
     const run = recordOf(deps, input.slot)?.run;
     if (run === null || run === undefined) return waiting('no run');
+    if (input.ownership === 'unknown') return waiting('ownership unknown');
+    if (input.ownership === 'lost') return failed('ownership-lost');
+    if (!deps.memory.firstTry.has(run.runId)) deps.memory.firstTry.set(run.runId, deps.clock.now());
     const target: Target = {
       slot: input.slot,
       coreId: input.coreId,
@@ -175,7 +174,7 @@ function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
       key: run.runId,
       proof: run.runId,
     };
-    return ctx.use(proven(deps, input, mode, target, run.promptSentAt === null));
+    return ctx.use(proven(deps, input, mode, target, true));
   });
 }
 
@@ -194,7 +193,7 @@ function proven(
 
 function followTarget(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
   const run = recordOf(deps, input.slot)?.run;
-  if (mode.kind !== 'follow' || run === null || run === undefined) return undefined;
+  if (mode.kind !== 'follow' || run?.runId !== mode.followUp.runId) return undefined;
   const made = followUpLine(mode.followUp);
   if (!('line' in made)) return undefined;
   const key = keyOf(run, mode, made.proof);
@@ -214,7 +213,7 @@ function deliver(deps: LaunchDeps, input: FollowInput, mode: Mode): Op<SendOutco
     }
     const waited = unprovenFollow(deps, input, mode);
     if (waited !== undefined && input.ownership === 'own') {
-      return ctx.use(proven(deps, input, mode, waited, false));
+      return ctx.use(proven(deps, input, mode, waited, true));
     }
     const ready = await ctx.use(gate(deps, { ...input, mode }));
     if (!ready.go) return ready.outcome;
@@ -250,7 +249,7 @@ function begunFollow(
       ? await ctx.use(started(deps, target))
       : await ctx.use(proveTurn(deps, target, true));
     if (proved.kind === 'resend') return ctx.use(deliver(deps, input, mode));
-    await ctx.use(delivered(deps, target));
+    if (proved.kind !== 'failed') await ctx.use(delivered(deps, target));
     return proved;
   });
 }
@@ -268,5 +267,12 @@ export function sendFollowUp(
 ): Op<SendOutcome, StateError> {
   const { followUp, begun, ...rest } = input;
   const mode: Mode = { kind: 'follow', followUp };
-  return begun === undefined ? deliver(deps, rest, mode) : begunFollow(deps, rest, mode, begun);
+  return op<{ errors: StateError }>('launch-follow')(async (ctx): Promise<SendOutcome> => {
+    const run = recordOf(deps, input.slot)?.run;
+    if (run === undefined || run === null) return waiting('no run');
+    if (run.runId !== followUp.runId) return failed('ownership-lost');
+    return ctx.use(
+      begun === undefined ? deliver(deps, rest, mode) : begunFollow(deps, rest, mode, begun),
+    );
+  });
 }

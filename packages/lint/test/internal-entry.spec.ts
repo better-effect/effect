@@ -70,7 +70,15 @@ const frozenProblems = (value: unknown, label: string): readonly string[] => {
   ];
 };
 
-const TYPES_MOVED: readonly string[] = ['BorrowedRule', 'PresetRules'];
+const TYPES_MOVED: readonly string[] = [
+  'BorrowedRule',
+  'CallSpec',
+  'CoreCallee',
+  'KnownName',
+  'NodeRecord',
+  'PresetRules',
+  'TextOf',
+];
 
 const exportNamesOfModule = (file: string): readonly string[] => {
   const entry = path.join(PACKAGE_ROOT, file);
@@ -110,6 +118,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).toStrictEqual([
       'CATALOGUE',
       'GENERATED_NAMES',
+      'KNOWN_NAMES',
       'MAPPING',
       'MAPPING_HASH',
       'MESSAGE_KEYS',
@@ -118,6 +127,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       'PLUGIN_PREFIX',
       'STRICT_BOOLEAN_OPTIONS',
       'borrowed',
+      'callSpecOf',
       'changedHints',
       'checkFixMessages',
       'deepFreeze',
@@ -132,7 +142,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     ]);
   });
 
-  it('[IE-09] the types BorrowedRule and PresetRules are exported by ./internal and not by the root entry', () => {
+  it('[IE-09] the repository-only types are exported by ./internal and not by the root entry', () => {
     const internalNames = exportNamesOfModule('src/internal/index.ts');
     const rootNames = exportNamesOfModule('src/lint.plugin.ts');
     for (const name of TYPES_MOVED) {
