@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T143755Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research only: read the last 15 G02 pairs and posted their findings with those of the older c8184440378 comment. Both spans are now read for every G02 ID. G02 stays open for rule decisions, lint issues and its replacement group comment. No repository change.",
+  "verification": "Read the approved plan in inputs/issue.md, group table batch 33, the G02 progress comments and the source spans of pairs 129-131, 133-139, 143-144, 368, 459 and 461 at 271f72895b648be8e2c01507d8ba0d95d37b05a9. No spec or scan was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g02-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "inputs/issue.md",
+        "missing": "The retention rule says to repost the oldest records when the projected history passes 175000 bytes, but not what to do when reposting the oldest contiguous records frees no space."
+      }
+    ]
+  }
+}
