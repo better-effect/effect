@@ -3,7 +3,7 @@
 The id of the migration group that a mapping entry belongs to.
 
 ```dts
-export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'il';
 ```
 
 ## Examples
@@ -12,8 +12,8 @@ export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-$
 import { strict as assert } from 'node:assert';
 import type { GroupID } from '@better-effect/lint';
 
-const groups: readonly GroupID[] = ['MG-5', 'TL-1', 'IL'];
-const numbered = groups.filter((group) => group !== 'IL');
+const groups: readonly GroupID[] = ['MG-5', 'TL-1', 'il'];
+const numbered = groups.filter((group) => group !== 'il');
 
 assert.deepEqual(numbered, ['MG-5', 'TL-1']);
 ```
