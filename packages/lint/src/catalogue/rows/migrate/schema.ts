@@ -62,10 +62,6 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
           `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
         ],
-        fallbackFilterAsyncOrGenerator: [
-          'This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message',
-          `Write a synchronous test, as in \`z.refine<T>(test, { error: 'message' })\`, and move async work out of the schema into the op that calls \`decode(schema)(input)\`; an exception the test throws still propagates as a defect; ${SEE_RULE}`,
-        ],
         autoSchemaType: [
           'The decoded and encoded types come from the zod types',
           `Write \`z.infer<typeof S>\` and \`z.input<typeof S>\`; ${SEE_RULE}`,
