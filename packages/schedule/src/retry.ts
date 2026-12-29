@@ -160,7 +160,8 @@ function isNotify(value: unknown): value is Notify {
 
 const notImplementedValue: unknown = notImplemented;
 const notify: Notify = (hook, info) => {
-  if (!isNotify(notImplementedValue)) throw new Error('notImplemented must be callable');
+  if (!isNotify(notImplementedValue))
+    return panic(new TypeError('notImplemented must be callable'));
   notImplementedValue(hook, info);
 };
 
