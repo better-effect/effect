@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T040358Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Moves the generated-paths gate and attribute parser to packages/tools/generated-paths, adds its entry and repository config, delegates both tools targets to it, and removes the two old sources.",
+  "verification": "Compared the old sources in the main clone (tools/scripts/generated-paths.ts, generated-paths-attributes.ts) with the new package sources: parser and render logic are the same; finding texts and exit codes are kept, apart from the usage line, the write command and the input errors and repeat handling of the plan. Parser names and types are kept; the gate functions now take (root, settings). Reports on 4aae63734ac63e5d79e4691d6832d5279f5e4cfd: tools-generated-paths:test 26/26 passed (frozen command.spec.ts and generated-paths.spec.ts); tools-repo-checks:test 703/703 passed in 108 files; package typecheck and lint exit 0; tools:changed-lint 9 files, 0 findings. Not run by this worker: clean-build gate commands, nx sync:check, pnpm check, jscpd on this head, Windows I/O.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
