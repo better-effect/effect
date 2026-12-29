@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { op, panic, run } from '@better-effect/core';
-import type { Result } from '@better-effect/core';
+import type { Result, Work } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
@@ -235,9 +235,8 @@ describe('wire/background: the order of disposal', () => {
     const { app, reported, dispose } = setup({ background: { deadline: 100 } });
     expect(typeof app.waitUntil).toBe('function');
     const works = Array.from({ length: 2000 }, () => deferred<Result<number, never>>());
-    const returned = new Set(
-      works.map((work): unknown => Reflect.apply(app.waitUntil, undefined, [work.promise])),
-    );
+    const sink: (work: Work) => unknown = app.waitUntil;
+    const returned = new Set(works.map((work) => sink(work.promise)));
     expect([...returned]).toEqual([undefined]);
     const disposal = early(dispose());
     const done = watch(disposal);
