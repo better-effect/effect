@@ -115,6 +115,12 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     field: 'ifBusy, signal',
     provedIn: 'packages/sync/test/task-map.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'topic',
+    field: 'overflow, replay',
+    provedIn: 'packages/sync/test/topic.spec.ts',
+  },
 ]);
 
 const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema']);

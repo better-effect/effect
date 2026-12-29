@@ -72,6 +72,24 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
     parameter: 'max',
     provedIn: 'packages/sync/test/channel.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'topic',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/topic.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'topic',
+    parameter: 'replay',
+    provedIn: 'packages/sync/test/topic.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Subscription.tryReceiveAll',
+    parameter: 'max',
+    provedIn: 'packages/sync/test/topic.spec.ts',
+  },
 ]);
 
 const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
