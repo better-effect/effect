@@ -17,7 +17,7 @@ import { missingTarget } from './process-targets.ts';
 import type { ProcessTargets } from './process-targets.ts';
 import type { ProcessStartError } from './process-manager.ts';
 import type { Exec } from '@better-effect/zf-ports';
-import { startIn } from './cli-config-start.ts';
+import { readSection } from './cli-config-sections.ts';
 import { loadProblem } from './load-probe.ts';
 import type { FailureEvent } from './start-failure.ts';
 import { newHealState } from './supervisor-heal.ts';
@@ -129,7 +129,7 @@ export function settingsOf(input: {
       const parsed = parseJson(text.value);
       if (parsed.kind !== 'ok') return DEFAULT_START;
       const problems: string[] = [];
-      const { start = DEFAULT_START } = startIn(parsed.value, problems);
+      const { start = DEFAULT_START } = readSection(parsed.value, 'start', problems);
       return problems.length === 0 ? start : DEFAULT_START;
     });
 }
