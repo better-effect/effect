@@ -39,6 +39,7 @@ const HANDLE_STATE: readonly StateRow[] = Object.freeze([
 const INPUT_MEMBERS: readonly string[] = Object.freeze([]);
 
 const NO_HANDLE_STATE_PACKAGES: readonly string[] = Object.freeze([
+  'config',
   'core',
   'schedule',
   'schema',
@@ -384,6 +385,7 @@ describe('[conformance] state a user reads on a handle changes only between task
   it('[HSS-16] [regression] a declaration and its accessors count once', () => {
     const report = sampleReport(
       'export interface Scope { readonly size: number; }',
+      'export class Scope { get size(): number; set size(value: number); }',
       'export class Gauge { get size(): number; set size(value: number); }',
     );
     expect(stateMembersOf('kernel', report)).toStrictEqual([
