@@ -38,9 +38,7 @@ export type Regenerated =
       readonly written: readonly string[];
       readonly notes: readonly string[];
     }
-  | { readonly kind: 'failed' }
-  | { readonly kind: 'stuck'; readonly cause: string }
-  | { readonly kind: 'broken'; readonly notes: readonly string[] };
+  | Exclude<Outcome, { readonly kind: 'done' }>;
 
 const MAX_EXIT = 127;
 const FAILED: { readonly kind: 'failed' } = Object.freeze({ kind: 'failed' });

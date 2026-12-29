@@ -77,10 +77,12 @@ export function listsNoRedFiles(issueBody: string, planReady: string | undefined
 
 export function redFilesOf(planReady: string | undefined): readonly string[] {
   const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
-  return block
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
+  const files: string[] = [];
+  for (const line of block.split(/\r?\n/u)) {
+    const file = line.trim();
+    if (file !== '') files.push(file);
+  }
+  return files;
 }
 
 function approvedOn(

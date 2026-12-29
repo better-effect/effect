@@ -87,6 +87,11 @@ interface EditInput {
   readonly change: Change;
 }
 
+interface EditFilesInput extends EditInput {
+  readonly changed: readonly ChangedPath[];
+  readonly files: readonly string[];
+}
+
 function replayed(held: Held, input: EditInput): boolean {
   const { proposal } = held.run;
   return proposal?.base === input.change.base && proposal.head === input.head;
@@ -128,11 +133,25 @@ export function removeProblem(paths: readonly string[]): string | undefined {
 }
 
 type GenerationStop = Step | { readonly kind: 'retry'; readonly text: string };
+type CompletedGeneration = Extract<Regenerated, { readonly kind: 'done' }>;
 
 function generationStopped(made: Regenerated): GenerationStop | undefined {
   if (made.kind === 'broken') return { kind: 'retry', text: made.notes.join(' ') };
   if (made.kind === 'stuck') return stuckStep(made.cause);
   return made.kind === 'failed' ? stop('director-commit-failed') : undefined;
+}
+
+function completedGeneration(
+  a: ActInput,
+  held: Held,
+  made: Regenerated,
+): Op<CompletedGeneration | Step, StateError> {
+  return op<{ errors: StateError }>('edit-generation-result')(async (inner) => {
+    const stopped = generationStopped(made);
+    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
+    if (stopped !== undefined) return stopped;
+    return made.kind === 'done' ? made : stop('director-commit-failed');
+  });
 }
 
 function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
@@ -188,12 +207,7 @@ export function formattedHandoff(a: ActInput, held: Held, path: string): Op<Step
 function generatedEdit(
   a: ActInput,
   held: Held,
-  input: {
-    readonly path: string;
-    readonly head: string;
-    readonly change: Change;
-    readonly changed: readonly ChangedPath[];
-    readonly files: readonly string[];
+  input: EditFilesInput & {
     readonly upkept: readonly string[];
   },
 ): Op<Step, StateError> {
@@ -202,34 +216,22 @@ function generatedEdit(
     const sources = await inner.use(changedOnBranch(a, path, files));
     const beside = earlyGatesStarted(a, held, { path, message: change.message });
     const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
-    const stopped = generationStopped(made);
-    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
-    if (stopped !== undefined) return stopped;
-    if (made.kind !== 'done') return stop('director-commit-failed');
+    const completed = await inner.use(completedGeneration(a, held, made));
+    if (completed.kind !== 'done') return completed;
     return inner.use(
       commitChecked(a, held, {
         path,
         head,
         change,
         digestOf: (after) => digestOfEdit(changed, after),
-        allowed: [...files, ...upkept, ...made.written],
-        notes: made.notes,
+        allowed: [...files, ...upkept, ...completed.written],
+        notes: completed.notes,
       }),
     );
   });
 }
 
-function stagedFiles(
-  a: ActInput,
-  held: Held,
-  input: {
-    readonly path: string;
-    readonly head: string;
-    readonly change: Change;
-    readonly changed: readonly ChangedPath[];
-    readonly files: readonly string[];
-  },
-): Op<Step, StateError> {
+function stagedFiles(a: ActInput, held: Held, input: EditFilesInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-staged-files')(async (inner) => {
     const { path, head, change, changed, files } = input;
     const unfit = await inner.use(attributesStep(a, held, { path, head, files }));
@@ -283,11 +285,9 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
     const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
-    const stopped = generationStopped(made);
-    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
-    if (stopped !== undefined) return stopped;
-    if (made.kind !== 'done') return stop('director-commit-failed');
-    const { written, notes } = made;
+    const completed = await inner.use(completedGeneration(a, held, made));
+    if (completed.kind !== 'done') return completed;
+    const { written, notes } = completed;
     if (written.length === 0) {
       if (await inner.use(gatesAgain(a, held, head))) return { ...GO, extra: notes };
       return inner.use(retry(a, held, [NO_CHANGE_TEXT, ...notes].join(' ')));
