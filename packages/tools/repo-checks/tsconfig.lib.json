@@ -12,9 +12,6 @@
       "path": "../../cli/tsconfig.lib.json"
     },
     {
-      "path": "../../kernel/tsconfig.lib.json"
-    },
-    {
       "path": "../../core/tsconfig.lib.json"
     },
     {
@@ -36,6 +33,9 @@
       "path": "../preflight/tsconfig.lib.json"
     },
     {
+      "path": "../pr-size/tsconfig.lib.json"
+    },
+    {
       "path": "../new-package/tsconfig.lib.json"
     },
     {
@@ -48,15 +48,25 @@
       "path": "../hooks/tsconfig.lib.json"
     },
     {
-      "path": "../check-boundaries/tsconfig.lib.json"
-    },
-    { "path": "../changed-files/tsconfig.lib.json" },
-    { "path": "../pr-size/tsconfig.lib.json" },
-    {
       "path": "../doc-samples/tsconfig.lib.json"
     },
     {
+      "path": "../check-boundaries/tsconfig.lib.json"
+    },
+    {
+      "path": "../changed-files/tsconfig.lib.json"
+    },
+    {
+      "path": "../../sync/tsconfig.lib.json"
+    },
+    {
       "path": "../../lint/tsconfig.lib.json"
+    },
+    {
+      "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../cache/tsconfig.lib.json"
     }
   ]
 }
