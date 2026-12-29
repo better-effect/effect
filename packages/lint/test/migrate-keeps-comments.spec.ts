@@ -247,7 +247,7 @@ describe('migrate rules keep comments', () => {
     ]).toStrictEqual([[], []]);
   });
 
-  it('[migrate-cli][MK-02][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
+  it('[migrate-cli][MK-352-1][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
     const code = [
       "import { Command, Flag } from 'effect/cli';",
       "const/*keep*/app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
