@@ -478,6 +478,32 @@ const invalid: InvalidCase[] = [
     'Command.make',
     lines(CLI_IMPORT, '{', '  var runCli = 1;', '}', LEAF),
   ),
+  {
+    name: '[migrate-cli][MC-16] [regression] a parameter named runMain still rewrites the command',
+    code: lines(CLI_IMPORT, 'function wrap(runMain: unknown): void {}', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function wrap(runMain: unknown): void {}',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-16] [regression] a parameter named runCli still rewrites the command',
+    code: lines(CLI_IMPORT, 'function wrap(runCli: unknown): void {}', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function wrap(runCli: unknown): void {}',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
   unsupported(
     '[migrate-cli][MC-17] [regression] two commands in one declaration keep the tree',
     'Command.make',
@@ -593,6 +619,33 @@ const invalid: InvalidCase[] = [
     ),
     3,
     26,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a Flag.Flag union keeps the tree',
+    'Flag.Flag',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'type Paint = Flag.Flag<boolean> | string;',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] an interface that extends Command.Command keeps the tree',
+    'Command.Command',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'interface App extends Command.Command<string> {}',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a class that implements Command.Command keeps the tree',
+    'Command.Command',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'class App implements Command.Command<string> {}',
+    ),
   ),
 ];
 

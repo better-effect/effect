@@ -465,6 +465,36 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-cli][MC-01] [regression] an intersection annotation stays verbatim',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }: { readonly dry: boolean } & Extra) => { ship(dry); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: { readonly dry: boolean } & Extra) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] a handler type that starts with an intersection separator stays verbatim',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }: & Extra) => { ship(dry); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: & Extra) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+  {
     name: '[migrate-cli][MC-01] [regression] a command with no semicolon keeps the guarded call on the next line',
     code: lines(FLAG_IMPORT, "const app = Command.make('app', {}, () => {})", ';(keep())'),
     filename: FILENAME,
@@ -475,6 +505,32 @@ const invalid: InvalidCase[] = [
       'const appHandler = () => {};',
       "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
       ';(keep())',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] a command with no semicolon keeps the guarded element on the next line',
+    code: lines(FLAG_IMPORT, "const app = Command.make('app', {}, () => {})", ';[keep]'),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+      ';[keep]',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] a command with no semicolon keeps the guarded template on the next line',
+    code: lines(FLAG_IMPORT, "const app = Command.make('app', {}, () => {})", ';`keep`'),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+      ';`keep`',
     ),
   },
   {
