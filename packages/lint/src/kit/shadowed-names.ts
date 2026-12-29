@@ -1,17 +1,10 @@
-import type { Fix, SourceCode } from '@oxlint/plugins';
-import { commentFreeText } from './comment-free-text.ts';
+import type { Fix, Scope, SourceCode, Variable } from '@oxlint/plugins';
+import { asRecord } from './ast.ts';
+import { hidesValueAt } from './emitted-names.ts';
 import { importedNames } from './imports.ts';
+import { paramsText } from './text.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
-const QUOTED = /'[^'\\\n\r]*(?:\\[\s\S][^'\\\n\r]*)*'|"[^"\\\n\r]*(?:\\[\s\S][^"\\\n\r]*)*"/u
-  .source;
-const QUOTE = Object.freeze(/^['"`]/u);
-const DEPTH_STEPS: ReadonlyMap<string, number> = new Map([
-  ['[', 1],
-  ['{', 1],
-  [']', -1],
-  ['}', -1],
-]);
 const IDENTIFIER_AT_START = Object.freeze(/^(?:[\p{ID_Start}$_]|\\u)/u);
 const TYPEOF_OPERAND_AT_START = Object.freeze(
   /^(?:async(?!\s*=>)|class|function)(?![\p{ID_Continue}$])/u,
@@ -20,6 +13,10 @@ const NAME_AT_END = Object.freeze(
   /(?:[\p{ID_Continue}$\u200C\u200D]|\\u\{[0-9a-fA-F]+\}|(?<!\.\.)\.[^\S\n\r\u2028\u2029]*)$/u,
 );
 const TYPEOF_AT_END = Object.freeze(/(?<![\p{ID_Continue}$.])typeof[^\S\n\r\u2028\u2029]+$/u);
+const TYPE_TOKEN = Object.freeze(
+  /=>|[<>]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/.*/u,
+);
+const NO_VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ImportBinding', 'Type']);
 
 function copiesOf(text: string, part: string): number {
   const startsAsWord = IDENTIFIER_AT_START.test(part);
@@ -34,82 +31,83 @@ function copiesOf(text: string, part: string): number {
   return copies;
 }
 
-function mentions(text: string, name: string): boolean {
+function typeArgumentsEnd(text: string): number {
+  let depth = 0;
+  for (const { 0: token, index } of text.matchAll(new RegExp(TYPE_TOKEN, 'gu'))) {
+    if (token === '<') depth += 1;
+    if (token === '>') depth -= 1;
+    if (depth === 0) return index + 1;
+  }
+  return text.length;
+}
+
+function isCalledIn(following: string): boolean {
+  const rest = following.trimStart();
+  const called = rest.startsWith('<') ? rest.slice(typeArgumentsEnd(rest)) : rest;
+  return called.trimStart().startsWith('(');
+}
+
+function mentionEnds(text: string, name: string): readonly number[] {
   const words = text.matchAll(
     /(?<![\p{ID_Continue}$'"]|(?<!\.\.)\.)[\p{ID_Start}$_][\p{ID_Continue}$]*(?![\p{ID_Continue}$'"]|\s*:)/gu,
   );
-  return [...words].some(([word]) => word === name);
+  return [...words].flatMap(({ 0: word, index }) => (word === name ? [index + name.length] : []));
 }
 
-function isHiddenFrom(
-  sourceCode: SourceCode,
-  name: string,
-  { range: [from, to], text }: Fix,
-): boolean {
-  const replaced = sourceCode.text.slice(from, to);
-  return sourceCode.scopeManager.scopes.some((scope) => {
-    const hides = scope.set.get(name)?.defs.some((found) => found.type !== 'ImportBinding');
-    if (hides !== true) return false;
-    const [start, end] = scope.block.range;
-    if (start < from || to < end) return start < to && from < end;
-    const declaring = sourceCode.text.slice(start, end);
-    return copiesOf(text, declaring) !== copiesOf(replaced, declaring);
-  });
+function uncalledMentions(text: string, name: string): number {
+  return mentionEnds(text, name).filter((end) => !isCalledIn(text.slice(end))).length;
 }
 
-const unquoted = (piece: string): string => (QUOTE.test(piece) ? '""' : piece);
+interface Binding {
+  readonly scope: Scope;
+  readonly variable: Variable;
+}
 
-function membersOf(pattern: string): readonly string[] {
-  const pieces =
-    /'[^'\\]*(?:\\[\s\S][^'\\]*)*'|"[^"\\]*(?:\\[\s\S][^"\\]*)*"|`[^`\\]*(?:\\[\s\S][^`\\]*)*`|[[\]{},]|[^'"`[\]{},]+/gu;
-  const members = [''];
-  let depth = 0;
-  for (const [piece] of pattern.matchAll(pieces)) {
-    const step = DEPTH_STEPS.get(piece) ?? 0;
-    depth += Math.min(step, 0);
-    if (depth === 0 && piece === '}') break;
-    if (depth === 1 && piece === ',') members.push('');
-    else if (depth > 0) members.push(`${members.pop() ?? ''}${unquoted(piece)}`);
-    depth += Math.max(step, 0);
+const holdsOtherValue = ({ defs }: Variable): boolean =>
+  defs.some(({ type }) => !NO_VALUE_DEFINITIONS.has(type));
+
+function hidesAround({ scope, variable }: Binding, fix: Fix): boolean {
+  return holdsOtherValue(variable)
+    ? hidesValueAt(scope, variable, fix)
+    : uncalledMentions(fix.text, variable.name) > 0;
+}
+
+function keepsOwnName(source: string, { scope, variable }: Binding, text: string): boolean {
+  const [start, blockEnd] = scope.block.range;
+  const end = variable.defs[0]?.name.range[1] ?? blockEnd;
+  return variable.references.length > 0 || copiesOf(text, source.slice(start, end)) > 0;
+}
+
+function parametersOf(source: string, { scope, variable }: Binding): string {
+  const onlyParameter = variable.defs.every(({ type }) => type === 'Parameter');
+  return onlyParameter ? paramsText(source, asRecord(scope.block)) : '';
+}
+
+function hidesInside(source: string, binding: Binding, { range, text }: Fix): boolean {
+  const { scope, variable } = binding;
+  const { name } = variable;
+  const replaced = source.slice(...range);
+  const declaring = source.slice(...scope.block.range);
+  if (copiesOf(text, declaring) === copiesOf(replaced, declaring)) return false;
+  if (!holdsOtherValue(variable)) {
+    return uncalledMentions(text, name) > uncalledMentions(replaced, name);
   }
-  return members;
+  if (scope.type === 'function-expression-name') return keepsOwnName(source, binding, text);
+  const written = text.replace(parametersOf(source, binding), () => ' ');
+  return mentionEnds(written, name).length > 0;
 }
 
-function parameterNames(parameters: string): readonly string[] {
-  const names = /^\s*\{/u.test(parameters)
-    ? membersOf(parameters).map((member) =>
-        member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''),
-      )
-    : parameters.replace(/[:=?][\s\S]*$/u, '').split(',');
-  return names.map((name) => name.trim());
-}
-
-function withoutCopiedComments(sourceCode: SourceCode, text: string): string {
-  const comments = sourceCode
-    .getAllComments()
-    .map(({ range }) => sourceCode.text.slice(...range))
-    .toSorted((left, right) => right.length - left.length);
-  if (comments.length === 0) return text;
-  const spellings = comments.map((comment) =>
-    comment.replaceAll(/[$()*+./?[\\\]^{|}]/gu, String.raw`\$&`),
-  );
-  const token = new RegExp([QUOTED, ...spellings].join('|'), 'gu');
-  return text.replace(token, (found) => (QUOTE.test(found) ? found : ' '));
-}
-
-function bindingsOf(text: string, name: string): number {
-  const parameters = [...text.matchAll(/\(([^()]*)\)\s*=>/gu)].flatMap(([, list = '']) =>
-    parameterNames(list),
-  );
-  const declared = [
-    ...text.matchAll(/(?<![\p{ID_Continue}$.])(?:const|using)\s+([\p{ID_Continue}$]+)/gu),
-  ].map(([, constant]) => constant);
-  return [...parameters, ...declared].filter((bound) => bound === name).length;
-}
-
-function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
-  const written = withoutCopiedComments(sourceCode, text);
-  return bindingsOf(written, name) > bindingsOf(commentFreeText(sourceCode, range), name);
+function isHiddenFrom(sourceCode: SourceCode, name: string, fix: Fix): boolean {
+  const [from, to] = fix.range;
+  return sourceCode.scopeManager.scopes.some((scope) => {
+    const variable = scope.set.get(name);
+    if (variable?.defs.some(({ type }) => type !== 'ImportBinding') !== true) return false;
+    const [start, end] = scope.block.range;
+    if (start >= from && end <= to) {
+      return hidesInside(sourceCode.text, { scope, variable }, fix);
+    }
+    return start < to && from < end && hidesAround({ scope, variable }, fix);
+  });
 }
 
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
@@ -117,9 +115,7 @@ export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]
     ([name, { source }]) =>
       source.startsWith(BETTER_EFFECT_SCOPE) &&
       fixes.some(
-        (fix) =>
-          mentions(fix.text, name) &&
-          (isHiddenFrom(sourceCode, name, fix) || bindsItself(sourceCode, name, fix)),
+        (fix) => mentionEnds(fix.text, name).length > 0 && isHiddenFrom(sourceCode, name, fix),
       ),
   );
 }
