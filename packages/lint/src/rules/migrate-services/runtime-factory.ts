@@ -104,9 +104,10 @@ function consumerOf(reference: NodeRecord): FactoryConsumers {
   }
   const { node, branched } = slotOf(call);
   const id = heldId(node);
+  const isWrapped = callee.node !== reference;
   return id === undefined
-    ? { holders: [], findings: directMemberFindings(callee.node), blocked: true }
-    : { holders: [id], findings: [], blocked: branched || !isSoleDeclaration(id) };
+    ? { holders: [], findings: directMemberFindings(call), blocked: true }
+    : { holders: [id], findings: [], blocked: isWrapped || branched || !isSoleDeclaration(id) };
 }
 
 export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): FactoryConsumers {

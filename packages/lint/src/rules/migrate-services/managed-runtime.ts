@@ -76,21 +76,36 @@ function rewriteOf(
   return { fix, findings: uses.findings, blocked: leading === undefined || uses.blocked };
 }
 
+function isReturnedValue(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  return (
+    parent?.['type'] === 'ReturnStatement' ||
+    (parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === node)
+  );
+}
+
 function returnedFindings(
-  sourceCode: SourceCode,
-  declaration: NodeRecord,
+  file: RuntimeFile,
+  program: NodeRecord,
   id: NodeRecord,
-  visited: Set<string>,
+  visited: Set<NodeRecord>,
 ): readonly RuntimeFinding[] {
-  const name = identifierName(id);
-  if (name === undefined || visited.has(name)) return [];
-  visited.add(name);
-  return referencesOf(sourceCode, declaration, id).flatMap((reference) => {
-    const returned = factoryConsumers(sourceCode, slotOf(reference));
+  if (visited.has(id)) return [];
+  visited.add(id);
+  const { sourceCode } = file;
+  return referencesOf(sourceCode, parentOf(id) ?? id, id).flatMap((reference) => {
+    const slot = slotOf(reference);
+    if (!isReturnedValue(slot.node)) return [];
+    const returned = factoryConsumers(sourceCode, slot);
     return [
       ...returned.findings,
       ...returned.holders.flatMap((holder) => {
-        return returnedFindings(sourceCode, parentOf(holder) ?? holder, holder, visited);
+        const name = identifierName(holder) ?? '';
+        const uses = runtimeUseEdits(file, program, name, new Set([holder]));
+        return [
+          ...uses.findings.filter((finding) => finding.messageId === 'fallbackRuntimeMember'),
+          ...returnedFindings(file, program, holder, visited),
+        ];
       }),
     ];
   });
@@ -111,10 +126,7 @@ function usesOf(
   );
   return {
     ...uses,
-    findings: [
-      ...uses.findings,
-      ...returnedFindings(file.sourceCode, parentOf(id) ?? id, id, new Set()),
-    ],
+    findings: [...uses.findings, ...returnedFindings(file, program, id, new Set())],
   };
 }
 
