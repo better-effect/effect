@@ -302,6 +302,7 @@
             "filterByCompilerFlags"
           ],
           "packages/lint/src/internal/define-row.ts": ["defineRow"],
+          "packages/lint/src/internal/index.ts": ["KNOWN_NAMES", "callSpecOf"],
           "packages/lint/src/kit/ast.ts": ["NodeRecord"],
           "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
           "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
@@ -842,6 +843,7 @@
                 "filterByCompilerFlags"
               ],
               "packages/lint/src/internal/define-row.ts": ["defineRow"],
+              "packages/lint/src/internal/index.ts": ["KNOWN_NAMES", "callSpecOf"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
@@ -1314,6 +1316,7 @@
                 "filterByCompilerFlags"
               ],
               "packages/lint/src/internal/define-row.ts": ["defineRow"],
+              "packages/lint/src/internal/index.ts": ["KNOWN_NAMES", "callSpecOf"],
               "packages/lint/src/kit/ast.ts": ["NodeRecord"],
               "packages/lint/src/kit/core-callee.ts": ["CoreCallee"],
               "packages/lint/src/kit/cross-file-hints.ts": ["RuleHints"],
