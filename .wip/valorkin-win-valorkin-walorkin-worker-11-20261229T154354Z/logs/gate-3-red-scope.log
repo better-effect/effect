@@ -1,0 +1,6 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 13
+RED scope (DL-423): allowed by the approved red-files list of #2170:
+packages/tools/lint-api/tsconfig.json
+packages/tools/lint-api/tsconfig.lib.json
+RED scope (Q42, Q43): all files changed since e03a632 are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before e03a6328.

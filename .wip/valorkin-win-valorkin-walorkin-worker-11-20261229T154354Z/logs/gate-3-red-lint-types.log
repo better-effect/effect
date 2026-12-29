@@ -1,0 +1,177 @@
+The affected projects might have not been identified properly. The package(s) @better-effect/tools-lint-api were not found. Please open an issue in GitHub including the package.json file.
+
+ NX   Running targets lint, typecheck, build for 28 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- schedule
+- schema
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-global-changes
+- tools-io
+- tools-lint-api
+- tools-lint-parity
+- tools-otel-report
+- tools-pick
+- tools-plan-base-check
+- tools-process-docs
+- tools-release-version
+- tools-worker-report
+- tools
+- website
+- wire
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run website:typecheck  [existing outputs match the cache, left as is]
+✔  nx run kernel:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run tools-otel-report:typecheck  [local cache]
+✔  nx run sync:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-io:lint  [existing outputs match the cache, left as is]
+✔  nx run core:lint  [existing outputs match the cache, left as is]
+✔  nx run lint:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-otel-report:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-global-changes:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-lint-parity:lint  [existing outputs match the cache, left as is]
+✔  nx run sync:lint  [existing outputs match the cache, left as is]
+✔  nx run website:build  [local cache]
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run wire:typecheck  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run tools-banned-words:typecheck  [local cache]
+✔  nx run tools-behaviour-coverage:typecheck  [local cache]
+✔  nx run tools-check-boundaries:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-clean-room:typecheck  [local cache]
+✔  nx run tools-release-version:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run sync:build  [local cache]
+✔  nx run cli:typecheck  [local cache]
+✔  nx run tools-pick:lint  [existing outputs match the cache, left as is]
+✔  nx run test:lint  [existing outputs match the cache, left as is]
+✔  nx run wire:lint  [existing outputs match the cache, left as is]
+✔  nx run schema:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-release-version:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-behaviour-coverage:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-banned-words:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-process-docs:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-clean-room:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-check-boundaries:lint  [existing outputs match the cache, left as is]
+✔  nx run cli:lint  [existing outputs match the cache, left as is]
+✔  nx run test:build  [local cache]
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run tools-plan-base-check:typecheck  [local cache]
+✔  nx run tools-worker-report:typecheck  [local cache]
+✔  nx run tools-dependencies-migration:typecheck  [local cache]
+✔  nx run schema:build  [local cache]
+✔  nx run wire:build  [local cache]
+✔  nx run cache:lint  [existing outputs match the cache, left as is]
+✔  nx run schedule:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-worker-report:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-dependencies-migration:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-base-check:lint  [existing outputs match the cache, left as is]
+✔  nx run cli:build  [local cache]
+✔  nx run schedule:build  [local cache]
+✔  nx run cache:build  [local cache]
+✔  nx run kit:typecheck  [local cache]
+✔  nx run kit:lint  [existing outputs match the cache, left as is]
+✔  nx run kit:build  [local cache]
+
+> nx run tools-lint-api:typecheck
+
+> node node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly
+
+packages/tools/lint-api/src/index.ts(1,35): error TS2307: Cannot find module './lint-api-casing-allow-error.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(2,32): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(3,38): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(2,51): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(3,38): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(84,24): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/casing.ts(88,35): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+Warning: command "node node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly" exited with non-zero status code
+✔  nx run website:sync
+✔  nx run website:lint  [existing outputs match the cache, left as is]
+
+> nx run tools-lint-api:lint
+
+> oxlint --deny-warnings packages/tools/lint-api
+
+> eslint --max-warnings 0 packages/tools/lint-api
+
+
+<clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/casing.ts
+  30:16  error  Unsafe member access .file on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  30:45  error  Unsafe member access .name on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  35:10  error  'CasingException' is an 'error' type that acts as 'any' and overrides all other types in this union type              @typescript-eslint/no-redundant-type-constituents
+  43:22  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  45:62  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  45:68  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  45:80  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  45:86  error  Unsafe member access .reason on a type that cannot be resolved                                                        @typescript-eslint/no-unsafe-member-access
+  49:74  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  49:80  error  Unsafe member access .expires on a type that cannot be resolved                                                       @typescript-eslint/no-unsafe-member-access
+  56:5   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  58:5   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  58:17  error  Unsafe member access .name on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  59:35  error  Invalid type "any" of template literal expression                                                                     @typescript-eslint/restrict-template-expressions
+  59:41  error  Unsafe member access .file on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  68:7   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  70:7   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  77:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  77:16  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  78:12  error  Unsafe member access .kind on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  78:60  error  Unsafe argument of type error typed assigned to a parameter of type `Result<unknown, { readonly message: string; }>`  @typescript-eslint/no-unsafe-argument
+  79:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  79:27  error  Unsafe member access .value on a type that cannot be resolved                                                         @typescript-eslint/no-unsafe-member-access
+  84:7   error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  84:18  error  Unsafe member access .find on a type that cannot be resolved                                                          @typescript-eslint/no-unsafe-member-access
+  88:9   error  Unsafe assignment of an error typed value                                                                             @typescript-eslint/no-unsafe-assignment
+  88:16  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  88:27  error  Unsafe member access .filter on a type that cannot be resolved                                                        @typescript-eslint/no-unsafe-member-access
+  89:3   error  Unsafe return of a value of type `any[]`                                                                              @typescript-eslint/no-unsafe-return
+  89:24  error  Unsafe spread of an error typed value in an array                                                                     @typescript-eslint/no-unsafe-assignment
+  89:27  error  Unsafe call of a type that could not be resolved                                                                      @typescript-eslint/no-unsafe-call
+  89:32  error  Unsafe member access .map on a type that cannot be resolved                                                           @typescript-eslint/no-unsafe-member-access
+
+✖ 32 problems (32 errors, 0 warnings)
+
+Warning: command "eslint --max-warnings 0 packages/tools/lint-api" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 28 projects and 1 task they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- tools:lint
+- tools:typecheck
+
+Failed tasks:
+
+- tools-lint-api:typecheck
+- tools-lint-api:lint
+
+Output of 65 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      4.7s
+  Cache:             64/65 hit (98%)
+  Critical path:     4.5s (3 tasks)
+  Recoverable time:  196ms (4% of the run)
