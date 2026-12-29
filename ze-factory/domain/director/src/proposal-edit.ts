@@ -185,34 +185,22 @@ export function formattedHandoff(a: ActInput, held: Held, path: string): Op<Step
   });
 }
 
-function stagedEdit(
+function generatedEdit(
   a: ActInput,
   held: Held,
-  input: EditInput & { readonly found: readonly ChangedPath[] },
+  input: {
+    readonly path: string;
+    readonly head: string;
+    readonly change: Change;
+    readonly changed: readonly ChangedPath[];
+    readonly files: readonly string[];
+    readonly upkept: readonly string[];
+  },
 ): Op<Step, StateError> {
-  return op<{ errors: StateError }>('edit-staged')(async (inner) => {
-    const { d } = a;
-    const { path, head, change, found } = input;
-    const own = await inner.use(ownFiles(a, path));
-    const allowed = [...allowedPathsOf(a, held), ...attributesPathsOf(a.order)];
-    const problem = editProblem(found, own, allowed);
-    if (problem !== undefined) return inner.use(retry(a, held, problem));
-    const edited = found.map((each) => each.path);
-    await inner.use(formatChanged(a, held, { path, files: [...new Set([...edited, ...own])] }));
-    const left = await inner.use(attempt(d.git.changedPaths(path)));
-    if (left.kind !== 'ok') return stop('director-commit-failed');
-    if (left.value.length === 0) return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
-    const files = left.value.map((each) => each.path);
-    const unfit = await inner.use(attributesStep(a, held, { path, head, files }));
-    if (unfit !== undefined) return unfit;
-    const staged = await inner.use(attempt(d.git.stagePaths(path, files)));
-    if (staged.kind !== 'ok') return stop('director-commit-failed');
-    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
-    if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
-    if (upkept.kind === 'failed') return stop('director-commit-failed');
+  return op<{ errors: StateError }>('edit-generated-output')(async (inner) => {
+    const { path, head, change, changed, files, upkept } = input;
     const sources = await inner.use(changedOnBranch(a, path, files));
-    const { message } = change;
-    const beside = earlyGatesStarted(a, held, { path, message });
+    const beside = earlyGatesStarted(a, held, { path, message: change.message });
     const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
     const stopped = generationStopped(made);
     if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
@@ -223,11 +211,58 @@ function stagedEdit(
         path,
         head,
         change,
-        digestOf: (after) => digestOfEdit(left.value, after),
-        allowed: [...files, ...upkept.files, ...made.written],
+        digestOf: (after) => digestOfEdit(changed, after),
+        allowed: [...files, ...upkept, ...made.written],
         notes: made.notes,
       }),
     );
+  });
+}
+
+function stagedFiles(
+  a: ActInput,
+  held: Held,
+  input: {
+    readonly path: string;
+    readonly head: string;
+    readonly change: Change;
+    readonly changed: readonly ChangedPath[];
+    readonly files: readonly string[];
+  },
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-staged-files')(async (inner) => {
+    const { path, head, change, changed, files } = input;
+    const unfit = await inner.use(attributesStep(a, held, { path, head, files }));
+    if (unfit !== undefined) return unfit;
+    const staged = await inner.use(attempt(a.d.git.stagePaths(path, files)));
+    if (staged.kind !== 'ok') return stop('director-commit-failed');
+    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
+    if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
+    if (upkept.kind === 'failed') return stop('director-commit-failed');
+    return inner.use(
+      generatedEdit(a, held, { path, head, change, changed, files, upkept: upkept.files }),
+    );
+  });
+}
+
+function stagedEdit(
+  a: ActInput,
+  held: Held,
+  input: EditInput & { readonly found: readonly ChangedPath[] },
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-staged')(async (inner) => {
+    const { path, head, change, found } = input;
+    const own = await inner.use(ownFiles(a, path));
+    const allowed = [...allowedPathsOf(a, held), ...attributesPathsOf(a.order)];
+    const problem = editProblem(found, own, allowed);
+    if (problem !== undefined) return inner.use(retry(a, held, problem));
+    const edited = found.map((each) => each.path);
+    await inner.use(formatChanged(a, held, { path, files: [...new Set([...edited, ...own])] }));
+    const left = await inner.use(attempt(a.d.git.changedPaths(path)));
+    if (left.kind !== 'ok') return stop('director-commit-failed');
+    if (left.value.length === 0) return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
+    const files = left.value.map((each) => each.path);
+    return inner.use(stagedFiles(a, held, { path, head, change, changed: left.value, files }));
   });
 }
 
