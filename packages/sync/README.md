@@ -2,7 +2,7 @@
 
 Gates, channels, topics and semaphores that wait with an AbortSignal.
 
-Status: in progress. `gate`, `channel`, `taskMap` and `taskSlot` are available.
+Status: in progress. `gate`, `channel`, `semaphore`, `taskMap` and `taskSlot` are available.
 
 ## Entry points
 
@@ -14,6 +14,8 @@ Status: in progress. `gate`, `channel`, `taskMap` and `taskSlot` are available.
 | `@better-effect/sync` | `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`           |
 | `@better-effect/sync` | `taskMap`, `taskSlot`, `DEFAULT_IF_BUSY`, `TaskMap`, `TaskSlot`   |
 | `@better-effect/sync` | `TaskRunOptions`, `WhenEmptyOptions`                              |
+| `@better-effect/sync` | `semaphore`, `DEFAULT_PERMITS`, `Semaphore`                       |
+| `@better-effect/sync` | `Permit`, `AcquireOptions`                                        |
 
 ## Channel
 
@@ -47,6 +49,29 @@ await Promise.all([produce(), work(), work()]);
 - At the end, `receive` resolves `undefined` and `done` resolves. `null` is an item. `undefined` is not, and a send of it is a `TypeError`.
 - To cancel a read or a send, give its `signal`. To cancel a consumer loop, call `receive({ signal })` in the loop.
 - A waiting receiver takes the first send at once. `handOff: 'newest'` is **for migrated Effect code only** and needs capacity 0 and `slide`: later sends replace the item until the receiver resumes.
+
+## Semaphore
+
+`semaphore(capacity)` shares a number of permits. Here a partner API allows two requests at once.
+
+```ts
+import { semaphore } from '@better-effect/sync';
+
+const partner = semaphore(2);
+
+async function send(job: string): Promise<void> {
+  using permit = await partner.acquire();
+  console.log(job, permit.permits);
+}
+
+await Promise.all([send('first'), send('second'), send('third')]);
+```
+
+- Waiters are served in arrival order, so a large request at the head holds back smaller ones.
+- A permit returns on every end of the block.
+- The capacity and `permits` are positive integers.
+- A smaller `resize` stops no holder.
+- A request that waits and is above the new capacity waits until a later `resize` or an abort, so give it a `signal`.
 
 ## Task map and task slot
 
