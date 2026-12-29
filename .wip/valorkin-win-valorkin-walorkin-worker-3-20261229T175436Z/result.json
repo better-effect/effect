@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T175436Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 44 of the #2812 research: read the last 10 G14 pairs, posted the complete G14 comment and the group table. G14 is done; G02, G08, G11, G19 stay open. The history is estimated over the plan's 175,000-byte target (under the 200,000 cut): a retention-only batch is due before new reads. No repository change.",
+  "verification": "Read both sides of pairs 721, 733-734, 757, 760, 768, 772, 792-793, 806 and of 124 and 638 on main at 0ef80ed38; the other G14 pairs rest on the checkpoint c8194391648. Read issues #5424, #5425 and #5421. Rule predicate and size by sizeOf were not run.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
