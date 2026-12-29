@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T185546Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch for G08: read both sides of 11 pairs (371-373, 394-396, 398-399, 415-417) on main and posted them by shape. 397 moved and is not credited. G02, G08, G11 and G19 stay open. No repository change.",
+  "verification": "Read the issue body, markers.txt, the batch 47 table and the G02, G08, G11 and G19 records in issue-comments.json, and the source spans of the listed pairs in the worktree at 4eb60a51. No spec or report was run or read.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g08-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "The plan asks for reads at the index commit, and a worker with read-only file tools cannot open that commit. Read main at the index line ranges and said so."
+      }
+    ]
+  }
+}
