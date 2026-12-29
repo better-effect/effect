@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 192 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 191 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -25,7 +25,6 @@ rslint --max-warnings 0 .
 | `naming-convention`      | warn for the repository; enforced on touched files; in `ts`                      |
 | `no-comments`            | warn for the repository; enforced on touched files                               |
 | `no-io-outside-op`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
-| `no-settled-as-catch`    | warn for the repository; enforced on touched files                               |
 | `suggest-extract`        | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
@@ -1212,23 +1211,6 @@ Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`
-
-## no-settled-as-catch
-
-Severity: error. Autofix: none. Presets: none.
-
-- `Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
-  - Fix: put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result
-- `Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
-  - Fix: put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result
-- `Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts
-  - Fix: await the call itself in the callback of the `airlock`, and map its error in the `classify` option
-- `Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure
-  - Fix: wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result
-- `Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect
-  - Fix: await the `run` call itself and read the `kind` of its result
-- `Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`
-  - Fix: call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result
 
 ## no-shadow
 
