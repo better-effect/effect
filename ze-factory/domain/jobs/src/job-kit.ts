@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type {
+  FailureClass,
   Usage,
   GitError,
   HoldPolicy,
@@ -9,7 +10,6 @@ import type {
   SlotRecord,
 } from '@better-effect/zf-model';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
-import type { IntakePorts } from './job-intake.ts';
 import type { JobOrderPorts } from './job-order.ts';
 import type {
   DialogOutcome,
@@ -20,7 +20,13 @@ import type {
 } from '@better-effect/zf-sessions';
 import { MINUTE_MS, leaseUntilOf, ownValue, startedAtOf } from '@better-effect/zf-model';
 import { DEFAULT_JOB_MINUTES } from '@better-effect/zf-job-contract';
-import type { JobPlugin } from '@better-effect/zf-job-contract';
+import type {
+  BetweenPasses,
+  JobPlugin,
+  JobSetup,
+  JobSignals,
+} from '@better-effect/zf-job-contract';
+import type { BoardSource, TrackerPort } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 
 export const MIN_PASS_MS = 1_800_000;
@@ -45,15 +51,24 @@ export type PassCause =
   | 'lease-lost'
   | 'lease-unknown'
   | 'stopped'
-  | 'retired';
+  | 'retired'
+  | 'resume'
+  | 'read-failed'
+  | 'state-failed'
+  | 'code-fault'
+  | FailureClass;
 export type PassOutcome = 'completed' | 'failed';
 export interface JobIntervals {
   readonly minutes: Readonly<Record<string, number>>;
   readonly missing: readonly JobName[];
 }
-export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
+export type PassFacts = Pick<JobSetup, 'repository' | 'limitsText' | 'config' | 'flags'>;
+export interface JobPorts extends Omit<LeasePorts, 'tracker'>, Omit<JobOrderPorts, 'tracker'> {
+  readonly tracker: TrackerPort;
   readonly core: SessionHost;
-  readonly intake: IntakePorts;
+  readonly board: BoardSource['board'];
+  readonly facts: PassFacts;
+  readonly signals: JobSignals;
   readonly plugins: readonly JobPlugin[];
   readonly intervals: JobIntervals;
   readonly parkPolicy: HoldPolicy;
@@ -76,16 +91,6 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly usageOf: (input: JobUsageInput) => Op<Usage>;
   readonly tracePosted: (trace: PostedTrace) => Op<void>;
   readonly standOnBase: () => Op<string, GitError>;
-  readonly unblock?: UnblockPolicy;
-}
-export interface UnblockPolicy {
-  readonly perPass: number;
-  readonly stalledAt: () => number | undefined;
-}
-export interface UnblockMemory {
-  doneAt: number | undefined;
-  saidAt: number | undefined;
-  retryAt: number;
 }
 export interface JobUsageInput {
   readonly slot: string;
@@ -130,7 +135,7 @@ export interface JobMemory {
   readonly traces: Map<string, JobTraceState>;
   readonly owed: Map<string, OwedTrace>;
   readonly blocked: Map<string, number>;
-  readonly unblock: UnblockMemory;
+  readonly between: Map<JobName, BetweenPasses>;
 }
 export interface EndInput {
   readonly slot: string;

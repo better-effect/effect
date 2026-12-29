@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import type { JobName } from '@better-effect/zf-model';
-import { tickJobs } from '../src/jobs.ts';
-import { UNBLOCK_RETRY_MS } from '../src/unblock-tick.ts';
+import { seamRig } from './support/seam-rig.ts';
+import { UNBLOCK_RETRY_MS } from '../src/triage-between.ts';
 import {
   boardIssue,
   boardPull,
@@ -11,8 +11,6 @@ import {
   jobSlot,
   jobWorld,
   seedLease,
-  simRig,
-  value,
 } from '../src/testkit/index.ts';
 
 const MINUTE = 60_000;
@@ -23,7 +21,8 @@ function rigOf(job: JobName = 'triage', enabled = true) {
     issues: [2, 4].map((number) => sampleIssue({ number, labels: P1, body: '' })),
   });
   const node = jobNode(world, jobSlot(job));
-  const rig = simRig(node);
+  const stall = { afterMinutes: 10, maxRuns: 2, unblock: { enabled, perPass: 1 } };
+  const rig = seamRig(node, { director: { stall } });
   const { board } = rig.sim;
   const green = ['stage:green', 'priority:P1'];
   board.issues = [
@@ -35,14 +34,11 @@ function rigOf(job: JobName = 'triage', enabled = true) {
   board.pulls = [boardPull(101, 1), boardPull(103, 3)];
   board.blockers.set(1, [{ number: 2, open: true, labels: P1 }]);
   board.blockers.set(3, [{ number: 4, open: true, labels: P1 }]);
-  const stall: { at: number | undefined } = { at: undefined };
-  const unblock = { perPass: 1, stalledAt: () => stall.at };
-  const ports = enabled ? { ...rig.ports, unblock } : rig.ports;
   return {
     world,
     board,
-    stall,
-    tick: async () => value(tickJobs(ports, { memory: rig.memory, retiring: new Set() })),
+    stall: rig.stall,
+    tick: rig.tick,
     told: (name: string) =>
       node.log.events.filter(({ event }) => event === name).map(({ detail }) => detail),
     taken: () =>

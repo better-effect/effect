@@ -5,7 +5,7 @@ import { MINUTE_MS, runnerHeld } from '@better-effect/zf-model';
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { vendorPairOf } from '@better-effect/zf-job-contract';
-import type { JobPlugin } from '@better-effect/zf-job-contract';
+import type { BetweenPasses, JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease, releaseLease } from './job-beat.ts';
 import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot, recordOf } from './job-kit.ts';
 import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
@@ -23,7 +23,7 @@ import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
-import { noteNoLease, unblockStage } from './unblock-tick.ts';
+import { betweenStage, noteUnheld } from './between-stage.ts';
 import { limitOf } from '@better-effect/zf-process-rules';
 
 type Mode = 'normal' | 'pass-only';
@@ -45,7 +45,7 @@ export function jobMemory(): JobMemory {
     traces: new Map<string, JobTraceState>(),
     owed: new Map<string, OwedTrace>(),
     blocked: new Map<string, number>(),
-    unblock: { doneAt: undefined, saidAt: undefined, retryAt: 0 },
+    between: new Map<JobName, BetweenPasses>(),
   };
 }
 
@@ -241,7 +241,7 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
     if (record.session.state === 'used') {
       await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
     }
-    if (input.mode === 'normal') await ctx.use(unblockStage(ports, input));
+    if (input.mode === 'normal') await ctx.use(betweenStage(ports, input));
     const due = dueJobs(ports.state.get(), ports.clock.now(), unsureOf(input.memory));
     if (input.mode === 'normal' && due.includes(slot)) {
       await ctx.use(runJob(ports, { slot, memory: input.memory }));
@@ -282,7 +282,7 @@ export function tickJobs(
   input: { readonly memory: JobMemory; readonly retiring: ReadonlySet<string> },
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('jobs-tick')(async (ctx) => {
-    noteNoLease(ports, input.memory.unblock);
+    noteUnheld(ports, input.memory);
     const names = ports.state
       .get()
       .slots.filter((slot) => isJobSlot(slot) && !input.memory.running.has(slot.slot))
