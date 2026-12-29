@@ -17,17 +17,15 @@ import { fakeClock, ok, run } from '@better-effect/kernel';
 import { makeLog } from '@better-effect/zf-state';
 import type { TrackerInput } from '@better-effect/zf-tracker-github';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
+import { ContributeExit, reportOf } from '../src/exit-report.ts';
+import { gitInputOf, mainCloneIn } from '../src/git-wiring.ts';
+import { NO_SCRATCH } from '../src/main-runtime.ts';
 import {
   appPartOf,
   boardInputOf,
-  ContributeExit,
-  gitInputOf,
   hostInputOf,
   lineOf,
-  mainCloneIn,
-  NO_SCRATCH,
   phaseOne,
-  reportOf,
   toExit,
   withLogin,
   trackerInputOf,

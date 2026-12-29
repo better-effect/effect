@@ -1,8 +1,9 @@
 import { ok as assert } from 'node:assert/strict';
 import ts from 'typescript';
 import { describe, expect, it } from '@rstest/core';
-import { callSpecOf } from '@better-effect/lint';
-import type { NodeRecord } from '@better-effect/lint';
+import { isRecord } from '@better-effect/kernel/guards';
+import { callSpecOf } from '@better-effect/lint/internal';
+import type { NodeRecord } from '@better-effect/lint/internal';
 import { coreCalleeOfFile, estreeView } from '../src/repair-estree.ts';
 import type { EstreeView } from '../src/repair-estree.ts';
 
@@ -44,20 +45,16 @@ function nodeOf(source: string): NodeRecord {
   return viewOf(source).node;
 }
 
-function isNodeRecord(value: unknown): value is NodeRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function child(node: NodeRecord, key: string): NodeRecord {
   const value = node[key];
-  assert(isNodeRecord(value), `no record under ${key}`);
+  assert(isRecord(value), `no record under ${key}`);
   return value;
 }
 
 function children(node: NodeRecord, key: string): readonly NodeRecord[] {
   const value = node[key];
   assert(Array.isArray(value), `no list under ${key}`);
-  return value.filter(isNodeRecord);
+  return value.filter(isRecord);
 }
 
 function nth(nodes: readonly NodeRecord[], index: number): NodeRecord {

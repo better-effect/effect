@@ -27,17 +27,6 @@ export interface BetterEffectLintPlugin {
 }
 
 // @public
-export interface CallSpec {
-    // (undocumented)
-    readonly deps: string | undefined;
-    // (undocumented)
-    readonly error: string;
-}
-
-// @public
-export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
-
-// @public
 export interface CatalogueRow {
     // (undocumented)
     readonly docRow: string;
@@ -102,9 +91,6 @@ export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 
 // @public
 export type Confidence = 'high' | 'medium' | 'low';
-
-// @public
-export type CoreCallee = (callee: unknown) => string | undefined;
 
 // @public
 export const DEFAULT_RECOMMENDED_COMPLEXITY = 15;
@@ -197,19 +183,6 @@ export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-$
 export type GuideAnchor = 'workflow' | 'hosts' | 'imports' | 'tagged-errors' | 'generators' | 'combinators' | 'flip' | 'pipe' | 'recover' | 'promise-interop' | 'error-handling' | 'compensation-settle' | 'time' | 'concurrency' | 'timeout' | 'retry' | 'retry-on-value' | 'cache-memo' | 'services-wire' | 'runtime-lazy' | 'running' | 'resources' | 'logging' | 'pr55-worked-example' | 'offline-install' | 'not-yet-covered' | `rule-${string}`;
 
 // @public
-export const KNOWN_NAMES: readonly KnownName[];
-
-// @public
-export interface KnownName {
-    // (undocumented)
-    readonly from: Exclude<TargetPackage, 'platform'>;
-    // (undocumented)
-    readonly name: string;
-    // (undocumented)
-    readonly typeOnly: boolean;
-}
-
-// @public
 export interface LeftOutRule {
     // (undocumented)
     readonly flag: CompilerFlag;
@@ -262,9 +235,6 @@ export interface MappingEntry {
     // (undocumented)
     readonly testOnlyIntroduces: readonly string[];
 }
-
-// @public
-export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public
 const plugin: YagniPlugin;
@@ -405,9 +375,6 @@ export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
 // @public
 export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
-
-// @public
-export type TextOf = (node: NodeRecord) => string;
 
 // @public
 export interface YagniPlugin {

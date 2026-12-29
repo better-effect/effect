@@ -162,7 +162,7 @@ describe('sync/task-map', () => {
     expect(log).toStrictEqual(['a:aborted', 'next:aborted']);
   });
 
-  it('[task-map:5] delete and abort resolve after the cleanup and give the reason', async () => {
+  it('[task-map:5] delete returns before cleanup and abort waits for cleanup', async () => {
     const cleanup = deferred<undefined>();
     const restB = deferred<undefined>();
     const restC = deferred<undefined>();
@@ -174,16 +174,18 @@ describe('sync/task-map', () => {
       const a = tasks.run('a', watcher('a', log, cleanup.promise));
       const b = tasks.run('b', watcher('b', log, restB.promise));
       const c = tasks.run('c', watcher('c', log, restC.promise));
-      const deleting = tasks.delete('a', 'gone');
-      const deletion = settledProbe(deleting);
+      const deletion = settleSync((): unknown => tasks.delete('a', 'gone'));
+      const pending = settledProbe(a.done);
       await flushAll();
-      const settledEarly = deletion.isDone();
+      const during = { done: pending.isDone(), held: tasks.get('a') === a, size: tasks.size };
       cleanup.resolve(undefined);
-      await deleting;
+      a.abort('fallback');
+      const result = await a.done;
       deleted = {
-        settledEarly,
+        deletion,
+        during,
         log: [...log],
-        a: await a.done,
+        a: result,
         keys: [tasks.has('a'), tasks.has('b'), tasks.has('c')],
         size: tasks.size,
       };
@@ -203,7 +205,8 @@ describe('sync/task-map', () => {
     });
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(deleted).toStrictEqual({
-      settledEarly: false,
+      deletion: { kind: 'ok', value: true },
+      during: { done: false, held: true, size: 3 },
       log: ['a:aborted', 'a:cleanup end'],
       a: { kind: 'aborted', reason: 'gone' },
       keys: [false, true, true],
@@ -486,7 +489,7 @@ describe('sync/task-map', () => {
     const cleanup = deferred<undefined>();
     const log: string[] = [];
     let handle: Task<never, never> | undefined;
-    let deletion: Promise<void> = Promise.resolve();
+    let deletion: unknown;
     const deleted = scope(
       async (s) => {
         const tasks = taskMap(s);
@@ -499,13 +502,12 @@ describe('sync/task-map', () => {
       { onExit: 'join' },
     );
     const own = await started(deleted);
-    const probe = settledProbe(deletion);
-    await flushAll();
-    expect(own.watcher.isDone()).toBe(false);
-    expect(probe.isDone()).toBe(false);
+    const settledEarly = own.watcher.isDone();
+    handle?.abort('fallback');
     cleanup.resolve(undefined);
+    expect(deletion).toBe(true);
+    expect(settledEarly).toBe(false);
     expect(await own.pending).toStrictEqual({ kind: 'ok', value: 1 });
-    await deletion;
     expect(log).toStrictEqual(['b:aborted', 'b:cleanup end']);
     expect(await handle?.done).toStrictEqual({ kind: 'aborted', reason: 'by-delete' });
   });
