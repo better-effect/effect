@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T160952Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch for #2812: read both spans of 12 of the 27 G03 pairs on main, posted a progress comment with shapes, differences and three corrections to the G03 record. G02, G03, G08, G11, G14 and G19 stay open. No repository change.",
+  "verification": "Read in the worktree at ed07ff40: kit/ast.ts, kit/import-kind.ts, catch-cause-nodes.ts, migrate-pipe.ts, fork.ts, run-sync.ts, clock-fixture.ts, clock-use.ts, clock-layer.ts, migrate-gen/sync.ts, for G03 pairs 126-128, 161, 250-253, 260-261, 273-274. No test or scan was run; the spans were not read at the index commit.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g03-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
