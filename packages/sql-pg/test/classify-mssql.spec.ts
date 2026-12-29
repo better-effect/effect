@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/core';
 import { ConstraintViolation, toDatabaseFailure } from '../src/index.ts';
 
 interface Wanted {
@@ -18,8 +19,9 @@ interface Scenario {
 }
 
 function driverError(className: string, fields: Readonly<Record<string, unknown>>): object {
-  const constructor = Object.defineProperty(function Driver() {}, 'name', { value: className });
-  return Object.assign(Object.create({ constructor }) as object, fields);
+  function driverConstructor(): void {}
+  const constructor = Object.defineProperty(driverConstructor, 'name', { value: className });
+  return Object.setPrototypeOf({ ...fields }, { constructor });
 }
 
 function scenario(
@@ -611,10 +613,10 @@ describe('sql-pg/classify-mssql', () => {
       {
         get: () => {
           getterReads += 1;
-          throw new Error('get trap ran');
+          return panic('get trap ran');
         },
         getOwnPropertyDescriptor: () => {
-          throw new Error('descriptor trap ran');
+          return panic('descriptor trap ran');
         },
       },
     );
@@ -674,7 +676,7 @@ describe('sql-pg/classify-mssql', () => {
     const options = Object.defineProperty({}, 'commitSent', {
       get() {
         reads += 1;
-        throw new Error('option unavailable');
+        return panic('option unavailable');
       },
     });
     const failure = toDatabaseFailure(thrown, options);
@@ -688,8 +690,13 @@ describe('sql-pg/classify-mssql', () => {
 
   it('[SQ-71] [regression] missing and unusable commitSent values mean not sent', () => {
     const thrown = { code: 'ESOCKET' };
-    const cases: readonly unknown[] = [undefined, {}, { commitSent: 'yes' }, { commitSent: 1 }];
-    const names = cases.map((options) => toDatabaseFailure(thrown, options as never).name);
+    const cases = [
+      undefined,
+      {},
+      JSON.parse('{"commitSent":"yes"}'),
+      JSON.parse('{"commitSent":1}'),
+    ];
+    const names = cases.map((options) => toDatabaseFailure(thrown, options).name);
     expect(names).toStrictEqual([
       'ConnectionFailed',
       'ConnectionFailed',
@@ -703,7 +710,7 @@ describe('sql-pg/classify-mssql', () => {
     const options = Object.defineProperty({}, 'commitSent', {
       get() {
         reads += 1;
-        throw new Error('option unavailable');
+        return panic('option unavailable');
       },
     });
     const thrown = { code: 'ELOGIN' };

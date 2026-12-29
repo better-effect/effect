@@ -9,12 +9,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import {
-  FAILURES_ID,
-  PACKAGES_STYLE,
-  FIXTURE_TIMEOUT_MS,
-  tscPath,
-} from './support/templates-sql-cases.ts';
+import { FAILURES_ID, FIXTURE_TIMEOUT_MS, tscPath } from './support/templates-sql-cases.ts';
 import { generated } from './support/templates-sql-fixture.ts';
 
 const MSSQL_ID = 'airlocks/mssql.ts';
@@ -94,11 +89,13 @@ describe('cli/templates-sql-mssql', () => {
         ],
         { cwd: dir, encoding: 'utf8' },
       );
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
-        status: 0,
-        stdout: '',
-        stderr: '',
-      });
+      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual(
+        {
+          status: 0,
+          stdout: '',
+          stderr: '',
+        },
+      );
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -114,7 +111,7 @@ describe('cli/templates-sql-mssql', () => {
         "import { run } from '@better-effect/core';",
         "import { mssql } from './airlocks/mssql.ts';",
         'let calls = 0;',
-        'const outcome = await run(mssql(() => { calls += 1; throw { number: 1205 }; }), {}, { clock: { now: () => 0, sleep: async () => undefined }, random: () => 0 });',
+        'const outcome = await run(mssql(() => { calls += 1; return Promise.reject({ number: 1205 }); }), {}, { clock: { now: () => 0, sleep: async () => undefined }, random: () => 0 });',
         "process.stdout.write(outcome.kind === 'failure' ? `${outcome.error.name}:${calls}` : `success:${calls}`);",
       ].join('\n'),
     });
@@ -123,7 +120,7 @@ describe('cli/templates-sql-mssql', () => {
       ['--conditions=@better-effect/source', 'probe.ts'],
       dir,
     );
-    expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toEqual({
+    expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toStrictEqual({
       code: 0,
       stdout: 'Deadlock:1',
       stderr: '',

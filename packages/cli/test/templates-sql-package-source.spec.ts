@@ -121,7 +121,7 @@ async function textWithLineEnd(lineEnding: '\n' | '\r\n'): Promise<string> {
     ...Object.fromEntries(
       SOURCE_FILES.map((file) => [
         `node_modules/@better-effect/sql-pg/src/airlock/${file}`,
-        readSource(file).replace(/\r?\n/gu, lineEnding),
+        readSource(file).replaceAll(/\r?\n/gu, lineEnding),
       ]),
     ),
     'probe.ts': [
@@ -135,7 +135,7 @@ async function textWithLineEnd(lineEnding: '\n' | '\r\n'): Promise<string> {
     ['--conditions=@better-effect/source', 'probe.ts'],
     dir,
   );
-  expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 0, stderr: '' });
+  expect({ code: ran.code, stderr: ran.stderr }).toStrictEqual({ code: 0, stderr: '' });
   return ran.stdout;
 }
 
