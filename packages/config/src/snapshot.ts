@@ -53,12 +53,12 @@ export function readInto(
   readings: Given['readings'],
   holder: object,
   key: string,
-): Settled<unknown> {
+): Settled<Settled<unknown>> {
   const own = settleSync(() => isOwn(holder, key));
   if (own.kind !== 'ok') return own;
   const reading = settleSync((): unknown => Reflect.get(holder, key));
   if (own.value) readings.set(key, reading);
-  return reading;
+  return ok(reading);
 }
 
 function copyChild(holder: object, key: string | number, place: Place): Copy<unknown> {

@@ -23,22 +23,26 @@ function unread(value: unknown): Given {
   return { value, readings: new Map() };
 }
 
-function recognised({ value, readings }: Given): Settled<ConfigError | undefined> {
+function errorObjectOf(value: unknown): Settled<object | undefined> {
   const instance = settleSync(() => value instanceof Error);
   if (instance.kind !== 'ok') return instance;
-  if (
-    !instance.value ||
-    (typeof value !== 'object' && typeof value !== 'function') ||
-    value === null
-  ) {
-    return ok(undefined);
-  }
+  const isObject = (typeof value === 'object' || typeof value === 'function') && value !== null;
+  return ok(instance.value && isObject ? value : undefined);
+}
+
+function recognised({ value: given, readings }: Given): Settled<ConfigError | undefined> {
+  const error = errorObjectOf(given);
+  if (error.kind !== 'ok') return error;
+  const value = error.value;
+  if (value === undefined) return ok(undefined);
   const name = readInto(readings, value, 'name');
-  if (name.kind !== 'ok') return { kind: 'defect', defect: name.defect };
-  if (name.value !== 'ConfigError') return ok(undefined);
+  if (name.kind !== 'ok') return name;
+  if (name.value.kind !== 'ok' || name.value.value !== 'ConfigError') return ok(undefined);
   const issues = readInto(readings, value, 'issues');
-  if (issues.kind !== 'ok') return { kind: 'defect', defect: issues.defect };
-  return hasConfigErrorShape(value, name.value, issues.value) ? ok(value) : ok(undefined);
+  if (issues.kind !== 'ok') return issues;
+  if (issues.value.kind !== 'ok') return ok(undefined);
+  const known = hasConfigErrorShape(value, name.value.value, issues.value.value);
+  return known ? ok(value) : ok(undefined);
 }
 
 function resolved(value: unknown): Answer {
@@ -47,7 +51,8 @@ function resolved(value: unknown): Answer {
   if (holder === null) return ok(given);
   const read = readInto(given.readings, holder, 'then');
   if (read.kind !== 'ok') return read;
-  const then = read.value;
+  if (read.value.kind !== 'ok') return read.value;
+  const then = read.value.value;
   if (typeof then !== 'function') return ok(given);
   const call: Waiting['call'] = (...settlers): unknown => Reflect.apply(then, holder, settlers);
   return { kind: 'waiting', call };
@@ -96,14 +101,12 @@ export function readSource(source: ConfigSource): Op<Given, ConfigError> {
     ctx.signal.throwIfAborted();
     const given = answer.kind === 'ok' ? answer.value : unread(answer.defect);
     const known = recognised(given);
-    if (known.kind === 'defect') {
-      return ctx.fail(
-        new ConfigError({ issues: [{ message: SOURCE_FAILED, path: [] }], cause: known.defect }),
-      );
+    if (known.kind === 'ok') {
+      if (known.value !== undefined) return ctx.fail(known.value);
+      if (answer.kind === 'ok') return given;
     }
-    if (known.value !== undefined) return ctx.fail(known.value);
-    if (answer.kind === 'ok') return given;
+    const cause = answer.kind === 'ok' && known.kind === 'defect' ? known.defect : given.value;
     const issues = [{ message: SOURCE_FAILED, path: [] }];
-    return ctx.fail(new ConfigError({ issues, cause: given.value }));
+    return ctx.fail(new ConfigError({ issues, cause }));
   });
 }
