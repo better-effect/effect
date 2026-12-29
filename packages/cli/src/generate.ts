@@ -260,16 +260,6 @@ export async function writeTemplates(
 ): Promise<readonly GeneratedFile[]> {
   const wanted = new Set(requested);
   addTemplateImports(wanted, project);
-  return writeGeneratedModules(project, wanted, placement, ports, into);
-}
-
-async function writeGeneratedModules(
-  project: ProjectInfo,
-  wanted: ReadonlySet<GeneratedModuleId>,
-  placement: AirlockPlacement,
-  ports: Ports,
-  into: GeneratedFile[],
-): Promise<readonly GeneratedFile[]> {
   for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
     const targetPath = id.startsWith('airlocks/')
