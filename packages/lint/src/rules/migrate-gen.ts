@@ -310,7 +310,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
           syncTexts = undefined;
           program = asRecord(programNode);
           bindings = collectBindingsWithGlobals(context.sourceCode, programNode);
-          memoNames = memoNamesOnce(program, bindings);
+          memoNames = memoNamesOnce(program, { sourceCode: context.sourceCode, bindings });
           checkContexts(programNode);
         },
         CallExpression: checkCall,

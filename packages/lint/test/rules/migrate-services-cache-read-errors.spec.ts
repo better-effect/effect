@@ -16,7 +16,7 @@ const moduleOf = (...rows: string[]): string =>
 const wiredOf = (...rows: string[]): string => lines(IMPORTS, WIRED, ...rows);
 
 const wrapper = (memo: string, line: number, spec = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt)))), {})`;
+  `run(((effect) => op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${memo}), {})`;
 const errorsOf = (name: string): string => `<{ errors: ErrorOf<ReturnType<typeof ${name}>> }>`;
 
 const invalid: InvalidCase[] = [
@@ -73,13 +73,13 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-services] a call of a function that is not a memo keeps a wrapper without a spec',
+    name: '[migrate-services] a call of a declared function that is not a memo gives the wrapper the errors of the call and of the runtime',
     filename: 'src/sample.ts',
     code: moduleOf('export const c = makeReader();', "export const out = rt.runPromise(c('a'));"),
     errors: [report('autoManagedRuntime')],
     output: wiredOf(
       'export const c = makeReader();',
-      `export const out = ${wrapper("c('a')", 4)}.then(unwrap);`,
+      `export const out = ${wrapper("c('a')", 4, '<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>')}.then(unwrap);`,
     ),
   },
   {

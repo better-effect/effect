@@ -576,6 +576,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the dependency by hand as a factory `function`; see `#services-wire`
 - This service member has no counterpart on an interface
   - Fix: Move the member to a plain `function` by hand; see `#services-wire`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
+- This use of the exit of a managed runtime has no automatic rewrite
+  - Fix: Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) of the result of `run`; see `#runtime-lazy`
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
 

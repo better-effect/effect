@@ -27,7 +27,7 @@ const servicesInvalid: InvalidCase[] = [
       'const provide = 3;',
       'const unwrap = 4;',
       "const rt = wireOp(AppLayer, { onBuildFailure: 'keep' });",
-      "unwrapOp(await run(opOp('sample_L7')(async ({ use }) => use(provideOp(program, await use(rt)))), {}));",
+      "unwrapOp(await run(((effect) => opOp('sample_L7')(async ({ use }) => use(provideOp(effect, await use(rt)))))(program), {}));",
     ),
     filename: FILENAME,
   },

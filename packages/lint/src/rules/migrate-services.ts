@@ -31,6 +31,7 @@ import {
   pipeRole,
 } from './migrate-services/layer-maps.ts';
 import { importedRuntimeFix, managedRuntimeFix } from './migrate-services/managed-runtime.ts';
+import type { RuntimeRewrite } from './migrate-services/managed-runtime.ts';
 import type { PlainDeps } from './migrate-services/layers.ts';
 import { genericTagReplacement, readServiceClass } from './migrate-services/service-class.ts';
 import { layerValueIsDeps } from './migrate-services/provided-deps.ts';
@@ -91,6 +92,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
       let clockRuntimeExports: ReadonlySet<string> = new Set();
       let staticHints: StaticHints = staticHintsOf([], []);
       let memoNames: MemoNames = () => new Set();
+      let reported = new Set<NodeRecord>();
 
       const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
         fixer.replaceTextRange([range[0], range[1]], text);
@@ -170,17 +172,35 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         return pendingIn(node, pipeCopiedParts(layer, bindings));
       };
 
+      const runtimeFile = () => ({
+        sourceCode: context.sourceCode,
+        filename: context.filename,
+        memoNames,
+        bindings,
+      });
+
+      const reportFindings = (findings: RuntimeRewrite['findings']): void => {
+        for (const { node, messageId, data } of findings) {
+          if (reported.has(node)) continue;
+          reported.add(node);
+          context.report({ node: asNode(node), messageId, data });
+        }
+      };
+
       const checkManagedRuntime = (node: Node, record: NodeRecord): void => {
-        const fix = managedRuntimeFix(
-          { sourceCode: context.sourceCode, filename: context.filename, memoNames },
+        const { fix, findings, blocked } = managedRuntimeFix(
+          runtimeFile(),
           record,
-          bindings,
           plain,
           clockRuntimeExports,
         );
+        reportFindings(findings);
         const layer = nodesOf(record['arguments'])[0];
-        if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else if (!managedLayerPending(node, layer)) {
+        if (fix === undefined) {
+          if (blocked || findings.length === 0) {
+            context.report({ node, messageId: 'fallbackLayer' });
+          }
+        } else if (!managedLayerPending(node, layer)) {
           fixed(node, 'autoManagedRuntime', fix.range, fix.text);
         }
       };
@@ -224,12 +244,11 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           const curried = layerCallMember(record, bindings);
           if (curried !== undefined) checkLayerCall(node, record, curried);
         } else if (callee['type'] === 'Identifier') {
-          const handle = importedRuntimeFix(
-            { sourceCode: context.sourceCode, filename: context.filename, memoNames },
-            record,
-          );
-          if (handle !== undefined) {
-            fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
+          const handle = importedRuntimeFix(runtimeFile(), record);
+          if (handle === undefined) return;
+          reportFindings(handle.findings);
+          if (handle.fix !== undefined) {
+            fixed(asNode(handle.node), 'autoManagedRuntime', handle.fix.range, handle.fix.text);
           }
         } else if (callee['type'] === 'MemberExpression') checkMemberCall(node, record, callee);
       };
@@ -266,7 +285,11 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
-          memoNames = memoNamesOnce(asRecord(program), collectEffectBindings(program));
+          memoNames = memoNamesOnce(asRecord(program), {
+            sourceCode: context.sourceCode,
+            bindings: collectEffectBindings(program),
+          });
+          reported = new Set();
           for (const fix of staticFixes(
             context.sourceCode,
             asRecord(program),

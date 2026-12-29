@@ -247,6 +247,31 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'runtime-lazy',
       source: 'C10:76-87',
     }),
+    build('ManagedRuntime', 'runPromise', {
+      replacement: 'unwrap(await run(op, deps)) over the deps of the wire handle',
+      introduces: ['run', 'unwrap'],
+      fix: 'auto',
+      rule: 'migrate-services',
+      anchor: 'runtime-lazy',
+      source: 'C10:76-87',
+    }),
+    build('ManagedRuntime', 'runPromiseExit', {
+      replacement:
+        'await run(op, deps) over the deps of the wire handle; the outcome is a flat kind value',
+      introduces: ['run'],
+      fix: 'auto',
+      rule: 'migrate-services',
+      anchor: 'runtime-lazy',
+      source: 'C10:76-87',
+    }),
+    build('ManagedRuntime', 'dispose', {
+      replacement: 'await app[Symbol.asyncDispose]()',
+      target: '@better-effect/wire',
+      fix: 'auto',
+      rule: 'migrate-services',
+      anchor: 'runtime-lazy',
+      source: 'C10:76-87',
+    }),
     build(E, 'runPromise', {
       replacement: 'run(op, deps) plus a hoisted check that throws unless the outcome kind is ok',
       introduces: ['run'],

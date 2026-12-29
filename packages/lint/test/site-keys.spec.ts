@@ -56,6 +56,8 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-services/autoServiceImport', 'Context.Service'],
   ['migrate-services/autoServiceInterface', 'Context.Service'],
   ['migrate-services/autoStaticLayerUse', 'Layer.succeed'],
+  ['migrate-services/fallbackExitUsage', 'ManagedRuntime.runPromiseExit'],
+  ['migrate-services/fallbackRuntimeMember', 'ManagedRuntime.make'],
   ['migrate-tagged-error/autoErrorTagRead', 'Data.TaggedError'],
   ['migrate-time/autoClockMover', 'TestClock'],
   ['migrate-time/autoDuration', 'Duration.millis'],

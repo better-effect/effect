@@ -1,8 +1,18 @@
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, nodesOf, parentOf, stringTextOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
-import { childOf, listOf } from '../../kit/node-guards.ts';
+import { childOf, listOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
+import type { SourceCode } from '@oxlint/plugins';
+import { coreCalleeOf } from '../../kit/core-callee.ts';
+import { descendantsOf } from '../migrate-services/edits.ts';
 
 export function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;
@@ -89,12 +99,122 @@ function reachesRun(call: NodeRecord): boolean {
   return args.includes(call) && isCoreMember(callee, programOf(call), 'run');
 }
 
-export function isProvidedOp(call: NodeRecord): boolean {
+function capturingArrowOf(call: NodeRecord): NodeRecord | undefined {
   const outer = parentOf(call);
   const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const first = listOf(outer['arguments'])[0];
-  return first === call && isCoreMember(callee, programOf(call), 'provide');
+  const args = nodesOf(outer?.['arguments']);
+  return outer?.['type'] === 'CallExpression' &&
+    args[0] === call &&
+    isRecord(callee) &&
+    callee['type'] === 'ArrowFunctionExpression' &&
+    callee['async'] !== true
+    ? callee
+    : undefined;
+}
+
+function isCoreCallee(sourceCode: SourceCode, callee: unknown, name: string): boolean {
+  const resolved = coreCalleeOf(sourceCode)(callee);
+  if (resolved === name) return true;
+  if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
+  const local = String(callee['name']);
+  return (
+    visibleVariable(scopeAt(sourceCode, callee), local) === undefined && isEmitted(local, name)
+  );
+}
+
+function opBodyOf(body: NodeRecord, sourceCode: SourceCode): NodeRecord | undefined {
+  if (body['type'] !== 'CallExpression') return undefined;
+  const factory = body['callee'];
+  const callback = nodesOf(body['arguments'])[0];
+  if (
+    !isRecord(factory) ||
+    factory['type'] !== 'CallExpression' ||
+    !isCoreCallee(sourceCode, factory['callee'], 'op') ||
+    !isRecord(callback) ||
+    (callback['type'] !== 'ArrowFunctionExpression' && callback['type'] !== 'FunctionExpression')
+  ) {
+    return undefined;
+  }
+  return callback;
+}
+
+function isUnchangedBinding(sourceCode: SourceCode, at: NodeRecord, name: string): boolean {
+  const variable = visibleVariable(scopeAt(sourceCode, at), name);
+  return variable?.defs.length === 1 && !variable.references.some((ref) => ref.isWrite());
+}
+
+function leavesEarly(callback: NodeRecord): boolean {
+  const body = callback['body'];
+  if (!isRecord(body) || body['type'] !== 'BlockStatement') return false;
+  const last = nodesOf(body['body']).at(-1);
+  return descendantsOf(body).some(
+    (node) =>
+      (node['type'] === 'ReturnStatement' || node['type'] === 'ThrowStatement') &&
+      node !== last &&
+      enclosingFunction(node) === callback,
+  );
+}
+
+function finalValueOf(callback: NodeRecord): unknown {
+  const body = callback['body'];
+  if (!isRecord(body) || body['type'] !== 'BlockStatement') return body;
+  const last = nodesOf(body['body']).at(-1);
+  return last?.['type'] === 'ReturnStatement' ? last['argument'] : undefined;
+}
+
+function usedValueOf(sourceCode: SourceCode, body: NodeRecord): NodeRecord | undefined {
+  if (leavesEarly(body)) return undefined;
+  const use = localNameOf(body, 'use', '');
+  const returned = finalValueOf(body);
+  if (!isRecord(returned) || returned['type'] !== 'CallExpression') return undefined;
+  const callee = returned['callee'];
+  if (!isRecord(callee) || identifierName(callee) !== use) return undefined;
+  if (!isUnchangedBinding(sourceCode, callee, use)) return undefined;
+  const value = nodesOf(returned['arguments'])[0];
+  return isRecord(value) && value['type'] === 'CallExpression' ? value : undefined;
+}
+
+function providesCapture(
+  sourceCode: SourceCode,
+  capture: NodeRecord,
+  provide: NodeRecord,
+): boolean {
+  const args = nodesOf(provide['arguments']);
+  const value = args[0];
+  if (!isRecord(value) || value['type'] !== 'Identifier') return false;
+  const name = String(value['name']);
+  return (
+    visibleVariable(scopeAt(sourceCode, value), name) ===
+    visibleVariable(scopeAt(sourceCode, capture), String(capture['name']))
+  );
+}
+
+function isCapturedProvidedOp(call: NodeRecord, sourceCode: SourceCode): boolean {
+  const capture = capturingArrowOf(call);
+  if (capture === undefined) return false;
+  const params = nodesOf(capture['params']);
+  const parameter = params[0];
+  if (!isRecord(parameter) || parameter['type'] !== 'Identifier') return false;
+  const body = capture['body'];
+  const opBody = isRecord(body) ? opBodyOf(body, sourceCode) : undefined;
+  if (opBody === undefined) return false;
+  const used = usedValueOf(sourceCode, opBody);
+  return (
+    used !== undefined &&
+    isUnchangedBinding(sourceCode, parameter, String(parameter['name'])) &&
+    isCoreCallee(sourceCode, used['callee'], 'provide') &&
+    providesCapture(sourceCode, parameter, used)
+  );
+}
+
+export function isProvidedOp(call: NodeRecord, sourceCode: SourceCode): boolean {
+  const outer = parentOf(call);
+  const callee = outer?.['callee'];
+  if (outer?.['type'] === 'CallExpression' && isRecord(callee)) {
+    const first = listOf(outer['arguments'])[0];
+    if (first === call && isCoreMember(callee, programOf(call), 'provide')) return true;
+  }
+  return isCapturedProvidedOp(call, sourceCode);
 }
 
 export function reachesRunner(call: NodeRecord): boolean {

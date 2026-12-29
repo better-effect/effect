@@ -287,6 +287,16 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-services',
+    messageId: 'fallbackExitUsage',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nconst rt = ManagedRuntime.make(layer);\nasync function go() {\n  const exit = await rt.runPromiseExit(main);\n  log(exit);\n}",
+  },
+  {
+    rule: 'migrate-services',
+    messageId: 'fallbackRuntimeMember',
+    code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nconst rt = ManagedRuntime.make(layer);\nrt.runFork(main);",
+  },
+  {
+    rule: 'migrate-services',
     messageId: 'fallbackServiceMember',
     code: "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\nclass Clockwork extends Context.Service<Clockwork, ClockShape>()('k') {\n  static readonly zero = 0;\n}",
   },
