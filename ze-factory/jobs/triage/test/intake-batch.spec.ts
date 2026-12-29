@@ -13,7 +13,7 @@ import {
 import type { TrackerSeed } from '@better-effect/zf-testkit';
 import { takeIntake } from '../src/intake-take.ts';
 import type { TakePorts } from '../src/intake-take.ts';
-import { boardIssue, value } from '../src/testkit/index.ts';
+import { boardIssue, value } from '@better-effect/zf-jobs/testkit';
 
 const ROOM = Number.MAX_SAFE_INTEGER;
 const LABELS = Object.freeze(['priority:P2']);

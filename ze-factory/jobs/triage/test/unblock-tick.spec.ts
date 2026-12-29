@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import type { JobName } from '@better-effect/zf-model';
-import { seamRig } from './support/seam-rig.ts';
+import { triageRig } from './support/triage-kit.ts';
 import { UNBLOCK_RETRY_MS } from '../src/triage-between.ts';
 import {
   boardIssue,
@@ -11,7 +11,7 @@ import {
   jobSlot,
   jobWorld,
   seedLease,
-} from '../src/testkit/index.ts';
+} from '@better-effect/zf-jobs/testkit';
 
 const MINUTE = 60_000;
 const P1 = ['priority:P1'];
@@ -22,7 +22,7 @@ function rigOf(job: JobName = 'triage', enabled = true) {
   });
   const node = jobNode(world, jobSlot(job));
   const stall = { afterMinutes: 10, maxRuns: 2, unblock: { enabled, perPass: 1 } };
-  const rig = seamRig(node, { director: { stall } });
+  const rig = triageRig(node, { director: { stall } });
   const { board } = rig.sim;
   const green = ['stage:green', 'priority:P1'];
   board.issues = [

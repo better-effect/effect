@@ -6,7 +6,7 @@ import { digestOf, settledReads, storedMemory } from '../src/intake-memory.ts';
 import type { TriageMemory } from '../src/intake-memory.ts';
 import type { JobPassPorts } from '@better-effect/zf-job-contract';
 import { candidatePoolOf } from '../src/job-intake.ts';
-import { boardIssue, value } from '../src/testkit/index.ts';
+import { boardIssue, value } from '@better-effect/zf-jobs/testkit';
 
 const OLD = 'aaaaaaaaaaaaaaaa';
 const NEW = 'bbbbbbbbbbbbbbbb';

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import type { Blocker, Board, Details } from '@better-effect/zf-model';
 import { readBlockerRoots } from '../src/unblock-roots.ts';
-import { boardIssue, boardPull, value } from '../src/testkit/index.ts';
+import { boardIssue, boardPull, value } from '@better-effect/zf-jobs/testkit';
 
 function boardOf(issues: Board['issues'], pulls: Board['pulls']): Board {
   return { issues, pulls, claimRefs: new Set(), now: 0 };
