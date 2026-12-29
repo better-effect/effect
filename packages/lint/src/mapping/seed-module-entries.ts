@@ -141,6 +141,7 @@ function moduleEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-cli',
       anchor: 'rule-migrate-cli',
+      // oxlint-disable-next-line @better-effect/no-repo-paths -- the source of a mapping row is a citation of its conversion document, not a path that code reads
       source: 'docs/conversion/C14-effect-cli-01.md',
     }),
     ...many('Exit', ['isSuccess', 'isFailure'], {
