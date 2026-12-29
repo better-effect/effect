@@ -78,7 +78,7 @@ describe('file lists of a project', () => {
     ]);
   });
 
-  it('[PJ-04] [regression] a folder that cannot be listed is left out', async () => {
+  it('[PJ-4477-1] [regression] a folder that cannot be listed is left out', async () => {
     const ports = withFiles({ 'open/a.ts': '', 'shut/b.ts': '' });
     const partly: Ports = {
       ...ports,
@@ -119,7 +119,7 @@ describe('effectStillImported', () => {
     );
   });
 
-  it('[CP-03] [regression] an Effect import inside a source string does not count as an import', async () => {
+  it('[PJ-4477-2] [regression] an Effect import inside a source string does not count as an import', async () => {
     const ports = withFiles({
       'a.ts': `const example = "import { Schedule } from 'effect/Schedule';";`,
     });
