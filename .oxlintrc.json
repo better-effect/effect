@@ -377,6 +377,7 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
           "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
           "packages/schedule/src/breaker.ts": [
             "BREAKER_DEFAULTS",
@@ -887,6 +888,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
@@ -1330,6 +1332,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
