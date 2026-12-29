@@ -1,7 +1,9 @@
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import type { TrackerComment, TrackerReview } from '@better-effect/zf-model';
+import type { IssueStanding } from '@better-effect/zf-ports';
 import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 
@@ -31,6 +33,11 @@ export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | un
     trusted: trustedOf(row, trust),
   };
 }
+
+export const toIssueStanding: (
+  row: unknown,
+  trust: AuthorTrust,
+) => IssueStanding | undefined = () => notImplemented();
 
 export function toReview(row: unknown, trust: AuthorTrust): TrackerReview | undefined {
   if (!isRecord(row)) return undefined;

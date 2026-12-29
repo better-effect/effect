@@ -1,5 +1,6 @@
 export { EVENT_LABEL, EVENT_TITLE_PREFIX, isEventTitle } from './event-issue.ts';
 export { grantLinkOf } from './grant-url.ts';
+export { concludesNotNeeded, isMarkerOf } from './not-needed.ts';
 export {
   STAGE_PREFIX,
   closedIssueOf,

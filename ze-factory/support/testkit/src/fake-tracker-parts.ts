@@ -5,7 +5,8 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
-import type { LabelChange, TrackerPort } from '@better-effect/zf-ports';
+import type { IssueStanding, LabelChange, TrackerPort } from '@better-effect/zf-ports';
+import type { TrackerSeed } from './fake-tracker-types.ts';
 
 export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
   new Set<keyof TrackerPort>([
@@ -20,6 +21,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'endedPullOf',
     'queueState',
     'groupRuns',
+    'issueStanding',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',
@@ -65,6 +67,42 @@ export function pullLabelBook(
       const kept = of(pr).filter((label) => !change.remove.includes(label));
       held.set(pr, [...kept, ...change.add.filter((label) => !kept.includes(label))]);
     },
+  };
+}
+
+interface ListSource {
+  readonly invoke: <A>(
+    method: keyof TrackerPort,
+    args: readonly JSONValue[],
+    answer: () => OpResult<A, TrackerError>,
+  ) => Op<A, TrackerError>;
+  readonly seed: TrackerSeed;
+  readonly issues: ReadonlyMap<number, IssueSnapshot>;
+  readonly authors: ReadonlyMap<number, string>;
+}
+
+function standingOf(
+  { seed, authors }: ListSource,
+  { number, state }: IssueSnapshot,
+): IssueStanding {
+  const author = authors.get(number) ?? seed.login;
+  return {
+    open: state !== 'closed',
+    reopened: (seed.reopened ?? []).includes(number),
+    author,
+    trusted: !(seed.untrustedAuthors ?? []).includes(author),
+  };
+}
+
+export function listReads(source: ListSource): Pick<TrackerPort, 'issueStanding'> {
+  return {
+    issueStanding: (n) =>
+      source.invoke('issueStanding', [n], () => {
+        const issue = source.issues.get(n);
+        return issue === undefined
+          ? err(notFound(`issue #${String(n)}`, false))
+          : ok(standingOf(source, issue));
+      }),
   };
 }
 

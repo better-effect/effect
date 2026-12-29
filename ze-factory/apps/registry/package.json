@@ -22,6 +22,7 @@
     "@better-effect/zf-harness-contract": "workspace:*",
     "@better-effect/zf-harness-grok": "workspace:*",
     "@better-effect/zf-harness-opencode": "workspace:*",
+    "@better-effect/zf-job-close-finished": "workspace:*",
     "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-job-triage": "workspace:*",
     "@better-effect/zf-model": "workspace:*",

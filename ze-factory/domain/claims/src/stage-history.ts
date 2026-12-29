@@ -2,6 +2,8 @@ import { firstLineOf } from '@better-effect/zf-model';
 import type { ItemSnapshot, TrackerComment } from '@better-effect/zf-model';
 import {
   approvedVerdict,
+  concludesNotNeeded,
+  isMarkerOf,
   itemMarkersOf,
   listsNoRedFiles,
   markerKeyOfLine,
@@ -70,12 +72,7 @@ function verdict(
   const planVerdict = (): string | undefined => {
     if (!approved) return 'plan';
     const plan = newestOfKey(before, 'plan-ready')?.body;
-    if (
-      author?.key === 'verified' ||
-      /^(?:#+\s*)?(?:(?:plan )?conclusion:?\s*)?(?:this issue is )?not needed\b/imu.test(
-        [plan, s.issue.body].join('\n'),
-      )
-    )
+    if (author?.key === 'verified' || concludesNotNeeded([plan, s.issue.body].join('\n')))
       return undefined;
     return listsNoRedFiles(s.issue.body, plan) ? 'green' : 'red';
   };
@@ -111,10 +108,7 @@ export function historyStage(s: ItemSnapshot): string | undefined {
     updatedAt: r.submittedAt,
   }));
   const snapshot = { ...s, pullComments: [...s.pullComments, ...reviews] };
-  const belongs = (body: string): boolean => {
-    const target = /(?:^|\s)issue=#?(\d+)\b/u.exec(body.split('\n', 3).join('\n'))?.[1];
-    return target === undefined || Number(target) === s.issue.number;
-  };
+  const belongs = (body: string): boolean => isMarkerOf(body, s.issue.number);
   const markers = itemMarkersOf(snapshot).filter((m) => belongs(m.body));
   const comments = [...s.issueComments, ...snapshot.pullComments].filter((c) => belongs(c.body));
   const answers = comments
