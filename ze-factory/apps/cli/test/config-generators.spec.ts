@@ -11,7 +11,7 @@ function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
 }
 
-describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report and the doc pages of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), each source that the generator of the oxlint config reads starts it (CGN-05), and the sources of the export pages, of the migration guide and of the rules page start their own generators (CGN-06), a list of outputs is kept (CGN-07) and a wrong one is refused (CGN-08), and two sources of one page write it once, while a page or another document writes no page (CGN-09)', () => {
+describe('the generators key of the config', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
     for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
@@ -140,12 +140,15 @@ describe('the generators key of the config: unit tests generated from this BDD d
   it('[CGN-10] a cli, a core and a kernel source and the cli project file start the bundle of the repository config, and a schedule source and a cli test do not (valid, invalid)', () => {
     const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
     const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
-    const bundled = (file: string): readonly string[] =>
-      generatorRunsOf(generators, [file])
-        .filter((run) => [run.writes].flat().includes('tools/gates/effect-deny.mjs'))
-        .map((run) => run.command.join(' '));
-    const command = ['pnpm nx run cli:effect-deny-bundle'];
-    const expected: readonly [string, readonly string[]][] = [
+    const bundle = 'tools/gates/effect-deny.mjs';
+    const bundled = (file: string): readonly unknown[] =>
+      generatorRunsOf(generators, [file]).filter(
+        (run) =>
+          [run.writes].flat().includes(bundle) ||
+          run.command.join(' ').includes('cli:effect-deny-bundle'),
+      );
+    const command = [{ writes: bundle, command: ['pnpm', 'nx', 'run', 'cli:effect-deny-bundle'] }];
+    const expected: readonly [string, typeof command][] = [
       ['packages/cli/src/exit-codes.ts', command],
       ['packages/core/src/result.ts', command],
       ['packages/kernel/src/scope.ts', command],

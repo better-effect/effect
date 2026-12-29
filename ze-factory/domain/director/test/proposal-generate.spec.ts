@@ -58,6 +58,7 @@ interface Script {
   readonly planned?: readonly string[];
   readonly redFiles?: readonly string[];
   readonly declared?: readonly string[];
+  readonly missing?: readonly string[];
   readonly asked?: unknown[];
   readonly failAttributes?: boolean;
   readonly entries?: string;
@@ -137,11 +138,13 @@ function attributesText(
   paths: readonly string[],
   names: readonly string[],
   declared: readonly string[],
+  missing: readonly string[],
 ): string {
   return paths
     .flatMap((path) =>
       names.map((name) => {
-        const value = declared.includes(path) ? (DECLARED_VALUES[name] ?? 'set') : 'unspecified';
+        const given = declared.includes(path) && !missing.includes(name);
+        const value = given ? (DECLARED_VALUES[name] ?? 'set') : 'unspecified';
         return `${path}\0${name}\0${value}\0`;
       }),
     )
@@ -181,7 +184,7 @@ function gitOf(script: Script, git: FinishBench['deps']['git'], moment: Moment) 
         Promise.resolve(
           script.failAttributes === true
             ? err(gitFault())
-            : ok(attributesText(paths, names, declared)),
+            : ok(attributesText(paths, names, declared, script.missing ?? [])),
         );
     },
   };
@@ -265,7 +268,7 @@ function commitsOf(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12), and a gate that fails after a failed generator names both in its findings (PGN-13)', () => {
+describe('generated files of a change', () => {
   it('[PGN-01] a changed source gets its new report in the same commit, only the listed output is staged, and the generator waits in the heavy queue as an upkeep job (valid)', async () => {
     const bench = await finished({
       status: [SOURCE],
@@ -484,6 +487,14 @@ const FIRST_PAGES = {
   exists: [],
   appears: [PAGE_FOLDER],
 };
+const DOC_PAGES_ARGS = ['nx', 'run', 'tools:doc-pages', '--output-style=static', '--', '--package'];
+const CONFIGURED_PAGES: readonly GeneratorConfig[] = [
+  {
+    when: '^packages/([a-z-]+)/src/',
+    writes: 'packages/$1/docs/',
+    command: ['pnpm', ...DOC_PAGES_ARGS, '$1'],
+  },
+];
 
 describe('the first generation of a file that the plan lists', () => {
   it('[PGN-18] a listed report that does not exist is written one time and committed with the source (valid)', async () => {
@@ -497,11 +508,18 @@ describe('the first generation of a file that the plan lists', () => {
   });
 
   it('[PGN-19] each listed page of a folder that does not exist is written and committed with the source (valid)', async () => {
+    const args = [...DOC_PAGES_ARGS, 'kernel'];
     const bench = await finished({
       ...FIRST_PAGES,
+      generators: CONFIGURED_PAGES,
+      command: ['pnpm', ...args].join(' '),
       planned: [PAGE, NEW_PAGE],
       writes: [`?? ${PAGE}`, `?? ${NEW_PAGE}`],
     });
+    const ran = bench.exec.calls.filter((call) => call.args.includes('tools:doc-pages'));
+    expect(ran.map((call) => ({ command: call.command, args: call.args }))).toStrictEqual([
+      { command: 'pnpm', args },
+    ]);
     expect(stagedOf(bench)).toStrictEqual([[SOURCE_PATH], [PAGE, NEW_PAGE]]);
     expect(commitsOf(bench)).toBe(1);
   });
@@ -525,10 +543,12 @@ describe('the first generation of a file that the plan lists', () => {
         generators: BUNDLES,
         command: BUNDLE_WRITE,
         exists: [BUNDLE],
+        writes: [` M ${BUNDLE}`],
       });
       expect(commandsOf(bench).filter((words) => words === BUNDLE_WRITE)).toStrictEqual([
         BUNDLE_WRITE,
       ]);
+      expect(stagedOf(bench)).toStrictEqual([['packages/core/src/a.ts'], [BUNDLE]]);
       expect(commitsOf(bench)).toBe(1);
     }
   });
@@ -571,6 +591,7 @@ describe('the first generation of a file that the plan lists', () => {
     expect(stagedOf(staged)).toStrictEqual([[SOURCE_PATH]]);
     expect(commitsOf(staged)).toBe(0);
     expect(followUpText(staged)).toContain(WRITE);
+    expect(followUpText(staged)).toMatch(/index/iu);
     const linked = await finished({
       ...FIRST_REPORT,
       index: [
@@ -592,6 +613,7 @@ describe('the first generation of a file that the plan lists', () => {
     expect(stagedOf(bench)).toStrictEqual([[SOURCE_PATH]]);
     expect(commitsOf(bench)).toBe(1);
     expect(followUpText(bench)).toContain(WRITE);
+    expect(followUpText(bench)).toContain('timeout');
   });
 
   it('[PGN-26] a listed bundle that does not exist is built by its target and committed with the source (valid)', async () => {
@@ -620,6 +642,7 @@ describe('the first generation of a file that the plan lists', () => {
       expect(commitsOf(bench)).toBe(0);
       expect(followUpText(bench)).toContain(WRITE);
     }
+    expect(followUpText(lost)).toContain(SOURCE_PATH);
     expect(followUpText(unsafe)).toContain('.env');
   });
 
@@ -656,12 +679,21 @@ describe('the first generation of a file that the plan lists', () => {
   });
 
   it('[PGN-30] [regression] a red order runs nothing for a listed file that main does not declare and the red block does not name (invalid)', async () => {
-    for (const redFiles of [undefined, ['packages/kernel/etc/other.api.md']]) {
-      const bench = await finished({
-        ...FIRST_REPORT,
+    const report = { ...FIRST_REPORT, state: 'red' as const };
+    const cases: readonly Script[] = [
+      report,
+      { ...report, redFiles: ['packages/kernel/etc/other.api.md'] },
+      ...NAMES.map((name) => ({ ...report, declared: [REPORT], missing: [name] })),
+      {
+        ...FIRST_PAGES,
         state: 'red',
-        ...(redFiles === undefined ? {} : { redFiles }),
-      });
+        planned: [PAGE, NEW_PAGE],
+        declared: [PAGE],
+        writes: [`?? ${PAGE}`, `?? ${NEW_PAGE}`],
+      },
+    ];
+    for (const each of cases) {
+      const bench = await finished(each);
       expect(commandsOf(bench)).not.toContain(WRITE);
       expect(stagedOf(bench)).toStrictEqual([[SOURCE_PATH]]);
       expect(commitsOf(bench)).toBe(1);
@@ -703,6 +735,19 @@ describe('the first generation of a file that the plan lists', () => {
     expect(asked).toStrictEqual([[WORKTREE, [REPORT], 'origin/main', NAMES]]);
     expect(stagedOf(bench)).toStrictEqual([[SOURCE_PATH], [REPORT]]);
     expect(commitsOf(bench)).toBe(1);
+    const rest: unknown[] = [];
+    const mixed = await finished({
+      ...FIRST_PAGES,
+      state: 'red',
+      planned: [PAGE, NEW_PAGE],
+      redFiles: [PAGE],
+      declared: [NEW_PAGE],
+      writes: [`?? ${PAGE}`, `?? ${NEW_PAGE}`],
+      asked: rest,
+    });
+    expect(rest).toStrictEqual([[WORKTREE, [NEW_PAGE], 'origin/main', NAMES]]);
+    expect(stagedOf(mixed)).toStrictEqual([[SOURCE_PATH], [PAGE, NEW_PAGE]]);
+    expect(commitsOf(mixed)).toBe(1);
   });
 
   it('[PGN-34] a red order writes a listed report that the red block names, with no question to git (valid)', async () => {
@@ -767,18 +812,28 @@ describe('the first generation of a file that the plan lists', () => {
       planned: [PAGE],
       writes: [`?? ${PAGE}`, `?? ${NEW_PAGE}`],
     };
-    const first = await finished({ ...script, declared: [PAGE] });
-    const again = await finished({
-      ...script,
-      declared: [PAGE],
-      status: [],
-      diff: SOURCE_PATH,
-      exists: [PAGE_FOLDER],
-    });
-    for (const bench of [first, again]) {
+    const retried = { ...script, status: [], diff: SOURCE_PATH, exists: [PAGE_FOLDER] };
+    const firstRemoved: string[] = [];
+    const first = await finished({ ...script, declared: [PAGE], removed: firstRemoved });
+    const againRemoved: string[] = [];
+    const again = await finished({ ...retried, declared: [PAGE], removed: againRemoved });
+    for (const [bench, removed] of [
+      [first, firstRemoved],
+      [again, againRemoved],
+    ] as const) {
       expect(commandsOf(bench)).toContain(WRITE);
+      expect(removed).toStrictEqual(absolute(PAGE, NEW_PAGE));
+      expect(followUpText(bench)).toContain(WRITE);
       expect(followUpText(bench)).toContain(NEW_PAGE);
     }
+    expect(stagedOf(first)).toStrictEqual([[SOURCE_PATH]]);
+    expect(commitsOf(first)).toBe(1);
+    expect(stagedOf(again)).toStrictEqual([]);
+    expect(commitsOf(again)).toBe(0);
+    const unchanged = await finished(retried);
+    expect(commandsOf(unchanged)).not.toContain(WRITE);
+    expect(stagedOf(unchanged)).toStrictEqual([]);
+    expect(commitsOf(unchanged)).toBe(0);
     const undeclared = await finished({ ...script, exists: [PAGE_FOLDER] });
     expect(commandsOf(undeclared)).not.toContain(WRITE);
     expect(stagedOf(undeclared)).toStrictEqual([[SOURCE_PATH]]);
@@ -791,6 +846,7 @@ describe('the first generation of a file that the plan lists', () => {
       { exists: [PAGE_FOLDER], entries: '' },
       { exists: [PAGE_FOLDER, sibling], entries: entryOf(sibling) },
       { exists: [PAGE_FOLDER], entries: entryOf(PAGE) },
+      { exists: [PAGE_FOLDER, PAGE], entries: `120000 ${BASE} 0\t${PAGE}\0` },
     ];
     for (const each of cases) {
       const bench = await finished({
@@ -843,6 +899,7 @@ describe('the first generation of a file that the plan lists', () => {
         expect(removed).toStrictEqual(absolute(PAGE));
         expect(stagedOf(bench)).toStrictEqual([[SOURCE_PATH]]);
         expect(commitsOf(bench)).toBe(1);
+        expect(followUpText(bench)).toContain(WRITE);
         expect(followUpText(bench)).toContain(told);
       }
     }

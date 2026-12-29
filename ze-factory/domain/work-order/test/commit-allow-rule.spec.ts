@@ -101,7 +101,7 @@ function rulesOf(state: WorkState, commitAllow?: readonly CommitAllowEntry[]): r
   return orderFor(state, commitAllow).rules;
 }
 
-describe('the rule of an allowed file: unit tests generated from this BDD description: Given the list commitAllow of the config, When the order of an issue is built, Then the red and the green order of the listed issue get one more line that names the file and each line to add (CAW-01, CAW-02), the orders of another issue, of a review and of a list with no entry keep their rules (CAW-03, CAW-04), and an entry with no lines or with a guarded path is safe (CAW-05)', () => {
+describe('the rule of an allowed file', () => {
   it('[CAW-01] the rule is one line with the path and the exact text of each line (valid)', () => {
     const [rule = '', ...rest] = commitAllowRulesOf([ENTRY], ISSUE, true);
     expect(rest).toStrictEqual([]);

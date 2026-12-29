@@ -20,6 +20,8 @@ interface Desk {
 function build(lab: Lab): Desk {
   const main = repo(lab, 'main');
   const source = commit(lab, main, '.gitattributes', RULES, 'attributes');
+  const later = `${OTHER} linguist-generated=true generator=api-report gate=api-check\n`;
+  commit(lab, main, '.gitattributes', later, 'other attributes');
   writeFileSync(path.join(main, '.gitattributes'), '');
   return {
     main,
