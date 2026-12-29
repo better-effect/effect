@@ -1,6 +1,7 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report, reportWithSuggestions } from '../support/cases.ts';
+import { BINDING_ROWS, CLASS_ROWS, rewrittenRow } from '../support/builder-rows.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 
 const SPEC = '{ errors: Boom; deps: { db: Db } }';
@@ -60,6 +61,8 @@ const renamed = (name: string): string => `import { op as ${name} } from '@bette
 const MAKE = renamed('make');
 const TWO = "import { op as other, op as make } from '@better-effect/core';";
 const TYPE_FIRST = "import type { op as TypeOp } from '@better-effect/core';";
+const TYPE_OP = "import type { op } from '@better-effect/core';";
+const KIT_MAKE = "import { op as make } from '@better-effect/kit/core';";
 
 const rewrite = (id: string, title: string, code: string, output: string): InvalidCase => ({
   name: `[migrate-gen][T-5241-${id}] ${title}`,
@@ -428,6 +431,43 @@ const invalid: InvalidCase[] = [
       ),
     ),
   ),
+  ...BINDING_ROWS.map((row) => rewrittenRow('[migrate-gen][T-5241-70] [regression]', row)),
+  ...CLASS_ROWS.map((row) => rewrittenRow('[migrate-gen][T-5241-71]', row)),
+  lookAlike(
+    '72',
+    '[regression] a namespace alias of a foreign op is reported',
+    "import * as Foreign from './foreign.ts';",
+    CORE,
+    `namespace Group { import op = Foreign.op; ${outer()} }`,
+  ),
+  rewrite(
+    '73',
+    '[regression] a parameter that hides a type import leaves a fresh name',
+    source(TYPE_OP, around('(op: unknown) {', outer('opOp'))),
+    source(
+      TYPE_OP,
+      around('(op: unknown) {', written('opOp', 'use', `return await use(${inner('opOp')});`)),
+    ),
+  ),
+  rewrite(
+    '74',
+    '[regression] the name of an enclosing function expression hides the import',
+    source(CORE, KIT_MAKE, `const build = function op(f = ${site('make')}) { return f; };`),
+    source(
+      CORE,
+      KIT_MAKE,
+      `const build = function op(f = ${made.slice('const outer = '.length, -1)}) { return f; };`,
+    ),
+  ),
+  {
+    ...lookAlike(
+      '75',
+      '[regression] a hidden value import alone withholds the fix',
+      CORE,
+      `const build = function op(f = ${site('opOp')}) { return f; };`,
+    ),
+    errors: [report('autoGen')],
+  },
 ];
 
 runRuleCases(

@@ -140,4 +140,42 @@ describe('codemod over a directly yielded inline op', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it(
+    '[T-5241-76] a type with the name of the builder keeps the conversion',
+    async () => {
+      const head = lines(
+        "import { op } from '@better-effect/core';",
+        'export function build() {',
+        '  type op = string;',
+        "  const label: op = 'inner';",
+      ).trimEnd();
+      const tail = lines('  return { label, outer };', '}').trimEnd();
+      const sample = lines(
+        "import { Effect } from 'effect';",
+        head,
+        '  const outer = Effect.gen(function* () {',
+        "    return yield* op('inner')(async () => 1);",
+        '  });',
+        tail,
+      );
+      const expected = lines(
+        head,
+        "  const outer = op('outer')(async ({ use }) => {",
+        "    return await use(op('inner')(async () => 1));",
+        '  });',
+        tail,
+      );
+      const dir = await makeProject({
+        'src/sample.ts': sample,
+        'package.json': '{"type":"module"}',
+      });
+      await linkWorkspace(dir, ['core']);
+      expect(await migrate(dir)).toBe(expected);
+      const tsc = [tscPath, '--noEmit', '-p', 'tsconfig.json'];
+      const checked = await realPorts.exec.run(process.execPath, tsc, dir);
+      expect(checked.stdout + checked.stderr).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
