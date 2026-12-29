@@ -5,6 +5,13 @@
 ```ts
 
 import type { Op } from '@better-effect/core';
+import type { Work } from '@better-effect/core';
+
+// @public
+export interface BackgroundOptions {
+    // (undocumented)
+    readonly deadline?: number;
+}
 
 // Warning: (ae-forgotten-export) The symbol "UnsatisfiedLiteralKeys" needs to be exported by the entry point index.d.ts
 //
@@ -49,6 +56,7 @@ export function wire<const F extends FactoryRecord>(factories: F, options?: Wire
 export const WIRE_DEFAULTS: {
     readonly eager: false;
     readonly onBuildFailure: 'retry';
+    readonly backgroundDeadline: 30_000;
 };
 
 // @public
@@ -70,6 +78,8 @@ export interface WireInputError<K> {
 // @public
 export interface WireOptions {
     // (undocumented)
+    readonly background?: BackgroundOptions;
+    // (undocumented)
     readonly eager?: boolean;
     // (undocumented)
     readonly onBuildFailure?: 'retry' | 'keep';
@@ -88,6 +98,10 @@ export type WireResult<F> = [WireProblems<F>] extends [never] ? Wiring<F> : Wire
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
     // (undocumented)
     readonly built: boolean;
+    // (undocumented)
+    readonly shutdown: AbortSignal;
+    // (undocumented)
+    readonly waitUntil: (work: Work) => void;
 }
 
 // (No @packageDocumentation comment for this package)
