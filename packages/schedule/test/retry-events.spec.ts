@@ -32,6 +32,15 @@ type Event = AttemptEvent<string, Trouble>;
 type Options = RetryOptions<string, Trouble>;
 type LooseHook = (event: Event) => unknown;
 
+function isPendingMethod(value: unknown): value is () => unknown {
+  return typeof value === 'function';
+}
+
+function pendingOf(clock: { readonly pending: unknown }): unknown {
+  const pending = clock.pending;
+  return isPendingMethod(pending) ? pending() : pending;
+}
+
 function trouble(n: number): Trouble {
   return { name: 'Trouble', n };
 }
@@ -146,7 +155,7 @@ describe('schedule/retry events', () => {
     const options: Options = { times: 1, policy: () => 250, onAttempt: log.hook };
     const pending = run(retry(target.op, options), {}, { clock });
     await flush();
-    const waits = clock.pending();
+    const waits = pendingOf(clock);
     await driven(clock, pending, DRIVE_STEP);
     expect(log.events[1]).toStrictEqual({
       kind: 'failure',
