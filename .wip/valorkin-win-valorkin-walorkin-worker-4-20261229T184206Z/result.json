@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T184206Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 47: reposts the G18, G03, G12, G16, G23, G24 and G10 group comments unchanged and posts the updated group table. No new pair read, no repository change. G02, G08, G11 and G19 stay open.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
