@@ -29,6 +29,7 @@
     {
       "path": "../test-support/tsconfig.lib.json"
     },
+    { "path": "../generated-paths/tsconfig.lib.json" },
     {
       "path": "../../../ze-factory/support/process-docs/tsconfig.lib.json"
     },
@@ -52,7 +53,6 @@
     },
     { "path": "../changed-files/tsconfig.lib.json" },
     { "path": "../pr-size/tsconfig.lib.json" },
-    { "path": "../generated-paths/tsconfig.lib.json" },
     {
       "path": "../../lint/tsconfig.lib.json"
     }
