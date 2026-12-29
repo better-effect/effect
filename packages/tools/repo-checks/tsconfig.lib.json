@@ -48,6 +48,9 @@
       "path": "../new-package/tsconfig.lib.json"
     },
     {
+      "path": "../lint-rules/tsconfig.lib.json"
+    },
+    {
       "path": "../lint-config/tsconfig.lib.json"
     },
     {

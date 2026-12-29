@@ -1,7 +1,7 @@
 import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { botsOf } from '@better-effect/tools-pick';
 import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { CreatedIssue } from '@better-effect/zf-model';
@@ -130,8 +130,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           body,
         ),
       );
-      const parsed = parseJson(output);
-      const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
+      const row = recordOfJSON(output);
       const id = row === undefined ? undefined : numberField(row, 'id');
       const url = row === undefined ? undefined : textField(row, 'url');
       return id === undefined || url === undefined
