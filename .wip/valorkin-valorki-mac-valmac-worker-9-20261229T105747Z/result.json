@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261229T105747Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on #5541 at f929d62b. One critical plan gap. DL-359 requires the rename trailer, but the approved change.trailers field is rejected by the director. Return #5446 to planning. No product defect found.",
+  "verification": "Reviewed inputs/body-history.json, issue.md, PR and branch data, frozen-diff.md (none), all 15 paths in diff.patch, breaker gates, both export paths and G8. Only the duration moves from open to cooldown. The optional number, frozen 30000 literal, store/key union, wait rounding, single read, trial limit and stored 'open' state remain. inputs/test-report-r1.md confirms the language-service rename and title comparison on f929d62b. test-report-r1-5.md verifies the parent restoration to 4563fee4 and inherited edits. target-runs/r1-3-kit-typecheck.log confirms positive and negative consumer checks on both imports. test-report-r1-4.md confirms both gates reject at 1199 ms with 1 left and admit at 1200. test-report-r1-2.md records 8 doc and 7 copy checks passing. target-runs/r1-7 and r1-9 report 173 and 320 passes, no failures or skips, matching baseline counts in pr.json. Independent baseline requests r1-6 and r1-8 failed at patch application, so no rerun counts. pr-checks.json shows all substantive jobs passed. gate-logs/index.md reports include unchanged schedule API generation, clean-room 0, changed-lint 7 files and 0 findings, lint/typecheck, vocabulary and docs samples. No test weakening, security, budget or behavior defect found. No threads or formal reviews. PR body line 14 and GREEN READY report the missing DL-359 trailer. result.schema.json:61–90 excludes the planned change.trailers. The fix requires a revised plan for director support.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 2 by gpt-6.3-astra"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md"
+    ],
+    "offPath": []
+  }
+}
