@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseRows, scanSpecIDs } from '../src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   COVERAGE_ARGS,
   CORE_ROWS,
@@ -29,7 +29,7 @@ const DEMO_SPEC_PATH = `${DEFAULT_PACKAGES_ROOT}/${DEMO_SPEC}`;
 registerBehaviourHooks();
 
 async function reportIn(text: string): Promise<unknown> {
-  return valueOf(await parseJson(text, 'the JSON report'));
+  return assertOk(await parseJson(text, 'the JSON report'));
 }
 
 function pendingTree(): string {
