@@ -68,7 +68,7 @@ describe('codemod over a single-file Effect command tree', () => {
   );
 
   it(
-    '[migrate-cli][MC-352-1] no Effect command or platform-node import is left (invalid input made clean)',
+    '[migrate-cli][MC-352-1] [regression] no Effect command or platform-node import is left (invalid input made clean)',
     async () => {
       const { first } = await migrate();
       expect(first).not.toContain('effect/cli');

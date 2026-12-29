@@ -46,7 +46,7 @@ describe('lint/migrate-cli-modules', () => {
     expect(Object.keys(entry).toSorted()).toStrictEqual(ENTRY_EXPORTS);
   });
 
-  it('[MCM-02] each of the six modules exists and exports its own names (valid)', async () => {
+  it('[MCM-02] [regression] each of the six modules exists and exports its own names (valid)', async () => {
     expect(missingModules()).toStrictEqual([]);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       expect(Object.keys(await load(name)), name).toStrictEqual(
@@ -55,7 +55,7 @@ describe('lint/migrate-cli-modules', () => {
     }
   });
 
-  it('[MCM-03] the entry and its six modules stay within 400 lines (exceptional)', () => {
+  it('[MCM-03] [regression] the entry and its six modules stay within 400 lines (exceptional)', () => {
     const full = 'line\n'.repeat(MODULE_LINE_LIMIT);
     expect(lineCount(`${full}line\n`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(`${full}line`)).toBe(MODULE_LINE_LIMIT + 1);
@@ -67,7 +67,7 @@ describe('lint/migrate-cli-modules', () => {
     expect(tooLong).toStrictEqual([]);
   });
 
-  it('[MCM-04] the entry depends on the modules and none of them points back (invalid)', () => {
+  it('[MCM-04] [regression] the entry depends on the modules and none of them points back (invalid)', () => {
     const spelling = join(RULES_DIR, 'migrate-cli', 'bindings.ts');
     expect(
       relativeTargets(spelling, "import type { YagniRule } from '../migrate-cli.js';"),
