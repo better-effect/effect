@@ -1508,6 +1508,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/lint-rules/src/**/*.ts",
         "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
