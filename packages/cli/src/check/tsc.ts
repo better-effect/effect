@@ -214,7 +214,7 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
     return byColumn !== 0 ? byColumn : left.code - right.code;
   });
   const unique = sorted.filter((diagnostic, index) => {
-    const prior = sorted.at(index - 1);
+    const prior = sorted[index - 1];
     if (prior === undefined) return true;
     return (
       prior.file !== diagnostic.file ||
