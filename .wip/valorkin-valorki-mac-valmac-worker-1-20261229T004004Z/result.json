@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261229T004004Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 3 of the plan. The test target of the new package depends on ^build and [GP-4074-6] compares that edge. A project folder that cannot be listed gives exit 2 with a message, covered by [GP-4074-13]. The docs-ci-wiring reader is listed and the Base is d2ae64eb.",
+  "verification": "Read: the issue, its comments, the old gate source, nx.json, tools/project.json, both repo-checks tsconfigs, script-io and run-main in the scratch worktree at d2ae64eb. inputs/plan-base-check.txt exited 1 on the saved body with two changed files (#5060, #3619); every planned edit of both still fits. inputs/changed-lint.txt: 1 finding in 4 files, the Loaded union that the move converts. inputs/target-runs/r2-1-tools-generated-paths-test.log at 95e2e047 with the package patch: exit 0, 26 passed (14 moved cases, 12 new), after kernel and core typecheck and build with 0 of 5 from cache. inputs/target-runs/r2-2-tools-changed-lint.log at 95e2e047: exit 0, 3 files, 0 findings, on a reduced patch with stand-ins. Behavior before and after: the 14 moved cases hold the old messages, order and exit codes 0, 1 and 2. The plan table lists each changed public name and signature, the two changed texts, and the one new outcome: an unlistable project folder crashed with exit 1 before and now gives a message and exit 2. Not run: typecheck and full lint of the package with the new folder code, the new line of [GP-4074-6], a run from removed dist folders, the workspace install, both gate commands from a clean build, pnpm check. The first three requests of this run (r1-1 to r1-3) were refused because the patch did not apply.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "work-order.md",
+        "missing": "whether the patch of a run-target request can be the path of a new file in the run folder; the runner reads it as patch text and refused the path"
+      }
+    ]
+  }
+}
