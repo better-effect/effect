@@ -1,7 +1,7 @@
-import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, isRecord } from './ast.ts';
+import type { Scope, SourceCode, Variable } from '@oxlint/plugins';
+import { identifierName, isRecord, nameOrValueOf } from './ast.ts';
 import { declaredVariablesAt, scopeAt } from './node-guards.ts';
-import { importedNames, variableNamed } from './imports.ts';
+import { importedNames } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 const ALIAS_SUFFIX = 'Op';
@@ -54,19 +54,99 @@ export function isEmitted(name: unknown, base: string): boolean {
 
 type ImportStatus = 'unbound' | 'value' | 'type' | 'other';
 
-function importStatus(sourceCode: SourceCode, at: unknown, name: string): ImportStatus {
-  const variable = variableNamed(scopeAt(sourceCode, at), name, (candidate) =>
-    candidate.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type)),
-  );
-  if (variable === undefined) return 'unbound';
-  const definition = variable.defs.find((entry) => !TYPE_DEFINITIONS.has(entry.type));
-  if (definition?.type !== 'ImportBinding') return 'other';
+interface ImportBindingInfo {
+  readonly imported: string;
+  readonly source: string;
+  readonly typeOnly: boolean;
+}
+
+function importBindingInfo(variable: Variable): ImportBindingInfo | undefined {
+  const definition = variable.defs.find((entry) => entry.type === 'ImportBinding');
+  if (definition === undefined) return undefined;
   const specifier: unknown = definition.node;
   const declaration: unknown = definition.parent;
-  if (!isRecord(specifier) || !isRecord(declaration)) return 'other';
-  return specifier['importKind'] === 'type' || declaration['importKind'] === 'type'
-    ? 'type'
-    : 'value';
+  if (
+    !isRecord(specifier) ||
+    specifier['type'] !== 'ImportSpecifier' ||
+    !isRecord(declaration) ||
+    declaration['type'] !== 'ImportDeclaration'
+  ) {
+    return undefined;
+  }
+  const imported = nameOrValueOf(specifier['imported']);
+  const source = isRecord(declaration['source']) ? nameOrValueOf(declaration['source']) : undefined;
+  if (imported === undefined || source === undefined) return undefined;
+  return {
+    imported,
+    source,
+    typeOnly: specifier['importKind'] === 'type' || declaration['importKind'] === 'type',
+  };
+}
+
+function nodeRange(value: unknown): readonly [number, number] | undefined {
+  if (!isRecord(value) || !Array.isArray(value['range'])) return undefined;
+  const [start, end] = value['range'];
+  return typeof start === 'number' && typeof end === 'number' ? [start, end] : undefined;
+}
+
+function rangeContains(outer: unknown, inner: unknown): boolean {
+  const outerRange = nodeRange(outer);
+  const innerRange = nodeRange(inner);
+  return (
+    outerRange !== undefined &&
+    innerRange !== undefined &&
+    outerRange[0] <= innerRange[0] &&
+    innerRange[1] <= outerRange[1]
+  );
+}
+
+function isFunctionNode(value: unknown): value is Record<string, unknown> {
+  return (
+    isRecord(value) &&
+    (value['type'] === 'FunctionDeclaration' ||
+      value['type'] === 'FunctionExpression' ||
+      value['type'] === 'ArrowFunctionExpression')
+  );
+}
+
+function isParameterInitializerScope(scope: Scope, at: unknown): boolean {
+  const block: unknown = scope.block;
+  if (!isFunctionNode(block) || !Array.isArray(block['params'])) return false;
+  return block['params'].some((parameter: unknown) => rangeContains(parameter, at));
+}
+
+function parameterOwner(sourceCode: SourceCode, at: unknown): Record<string, unknown> | undefined {
+  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
+    if (isParameterInitializerScope(scope, at)) return scope.block as Record<string, unknown>;
+  }
+  return undefined;
+}
+
+function importStatus(
+  sourceCode: SourceCode,
+  at: unknown,
+  name: string,
+  ignored: ReadonlySet<Variable> = new Set(),
+): ImportStatus {
+  const owner = parameterOwner(sourceCode, at);
+  const ownerBody = owner?.['body'];
+  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
+    const variable = scope.set.get(name);
+    if (variable === undefined) continue;
+    if (ignored.has(variable)) continue;
+    const valueDefinitions = variable.defs.filter((entry) => !TYPE_DEFINITIONS.has(entry.type));
+    if (valueDefinitions.length === 0) continue;
+    if (
+      (scope.block === owner || scope.block === ownerBody) &&
+      !variable.defs.some((entry) => entry.type === 'Parameter')
+    ) {
+      continue;
+    }
+    const info = importBindingInfo(variable);
+    if (info === undefined) return 'other';
+    return info.typeOnly ? 'type' : 'value';
+  }
+  return 'unbound';
 }
 
 export function isEmittedCallee(sourceCode: SourceCode, callee: unknown, base: string): boolean {
@@ -75,8 +155,35 @@ export function isEmittedCallee(sourceCode: SourceCode, callee: unknown, base: s
   const status = importStatus(sourceCode, callee, name);
   if (status === 'unbound') return isEmitted(name, base);
   if (status !== 'value') return false;
-  const entry = importedNames(sourceCode.ast).get(name);
-  return entry?.imported === base && entry.source.startsWith(BETTER_EFFECT_SCOPE);
+  const variable = visibleImport(sourceCode, callee, name);
+  return (
+    variable?.imported === base &&
+    variable.source.startsWith(BETTER_EFFECT_SCOPE) &&
+    !variable.typeOnly
+  );
+}
+
+function visibleImport(
+  sourceCode: SourceCode,
+  at: unknown,
+  name: string,
+): ImportBindingInfo | undefined {
+  const owner = parameterOwner(sourceCode, at);
+  const ownerBody = owner?.['body'];
+  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
+    const variable = scope.set.get(name);
+    if (variable === undefined) continue;
+    if (
+      (scope.block === owner || scope.block === ownerBody) &&
+      !variable.defs.some((entry) => entry.type === 'Parameter')
+    ) {
+      continue;
+    }
+    const info = importBindingInfo(variable);
+    if (info !== undefined) return info;
+    if (variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return undefined;
+  }
+  return undefined;
 }
 
 export function emittedNameAt(
@@ -85,13 +192,28 @@ export function emittedNameAt(
   call: unknown,
   wrapper: unknown,
 ): string | undefined {
-  const parameters = declaredVariablesAt(sourceCode, wrapper);
+  const wrapperVariables = declaredVariablesAt(sourceCode, wrapper);
+  const parameters = wrapperVariables.filter((variable) =>
+    variable.defs.some((definition) => definition.type === 'Parameter'),
+  );
+  const ignored = new Set(
+    wrapperVariables.filter(
+      (variable) => !variable.defs.some((definition) => definition.type === 'Parameter'),
+    ),
+  );
   const state = { hidden: false };
   const local = importedLocal(sourceCode, name, (candidate) => {
-    const status = importStatus(sourceCode, call, candidate);
+    const status = importStatus(sourceCode, call, candidate, ignored);
     if (status === 'type') return false;
-    if (status === 'value' && !parameters.some((variable) => variable.name === candidate)) {
-      return true;
+    if (status === 'value') {
+      const info = visibleImport(sourceCode, call, candidate);
+      if (
+        info?.imported === name &&
+        info.source.startsWith(BETTER_EFFECT_SCOPE) &&
+        !parameters.some((variable) => variable.name === candidate)
+      ) {
+        return true;
+      }
     }
     state.hidden = true;
     return false;
