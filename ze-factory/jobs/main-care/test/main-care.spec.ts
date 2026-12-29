@@ -205,6 +205,14 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
     expect(rig.logReads).toStrictEqual([1, 2, 3]);
     rig.broken.clear();
     expect(await pass(rig)).toContain('read 23 failed queue runs');
+
+    const again = mainCareKit({ runs: [...old, ...THREE] });
+    for (const { id } of [...old, ...THREE]) again.broken.add(id);
+    await pass(again);
+    await pass(again);
+    for (const { id } of THREE) again.broken.delete(id);
+    expect(await pass(again)).toContain('read 3 failed queue runs');
+    expect(filedIn(again.tracker)).toHaveLength(1);
   });
 
   it('[QFJ-18] the run that was tried last goes to the end of the missed list, so 20 dead logs do not stop a run that failed to read once (exceptional)', async () => {
