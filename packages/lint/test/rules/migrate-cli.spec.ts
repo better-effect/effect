@@ -83,12 +83,11 @@ describe('migrate-cli beside migrate-imports', () => {
   it('[migrate-cli][MC-09][MCS-159] [regression] Flag.Int beside Command.make reports once on the tree and once on each identifier', () => {
     const linter = new Linter();
     const messages = linter.verify(PAIR, registered, FILENAME).map(placeOf);
-    const ordered = messages.toSorted(
-      (left, right) =>
-        left.line - right.line ||
-        left.column - right.column ||
-        String(left.messageId).localeCompare(String(right.messageId)),
-    );
+    const ordered = messages.toSorted((left, right) => {
+      if (left.line !== right.line) return left.line - right.line;
+      if (left.column !== right.column) return left.column - right.column;
+      return String(left.messageId).localeCompare(String(right.messageId));
+    });
 
     expect(linter.verifyAndFix(PAIR, registered, FILENAME).output).toBe(PAIR);
     expect(ordered).toStrictEqual([
