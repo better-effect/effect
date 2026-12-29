@@ -216,7 +216,8 @@
             "MainContext",
             "MainOptions",
             "MainSignal",
-            "runMain"
+            "runMain",
+            "writeConsoleError"
           ],
           "packages/kernel/src/run.ts": ["run"],
           "packages/kernel/src/scope.ts": [
@@ -447,6 +448,7 @@
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -537,6 +539,7 @@
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
@@ -723,7 +726,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -954,6 +958,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -1164,7 +1169,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -1395,6 +1401,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -1470,6 +1477,7 @@
         "ze-factory/apps/tap-bridge/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",
+        "ze-factory/contracts/job/src/**/*.ts",
         "ze-factory/contracts/model/src/**/*.ts",
         "ze-factory/contracts/ports/src/**/*.ts",
         "ze-factory/contracts/session-host/src/**/*.ts",

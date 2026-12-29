@@ -107,14 +107,9 @@ export type {
   HarnessResult,
   MachineInfo,
 } from './harness.ts';
-export {
-  CLI_VERSION,
-  DEFAULT_STAGES,
-  MAPPINGS_HASH_UNAVAILABLE,
-  exitCodeOf,
-  parseUpgradeArgs,
-  upgrade,
-} from './upgrade.ts';
+export { parseUpgradeArgs } from './upgrade/args.ts';
+export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
+export { DEFAULT_STAGES, MAPPINGS_HASH_UNAVAILABLE, upgrade } from './upgrade.ts';
 export type {
   ParsedUpgradeArgs,
   AirlockTransientSemantics,
