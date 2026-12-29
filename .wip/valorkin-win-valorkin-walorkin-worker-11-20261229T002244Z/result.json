@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T002244Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 4 of the #2812 research: group comments, lint issues and dedup issues for G14, G15, G17 and G22, and the new group table. No repository change. Open after this batch: G02, G04, G08, G13, G19, G20, G21.",
+  "verification": "Read the plan, the batch 3 table and the pair spans of G14, G15, G17, G22 at 1c798993. Search reports for G14 (open, closed), G15 and G22 (closed) are empty; those for G15 and G22 (open) and G17 (both) failed on a network timeout. The complete issue comments hold no comment of these four groups, and a group comment comes before any filing. The proposed lint predicates were not run. No spec or check ran.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14-comment.md" },
+    { "kind": "file-issue", "id": "lint14", "title": "feat(lint): a repository rule reports a type that repeats the members of another type in its module", "bodyFile": "bodies/g14-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup14", "title": "refactor(tools): each record shape of the G14 pairs is declared once", "bodyFile": "bodies/g14-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15-comment.md" },
+    { "kind": "file-issue", "id": "lint15a", "title": "feat(lint): local/no-shared-copy covers the path and text helpers of the CLI", "bodyFile": "bodies/g15-lint-a.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "lint15b", "title": "feat(lint): a repository rule reports a fix generator that unwraps its file list by hand", "bodyFile": "bodies/g15-lint-b.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup15", "title": "refactor(cli): the CLI commands use one declaration for each shared step", "bodyFile": "bodies/g15-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17-comment.md" },
+    { "kind": "file-issue", "id": "lint17", "title": "feat(lint): a repository rule reports a session-host case that opens a terminal by hand", "bodyFile": "bodies/g17-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup17", "title": "refactor(tools): the testkits declare each setup step once", "bodyFile": "bodies/g17-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22-comment.md" },
+    { "kind": "file-issue", "id": "lint22", "title": "feat(lint): a repository rule reports a hand-built column layout and names columnsText", "bodyFile": "bodies/g22-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup22", "title": "refactor(tools): the factory apps declare each shared command step once", "bodyFile": "bodies/g22-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
