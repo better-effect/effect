@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261229T104413Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #520 as one numbers-only feedback-worker results file under DL-447. Track the owner’s private run separately and make it a dependency so review waits for evidence. The plan retains the compatibility targets, pairs fresh Workers bundles and proposes latency measurements with spread below 5%.",
+  "verification": "Read #520, its original criteria and owner comment, #512, #406 and #1272. The searches in inputs/search-1*.json and inputs/search-2.json identified no open event for feedback-worker. #3080 covers Stripe only. At 4563fee4f9b5bb107175b5c0a9e7b4bed7c9ad32, docs/architecture/arc42/D1.md confirms DL-447, DL-175, DL-128 and DL-100. G6 QS-52 requires a rerun at or above 5%. Inspected packages/cli/src/bench/workers.ts, packages/cli/src/harness.ts, packages/cli/src/report-workers.ts and packages/cli/src/report.ts for the paired Workers byte fields and fallback counts. No feedback-worker results file was found. Read the Markdown reader and lint scopes. inputs/plan-base-check.txt exited 1 on the old body for a missing Base line. The plan adds the SHA from inputs/measurements.md, numbers all criteria and maps them to review or the full check. inputs/changed-lint.txt reports no existing lintable file. No tests ran on a patch and no pilot outcome is claimed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "pilotrun",
+      "title": "event: owner supplies feedback-worker run 4 measurements for #520",
+      "bodyFile": "bodies/event.md",
+      "labels": [
+        "scope:pilot",
+        "priority:P2"
+      ]
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner",
+      "issue": {
+        "fromEffect": "pilotrun"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "pilotrun"
+      }
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/tracker/outside-events.md",
+        "missing": "The event requires wait:owner but the file does not distinguish creation labels from later label effects. The director rejected wait:owner on creation. The event title supplies kind:tracking and add-label targets the new event."
+      }
+    ]
+  }
+}
