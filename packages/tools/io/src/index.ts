@@ -21,3 +21,4 @@ export {
   writeFile,
 } from './airlocks/io.ts';
 export type { DirectoryEntry, EntryKind } from './airlocks/io.ts';
+export { recordOfJSON } from './record-of-json.ts';

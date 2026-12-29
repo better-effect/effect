@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { GIT_IGNORE_FILE } from '../init/git-ignore.ts';
 import type { PolishResult } from '../polish.ts';
 import { formatFiles } from '../tidy.ts';
 import type { FormatOutcome } from '../tidy.ts';
@@ -23,7 +24,8 @@ const formatPresent = (run: Run, files: Iterable<string>): Op<void> =>
 
 export const formatChanged = (run: Run): Op<void> =>
   op('formatChanged')(async (ctx): Promise<void> => {
-    await ctx.use(formatPresent(run, run.changed));
+    const formattable = [...run.changed].filter((file) => file !== GIT_IGNORE_FILE);
+    await ctx.use(formatPresent(run, formattable));
   });
 
 export function keptRounds(result: PolishResult): PolishResult['rounds'] {
