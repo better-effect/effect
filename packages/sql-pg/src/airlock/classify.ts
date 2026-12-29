@@ -2,45 +2,24 @@ import { settleSync } from '@better-effect/core';
 import { CommitOutcomeUnknown, ConnectionFailed, ConstraintViolation } from './failures.ts';
 import { DatabaseError, DatabaseTimeout, Deadlock } from './failures.ts';
 import { SerializationFailure, UniqueViolation } from './failures.ts';
-import type { ClassifyOptions, ConstraintKind, DatabaseFailure } from './failures.ts';
+import { mssqlClassOf, mssqlRestVerdict, mssqlVerdict } from './mssql.ts';
+import {
+  CHECK,
+  CONNECTION,
+  DEADLOCK,
+  EXCLUSION,
+  FOREIGN_KEY,
+  NOT_NULL,
+  OTHER_CONSTRAINT,
+  SERIALIZATION,
+  TIMEOUT,
+  TRIGGER,
+  UNIQUE,
+} from './verdict.ts';
+import { nameIn, otherVerdict, ownValue, textOf, verdictOf } from './verdict.ts';
+import type { Rule, Verdict } from './verdict.ts';
+import type { ClassifyOptions, DatabaseFailure } from './failures.ts';
 import type { DatabaseFailureFields } from './failures.ts';
-
-type Verdict =
-  | { readonly tag: 'UniqueViolation'; readonly code?: string; readonly constraint?: string }
-  | {
-      readonly tag: 'ConstraintViolation';
-      readonly kind: ConstraintKind;
-      readonly code?: string;
-      readonly constraint?: string;
-    }
-  | {
-      readonly tag: 'Deadlock' | 'SerializationFailure' | 'DatabaseTimeout';
-      readonly code?: string;
-    }
-  | { readonly tag: 'ConnectionFailed' | 'DatabaseError'; readonly code?: string };
-
-type Rule =
-  | { readonly tag: 'ConstraintViolation'; readonly kind: ConstraintKind }
-  | {
-      readonly tag:
-        | 'UniqueViolation'
-        | 'Deadlock'
-        | 'SerializationFailure'
-        | 'DatabaseTimeout'
-        | 'ConnectionFailed';
-    };
-
-const UNIQUE: Rule = Object.freeze({ tag: 'UniqueViolation' });
-const DEADLOCK: Rule = Object.freeze({ tag: 'Deadlock' });
-const SERIALIZATION: Rule = Object.freeze({ tag: 'SerializationFailure' });
-const TIMEOUT: Rule = Object.freeze({ tag: 'DatabaseTimeout' });
-const CONNECTION: Rule = Object.freeze({ tag: 'ConnectionFailed' });
-const FOREIGN_KEY: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'foreign-key' });
-const NOT_NULL: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'not-null' });
-const CHECK: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'check' });
-const EXCLUSION: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'exclusion' });
-const TRIGGER: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'trigger' });
-const OTHER_CONSTRAINT: Rule = Object.freeze({ tag: 'ConstraintViolation', kind: 'other' });
 
 const POSTGRES_CODES: ReadonlyMap<string, Rule> = new Map<string, Rule>([
   ['23505', UNIQUE],
@@ -163,32 +142,6 @@ const MESSAGE_PREFIXES: readonly (readonly [string, Rule])[] = Object.freeze([
   Object.freeze<[string, Rule]>(['CHECK constraint failed: ', CHECK]),
 ]);
 
-function ownValue(source: unknown, key: string): unknown {
-  if (typeof source !== 'object' || source === null) return undefined;
-  const read = settleSync((): unknown => Object.getOwnPropertyDescriptor(source, key)?.value);
-  return read.kind === 'ok' ? read.value : undefined;
-}
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-function nameIn(value: unknown): string | undefined {
-  return typeof value === 'string' ? textOf(value.trim()) : undefined;
-}
-
-function verdictOf(rule: Rule, code: string | undefined, constraint?: string): Verdict {
-  const coded = code === undefined ? {} : { code };
-  const named = constraint === undefined ? {} : { constraint };
-  if (rule.tag === 'ConstraintViolation') return { ...rule, ...coded, ...named };
-  if (rule.tag === 'UniqueViolation') return { ...rule, ...coded, ...named };
-  return { ...rule, ...coded };
-}
-
-function otherVerdict(code: string): Verdict {
-  return { tag: 'DatabaseError', code };
-}
-
 function protocolVerdict(code: string | undefined): Verdict | undefined {
   if (code?.startsWith(MYSQL_PROTOCOL_PREFIX) !== true) return undefined;
   const rule = MYSQL_PROTOCOL_CODES.get(code);
@@ -298,18 +251,48 @@ function messageVerdict(error: unknown): Verdict | undefined {
   return verdictOf(rule, undefined, rule === UNIQUE ? uniqueNameOf(error) : undefined);
 }
 
-function driverErrorOf(thrown: unknown): unknown {
-  const wrapped = ownValue(thrown, 'cause');
-  if (wrapped === undefined) return thrown;
-  const named = ownValue(thrown, 'name') === 'DrizzleQueryError';
-  const shaped =
-    typeof ownValue(thrown, 'query') === 'string' &&
-    typeof ownValue(ownValue(thrown, 'params'), 'length') === 'number';
-  return named || shaped ? wrapped : thrown;
+const SEEN_FIELDS: readonly string[] = Object.freeze([
+  'name',
+  'message',
+  'code',
+  'number',
+  'constraint',
+  'errno',
+  'sqlState',
+  'sqlMessage',
+  'errcode',
+  'rawCode',
+  'extendedCode',
+  'cause',
+  'query',
+  'params',
+]);
+
+interface DriverError {
+  readonly cause: unknown;
+  readonly seen: Readonly<Record<string, unknown>>;
 }
 
-function fieldsOf(cause: unknown, code: string | undefined): DatabaseFailureFields {
-  const message = textOf(ownValue(cause, 'message'));
+function seenIn(source: unknown): DriverError {
+  const fields = Object.fromEntries(SEEN_FIELDS.map((key) => [key, ownValue(source, key)]));
+  const seen = { ...fields, className: mssqlClassOf(source, fields['name']) };
+  return { cause: source, seen };
+}
+
+function driverErrorOf(thrown: unknown): DriverError {
+  const outer = seenIn(thrown);
+  const { cause, name, query, params } = outer.seen;
+  if (cause === undefined || cause === thrown) return outer;
+  const shaped = typeof query === 'string' && typeof ownValue(params, 'length') === 'number';
+  return name === 'DrizzleQueryError' || shaped ? seenIn(cause) : outer;
+}
+
+function fieldsOf(
+  cause: unknown,
+  seen: Readonly<Record<string, unknown>>,
+  code: string | undefined,
+): DatabaseFailureFields {
+  const message = textOf(seen['message']);
   return {
     cause,
     ...(message === undefined ? {} : { message }),
@@ -325,8 +308,8 @@ function lostConnectionOf(fields: DatabaseFailureFields, commitSent: boolean): D
   return commitSent ? new CommitOutcomeUnknown(fields) : new ConnectionFailed(fields);
 }
 
-function failureOf(cause: unknown, verdict: Verdict, commitSent: boolean): DatabaseFailure {
-  const fields = fieldsOf(cause, verdict.code);
+function failureOf(error: DriverError, verdict: Verdict, commitSent: boolean): DatabaseFailure {
+  const fields = fieldsOf(error.cause, error.seen, verdict.code);
   switch (verdict.tag) {
     case 'UniqueViolation':
       return new UniqueViolation({ ...fields, ...constraintOf(verdict.constraint) });
@@ -351,13 +334,29 @@ function failureOf(cause: unknown, verdict: Verdict, commitSent: boolean): Datab
   }
 }
 
-/** The failure for what a Postgres, MySQL or SQLite driver threw; it never throws itself. @see https://better-effect.dev/api/sql-pg/toDatabaseFailure */
+function commitSentIn(options: ClassifyOptions | undefined): boolean {
+  const sent = settleSync(() => options?.commitSent);
+  return sent.kind !== 'ok' || sent.value === true;
+}
+
+function restVerdict(seen: unknown): Verdict | undefined {
+  return isSqliteError(seen) ? undefined : mssqlRestVerdict(seen);
+}
+
+function verdictIn(seen: unknown): Verdict {
+  return (
+    mssqlVerdict(seen) ??
+    mysqlVerdict(seen) ??
+    sqliteVerdict(seen) ??
+    socketVerdict(seen) ??
+    postgresVerdict(seen) ??
+    restVerdict(seen) ??
+    messageVerdict(seen) ?? { tag: 'DatabaseError' }
+  );
+}
+
+/** The failure for what a Postgres, MySQL, SQLite or SQL Server driver threw; it never throws itself. @see https://better-effect.dev/api/sql-pg/toDatabaseFailure */
 export function toDatabaseFailure(thrown: unknown, options?: ClassifyOptions): DatabaseFailure {
   const error = driverErrorOf(thrown);
-  const verdict = mysqlVerdict(error) ??
-    sqliteVerdict(error) ??
-    socketVerdict(error) ??
-    postgresVerdict(error) ??
-    messageVerdict(error) ?? { tag: 'DatabaseError' };
-  return failureOf(error, verdict, options?.commitSent === true);
+  return failureOf(error, verdictIn(error.seen), commitSentIn(options));
 }
