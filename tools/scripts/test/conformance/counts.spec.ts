@@ -18,6 +18,12 @@ interface CountSite {
 const COUNT_SITES: readonly CountSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    parameter: 'maxBatch',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     parameter: 'capacity',
     provedIn: 'packages/cache/test/counts.spec.ts',
@@ -38,13 +44,43 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
   },
   {
     packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'failureThreshold',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
+    exportName: 'breaker',
+    parameter: 'halfOpenTrials',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
     exportName: 'retry',
     parameter: 'times',
     provedIn: 'packages/schedule/test/counts.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Channel.tryReceiveAll',
+    parameter: 'max',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
 ]);
 
-const NO_COUNT_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync', 'test', 'wire']);
+const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
+  'config',
+  'schema',
+  'sql-pg',
+  'test',
+  'wire',
+]);
 
 const BAD_COUNTS: readonly (readonly [string, unknown])[] = Object.freeze([
   ['0', 0],

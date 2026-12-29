@@ -65,7 +65,7 @@ The transaction travels in a per-client context service keyed by a counter, so t
 
 Query builders roll back when the callback throws. An op reports expected failures as values, so the one thing a recipe has to add is "a typed failure also rolls back, and comes out typed". This is what the assumed `transaction(body)` helper does (Q-C29-01), written out by hand for one op:
 
-```ts
+```ts reference
 import { NamedError, op, run, type Op } from '@better-effect/core';
 import type { Kysely } from 'kysely';
 

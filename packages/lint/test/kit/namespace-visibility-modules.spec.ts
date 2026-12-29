@@ -29,6 +29,7 @@ const READER_EXPORTS: readonly string[] = [
   'GLOBAL_HOLDERS',
   'chainResult',
   'globalRoots',
+  'isErased',
   'isWriteOnly',
   'memberOn',
   'unwrapped',

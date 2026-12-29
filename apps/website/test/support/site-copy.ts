@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, globSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const SITE_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -6,6 +6,8 @@ const REPOSITORY_ROOT = path.resolve(SITE_ROOT, '../..');
 const TEMPORARY_ROOT = path.join(SITE_ROOT, '.tmp');
 const SITE_FOLDER = 'apps/website';
 const RULES_FILE = 'docs/rules/lint-rules.md';
+const PACKAGES_FOLDER = 'packages';
+const API_PAGES = `${PACKAGES_FOLDER}/*/docs/*.md`;
 const ASTRO = 'astro';
 const PROJECT_ENTRIES: readonly string[] = [
   'astro.config.ts',
@@ -23,6 +25,7 @@ type Build = (config: {
 export interface SiteCopy {
   readonly root: string;
   readonly rulesFile: string;
+  readonly packagesDir: string;
 }
 
 export interface SiteCopies {
@@ -51,7 +54,10 @@ export function createSiteCopies(prefix: string): SiteCopies {
       }
       const rulesFile = path.join(room, RULES_FILE);
       cpSync(path.join(REPOSITORY_ROOT, RULES_FILE), rulesFile);
-      return { root, rulesFile };
+      for (const page of globSync(API_PAGES, { cwd: REPOSITORY_ROOT })) {
+        cpSync(path.join(REPOSITORY_ROOT, page), path.join(room, page));
+      }
+      return { root, rulesFile, packagesDir: path.join(room, PACKAGES_FOLDER) };
     },
     removeAll: () => {
       for (const room of rooms) rmSync(room, { recursive: true, force: true });

@@ -198,7 +198,7 @@ describe('factory board state and filter: unit tests generated from this BDD des
         6,
         SWEEP_LOG,
         'valorkin',
-        'JOB LEASE job=nap holder=a/b/c model=m vendor=v lease-until=2026-12-21T19:13:03Z run=none',
+        'JOB LEASE job=Nap holder=a/b/c model=m vendor=v lease-until=2026-12-21T19:13:03Z run=none',
         '2026-12-21T10:05:00Z',
       ),
       comment(

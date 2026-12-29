@@ -45,6 +45,10 @@ describe('site keys of a schema check that can throw', () => {
     expect(rowOf('Schema.makeFilter')?.semantics).toStrictEqual([]);
   });
 
+  it('[CT-1235-1] the row of a check that can throw names the deviation DV-47 @DL-132', () => {
+    expect(rowOf(CHECK_KEY)?.deviations).toStrictEqual(['DV-47']);
+  });
+
   it('[CT-17] a throwing message wins over the member named by the source text', () => {
     expect(THROWING_IDS.filter((id) => !MESSAGE_KEY_WINS.has(id))).toStrictEqual([]);
     const text = 'Schema.makeFilter<string>(isEmail);';

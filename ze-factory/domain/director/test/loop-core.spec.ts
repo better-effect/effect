@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import type { DirectorEnd } from '../src/loop.ts';
+import type { DirectorEnd } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
 import { TICK_MS } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
@@ -108,7 +108,7 @@ async function stop(held: Bed): Promise<void> {
   await held.driven.until(() => held.driven.end() !== undefined);
 }
 
-describe('loop server id: unit tests generated from this BDD description: Given a loop that reads the herdr-core id in its setup, When the id changes, disappears or cannot be read between two ticks, Then the loop reads it again at each tick, writes it to the state, names the change in an event, hands the new id to the steps and keeps the old id while Herdr does not answer', () => {
+describe('loop server id', () => {
   it('[ADSV-01] a new server id is written to the state, named in an event and given to the next order (valid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);

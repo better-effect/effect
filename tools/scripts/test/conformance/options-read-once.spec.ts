@@ -17,6 +17,12 @@ interface OptionSite {
 const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'cache',
+    exportName: 'batch',
+    field: 'key, maxBatch, window',
+    provedIn: 'packages/cache/test/batch.spec.ts',
+  },
+  {
+    packageName: 'cache',
     exportName: 'memo',
     field: 'key, capacity',
     provedIn: 'packages/cache/test/options-read-once.spec.ts',
@@ -51,9 +57,21 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   },
   {
     packageName: 'schedule',
+    exportName: 'breaker',
+    field: 'failureThreshold, open, halfOpenTrials, store, key',
+    provedIn: 'packages/schedule/test/breaker-options.spec.ts',
+  },
+  {
+    packageName: 'schedule',
     exportName: 'retry',
     field: 'retryOnError, retryIf, policy, delay',
     provedIn: 'packages/schedule/test/options-read-once.spec.ts',
+  },
+  {
+    packageName: 'sql-pg',
+    exportName: 'toDatabaseFailure',
+    field: 'commitSent',
+    provedIn: 'packages/sql-pg/test/classify.spec.ts',
   },
   {
     packageName: 'test',
@@ -68,14 +86,32 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
     provedIn: 'packages/test/test/fake-ids.spec.ts',
   },
   {
+    packageName: 'test',
+    exportName: 'fakeRandom',
+    field: 'seed',
+    provedIn: 'packages/test/test/fake-random.spec.ts',
+  },
+  {
     packageName: 'wire',
     exportName: 'wire',
     field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'gate',
+    field: 'startOpen',
+    provedIn: 'packages/sync/test/gate.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    field: 'overflow, handOff',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
 ]);
 
-const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['schema', 'sync']);
+const NO_OPTION_PACKAGES: readonly string[] = Object.freeze(['config', 'schema']);
 
 const quick = op('quick')(async () => {
   await Promise.resolve();
