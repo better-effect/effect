@@ -175,4 +175,15 @@ describe('sync/topic close', () => {
     await expect(read).resolves.toBeUndefined();
     expect(await rest(slow)).toStrictEqual([1]);
   });
+
+  it('[topic:15] a later discard refuses the publish that waited at the close', async () => {
+    const hub = topic<number>(1);
+    using sub = hub.subscribe();
+    put(hub, [1]);
+    const waiting = hub.publish(2);
+    expect(hub.close()).toBe(true);
+    expect(hub.close({ discard: true })).toBe(false);
+    await expect(waiting).resolves.toBe(false);
+    expect(await rest(sub)).toStrictEqual([]);
+  });
 });

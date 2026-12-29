@@ -41,8 +41,21 @@ export const bareSignal = async (): Promise<void> => {
   await made.publish(1, signal);
 };
 
+export const bareReadSignal = async (): Promise<void> => {
+  // @ts-expect-error -- [topic:14] [regression] receive takes options, not a bare signal
+  await made.subscribe().receive(signal);
+};
+
+export const bareBatchSignal = (): void => {
+  // @ts-expect-error -- [topic:14] [regression] tryReceiveAll takes options, not a bare signal
+  made.subscribe().tryReceiveAll(signal);
+};
+
 // @ts-expect-error -- [topic:14] [regression] a topic has no peek
 export const readPeek = (): unknown => made.peek;
+
+// @ts-expect-error -- [topic:14] [regression] a subscription has no peek
+export const readSubscriptionPeek = (): unknown => made.subscribe().peek;
 
 // @ts-expect-error -- [topic:14] [regression] a subscription cannot publish
 export const readPublish = (): unknown => made.subscribe().publish;

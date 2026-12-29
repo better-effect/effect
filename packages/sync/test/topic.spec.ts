@@ -181,6 +181,16 @@ describe('sync/topic', () => {
         }),
       ),
     ).toBe(boom);
+    expect(
+      thrownNow(() =>
+        hub.close({
+          get reason(): string {
+            return panic(boom);
+          },
+          discard: true,
+        }),
+      ),
+    ).toBe(boom);
     expect([hub.closed, hub.closeReason, sub.size]).toStrictEqual([false, undefined, 1]);
     reads.length = 0;
     const closing = {
@@ -285,7 +295,7 @@ describe('sync/topic', () => {
   });
 
   it('[B-TxPubSub-coreconc05-05] a publish waits until the full subscription reads', async () => {
-    const hub = topic<number>(2);
+    const hub = topic<number>(2, { replay: 1 });
     using sub = hub.subscribe();
     put(hub, [1, 2]);
     const third = hub.publish(3);
@@ -295,6 +305,8 @@ describe('sync/topic', () => {
     await expect(sub.receive()).resolves.toBe(1);
     await expect(third).resolves.toBe(true);
     expect(sub.tryReceiveAll()).toStrictEqual([2, 3]);
+    using late = hub.subscribe();
+    expect(late.tryReceiveAll()).toStrictEqual([3]);
   });
 
   it('[B-TxPubSub-coreconc05-06] drop refuses the new message and slide the oldest', async () => {
