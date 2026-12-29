@@ -208,15 +208,11 @@ describe('kernel/fake-clock', () => {
     const clock = fakeClock({ now: 5_000 });
     const timers = trackTimers();
     try {
-      let isDone = false;
-      const sleeping = early(
-        clock.sleep(0).then(() => {
-          isDone = true;
-        }),
-      );
+      const log: string[] = [];
+      const sleeping = early(record(clock, 0, log, 'woke'));
       expect(clock.pending()).toEqual([]);
       await flush();
-      expect(isDone).toBe(true);
+      expect(log).toEqual(['woke']);
       await sleeping;
       expect(timers.created()).toBe(0);
     } finally {
