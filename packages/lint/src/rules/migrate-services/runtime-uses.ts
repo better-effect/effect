@@ -3,8 +3,9 @@ import type { ESTree, SourceCode } from '@oxlint/plugins';
 import { asNode, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
+import { unwrapped } from '../../kit/local-binding.ts';
 import { runtimeExitReads } from './runtime-exit.ts';
-import { directMemberFindings, memberFinding } from './runtime-member.ts';
+import { directMemberFindings, memberFinding, slotOf } from './runtime-member.ts';
 import type { RuntimeFinding } from './runtime-member.ts';
 import { movesIntoWrapper } from './runtime-operand.ts';
 import { runWrapperErrors } from './run-wrapper-errors.ts';
@@ -106,10 +107,10 @@ function runOptionsText(
 }
 
 function wrapperText(sourceCode: SourceCode, name: string, spec: string, effect: string): string {
-  const use = name === 'use' ? emittedName(sourceCode, 'use') : 'use';
+  const provideName = emittedName(sourceCode, 'provide');
+  const use = name === 'use' || provideName === 'use' ? emittedName(sourceCode, 'use') : 'use';
   const context = use === 'use' ? '{ use }' : `{ use: ${use} }`;
   const opName = emittedName(sourceCode, 'op');
-  const provideName = emittedName(sourceCode, 'provide');
   return `${opName}${spec}()(async (${context}) => ${use}(${provideName}(${effect}, await ${use}(${name}))))`;
 }
 
@@ -238,6 +239,18 @@ function isPlainMemberOf(member: NodeRecord, node: NodeRecord): boolean {
   );
 }
 
+function callOfMember(member: NodeRecord): NodeRecord | undefined {
+  let callee: NodeRecord = member;
+  for (let parent = parentOf(callee); parent !== undefined; parent = parentOf(callee)) {
+    if (unwrapped(parent) !== unwrapped(callee)) break;
+    callee = parent;
+  }
+  const call = parentOf(callee);
+  return call?.['type'] === 'CallExpression' && unwrapped(call['callee']) === unwrapped(member)
+    ? call
+    : undefined;
+}
+
 function memberUses(
   file: RuntimeFile,
   name: string,
@@ -260,7 +273,23 @@ function referenceUses(
   if (member === undefined) return BLOCKED_USE;
   if (isNonReference(node, member)) return NO_USES;
   if (isPlainMemberOf(member, node)) return memberUses(file, name, member, clockOptions);
-  return { ...BLOCKED_USE, findings: directMemberFindings(node) };
+  const slot = slotOf(node);
+  const actualMember = parentOf(slot.node);
+  const call =
+    actualMember?.['type'] === 'MemberExpression' && actualMember['object'] === slot.node
+      ? callOfMember(actualMember)
+      : undefined;
+  const exitFindings =
+    actualMember?.['type'] === 'MemberExpression' &&
+    call !== undefined &&
+    identifierName(actualMember['property']) === 'runPromiseExit'
+      ? runtimeExitReads(file.sourceCode, call, file.bindings).unrecognised.map((read) => ({
+          node: read,
+          messageId: 'fallbackExitUsage' as const,
+          data: {},
+        }))
+      : [];
+  return { ...BLOCKED_USE, findings: [...directMemberFindings(node), ...exitFindings] };
 }
 
 function variableAt(file: RuntimeFile, node: unknown, name: string): unknown {
