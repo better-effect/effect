@@ -257,6 +257,48 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-cli][MC-19] an inline handler with no parameter is called with no object',
+    code: lines(FLAG_IMPORT, "const app = Command.make('app', {}, () => { paint(); });"),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => { paint(); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(appHandler(), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-19] a handler identifier bound to a function with no parameter is called with no object',
+    code: lines(
+      FLAG_IMPORT,
+      'const paint = () => {};',
+      "const app = Command.make('app', {}, paint);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const paint = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof paint>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(paint(), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-19] [regression] an unbound handler identifier keeps the config object',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, paint);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      "const app = (deps: Deps<ReturnType<typeof paint>>) => defineCommand({ meta: { name: 'app' }, args: { color: { type: 'boolean', default: false } }, run: ({ args }) => runMain(paint({ color: args.color }), { deps }) });",
+    ),
+  },
+  {
     name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
     code: lines(
       FLAG_IMPORT,
