@@ -8,7 +8,7 @@ A point in time is a number of epoch milliseconds, just like the result of `Date
 
 ## Durations
 
-A duration is a number of milliseconds. Write five minutes as `5 * 60_000`. Both `sleep` and `timeout` wait on the clock of the run, so a fake clock controls both.
+A duration is a number of milliseconds. Write five minutes as `5 * 60_000`. Both `sleep` and `timeout` wait on the clock of the run, so a fake clock controls both. An abort of the run ends the wait of `sleep`. The example passes `signal` to show this in the call, as the lint rule `forward-signal` asks.
 
 ```ts
 import { strict as assert } from 'node:assert';
@@ -17,8 +17,8 @@ import { assertOk, fakeClock } from '@better-effect/test';
 
 const REMINDER_DELAY = 5 * 60_000;
 
-const sendReminder = op('sendReminder')(async ({ now, sleep }) => {
-  await sleep(REMINDER_DELAY);
+const sendReminder = op('sendReminder')(async ({ now, signal, sleep }) => {
+  await sleep(REMINDER_DELAY, { signal });
   return now();
 });
 
@@ -36,14 +36,16 @@ better-effect never needs `Temporal`, and some runtimes do not have it. If your 
 
 ## Random numbers
 
-`random()` returns a number from 0 up to, but not including, 1. Use it for a sample, a shuffle or jitter. In a test, pass `fakeRandom({ seed })`. The same seed gives the same numbers in each run with the same version of `@better-effect/test`. The numbers can change between releases, so do not snapshot them.
+`random()` returns a number from 0 up to, but not including, 1. Use it for a sample, a shuffle or jitter. In a test, pass `fakeRandom({ seed })`. The same seed gives the same numbers in each run with the same version of `@better-effect/test`. The numbers can change between releases, so do not snapshot them. An op body that waits for nothing returns its value with `Promise.resolve`.
 
 ```ts
 import { strict as assert } from 'node:assert';
 import { op, run } from '@better-effect/core';
 import { assertOk, fakeRandom } from '@better-effect/test';
 
-const drawThree = op('drawThree')(async ({ random }) => [random(), random(), random()]);
+const drawThree = op('drawThree')(async ({ random }) =>
+  Promise.resolve([random(), random(), random()]),
+);
 
 const first = assertOk(await run(drawThree, {}, { random: fakeRandom({ seed: 'draw' }) }));
 const second = assertOk(await run(drawThree, {}, { random: fakeRandom({ seed: 'draw' }) }));
@@ -62,7 +64,7 @@ import type { IdSource } from '@better-effect/core';
 import { assertOk } from '@better-effect/test';
 
 const makeToken = op<{ deps: { ids: IdSource } }>('makeToken')(async ({ deps }) =>
-  deps.ids.randomBytes(32),
+  Promise.resolve(deps.ids.randomBytes(32)),
 );
 
 const token = assertOk(await run(makeToken, { ids: cryptoIds }));
