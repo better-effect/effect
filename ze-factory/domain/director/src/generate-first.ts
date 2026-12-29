@@ -71,8 +71,19 @@ export function oneExists(
   });
 }
 
-function plannedFor(writes: GeneratorOutput, planned: readonly string[]): readonly string[] {
-  return planned.filter((file) => isOutput(writes, file));
+const GENERATED_VALUES: readonly string[] = Object.freeze(['true', 'set']);
+const NO_NAME_VALUES: readonly string[] = Object.freeze(['', 'set', 'unset', 'unspecified']);
+const SHOWN_PATHS = 10;
+
+function plannedFor(a: ActInput, writes: GeneratorOutput): readonly string[] {
+  const planned = a.order.plannedFiles ?? [];
+  return planned.filter((file) => !file.endsWith('/') && isOutput(writes, file));
+}
+
+function declares(attribute: string, value: string): boolean {
+  return attribute === 'linguist-generated'
+    ? GENERATED_VALUES.includes(value)
+    : !NO_NAME_VALUES.includes(value);
 }
 
 function declared(settingText: string, files: readonly string[]): boolean | undefined {
@@ -84,8 +95,7 @@ function declared(settingText: string, files: readonly string[]): boolean | unde
         (setting) =>
           setting.path === file &&
           setting.attribute === attribute &&
-          setting.value !== 'unspecified' &&
-          setting.value !== 'unset',
+          declares(attribute, setting.value),
       ),
     ),
   );
@@ -97,7 +107,7 @@ export function isFirstRun(a: ActInput, run: GeneratorRun): boolean {
     run.command[1] === 'nx' &&
     run.command[2] === 'run' &&
     FIRST_TARGET.test(run.command[3] ?? '') &&
-    outputList(run.writes).every((output) => listedSafely(output, a.order.plannedFiles ?? []))
+    outputList(run.writes).every((output) => listedSafely(output, plannedFor(a, run.writes)))
   );
 }
 
@@ -115,7 +125,7 @@ export type FirstLook =
 export function firstLook(a: ActInput, path: string, run: GeneratorRun): Op<FirstLook> {
   return op('generated-first-look')(async (inner) => {
     if (!isFirstRun(a, run)) return { kind: 'none' };
-    const planned = plannedFor(run.writes, a.order.plannedFiles ?? []);
+    const planned = plannedFor(a, run.writes);
     if (planned.length === 0) return { kind: 'none' };
     if (a.order.state !== 'red') return { kind: 'first' };
 
@@ -154,9 +164,25 @@ function broken(command: string, why: string): Outcome {
   return { kind: 'broken', notes: [`The director ran \`${command}\`, but ${why}.`] };
 }
 
+function recordsOnlyIn(text: string, other: string): readonly string[] {
+  const known = new Set(other.split('\0'));
+  return text.split('\0').filter((record) => !known.has(record));
+}
+
+function indexChange(before: string, after: string): string {
+  const records = [...recordsOnlyIn(before, after), ...recordsOnlyIn(after, before)];
+  const tabbed = records.filter((record) => record.includes('\t'));
+  const paths = [...new Set(tabbed.map((record) => record.slice(record.indexOf('\t') + 1)))];
+  if (paths.length === 0) return 'the index changed';
+  const shown = paths.slice(0, SHOWN_PATHS).map((each) => JSON.stringify(each));
+  const rest = paths.length - SHOWN_PATHS;
+  const more = rest > 0 ? ` and ${String(rest)} more` : '';
+  return `the index changed for ${shown.join(', ')}${more}`;
+}
+
 function safetyProblem(command: string, before: Snapshot, after: Snapshot): Outcome | undefined {
   if (after.index !== before.index) {
-    return broken(command, `the index changed from ${before.index} to ${after.index}`);
+    return broken(command, indexChange(before.index, after.index));
   }
   const lost = before.status.filter((line) => !after.status.includes(line));
   if (lost.length > 0) {
@@ -183,7 +209,7 @@ function outputResult(
   readonly missing: readonly string[];
   readonly ok: boolean;
 } {
-  const planned = plannedFor(run.writes, a.order.plannedFiles ?? []);
+  const planned = plannedFor(a, run.writes);
   const written = changed.filter((file) => isOutput(run.writes, file));
   const extra = changed.filter((file) => !planned.includes(file));
   const missing = planned.filter((file) => !written.includes(file));
@@ -200,11 +226,11 @@ function mismatchNote(
   extra: readonly string[],
   missing: readonly string[],
 ): string {
-  const why =
-    extra.length > 0
-      ? `it wrote unplanned path ${extra.join(', ')}`
-      : `it did not write ${missing.join(', ')}`;
-  return `The director ran \`${command}\`, but ${why}.`;
+  const why = [
+    ...(extra.length > 0 ? [`it wrote unplanned path ${extra.join(', ')}`] : []),
+    ...(missing.length > 0 ? [`it did not write ${missing.join(', ')}`] : []),
+  ];
+  return `The director ran \`${command}\`, but ${why.join(' and ')}.`;
 }
 
 function outputFailureNote(
@@ -281,14 +307,16 @@ export function firstMade(
     readonly run: GeneratorRun;
     readonly batch: boolean;
     readonly make: Op<Made, StateError>;
+    readonly slot: string;
   },
 ): Op<Outcome, StateError> {
   return op<{ errors: StateError }>('generated-first-made')(async (inner) => {
-    const { path, run, batch, make } = input;
+    const { path, run, batch, make, slot } = input;
     const command = run.command.join(' ');
     const before = await inner.use(snapshotOf(a, path));
     if (before === undefined) return FAILED;
     const result = await inner.use(make);
+    if (a.d.stopped(slot)) return FAILED;
     const after = await inner.use(snapshotOf(a, path));
     if (after === undefined) return FAILED;
     const problem = safetyProblem(command, before, after);
