@@ -18,7 +18,7 @@ const INVALID_PAIR_MESSAGE = 'breaker needs a store and a key together, or neith
  */
 export type BreakerOptions = {
   readonly failureThreshold?: number;
-  readonly open?: number;
+  readonly cooldown?: number;
   readonly halfOpenTrials?: number;
 } & (
   | { readonly store?: undefined; readonly key?: undefined }
@@ -31,7 +31,7 @@ export type BreakerOptions = {
  */
 export const BREAKER_DEFAULTS = Object.freeze({
   failureThreshold: 5,
-  open: 30_000,
+  cooldown: 30_000,
   halfOpenTrials: 1,
 } as const);
 
@@ -45,16 +45,16 @@ export class CircuitOpen extends NamedError('CircuitOpen')<{
   readonly message?: string;
 }> {}
 
-function limitsOf(failureThreshold: number, open: number, halfOpenTrials: number): Limits {
+function limitsOf(failureThreshold: number, cooldown: number, halfOpenTrials: number): Limits {
   if (!isPositiveSafeInteger(failureThreshold)) {
     return panic(new RangeError(INVALID_THRESHOLD_MESSAGE));
   }
   if (!isPositiveSafeInteger(halfOpenTrials)) {
     return panic(new RangeError(INVALID_TRIALS_MESSAGE));
   }
-  if (!isNonNegativeFinite(open)) return panic(new RangeError(INVALID_OPEN_MESSAGE));
-  const trialLimit = Math.max(open, BREAKER_DEFAULTS.open);
-  return { failureThreshold, open, halfOpenTrials, trialLimit };
+  if (!isNonNegativeFinite(cooldown)) return panic(new RangeError(INVALID_OPEN_MESSAGE));
+  const trialLimit = Math.max(cooldown, BREAKER_DEFAULTS.cooldown);
+  return { failureThreshold, cooldown, halfOpenTrials, trialLimit };
 }
 
 function gateOf(
@@ -93,12 +93,12 @@ export function breaker(
 ): <A, E, R>(target: Op<A, E, R>) => Op<A, E | CircuitOpen, R> {
   const {
     failureThreshold = BREAKER_DEFAULTS.failureThreshold,
-    open = BREAKER_DEFAULTS.open,
+    cooldown = BREAKER_DEFAULTS.cooldown,
     halfOpenTrials = BREAKER_DEFAULTS.halfOpenTrials,
     store,
     key,
   } = options;
-  const gate = gateOf(store, key, limitsOf(failureThreshold, open, halfOpenTrials));
+  const gate = gateOf(store, key, limitsOf(failureThreshold, cooldown, halfOpenTrials));
   return <A, E, R>(target: Op<A, E, R>): Op<A, E | CircuitOpen, R> =>
     withEnvironment<A, E | CircuitOpen, R>(async (deps, ctx, rc) => {
       rc.signal.throwIfAborted();
