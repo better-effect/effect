@@ -10,8 +10,8 @@ import {
   sampleIssue,
 } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
+import { boardIssue, value } from '@better-effect/zf-jobs/testkit';
 import { takeIntake } from '../src/intake-take.ts';
-import { boardIssue, value } from '../src/testkit/index.ts';
 
 function trackers(issues: readonly IssueSnapshot[]): {
   readonly must: FakeTracker;

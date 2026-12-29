@@ -9,7 +9,7 @@ import {
   sampleIssue,
 } from '@better-effect/zf-testkit';
 import { takeIntake } from '../src/intake-take.ts';
-import { boardIssue, value } from '../src/testkit/index.ts';
+import { boardIssue, value } from '@better-effect/zf-jobs/testkit';
 
 const MARKER = 'PLAN READY round=1 planner=octo/mbp/w1 model=claude-opus-5-6';
 

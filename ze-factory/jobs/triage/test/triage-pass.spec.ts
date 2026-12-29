@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
 import type { DirectorConfig, Flags } from '@better-effect/zf-model';
 import { SAMPLE_TIME, sampleIssue, sampleSlot } from '@better-effect/zf-testkit';
-import { passPortsOf } from '../src/pass-ports.ts';
+import { passPortsOf } from '@better-effect/zf-jobs/testkit';
 import { INTAKE_ABOUT, INTAKE_MISSING } from '../src/intake-pass.ts';
-import { triageJob } from '../src/triage-job.ts';
-import { seamRig } from './support/seam-rig.ts';
-import { boardIssue, jobNode, jobSlot, jobWorld, value } from '../src/testkit/index.ts';
+import { triageJob } from '../src/index.ts';
+import { triageRig } from './support/triage-kit.ts';
+import { boardIssue, jobNode, jobSlot, jobWorld, value } from '@better-effect/zf-jobs/testkit';
 
 const P1 = ['priority:P1'];
 const PASS = {
@@ -31,7 +31,7 @@ function rigOf({ director = {}, issues = { 2: P1 }, limitsText, flags = {} }: Ri
   });
   const node = jobNode(world, jobSlot('triage'));
   const text = limitsText === undefined ? {} : { limitsText };
-  const rig = seamRig(node, { director, flags, ...text });
+  const rig = triageRig(node, { director, flags, ...text });
   rig.sim.board.issues = labels.map(([number, names]) => boardIssue(number, names));
   const ports = passPortsOf(rig.ports, {
     self: { slot: 'mbp-triage', job: 'triage', agentId: 'octo/mbp/mbp-triage' },
