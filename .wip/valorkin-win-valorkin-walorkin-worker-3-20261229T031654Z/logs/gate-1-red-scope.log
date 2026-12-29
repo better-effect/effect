@@ -1,0 +1,10 @@
+RED scope (DL-423): allowed by the approved red-files list of #4074:
+packages/tools/generated-paths/package.json
+packages/tools/generated-paths/project.json
+packages/tools/generated-paths/rstest.config.ts
+packages/tools/generated-paths/tsconfig.json
+packages/tools/generated-paths/tsconfig.lib.json
+packages/tools/generated-paths/tsconfig.spec.json
+packages/tools/repo-checks/tsconfig.spec.json
+tools/project.json
+RED scope (Q42, Q43): all files changed since 9549998 are in scope
