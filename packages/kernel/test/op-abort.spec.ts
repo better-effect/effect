@@ -3,14 +3,17 @@ import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
 import type { Clock, RunContext } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
+import { abortController } from './support/abort-controller.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
+import { trackTimers } from './support/host-timers.ts';
 import { early, flush, flushAll, settledPlain, throwNow, untilAborted } from './support/ops.ts';
 import { settledProbe } from './support/unhandled.ts';
-import { NONE, NotFound } from './support/op-fixtures.ts';
+import { NotFound } from './support/op-fixtures.ts';
+import { callWith } from './support/call.ts';
 
 function abortable(): AbortController {
-  return new AbortController();
+  return abortController();
 }
 
 describe('core/op', () => {
@@ -27,7 +30,7 @@ describe('core/op', () => {
       await gate.promise;
       return ctx.use(sub);
     });
-    const running = main(NONE, { signal: controller.signal });
+    const running = callWith(main, { signal: controller.signal });
     const outcome = settledPlain(main, { signal: controller.signal });
     controller.abort(reason);
     gate.resolve(undefined);
@@ -46,7 +49,7 @@ describe('core/op', () => {
       await ctx.sleep(1000);
       return 1;
     });
-    const running = main(NONE, { signal: controller.signal, clock });
+    const running = callWith(main, { signal: controller.signal, clock });
     controller.abort(reason);
     gate.resolve(undefined);
     await expect(running).rejects.toBe(reason);
@@ -150,7 +153,7 @@ describe('core/op', () => {
     await flushAll(TURNS);
   };
 
-  it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
+  it('[new] [regression] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
     await withGate(async (gate) => {
       let finished = false;
       const main = op('main')(async () => {
@@ -159,7 +162,7 @@ describe('core/op', () => {
         return 'released';
       });
       const controller = abortable();
-      const running = main(NONE, { signal: controller.signal });
+      const running = callWith(main, { signal: controller.signal });
       const state = settledProbe(running);
       await flush();
       controller.abort('stop');
@@ -171,7 +174,7 @@ describe('core/op', () => {
     });
   }, 5000);
 
-  it('[new] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
+  it('[new] [regression] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
     await withGate(async (gate) => {
       const lateFailure = new Error('late failure');
       const callController = abortable();
@@ -180,7 +183,7 @@ describe('core/op', () => {
         await gate.promise;
         return throwNow(lateFailure);
       });
-      const calling = early(rejecting(NONE, { signal: callController.signal }));
+      const calling = early(callWith(rejecting, { signal: callController.signal }));
       const settling = settledPlain(rejecting, {
         signal: settleController.signal,
       });
@@ -300,7 +303,7 @@ describe('core/op', () => {
       await ctx.sleep(75);
       return 1;
     });
-    expect(await main(NONE, { clock, signal: controller.signal })).toEqual(ok(1));
+    expect(await callWith(main, { clock, signal: controller.signal })).toEqual(ok(1));
     expect(calls).toHaveLength(1);
     expect(calls[0]?.ms).toBe(75);
     const options = calls[0]?.options;
@@ -309,41 +312,35 @@ describe('core/op', () => {
     expect(Reflect.get(Object(options), 'signal')).toBe(controller.signal);
   });
 
-  it('[new] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
+  it('[new] [regression] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
     const timeouts = (): number =>
       process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
-    const realSetTimeout = globalThis.setTimeout;
-    let aborted = false;
-    let timersAfterAbort = 0;
-    globalThis.setTimeout = Object.assign((...args: Parameters<typeof setTimeout>) => {
-      if (aborted) timersAfterAbort += 1;
-      return realSetTimeout(...args);
-    }, realSetTimeout);
+    const timers = trackTimers();
     try {
       const before = timeouts();
       const controller = abortable();
       const main = op('main')(async (ctx) => untilAborted(ctx.signal));
       const settling = settledPlain(main, { signal: controller.signal });
       await flush();
-      aborted = true;
+      const createdBeforeAbort = timers.created();
       controller.abort('halt');
       expect(await settling).toEqual({ kind: 'aborted', reason: 'halt' });
-      expect(timersAfterAbort).toBe(0);
+      expect(timers.created() - createdBeforeAbort).toBe(0);
       expect(timeouts()).toBe(before);
       expect(abortListenerCount(controller.signal)).toBe(0);
     } finally {
-      globalThis.setTimeout = realSetTimeout;
+      timers.restore();
     }
   }, 5000);
 
-  it('[new] an op whose body never touches its signal pays no abort bookkeeping', async () => {
+  it('[new] [regression] an op whose body never touches its signal pays no abort bookkeeping', async () => {
     const controller = abortable();
     const main = op('main')(async () => Promise.resolve(5));
-    expect(await main(NONE, { signal: controller.signal })).toEqual(ok(5));
+    expect(await callWith(main, { signal: controller.signal })).toEqual(ok(5));
     expect(abortListenerCount(controller.signal)).toBe(0);
   });
 
-  it('[S-core-09] ten thousand sequential waits leave no abort listeners', async () => {
+  it('[S-core-09] [regression] ten thousand sequential waits leave no abort listeners', async () => {
     const warnings: unknown[] = [];
     const onWarning = (warning: unknown): void => {
       warnings.push(warning);
@@ -360,7 +357,7 @@ describe('core/op', () => {
         }
         return 'done';
       });
-      const running = main(NONE, { signal: controller.signal, clock });
+      const running = callWith(main, { signal: controller.signal, clock });
       const state = settledProbe(running);
       while (!state.isDone()) {
         await clock.advance(0);

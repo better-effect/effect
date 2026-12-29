@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, run } from '@better-effect/kernel';
-import type { Clock } from '@better-effect/kernel';
+import { DEFAULT_SIGNAL, err, ok, run } from '@better-effect/kernel';
+import type { Clock, RunContext } from '@better-effect/kernel';
+import { linkAbort } from '@better-effect/kernel/internal';
 import { TrackerError } from '@better-effect/zf-model';
 import type { ItemChange, ItemEvents } from '@better-effect/zf-ports';
 import { FEED_NOTE_EVERY_MS, FEED_REST_MS, changeFeed, sinceOf } from '../src/change-feed.ts';
@@ -15,10 +16,18 @@ function stampOf(at: number): string {
 
 async function untilAborted(signal: AbortSignal | null | undefined): Promise<never> {
   const { promise, reject } = Promise.withResolvers<never>();
-  signal?.addEventListener('abort', () => {
-    reject(new Error('aborted'));
-  });
-  return promise;
+  const child = {
+    signal: signal ?? DEFAULT_SIGNAL,
+    abort: () => {
+      reject(new Error('aborted'));
+    },
+  };
+  const unlink = linkAbort(signal ?? undefined, child);
+  try {
+    return await promise;
+  } finally {
+    unlink();
+  }
 }
 
 interface World {
@@ -56,16 +65,19 @@ function rigOf() {
     config: { enabled: true, everySeconds: 15, maxAgeSeconds: 600 },
     now: () => world.now,
     port: {
-      itemsSince: (since) => async (_deps, ctx) => {
-        world.asked.push(since);
-        if (world.hang) await untilAborted(ctx?.signal);
-        if (world.down) return err(DOWN);
-        const rows: ItemChange[] = [...world.rows].map(([number, updatedAt]) => ({
-          number,
-          updatedAt,
-        }));
-        return ok({ rows, whole: world.whole });
-      },
+      itemsSince:
+        (since) =>
+        async (...args) => {
+          const ctx: RunContext | undefined = args.at(-1);
+          world.asked.push(since);
+          if (world.hang) await untilAborted(ctx?.signal);
+          if (world.down) return err(DOWN);
+          const rows: ItemChange[] = [...world.rows].map(([number, updatedAt]) => ({
+            number,
+            updatedAt,
+          }));
+          return ok({ rows, whole: world.whole });
+        },
       newestEvents: () => async () => {
         world.eventReads += 1;
         return Promise.resolve(world.eventsDown ? err(DOWN) : ok(world.events));

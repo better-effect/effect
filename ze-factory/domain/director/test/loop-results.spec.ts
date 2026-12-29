@@ -66,13 +66,13 @@ function rigOf(input: RigInput = {}): Rig {
       },
       finishRun: () => {
         finished.push(parts.clock.now());
-        return async (given, ctx) => {
+        return async (...args) => {
           await patchSlot(parts.cell, SAMPLE_SLOT, (record) => ({
             ...record,
             phase: 'free',
             run: null,
-          }))(given, ctx);
-          return done({ kind: 'no-run' as const })(given, ctx);
+          }))(...args);
+          return done({ kind: 'no-run' as const })(...args);
         };
       },
       claimForFreeSlots: ({ now }) => {
@@ -231,22 +231,19 @@ describe('result watch: unit tests generated from this BDD description: Given a 
     expect(rig.finished).toHaveLength(1);
   });
 
-  it('[RWA-08] an event during a slow watch runs a second watch when the first ends (valid)', async () => {
-    const slow: { open: (() => void) | undefined; count: number } = { open: undefined, count: 0 };
+  it('[RWA-08] [regression] an event during a slow watch runs a second watch when the first ends (valid)', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const slow = { count: 0 };
+    const keep = done<WatchOutcome>({ kind: 'keep', memory: WATCH_MEMORY, lastActivityAt: 0 });
     const rig = rigOf({
       steps: {
-        watchSlot: () => async (given, ctx) => {
-          slow.count += 1;
-          if (slow.count === 1) {
-            await new Promise<void>((resolve) => {
-              slow.open = resolve;
-            });
-          }
-          return done<WatchOutcome>({ kind: 'keep', memory: WATCH_MEMORY, lastActivityAt: 0 })(
-            given,
-            ctx,
-          );
-        },
+        watchSlot:
+          () =>
+          async (...args) => {
+            slow.count += 1;
+            if (slow.count === 1) await held.promise;
+            return keep(...args);
+          },
       },
     });
     await rig.settle();
@@ -255,7 +252,7 @@ describe('result watch: unit tests generated from this BDD description: Given a 
     rig.change();
     await rig.settle();
     expect(slow.count).toBe(1);
-    slow.open?.();
+    held.resolve(undefined);
     await rig.settle();
     expect(slow.count).toBe(2);
   });

@@ -153,9 +153,9 @@ function expectRegionClean(key: string, expectedErrors: number): void {
 const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
   ['[new] NamedError classes have literal tags, typed fields and read-only fields', 'tagged', 3],
   [
-    '[new] op shape, inference of value, errors and deps, and the plain function shape',
+    '[regression] op shape, inference of value, errors and deps, and the plain function shape',
     'op-shape',
-    1,
+    0,
   ],
   ['[new] declared errors are checked for fail and use', 'fail-use', 2],
   ['[new] declared deps are checked for use and in the body', 'deps', 3],
@@ -188,7 +188,7 @@ const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
   ],
   ['[new] types infer without any in the library constraints', 'any-op', 0],
   [
-    '[new] two structurally identical op types from different declarations interoperate',
+    '[regression] two structurally identical op types from different declarations interoperate',
     'interop',
     0,
   ],

@@ -8,7 +8,8 @@ import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { flush, settledPlain } from '../../kernel/test/support/ops.ts';
+import { flush, settledPlain, throwNow } from '../../kernel/test/support/ops.ts';
+import { callWith } from '../../kernel/test/support/call.ts';
 
 const readDeps = (): Op<string, never, { tag: string }> =>
   op<{ deps: { tag: string } }>('readDeps')(async ({ deps }) => Promise.resolve(deps.tag));
@@ -330,6 +331,22 @@ describe('core/provide', () => {
     }>('inner')(({ fail }) => fail('bad'));
     const result = await run(provide(inner, { tag: 'A' }));
     expect(result).toStrictEqual({ kind: 'failure', error: 'bad' });
+  });
+
+  it('[PC-053:10] a provided field wins over a deps getter that is read once', async () => {
+    let reads = 0;
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return reads === 1 ? { a: 'outer', b: 'outer' } : throwNow(new Error('second read'));
+      },
+    });
+
+    const result = await callWith(provide(copyDeps(), { b: 'inner' }), options);
+
+    expect(result).toStrictEqual({ kind: 'ok', value: { a: 'outer', b: 'inner' } });
+    expect(reads).toBe(1);
   });
 
   it("[B-Effect-coreconc01-95] building a provided op runs nothing and each run starts from the caller's deps", async () => {

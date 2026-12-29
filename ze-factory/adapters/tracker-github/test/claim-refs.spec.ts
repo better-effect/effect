@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { ok, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
 import type { TrackerError } from '@better-effect/zf-model';
@@ -51,7 +51,7 @@ function refused(message: string, inBody = false): ExecOutput {
 
 async function outcome<A>(made: Op<A, TrackerError>): Promise<string> {
   const time: Clock = { now: () => START, sleep: async () => Promise.resolve() };
-  const result = await made({}, { clock: time });
+  const result = await runOp(made, {}, { clock: time });
   if (result.kind === 'ok') return `ok:${String(result.value)}`;
   return result.kind === 'failure' ? `failure:${result.error.class}` : result.kind;
 }

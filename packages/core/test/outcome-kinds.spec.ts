@@ -7,6 +7,8 @@ import type { Result } from '../../kernel/src/result.ts';
 import type { Op, SleepOptions } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { asOp, callWith } from '../../kernel/test/support/call.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
   abortAware,
   defectOf,
@@ -14,6 +16,7 @@ import {
   failing,
   failureOf,
   flush,
+  onAbort,
   reasonOf,
   returning,
   settledPlain,
@@ -214,7 +217,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc02-07] settle is always asynchronous and never rejects for defects or aborts', async () => {
     const thrown = new Error('E');
-    const first = settle(throwing(thrown))({}, {});
+    const first = callWith(settle(throwing(thrown)), {});
     expect(first).toBeInstanceOf(Promise);
     expect(await first).toStrictEqual({
       kind: 'ok',
@@ -222,10 +225,25 @@ describe('core/outcome', () => {
     });
 
     const controller = abortController();
-    const second = settle(abortAware())({}, { signal: controller.signal });
+    const release = deferred<undefined>();
+    const target = asOp<undefined>(async (options) => {
+      const { signal } = options ?? {};
+      const aborted = deferred<undefined>();
+      if (signal !== undefined) {
+        onAbort(signal, () => {
+          aborted.resolve(undefined);
+        });
+      }
+      await Promise.race([aborted.promise, release.promise]);
+      return signal?.aborted === true
+        ? { kind: 'aborted', reason: signal.reason }
+        : { kind: 'ok', value: undefined };
+    });
+    const second = callWith(settle(target), { signal: controller.signal });
     expect(second).toBeInstanceOf(Promise);
     await flush();
     controller.abort('stop');
+    release.resolve(undefined);
     const result = await second;
     expect(result.kind === 'ok').toBe(true);
     expect(result).toStrictEqual({

@@ -53,16 +53,18 @@ function sending(leaseMs: number) {
   const parts: ReturnType<typeof build> = build({
     claimForFreeSlots: claimOnce(sampleClaimed()),
     startBeat: slowBeat(calls, () => parts),
-    prepareOrder: () => async (given, ctx) => {
-      const leaseUntil = new Date(parts.clock.now() + leaseMs).toISOString();
-      await run(
-        patchSlot(parts.cell, SAMPLE_SLOT, (record) => ({
-          ...record,
-          run: sampleRun({ leaseUntil }),
-        })),
-      );
-      return done(ORDERED)(given, ctx);
-    },
+    prepareOrder:
+      () =>
+      async (...args) => {
+        const leaseUntil = new Date(parts.clock.now() + leaseMs).toISOString();
+        await run(
+          patchSlot(parts.cell, SAMPLE_SLOT, (record) => ({
+            ...record,
+            run: sampleRun({ leaseUntil }),
+          })),
+        );
+        return done(ORDERED)(...args);
+      },
     sendOrder: () => {
       calls.push('send');
       return done({ kind: 'waiting' as const, why: 'test' });

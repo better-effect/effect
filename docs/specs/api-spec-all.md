@@ -2849,7 +2849,7 @@ sequenceDiagram
   participant D as deps (wire)
   participant X as onShutdown
   RM->>OS: on(SIGINT/SIGTERM)
-  RM->>O: op(deps, { signal: root })
+  RM->>O: op({ deps, signal: root })
   OS-->>RM: SIGTERM (first)
   RM->>O: root.abort(AbortError "Received SIGTERM")
   O-->>RM: settles (cleanup ran with live deps)
@@ -3037,7 +3037,7 @@ export type RunMainArgs<A, E, R> = {} extends R
  *
  * Order of events (S-node-01 … S-node-12):
  * 1. Listeners for `signals` are installed; a root `AbortController` is created.
- * 2. The op runs once: `op(deps, { signal: root.signal })`.
+ * 2. The op runs once: `op({ deps, signal: root.signal })`.
  * 3. The first listened-for signal aborts the root signal with a `DOMException` named
  *    `AbortError` whose message names the signal. The op winds down through its own cleanup
  *    while the deps are still alive (⚑ D-25 / Q-B-coreconc02-09). A second signal ends the
@@ -3077,7 +3077,7 @@ Type-check (`check.sh`): see §10.
 
 ### 4.1 Running and shutting down
 
-- **S-node-01** **One run, one root signal.** `runMain(op, deps, options)` installs a listener for each of `options.signals` (default SIGINT and SIGTERM), creates a root `AbortController`, then calls `op(deps, { signal: root.signal })` exactly once. The listeners are in place before the op starts, so a signal that arrives during the op's first synchronous step is caught. Only `signal` is set on the run context: clock and random are core's defaults (S-core-30, S-core-31); `runMain` creates no async context (⚑ D-38 / Q-P06-01, S-core-57). B: B-ManagedRuntime-coreconc02-03.
+- **S-node-01** **One run, one root signal.** `runMain(op, deps, options)` installs a listener for each of `options.signals` (default SIGINT and SIGTERM), creates a root `AbortController`, then calls `op({ deps, signal: root.signal })` exactly once. The listeners are in place before the op starts, so a signal that arrives during the op's first synchronous step is caught. Only `signal` is set on the run context: clock and random are core's defaults (S-core-30, S-core-31); `runMain` creates no async context (⚑ D-38 / Q-P06-01, S-core-57). B: B-ManagedRuntime-coreconc02-03.
 - **S-node-02** **The first signal starts a graceful shutdown.** The first listened-for signal aborts the root signal with a `DOMException` named `AbortError` whose message names the signal (`"Received SIGTERM"`). `runMain` then waits for the op to settle, with no deadline of its own: the op's `finally` blocks, `await using` disposals, `resource` releases and the scopes' exits (Q-API-core-04 re-decided 29 Nov evening: abort (DL-28): children still running are aborted, then awaited; `onExit: 'join'` waits for them) all run while the deps are still alive, so cleanup that borrows from a pool still works. Events of the reference test: `['request cleanup: ok', 'pool closed']` (⚑ D-25 / Q-B-coreconc02-09). A run started from the root signal that never ends on its own ends `aborted` before the deps are disposed. B: B-ManagedRuntime-coreconc02-03.
 - **S-node-03** **The second signal ends the process.** A second listened-for signal (of any listened name) received before `runMain` has finished calls `process.exit(signalExitBase + n)` for that signal at once: no report, no disposal, no `onShutdown`. A first signal that arrives after the op has already settled (while disposal or `onShutdown` runs) does not force anything: shutdown is already under way, and that signal counts as the first. ⚑ Q-API-adapter-node-04 (recommended here, not decided).
 - **S-node-04** **Never rejects.** The op's ending is read as a `Result` with the rules of `settle` (S-core-12, S-core-13): `ok`, `failure` (same failure object), `defect` (same thrown value, `errors` kept), `aborted` (the root signal's reason). `runMain` itself resolves to the exit code in every case; a defect of the op never becomes an unhandled rejection.
@@ -6773,11 +6773,11 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 
 | Type exports | Contract | Upstream rows replaced |
 |---|---|---|
-| `Op<A, E, R>` | The op type: `(deps: R, ctx?: RunOptions) => Promise<Result<A, E>>` ⚑ D-36 | 12: ai-docs/51_http-server/fixtures/server/Users (2), Effect (2), ai/Tool (1), … |
+| `Op<A, E, R>` | The op type: `(...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]) => Promise<Result<A, E>>` ⚑ D-36 | 12: ai-docs/51_http-server/fixtures/server/Users (2), Effect (2), ai/Tool (1), … |
 | `Result<A, E>`, `Ok<A>`, `Err<E>` | The one result type (DL-62): the plain-data union `{ kind: 'ok' | 'failure' | 'defect' | 'aborted' }` that `run` resolves to and that `settle` and `task.done` report; `Ok` and `Err` name its first two kinds; the list of secondary endings is `errors` (DL-46) ⚑ D-01 (field names) | 0 |
 | `Idempotent` | The marker type of `idempotent(op)`: `{ readonly idempotent: true }` (DL-48) | 0 |
 | `ValueOf<O>`, `ErrorOf<O>`, `Deps<O>` | Parts of an op type (N-C08-03) | 18: eventlog/Event (4), Effect (3), http-api/HttpApiEndpoint (3), … |
-| `RunOptions`, `Clock`, `RunArgs<R>` | Second argument of an op call; time source; argument list of `run` | 0 |
+| `RunOptions`, `Clock`, `RunArgs<R>` | Context fields of `CallOptions`; time source; argument list of `run` | 0 |
 | `OpSpec`, `SpecErrors<S>`, `SpecDeps<S>`, `OpContext<E, R>`, `SleepOptions` | Spec and body-context types | 0 |
 | `NamedError<Name>`, `NamedErrorConstructor<Name>` | Instance and constructor shapes of `NamedError` | 0 |
 | `Scope<E, R>`, `Task<A, E>`, `SpawnOptions`, `ScopeOptions` | Scope handle, child handle, spawn options, scope options (`onExit`, `abandonAfter`) ⚑ D-38 | 0 |
@@ -6950,7 +6950,7 @@ export interface Clock {
 }
 
 /**
- * Second argument of an op call and third argument of `run`. Every field has a default:
+ * The context fields of `CallOptions` and the third argument of `run`. Every field has a default:
  * `signal` = a signal that never aborts, `clock` = the real clock (`Date.now`, timers,
  * `performance.now`), `random` = `Math.random`.
  *
@@ -6994,7 +6994,7 @@ export interface CallOptions<R> extends RunOptions {
   readonly deps?: R;
 }
 
-/** Shipped today: `(deps, ctx?)`. This section is the DL-136 target; #454 builds it. */
+/** One options object per call: `op({ deps, signal })` (DL-136). */
 export interface Op<A, E = never, R = {}> {
   (...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]): Promise<Result<A, E>>;
 }
@@ -7866,7 +7866,7 @@ Words used below: an op **ends** `ok`, in a **typed failure**, in a **defect**, 
 - **S-core-05** **Defects keep their original object.** A value thrown by the body (before or after its first `await`), by a `finally` block, or by a user callback given to a combinator (`map`, `mapError`, a handler, an `airlock` classifier) is a defect. Inside an op it travels as a rejection of the op's promise with that same value: never wrapped, never copied, native `stack` intact, so `try`/`finally`, `using` and debuggers see a plain throw. `run` captures it and resolves to `{ kind: 'defect', defect }` with the same object (DL-27: `run` never rejects). The call itself never throws synchronously. A body that succeeded but whose `finally` throws ends as a defect, not `ok`. `settle` reports it the same way inside a body.
   - Decided: DL-27 (29 Nov evening): never throws, one runner; supersedes DL-07.
   - Tested by: B-Cause-coreconc01-05; B-Effect-coreconc01-{01, 74, 84}; B-Effect-coreconc02-02; B-SchemaParser-schema05-03.
-  - Note: B-Effect-coreconc01-01 says "`run` never rejects". Since DL-27 that is literally true: the defect is a result kind of `run`. The earlier reading ("never throws synchronously, the promise rejects") now describes a bare op call `op(deps, ctx)` and what a body sees through `use`.
+  - Note: B-Effect-coreconc01-01 says "`run` never rejects". Since DL-27 that is literally true: the defect is a result kind of `run`. The earlier reading ("never throws synchronously, the promise rejects") now describes a bare op call `op({ ...ctx, deps })` and what a body sees through `use`.
 - **S-core-06** **Stack safety.** Recursion through `use` costs one promise per level and never grows the call stack: an op that `use`s itself until a timeout stops it, `map` nested 100 000 deep, and 20 000 nested recovery or settle-and-rethrow layers all complete without a stack overflow.
   - ⚑ D-36 / Q-U-P02-07; Q-API-core-11 (new): no hidden yield in `use` (recommended, not decided).
   - Tested by: B-Effect-coreconc01-{72, 74, 90}.
@@ -8606,7 +8606,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-08 | Should a task handle offer an abortable wait? `task.done` is a plain promise. | No new member in 1.0; `await task.done` inside the scope is enough because the scope's own abort ends the child | `task.join` as an op (`await use(task.join)`): abort-aware and re-raises the child's failure; +1 member |
 | Q-API-core-09 | Value of `DEFAULT_RELEASE_DEADLINE_MS`, and can it be overridden per run (CC-15 says per call and per run)? | 30 000 ms; per call through `releaseDeadline`; no per-run override in 1.0 | A per-run override needs a `RunOptions` field for defaults |
 | Q-API-core-10 | Empty input of `race` and `any` | A defect (`RangeError`): it is misuse (DL-27) | Never settles, like `Promise.race([])`; or `any([])` fails like `Promise.any([])` |
-| Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub(deps, ctx)` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
+| Q-API-core-11 | Does `use` ever yield to the macrotask queue on its own? B-Effect-coreconc01-72 stops an endless `use` recursion with `timeout`, which needs a timer to fire. D-61 / Q-B-coreconc03-09 says the library yields "inside its own loops". | No. `await use(sub)` costs what `await sub({ ...ctx, deps })` costs (DL-01, QG-09); a loop written by the application that never waits starves timers as any `async` loop does, and the docs say so. The yield of D-61 applies to `repeat` and stream loops | A counter in `use` that calls `scheduler.yield()` every N completions that did not wait: the statement holds as written, at a cost on every `use` and with a hidden reordering point |
 
 | Q-API-core-12 (**closed 30 Nov, DL-62 / Q-P3-31**) | `OpFailure` was what the removed throwing runner threw. Does it stay a core export? | **No: removed.** An edge that has to throw uses `unwrap`, which throws the typed failure itself | — |
 | Q-API-core-13 (**closed 3 Dec, DL-201 / Q121**) | How does the op end when the transient tries are used up? | **A typed failure:** the last classified failure, `err(last)`. It is part of the airlock's failure type, exactly like `retry()`; no defect and no wrapper | — (decided) |
@@ -9041,7 +9041,7 @@ flowchart TD
   X --> S
   C --> S
   A --> S
-  S --> O["op(deps, { ...ctx, otelContext: withSpan }) inside context.with(withSpan, …)"]
+  S --> O["op({ ...ctx, deps, otelContext: withSpan }) inside context.with(withSpan, …)"]
   O --> E["observe the ending (settle): ok / failure / defect / aborted"]
   E --> T["set status and attributes by ending; record exceptions"]
   T --> Z["span.end(); then settle exactly as the op did"]

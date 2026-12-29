@@ -2,15 +2,16 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { Op, RunContext } from '../src/types.ts';
+import type { Op } from '../src/types.ts';
 import { unreachable } from '../src/unreachable.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { flush, settledPlain, throwNow } from './support/ops.ts';
 import { NONE, NotFound } from './support/op-fixtures.ts';
+import { asOp, callWith } from './support/call.ts';
 
 describe('core/op', () => {
-  it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
+  it('[B-Effect-coreconc02-01] [regression] building an op and calling a factory runs nothing', () => {
     let counter = 0;
     const factory = (x: number) =>
       op('factory')(async () => {
@@ -19,10 +20,10 @@ describe('core/op', () => {
       });
     const built = factory(1);
     expect(counter).toBe(0);
-    const wrapped: Op<number, never, object> = async (deps, ctx) => {
-      const result = await built(deps, ctx);
+    const wrapped = asOp(async (options) => {
+      const result = await callWith(built, options);
       return result.kind === 'ok' ? ok(result.value + 1) : result;
-    };
+    });
     expect(typeof wrapped).toBe('function');
     expect(counter).toBe(0);
   });
@@ -118,19 +119,26 @@ describe('core/op', () => {
     const clock = manualClock();
     const random = (): number => 0.5;
     let seenDeps: object | undefined;
-    const sub = async (
-      received: { tag: string },
-      ctx?: RunContext,
-    ): Promise<Result<readonly [string, boolean, boolean], never>> => {
-      seenDeps = received;
-      return Promise.resolve(
-        ok([received.tag, ctx?.clock === clock, ctx?.random === random] as const),
-      );
-    };
+    let seenOptions: unknown;
+    const sub = asOp<readonly [string, boolean, boolean], never, { tag: string }>(
+      async (options) => {
+        seenDeps = options?.deps;
+        seenOptions = options;
+        return Promise.resolve(
+          ok([
+            options?.deps?.tag ?? '',
+            options?.clock === clock,
+            options?.random === random,
+          ] as const),
+        );
+      },
+    );
     const main = op<{ deps: { tag: string } }>('main')(async (ctx) => ctx.use(sub));
-    const result = await main(deps, { clock, random });
+    const options = { deps, clock, random };
+    const result = await callWith(main, options);
     expect(result).toEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
+    expect(seenOptions).toMatchObject({ ...options, attempt: 1 });
   });
 
   it("[B-Effect-coreconc01-14] the body's return value becomes the ok result", async () => {
@@ -164,6 +172,58 @@ describe('core/op', () => {
       return loaded.value;
     });
     expect(await main(NONE)).toEqual({ kind: 'ok', value: 7 });
+  });
+
+  it('[PC-053:02] a built op reads a changing deps getter once on each call', async () => {
+    let reads = 0;
+    let current = { n: 1 };
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return current;
+      },
+    });
+    const changing = op<{ deps: { n: number } }>('changing')(
+      async ({ deps }) => await Promise.resolve(deps.n),
+    );
+
+    expect(await callWith(changing, options)).toEqual(ok(1));
+    expect(reads).toBe(1);
+    current = { n: 2 };
+    expect(await callWith(changing, options)).toEqual(ok(2));
+    expect(reads).toBe(2);
+  });
+
+  it('[PC-053:06] a built op reads non-enumerable deps once and keeps the reference', async () => {
+    const deps = { n: 1 };
+    let reads = 0;
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: false,
+      get: () => {
+        reads += 1;
+        return deps;
+      },
+    });
+    const seesCallerDeps = op<{ deps: { n: number } }>('seesCallerDeps')(
+      async (ctx) => await Promise.resolve(Object.is(ctx.deps, deps)),
+    );
+
+    expect(await callWith(seesCallerDeps, options)).toEqual(ok(true));
+    expect(reads).toBe(1);
+  });
+
+  it('[PC-053:07] a built op rejects with the error of a non-enumerable deps getter', async () => {
+    const thrown = new Error('deps getter');
+    const options = Object.defineProperty({}, 'deps', {
+      enumerable: false,
+      get: () => throwNow(thrown),
+    });
+    const needsDeps = op<{ deps: { n: number } }>('needsDeps')(
+      async ({ deps }) => await Promise.resolve(deps.n),
+    );
+
+    await expect(callWith(needsDeps, options)).rejects.toBe(thrown);
   });
 
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {

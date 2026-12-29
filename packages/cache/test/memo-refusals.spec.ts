@@ -1,10 +1,11 @@
 import { getEventListeners } from 'node:events';
 import { op, run, scope } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, RunContext } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import { always, call, flush, loader, succeed, throwNow } from './support/ops.ts';
+import { asOp, callWith } from '../../kernel/test/support/call.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 const CALLER_ATTEMPT = 3;
@@ -206,16 +207,15 @@ describe('cache/memo-refusals', () => {
     expect(source.loads).toHaveLength(2);
   });
 
-  it('[s2-only] [regression] a finished call leaves no abort listener on its signal', async () => {
+  it('[s2-only] a finished call leaves no abort listener on its signal', async () => {
     const source = loader<string, number, never>(always(succeed(1)));
     const memoized = memo(source.factory, { key: id });
     const watched: AbortSignal[] = [];
-    const watching =
-      (key: string): Op<number> =>
-      async (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
-        if (ctx?.signal !== undefined) watched.push(ctx.signal);
-        return memoized(key)(deps, ctx);
-      };
+    const watching = (key: string): Op<number> =>
+      asOp(async (options) => {
+        if (options?.signal !== undefined) watched.push(options.signal);
+        return callWith(memoized(key), options);
+      });
     const outcome = await run(
       scope(async (s) => [await s.spawn(watching('k')).done, await s.spawn(watching('k')).done], {
         onExit: 'join',
