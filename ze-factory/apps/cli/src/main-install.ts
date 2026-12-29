@@ -3,16 +3,13 @@ import type { Op } from '@better-effect/kernel';
 import { gitExtrasOf, tried } from '@better-effect/zf-model';
 import type { Declined } from '@better-effect/zf-model';
 import type { Exec, GitPort, Prompter } from '@better-effect/zf-ports';
-import { ranOf } from '@better-effect/zf-ports';
-import type { Ran } from '@better-effect/zf-ports';
 import { watchedPaths } from '@better-effect/zf-director';
 import type { DirectorConfig, Flags } from '@better-effect/zf-model';
 import { confirmAndMove, moveAfterGo } from './go-move.ts';
 import type { ContributeDeps } from './cli-types.ts';
+import { installClone, RESUME_INSTALL_MS } from './install-clone.ts';
 
 export const LOCKFILE = 'pnpm-lock.yaml';
-export const INSTALL_LIMIT_MS = 20 * 60_000;
-export const RESUME_INSTALL_MS = 10 * 60_000;
 export const INSTALL_FIX = 'run pnpm install --frozen-lockfile in the main clone';
 
 export const NEWER_CODE_LINE =
@@ -62,23 +59,6 @@ function changedBetween(
     if (moved.before === moved.after) return false;
     const changed = await ctx.use(tried(git.changedFiles(moved.before, moved.after, paths)));
     return changed.ok && changed.value.length > 0;
-  });
-}
-
-function failureOf(ran: Ran): string | undefined {
-  if (ran.kind === 'error') return ran.text;
-  return ran.output.code === 0 ? undefined : `exit ${String(ran.output.code)}`;
-}
-
-export function installClone(
-  exec: Exec,
-  mainClone: string,
-  limitMs: number = INSTALL_LIMIT_MS,
-): Op<string | undefined> {
-  return op('main-install-clone')(async (ctx) => {
-    const args = ['install', '--frozen-lockfile', '--prefer-offline'];
-    const call = exec({ command: 'pnpm', args, cwd: mainClone, timeout: limitMs });
-    return failureOf(await ctx.use(ranOf(call)));
   });
 }
 

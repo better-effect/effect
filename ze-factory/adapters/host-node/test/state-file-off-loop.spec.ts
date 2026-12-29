@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run, scope, yieldNow } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 import { sampleState } from '@better-effect/zf-testkit';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles } from '../src/director-files.ts';
 
 describe('state file off the loop: unit tests generated from this BDD description: Given a runner with stateFile.offLoop, When the state is written, Then the files are the same as with the old write (ADSO-01), other work goes on while the disk syncs (ADSO-02), a write that fails leaves the old file and no temp file (ADSO-03), and a stop in the middle of a write still ends the write (ADSO-04)', () => {
   let folder = '';

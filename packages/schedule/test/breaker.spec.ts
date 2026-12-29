@@ -2,7 +2,8 @@ import { ok, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
-import { defectOf, failureOf, reasonOf } from '../../kernel/test/support/ops.ts';
+import { defectOf, reasonOf } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { BREAKER_DEFAULTS, CircuitOpen, breaker, retry } from '../src/index.ts';
 import {
   OPEN,
@@ -228,7 +229,7 @@ describe('schedule/breaker', () => {
       await flush();
       const result = await run(parallel(failing), {}, { clock });
       expect(result).toStrictEqual(ending);
-      expect(result.kind === 'defect' ? result.defect : failureOf(result)).toBe(boom);
+      expect(result.kind === 'defect' ? result.defect : assertFailure(result)).toBe(boom);
       expect(await call(parallel(good().op), clock)).toBe(OPEN);
       await clock.advance(100);
       older.end('ok');
@@ -255,7 +256,7 @@ describe('schedule/breaker', () => {
     const clock = fakeClock();
     const target = breaker({ failureThreshold: 1, open: 1200 })(bad().op);
     await trip(target, clock, 1);
-    const error = failureOf(await run(target, {}, { clock }));
+    const error = assertFailure(await run(target, {}, { clock }));
     if (!(error instanceof CircuitOpen)) return throwNow(new Error('expected a CircuitOpen'));
     expect(error.message).toBe('circuit is open, retry in 1200 ms');
     expect('key' in error).toBe(false);
@@ -309,8 +310,8 @@ describe('schedule/breaker', () => {
     const errors = [{ name: 'First' }, { name: 'Second' }];
     const failing = scripted((attempt) => failWith(errors[attempt - 1]));
     const target = breaker({ failureThreshold: 2 })(failing.op);
-    expect(failureOf(await run(target, {}, { clock }))).toBe(errors[0]);
-    expect(failureOf(await run(target, {}, { clock }))).toBe(errors[1]);
+    expect(assertFailure(await run(target, {}, { clock }))).toBe(errors[0]);
+    expect(assertFailure(await run(target, {}, { clock }))).toBe(errors[1]);
     expect(await call(target, clock)).toBe(OPEN);
   });
 

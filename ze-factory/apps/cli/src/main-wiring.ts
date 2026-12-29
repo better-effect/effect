@@ -1,14 +1,11 @@
 import path from 'node:path';
-import { err, NamedError, ok } from '@better-effect/kernel';
-import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
   ActsFor,
-  Command,
   DeniedVariables,
   Environment,
-  GitError,
-  GitTimes,
   HarnessID,
   RetentionConfig,
   GhBudgetConfig,
@@ -20,21 +17,13 @@ import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
 import type { DailyReport } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
-import { PLAIN_GIT, gitPort, mainCloneOf } from '@better-effect/zf-git';
-import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
-import type { ContributeDeps, ContributeError, PriceSource } from './cli-types.ts';
+import type { ContributeError, PriceSource } from './cli-types.ts';
 import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
-
-export const NO_SCRATCH = 'scratch';
-
-export class ContributeExit extends NamedError('ContributeExit')<{
-  readonly code: number;
-  readonly line: string;
-}> {}
+import { ContributeExit } from './exit-report.ts';
 
 export interface PhaseOneInput {
   readonly factories: readonly HarnessFactory[];
@@ -55,18 +44,6 @@ export function withLogin<A, R extends readonly unknown[]>(
 ): (repository: string, trustedLogins: readonly string[], ...rest: R) => A {
   return (repository, trustedLogins, ...rest) =>
     make(repository, withOwnLogin({ trustedLogins }, login).trustedLogins, ...rest);
-}
-
-export function reportOf(
-  warn: (line: string) => void,
-): (result: Result<number, ContributeExit>) => void {
-  return (result) => {
-    if (result.kind === 'failure' && result.error.line !== '') {
-      warn(result.error.line);
-    } else if (result.kind === 'defect') {
-      warn(`contribute: fault: ${String(result.defect)}`);
-    }
-  };
 }
 
 export function lineOf(error: ContributeError): string {
@@ -173,29 +150,6 @@ export function boardInputOf(
   return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
-export function gitInputOf(
-  parts: { readonly mainClone: string; readonly exec: Exec; readonly env: Environment },
-  repository: string,
-  times?: GitTimes,
-  defaultBranch?: string,
-): GitInput {
-  return {
-    mainClone: parts.mainClone,
-    exec: parts.exec,
-    env: parts.env,
-    network: { kind: 'repository', repository },
-    ...(times === undefined ? {} : { times }),
-    ...(defaultBranch === undefined || defaultBranch === '' ? {} : { defaultBranch }),
-  };
-}
-
-export function mainCloneIn(parts: {
-  readonly exec: Exec;
-  readonly env: Environment;
-}): (cwd: string) => Op<string, GitError> {
-  return (cwd) => mainCloneOf({ cwd, exec: parts.exec, env: parts.env });
-}
-
 export function hostInputOf(
   parts: Omit<HostConnectInput, 'instance'>,
   home: string,
@@ -210,23 +164,6 @@ export function retentionOf(retention: Pick<RetentionConfig, 'eventsRotateMb' | 
   readonly keep: number;
 } {
   return { rotateBytes: retention.eventsRotateMb * BYTES_PER_MB, keep: retention.eventsKeep };
-}
-
-export function gitMakerOf(parts: {
-  readonly exec: Exec;
-  readonly env: Environment;
-  readonly program?: Command;
-}): ContributeDeps['git'] {
-  return (clone, repository, extras) =>
-    gitPort({
-      ...gitInputOf(
-        { mainClone: clone, exec: parts.exec, env: parts.env },
-        repository,
-        extras?.times,
-        extras?.defaultBranch,
-      ),
-      command: extras?.times?.direct === true ? (parts.program ?? PLAIN_GIT) : PLAIN_GIT,
-    });
 }
 
 export interface DailyWiringInput {

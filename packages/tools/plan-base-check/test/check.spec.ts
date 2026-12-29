@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import {
   EXIT_FAILURE,
   EXIT_PASS,
@@ -56,7 +56,7 @@ function commit(root: string, files: Readonly<Record<string, string | null>>): s
 
 async function check(root: string, text: string, more: readonly string[] = []): Promise<Outcome> {
   const args = ['--guide', 'g', '--file', 'plan.md', '--cwd', root, ...more];
-  return valueOf(
+  return assertOk(
     await run(planBaseCheck(args, () => op('source')(async () => Promise.resolve(text)))),
   );
 }

@@ -1,7 +1,7 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
 import { JOBS } from '@better-effect/zf-registry';
 import type { KnownKeys } from './cli-config-known-keys.ts';
-import { QUEUE_AGE, QUEUE_LIMITS, ROOT_SECTIONS } from './cli-config-sections.ts';
+import { QUEUE_AGE, QUEUE_LIMITS, ROOT_SECTIONS, STALL, UNBLOCK } from './cli-config-sections.ts';
 
 type KnownKeyEntry =
   | 'own-reader'
@@ -158,83 +158,11 @@ export function knownKeys(): KeyTable {
         numberQuestions: 'value',
       },
     },
-    claimWalk: {
-      keys: {
-        freshReads: 'value',
-        queueWaitMinutes: 'value',
-        findPull: 'value',
-        warmWidth: 'value',
-        stopOnLimit: 'value',
-        writeWidth: 'value',
-        laneWaitSeconds: 'value',
-        shareNewWork: 'value',
-        listSlots: 'value',
-      },
-    },
     ...ROOT_SECTIONS,
     claims: { keys: { refsBy: 'value', createBy: 'value' } },
-    finishTail: { keys: { detach: 'value', scratches: 'value' } },
     finish: { keys: { holdSlot: 'value', poolSize: 'value', carryFacts: 'value' } },
-    faults: {
-      keys: {
-        retryWaitsSeconds: 'value',
-        requeues: 'value',
-        requeueSeconds: 'value',
-        requeueUntilRepeat: 'value',
-        generateTries: 'value',
-        keepMainOutputs: 'value',
-        mergeMainInRun: 'value',
-        waitForLimit: 'value',
-        testsAfterMain: 'value',
-      },
-    },
-    intake: {
-      keys: {
-        runnerTakes: 'value',
-        skipIdlePass: 'value',
-        batch: 'value',
-        setsKinds: 'value',
-        readsOnce: 'value',
-        clearsEvents: 'value',
-      },
-    },
     cloneCare: {
       keys: { everyHours: 'value', mergedBranches: 'value', mergedBranchDays: 'value' },
-    },
-    startChecks: {
-      keys: {
-        limitSeconds: 'value',
-        fetchSeconds: 'value',
-        telemetrySeconds: 'value',
-        retries: 'value',
-        rateLimitMinutes: 'value',
-      },
-    },
-    start: {
-      keys: {
-        claimFirst: 'value',
-        claimOnReady: 'value',
-        boardMaxAgeMinutes: 'value',
-        savedLogin: 'value',
-        renewSupervisor: 'value',
-        healthyMinutes: 'value',
-      },
-    },
-    ghBudget: {
-      keys: {
-        cacheEntries: 'value',
-        reservePercent: 'value',
-        shareMs: 'value',
-        heldEveryMs: 'value',
-        etagSaveMs: 'value',
-        writeGapMs: 'value',
-        createsPerHour: 'value',
-        claimPercent: 'value',
-        firstPercent: 'value',
-        claimCreates: 'value',
-        batchMs: 'value',
-        beatGridMs: 'value',
-      },
     },
     github: {
       keys: {
@@ -256,15 +184,6 @@ export function knownKeys(): KeyTable {
         actsFor: 'own-reader',
       },
     },
-    prepareAhead: {
-      keys: {
-        count: 'value',
-        states: 'value',
-        everySeconds: 'value',
-        maxAgeMinutes: 'value',
-        minFreeGb: 'value',
-      },
-    },
     roomPool: {
       keys: {
         size: 'value',
@@ -283,16 +202,6 @@ export function knownKeys(): KeyTable {
     leanPnpm: 'value',
     dropEmptyHooks: 'value',
     skipMatchedInstall: 'value',
-    readyBuffer: {
-      keys: {
-        size: 'value',
-        parallel: 'value',
-        trees: 'value',
-        everySeconds: 'value',
-        maxAgeMinutes: 'value',
-        keepForRun: 'value',
-      },
-    },
     orderSpeed: {
       keys: {
         nextQuestionCacheMs: 'value',
@@ -305,17 +214,6 @@ export function knownKeys(): KeyTable {
         keepUntouchedBuild: 'value',
       },
     },
-    flow: {
-      keys: {
-        maxOpenPrs: 'value',
-        softOpenPrs: 'value',
-        planBuffer: 'value',
-        readyPlansPerPriority: 'value',
-        latestFirst: 'value',
-        startedFirst: 'value',
-      },
-    },
-    changeFeed: { keys: { enabled: 'value', everySeconds: 'value', maxAgeSeconds: 'value' } },
     otel: {
       keys: {
         enabled: 'value',
@@ -327,19 +225,8 @@ export function knownKeys(): KeyTable {
         removeFilesAfterDays: 'value',
       },
     },
-    gauges: { keys: { everySeconds: 'value' } },
     stateFile: { keys: { offLoop: 'value' } },
-    stall: {
-      keys: {
-        afterMinutes: 'value',
-        maxRuns: 'value',
-        withoutLimit: 'value',
-        rootsFirst: 'value',
-        unblock: { keys: { enabled: 'value', perPass: 'value' } },
-        ownerWaits: 'value',
-      },
-    },
-    sessionChecks: { keys: { enabled: 'value', width: 'value', command: 'value' } },
+    stall: { keys: { ...STALL.keys, unblock: { keys: UNBLOCK.keys } } },
     trustedLogins: 'value',
     wipPush: 'value',
     preflight: 'value',

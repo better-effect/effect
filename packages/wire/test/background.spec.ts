@@ -5,7 +5,8 @@ import { wire } from '../src/index.ts';
 import type { FactoryContext, WireOptions } from '../src/index.ts';
 import { deferred, early, gate, untilAborted, watch } from './support/async.ts';
 import { detachOn, endWith, setup, tick } from './support/background.ts';
-import { reasonOf, valueOf } from './support/outcomes.ts';
+import { reasonOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 
 beforeEach(() => {
@@ -40,7 +41,7 @@ describe('wire/background: the order of disposal', () => {
     '[WBG-01] the default deadline aborts at 30 000 ms and not before, then releases the deps: %s',
     async (_name, options) => {
       const { app, log, reported, detach, dispose } = setup(options);
-      valueOf(await run(app));
+      assertOk(await run(app));
       await detach(async ({ signal }) => untilAborted(signal));
       const disposal = early(dispose());
       const done = watch(disposal);
@@ -58,7 +59,7 @@ describe('wire/background: the order of disposal', () => {
 
   it('[WBG-02] disposal waits for the cleanup of an aborted task before it releases the deps', async () => {
     const { app, log, detach, dispose } = setup({ background: { deadline: 10 } });
-    valueOf(await run(app));
+    assertOk(await run(app));
     const cleanup = deferred<undefined>();
     await detach(async ({ signal }) => {
       await Promise.allSettled([untilAborted(signal)]);
@@ -213,7 +214,7 @@ describe('wire/background: the order of disposal', () => {
 
   it('[WBG-15] a task that races the disposal against its signal leaves at the deadline', async () => {
     const { app, log, detach, dispose } = setup({ background: { deadline: 100 } });
-    valueOf(await run(app));
+    assertOk(await run(app));
     await detach(async ({ signal }) => Promise.race([dispose(), untilAborted(signal)]));
     const disposal = early(dispose());
     const done = watch(disposal);
@@ -335,7 +336,7 @@ describe('wire/background: the order of disposal', () => {
     '[WBG-23] the disposal waits for a task that awaits it, deadline %s',
     async (deadline) => {
       const { app, log, detach, dispose } = setup({ background: { deadline } });
-      valueOf(await run(app));
+      assertOk(await run(app));
       const rescue = deferred<undefined>();
       await detach(async () => Promise.race([dispose(), rescue.promise]));
       const disposal = early(dispose());
