@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-7 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-7@20261229T042720Z outcome=handed-off off-path=0 tokens=13421082 tokens-in=199446 tokens-cached=13176744 tokens-out=44892 cost=8.6481 price=2026-12-24 usage=reported issue=5348 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T04:28:01Z ended=2026-12-29T05:15:04Z agent-s=925 gates-s=0 heavy-wait-s=184 class=none gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md repository/knowledge/migration.md repository/knowledge/planning.md repository/knowledge/stubs.md common-knowledge/tracker/labels.md common-knowledge/pipeline/5w1h.md common-knowledge/planning/names-an-agent-can-read.md repository/knowledge/code.md
+steps: claim-an-item:208,in-plan:2615
+self-check: no worktree
+summary: Plan #5348 for review. Close only verified, instance-owned surplus and idle terminals, reconcile finished names, wait for run completion and preserve resume sessions. All affected suites passed on the trial. The extra CLI suite timed out and OS process exit remains an integration check.

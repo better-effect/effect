@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T042720Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #5348 for review. Close only verified, instance-owned surplus and idle terminals, reconcile finished names, wait for run completion and preserve resume sessions. All affected suites passed on the trial. The extra CLI suite timed out and OS process exit remains an integration check.",
+  "verification": "Read #5348, measurements.md, session-host contract, herdr adapter and OpenRPC fixture, fake and stub hosts, sessions, retirement, stop and reload paths, tests and guide. inputs/plan-base-check.txt exited 1 for the missing Base on the original issue, now supplied. Initial changed-lint had no paths. inputs/test-report-r1.md reproduced ADSCLOSE-01 (t9 remained). Backbone typecheck and lint exited 0 in r1-2..7 and r3-1..4. The first director run exposed a duplicate ADLP-13 exclusion. On bc7fb6cd646ec034559d01a7c1b94ae37bb3ace2 the revised inputs/test-report-r3-5.md shows 31 expected failures in 238, inputs/test-report-r3-10.md shows 238 passed. inputs/target-runs/r3-6..9 show sessions 381, director 2087 and repo checks 732 passed, changed-lint 19 files and 0 findings. Same draft on f81221ada8b9ca2c64fe8dbfd01739c11586a07c in r4-1..4 passed host contract 4, adapter 79, testkit 132 and registry 33. r4-6..10 typechecks for claims, jobs, CLI, tap bridge and registry exited 0. r4-5 extra CLI tests timed out after 600000 ms with no verdict. Scripted host proved kill, finished read, removal and not_found. No live OS process probe or full PR check claimed.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md",
+      "ai-sdlc/repository/knowledge/code.md"
+    ],
+    "offPath": []
+  }
+}
