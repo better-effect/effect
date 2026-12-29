@@ -5,12 +5,22 @@ import { ConfigError } from './config-error.ts';
 const NOT_AN_OBJECT = 'the config source must give an object';
 const UNREADABLE = 'the config value cannot be read';
 const CIRCULAR = 'the config value refers to itself';
+const ARRAY_LENGTH_LIMIT = 2 ** 32 - 1;
+const DATA = Object.freeze({ enumerable: true, writable: true, configurable: true });
 
 type Copy<A> = Ok<A> | Err<ConfigError>;
+
+export type Settled<A> = Ok<A> | { readonly kind: 'defect'; readonly defect: unknown };
+
+export interface Given {
+  readonly value: unknown;
+  readonly readings: Map<PropertyKey, Settled<unknown>>;
+}
 
 interface Place {
   readonly path: readonly PropertyKey[];
   readonly ancestors: ReadonlySet<object>;
+  readonly readings?: Given['readings'] | undefined;
 }
 
 function stopped(
@@ -21,9 +31,12 @@ function stopped(
   return err(new ConfigError({ issues: [{ message, path }], ...thrown }));
 }
 
-function readAt<A>(path: readonly PropertyKey[], read: () => A): Copy<A> {
-  const settled = settleSync(read);
+function settledAt<A>(path: readonly PropertyKey[], settled: Settled<A>): Copy<A> {
   return settled.kind === 'ok' ? settled : stopped(UNREADABLE, path, { cause: settled.defect });
+}
+
+function readAt<A>(path: readonly PropertyKey[], read: () => A): Copy<A> {
+  return settledAt(path, settleSync(read));
 }
 
 function shapeOf(value: object): 'array' | 'plain' | 'other' {
@@ -32,36 +45,73 @@ function shapeOf(value: object): 'array' | 'plain' | 'other' {
   return prototype === null || Reflect.getPrototypeOf(prototype) === null ? 'plain' : 'other';
 }
 
+function isOwn(holder: object, key: PropertyKey): boolean {
+  return Reflect.getOwnPropertyDescriptor(holder, key)?.enumerable === true;
+}
+
+export function readInto(
+  readings: Given['readings'],
+  holder: object,
+  key: string,
+): Settled<unknown> {
+  const own = settleSync(() => isOwn(holder, key));
+  const reading = settleSync((): unknown => Reflect.get(holder, key));
+  if (own.kind === 'ok' && own.value) readings.set(key, reading);
+  return reading;
+}
+
 function copyChild(holder: object, key: string | number, place: Place): Copy<unknown> {
   const path = [...place.path, key];
-  const read = readAt(path, (): unknown => Reflect.get(holder, key));
+  const own = readAt(path, () => isOwn(holder, key));
+  if (own.kind !== 'ok') return own;
+  if (!own.value) return ok(undefined);
+  const reading = place.readings?.get(key) ?? settleSync((): unknown => Reflect.get(holder, key));
+  const read = settledAt(path, reading);
   if (read.kind !== 'ok') return read;
   return copyValue(read.value, { path, ancestors: place.ancestors });
 }
 
-function copyArray(list: readonly unknown[], place: Place): Copy<unknown[]> {
+function isIndex(key: string): boolean {
+  const index = Number(key) >>> 0;
+  return index < ARRAY_LENGTH_LIMIT && String(index) === key;
+}
+
+function copyKeys(
+  target: object,
+  holder: object,
+  keys: readonly string[],
+  place: Place,
+): Copy<object> {
+  for (const key of keys) {
+    const copied = copyChild(holder, key, place);
+    if (copied.kind !== 'ok') return copied;
+    if (copied.value !== undefined) {
+      Object.defineProperty(target, key, { ...DATA, value: copied.value });
+    }
+  }
+  return ok(target);
+}
+
+function copyArray(list: readonly unknown[], place: Place): Copy<object> {
   const length = readAt(place.path, () => list.length);
   if (length.kind !== 'ok') return length;
+  const keys = readAt(place.path, () => Object.keys(list).filter((key) => !isIndex(key)));
+  if (keys.kind !== 'ok') return keys;
   const target: unknown[] = [];
   for (let index = 0; index < length.value; index += 1) {
     const copied = copyChild(list, index, place);
     if (copied.kind !== 'ok') return copied;
     target.push(copied.value);
   }
-  return ok(target);
+  return copyKeys(target, list, keys.value, place);
 }
 
 function copyObject(value: object, place: Place): Copy<object> {
   const keys = readAt(place.path, () => Object.keys(value));
   if (keys.kind !== 'ok') return keys;
-  const target: Record<string, unknown> = {};
+  const target = {};
   Reflect.setPrototypeOf(target, null);
-  for (const key of keys.value) {
-    const copied = copyChild(value, key, place);
-    if (copied.kind !== 'ok') return copied;
-    if (copied.value !== undefined) target[key] = copied.value;
-  }
-  return ok(target);
+  return copyKeys(target, value, keys.value, place);
 }
 
 function copyValue(value: unknown, place: Place): Copy<unknown> {
@@ -74,7 +124,7 @@ function copyValue(value: unknown, place: Place): Copy<unknown> {
   return Array.isArray(value) ? copyArray(value, inside) : copyObject(value, inside);
 }
 
-export function snapshotOf(value: unknown): Copy<object> {
+export function snapshotOf({ value, readings }: Given): Copy<object> {
   if (typeof value !== 'object' || value === null) return stopped(NOT_AN_OBJECT, []);
-  return copyObject(value, { path: [], ancestors: new Set([value]) });
+  return copyObject(value, { path: [], ancestors: new Set([value]), readings });
 }

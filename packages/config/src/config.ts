@@ -2,8 +2,8 @@ import { map, mapError, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { decode } from '@better-effect/schema';
 import type { InferOutput, ParseError, StandardSchema } from '@better-effect/schema';
-import { readSource } from './airlocks/read-source.ts';
 import { ConfigError } from './config-error.ts';
+import { readSource } from './read-source.ts';
 import { snapshotOf } from './snapshot.ts';
 import type { ConfigSource } from './types.ts';
 
@@ -22,7 +22,7 @@ export function config<S extends StandardSchema>(
   const decoder = decode(schema);
   const loaded = op<{ errors: ConfigError }>('config')(async (ctx) => {
     const given = await ctx.use(readSource(source));
-    const snapshot = snapshotOf(given.value);
+    const snapshot = snapshotOf(given);
     if (snapshot.kind !== 'ok') return ctx.fail(snapshot.error);
     const checked = map(decoder(snapshot.value), (value) => ({ value }));
     return await ctx.use(mapError(checked, toConfigError));
