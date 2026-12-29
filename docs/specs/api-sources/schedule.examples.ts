@@ -65,7 +65,7 @@ export const answer = (prompt: string, log: Log) =>
     { deps: { model: primary }, times: 2, policy: exponential({ base: 250 }) },
     { deps: { model: backup } },
   ], {
-    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.step, attempt: e.stepAttempt }); },
+    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.position.step, attempt: e.position.stepAttempt }); },
   });
 // `answer(p, log)` needs no `model` dep: every step provides one
 // #endregion ex4

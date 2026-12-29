@@ -155,7 +155,93 @@ describe('resolveEffectMember', () => {
     const bindings = collectEffectBindings(parsed.program);
     expect(resolveEffectMember(nodeOf(parsed, 'MemberExpression'), bindings)).toBeUndefined();
   });
+
+  it('[EFB-44] resolves a computed read with a string literal to its module and member', () => {
+    expect(readsOf("import { Option } from 'effect';\nOption['product'](a, b);")).toStrictEqual([
+      ["Option['product']", { module: 'Option', member: 'product' }],
+    ]);
+  });
+
+  it('[EFB-45] resolves two computed keys of a namespace and decodes a Unicode escape', () => {
+    expect(readsOf("import * as E from 'effect';\nE['Option']['s\\u006fme'](1);")).toStrictEqual([
+      ["E['Option']['s\\u006fme']", { module: 'Option', member: 'some' }],
+      ["E['Option']", { module: '*', member: 'Option' }],
+    ]);
+  });
+
+  it('[EFB-46] resolves a computed read of a renamed import and of a subpath namespace', () => {
+    const code = [
+      "import { Option as O } from 'effect';",
+      "import * as Opt from 'effect/Option';",
+      "O['some'](1);",
+      "Opt['none'];",
+    ].join('\n');
+    expect(readsOf(code)).toStrictEqual([
+      ["O['some']", { module: 'Option', member: 'some' }],
+      ["Opt['none']", { module: 'Option', member: 'none' }],
+    ]);
+  });
+
+  it('[EFB-47] [regression] leaves a key that is no string literal unresolved', () => {
+    const code = [
+      "import { Option } from 'effect';",
+      'Option[some];',
+      'Option[key()];',
+      'Option[1];',
+      'Option[true];',
+      'Option[null];',
+      'Option[`some`];',
+      `Option[\`so\${me}\`];`,
+    ].join('\n');
+    expect(readsOf(code)).toStrictEqual([
+      ['Option[some]', undefined],
+      ['Option[key()]', undefined],
+      ['Option[1]', undefined],
+      ['Option[true]', undefined],
+      ['Option[null]', undefined],
+      ['Option[`some`]', undefined],
+      [`Option[\`so\${me}\`]`, undefined],
+    ]);
+  });
+
+  it('[EFB-48] [regression] leaves a computed read of a shadowed or foreign root unresolved', () => {
+    const code = [
+      "import { Option } from 'effect';",
+      "import { Effect } from 'not-effect';",
+      "function a(Option: A) { Option['some']; }",
+      "function b() { const Option = other; Option['none']; }",
+      "function c() { if (ok) { var Option = other; } Option['all']; }",
+      "function d() { enum Option { x } Option['map']; }",
+      "namespace e { export namespace Option { export const x = 1; } Option['zip']; }",
+      "other['product'];",
+      "Effect['gen'];",
+    ].join('\n');
+    expect(readsOf(code)).toStrictEqual([
+      ["Option['some']", undefined],
+      ["Option['none']", undefined],
+      ["Option['all']", undefined],
+      ["Option['map']", undefined],
+      ["Option['zip']", undefined],
+      ["other['product']", undefined],
+      ["Effect['gen']", undefined],
+    ]);
+  });
 });
+
+function readsOf(
+  code: string,
+): readonly (readonly [string, ReturnType<typeof resolveEffectMember>])[] {
+  const parsed = parse(code);
+  const bindings = collectEffectBindings(parsed.program);
+  const members = findAll(
+    parsed.program,
+    (node) => Reflect.get(node, 'type') === 'MemberExpression',
+  );
+  return members.map((node) => [
+    parsed.sourceCode.getText(node),
+    resolveEffectMember(node, bindings),
+  ]);
+}
 
 const SHADOWED_READS: readonly (readonly [string, string])[] = [
   [

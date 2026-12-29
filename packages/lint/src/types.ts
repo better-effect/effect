@@ -58,6 +58,7 @@ export type RuleName =
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
+  | 'no-manual-cause'
   | 'no-manual-release'
   | 'no-mixed-breakers'
   | 'no-mixed-rate-limiters'

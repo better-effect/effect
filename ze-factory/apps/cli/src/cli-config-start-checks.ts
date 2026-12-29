@@ -1,7 +1,6 @@
 import { DEFAULT_START_CHECKS } from '@better-effect/zf-model';
 import type { StartChecksConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'startChecks';
 
