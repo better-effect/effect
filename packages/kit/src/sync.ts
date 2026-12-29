@@ -6,6 +6,7 @@ export {
   gate,
   taskMap,
   taskSlot,
+  topic,
 } from '@better-effect/sync';
 export type {
   Channel,
@@ -17,13 +18,17 @@ export type {
   HandOff,
   Item,
   Overflow,
+  PublishOptions,
   ReceiveOptions,
   Receiver,
   SendOptions,
   Sender,
+  Subscription,
   TaskMap,
   TaskRunOptions,
   TaskSlot,
+  Topic,
+  TopicOptions,
   TryReceiveAllOptions,
   WhenEmptyOptions,
 } from '@better-effect/sync';

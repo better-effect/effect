@@ -81,6 +81,12 @@ export type Item = string | number | boolean | bigint | symbol | object | null;
 export type Overflow = 'wait' | 'drop' | 'slide';
 
 // @public
+export interface PublishOptions {
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export interface ReceiveOptions {
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -125,6 +131,20 @@ export interface SendOptions {
 }
 
 // @public
+export interface Subscription<T extends Item> extends Disposable, AsyncIterable<T> {
+    // (undocumented)
+    readonly closeReason: unknown;
+    // (undocumented)
+    readonly receive: (options?: ReceiveOptions) => Promise<T | undefined>;
+    // (undocumented)
+    readonly size: number;
+    // (undocumented)
+    readonly tryReceive: () => T | undefined;
+    // (undocumented)
+    readonly tryReceiveAll: (options?: TryReceiveAllOptions) => T[];
+}
+
+// @public
 export interface TaskMap<E, R> extends Disposable {
     // (undocumented)
     readonly abort: (reason?: unknown) => Promise<void>;
@@ -163,6 +183,39 @@ export interface TaskSlot<E, R> extends Disposable, Pick<TaskMap<E, R>, 'abort' 
 
 // @public
 export function taskSlot<E, R>(scope: Scope<E, R>): TaskSlot<E, R>;
+
+// @public
+export interface Topic<T extends Item> {
+    // (undocumented)
+    readonly capacity: number;
+    // (undocumented)
+    readonly close: (options?: CloseOptions) => boolean;
+    // (undocumented)
+    readonly closed: boolean;
+    // (undocumented)
+    readonly closeReason: unknown;
+    // (undocumented)
+    readonly done: Promise<void>;
+    // (undocumented)
+    readonly publish: (value: T, options?: PublishOptions) => Promise<boolean>;
+    // (undocumented)
+    readonly subscribe: () => Subscription<T>;
+    // (undocumented)
+    readonly subscribers: number;
+    // (undocumented)
+    readonly tryPublish: (value: T) => boolean;
+}
+
+// @public
+export const topic: <T extends Item>(capacity: number, options?: TopicOptions) => Topic<T>;
+
+// @public
+export interface TopicOptions {
+    // (undocumented)
+    readonly overflow?: Overflow;
+    // (undocumented)
+    readonly replay?: number;
+}
 
 // @public
 export interface TryReceiveAllOptions {

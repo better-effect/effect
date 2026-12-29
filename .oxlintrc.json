@@ -473,6 +473,13 @@
             "taskMap"
           ],
           "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+          "packages/sync/src/topic.ts": [
+            "PublishOptions",
+            "Subscription",
+            "Topic",
+            "TopicOptions",
+            "topic"
+          ],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1013,6 +1020,13 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+              "packages/sync/src/topic.ts": [
+                "PublishOptions",
+                "Subscription",
+                "Topic",
+                "TopicOptions",
+                "topic"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1485,6 +1499,13 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
+              "packages/sync/src/topic.ts": [
+                "PublishOptions",
+                "Subscription",
+                "Topic",
+                "TopicOptions",
+                "topic"
+              ],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
