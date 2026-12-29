@@ -160,7 +160,10 @@ function bindingsOf(text: string, name: string): number {
 function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
   const [from, to] = range;
   let written = text;
-  for (const comment of sourceCode.getAllComments()) {
+  const longestFirst = sourceCode
+    .getAllComments()
+    .toSorted((left, right) => right.value.length - left.value.length);
+  for (const comment of longestFirst) {
     const [open, close] = comment.range;
     if (open < from || close > to) continue;
     written = written.replaceAll(sourceCode.text.slice(open, close), () => ' ');
