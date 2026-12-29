@@ -15,9 +15,10 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { airlock, op, panic, settleSync } from '@better-effect/kernel';
+import { airlock, causeOf, op, panic, run, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
 import type { StateError } from '@better-effect/zf-model';
@@ -138,6 +139,49 @@ export function writeSyncedFile(
   return op<{ errors: StateError }>('write-synced')(async (ctx) => {
     const temp = await ctx.use(writeTempFile(file, text, pid, names, true));
     await ctx.use(moveOverKeeping(temp, file, backup));
+  });
+}
+
+function writeTempOffLoop(
+  file: string,
+  text: string,
+  pid: number,
+  names: () => string = () => randomBytes(RANDOM_BYTES).toString('hex'),
+): Op<string, StateError> {
+  const temp = `${file}.tmp-${String(pid)}-${names()}`;
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(async () => {
+    const opened = await open(temp, TEMP_FLAGS, PRIVATE_FILE);
+    let isWhole = false;
+    try {
+      await opened.writeFile(text);
+      await opened.sync();
+      isWhole = true;
+    } finally {
+      await opened.close();
+      if (!isWhole) rmSync(temp, { force: true });
+    }
+    return temp;
+  });
+}
+
+export function writeSyncedOffLoop(
+  file: string,
+  backup: string,
+  text: string,
+  pid: number,
+  names?: () => string,
+): Op<void, StateError> {
+  const whole = op<{ errors: StateError }>('write-synced-whole')(async (ctx) => {
+    const temp = await ctx.use(writeTempOffLoop(file, text, pid, names));
+    await ctx.use(moveOverKeeping(temp, file, backup));
+  });
+  return op<{ errors: StateError }>('write-synced')(async (ctx) => {
+    const written = await run(whole);
+    if (written.kind === 'failure') return ctx.fail(written.error);
+    if (written.kind !== 'ok') panic(causeOf(written));
   });
 }
 

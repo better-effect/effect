@@ -108,6 +108,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
+  'no-race-with-sleep': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['strict'],
+    goal: 'A race against an op that only sleeps is written as `timeout` (DL-465)',
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
@@ -252,6 +261,26 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
+  'no-unchecked-path': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
+  },
+  'no-ok-flag-union': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A result is the `Result` of core, never a local union on an `ok` flag (DL-62)',
   },
 };
 

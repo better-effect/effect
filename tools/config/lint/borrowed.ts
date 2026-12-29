@@ -27,6 +27,12 @@ const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
 const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
+const PASS_THROUGH_SCOPE: Scope = Object.freeze([...CHANGED_SOURCES, ...TOOL_SCRIPTS]);
+const SHARED_COPY_SCOPE: Scope = Object.freeze([
+  ...CHANGED_SOURCES,
+  ...TOOL_SCRIPTS,
+  ...SPEC_FILES,
+]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -155,6 +161,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     {
+      id: 'local/no-shared-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SHARED_COPY_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SHARED_COPY_SCOPE },
+      ],
+    },
+    {
+      id: 'local/no-constant-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: CHANGED_SOURCES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
+      ],
+    },
+    {
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
@@ -165,6 +187,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [
         { ...ROOT_WARN, files: REFLECT_SCOPE, reason: WARN_REASON },
         { ...CHANGED_ON, files: REFLECT_SCOPE },
+      ],
+    },
+    {
+      id: 'local/no-pass-through-module',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: PASS_THROUGH_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: PASS_THROUGH_SCOPE },
       ],
     },
     {
@@ -247,9 +277,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/no-abusive-eslint-disable', OXLINT),
     { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
     {
+      id: 'local/no-literal-expect',
+      host: OXLINT,
+      internal: [on(SPEC_FILES), { ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-loop-only-expect',
+      host: ESLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     {
       id: 'local/no-constant-restatement',
@@ -281,7 +324,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
-    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*', 'typeOnly'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),
     specRule('jest/no-disabled-tests'),

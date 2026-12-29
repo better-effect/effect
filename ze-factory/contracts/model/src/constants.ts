@@ -1,6 +1,8 @@
 export const HARNESS_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,31}$/u);
 
-export const JOB_NAMES = Object.freeze(['sweep', 'watch', 'polish', 'heal', 'triage'] as const);
+export const JOB_NAME_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(?!worker$)[a-z][a-z0-9-]{0,19}$/u,
+);
 
 export const WORK_STATE_NAMES = Object.freeze([
   'plan',
@@ -98,6 +100,7 @@ export const HOME_FILES = Object.freeze({
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',
+  cleanupPlace: 'cleanup-place.json',
   jobs: 'jobs',
 } as const);
 export const RUN_FILES = Object.freeze({

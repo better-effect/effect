@@ -21,6 +21,7 @@ export type {
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
 export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
+export type { Independence } from './independence.ts';
 export {
   AGENT_ERROR,
   BLOCKED_DIALOG_RUNNING,
@@ -39,7 +40,6 @@ export {
   countsOf,
   directorExpired,
   directorFailuresAfter,
-  GATE_FAULT_LIMIT,
   isDirectorSideCause,
   isGateFaultCause,
   isRunnerFaultCause,
@@ -97,6 +97,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  UpkeepLane,
   ShortByCoresConfig,
   PermissionPromptsConfig,
   RedCaseJudgeConfig,
@@ -107,6 +108,8 @@ export type {
 } from './director-config.ts';
 export { CAP_STOP_CAUSE, SELF_UPDATE_CUT_CAUSE, stopCauseOf } from './stop-cause.ts';
 export type { StopSource } from './stop-cause.ts';
+export { DEFAULT_STATE_FILE } from './state-file-config.ts';
+export type { StateFileConfig } from './state-file-config.ts';
 export { FAULTS_OFF } from './faults-config.ts';
 export type { FaultsConfig } from './faults-config.ts';
 export {
@@ -242,7 +245,6 @@ export {
   VENDOR_HOLD_CAUSES,
   boundedEvidence,
   dueHolds,
-  escalationDue,
   holdLifted,
   holdWaitMs,
   probeFailed,
@@ -324,7 +326,7 @@ export {
   RESTART_VARIABLE,
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
-  JOB_NAMES,
+  JOB_NAME_PATTERN,
   KILL_GRACE_MS,
   LEASE_MS,
   MACHINE_PATTERN,
@@ -450,6 +452,9 @@ export {
   privateRootOf,
   instanceIDOf,
   isHarnessID,
+  isJobName,
+  jobSlotPart,
+  ownValue,
   isoOf,
   leaseUntilOf,
   runFolderOf,
@@ -474,7 +479,6 @@ export type {
   Flags,
   HarnessID,
   HostInfo,
-  Independence,
   JSONValue,
   JobChoice,
   JobLine,
@@ -551,3 +555,6 @@ export { causeNoted, causesCleared } from './failed-causes.ts';
 export type { FailedCauses } from './failed-causes.ts';
 export { environmentCountOf } from './environment-limit.ts';
 export { afterSent, isUnsent, partSentOf, postedSince } from './unsent.ts';
+export { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from './time-units.ts';
+export { PUSH_CONTENT_REFUSED, PUSH_TRACKING_FAILED } from './push-words.ts';
+export { RUN_ID_TIME_PATTERN } from './run-id-time.ts';

@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, env } from 'node:process';
 import { fencedBlocks, sampleShapes } from './doc-sample-blocks.ts';
+import { REFERENCE_MARKER } from './doc-sample-model.ts';
 import { BASE_FLAG, baseOf, touchedGate } from '@better-effect/tools-changed-files/touched-gate';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name' | 'wildcard-module-syntax';
@@ -71,7 +72,8 @@ function checkedFiles(root: string): readonly string[] {
 function samplesOf(file: string, text: string): readonly Sample[] {
   if (!file.endsWith('.md')) return [{ name: file, code: text, offset: 0 }];
   return fencedBlocks(text).flatMap(({ info, text: code, openingLine }) => {
-    const [language = ''] = info.split(' ');
+    const [language = '', ...words] = info.split(/\s+/u);
+    if (words.includes(REFERENCE_MARKER)) return [];
     const extension = SAMPLE_LANGUAGES.get(language);
     return extension === undefined
       ? []

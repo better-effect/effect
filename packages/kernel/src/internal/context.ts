@@ -2,8 +2,7 @@ import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_ATTEMPT, DEFAULT_RANDOM, DEFAULT_SIGNAL } from '../defaults.ts';
 import { panic } from '../panic.ts';
 import type { Clock, RunContext } from '../types.ts';
-
-export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';
+import type { Cancellation } from './cancellation.ts';
 
 export interface ResolvedContext extends RunContext {
   readonly signal: AbortSignal;
@@ -44,7 +43,10 @@ export function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-export function linkAbort(parent: AbortSignal | undefined, child: AbortController): () => void {
+export function linkAbort(
+  parent: AbortSignal | undefined,
+  child: Pick<Cancellation, 'abort'>,
+): () => void {
   if (parent === undefined) {
     return () => undefined;
   }
@@ -59,4 +61,26 @@ export function linkAbort(parent: AbortSignal | undefined, child: AbortControlle
   return () => {
     parent.removeEventListener('abort', onAbort);
   };
+}
+
+export function onAborted(signal: AbortSignal | undefined, callback: () => void): () => void {
+  if (signal === undefined) {
+    return () => undefined;
+  }
+  const stop = (): void => {
+    signal.removeEventListener('abort', listener);
+  };
+  const listener = (): void => {
+    if (!signal.aborted) {
+      return;
+    }
+    stop();
+    callback();
+  };
+  if (signal.aborted) {
+    callback();
+  } else {
+    signal.addEventListener('abort', listener);
+  }
+  return stop;
 }
