@@ -60,13 +60,24 @@ const COUNT_SITES: readonly CountSite[] = Object.freeze([
     parameter: 'times',
     provedIn: 'packages/schedule/test/counts.spec.ts',
   },
+  {
+    packageName: 'sync',
+    exportName: 'channel',
+    parameter: 'capacity',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
+  {
+    packageName: 'sync',
+    exportName: 'Channel.tryReceiveAll',
+    parameter: 'max',
+    provedIn: 'packages/sync/test/channel.spec.ts',
+  },
 ]);
 
 const NO_COUNT_PACKAGES: readonly string[] = Object.freeze([
   'config',
   'schema',
   'sql-pg',
-  'sync',
   'test',
   'wire',
 ]);
