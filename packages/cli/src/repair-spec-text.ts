@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import type {
   CallExpression,
+  PropertyName,
   PropertySignature,
   SourceFile,
   TypeLiteralNode,
@@ -10,10 +11,13 @@ import {
   ScriptTarget,
   createSourceFile,
   isImportDeclaration,
+  isComputedPropertyName,
+  isIdentifier,
   isIntersectionTypeNode,
   isNamedImports,
   isParenthesizedTypeNode,
   isPropertySignature,
+  isStringLiteralLike,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
   isUnionTypeNode,
@@ -37,10 +41,23 @@ export interface OpTarget {
   readonly spec: TypeLiteralNode | undefined;
 }
 
+function staticNameOf(name: PropertyName): string | undefined {
+  if (isIdentifier(name)) return name.text;
+  const key = isComputedPropertyName(name) ? name.expression : name;
+  return isStringLiteralLike(key) ? key.text : undefined;
+}
+
 function memberOf(spec: TypeLiteralNode, name: string): PropertySignature | undefined {
   return spec.members.find(
     (member): member is PropertySignature =>
-      isPropertySignature(member) && member.name.getText() === name,
+      isPropertySignature(member) && staticNameOf(member.name) === name,
+  );
+}
+
+function hasUnreadKey(spec: TypeLiteralNode): boolean {
+  return spec.members.some(
+    ({ name }) =>
+      name !== undefined && isComputedPropertyName(name) && staticNameOf(name) === undefined,
   );
 }
 
@@ -153,6 +170,7 @@ export function specEdit(
   target: OpTarget,
   additions: readonly Addition[],
 ): TextEdit | undefined {
+  if (target.spec !== undefined && hasUnreadKey(target.spec)) return undefined;
   let text = target.spec?.getText(file);
   let changed = false;
   for (const kind of ['errors', 'deps'] as const) {
