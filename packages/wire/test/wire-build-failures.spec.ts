@@ -5,7 +5,8 @@ import { wire } from '../src/index.ts';
 import { DISPOSED_MESSAGE } from '../src/wire.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate } from './support/async.ts';
-import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { defectOf, reasonOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 
 describe('wire/build', () => {
@@ -27,7 +28,7 @@ describe('wire/build', () => {
     expect(defectOf(first)).toEqual(new Error('transient'));
     expect(log).toEqual(['acquire a', 'release a']);
     log.length = 0;
-    valueOf(await run(app));
+    assertOk(await run(app));
     expect(log).toEqual(['acquire a', 'acquire b']);
     await app[Symbol.asyncDispose]();
     expect(lastB?.live).toBe(false);
@@ -101,8 +102,8 @@ describe('wire/build', () => {
     const two = early(run(app));
     await flushAll();
     buildGate.resolve();
-    const first = valueOf(await one);
-    const second = valueOf(await two);
+    const first = assertOk(await one);
+    const second = assertOk(await two);
     expect(first).toBe(second);
     expect(factoryRuns).toBe(1);
     await app[Symbol.asyncDispose]();
@@ -127,8 +128,8 @@ describe('wire/build', () => {
     controller.abort(reason);
     expect(reasonOf(await one)).toBe(reason);
     buildGate.resolve();
-    const second = valueOf(await two);
-    const third = valueOf(await run(app));
+    const second = assertOk(await two);
+    const third = assertOk(await run(app));
     expect(third).toBe(second);
     expect(factoryRuns).toBe(1);
   });

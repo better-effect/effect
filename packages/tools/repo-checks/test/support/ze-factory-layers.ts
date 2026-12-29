@@ -17,6 +17,7 @@ const DOMAIN_ORDER: readonly string[] = Object.freeze([
   'work-order',
   'effects',
   'sessions',
+  'team-log',
   'jobs',
   'director',
 ]);

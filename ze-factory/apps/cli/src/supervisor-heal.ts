@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
-import { DEFAULT_BASE_REF, EXIT, tried } from '@better-effect/zf-model';
+import { EXIT, tried } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
-import { parseFlags } from './flags.ts';
 
 export const FAST_FAIL_LIMIT = 3;
 export const GOOD_LIVED_MS = 1_800_000;
@@ -52,11 +51,6 @@ export interface HealState {
 }
 
 const ORIGIN_PREFIX = 'origin/';
-
-export function baseRefOf(args: readonly string[]): string {
-  const parsed = parseFlags(args);
-  return parsed.kind === 'ok' ? parsed.value.baseRef : DEFAULT_BASE_REF;
-}
 
 export function branchOfBase(baseRef: string): string | undefined {
   return baseRef.startsWith(ORIGIN_PREFIX) && baseRef.length > ORIGIN_PREFIX.length

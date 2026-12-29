@@ -2,7 +2,7 @@
 
 Gates, channels, topics and semaphores that wait with an AbortSignal.
 
-Status: in progress. `gate` and `channel` are available.
+Status: in progress. `gate`, `channel`, `taskMap` and `taskSlot` are available.
 
 ## Entry points
 
@@ -12,6 +12,8 @@ Status: in progress. `gate` and `channel` are available.
 | `@better-effect/sync` | `channel`, `CHANNEL_DEFAULTS`, `Channel`, `Sender`, `Receiver`    |
 | `@better-effect/sync` | `Item`, `Overflow`, `HandOff`, `ChannelOptions`, `CloseOptions`   |
 | `@better-effect/sync` | `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`           |
+| `@better-effect/sync` | `taskMap`, `taskSlot`, `DEFAULT_IF_BUSY`, `TaskMap`, `TaskSlot`   |
+| `@better-effect/sync` | `TaskRunOptions`, `WhenEmptyOptions`                              |
 
 ## Channel
 
@@ -45,3 +47,31 @@ await Promise.all([produce(), work(), work()]);
 - At the end, `receive` resolves `undefined` and `done` resolves. `null` is an item. `undefined` is not, and a send of it is a `TypeError`.
 - To cancel a read or a send, give its `signal`. To cancel a consumer loop, call `receive({ signal })` in the loop.
 - A waiting receiver takes the first send at once. `handOff: 'newest'` is **for migrated Effect code only** and needs capacity 0 and `slide`: later sends replace the item until the receiver resumes.
+
+## Task map and task slot
+
+`taskMap(scope)` runs one task per key in a scope, and `taskSlot(scope)` runs one task. Here each search aborts the one before it.
+
+```ts
+import { op, run, scope } from '@better-effect/kernel';
+import { taskSlot } from '@better-effect/sync';
+
+const search = (query: string) => op('search')(async () => `results for ${query}`);
+
+await run(
+  scope(async (s) => {
+    using slot = taskSlot(s);
+    slot.run(search('ca'));
+    await slot.run(search('cat')).done;
+  }),
+);
+```
+
+- A typed failure of a task fails the scope. To keep a failure as a value, use `settle` in the task.
+- `run` replaces a running task by default. `ifBusy: 'skip'` keeps it.
+- The scope waits for a replaced task at its exit.
+- A task that did not start has a handle that ends as `aborted`.
+- A key stays busy until its task has ended, so `skip` starts nothing during a cleanup.
+- `delete(key, reason?)` aborts the current task of the key and returns `true` at once. It returns `false` when the key has no task. It does not wait for the cleanup.
+- To wait for a deleted task, save `get(key)` before you delete and await its `done`. `abort()` and `whenEmpty()` wait for running and replaced tasks.
+- A task that awaits `abort()` of its own container waits for itself and does not end.

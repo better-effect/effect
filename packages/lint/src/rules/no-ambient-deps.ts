@@ -8,7 +8,6 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { importSources, variableNamed } from '../kit/imports.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { isSingletonInit } from './no-ambient-deps/singletons.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
@@ -45,9 +44,7 @@ export const noAmbientDepsRule: YagniRule = Object.freeze(
         description:
           'Report an op that reads a global or module-level singleton instead of its deps.',
       },
-      messages: messagesOf('no-ambient-deps'),
     },
-    defaultOptions: [DEFAULT_NO_AMBIENT_DEPS_OPTIONS],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       let imports: ReadonlyMap<string, string> = new Map();

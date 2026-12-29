@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { tried } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import { gitMakerOf, mainCloneIn } from './main-wiring.ts';
+import { gitMakerOf, mainCloneIn } from './git-wiring.ts';
 import { repositoryOfOrigin } from './supervisor-heal.ts';
 import type { HealTarget } from './supervisor-heal.ts';
 
