@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T113154Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch of #2812: G28 is done after reading back its two issues. G18 has 11 pairs read on both sides, 2 removed on main and 590 pending, so it stays open. G03 is reposted for retention. No repository change.",
+  "verification": "Read the G18 config files in the worktree at daafd8ff, the bodies and comments of #5409, #5410, #5563 and #5564, and test-report-r1.md, which refuses a run at the index commit. No spec ran.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03-copy.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "A way to read a file at the index commit of a research plan: run-tests refuses a commit that is not of the issue branch, so pair 590 stays unread."
+      }
+    ]
+  }
+}
