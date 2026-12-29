@@ -1,12 +1,13 @@
 import type { JobsPlan, LeftOutJob } from '@better-effect/zf-director';
 import { offeredModel } from '@better-effect/zf-eligibility';
 import { partnerIn, vendorPairsOf } from '@better-effect/zf-job-contract';
-import type { VendorPair } from '@better-effect/zf-job-contract';
+import type { JobPlugin, VendorPair } from '@better-effect/zf-job-contract';
 import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import type { Answer, JobLine, JobName } from '@better-effect/zf-model';
 import type { UsableHarness } from './checks.ts';
 
 export const JOB_KEY_OFF = 'the config key jobs.fromAnswer is off and --jobs does not name it';
+export const JOB_NEEDS_HARNESS = 'the job has a model: name a harness for it in answer.json';
 export const JOB_NOT_OFFERED = 'its harness or model is not offered now';
 const JOB_UNKNOWN = 'this build does not know the job';
 
@@ -16,6 +17,7 @@ export interface JobsToStart {
   readonly answer: Pick<Answer, 'jobs'>;
   readonly usable: readonly UsableHarness[];
   readonly leftOut: readonly string[];
+  readonly plugins?: readonly JobPlugin[];
 }
 
 interface Kept {

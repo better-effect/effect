@@ -6,6 +6,7 @@ import type {
   Flags,
   GitError,
   JobName,
+  JSONValue,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -69,6 +70,8 @@ export interface JobSetup {
   readonly limitsText: string;
   readonly config: DirectorConfig;
   readonly flags: Flags;
+  readonly may: (right: string) => boolean;
+  readonly options?: JSONValue | undefined;
 }
 
 export interface JobSignals {
@@ -104,4 +107,5 @@ export interface JobPlugin {
   readonly model?: JobModelPart;
   readonly prepare: (ports: JobPassPorts, pass: JobPass) => Op<PassPlan, JobFault>;
   readonly between?: () => BetweenPasses;
+  readonly optionProblems?: (value: JSONValue) => readonly string[];
 }

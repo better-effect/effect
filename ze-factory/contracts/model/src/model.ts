@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import path from 'node:path';
 import type { FAILURE_CLASSES, WORK_STATE_NAMES } from './constants.ts';
 import {
@@ -29,6 +30,8 @@ export type HarnessID = string;
 export function isHarnessID(text: unknown): text is HarnessID {
   return typeof text === 'string' && HARNESS_ID_PATTERN.test(text);
 }
+
+export const isCodeHarness: (id: HarnessID) => boolean = notImplemented;
 
 export type JobName = string;
 export type SlotRole = string;

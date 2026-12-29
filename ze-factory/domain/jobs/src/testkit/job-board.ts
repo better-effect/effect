@@ -1,16 +1,8 @@
 import { err, ok } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import type { Blocker, BoardIssue, BoardPull } from '@better-effect/zf-model';
+import type { BoardKit } from '@better-effect/zf-job-contract/testkit';
 import type { BoardSource } from '@better-effect/zf-ports';
-
-export interface BoardKit {
-  issues: readonly BoardIssue[];
-  pulls: readonly BoardPull[];
-  readonly blockers: Map<number, readonly Blocker[]>;
-  failure: string | undefined;
-  claimRefs: readonly string[];
-  reads: number;
-}
 
 export function boardKit(issues: readonly BoardIssue[] = []): BoardKit {
   return {

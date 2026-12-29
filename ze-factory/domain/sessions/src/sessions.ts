@@ -16,11 +16,6 @@ import { pendingOf, teamPlansOf } from './team-change.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
 
-export { endHarness } from './session-harness-exit.ts';
-export type { SessionDeps, SessionPaths } from './session-kit.ts';
-export { endSession } from './session-end.ts';
-export { prepareSession, retryStart, startSession } from './session-start.ts';
-
 export const WORKER_LIMIT = 10;
 
 function reportOf(plan: SlotPlan, start: SlotReport['start'], why: string | undefined): SlotReport {

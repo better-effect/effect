@@ -1,4 +1,4 @@
-import { op, panic } from '@better-effect/kernel';
+import { notImplemented, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
@@ -82,6 +82,7 @@ export function passPortsOf(
       login,
       machine,
       everyMinutes: minutesOf(ports.intervals, job),
+      may: notImplemented,
     },
   };
 }

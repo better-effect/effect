@@ -19,7 +19,7 @@ import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeExec, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
 import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
 import { boardKit, kitBoard } from './job-board.ts';
-import type { BoardKit } from './job-board.ts';
+import type { BoardKit } from '@better-effect/zf-job-contract/testkit';
 import { SAMPLE_JOBS } from './job-plugins.ts';
 import type { JobNode } from './job-rig.ts';
 

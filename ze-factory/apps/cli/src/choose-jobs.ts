@@ -1,11 +1,11 @@
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { DEFAULT_JOB_MINUTES, vendorLineOf } from '@better-effect/zf-job-contract';
-import type { VendorPair } from '@better-effect/zf-job-contract';
+import type { JobPlugin, VendorPair } from '@better-effect/zf-job-contract';
 import { CheckFailed, isHarnessID, isJobName, isoOf, ownValue } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { JOB_NAMES } from '@better-effect/zf-registry';
@@ -23,6 +23,7 @@ export interface JobsInput {
   readonly minutes: Readonly<Record<JobName, number>>;
   readonly restart?: boolean;
   readonly leftOut?: (job: JobName, reason: string) => Op<void>;
+  readonly plugins?: readonly JobPlugin[];
 }
 export interface JobsAsked {
   readonly answer: Answer;
@@ -132,6 +133,9 @@ function askOne(
     };
   });
 }
+
+export const codeLinesOf: (answer: Answer, plugins?: readonly JobPlugin[]) => Answer =
+  notImplemented;
 
 function savedChoice(input: JobsInput, job: JobName): JobChoice | undefined {
   const line = input.answer.jobs.find((each) => each.job === job);

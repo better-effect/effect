@@ -15,7 +15,9 @@ type KnownEntry<Value> = [Value] extends [Plain]
       : 'own-reader' | { readonly keys: KnownKeys<Value> };
 
 export type KnownKeys<Section> = {
-  readonly [Key in keyof Section]-?: KnownEntry<NonNullable<Section[Key]>>;
+  readonly [Key in keyof Section as Exclude<Key, 'jobRights' | 'jobOptions'>]-?: KnownEntry<
+    NonNullable<Section[Key]>
+  >;
 };
 
 function unknownIn(source: unknown, table: KeyTable, path: string): readonly string[] {
