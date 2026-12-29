@@ -13,7 +13,8 @@ import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
-import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { parseUpgradeArgs } from './upgrade/args.ts';
+import { upgrade } from './upgrade.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { projectBenchSummary } from './report-project-benches.ts';
 
@@ -36,10 +37,11 @@ Options:
 const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runCheck')(async (ctx): Promise<ExitCode> => {
     const parsed = parseCheckArgs(args);
-    if (!parsed.ok) {
-      io.err(`${parsed.message}\n`);
+    if (parsed.kind === 'failure') {
+      io.err(`${parsed.error}\n`);
       return ExitCode.USAGE;
     }
+    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const project = await ctx.use(loadProject(io.cwd, 'packages', io));
     const ask = io.ask;
     const hooks = {
@@ -56,7 +58,7 @@ const runCheck = (args: readonly string[], io: Io): Op<ExitCode> =>
 const runUpgrade = (args: readonly string[], io: Io): Op<ExitCode> =>
   op('runUpgrade')(async (ctx): Promise<ExitCode> => {
     const parsed = parseUpgradeArgs(args);
-    if (!parsed.ok) {
+    if (parsed.kind === 'invalid') {
       io.err(`${parsed.message}\n`);
       return ExitCode.USAGE;
     }
