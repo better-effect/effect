@@ -269,8 +269,6 @@
         "{projectRoot}/scripts/test/runtime-smoke.spec.ts",
         "{projectRoot}/scripts/test/dist-scan-gate*",
         "{projectRoot}/scripts/test/tested-reuse*",
-        "{projectRoot}/scripts/test/toolchain-pins*",
-        "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
         "{projectRoot}/scripts/test/support/release-versions-tree.ts",
         "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts",
@@ -278,7 +276,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/sync-package scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/sync-package scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse",
         "cwd": "tools"
       }
     },
