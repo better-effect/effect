@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { FileChange } from '../polish.ts';
 import type { Ports } from '../ports.ts';
+import { CHECK_REPORT_FILE } from './output.ts';
 
 export interface GitOutcome {
   readonly ok: boolean;
@@ -93,7 +94,7 @@ export async function snapshotOf(
 ): Promise<Snapshot | GitOutcome> {
   const steps: readonly (readonly string[])[] = [
     ['add', '-A'],
-    ['reset', '-q', start, '--', NODE_MODULES],
+    ['reset', '-q', start, '--', NODE_MODULES, CHECK_REPORT_FILE],
   ];
   for (const args of steps) {
     const done = await gitRun(ports, dir, args);

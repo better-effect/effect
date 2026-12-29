@@ -217,7 +217,13 @@ const publish = (
     return stopped(line);
   });
 
-const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
+const checkoutTotal = (run: AgentRun, dir: string) =>
+  op('checkoutTotal')(
+    async (ctx): Promise<number> =>
+      (await ctx.use(scopedCheck(run, { ...run.project, cwd: dir }))).total,
+  );
+
+const verified = (run: AgentRun, ctx: BatchContext, own: number) =>
   op('verified')(async (opCtx): Promise<BatchResult> => {
     const { ports, project } = run;
     const snapshot = await snapshotOf(ports, ctx.dir, ctx.start);
@@ -227,7 +233,9 @@ const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
     const refusal = await refusalOf(run, ctx, snapshot.entries, ctx.live.findings);
     if (refusal !== undefined)
       return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
-    const after = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.dir }))).total;
+    const checked = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.dir }))).total;
+    const before = ctx.live.total;
+    const after = Math.max(0, before + checked - own);
     if (after >= before) {
       return stopped(
         noProgressLine(ctx.batch, {
@@ -244,7 +252,7 @@ const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
 const inCheckout = (run: AgentRun, ctx: BatchContext) =>
   op('inCheckout')(async (opCtx): Promise<BatchResult> => {
     await linkDependencies(run, ctx.dir);
-    const before = ctx.live.total;
+    const own = await opCtx.use(checkoutTotal(run, ctx.dir));
     const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
     const fixed = await attempt(async () =>
       run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch, signal: opCtx.signal }),
@@ -253,7 +261,7 @@ const inCheckout = (run: AgentRun, ctx: BatchContext) =>
       return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
     }
     if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
-    return opCtx.use(verified(run, ctx, before));
+    return opCtx.use(verified(run, ctx, own));
   });
 
 const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>

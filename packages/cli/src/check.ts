@@ -42,7 +42,9 @@ import {
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
 import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
-import { lintSources } from './check/lint.ts';
+import { eslintLane, outcomeOf, runLanes } from './check/lanes.ts';
+import type { CheckLane } from './check/lanes.ts';
+import { tscLane } from './check/tsc.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
@@ -81,6 +83,9 @@ export interface CheckOptions {
   readonly presets?: readonly CheckPreset[];
   readonly typecheck?: boolean;
 }
+
+const lanesOf = (options: CheckOptions): readonly CheckLane[] =>
+  options.typecheck === true ? [eslintLane, tscLane] : [eslintLane];
 
 export type ParsedCheckArgs = Result<CheckOptions, string>;
 
@@ -149,7 +154,16 @@ export const checkWithLookup = (
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
     const placement = await ctx.use(airlockPlacementOf(project, ports));
-    const source = await lintSources(project.cwd, presets, lintAirlockFolder(placement));
+    const laneResults = await ctx.use(
+      runLanes(lanesOf(options), {
+        project,
+        ports,
+        presets,
+        airlockFolder: lintAirlockFolder(placement),
+      }),
+    );
+    const source = outcomeOf(laneResults, 'eslint');
+    const tsc = outcomeOf(laneResults, 'tsc');
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
@@ -166,6 +180,7 @@ export const checkWithLookup = (
         : await ctx.use(checkDuplicates(project, ports));
     const findings = [
       ...source.findings,
+      ...tsc.findings,
       ...manifest,
       ...(options.strict ? lockfile : []),
       ...configs,
@@ -609,7 +624,7 @@ export const runCheckCommand = (
     if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
     if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const outcome = await attempt(async () =>
-      ctx.use(runParsed(parsed.value, project, ports, hooks)),
+      ctx.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));
