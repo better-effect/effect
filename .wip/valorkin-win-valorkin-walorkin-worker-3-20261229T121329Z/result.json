@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T121329Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G02 batch: both sides of pairs 163, 167, 169-172, 193, 202-204, 208 and 209 are read on main and posted as progress. G02 and the research stay open in green.",
+  "verification": "Read both spans of the 12 pairs in the worktree at 8197e400 (not at the index commit), and the bodies of #5459, #5460 and #3695 from inputs/. Table batch 28 and the G02 progress c8184440378 give the prior state. No repository file changed, and no spec or gate ran.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/progress.md" }
+  ],
+  "trace": { "read": [], "offPath": [] }
+}
