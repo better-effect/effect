@@ -110,4 +110,34 @@ describe('codemod over a directly yielded inline op', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it(
+    '[T-5241-59] the context method and the imported builder use distinct names',
+    async () => {
+      const header = "import { op as use } from '@better-effect/core';";
+      const sample = lines(
+        "import { Effect } from 'effect';",
+        header,
+        'export const outer = Effect.gen(function* () {',
+        "  return yield* use('inner')(async () => 1);",
+        '});',
+      );
+      const expected = lines(
+        header,
+        "export const outer = use('outer')(async ({ use: ctxUse }) => {",
+        "  return await ctxUse(use('inner')(async () => 1));",
+        '});',
+      );
+      const dir = await makeProject({
+        'src/sample.ts': sample,
+        'package.json': '{"type":"module"}',
+      });
+      await linkWorkspace(dir, ['core']);
+      expect(await migrate(dir)).toBe(expected);
+      const tsc = [tscPath, '--noEmit', '-p', 'tsconfig.json'];
+      const checked = await realPorts.exec.run(process.execPath, tsc, dir);
+      expect(checked.stdout + checked.stderr).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
