@@ -35,6 +35,11 @@ interface PlannedFile {
   readonly isSkill: boolean;
 }
 
+interface Existing {
+  readonly path: string;
+  readonly real: string;
+}
+
 interface Place {
   readonly cwd: string;
   readonly ports: Ports;
@@ -137,14 +142,13 @@ function plannedFiles(found: readonly Found[]): readonly PlannedFile[] {
   return [...files.values()];
 }
 
-const realOf = (path: string, ports: Ports): Op<string> =>
-  op('realOf')(async (): Promise<string> => (await ports.fs.realpath?.(path)) ?? path);
-
-const nearestExisting = (path: string, ports: Ports): Op<string> =>
-  op('nearestExisting')(async (ctx): Promise<string> => {
+const nearestExisting = (path: string, ports: Ports): Op<Existing> =>
+  op('nearestExisting')(async (ctx): Promise<Existing> => {
     const parent = dirname(path);
-    if (parent === path || (await ctx.use(fileExists(path, ports)))) return path;
-    return ctx.use(nearestExisting(parent, ports));
+    if (parent !== path && !(await ctx.use(fileExists(path, ports)))) {
+      return ctx.use(nearestExisting(parent, ports));
+    }
+    return { path, real: (await ports.fs.realpath?.(path)) ?? path };
   });
 
 const createNew = (at: string, text: string, ports: Ports): Op<string> =>
@@ -175,10 +179,9 @@ const installFile = (file: PlannedFile, place: Place): Op<string> =>
   op('installFile')(async (ctx): Promise<string> => {
     const { cwd, ports, root } = place;
     const at = join(cwd, file.path);
-    const existing = await ctx.use(nearestExisting(at, ports));
-    const real = await ctx.use(realOf(existing, ports));
+    const { path, real } = await ctx.use(nearestExisting(at, ports));
     if (root !== undefined && !isInside(real, root)) return kept('a link leads out of the project');
-    if (existing !== at) return ctx.use(createNew(at, file.whole, ports));
+    if (path !== at) return ctx.use(createNew(at, file.whole, ports));
     return ctx.use(editExisting(real, file, ports));
   });
 
@@ -192,7 +195,10 @@ const writeAgentFiles = (cwd: string, ports: Ports, lines: string[]): Op<void> =
     for (const { name, entries } of found) {
       lines.push(`init: harness = ${name} (evidence: ${entries.join(', ')})`);
     }
-    const root = ports.fs.realpath === undefined ? undefined : await ctx.use(realOf(cwd, ports));
+    const root =
+      ports.fs.realpath === undefined
+        ? undefined
+        : (await ctx.use(nearestExisting(cwd, ports))).real;
     for (const file of plannedFiles(found)) {
       const outcome = await ctx.use(installFile(file, { cwd, ports, root }));
       lines.push(`init: agent file ${file.path} = ${outcome}`);
