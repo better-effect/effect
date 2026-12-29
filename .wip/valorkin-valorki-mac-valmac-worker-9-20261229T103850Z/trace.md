@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-9 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-9@20261229T103850Z outcome=blocked off-path=0 tokens=1178253 tokens-in=71737 tokens-cached=1102304 tokens-out=4212 cost=1.1667 price=2026-12-24 usage=reported issue=418 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T10:39:08Z ended=2026-12-29T10:44:40Z agent-s=143 gates-s=0 heavy-wait-s=0 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md repository/knowledge/sources.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md repository/knowledge/planning.md repository/knowledge/scope.md common-knowledge/tracker/labels.md
+steps: claim-an-item:152,in-plan:180
+self-check: no worktree
+cause: The examples must run against pinned libraries under DL-129 and DL-444. At 4563fee4f9b5bb107175b5c0a9e7b4bed7c9ad32 the lockfile lacks @orpc/server, hono and fastify. The director cannot install new external dependencies. Issue #429 is waiting on the owner for the oRPC pins.
+summary: Request wait:owner on #418 for the open oRPC installation question Q#429 on #429. The comment also identifies the missing Hono and Fastify recipe pins. No dependency on the generated CLI airlocks is needed.
