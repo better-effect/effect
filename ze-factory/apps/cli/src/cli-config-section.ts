@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import { isArray, isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { AUTO_SIZE } from '@better-effect/zf-model';
 import type { PoolSize } from '@better-effect/zf-model';
@@ -86,8 +85,16 @@ export function sectionOf(source: unknown, path: string, problems: string[]): Se
       if (!isRecord(found)) problems.push(named(key));
       return sectionOf(isRecord(found) ? found : {}, named(key), problems);
     },
-    list: notImplemented,
-    refuse: notImplemented,
+    list: (key, fallback, accept) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = source[key];
+      const taken = isArray(found) ? accept(found) : undefined;
+      if (taken === undefined) problems.push(named(key));
+      return taken ?? fallback;
+    },
+    refuse: (key, why = '') => {
+      problems.push(`${named(key)}${why}`);
+    },
   };
 }
 
@@ -99,8 +106,9 @@ export function flag(fallback: boolean): Field<boolean> {
   return (at, key) => at.flag(key, fallback);
 }
 
-const listField: <Item>(fallback: readonly Item[], accept: Accept<Item>) => Field<readonly Item[]> =
-  notImplemented;
+function listField<Item>(fallback: readonly Item[], accept: Accept<Item>): Field<readonly Item[]> {
+  return (at, key) => at.list(key, fallback, accept);
+}
 
 export { listField as list };
 
