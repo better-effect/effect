@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T102051Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Amended #5348 for all three round 5 findings. The plan protects busy re-entry during finish, fails required cleanup before placement, and prevents finished-only removal from killing a recovered shell. Added ADSCLOSE-43 through ADSCLOSE-48, refreshed Base and prepared plan review round 6.",
+  "verification": "Read issue #5348, WIP and review history, the decision log, host contract and recovery fixture, both host paths, ensure/reopen, startup, claim eligibility, reload and finish on 4563fee4. All 29 proof paths match How. inputs/plan-base-check.txt exited 0 with no listed changes since 6b28bb51. inputs/changed-lint.txt exited 1 with 9 baseline findings. In inputs/target-runs/ the first trial r1-1 to r1-6 had 7 lint findings and one director timing failure (2110 passed, 1 TODO). CLI typecheck and sessions 386, herdr 84, testkit 132 passed. After simplifying checks and observing retry at virtual time zero, r2-1 to r2-5 passed with 0 findings in 28 files, CLI typecheck including director, director 2111 plus 1 TODO, herdr 84 and testkit 132. r3-1 passed CLI typecheck on the six-file backbone alone. r3-2 to r3-5 passed sessions 386, contract 4, model 232 and registry 33 on the full proof. r3-6 zf-cli:test timed out after 600 seconds without a result. inputs/test-report-r2-6.md, inputs/test-report-r3-7.md and inputs/test-report-r4.md show 146, 281 and 203 passes respectively, overlapping, zero failures. Ten distinct CLI specs passed 106 tests. ADE-01 hands off, drains, checks close and a null saved terminal. Registry, ordinary host callers and v4 readers passed. Doubles only. Live exit and the full PR gate remain unverified.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
