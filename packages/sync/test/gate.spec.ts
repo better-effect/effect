@@ -196,7 +196,7 @@ describe('sync/gate', () => {
     expect(unhandled).toStrictEqual([]);
   });
 
-  it('[gate:19] a hostile options object fails only the call that reads it', async () => {
+  it('[gate:19] [regression] a hostile options object fails only the call that reads it', async () => {
     const boom = new Error('getter');
     const hostile = {
       get startOpen(): boolean {
@@ -205,19 +205,64 @@ describe('sync/gate', () => {
     };
     expect(await thrownBy(() => gate(hostile))).toBe(boom);
     let reads = 0;
+    const firstSignal = AbortSignal.abort('first');
     const waitOptions = {
       get signal(): AbortSignal {
         reads += 1;
-        return reads === 1 ? AbortSignal.abort('first') : panic(boom);
+        return reads === 1 ? firstSignal : panic(boom);
       },
     };
     const latch = gate();
     await expect(latch.wait(waitOptions)).rejects.toBe('first');
-    await expect(latch.wait(waitOptions)).rejects.toBe(boom);
+    let registrationStarted = false;
+    const later = waitDuring(
+      latch,
+      () => {
+        registrationStarted = true;
+      },
+      waitOptions,
+    );
+    await expect(later.pending).rejects.toBe(boom);
+    expect(registrationStarted).toBe(false);
+    expect(getEventListeners(firstSignal, 'abort')).toHaveLength(0);
+    expect(reads).toBe(2);
     const plain = settledProbe(latch.wait());
     latch.pulse();
     await flush();
     expect(plain.isDone()).toBe(true);
+  });
+
+  it('[GATE-3844-1] [regression] wait reads signal once and uses the first signal', async () => {
+    const firstController = abortController();
+    const secondController = abortController();
+    let reads = 0;
+    const options = {
+      get signal(): AbortSignal {
+        reads += 1;
+        return reads === 1 ? firstController.signal : secondController.signal;
+      },
+    };
+    const latch = gate();
+    const reason = new Error('first signal');
+    const pending = latch.wait(options);
+    const state = settledProbe(pending);
+    const rejection = expect(pending).rejects.toBe(reason);
+    expect(reads).toBe(1);
+    expect(getEventListeners(firstController.signal, 'abort')).toHaveLength(1);
+    expect(getEventListeners(secondController.signal, 'abort')).toHaveLength(0);
+
+    secondController.abort(new Error('second signal'));
+    await flush();
+    expect(state.isDone()).toBe(false);
+    expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
+      1, 1,
+    ]);
+
+    firstController.abort(reason);
+    await rejection;
+    expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
+      1, 0,
+    ]);
   });
 
   it.each([
