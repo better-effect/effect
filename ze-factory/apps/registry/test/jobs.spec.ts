@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { vendorPairsOf } from '@better-effect/zf-job-contract';
+import { askModel, vendorPairsOf } from '@better-effect/zf-job-contract';
 import { JOB_NAMES, JOBS } from '../src/index.ts';
 
 describe('the jobs of the registry', () => {
@@ -17,5 +17,11 @@ describe('the jobs of the registry', () => {
       expect(fallbackMinutes).toBeLessThanOrEqual(1440);
     }
     expect(vendorPairsOf(JOBS)).toStrictEqual([{ job: 'watch', other: 'sweep' }]);
+  });
+
+  it('[ZFR-5283-1] the triage of the list makes its own input and has work between two passes (valid)', () => {
+    const triage = JOBS.find(({ name }) => name === 'triage');
+    expect(triage?.between).toBeDefined();
+    expect(triage?.prepare).not.toBe(askModel);
   });
 });

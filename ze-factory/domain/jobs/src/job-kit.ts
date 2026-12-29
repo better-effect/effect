@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type {
+  FailureClass,
   Usage,
   GitError,
   HoldPolicy,
@@ -20,7 +21,8 @@ import type {
 } from '@better-effect/zf-sessions';
 import { MINUTE_MS, leaseUntilOf, ownValue, startedAtOf } from '@better-effect/zf-model';
 import { DEFAULT_JOB_MINUTES } from '@better-effect/zf-job-contract';
-import type { JobPlugin } from '@better-effect/zf-job-contract';
+import type { JobPlugin, JobSetup, JobSignals } from '@better-effect/zf-job-contract';
+import type { BoardSource } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 
 export const MIN_PASS_MS = 1_800_000;
@@ -45,15 +47,24 @@ export type PassCause =
   | 'lease-lost'
   | 'lease-unknown'
   | 'stopped'
-  | 'retired';
+  | 'retired'
+  | 'resume'
+  | 'read-failed'
+  | 'state-failed'
+  | 'code-fault'
+  | FailureClass;
 export type PassOutcome = 'completed' | 'failed';
 export interface JobIntervals {
   readonly minutes: Readonly<Record<string, number>>;
   readonly missing: readonly JobName[];
 }
+export type PassFacts = Pick<JobSetup, 'repository' | 'limitsText' | 'config' | 'flags'>;
 export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly core: SessionHost;
   readonly intake: IntakePorts;
+  readonly board?: BoardSource['board'];
+  readonly facts?: PassFacts;
+  readonly signals?: JobSignals;
   readonly plugins: readonly JobPlugin[];
   readonly intervals: JobIntervals;
   readonly parkPolicy: HoldPolicy;

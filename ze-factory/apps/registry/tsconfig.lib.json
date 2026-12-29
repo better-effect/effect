@@ -40,6 +40,9 @@
     },
     {
       "path": "../../contracts/job/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/jobs/tsconfig.lib.json"
     }
   ]
 }

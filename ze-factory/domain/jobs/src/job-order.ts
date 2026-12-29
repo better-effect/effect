@@ -30,6 +30,7 @@ import type {
 } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
+import type { JobInput } from '@better-effect/zf-job-contract';
 import type { IntakePorts } from './job-intake.ts';
 import { prepareIntake } from './intake-pass.ts';
 import type { IntakeOutcome, IntakePolicy } from './intake-types.ts';
@@ -244,7 +245,10 @@ function intakeInput(ports: JobOrderPorts, input: JobOrderInput): Op<IntakeOutco
 
 export function writeJobOrder(
   ports: JobOrderPorts,
-  input: JobOrderInput & { readonly logIssue: number },
+  input: JobOrderInput & {
+    readonly logIssue: number;
+    readonly inputs?: readonly JobInput[];
+  },
 ): Op<WrittenOrder, StateError> {
   return op<{ errors: StateError }>('job-write-order')(async (ctx) => {
     const { config } = ports;

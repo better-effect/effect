@@ -1,4 +1,5 @@
-import { RUN_FILES } from '@better-effect/zf-model';
+import { notImplemented } from '@better-effect/kernel';
+import type { JobInput } from '@better-effect/zf-job-contract';
 import type { JobName } from '@better-effect/zf-model';
 import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
@@ -50,44 +51,11 @@ export function intakeLine(runDir: string, mention: IntakeMention): readonly str
     : [];
 }
 
-export function jobOrderText(
+export const jobOrderText: (
   input: JobOrderInput,
   hostRules: readonly string[],
-  intake: IntakeMention = 'none',
-): string {
-  const { runDir } = input;
-  return [
-    `# Job order ${input.runId}`,
-    '',
-    '## Who you are',
-    `You are ${input.job} ${input.agentId}, model ${input.model}. You run the job ${input.job} of the team.`,
-    '',
-    '## What you do',
-    `Read ${input.mainClone}/${input.taskFile} and do its steps in order. Work unattended: no person answers you during this pass.`,
-    '',
-    '## Your inputs',
-    `- ${runDir}/${TEAM_STATE_FILE}: the state file of this machine, the last ${String(EVENTS_TAIL)} events, the output of worker-report and otel-report for 120 minutes, and the start, end and lease lines of the sweep log of the last 24 hours.`,
-    ...intakeLine(runDir, intake),
-    '',
-    '## Rules',
-    '1. Work unattended. Ask no question.',
-    `2. Read each process file from the main clone ${input.mainClone}, not from a worktree.`,
-    '3. You may use the tracker actions that your task names.',
-    '4. Do not start, wake, message or stop a session, and do not stop a run: each agent-director stops the stuck runs of its own machine. Name a run that stays stuck in your note. Do not enable or disable a task.',
-    '5. Do not claim, beat or release an item. Never change or delete a ref claim/job-*.',
-    `6. Write a note only when your task says so. When it does not, your note is ${NO_NOTE}.`,
-    `7. Write files only in ${runDir}, and in a worktree only when your task says so.`,
-    `8. Your pass ends at ${input.passEndsAt}. The runner cuts it then.`,
-    '9. Each tracker write of your task must be safe to repeat: read first, and skip a write that stands. A pass can be cut at its end. The next pass of the job repeats the steps, and so it finishes a cut write.',
-    ...hostRules.map((rule, at) => `${String(10 + at)}. ${rule}`),
-    '',
-    '## How you end',
-    `Write ${runDir}/${RUN_FILES.resultTemp}, then rename it to ${runDir}/${RUN_FILES.result}.`,
-    ...resultRules(input.runId),
-    'Then end the turn.',
-    '',
-  ].join('\n');
-}
+  inputs?: readonly JobInput[] | IntakeMention,
+) => string = notImplemented;
 
 export function jobLine(input: {
   readonly job: JobName;

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
+import type { JobPassPorts } from '@better-effect/zf-job-contract';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
@@ -68,6 +69,10 @@ export function readMemory(ports: MemoryPorts, dir: string): Op<TriageMemory, St
     return found ?? EMPTY_MEMORY;
   });
 }
+
+export const storedMemory: (
+  ports: Pick<JobPassPorts, 'store' | 'log'>,
+) => Op<TriageMemory, StateError> = notImplemented;
 
 export function settledReads(
   memory: TriageMemory,

@@ -1369,6 +1369,9 @@ importers:
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
+      '@better-effect/zf-jobs':
+        specifier: workspace:*
+        version: link:../../domain/jobs
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1487,9 +1490,15 @@ importers:
 
   ze-factory/contracts/job:
     dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../ports
 
   ze-factory/contracts/model:
     dependencies:

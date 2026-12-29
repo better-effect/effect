@@ -2,39 +2,37 @@ import { describe, expect, it } from '@rstest/core';
 import { isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { sampleIssue } from '@better-effect/zf-testkit';
-import type { BoardIssue, IssueSnapshot } from '@better-effect/zf-model';
-import type { JobConfig } from '../src/job-order.ts';
+import type { BoardIssue, DirectorConfig, IssueSnapshot } from '@better-effect/zf-model';
 import { tickJobs } from '../src/jobs.ts';
 import {
+  INTAKE_LIMITS_TEXT,
   JOB_CONFIG,
   boardIssue,
   jobNode,
   jobSlot,
   jobWorld,
-  kitPorts,
-  simRig,
   value,
 } from '../src/testkit/index.ts';
 import type { JobNode, SimRig } from '../src/testkit/index.ts';
+import { seamRig } from './support/seam-rig.ts';
 
 const MINUTE = 60_000;
 const TICK = 15_000;
 const TICKS_OF_A_PASS = 40;
 const SENTENCE = 'A person builds this issue.';
 const READS = {
-  ...JOB_CONFIG,
   intake: { runnerTakes: true, skipIdlePass: true, setsKinds: true, readsOnce: true },
 };
-const OFF = { ...JOB_CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
+const OFF = { intake: { runnerTakes: true, skipIdlePass: true } };
 
 function deferred(over: Partial<BoardIssue> = {}): BoardIssue {
   return boardIssue(5, ['priority:P2'], { body: 'This epic tracks it.', ...over });
 }
 
-function rigOf(issues: readonly IssueSnapshot[] = [], config: JobConfig = READS) {
+function rigOf(issues: readonly IssueSnapshot[] = [], director: Partial<DirectorConfig> = READS) {
   const world = jobWorld({ issues });
   const node = jobNode(world, jobSlot('triage'));
-  return { world, node, rig: simRig(node, { config, passMs: MINUTE }) };
+  return { world, node, rig: seamRig(node, { director, passMs: MINUTE }) };
 }
 
 async function pass(node: JobNode, rig: SimRig, issues: readonly BoardIssue[]): Promise<number> {
@@ -106,9 +104,10 @@ describe('intake pass: a model reads an unchanged deferred issue once, and the p
   it('[KPS-04] a new runner on the same home sends nothing again, and a runner with another home does (exceptional)', async () => {
     const { node, rig } = rigOf();
     const first = await pass(node, rig, [deferred()]);
-    const same = await pass(node, simRig(node, { config: READS, passMs: MINUTE }), [deferred()]);
-    const moved = { ...READS, home: '/home/octo/other-home' };
-    const other = await pass(node, simRig(node, { config: moved, passMs: MINUTE }), [deferred()]);
+    const same = await pass(node, seamRig(node, { director: READS, passMs: MINUTE }), [deferred()]);
+    const moved = { ...JOB_CONFIG, home: '/home/octo/other-home' };
+    const away = seamRig(node, { director: READS, passMs: MINUTE, config: moved });
+    const other = await pass(node, away, [deferred()]);
     expect([first, same, other]).toStrictEqual([1, 0, 1]);
   });
 
@@ -131,9 +130,9 @@ describe('intake pass: a model reads an unchanged deferred issue once, and the p
   });
 
   it('[KPS-07] with room for one, a new deferred issue takes the place behind one that was read (valid)', async () => {
-    const { node, rig } = rigOf();
-    const limits = { limit: 1, perPlanner: 1, perPass: 1 };
-    const narrow = { ...rig, ports: { ...rig.ports, intake: kitPorts(rig.sim.board, limits) } };
+    const node = jobNode(jobWorld(), jobSlot('triage'));
+    const limitsText = INTAKE_LIMITS_TEXT.replaceAll(/\d+/gu, '1');
+    const narrow = seamRig(node, { director: READS, passMs: MINUTE, limitsText });
     const older = deferred();
     const newer = deferred({ number: 6, createdAt: '2026-12-02T00:00:00Z' });
     await pass(node, narrow, [older]);
@@ -219,9 +218,9 @@ describe('intake pass: a model reads an unchanged deferred issue once, and the p
   });
 
   it('[KPS-12] an issue that did not fit into the list is not taken as read (valid)', async () => {
-    const { node, rig } = rigOf();
-    const limits = { limit: 1, perPlanner: 1, perPass: 1 };
-    const narrow = { ...rig, ports: { ...rig.ports, intake: kitPorts(rig.sim.board, limits) } };
+    const node = jobNode(jobWorld(), jobSlot('triage'));
+    const limitsText = INTAKE_LIMITS_TEXT.replaceAll(/\d+/gu, '1');
+    const narrow = seamRig(node, { director: READS, passMs: MINUTE, limitsText });
     const both = [deferred(), deferred({ number: 6, createdAt: '2026-12-02T00:00:00Z' })];
     const seen: (readonly number[])[] = [];
     const sends: number[] = [];
