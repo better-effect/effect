@@ -65,6 +65,13 @@ function contents(root: string): string {
   return readFileSync(path.resolve(root, SETTINGS.formatterConfig), 'utf8');
 }
 
+function inheriting<A>(slots: readonly A[], hole: number): readonly A[] {
+  const list = [...slots];
+  Object.setPrototypeOf(list, [...slots]);
+  Reflect.deleteProperty(list, hole);
+  return list;
+}
+
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 const unbacked = (file: string, entry: string): string =>
@@ -326,5 +333,64 @@ describe('generated paths command', () => {
     }
     const missing = { ...SETTINGS, projectFolders: ['modules', 'absent'] };
     expect(await checkGeneratedPaths(root, missing)).toStrictEqual([]);
+  });
+
+  it('[GP-4074-14] an inherited argument or settings slot counts as missing (invalid)', async () => {
+    const root = fixture();
+    expect(await main(inheriting(ARGS, ARGS.length), root)).toBe(0);
+    for (const hole of [0, 1, 2]) {
+      captured.lines.splice(0);
+      expect(await main(inheriting([...ARGS, '--write'], hole), root)).toBe(2);
+      expect(await main(inheriting(['--write', ...ARGS], hole), root)).toBe(2);
+      expect(captured.lines).toStrictEqual([USAGE, USAGE]);
+    }
+    for (const settings of [
+      { ...SETTINGS, projects: inheriting(SETTINGS.projects, 0) },
+      { ...SETTINGS, projectFolders: inheriting(SETTINGS.projectFolders, 0) },
+      { ...SETTINGS, ciFiles: inheriting(SETTINGS.ciFiles, 0) },
+      { ...SETTINGS, toolConfigs: inheriting(SETTINGS.toolConfigs, 0) },
+    ]) {
+      expect(await checkGeneratedPaths(root, settings)).toStrictEqual([BAD]);
+      expect(await writeOxfmtBlock(root, settings)).toBe(BAD);
+    }
+    expect(contents(root)).toBe(FORMAT);
+  });
+
+  it('[GP-4074-15] a line break in the config name stays on one line of the error (invalid)', async () => {
+    const root = fixture();
+    for (const [end, shown] of [
+      ['\n', '\\n'],
+      ['\r', '\\r'],
+      ['\r\n', '\\r\\n'],
+    ] as const) {
+      const file = `bad${end}name`;
+      for (const [source, problem] of [
+        [undefined, 'cannot be read'],
+        ['{', 'is not valid JSON; fix it by hand'],
+        ['{}', 'is not a generated-paths config'],
+      ] as const) {
+        if (source !== undefined) put(root, file, source);
+        for (const mode of [[], ['--write']]) {
+          captured.lines.splice(0);
+          expect(await main(['--config', file, ...mode], root)).toBe(2);
+          expect(captured.lines).toStrictEqual([`bad${shown}name ${problem}`]);
+        }
+      }
+    }
+    expect(contents(root)).toBe(FORMAT);
+  });
+
+  it('[GP-4074-16] only a declared script resolves, also for a name that every object has (invalid)', async () => {
+    const root = fixture();
+    for (const name of ['constructor', 'toString', '__proto__']) {
+      const script = `script:manifest:${name}`;
+      put(root, 'attrs', `a/** linguist-generated generator=${script} gate=ci:verify`);
+      put(root, 'manifest', '{"scripts":{}}');
+      expect(await checkGeneratedPaths(root, SETTINGS)).toStrictEqual([
+        `attrs:1: a/**: generator ${script} does not resolve`,
+      ]);
+      put(root, 'manifest', `{"scripts":{"${name}":"node gen.ts"}}`);
+      expect(await checkGeneratedPaths(root, SETTINGS)).toStrictEqual([]);
+    }
   });
 });
