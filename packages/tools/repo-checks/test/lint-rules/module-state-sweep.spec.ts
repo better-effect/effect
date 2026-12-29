@@ -2,9 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { MODULE_STATE_ARGS } from './support/lint-rules-targets.ts';
 
-const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
-const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
+const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
+const SCRIPT = path.join(WORKSPACE, 'packages/tools/lint-rules/src/module-state-report.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const EXCLUDED_PACKAGES: readonly string[] = Object.freeze(['cli', 'lint']);
 const ALLOWED_FILE = 'packages/kernel/src/internal/invoke.ts';
@@ -28,7 +29,7 @@ describe('tools/module-state-sweep', () => {
     () => {
       const { status, stdout } = spawnSync(
         process.execPath,
-        [SOURCE_CONDITION, SCRIPT, '--root', WORKSPACE],
+        [SOURCE_CONDITION, SCRIPT, ...MODULE_STATE_ARGS, '--root', WORKSPACE],
         { cwd: WORKSPACE, encoding: 'utf8' },
       );
       expect(status).toBe(0);

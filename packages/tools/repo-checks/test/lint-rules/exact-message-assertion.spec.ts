@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { assert, describe, expect, it } from '@rstest/core';
-import plugin from '../../lint-local/local.plugin.ts';
+import plugin from '../../../../../tools/lint-local/local.plugin.ts';
 import { lintRule, reportsOfRule } from './support/local-rule-lint.ts';
 import type { Report } from './support/local-rule-lint.ts';
 
 const RULE_NAME = 'exact-message-assertion';
 const SPEC = 'packages/sample/test/sample.spec.ts';
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const MESSAGE_TEXT = [
   'Assert the whole message. A partial match also passes for a wrong message.',
   'Fix: use toBe with the full text.',
@@ -35,14 +35,14 @@ function expectSilent(...sources: readonly string[]): void {
 }
 
 describe('exact-message-assertion', () => {
-  it('[EMA-01] a message read matched with toContain a plain string or a template without a substitution is reported at its expect call', () => {
+  it('[EMA-01] [regression] a message read matched with toContain a plain string or a template without a substitution is reported at its expect call', () => {
     expectPartial("expect(e.message).toContain('Unknown');", 'expect(e.message)');
     expectPartial('expect(e.message).toContain(`Unknown option`);', 'expect(e.message)');
     expectPartial("expect(a?.message).toContain('x');", 'expect(a?.message)');
     expectPartial("expect(a['message']).toContain('x');", "expect(a['message'])");
   });
 
-  it('[EMA-02] a regex anchored with both ^ and $, with no alternation at the top level, is silent', () => {
+  it('[EMA-02] [regression] a regex anchored with both ^ and $, with no alternation at the top level, is silent', () => {
     expectSilent(
       'expect(e.message).toMatch(/^Unknown option --x\\.$/);',
       'expect(e.message).toMatch(/^(a|b)$/);',
@@ -50,7 +50,7 @@ describe('exact-message-assertion', () => {
     );
   });
 
-  it('[EMA-03] a partial pattern is reported: a bare regex, one-sided anchors, an escaped dollar, the m flag, a top-level alternation and a string argument', () => {
+  it('[EMA-03] [regression] a partial pattern is reported: a bare regex, one-sided anchors, an escaped dollar, the m flag, a top-level alternation and a string argument', () => {
     expectPartial('expect(e.message).toMatch(/Unknown/);', 'expect(e.message)');
     expectPartial('expect(e.message).toMatch(/^a/);', 'expect(e.message)');
     expectPartial('expect(e.message).toMatch(/a$/);', 'expect(e.message)');
@@ -60,14 +60,14 @@ describe('exact-message-assertion', () => {
     expectPartial("expect(e.message).toMatch('x');", 'expect(e.message)');
   });
 
-  it('[EMA-04] an expect on a value that is not a message read is silent, whatever the matcher', () => {
+  it('[EMA-04] [regression] an expect on a value that is not a message read is silent, whatever the matcher', () => {
     expectSilent(
       "expect(list).toContain('a');",
       "expect(a.kind === 'failure' && a.error.message).toContain('x');",
     );
   });
 
-  it('[EMA-05] the shapes that assert an absence, an exact value or a variable are silent', () => {
+  it('[EMA-05] [regression] the shapes that assert an absence, an exact value or a variable are silent', () => {
     expectSilent(
       "expect(e.message).not.toContain('x');",
       "expect(e.message).toBe('x');",
@@ -78,7 +78,7 @@ describe('exact-message-assertion', () => {
     );
   });
 
-  it('[EMA-06] a file whose name does not end in .spec.ts is silent, also for a partial message assertion', () => {
+  it('[EMA-06] [regression] a file whose name does not end in .spec.ts is silent, also for a partial message assertion', () => {
     expect(
       reportsOfRule(
         RULE_NAME,
@@ -88,12 +88,12 @@ describe('exact-message-assertion', () => {
     ).toStrictEqual([]);
   });
 
-  it('[EMA-07] the local plugin registers exact-message-assertion and the rule reports through it', () => {
+  it('[EMA-07] [regression] the local plugin registers exact-message-assertion and the rule reports through it', () => {
     expect(Object.keys(plugin.rules)).toContain(RULE_NAME);
     expect(reportsOfRule(RULE_NAME, "expect(e.message).toContain('x');", SPEC)).toHaveLength(1);
   });
 
-  it('[EMA-08] hostile calls with no argument, a spread argument or no matcher argument do not throw, and a one-character regex is reported', () => {
+  it('[EMA-08] [regression] hostile calls with no argument, a spread argument or no matcher argument do not throw, and a one-character regex is reported', () => {
     expect(() => reportsOfRule(RULE_NAME, 'expect();', SPEC)).not.toThrow();
     expect(() => reportsOfRule(RULE_NAME, "expect(...a).toContain('x');", SPEC)).not.toThrow();
     expect(() => reportsOfRule(RULE_NAME, 'expect(e.message).toContain();', SPEC)).not.toThrow();
@@ -101,7 +101,7 @@ describe('exact-message-assertion', () => {
     expectPartial('expect(e.message).toMatch(/^/);', 'expect(e.message)');
   });
 
-  it('[EMA-09] the one message of the rule is the four-line text, character for character, and its guide path exists', () => {
+  it('[EMA-09] [regression] the one message of the rule is the four-line text, character for character, and its guide path exists', () => {
     const found = lintRule(RULE_NAME, "expect(e.message).toContain('x');", SPEC);
     expect(found).toHaveLength(1);
     expect(found[0]?.message).toBe(MESSAGE_TEXT);
@@ -110,7 +110,7 @@ describe('exact-message-assertion', () => {
     ).toBe(true);
   });
 
-  it('[EMA-10] one line of a message and the joined lines of a message are reported', () => {
+  it('[EMA-10] [regression] one line of a message and the joined lines of a message are reported', () => {
     expectPartial("expect(p.message[0]).toContain('How');", 'expect(p.message[0])');
     expectPartial("expect(all[0]?.message[0]).toContain('How');", 'expect(all[0]?.message[0])');
     expectPartial("expect(p.message?.[1]).toMatch('How');", 'expect(p.message?.[1])');
@@ -120,7 +120,7 @@ describe('exact-message-assertion', () => {
     expectPartial("expect((p?.message)[0]).toContain('How');", 'expect((p?.message)[0])');
   });
 
-  it('[EMA-11] the goal of a lint row is a text, so a partial assertion of it is reported', () => {
+  it('[EMA-11] [regression] the goal of a lint row is a text, so a partial assertion of it is reported', () => {
     expectPartial("expect(row?.goal).toContain('`airlockSync`');", 'expect(row?.goal)');
     expectPartial("expect(row['goal']).toMatch(/border/);", "expect(row['goal'])");
   });

@@ -5,13 +5,13 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { FILE_WIDE_MESSAGE } from '../../lint-local/no-file-wide-disable.ts';
-import plugin from '../../lint-local/local.plugin.ts';
+import { FILE_WIDE_MESSAGE } from '../../../../../tools/lint-local/no-file-wide-disable.ts';
+import plugin from '../../../../../tools/lint-local/local.plugin.ts';
 
 const RULE_NAME = 'no-file-wide-disable';
 const RULE_ID = `local/${RULE_NAME}`;
 const MESSAGE_ID = 'fileWide';
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'dist', 'out-tsc']);
 const DIRECTIVE_LINE = /^\s*(?:\/\*|\/\/)\s*(?:eslint|oxlint|rslint)-disable(?:\s|\*\/|$)/;
 const REASON = '-- fixture reason';
@@ -76,12 +76,12 @@ function directiveFiles(): readonly string[] {
 }
 
 describe('no-file-wide-disable', () => {
-  it('[FW-01] a block disable that names a rule is reported once at the comment', () => {
+  it('[FW-01] [regression] a block disable that names a rule is reported once at the comment', () => {
     const code = `/* eslint-disable no-console */\nexport const noop = (): void => undefined;\n`;
     expect(reportsOf(code)).toEqual([reportAt(1)]);
   });
 
-  it('[FW-02] the oxlint and rslint spellings are reported', () => {
+  it('[FW-02] [regression] the oxlint and rslint spellings are reported', () => {
     expect(reportsOf('/* oxlint-disable no-console */\nexport const a = 1;\n')).toEqual([
       reportAt(1),
     ]);
@@ -90,7 +90,7 @@ describe('no-file-wide-disable', () => {
     ]);
   });
 
-  it('[FW-03] next-line, same-line and enable directives are not reported', () => {
+  it('[FW-03] [regression] next-line, same-line and enable directives are not reported', () => {
     const sources = [
       `// eslint-disable-next-line no-console ${REASON}\nexport const a = 1;\n`,
       `/* eslint-disable-next-line no-console */\nexport const a = 1;\n`,
@@ -102,7 +102,7 @@ describe('no-file-wide-disable', () => {
     expect(sources.map(reportsOf)).toEqual(sources.map(() => []));
   });
 
-  it('[FW-04] a comment or string that only mentions the directive is not reported', () => {
+  it('[FW-04] [regression] a comment or string that only mentions the directive is not reported', () => {
     const sources = [
       `// never write eslint-disable at the top of a file\nexport const a = 1;\n`,
       `/* see the eslint-disable documentation */\nexport const a = 1;\n`,
@@ -113,12 +113,12 @@ describe('no-file-wide-disable', () => {
     expect(sources.map(reportsOf)).toEqual(sources.map(() => []));
   });
 
-  it('[FW-05] a reason after the double dash does not excuse the directive', () => {
+  it('[FW-05] [regression] a reason after the double dash does not excuse the directive', () => {
     const code = `/* eslint-disable no-console ${REASON} */\nexport const a = 1;\n`;
     expect(reportsOf(code)).toEqual([reportAt(1)]);
   });
 
-  it('[FW-06] two directives give two reports', () => {
+  it('[FW-06] [regression] two directives give two reports', () => {
     const code = [
       '/* eslint-disable no-console */',
       'export const a = 1;',
@@ -129,28 +129,28 @@ describe('no-file-wide-disable', () => {
     expect(reportsOf(code)).toEqual([reportAt(1), reportAt(3, 3)]);
   });
 
-  it('[FW-07] an empty file and a file without comments give no report', () => {
+  it('[FW-07] [regression] an empty file and a file without comments give no report', () => {
     expect(reportsOf('')).toEqual([]);
     expect(reportsOf('export const a = 1;\n')).toEqual([]);
   });
 
-  it('[FW-08] the line-comment form is reported', () => {
+  it('[FW-08] [regression] the line-comment form is reported', () => {
     const code = `// eslint-disable no-console\nexport const a = 1;\n`;
     expect(reportsOf(code)).toEqual([reportAt(1)]);
   });
 
-  it('[FW-09] a directive after code is reported', () => {
+  it('[FW-09] [regression] a directive after code is reported', () => {
     const code = `export const a = 1;\n/* eslint-disable no-console */\nexport const b = 2;\n`;
     expect(reportsOf(code)).toEqual([reportAt(2)]);
   });
 
-  it('[FW-10] the message names the next-line way out and no config override', () => {
+  it('[FW-10] [regression] the message names the next-line way out and no config override', () => {
     const [message] = lint('/* eslint-disable no-console */\nexport const a = 1;\n');
     expect(message?.ruleId).toBe(RULE_ID);
     expect(message?.message).toBe(FILE_WIDE_MESSAGE);
   });
 
-  it('[FW-11] no source file under packages/*/src or tools/scripts holds a file-wide directive', () => {
+  it('[FW-11] [regression] no source file under packages/*/src or tools/scripts holds a file-wide directive', () => {
     expect(directiveFiles()).toEqual([]);
   });
 });

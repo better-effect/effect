@@ -11,7 +11,7 @@ interface Row {
   readonly reported: readonly Reported[];
 }
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const SOURCE_FILE = path.join(ROOT, 'packages/schema/src/encode.ts');
 const TEST_FILE = path.join(ROOT, 'packages/schema/test/encode.spec.ts');
 const LINT_TIMEOUT_MS = 240_000;
@@ -189,7 +189,7 @@ const IGNORED_DIRECTIVES: readonly Row[] = [
 
 describe('side-table-disables', () => {
   it(
-    '[UD-01] a directive that switches the rule off with no decision id is reported once, on the comment',
+    '[UD-01][regression] a directive that switches the rule off with no decision id is reported once, on the comment',
     async () => {
       await expectRows(REPORTED_DIRECTIVES);
     },
@@ -228,7 +228,7 @@ describe('side-table-disables', () => {
   );
 
   it(
-    '[UD-05] a next-line directive whose own report an earlier directive hides is reported',
+    '[UD-05][regression] a next-line directive whose own report an earlier directive hides is reported',
     async () => {
       const code = lines(
         `// eslint-disable-next-line ${GUARDED_RULE} ${DECIDED}`,
@@ -271,7 +271,7 @@ describe('side-table-disables', () => {
   );
 
   it(
-    '[UD-09] two undecided comments that open on one line are each reported at their own column',
+    '[UD-09][regression] two undecided comments that open on one line are each reported at their own column',
     async () => {
       const first = `/* eslint-disable-next-line ${GUARDED_RULE} */`;
       const code = lines(`${first} /* eslint-disable-next-line "${GUARDED_RULE}"`, ' */', TABLE);

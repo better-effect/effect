@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const UNREACHABLE_ON_KIND = /unreachable\(\s*\w+\.kind\s*\)/u;
 const CAUSE_CALL = /\bcauseOf\(/u;
 const RETHROWING_SOURCES: readonly string[] = [
   'tools/scripts/api-report.ts',
   'tools/scripts/export-drift-report.ts',
-  'tools/scripts/module-state-report.ts',
-  'packages/tools/new-package/src/new-package.ts',
+  'packages/tools/lint-rules/src/module-state-report.ts',
+  'tools/scripts/new-package.ts',
   'tools/scripts/pack-offline.ts',
   'packages/tools/queue-verdict/src/queue-verdict.ts',
   'tools/scripts/render-export-migration.ts',
@@ -37,7 +37,7 @@ function sourceOf(file: string): string {
 }
 
 describe('[rethrow-sites] a defect or an abort is rethrown with its own value', () => {
-  it('[ACL-37] no source rethrows a non-failure result with unreachable of its kind', () => {
+  it('[ACL-37] [regression] no source rethrows a non-failure result with unreachable of its kind', () => {
     const offenders = RETHROWING_SOURCES.filter((file) => UNREACHABLE_ON_KIND.test(sourceOf(file)));
     expect(offenders).toEqual([]);
   });
@@ -47,14 +47,14 @@ describe('[rethrow-sites] a defect or an abort is rethrown with its own value', 
     expect(missing).toEqual([]);
   });
 
-  it('[ACL-39] no source reads a settleSync result through a dead defect branch', () => {
+  it('[ACL-39] [regression] no source reads a settleSync result through a dead defect branch', () => {
     const offenders = DEAD_BRANCH_SOURCES.filter((file) =>
       sourceOf(file).includes("kind === 'defect' ?"),
     );
     expect(offenders).toEqual([]);
   });
 
-  it('[ACL-40] the private describe, cause and thrown copies are gone', () => {
+  it('[ACL-40] [regression] the private describe, cause and thrown copies are gone', () => {
     const left = LOCAL_COPIES.filter(([file, copy]) => copy.test(sourceOf(file))).map(
       ([file]) => file,
     );

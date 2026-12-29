@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { MODULE_STATE_ARGS } from './support/lint-rules-targets.ts';
 
-const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
-const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
+const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
+const SCRIPT = path.join(WORKSPACE, 'packages/tools/lint-rules/src/module-state-report.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LINT_SOURCE = 'packages/lint/src/';
 const NOT_SWEPT_YET: readonly string[] = Object.freeze(['rules/', 'catalogue']);
@@ -15,7 +16,7 @@ describe('tools/lint-module-state-kit', () => {
     () => {
       const { status, stdout } = spawnSync(
         process.execPath,
-        [SOURCE_CONDITION, SCRIPT, '--root', WORKSPACE],
+        [SOURCE_CONDITION, SCRIPT, ...MODULE_STATE_ARGS, '--root', WORKSPACE],
         { cwd: WORKSPACE, encoding: 'utf8' },
       );
       expect(status).toBe(0);

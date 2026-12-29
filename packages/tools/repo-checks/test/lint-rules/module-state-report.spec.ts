@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
+import { MODULE_STATE_ARGS } from './support/lint-rules-targets.ts';
 
-const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
-const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
+const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
+const SCRIPT = path.join(WORKSPACE, 'packages/tools/lint-rules/src/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
@@ -53,7 +54,7 @@ function runScript(
   if ((childEnv['FORCE_COLOR'] ?? '') !== '') delete childEnv['NO_COLOR'];
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
-    [SOURCE_CONDITION, SCRIPT, ...args],
+    [SOURCE_CONDITION, SCRIPT, ...MODULE_STATE_ARGS, ...args],
     {
       cwd,
       encoding: 'utf8',
@@ -139,11 +140,18 @@ describe('module-state-report', () => {
   });
 
   it('[MR-05] the report has an Nx target', () => {
-    const target = jsonValue('tools/project.json', 'targets', 'module-state');
-    expect(target).toMatchObject({
+    expect(jsonValue('tools/project.json', 'targets', 'module-state')).toMatchObject({
       cache: false,
+      options: { command: 'nx run tools-lint-rules:module-state' },
+    });
+    expect(
+      jsonValue('packages/tools/lint-rules/project.json', 'targets', 'module-state'),
+    ).toMatchObject({
+      cache: false,
+      dependsOn: ['^build'],
       options: {
-        command: `node ${SOURCE_CONDITION} tools/scripts/module-state-report.ts`,
+        command:
+          "node packages/tools/lint-rules/src/module-state-report.ts --plugin tools/lint-local/local.plugin.ts --glob 'packages/*/src/**/*.ts' --ignore 'packages/*/src/**/test/**'",
       },
     });
   });

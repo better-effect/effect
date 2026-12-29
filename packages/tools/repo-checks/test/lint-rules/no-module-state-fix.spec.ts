@@ -291,7 +291,7 @@ const KERNEL_FILES_REFUSED: readonly string[] = [
 ];
 
 describe('no-module-state autofix', () => {
-  it('[MS-15] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
+  it('[MS-15] [regression] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
     expectRewrites([
       ["const NAMES = ['a', 'b'];", "const NAMES = Object.freeze(['a', 'b']);"],
       [
@@ -311,7 +311,7 @@ describe('no-module-state autofix', () => {
     ]);
   });
 
-  it('[MS-16] one fix wraps the literal and every nested literal', () => {
+  it('[MS-16] [regression] one fix wraps the literal and every nested literal', () => {
     expectRewrites([
       [
         'const TABLE = { a: { b: 1 }, c: [1, { d: 2 }] };',
@@ -341,14 +341,14 @@ describe('no-module-state autofix', () => {
     ]);
   });
 
-  it('[MS-17] a regular expression without g or y gets one wrap', () => {
+  it('[MS-17] [regression] a regular expression without g or y gets one wrap', () => {
     expectRewrites([
       ['const word = /a+/u;', 'const word = Object.freeze(/a+/u);'],
       ['export const WORD = /a+/iu;', 'export const WORD = Object.freeze(/a+/iu);'],
     ]);
   });
 
-  it('[MS-18] a value the module writes keeps no fix, and a value it only reads keeps one', () => {
+  it('[MS-18] [regression] a value the module writes keeps no fix, and a value it only reads keeps one', () => {
     expectNoFix(WRITTEN);
     expectFix(READ_ONLY);
   });
@@ -364,7 +364,7 @@ describe('no-module-state autofix', () => {
     }
   });
 
-  it('[MS-20] the two fixable messages name the repository command and the others stay as they were', () => {
+  it('[MS-20] [regression] the two fixable messages name the repository command and the others stay as they were', () => {
     const [literal, regex] = lint('const SHAPE = {};\nconst word = /a/u;');
     expect(literal?.message).toBe(`${LITERAL_MESSAGE}${FIX_COMMAND}`);
     expect(regex?.message).toBe(`${REGEX_MESSAGE}${FIX_COMMAND}`);
@@ -375,7 +375,7 @@ describe('no-module-state autofix', () => {
     }
   });
 
-  it('[MS-21] a literal or regex finding with no fix names no command and says how to repair it by hand', () => {
+  it('[MS-21] [regression] a literal or regex finding with no fix names no command and says how to repair it by hand', () => {
     for (const [label, literal, rest] of WRITTEN) {
       const messages = firstLine(`const X = ${literal};\n${rest}`);
       expect(
@@ -396,7 +396,7 @@ describe('no-module-state autofix', () => {
     expect(written?.message).toBe(`${LITERAL_MESSAGE}${HAND_REPAIR}`);
   });
 
-  it('[MS-22] a NamedError base const is frozen by the fix, also when classes extend it', () => {
+  it('[MS-22] [regression] a NamedError base const is frozen by the fix, also when classes extend it', () => {
     expectRewrites(FROZEN_BASE_ROWS);
     const [source] = FROZEN_BASE_ROWS[0] ?? [''];
     expect(reportsOf(source)).toStrictEqual([['unfrozenErrorBase', 2, 61]]);
@@ -435,7 +435,7 @@ describe('no-module-state autofix', () => {
     }
   });
 
-  it('[MS-25] the kernel declaration of NamedError is the approved binding only in packages/kernel/src/named-error.ts', () => {
+  it('[MS-25] [regression] the kernel declaration of NamedError is the approved binding only in packages/kernel/src/named-error.ts', () => {
     const fixed = LOCAL_FACTORY.replace("NamedError('B');", "Object.freeze(NamedError('B'));");
     for (const filename of KERNEL_FILES_FIXED) {
       expect(applyFixes(LOCAL_FACTORY, filename), filename).toBe(fixed);

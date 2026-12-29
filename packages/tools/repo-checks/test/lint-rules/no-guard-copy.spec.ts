@@ -23,7 +23,7 @@ function expectSilent(...sources: readonly string[]): void {
 }
 
 describe('no-guard-copy', () => {
-  it('[GC-01] a function declaration named after a shared guard is reported at its name', () => {
+  it('[GC-01] [regression] a function declaration named after a shared guard is reported at its name', () => {
     expectReports('function isRecord(value: unknown): boolean { return Boolean(value); }', [
       'sharedName',
       'isRecord',
@@ -39,7 +39,7 @@ describe('no-guard-copy', () => {
     ]);
   });
 
-  it('[GC-02] a const arrow or function expression named after a shared guard is reported once, at its name', () => {
+  it('[GC-02] [regression] a const arrow or function expression named after a shared guard is reported once, at its name', () => {
     expectReports('const isList = (v: unknown) => Array.isArray(v);', ['sharedName', 'isList']);
     expectReports('export const errorCode = function (e: unknown) { return undefined; };', [
       'sharedName',
@@ -51,7 +51,7 @@ describe('no-guard-copy', () => {
     ]);
   });
 
-  it('[GC-03] a function whose only work is the record check is reported, whatever its name', () => {
+  it('[GC-03] [regression] a function whose only work is the record check is reported, whatever its name', () => {
     expectReports(
       "function isJson(value: unknown): value is Json {\n  return typeof value === 'object' && value !== null && !Array.isArray(value);\n}",
       ['recordShape', 'isJson'],
@@ -66,7 +66,7 @@ describe('no-guard-copy', () => {
     ]);
   });
 
-  it('[GC-04] the inline errorMessage ternary is reported at the ternary', () => {
+  it('[GC-04] [regression] the inline errorMessage ternary is reported at the ternary', () => {
     expectReports('const text = error instanceof Error ? error.message : String(error);', [
       'errorMessageShape',
       'error instanceof',
@@ -77,7 +77,7 @@ describe('no-guard-copy', () => {
     ]);
   });
 
-  it('[GC-05] imports, re-exports, calls, keys, methods and different shapes are silent', () => {
+  it('[GC-05] [regression] imports, re-exports, calls, keys, methods and different shapes are silent', () => {
     expectSilent(
       "import { isRecord, errorMessage } from '@better-effect/kernel/guards';\nisRecord(x);\nerrorMessage(e);",
       "export { isRecord } from '@better-effect/kernel/guards';",
@@ -92,7 +92,7 @@ describe('no-guard-copy', () => {
     );
   });
 
-  it('[GC-06] the canonical guards module is silent', () => {
+  it('[GC-06] [regression] the canonical guards module is silent', () => {
     const source =
       "export function isRecord(value: unknown): boolean {\n  return typeof value === 'object' && value !== null && !Array.isArray(value);\n}\nexport const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));";
     expect(reportsOf(source, 'packages/kernel/src/guards.ts')).toStrictEqual([]);
@@ -100,7 +100,7 @@ describe('no-guard-copy', () => {
     expect(reportsOf(source, 'packages/cli/src/guards.ts')).toHaveLength(2);
   });
 
-  it('[GC-07] anonymous, empty and odd functions do not crash the rule and stay silent', () => {
+  it('[GC-07] [regression] anonymous, empty and odd functions do not crash the rule and stay silent', () => {
     expectSilent(
       'export default function () {}',
       'function isAnything() {}',

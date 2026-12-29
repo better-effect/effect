@@ -2,14 +2,14 @@ import { tmpdir } from 'node:os';
 import { execPath } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { hostRunProblems, runLintHost } from '../lint-host-run.ts';
+import { hostRunProblems, runLintHost } from '../src/lint-host-run.ts';
 import type {
   HostAttempt,
   HostCommand,
   HostExpectation,
   HostRunResult,
   SpawnHost,
-} from '../lint-host-run.ts';
+} from '../src/lint-host-run.ts';
 
 const LABEL = 'rslint tools/lint-fixtures/clean';
 const COMMAND: HostCommand = {

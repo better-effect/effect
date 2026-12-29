@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { MODULE_STATE_RULE, runModuleStateReport } from '../module-state-report.ts';
+import {
+  MODULE_STATE_RULE,
+  runModuleStateReport,
+} from '@better-effect/tools-lint-rules/module-state-report';
+import { MODULE_STATE_SETTINGS } from './support/lint-rules-targets.ts';
 
-const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
+const WORKSPACE = path.resolve(import.meta.dirname, '../../../../..');
 const CLI_SOURCES = 'packages/cli/src';
 const ENTRY_NAME = 'index.ts';
 const REPORT_TIMEOUT_MS = 60_000;
@@ -22,7 +26,7 @@ describe('module state of cli', () => {
   it(
     '[MSC-01] the report lists nothing below packages/cli/src (valid)',
     async () => {
-      const report = await runModuleStateReport({ root: WORKSPACE });
+      const report = await runModuleStateReport({ root: WORKSPACE, ...MODULE_STATE_SETTINGS });
       expect(report.kind).toBe('ok');
       const findings = report.kind === 'ok' ? report.value.findings : [];
       const inCli = findings

@@ -4,10 +4,11 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { runModuleStateReport } from '../module-state-report.ts';
+import { runModuleStateReport } from '@better-effect/tools-lint-rules/module-state-report';
+import { MODULE_STATE_SETTINGS } from './support/lint-rules-targets.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 const RULE = 'local/no-module-state';
 const KERNEL_INVOKE = 'packages/kernel/src/internal/invoke.ts';
 const DEPTH_LINE = 'let depth = 0;';
@@ -79,7 +80,7 @@ function directivesIn(folder: string): readonly Directive[] {
 
 describe('module-state at the root gate', () => {
   it(
-    '[MS-01] the root ESLint config turns the rule on for package sources (valid)',
+    '[MS-01] [regression] the root ESLint config turns the rule on for package sources (valid)',
     async () => {
       const levels = await Promise.all(
         IN_SCOPE.map(async (file) => levelOf(await ruleEntryAt(file))),
@@ -105,7 +106,7 @@ describe('module-state at the root gate', () => {
   it(
     '[MS-03] the report finds nothing in the repository (valid)',
     async () => {
-      const result = await runModuleStateReport({ root: ROOT });
+      const result = await runModuleStateReport({ root: ROOT, ...MODULE_STATE_SETTINGS });
       expect(result.kind).toBe('ok');
       const found =
         result.kind === 'ok'
@@ -117,7 +118,7 @@ describe('module-state at the root gate', () => {
   );
 
   it(
-    '[MS-04] the depth line is the only disable of the rule in package sources (valid and exceptional)',
+    '[MS-04] [regression] the depth line is the only disable of the rule in package sources (valid and exceptional)',
     () => {
       const hits = packageSourceFolders().flatMap(directivesIn);
       expect(hits.map((hit) => hit.file)).toStrictEqual([KERNEL_INVOKE]);

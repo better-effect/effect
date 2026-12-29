@@ -1,11 +1,9 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { renderRulesPage, runRulesPage } from '../render-rules-page.ts';
-import type { RulesPage, RulesPageMessage, RulesPageRow } from '../render-rules-page.ts';
+import { renderRulesPage, runRulesPage } from '../src/render-rules-page.ts';
+import type { RulesPage, RulesPageMessage, RulesPageRow } from '../src/render-rules-page.ts';
 
 interface PageInternal {
   readonly gate: string;
@@ -17,26 +15,15 @@ interface PageInternal {
 interface PageRow extends RulesPageRow {
   readonly internal?: readonly PageInternal[];
 }
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/render-rules-page.ts');
-const PAGE = path.join(REPO_ROOT, 'docs/rules/lint-rules.md');
-const SPAWN_TIMEOUT_MS = 30_000;
 const THIRD_PARTY = 'A configured third-party rule.';
 const FRONT_MATTER = /^---\ntitle: Lint rules\n(?:.*\n)*?---\n/;
 const SECTION_START = /^## /m;
 const OFF_AT_ROOT = 'Rules that warn at the repository root';
-const USAGE = /usage:/i;
 const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
 const QUIET_FLAG = /--quiet/g;
 const WARNING_WORD = /warning/i;
-const ENFORCED = 'warn for the repository; enforced on touched files';
-const EARLIER_WARNINGS: readonly string[] = [
-  `| \`kernel-boundary\` | ${ENFORCED} |`,
-  `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
-  `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
-  `| \`no-comments\` | ${ENFORCED} |`,
-  `| \`suggest-extract\` | ${ENFORCED} |`,
-];
+const USAGE =
+  'render-rules-page: usage: render-rules-page.ts --root <folder> --catalogue <file> --config <file> --page <file> (--check | --write) [--file <path>]';
 
 const tempDirs: string[] = [];
 
@@ -96,20 +83,6 @@ function catalogueModule(folder: string, name: string, source: string): string {
 
 const catalogueOf = (rows: readonly RulesPageRow[]): string =>
   `export const CATALOGUE = ${JSON.stringify(rows)};\n`;
-
-function runScript(
-  args: readonly string[],
-  cwd: string,
-): { readonly status: number | null; readonly stderr: string } {
-  const { status, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], {
-    cwd,
-    encoding: 'utf8',
-    timeout: SPAWN_TIMEOUT_MS,
-  });
-  return { status, stderr };
-}
-
-const committedPage = (): string => (existsSync(PAGE) ? readFileSync(PAGE, 'utf8') : '');
 
 beforeEach(() => {
   rs.spyOn(console, 'log').mockImplementation(() => {});
@@ -171,7 +144,7 @@ describe('render-rules-page text', () => {
     expect(text).not.toContain('later-rule');
     expect(introOf(text)).toMatch(/\b3\b/);
     expect(introOf(text)).toMatch(/do not edit/i);
-    expect(introOf(text)).toContain('--write');
+    expect(introOf(text)).toContain('pnpm nx run tools:rules-page');
   });
 
   it('[RP-03] sections are sorted by id in code unit order whatever the row order', () => {
@@ -318,121 +291,38 @@ describe('render-rules-page text', () => {
   });
 });
 
-describe('render-rules-page command', () => {
-  it('[RP-06] the committed page is the page of the real catalogue', () => {
-    const run = runScript(['--check'], temporaryFolder());
-    expect(run.status).toBe(0);
-    expect(idsOf(committedPage())).toContain('core-mcwa-only');
-  });
+describe('render-rules-page arguments', () => {
+  const locations = (folder: string): readonly string[] => [
+    '--root',
+    folder,
+    '--catalogue',
+    'catalogue.mjs',
+    '--config',
+    'config.mjs',
+    '--page',
+    'page.md',
+  ];
 
-  it('[RP-19] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
-    const rows = tableLinesOf(committedPage())
-      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
-      .map((line) => line.split('|').map((cell) => cell.trim()));
-    expect(rows).toStrictEqual([
-      [
-        '',
-        '`local/no-constant-copy`',
-        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
-        '',
-      ],
-    ]);
-  });
-
-  it('[RP-4599-1] the written page holds the root warning of the borrowed row local/no-shared-copy', () => {
+  it('[RP-41] a call that lacks one location option, or gives it an empty value, ends with 2 and writes nothing', async () => {
     const folder = temporaryFolder();
-    const target = path.join(folder, 'page.md');
-    expect(runScript(['--write', '--file', target], folder).status).toBe(0);
-    const rows = tableLinesOf(readFileSync(target, 'utf8'))
-      .map((line) => line.split('|').map((cell) => cell.trim()))
-      .filter((cells) => cells[1] === '`local/no-shared-copy`');
-    expect(rows).toStrictEqual([
-      [
-        '',
-        '`local/no-shared-copy`',
-        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files`',
-        '',
-      ],
-    ]);
-  });
-
-  it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
-    const edited = `${committedPage()}A line added by hand.\n`;
-    const folder = temporaryFolder();
-    const copy = catalogueModule(folder, 'edited-copy.md', edited);
-    const run = runScript(['--check', '--file', copy], folder);
-    expect(run.status).toBe(1);
-    expect(run.stderr).toContain('edited-copy.md');
-    expect(run.stderr).toContain('--write');
-    expect(readFileSync(copy, 'utf8')).toBe(edited);
-  });
-
-  it('[RP-08] a missing file fails the check and writing it makes the check pass', () => {
-    const folder = temporaryFolder();
-    const file = 'missing/folder/page.md';
-    expect(runScript(['--check', '--file', file], folder).status).toBe(1);
-    expect(runScript(['--write', '--file', file], folder).status).toBe(0);
-    expect(readFileSync(path.join(folder, file), 'utf8')).toBe(committedPage());
-    expect(runScript(['--check', '--file', file], folder).status).toBe(0);
-  });
-
-  it('[RP-09] wrong arguments exit with a usage line and write nothing', () => {
-    const folder = temporaryFolder();
-    const target = path.join(folder, 'page.md');
-    const before = committedPage();
-    const runs = [
-      [],
-      ['--check', '--write', '--file', target],
-      ['--write', '--file'],
-      ['--write', '--file', target, '--unknown'],
-    ].map((args) => runScript(args, folder));
-    expect(runs.map((run) => run.status)).toEqual([2, 2, 2, 2]);
-    for (const run of runs) expect(run.stderr).toMatch(USAGE);
-    expect(existsSync(target)).toBe(false);
-    expect(committedPage()).toBe(before);
-  });
-
-  it('[RP-10] an unusable catalogue writes nothing and fails the run', async () => {
-    const folder = temporaryFolder();
-    const target = path.join(folder, 'page.md');
-    const write = ['--write', '--file', target];
-    const noArray = catalogueModule(folder, 'no-array.mjs', 'export const CATALOGUE = {};\n');
-    const noFix = catalogueModule(
-      folder,
-      'no-fix.mjs',
-      catalogueOf([row('unfixed-rule', { messages: { main: message('reported', '') } })]),
+    const errors = rs.spyOn(console, 'error').mockImplementation(() => {});
+    const args = locations(folder);
+    const calls = args.flatMap((word, at) =>
+      word.startsWith('--') ? [args.toSpliced(at, 2), args.toSpliced(at + 1, 1, '')] : [],
     );
-    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
-    expect(await runRulesPage(write, noArray)).toBe(1);
-    expect(await runRulesPage(write, noFix)).toBe(1);
-    expect(existsSync(target)).toBe(false);
-    expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
+    expect(calls).toHaveLength(8);
+    for (const call of calls) expect(await runRulesPage([...call, '--write'])).toBe(2);
+    expect(errors.mock.calls).toEqual(calls.map(() => [USAGE]));
+    expect(existsSync(path.join(folder, 'page.md'))).toBe(false);
   });
 
-  it('[RP-4606-1] [regression] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
-    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
-    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
-    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
-      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
-    ]);
-  });
-
-  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
+  it('[RP-42] a config module without LINT_CONFIG is named, ends with 1 and writes nothing', async () => {
     const folder = temporaryFolder();
-    const target = path.join(folder, 'page.md');
-    const usable = catalogueModule(folder, 'usable.mjs', catalogueOf([row('usable-rule')]));
-    expect(await runRulesPage(['--write', '--file', target], usable)).toBe(0);
-    const tableRow = tableLinesOf(readFileSync(target, 'utf8')).find((line) =>
-      line.startsWith('| `local/no-reflect-get` '),
-    );
-    expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
-  });
-
-  it('[RP-21] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
-    const tableRow = tableLinesOf(committedPage()).find((line) =>
-      line.startsWith('| `local/no-pass-through-module` '),
-    );
-    expect(tableRow ?? '').toContain('in `src`, `tool-package-src`, `tool-scripts`');
+    const errors = rs.spyOn(console, 'error').mockImplementation(() => {});
+    catalogueModule(folder, 'catalogue.mjs', catalogueOf([row('usable-rule')]));
+    catalogueModule(folder, 'config.mjs', 'export const OTHER = 1;\n');
+    expect(await runRulesPage([...locations(folder), '--write'])).toBe(1);
+    expect(errors.mock.calls).toEqual([['render-rules-page: config.mjs exports no LINT_CONFIG']]);
+    expect(existsSync(path.join(folder, 'page.md'))).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ import tseslint from 'typescript-eslint';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { valueOf } from '@better-effect/tools-test-support/results';
 
-const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/module-state-io.ts');
+const IO_PATH = path.resolve(import.meta.dirname, '../src/airlocks/module-state-io.ts');
 const GLOB = 'packages/*/src/**/*.ts';
 const DEFAULT_ROOT = 'default-root';
 const PARSE_ONLY: readonly Linter.Config[] = [
@@ -35,10 +35,18 @@ interface ModuleStateIo {
     defaultRoot: string,
   ) => Promise<
     Result<
-      { readonly root: string; readonly fix: boolean; readonly files: readonly string[] },
+      {
+        readonly root: string;
+        readonly fix: boolean;
+        readonly files: readonly string[];
+        readonly plugin: string | undefined;
+        readonly glob: string | undefined;
+        readonly ignores: readonly string[];
+      },
       ScriptIoError
     >
   >;
+  readonly loadPlugin: (file: string) => Promise<Result<unknown, ScriptIoError>>;
   readonly writeFixes: (
     results: readonly ESLint.LintResult[],
   ) => Promise<Result<void, ScriptIoError>>;
@@ -50,6 +58,7 @@ function isModuleStateIo(value: unknown): value is ModuleStateIo {
     value !== null &&
     typeof Reflect.get(value, 'lintFiles') === 'function' &&
     typeof Reflect.get(value, 'readFlags') === 'function' &&
+    typeof Reflect.get(value, 'loadPlugin') === 'function' &&
     typeof Reflect.get(value, 'writeFixes') === 'function'
   );
 }
@@ -58,7 +67,7 @@ async function loadIo(): Promise<ModuleStateIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
   return isModuleStateIo(loaded)
     ? loaded
-    : unreachable(`${IO_PATH} does not export lintFiles, readFlags and writeFixes`);
+    : unreachable(`${IO_PATH} does not export lintFiles, readFlags, loadPlugin and writeFixes`);
 }
 
 function failureOf<A>(result: Result<A, ScriptIoError>): string {
@@ -149,26 +158,41 @@ describe('module-state airlocks', () => {
       root,
       fix: false,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(valueOf(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(valueOf(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: true,
       files: ['a.ts', 'b.ts'],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(valueOf(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
       root,
       fix: true,
       files: [],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
     expect(valueOf(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: ['a.ts'],
+      plugin: undefined,
+      glob: undefined,
+      ignores: [],
     });
   });
 
@@ -217,5 +241,64 @@ describe('module-state airlocks', () => {
     const { writeFixes } = await loadIo();
     const outcome = await writeFixes([unusedResult(root, 'let value = 1;\n')]);
     expect(failureOf(outcome)).toMatch(/^ScriptIoError: /);
+  });
+
+  it('[MSI-12] readFlags gives the plugin, the glob and each --ignore in order (valid)', async () => {
+    const { readFlags } = await loadIo();
+    const args = ['--plugin', 'p.ts', '--glob', 'a/*.ts', '--ignore', 'b', '--ignore', 'a'];
+    expect(valueOf(await readFlags(args, DEFAULT_ROOT))).toStrictEqual({
+      root: DEFAULT_ROOT,
+      fix: false,
+      files: [],
+      plugin: 'p.ts',
+      glob: 'a/*.ts',
+      ignores: ['b', 'a'],
+    });
+  });
+
+  it('[MSI-13] loadPlugin gives the default export, and a missing file or a module that throws is a failure, not a rejection (valid, exceptional)', async () => {
+    const { loadPlugin } = await loadIo();
+    const plugin = writeSource('plugin.mjs', 'export default { rules: {} };\n');
+    const broken = writeSource('broken.mjs', "throw new Error('broken plugin');\n");
+    const missing = failureOf(await loadPlugin(path.join(root, 'missing.mjs')));
+    expect(valueOf(await loadPlugin(plugin))).toStrictEqual({ rules: {} });
+    expect(missing).toMatch(/^ScriptIoError: could not load the plugin .+missing\.mjs: /u);
+    expect(failureOf(await loadPlugin(broken))).toBe(
+      `ScriptIoError: could not load the plugin ${broken}: broken plugin`,
+    );
+  });
+
+  it('[MSI-14] an error whose messageTemplate getter throws is returned as a defect with that getter error (exceptional)', async () => {
+    const { lintFiles } = await loadIo();
+    const getterError = new Error('messageTemplate getter');
+    const thrown = Object.defineProperty(new Error('rule error'), 'messageTemplate', {
+      get: () => {
+        throw getterError;
+      },
+    });
+    const config: readonly Linter.Config[] = [
+      ...PARSE_ONLY,
+      {
+        files: [GLOB],
+        plugins: {
+          local: {
+            rules: {
+              'throws-template': {
+                meta: { type: 'problem', schema: [], messages: { found: 'found' } },
+                create: () => ({
+                  Program: () => {
+                    throw thrown;
+                  },
+                }),
+              },
+            },
+          },
+        },
+        rules: { 'local/throws-template': 'error' },
+      },
+    ];
+    write(ONE);
+    const result = await lintFiles(root, config, GLOB);
+    expect(result).toMatchObject({ kind: 'defect', defect: getterError });
   });
 });

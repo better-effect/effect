@@ -29,7 +29,7 @@ function expectSilent(...sources: readonly string[]): void {
 }
 
 describe('no-module-state', () => {
-  it('[MS-01] a top-level let or var is reported once, at its declarator', () => {
+  it('[MS-01] [regression] a top-level let or var is reported once, at its declarator', () => {
     expectReports('let depth = 0;', ['moduleLet', 'depth']);
     expectReports('var cache = {};', ['moduleLet', 'cache']);
     expectReports(
@@ -39,7 +39,7 @@ describe('no-module-state', () => {
     );
   });
 
-  it('[MS-02] a module-scoped var is reported at any depth, a scoped one is not', () => {
+  it('[MS-02] [regression] a module-scoped var is reported at any depth, a scoped one is not', () => {
     expectReports('if (ready) { var cache = new Map(); }', ['moduleLet', 'cache']);
     expectReports('for (var index = 0; index < 1; index += 1) {}', ['moduleLet', 'index']);
     expectReports('try { var handle = open(); } catch {}', ['moduleLet', 'handle']);
@@ -65,7 +65,7 @@ describe('no-module-state', () => {
     );
   });
 
-  it('[MS-03] an object or array literal must be frozen, deeply', () => {
+  it('[MS-03] [regression] an object or array literal must be frozen, deeply', () => {
     expectReports('export const DEFAULTS = { retries: 3 };', ['unfrozenLiteral', '{']);
     expectReports("const NAMES = ['a', 'b'] as const;", ['unfrozenLiteral', '[']);
     expectReports('const LIMITS = Object.freeze({ inner: { a: 1 } });', [
@@ -80,7 +80,7 @@ describe('no-module-state', () => {
     );
   });
 
-  it('[MS-04] a Map or Set needs its read-only annotation', () => {
+  it('[MS-04] [regression] a Map or Set needs its read-only annotation', () => {
     expectSilent(
       "const seen: ReadonlySet<string> = new Set(['a']);",
       'const byKey: ReadonlyMap<string, number> = new Map();',
@@ -96,7 +96,7 @@ describe('no-module-state', () => {
     ]);
   });
 
-  it('[MS-05] a freeze never makes a collection acceptable', () => {
+  it('[MS-05] [regression] a freeze never makes a collection acceptable', () => {
     for (const name of ['Map', 'Set', 'WeakMap', 'WeakSet']) {
       expectReports(`const table = Object.freeze(new ${name}());`, ['mutableCollection', 'new ']);
     }
@@ -119,7 +119,7 @@ describe('no-module-state', () => {
     expectReports('const owners = Object.freeze(new registry.WeakMap());', ['opaqueValue', 'new ']);
   });
 
-  it('[MS-06] regular expressions', () => {
+  it('[MS-06] [regression] regular expressions', () => {
     expectReports('const word = /a+/gu;', ['statefulRegex', '/a+']);
     expectReports('const word = Object.freeze(/x/y);', ['statefulRegex', '/x/']);
     expectReports('const SHAPE = Object.freeze({ pattern: /a+/g });', ['statefulRegex', '/a+']);
@@ -127,7 +127,7 @@ describe('no-module-state', () => {
     expectSilent('const word = Object.freeze(/a+/u);');
   });
 
-  it('[MS-07] a call, a new or a tagged template must be frozen', () => {
+  it('[MS-07] [regression] a call, a new or a tagged template must be frozen', () => {
     expectReports('export const rule = defineRule({});', ['opaqueValue', 'defineRule']);
     expectReports("const hash = createHash('sha256');", ['opaqueValue', 'createHash']);
     expectReports('const encoder = new TextEncoder();', ['opaqueValue', 'new ']);
@@ -144,7 +144,7 @@ describe('no-module-state', () => {
     expectReports('const none = Object.freeze();', ['opaqueValue', 'Object.freeze']);
   });
 
-  it('[MS-08] a shadowed built-in name is not accepted', () => {
+  it('[MS-08] [regression] a shadowed built-in name is not accepted', () => {
     const shadowed: readonly (readonly [binding: string, use: string, at: string])[] = [
       [
         "import { Object } from './fake.ts';",
@@ -187,7 +187,7 @@ describe('no-module-state', () => {
     );
   });
 
-  it('[MS-09] accepted forms, locals and static fields of module-level classes', () => {
+  it('[MS-09] [regression] accepted forms, locals and static fields of module-level classes', () => {
     expectSilent(
       "const LIMIT = 3;\nconst NAME = 'x';\nconst BIG = 1n;\nconst NONE = null;",
       'const plain = `value`;',
@@ -216,12 +216,12 @@ describe('no-module-state', () => {
     expectReports('export default class { static accessor items = []; }', ['unfrozenLiteral', '[']);
   });
 
-  it('[MS-10] a disable comment silences its line', () => {
+  it('[MS-10] [regression] a disable comment silences its line', () => {
     expectSilent(`// eslint-disable-next-line ${RULE_ID} -- reason\nlet depth = 0;`);
     expectReports('// reason\nlet depth = 0;', ['moduleLet', 'depth']);
   });
 
-  it('[MS-11] every message says what is wrong and how to fix it', () => {
+  it('[MS-11] [regression] every message says what is wrong and how to fix it', () => {
     const messages = lint(
       [
         'let depth = 0;',
@@ -240,12 +240,17 @@ describe('no-module-state', () => {
       'unfrozenRegex',
       'opaqueValue',
     ]);
-    for (const message of messages) expect(message.message).toContain('Fix:');
-    expect(messages[0]?.message).toContain('`let`');
-    expect(messages[0]?.message).toContain('`var`');
+    expect(messages.map((message) => message.message)).toStrictEqual([
+      'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope',
+      'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>',
+      'Any caller can change this module-level collection, and `Object.freeze` does not stop that. Fix: type a `Map` or `Set` as `ReadonlyMap` or `ReadonlySet` on a `const` or a `static readonly` field, or move the collection into a function, an op or a scope',
+      'A regular expression with the `g` or `y` flag keeps `lastIndex` between calls, and a frozen one throws. Fix: create it inside the function that uses it',
+      'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>',
+      'Nothing shows that this module-level value is immutable. Fix: freeze the result with the built-in `Object.freeze`, keep the platform names unshadowed, or create the value inside a function, an op or a scope',
+    ]);
   });
 
-  it('[MS-12] a writable static field with a read-only collection type is reported (#903)', () => {
+  it('[MS-12] [regression] a writable static field with a read-only collection type is reported (#903)', () => {
     expectReports('class Registry { static seen: ReadonlySet<string> = new Set(); }', [
       'mutableCollection',
       'new Set',
@@ -260,14 +265,14 @@ describe('no-module-state', () => {
     );
   });
 
-  it('[MS-13] a static readonly field with a read-only collection type is accepted (#903)', () => {
+  it('[MS-13] [regression] a static readonly field with a read-only collection type is accepted (#903)', () => {
     expectSilent(
       'class Registry { static readonly seen: ReadonlySet<string> = new Set(); }',
       'class Registry { static readonly seen: ReadonlySet<string> = Object.freeze(new Set()); }',
     );
   });
 
-  it('[MS-14] a static accessor over a read-only collection has a setter and is reported (#903)', () => {
+  it('[MS-14] [regression] a static accessor over a read-only collection has a setter and is reported (#903)', () => {
     expectReports('class Registry { static accessor seen: ReadonlySet<string> = new Set(); }', [
       'mutableCollection',
       'new Set',
