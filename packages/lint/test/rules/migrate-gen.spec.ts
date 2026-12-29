@@ -212,7 +212,7 @@ const invalid: InvalidCase[] = [
         'type R = Effect.Services<typeof job>;',
       ),
     ),
-    errors: [report('autoEffectType'), report('autoEffectType'), report('autoEffectType')],
+    errors: [report('autoValueType'), report('autoErrorType'), report('autoDepsType')],
     output: withHeader(
       lines(
         'type A = ValueOf<typeof job>;',

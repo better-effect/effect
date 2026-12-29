@@ -85,8 +85,18 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-promise-interop',
-    messageId: 'autoCallback',
+    messageId: 'autoCallbackDefect',
     code: "import { Effect } from 'effect';\nEffect.callback<number>((resume) => {\n  job.on('crash', (d) => resume(Effect.die(d)));\n  job.on('done', (n) => resume(Effect.succeed(n)));\n});",
+  },
+  {
+    rule: 'migrate-promise-interop',
+    messageId: 'autoCallback',
+    code: "import { Effect } from 'effect';\nEffect.callback<number>((resume) => { job.on('done', (n) => resume(Effect.succeed(n))); });",
+  },
+  {
+    rule: 'migrate-promise-interop',
+    messageId: 'autoCallbackFailure',
+    code: "import { Effect } from 'effect';\nEffect.callback<number, Closed>((resume) => { sock.on('close', () => resume(Effect.fail(new Closed()))); });",
   },
   {
     rule: 'migrate-promise-interop',

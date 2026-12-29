@@ -3,15 +3,14 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import {
-  DEFAULT_ALLOW_TAGS,
-  EFFECT_SHAPE_TAGS,
-  noEffectDataShapeRule,
-} from '../../src/rules/no-effect-data-shape.ts';
+import { noEffectDataShapeRule } from '../../src/rules/no-effect-data-shape.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
-type Pos = readonly [line: number, column: number];
+const OPTION = 'optionDataShape';
+const RESULT = 'resultDataShape';
+
+type Pos = readonly [line: number, column: number, messageId: string];
 
 function valid1(name: string, body: readonly string[], head: readonly string[] = []): ValidCase {
   return {
@@ -35,7 +34,7 @@ function invalid1(
     name: `[no-effect-data-shape] ${name}`,
     code: lines(...head, ...body, ...(extra.tail ?? [])),
     ...(extra.options === undefined ? {} : { options: extra.options }),
-    errors: at.map(([line, column]) => reportAt('effectDataShape', head.length + line, column)),
+    errors: at.map(([line, column, messageId]) => reportAt(messageId, head.length + line, column)),
     output: null,
   };
 }
@@ -65,7 +64,7 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  invalid1('an Option literal', ["const found = { _tag: 'Some', value }"], [[1, 23]]),
+  invalid1('an Option literal', ["const found = { _tag: 'Some', value }"], [[1, 23, OPTION]]),
   invalid1(
     'all six tag values are recognised in object literals',
     [
@@ -76,26 +75,26 @@ const invalid: InvalidCase[] = [
       "const e = { _tag: 'Failure', cause: c }",
     ],
     [
-      [1, 19],
-      [2, 19],
-      [3, 19],
-      [4, 19],
-      [5, 19],
+      [1, 19, OPTION],
+      [2, 19, RESULT],
+      [3, 19, RESULT],
+      [4, 19, RESULT],
+      [5, 19, RESULT],
     ],
   ),
   invalid1(
     'a quoted key and a template literal value are the same shape',
     ["const a = { '_tag': `Some`, value }"],
-    [[1, 21]],
+    [[1, 21, OPTION]],
   ),
-  invalid1('a comparison of the tag', ["if (x._tag === 'Left') handle(x.left)"], [[1, 16]]),
+  invalid1('a comparison of the tag', ["if (x._tag === 'Left') handle(x.left)"], [[1, 16, RESULT]]),
   invalid1(
     'every comparison operator and either operand order',
     ["const a = x._tag !== 'Right'", "const b = 'Some' == x._tag", "const c = 'None' != x._tag"],
     [
-      [1, 22],
-      [2, 11],
-      [3, 11],
+      [1, 22, RESULT],
+      [2, 11, OPTION],
+      [3, 11, OPTION],
     ],
   ),
   invalid1(
@@ -111,8 +110,8 @@ const invalid: InvalidCase[] = [
       '}',
     ],
     [
-      [2, 8],
-      [4, 8],
+      [2, 8, RESULT],
+      [4, 8, RESULT],
     ],
     { head: ['function f(exit: unknown) {'], tail: ['}'] },
   ),
@@ -123,9 +122,9 @@ const invalid: InvalidCase[] = [
       "interface Done { _tag: 'Success' }",
     ],
     [
-      [1, 22],
-      [1, 56],
-      [2, 24],
+      [1, 22, OPTION],
+      [1, 56, OPTION],
+      [2, 24, RESULT],
     ],
   ),
   invalid1(
@@ -135,14 +134,25 @@ const invalid: InvalidCase[] = [
       "const a = { _tag: 'Failure' }",
       "const b = { _tag: 'Some' }",
     ],
-    [[3, 19]],
+    [[3, 19, OPTION]],
     { options: [{ allowTags: ['Failure'] }] },
   ),
   invalid1(
     'identical results on all hosts, no type information, idempotent',
     ["const a = { _tag: 'Some', value }"],
-    [[1, 19]],
+    [[1, 19, OPTION]],
   ),
+  {
+    ...invalid1(
+      'one switch with both kinds of tag',
+      ['switch (x._tag) {', "  case 'Some':", '    break', "  case 'Failure':", '    break', '}'],
+      [
+        [2, 8, OPTION],
+        [4, 8, RESULT],
+      ],
+    ),
+    name: '[MPL-07] one switch over an Option tag and an outcome tag gets both ids, each at its case',
+  },
 ];
 
 runRuleCases(
@@ -153,18 +163,6 @@ runRuleCases(
 );
 
 describe('no-effect-data-shape options', () => {
-  it('[no-effect-data-shape] the exported constants are the documented ones', () => {
-    expect(EFFECT_SHAPE_TAGS).toStrictEqual([
-      'Some',
-      'None',
-      'Left',
-      'Right',
-      'Success',
-      'Failure',
-    ]);
-    expect(DEFAULT_ALLOW_TAGS).toStrictEqual([]);
-  });
-
   it('[no-effect-data-shape] a valid option value is accepted', () => {
     expect(
       acceptsOptions('no-effect-data-shape', noEffectDataShapeRule, [{ allowTags: ['Failure'] }]),

@@ -61,7 +61,7 @@ const timeCases: InvalidCase[] = [
         "const t = op('t')(async ({ use: step }) => { await step(TestClock.setTime(new Date(5))); await step(other); });",
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: time(
       lines(
         FAKE,
@@ -308,7 +308,7 @@ const usingCases: InvalidCase[] = [
       '  const dir = await step(resource(makeDir, removeDir))',
       '})',
     ),
-    errors: [report('requireUsing')],
+    errors: [report('requireAwaitUsing')],
     output: lines(
       RES,
       'op()(async ({ use: step }) => {',
@@ -325,7 +325,7 @@ const usingCases: InvalidCase[] = [
       '  await use2(work(dir))',
       '})))',
     ),
-    errors: [report('requireUsing')],
+    errors: [report('requireAwaitUsing')],
     output: lines(
       RES,
       'op()(async ({ use }) => use(op()(async ({ use: use2 }) => {',
@@ -342,7 +342,7 @@ const usingCases: InvalidCase[] = [
       '  const dir = await use(resource(makeDir, removeDir))',
       '})',
     ),
-    errors: [report('requireUsing')],
+    errors: [report('requireAwaitUsing')],
     output: lines(
       RES,
       'op()(async ({ use }) => {',

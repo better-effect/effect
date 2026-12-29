@@ -3,7 +3,6 @@ import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
-import { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES } from '../../src/kit/handles.ts';
 import { rules } from '../../src/rules/index.ts';
 import { presets } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
@@ -29,11 +28,12 @@ function fixed(
   body: readonly string[],
   at: Pos,
   after: readonly string[],
+  messageId = 'requireAwaitUsing',
 ): InvalidCase {
   return {
     name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
-    errors: [reportAt('requireUsing', head.length + at[0], at[1])],
+    errors: [reportAt(messageId, head.length + at[0], at[1])],
     output: lines(...head, ...after),
   };
 }
@@ -43,11 +43,12 @@ function reportOnly(
   head: readonly string[],
   body: readonly string[],
   at: readonly Pos[],
+  messageId = 'requireAwaitUsing',
 ): InvalidCase {
   return {
     name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
-    errors: at.map(([line, column]) => reportAt('requireUsing', head.length + line, column)),
+    errors: at.map(([line, column]) => reportAt(messageId, head.length + line, column)),
     output: null,
   };
 }
@@ -150,6 +151,7 @@ const invalid: InvalidCase[] = [
     ['op()(async () => {', '  const permit = await sem.acquire()', '  await work()', '})'],
     [2, 3],
     ['op()(async () => {', '  using permit = await sem.acquire()', '  await work()', '})'],
+    'requireUsing',
   ),
   fixed(
     'a synchronous permit acquire is released with using',
@@ -157,6 +159,7 @@ const invalid: InvalidCase[] = [
     ['const p = sem.acquire()'],
     [1, 1],
     ['using p = sem.acquire()'],
+    'requireUsing',
   ),
   fixed(
     'a lease is released with await using',
@@ -252,17 +255,35 @@ const invalid: InvalidCase[] = [
       '})',
     ],
   ),
+  {
+    ...reportOnly(
+      'a permit first and a resource second',
+      [
+        "import { op, resource, semaphore } from '@better-effect/core';",
+        'const sem = semaphore(2);',
+      ],
+      [
+        'op()(async ({ use }) => {',
+        '  const p = sem.acquire(), dir = await use(resource(m, r))',
+        '})',
+      ],
+      [[2, 3]],
+      'requireUsing',
+    ),
+    name: '[MPL-03] [regression] a declaration that acquires a permit first is one report for using',
+  },
+  {
+    ...reportOnly(
+      'a resource after a plain declarator',
+      [OP],
+      ['op()(async ({ use }) => {', '  const n = 1, dir = await use(resource(m, r))', '})'],
+      [[2, 3]],
+    ),
+    name: '[MPL-04] the first acquisition picks the id when the first declarator is no acquisition',
+  },
 ];
 
 runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
-
-describe('no-undisposed-handle constants', () => {
-  it('[no-undisposed-handle] the exported name lists are the documented ones', () => {
-    expect(RESOURCE_FACTORIES).toStrictEqual(['resource']);
-    expect(LEASE_METHODS).toStrictEqual(['lease']);
-    expect(PERMIT_METHODS).toStrictEqual(['acquire']);
-  });
-});
 
 describe('no-undisposed-handle registration', () => {
   const OLD_ID = 'require-using';

@@ -196,7 +196,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] standalone fail becomes a failing op',
     code: withHeader('const gone = Effect.fail(new Gone());'),
-    errors: [report('autoOp')],
+    errors: [report('autoOpFailure')],
     output: withHeader(
       "const gone = op<{ errors: Gone }>('gone')(async ({ fail }) => fail(new Gone()));",
     ),
@@ -204,7 +204,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] T-1003 fail with a string literal declares string',
     code: withHeader(lines("const bad = Effect.fail('nope');")),
-    errors: [report('autoOp')],
+    errors: [report('autoOpFailure')],
     output: withHeader(
       lines("const bad = op<{ errors: string }>('bad')(async ({ fail }) => fail('nope'));"),
     ),
@@ -212,7 +212,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] T-1003 fail with number literals declares number',
     code: withHeader(lines('const a = Effect.fail(42);', 'const b = Effect.fail(-1);')),
-    errors: [report('autoOp'), report('autoOp')],
+    errors: [report('autoOpFailure'), report('autoOpFailure')],
     output: withHeader(
       lines(
         "const a = op<{ errors: number }>('a')(async ({ fail }) => fail(42));",
@@ -223,7 +223,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] T-1003 fail with template and boolean literals',
     code: withHeader(lines('const a = Effect.fail(`bad ${id}`);', 'const b = Effect.fail(true);')),
-    errors: [report('autoOp'), report('autoOp')],
+    errors: [report('autoOpFailure'), report('autoOpFailure')],
     output: withHeader(
       lines(
         "const a = op<{ errors: string }>('a')(async ({ fail }) => fail(`bad ${id}`));",
@@ -234,7 +234,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] T-1003 fail with an identifier reads typeof',
     code: withHeader(lines('const bad = Effect.fail(err);')),
-    errors: [report('autoOp')],
+    errors: [report('autoOpFailure')],
     output: withHeader(
       lines("const bad = op<{ errors: typeof err }>('bad')(async ({ fail }) => fail(err));"),
     ),
@@ -244,7 +244,7 @@ const invalid: InvalidCase[] = [
     code: withHeader(
       lines('const a = Effect.fail(makeError(id));', 'const b = Effect.fail({ code: 1 });'),
     ),
-    errors: [report('autoOp'), report('autoOp')],
+    errors: [report('autoOpFailure'), report('autoOpFailure')],
     output: withHeader(
       lines(
         "const a = op('a')(async ({ fail }) => fail(makeError(id)));",
@@ -255,7 +255,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-combinators] die becomes a defect op that keeps the original error',
     code: withHeader("const broken = Effect.die(new Error('EACCES'));"),
-    errors: [report('autoOp')],
+    errors: [report('autoOpDefect')],
     output: withHeader("const broken = op('broken')(async () => { throw new Error('EACCES'); });"),
   },
   {

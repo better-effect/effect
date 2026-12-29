@@ -28,6 +28,11 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-tagged-error',
+    messageId: 'autoErrorTagSwitch',
+    code: "class Gone extends NamedError('Gone') {}\nconst is = (e: Gone) => { switch (e._tag) { case 'Gone': return true; } };",
+  },
+  {
+    rule: 'migrate-tagged-error',
     messageId: 'fallbackAnonymous',
     code: 'register(class extends Data.Error {});',
   },
@@ -55,6 +60,11 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
     rule: 'migrate-time',
     messageId: 'autoClockMover',
     code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst clock = fakeClock({ now: NOW_MS });\nconst t = op()(async ({ use }) => {\n  await use(TestClock.adjust(1000));\n  await use(TestClock.adjust('2 seconds'));\n  await use(TestClock.setTime(NOW_MS));\n});",
+  },
+  {
+    rule: 'migrate-time',
+    messageId: 'autoClockSet',
+    code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst clock = fakeClock({ now: NOW_MS });\nconst t = op()(async ({ use }) => {\n  await use(TestClock.setTime(NOW_MS));\n});",
   },
   {
     rule: 'migrate-time',
