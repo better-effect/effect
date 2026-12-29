@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T142410Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 33: 12 more G02 pairs read on both sides (311-314, 320, 323, 334-335, 361-362, 366-367). Group records G12, G16, G23 and G24 reposted for retention. New table posted. G02 pending: 368, 459, 461. No repository change.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
