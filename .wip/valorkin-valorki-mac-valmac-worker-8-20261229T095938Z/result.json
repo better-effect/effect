@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261229T095938Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #5446 for plan review at 42e4ad48. The one-field conformance edit retains #5504’s taskMap row, and the four schedule edits preserve #5544. PR #5541 still requires a restore to the director’s merged main revision and one DL-359 rename commit.",
+  "verification": "I compared inputs/issue.md, the round 2 verdict, inputs/branch.md and inputs/diff.patch with breaker.ts, breaker-record.ts, the schedule API report, kit forwarding module, OPTION_SITES and the aggregate on 42e4ad48. Under DL-566 the public optional number and frozen 30000 literal move from open to cooldown on both entry points. The factory type, nonnegative guard, single read, trial cap, waitLeft rounding and stored 'open' state stay unchanged. inputs/plan-base-check.txt exited 1 on the prior plan for #5504 and #5544. I found the taskMap row and each schedule target, updated both blocks and refreshed Base. inputs/changed-lint.txt and inputs/target-runs/r1-4-tools-changed-lint.log each report 7 files and 0 findings. inputs/target-runs/r1-1-tools-test-quality-gates.log and r1-2-tools-test-quality-gates.log each report 320 passed in 24 files, 0 failed or skipped. r1-3-tools-repo-checks-test.log reports 798 passed in 114 files. inputs/test-report-r1-5.md reports 6 conformance and 7 API copy tests passed. inputs/test-report-r1-6.md and inputs/test-runs/r1-6-1-rename-probe.spec.ts.log show two passes on merged scratch c319e6df for language-service identifiers and collected titles. Historical schedule, kit and boundary runs remain attributed to 727b3df8. Final-head proof and CI remain pending.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
