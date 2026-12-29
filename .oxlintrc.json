@@ -465,6 +465,13 @@
             "GateWaitOptions",
             "gate"
           ],
+          "packages/sync/src/semaphore.ts": [
+            "AcquireOptions",
+            "DEFAULT_PERMITS",
+            "Permit",
+            "Semaphore",
+            "semaphore"
+          ],
           "packages/sync/src/task-map.ts": [
             "DEFAULT_IF_BUSY",
             "TaskMap",
@@ -1005,6 +1012,13 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
+              ],
               "packages/sync/src/task-map.ts": [
                 "DEFAULT_IF_BUSY",
                 "TaskMap",
@@ -1476,6 +1490,13 @@
                 "GateOptions",
                 "GateWaitOptions",
                 "gate"
+              ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
               ],
               "packages/sync/src/task-map.ts": [
                 "DEFAULT_IF_BUSY",
