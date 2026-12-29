@@ -558,6 +558,36 @@ const invalid: readonly InvalidCase[] = [
     13,
   ),
   unsupported(
+    '[migrate-cli][MC-18] a command alias applied twice in a pipe keeps the tree',
+    'Command.withAlias',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {}).pipe(Command.withAlias('a'), Command.withAlias('b'));",
+    ),
+    2,
+    76,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a command alias applied twice data-first keeps the tree',
+    'Command.withAlias',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.withAlias(Command.withAlias(Command.make('app', {}, () => {}), 'a'), 'b');",
+    ),
+    2,
+    13,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a command alias applied in a pipe and then data-first keeps the tree',
+    'Command.withAlias',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.withAlias(Command.make('app', {}, () => {}).pipe(Command.withAlias('a')), 'b');",
+    ),
+    2,
+    13,
+  ),
+  unsupported(
     '[migrate-cli][MC-18] two flags with one decoded name keep the tree',
     'Flag.Boolean',
     lines(
