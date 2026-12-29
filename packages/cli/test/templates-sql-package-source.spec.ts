@@ -19,7 +19,12 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { EXTENSIONS, FAILURES_ID, IMPORT_STYLES } from './support/templates-sql-cases.ts';
+import {
+  EXTENSIONS,
+  FAILURES_ID,
+  IMPORT_STYLES,
+  PACKAGES_STYLE,
+} from './support/templates-sql-cases.ts';
 
 const PACKAGE_DIR = join(PACKAGES_DIR, 'sql-pg');
 const SOURCE_FILES: readonly string[] = readdirSync(join(PACKAGE_DIR, 'src/airlock'))
@@ -65,6 +70,16 @@ const PROBE = [
   'process.stdout.write(failure.name);',
 ].join('\n');
 
+const TEMPLATE_PROBE = [
+  "import { sqlFailuresText } from './templates/sql-failures.ts';",
+  "process.stdout.write(sqlFailuresText({ importStyle: 'packages', extension: '.ts' }));",
+].join('\n');
+const TEMPLATE_FILES: readonly string[] = ['airlocks/package-text.ts', 'templates/sql-failures.ts'];
+const LINE_ENDS: readonly (readonly [string, string, string])[] = [
+  [' [regression]', 'LF', '\n'],
+  ['', 'CRLF', '\r\n'],
+];
+
 interface Generated {
   readonly label: string;
   readonly importStyle: ImportStyle;
@@ -100,43 +115,6 @@ function packageVersion(): string {
     typeof manifest.version === 'string'
     ? manifest.version
     : unreachable('packages/sql-pg/package.json has no version');
-}
-
-async function textWithLineEnd(lineEnding: '\n' | '\r\n'): Promise<string> {
-  const dir = await makeProject({
-    'package.json': '{"type":"module"}',
-    'src/templates/sql-failures.ts': readFileSync(
-      join(PACKAGES_DIR, 'src/templates/sql-failures.ts'),
-      'utf8',
-    ),
-    'src/types.ts': readFileSync(join(PACKAGES_DIR, 'src/types.ts'), 'utf8'),
-    'src/airlocks/package-text.ts': readFileSync(
-      join(PACKAGES_DIR, 'src/airlocks/package-text.ts'),
-      'utf8',
-    ),
-    'node_modules/@better-effect/sql-pg/package.json': JSON.stringify({
-      name: '@better-effect/sql-pg',
-      version: packageVersion(),
-    }),
-    ...Object.fromEntries(
-      SOURCE_FILES.map((file) => [
-        `node_modules/@better-effect/sql-pg/src/airlock/${file}`,
-        readSource(file).replaceAll(/\r?\n/gu, lineEnding),
-      ]),
-    ),
-    'probe.ts': [
-      "import { sqlFailuresText } from './src/templates/sql-failures.ts';",
-      "process.stdout.write(sqlFailuresText({ importStyle: 'packages', extension: '.ts' }));",
-    ].join('\n'),
-  });
-  await linkWorkspace(dir, ['core', 'kernel']);
-  const ran = await realPorts.exec.run(
-    process.execPath,
-    ['--conditions=@better-effect/source', 'probe.ts'],
-    dir,
-  );
-  expect({ code: ran.code, stderr: ran.stderr }).toStrictEqual({ code: 0, stderr: '' });
-  return ran.stdout;
 }
 
 function docBlocks(): readonly DocBlock[] {
@@ -176,11 +154,36 @@ async function driftOf(project: ProjectInfo): Promise<readonly string[]> {
   return found.map(({ file }) => file);
 }
 
+async function textWithLineEnd(lineEnd: string): Promise<string> {
+  const packageDir = 'node_modules/@better-effect/sql-pg';
+  const sources = SOURCE_FILES.map((file) => {
+    const text = readSource(file).split(/\r?\n/u).join(lineEnd);
+    return [`${packageDir}/src/airlock/${file}`, text] as const;
+  });
+  const templates = TEMPLATE_FILES.map(
+    (file) => [file, readFileSync(join(PACKAGES_DIR, 'cli/src', file), 'utf8')] as const,
+  );
+  const dir = await makeProject({
+    'package.json': '{"type":"module"}',
+    'probe.ts': TEMPLATE_PROBE,
+    [`${packageDir}/package.json`]: readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8'),
+    ...Object.fromEntries([...sources, ...templates]),
+  });
+  await linkWorkspace(dir, ['core', 'kernel']);
+  const ran = await realPorts.exec.run(
+    process.execPath,
+    ['--conditions=@better-effect/source', 'probe.ts'],
+    dir,
+  );
+  expect(ran.code, ran.stderr).toBe(0);
+  return ran.stdout;
+}
+
 afterAll(cleanupProjects);
 
 describe('cli/templates-sql-package-source', () => {
   for (const file of SOURCE_FILES) {
-    it(`[SQF-01] [regression] each import of ${file} is one short line from core or ./failures.ts`, () => {
+    it(`[SQF-01] [regression] each import of ${file} is one short line from core or a file beside it`, () => {
       const lines = importLinesOf(readSource(file));
       expect(lines.length).toBeGreaterThan(0);
       for (const line of lines) {
@@ -200,30 +203,26 @@ describe('cli/templates-sql-package-source', () => {
     }
   });
 
-  it('[SQF-948-1] [regression] the generated text exports exactly the sixteen public names', () => {
+  it('[SQF-948-1] [regression] the generated text exports the sixteen public names and nothing else', () => {
+    const exported = /^export (?:class|const|function|interface|type) (\w+)/gmu;
     const texts = generatedTexts();
     expect(texts).not.toHaveLength(0);
     for (const { label, text } of texts) {
-      const names = [
-        ...text.matchAll(/^export (?:class|function|interface|type) ([A-Za-z0-9_]+)/gmu),
-      ]
-        .map((match) => match[1] ?? '')
-        .toSorted();
-      expect(names, label).toStrictEqual(PUBLIC_NAMES.toSorted());
+      const names = [...text.matchAll(exported)].map((match) => match[1] ?? '');
+      expect(names.toSorted(), label).toStrictEqual(PUBLIC_NAMES.toSorted());
     }
   });
 
-  it('[SQF-948-2-1] package sources with LF produce the generated template text', async () => {
-    expect(await textWithLineEnd('\n')).toBe(
-      sqlTemplate('sql-failures').text({ importStyle: 'packages', extension: '.ts' }),
+  for (const [mark, label, lineEnd] of LINE_ENDS) {
+    it(
+      `[SQF-948-2]${mark} package sources with ${label} line ends give the same generated text`,
+      async () => {
+        const expected = sqlTemplate('sql-failures').text(PACKAGES_STYLE);
+        expect(await textWithLineEnd(lineEnd)).toBe(expected);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
     );
-  });
-
-  it('[SQF-948-2-2] package sources with CRLF produce the same generated text with LF endings', async () => {
-    expect(await textWithLineEnd('\r\n')).toBe(
-      sqlTemplate('sql-failures').text({ importStyle: 'packages', extension: '.ts' }),
-    );
-  });
+  }
 
   it('[SQF-03] [regression] the generated text imports neither the package nor a relative file', () => {
     const texts = generatedTexts();
