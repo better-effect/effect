@@ -2,8 +2,8 @@ import { posix } from 'node:path';
 import type {
   CallExpression,
   PropertyName,
-  PropertySignature,
   SourceFile,
+  TypeElement,
   TypeLiteralNode,
   TypeNode,
 } from 'typescript';
@@ -12,6 +12,7 @@ import {
   createSourceFile,
   isImportDeclaration,
   isComputedPropertyName,
+  isGetAccessorDeclaration,
   isIdentifier,
   isIntersectionTypeNode,
   isNamedImports,
@@ -47,17 +48,31 @@ function staticNameOf(name: PropertyName): string | undefined {
   return isStringLiteralLike(key) ? key.text : undefined;
 }
 
-function memberOf(spec: TypeLiteralNode, name: string): PropertySignature | undefined {
-  return spec.members.find(
-    (member): member is PropertySignature =>
-      isPropertySignature(member) && staticNameOf(member.name) === name,
+function membersNamed(spec: TypeLiteralNode, name: string): readonly TypeElement[] {
+  return spec.members.filter(
+    (member) => member.name !== undefined && staticNameOf(member.name) === name,
   );
+}
+
+function valueTypeOf(spec: TypeLiteralNode, name: string): TypeNode | undefined {
+  return membersNamed(spec, name).find(
+    (member) => isPropertySignature(member) || isGetAccessorDeclaration(member),
+  )?.type;
 }
 
 function hasUnreadKey(spec: TypeLiteralNode): boolean {
   return spec.members.some(
     ({ name }) =>
       name !== undefined && isComputedPropertyName(name) && staticNameOf(name) === undefined,
+  );
+}
+
+function canWiden(spec: TypeLiteralNode, kinds: readonly Addition['kind'][]): boolean {
+  return (
+    !hasUnreadKey(spec) &&
+    kinds.every(
+      (kind) => membersNamed(spec, kind).length === 0 || valueTypeOf(spec, kind) !== undefined,
+    )
   );
 }
 
@@ -95,12 +110,12 @@ export function relativeSpecifier(
   return extensionOf(/^\.\.?\//.test(relative) ? relative : `./${relative}`, extension);
 }
 
-function specMember(spec: SourceFile, kind: Addition['kind']): PropertySignature | undefined {
+function specValueType(spec: SourceFile, kind: Addition['kind']): TypeNode | undefined {
   const literal = spec.statements[0];
   const typeNode =
     literal !== undefined && isTypeAliasDeclaration(literal) ? literal.type : undefined;
   return typeNode !== undefined && isTypeLiteralNode(typeNode)
-    ? memberOf(typeNode, kind)
+    ? valueTypeOf(typeNode, kind)
     : undefined;
 }
 
@@ -148,13 +163,13 @@ function widenSpecText(
     text === undefined
       ? undefined
       : createSourceFile('spec.ts', `type S = ${text};`, ScriptTarget.Latest, true);
-  const current = spec === undefined ? undefined : specMember(spec, kind);
-  const existing = current?.type?.getText(spec);
-  const parts = current?.type === undefined ? [] : partsOf(current.type, kind);
+  const current = spec === undefined ? undefined : specValueType(spec, kind);
+  const existing = current?.getText(spec);
+  const parts = current === undefined ? [] : partsOf(current, kind);
   const declared = new Set(parts.map((part) => part.getText(spec)));
   const fresh = types.filter((type) => !declared.has(type));
   if (fresh.length === 0) return undefined;
-  return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
+  return withMember(text, spec, current, kind, joinTypes(existing, fresh, kind));
 }
 
 function specReplacement(file: SourceFile, target: OpTarget, text: string): TextEdit {
@@ -170,7 +185,8 @@ export function specEdit(
   target: OpTarget,
   additions: readonly Addition[],
 ): TextEdit | undefined {
-  if (target.spec !== undefined && hasUnreadKey(target.spec)) return undefined;
+  const kinds = additions.map((addition) => addition.kind);
+  if (target.spec !== undefined && !canWiden(target.spec, kinds)) return undefined;
   let text = target.spec?.getText(file);
   let changed = false;
   for (const kind of ['errors', 'deps'] as const) {
