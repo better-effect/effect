@@ -103,10 +103,11 @@ const consumers: readonly InvalidCase[] = [
     [FACTORY, HOLDER, 'const next = rt;', ...CALLS, 'rt.runFork(p);'],
     [AT_FACTORY, memberAt('runFork', 7, 1)],
   ),
-  kept('[RTC-82] a run on a runtime that no name holds stays @DL-294', bothCalls('p', CREATED), [
-    reportAt('fallbackLayer', 2, 7),
-    reportAt('fallbackLayer', 3, 7),
-  ]),
+  kept(
+    '[RTC-82] [regression] a run on a runtime that no name holds stays @DL-294',
+    bothCalls('p', CREATED),
+    [reportAt('fallbackLayer', 2, 7), reportAt('fallbackLayer', 3, 7)],
+  ),
   rewritten(
     '[RTC-83] a factory that the module exports by a list is rewritten with its runs @DL-294',
     [FACTORY, HOLDER, ...CALLS, 'export { build };'],
@@ -162,7 +163,7 @@ const forms: readonly InvalidCase[] = [
     `const build = () => ${CREATED} as any;`,
   ),
   blockedForm(
-    '[RTC-124] a factory with two returns stays with its blocked handle, and the runFork is reported once @DL-294',
+    '[RTC-124] [regression] a factory with two returns stays with its blocked handle, and the runFork is reported once @DL-294',
     TWO_RETURNS,
   ),
   blockedForm(
@@ -262,13 +263,13 @@ const directCalls: readonly InvalidCase[] = [
 
 const otherClients: readonly ValidCase[] = [
   untouched(
-    '[RTC-84] a parameter that is disposed does not make a client a runtime @DL-294',
+    '[RTC-84] [regression] a parameter that is disposed does not make a client a runtime @DL-294',
     HOLDER,
     ...CALLS,
     'function other(rt) { rt.dispose(); }',
   ),
   untouched(
-    '[RTC-85] a parameter with both runs does not make a disposed client a runtime @DL-294',
+    '[RTC-85] [regression] a parameter with both runs does not make a disposed client a runtime @DL-294',
     HOLDER,
     'await rt.dispose();',
     `async function other(rt) { ${CALLS.join(' ')} }`,

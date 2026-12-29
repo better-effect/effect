@@ -290,7 +290,7 @@ describe('codemod over a managed runtime and its consumers', () => {
   }
 
   it(
-    '[RTC-111] a runtime named use type-checks after both rewrites @DL-294',
+    '[RTC-111] [regression] a runtime named use type-checks after both rewrites @DL-294',
     async () => {
       const { text } = await expectTyped(`${HEAD}const use = ${CREATED};\n${typedRuns('use')}`);
       expect(text.split('await useOp(use)')).toHaveLength(3);
@@ -299,7 +299,7 @@ describe('codemod over a managed runtime and its consumers', () => {
   );
 
   it(
-    '[RTC-112] a handle of a local factory named use type-checks after both rewrites @DL-294',
+    '[RTC-112] [regression] a handle of a local factory named use type-checks after both rewrites @DL-294',
     async () => {
       const { text } = await expectTyped(
         `${HEAD}${FACTORY}\nconst use = build();\n${typedRuns('use')}`,
@@ -310,7 +310,7 @@ describe('codemod over a managed runtime and its consumers', () => {
   );
 
   it(
-    '[RTC-171] a factory with a non-null assertion type-checks after the rewrite with its runs @DL-294',
+    '[RTC-171] [regression] a factory with a non-null assertion type-checks after the rewrite with its runs @DL-294',
     async () => {
       const { text, result } = await expectTyped(
         `${HEAD}const build = () => ${CREATED}!;\n${HOLDER}\n${typedRuns('rt')}`,
@@ -322,7 +322,7 @@ describe('codemod over a managed runtime and its consumers', () => {
   );
 
   it(
-    '[RTC-118] a client that is not a runtime stays when a parameter with its name is disposed @DL-294',
+    '[RTC-118] [regression] a client that is not a runtime stays when a parameter with its name is disposed @DL-294',
     async () => {
       const source = `import { build } from './client.ts';
 const rt = build();
