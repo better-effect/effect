@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-1@20261229T022755Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved, no critical finding. The four findings of round 4 are fixed. Every failure at the RED head is an assertion on the output of today. With a scratch GREEN patch on the merge with main, cli:test passed 2,674 of 2,674 and lint:test 16,793 of 16,796; the three failures are rslint timeouts outside this change. One follow-up issue holds three missing regression cases.",
+  "verification": "Read: the approved plan (last body edit 01:42:39Z, before the approval at 01:57:17Z), the changed specs of this round and their support files. The user scenario, the expected result and the evidence of each of the 16 criteria are in the table of bodies/verdict.md. Failure: inputs/test-report.md sections 1 to 23 at 452c259fbd. The 13 specs of this round have 156 failing lint tests and 43 failing CLI tests, all AssertionError; the older specs have 44 lint and 2 CLI failures on the captured form. Expected values: inputs/target-runs/r1-2-cli-test.log, exit 0, 2,674 passed; inputs/target-runs/r1-1-lint-test.log, exit 1, 16,793 of 16,796 passed. Its three failures ([DL-166], [NX-05], [PX-05]) are ETIMEDOUT of the rslint child process and were not run again; the CI log shows that [DL-166] passed at the RED head. Both runs used a scratch GREEN patch rebuilt from the plan, on the merge with main e2bef73ef0. Criterion 8 stays open for GREEN and CI.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cases",
+      "title": "test(lint): pin three cache forms of the managed runtime migration that no case holds",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 1906
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-filed.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
