@@ -113,6 +113,15 @@ export const checkAirlockTemplates = (
 export function holdAirlocks(
   fixes: MechanicalFixes,
   airlocksDir: string,
+  moduleFolder?: string,
+  rootAirlocksDir?: string,
+): {
+  readonly fixes: MechanicalFixes;
+  readonly lines: readonly string[];
+};
+export function holdAirlocks(
+  fixes: MechanicalFixes,
+  airlocksDir: string,
   moduleFolder = AIRLOCK_DIR,
 ): {
   readonly fixes: MechanicalFixes;
