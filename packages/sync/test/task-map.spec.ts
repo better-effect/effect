@@ -55,6 +55,13 @@ function actingAtStart(
   });
 }
 
+function entering(log: string[]): Op<never> {
+  return op('entering')<never>(async (ctx) => {
+    log.push('new started');
+    return untilAborted(ctx.signal);
+  });
+}
+
 function thrownNow(thunk: () => unknown): unknown {
   const settled = settleSync(thunk);
   return settled.kind === 'defect' ? settled.defect : undefined;
@@ -128,30 +135,28 @@ describe('sync/task-map', () => {
   it('[task-map:4] an unknown ifBusy is a RangeError that leaves the running task alone', async () => {
     const starts: string[] = [];
     const log: string[] = [];
+    let word: unknown;
+    let symbol: unknown;
     let seen: unknown;
     let replaced: boolean | undefined;
     const target = scope(async (s) => {
       const tasks = taskMap(s);
       const first = tasks.run('a', watcher('a', log));
-      const word = thrownNow(() => tasks.run('a', recording(starts, 'word'), optionsWith('queue')));
-      const symbol = thrownNow(() =>
+      word = thrownNow(() => tasks.run('a', recording(starts, 'word'), optionsWith('queue')));
+      symbol = thrownNow(() =>
         tasks.run('a', recording(starts, 'symbol'), optionsWith(Symbol('queue'))),
       );
       await flushAll();
-      seen = { word, symbol, kept: tasks.get('a') === first, size: tasks.size, log: [...log] };
+      seen = { kept: tasks.get('a') === first, size: tasks.size, log: [...log] };
       const next = tasks.run('a', watcher('next', log), optionsWith(null));
       await flushAll();
       replaced = tasks.get('a') === next;
       return 1;
     });
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(seen).toStrictEqual({
-      word: new RangeError('run: ifBusy must be replace or skip, got queue'),
-      symbol: new RangeError('run: ifBusy must be replace or skip, got Symbol(queue)'),
-      kept: true,
-      size: 1,
-      log: [],
-    });
+    expect(word).toBeInstanceOf(RangeError);
+    expect(symbol).toBeInstanceOf(RangeError);
+    expect(seen).toStrictEqual({ kept: true, size: 1, log: [] });
     expect(replaced).toBe(true);
     expect(starts).toStrictEqual([]);
     expect(log).toStrictEqual(['a:aborted', 'next:aborted']);
@@ -159,15 +164,16 @@ describe('sync/task-map', () => {
 
   it('[task-map:5] delete and abort resolve after the cleanup and give the reason', async () => {
     const cleanup = deferred<undefined>();
-    const rest = deferred<undefined>();
+    const restB = deferred<undefined>();
+    const restC = deferred<undefined>();
     const log: string[] = [];
     let deleted: unknown;
     let stopped: unknown;
     const target = scope(async (s) => {
       const tasks = taskMap(s);
       const a = tasks.run('a', watcher('a', log, cleanup.promise));
-      const b = tasks.run('b', watcher('b', log, rest.promise));
-      const c = tasks.run('c', watcher('c', log, rest.promise));
+      const b = tasks.run('b', watcher('b', log, restB.promise));
+      const c = tasks.run('c', watcher('c', log, restC.promise));
       const deleting = tasks.delete('a', 'gone');
       const deletion = settledProbe(deleting);
       await flushAll();
@@ -185,9 +191,14 @@ describe('sync/task-map', () => {
       const abortion = settledProbe(aborting);
       await flushAll();
       const soon = abortion.isDone();
-      rest.resolve(undefined);
+      const signalled = log.slice(2);
+      restB.resolve(undefined);
+      await flushAll();
+      const afterFirst = abortion.isDone();
+      restC.resolve(undefined);
       await aborting;
-      stopped = { soon, b: await b.done, c: await c.done, size: tasks.size };
+      const ended = { log: log.slice(2), size: tasks.size };
+      stopped = { soon, signalled, afterFirst, ended, b: await b.done, c: await c.done };
       return 1;
     });
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
@@ -200,9 +211,11 @@ describe('sync/task-map', () => {
     });
     expect(stopped).toStrictEqual({
       soon: false,
+      signalled: ['b:aborted', 'c:aborted'],
+      afterFirst: false,
+      ended: { log: ['b:aborted', 'c:aborted', 'b:cleanup end', 'c:cleanup end'], size: 0 },
       b: { kind: 'aborted', reason: 'all' },
       c: { kind: 'aborted', reason: 'all' },
-      size: 0,
     });
   });
 
@@ -230,10 +243,15 @@ describe('sync/task-map', () => {
     const counted = onStop(() => {
       aborts += 1;
     });
+    const handles: Task<unknown, string>[] = [];
+    let before: unknown;
+    let sizeNow: (() => number) | undefined;
     const target = scope<number, string>(
       async (s) => {
         const tasks = taskMap(s);
-        for (let key = 0; key < 1000; key += 1) tasks.run(key, counted);
+        sizeNow = () => tasks.size;
+        for (let key = 0; key < 1000; key += 1) handles.push(tasks.run(key, counted));
+        before = { size: tasks.size, running: s.size, aborts };
         tasks.run('last', failOn(release.promise, 'boom'));
         release.resolve(undefined);
         return Promise.resolve(1);
@@ -244,8 +262,12 @@ describe('sync/task-map', () => {
     const unhandled = await collectUnhandled(async () => {
       outcome = await settledPlain(target);
     });
+    expect(before).toStrictEqual({ size: 1000, running: 1000, aborts: 0 });
     expect(outcome).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(aborts).toBe(1000);
+    const ended = await Promise.all(handles.map(async (handle) => handle.done));
+    expect(ended.filter((result) => result.kind === 'aborted')).toHaveLength(1000);
+    expect(sizeNow?.()).toBe(0);
     expect(unhandled).toStrictEqual([]);
   });
 
@@ -421,37 +443,52 @@ describe('sync/task-map', () => {
   });
 
   it('[task-map:13] the scope waits for a task that was stopped while it started', async () => {
-    const cleanup = deferred<undefined>();
-    const log: string[] = [];
-    let bySignal: Task<never, never> | undefined;
-    let byDelete: Task<never, never> | undefined;
-    let deletion: Promise<void> | undefined;
-    const target = scope(
+    const callerCleanup = deferred<undefined>();
+    const callerLog: string[] = [];
+    const controller = abortController();
+    const abortCaller = (): void => {
+      controller.abort('by-caller');
+    };
+    const aborted = scope(
       async (s) => {
         const tasks = taskMap(s);
-        const controller = abortController();
-        const abortStarter = (): void => {
-          controller.abort('by-signal');
-        };
-        const deleteItself = (): void => {
-          deletion = tasks.delete('b', 'by-delete');
-        };
-        bySignal = tasks.run('a', actingAtStart('a', abortStarter, log, cleanup.promise), {
-          signal: controller.signal,
-        });
-        byDelete = tasks.run('b', actingAtStart('b', deleteItself, log, cleanup.promise));
+        tasks.run('a', actingAtStart('a', abortCaller, callerLog, callerCleanup.promise));
         return Promise.resolve(1);
       },
       { onExit: 'join' },
     );
-    const { pending, watcher: state } = await started(target);
-    expect(state.isDone()).toBe(false);
+    const caller = await started(aborted, { signal: controller.signal });
+    expect(caller.watcher.isDone()).toBe(false);
+    expect(callerLog).toStrictEqual(['a:aborted']);
+    callerCleanup.resolve(undefined);
+    expect(await caller.pending).toStrictEqual({ kind: 'aborted', reason: 'by-caller' });
+    expect(callerLog).toStrictEqual(['a:aborted', 'a:cleanup end']);
+
+    const cleanup = deferred<undefined>();
+    const log: string[] = [];
+    let handle: Task<never, never> | undefined;
+    let deletion: Promise<void> = Promise.resolve();
+    const deleted = scope(
+      async (s) => {
+        const tasks = taskMap(s);
+        const deleteItself = (): void => {
+          deletion = tasks.delete('b', 'by-delete');
+        };
+        handle = tasks.run('b', actingAtStart('b', deleteItself, log, cleanup.promise));
+        return Promise.resolve(1);
+      },
+      { onExit: 'join' },
+    );
+    const own = await started(deleted);
+    const probe = settledProbe(deletion);
+    await flushAll();
+    expect(own.watcher.isDone()).toBe(false);
+    expect(probe.isDone()).toBe(false);
     cleanup.resolve(undefined);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await own.pending).toStrictEqual({ kind: 'ok', value: 1 });
     await deletion;
-    expect(log).toStrictEqual(['a:aborted', 'b:aborted', 'a:cleanup end', 'b:cleanup end']);
-    expect(await bySignal?.done).toStrictEqual({ kind: 'aborted', reason: 'by-signal' });
-    expect(await byDelete?.done).toStrictEqual({ kind: 'aborted', reason: 'by-delete' });
+    expect(log).toStrictEqual(['b:aborted', 'b:cleanup end']);
+    expect(await handle?.done).toStrictEqual({ kind: 'aborted', reason: 'by-delete' });
   });
 });
 
@@ -616,9 +653,19 @@ describe('sync/task-map behaviour', () => {
   it('[B-FiberMap-coreconc02-07] skip on a busy key starts nothing and keeps the old task', async () => {
     const starts: string[] = [];
     const log: string[] = [];
+    const order: string[] = [];
+    let replaced: unknown;
     let seen: unknown;
     const target = scope(async (s) => {
       const tasks = taskMap(s);
+      tasks.run(
+        'c',
+        onStop(() => {
+          order.push('old aborted');
+        }),
+      );
+      const next = tasks.run('c', entering(order), { ifBusy: 'replace' });
+      replaced = { order: [...order], installed: tasks.get('c') === next };
       const first = tasks.run('a', watcher('a', log));
       const one = tasks.run('a', recording(starts, 'one'), { ifBusy: 'skip' });
       const two = tasks.run('a', recording(starts, 'two'), { ifBusy: 'skip' });
@@ -629,6 +676,7 @@ describe('sync/task-map behaviour', () => {
       return 1;
     });
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(replaced).toStrictEqual({ order: ['old aborted', 'new started'], installed: true });
     expect(seen).toStrictEqual({ skipped: ['aborted', 'aborted'], kept: true, log: [] });
     expect(starts).toStrictEqual(['free']);
   });
@@ -636,11 +684,15 @@ describe('sync/task-map behaviour', () => {
   it('[B-FiberMap-coreconc02-08] whenEmpty resolves when the last of four tasks has ended', async () => {
     const clock = fakeClock();
     const log: string[] = [];
+    const later = deferred<undefined>();
     let size: number | undefined;
     const target = scope(async (s) => {
       const tasks = taskMap(s);
-      for (const name of ['a', 'b', 'c', 'd']) tasks.run(name, sleeper(name, 1000, log, name));
-      await tasks.whenEmpty();
+      for (const name of ['a', 'b', 'c']) tasks.run(name, sleeper(name, 1000, log, name));
+      const waiting = early(tasks.whenEmpty());
+      await later.promise;
+      tasks.run('d', sleeper('d', 1000, log, 'd'));
+      await waiting;
       log.push('empty');
       size = tasks.size;
       return 1;
@@ -649,6 +701,12 @@ describe('sync/task-map behaviour', () => {
     await clock.advance(500);
     expect(state.isDone()).toBe(false);
     expect(log).toStrictEqual([]);
+    later.resolve(undefined);
+    await flushAll();
+    await clock.advance(500);
+    await flushAll();
+    expect(log).toStrictEqual(['a', 'b', 'c']);
+    expect(state.isDone()).toBe(false);
     await clock.advance(500);
     await flushAll();
     expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });

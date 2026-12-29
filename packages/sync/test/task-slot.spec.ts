@@ -23,6 +23,20 @@ function recording(log: string[], name: string): Op<string> {
   });
 }
 
+function onStop(action: () => void): Op<never> {
+  return op('on-stop')<never>(async (ctx) => {
+    onAbort(ctx.signal, action);
+    return untilAborted(ctx.signal);
+  });
+}
+
+function entering(log: string[]): Op<never> {
+  return op('entering')<never>(async (ctx) => {
+    log.push('new started');
+    return untilAborted(ctx.signal);
+  });
+}
+
 describe('sync/task-slot', () => {
   it('[task-slot:1] the end of a using block aborts the task and not the scope @DL-172', async () => {
     const log: string[] = [];
@@ -64,20 +78,28 @@ describe('sync/task-slot', () => {
   it('[B-FiberHandle-coreconc02-02] run replaces by default and skip keeps the running task', async () => {
     const starts: string[] = [];
     const log: string[] = [];
+    const order: string[] = [];
+    let replaced: unknown;
     let seen: unknown;
     const target = scope(async (s) => {
       const slot = taskSlot(s);
       slot.run(watcher('first', log));
-      const second = slot.run(watcher('second', log));
-      const third = slot.run(recording(starts, 'third'), { ifBusy: 'skip' });
-      const skipped = (await third.done).kind;
+      slot.run(
+        onStop(() => {
+          order.push('old aborted');
+        }),
+      );
+      const next = slot.run(entering(order), { ifBusy: 'replace' });
+      replaced = { order: [...order], installed: slot.current === next };
+      const skip = slot.run(recording(starts, 'skip'), { ifBusy: 'skip' });
+      const skipped = (await skip.done).kind;
       await flushAll();
-      seen = { skipped, kept: slot.current === second, log: [...log] };
+      seen = { skipped, kept: slot.current === next, log: [...log] };
       return 1;
     });
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(replaced).toStrictEqual({ order: ['old aborted', 'new started'], installed: true });
     expect(seen).toStrictEqual({ skipped: 'aborted', kept: true, log: ['first:aborted'] });
-    expect(log).toStrictEqual(['first:aborted', 'second:aborted']);
     expect(starts).toStrictEqual([]);
   });
 
