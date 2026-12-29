@@ -128,7 +128,7 @@ The presets that ran are named in three places:
 
 - the text report has one `presets: strict` or `presets: migrate-from-effect, strict` line before the progress line;
 - `--format=json` prints one object, `{ "presets": [...], "findings": [...] }`, also when there are no findings;
-- the DOGFOOD line of `--fix --agent=<name>` ends with `presets=strict` or `presets=migrate-from-effect+strict`.
+- the DOGFOOD line of a `check --fix` run with the agent step ends with `presets=strict` or `presets=migrate-from-effect+strict`.
 
 The `N of M files still use Effect` count is the number of files that import Effect, not the number of files that have a finding. `presets=` reports the final check that supplies `left=`; removing the last Effect import can leave `presets=strict`.
 
