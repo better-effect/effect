@@ -188,7 +188,8 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
     if (!isString(stdout) || !isString(stderr)) return panic(new TypeError(TSC_OUTPUT_MESSAGE));
     const text = `${stdout}\n${stderr}`.replaceAll(
       /^error TS(\d+): (.*)$/gmu,
-      (_line, code: string, message: string) => `${config}(0,0): error TS${code}: ${message}`,
+      (_line, diagnosticCode: string, message: string) =>
+        `${config}(0,0): error TS${diagnosticCode}: ${message}`,
     );
     const found = parseTscOutput(text);
     for (const diagnostic of found) {
