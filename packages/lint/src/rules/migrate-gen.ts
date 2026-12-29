@@ -26,7 +26,6 @@ import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { paramsText } from '../kit/text.ts';
 import { printRef, raisesOneErrorClass } from './migrate-gen/typed-inline.ts';
-import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
 import { declaredVariablesAt, isProgramNode } from '../kit/node-guards.ts';
@@ -102,9 +101,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
         description: 'Replace Effect generators and Effect types with op and Op.',
         url: guideURL('generators'),
       },
-      messages: messagesOf('migrate-gen'),
     },
-    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let listed: readonly string[] = [];

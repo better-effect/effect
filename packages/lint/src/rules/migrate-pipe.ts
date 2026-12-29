@@ -15,7 +15,6 @@ import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/e
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -253,9 +252,7 @@ function migratePipe(): YagniRule {
         description: 'Replace Effect pipelines with nested data-first calls.',
         url: guideURL('pipe'),
       },
-      messages: messagesOf('migrate-pipe'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       return {

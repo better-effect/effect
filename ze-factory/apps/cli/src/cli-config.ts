@@ -19,6 +19,7 @@ import {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_INTAKE,
   DEFAULT_PLAN_BASE,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_ROOM_PREPARE_STAGES,
@@ -44,7 +45,6 @@ import { cpuTargetIn } from './cli-config-cpu-target.ts';
 import { stepsApartIn } from './cli-config-steps-apart.ts';
 import { keepPlacesIn } from './cli-config-keep-places.ts';
 import { cloneCareIn } from './cli-config-clone-care.ts';
-import { intakeConfigOf } from './cli-config-intake.ts';
 import { closedFoldersIn } from './cli-config-closed-folders.ts';
 import { publicEntriesIn } from './cli-config-public-entries.ts';
 import { codeReviewIn } from './cli-config-code-review.ts';
@@ -54,36 +54,24 @@ import { lintPartsIn } from './cli-config-lint-parts.ts';
 import { commitAllowIn } from './cli-config-commit-allow.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
-import { claimWalkIn } from './cli-config-claim-walk.ts';
 import { claimsIn } from './cli-config-claims.ts';
 import { finishPoolIn } from './cli-config-finish.ts';
 import { toolStartsIn } from './cli-config-tool-starts.ts';
 import { gateExecutorIn } from './cli-config-gate-executor.ts';
 import { requestExecutorIn } from './cli-config-request-executor.ts';
-import { faultsIn } from './cli-config-faults.ts';
 import { queueLookIn } from './cli-config-queue-look.ts';
 import { stateFileIn } from './cli-config-state-file.ts';
-import { finishTailIn } from './cli-config-tail.ts';
 import { wipPushIn } from './cli-config-wip.ts';
 import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
-import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startsIn } from './cli-config-starts.ts';
 import { roomPoolIn } from './cli-config-pool.ts';
-import { startIn } from './cli-config-start.ts';
-import { readyBufferIn } from './cli-config-ready.ts';
-import { startChecksIn } from './cli-config-start-checks.ts';
-import { flowIn } from './cli-config-flow.ts';
-import { changeFeedIn } from './cli-config-change-feed.ts';
-import { gaugesIn, otelIn } from './cli-config-otel.ts';
-import { stallIn } from './cli-config-stall.ts';
+import { otelIn } from './cli-config-otel.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
-import { sessionChecksIn } from './cli-config-session-checks.ts';
-import { ghBudgetIn } from './cli-config-gh-budget.ts';
 import { githubIn } from './cli-config-github.ts';
 import { tuningIn } from './cli-config-tuning.ts';
 import { fractionIn, wholeIn } from './cli-config-section.ts';
-import { QUEUE_AGE, QUEUE_LIMITS, readSection } from './cli-config-sections.ts';
+import { flowIn, QUEUE_AGE, QUEUE_LIMITS, readSection, stallIn } from './cli-config-sections.ts';
 import { shownList, unknownKeysIn } from './cli-config-known-keys.ts';
 
 const FOLDER = Object.freeze(/^(?!-)[\w-]+(?:\/[\w-]+)*$/u);
@@ -354,35 +342,35 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     warmStart: warmStartIn(root, problems),
     ...profilesIn(root, problems),
     decide: decideOf(root, problems),
-    ...claimWalkIn(root, problems),
+    ...readSection(root, 'claimWalk', problems),
     ...readSection(root, 'stageViews', problems),
     ...claimsIn(root, problems),
-    ...finishTailIn(root, problems),
+    ...readSection(root, 'finishTail', problems),
     ...wipPushIn(root, problems),
     ...finishPoolIn(root, problems),
-    ...faultsIn(root, problems),
+    ...readSection(root, 'faults', problems),
     ...readSection(root, 'cleanup', problems),
     ...stateFileIn(root, problems),
     ...readSection(root, 'detachedJobs', problems),
-    intake: intakeConfigOf(root, problems),
+    intake: readSection(root, 'intake', problems).intake ?? DEFAULT_INTAKE,
     ...readSection(root, 'jobs', problems),
     ...jobsFolderIn(root, problems),
     ...cloneCareIn(root, problems),
-    ...prepareAheadIn(root, problems),
+    ...readSection(root, 'prepareAhead', problems),
     ...roomPoolIn(root, problems),
     ...startsIn(root, problems),
-    ...readyBufferIn(root, problems),
-    ...startChecksIn(root, problems),
-    ...startIn(root, problems),
+    ...readSection(root, 'readyBuffer', problems),
+    ...readSection(root, 'startChecks', problems),
+    ...readSection(root, 'start', problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
-    ...changeFeedIn(root, problems),
+    ...readSection(root, 'changeFeed', problems),
     ...otelIn(root, problems),
-    ...gaugesIn(root, problems),
+    ...readSection(root, 'gauges', problems),
     ...stallIn(root, problems),
     ...readSection(root, 'prLines', problems),
-    ...sessionChecksIn(root, problems),
-    ...ghBudgetIn(root, problems),
+    ...readSection(root, 'sessionChecks', problems),
+    ...readSection(root, 'ghBudget', problems),
     ...githubIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
