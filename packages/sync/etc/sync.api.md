@@ -132,7 +132,7 @@ export interface Semaphore {
 }
 
 // @public
-export const semaphore: (capacity: number) => Semaphore;
+export function semaphore(capacity: number): Semaphore;
 
 // @public
 export interface Sender<T extends Item> {
