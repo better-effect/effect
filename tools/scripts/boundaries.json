@@ -5,7 +5,7 @@
     {
       "sourceTag": "type:package",
       "allowTags": ["type:core", "type:kernel"],
-      "allowProjects": ["test"]
+      "allowProjects": ["test", "schema"]
     },
     { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
     { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
