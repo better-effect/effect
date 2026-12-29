@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261229T195353Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved in round 3 at 08eae162, with no critical finding. The repair after the accepted dispute leaves .gitignore out of the tree assertions, and [IAF-04] pins its content. One note asks code review to read the merged stage.ts. The older follow-ups #5593 and #5601 stay open.",
+  "verification": "Read: the issue body and its edit times, the dispute and its acceptance, the earlier verdicts, the diff, red-commit.patch, init-agent-files.spec.ts, agent-skill.spec.ts, stage.ts, agent-files.ts, git-ignore.ts and the gate logs. inputs/test-report.md at 08eae162 and merged with main 5e7219dd: init-agent-files 11 of 11, agent-skill 4 of 4, dist-scan-gate 5 of 5, generated-paths 16 of 16 pass. At the earlier tests commit a8056b46, before GREEN: init-agent-files 11 of 11 fail with AssertionError, agent-skill 4 of 4 with NotImplemented, dist-scan-gate 1 of 5 ([DG-15]) with AssertionError, generated-paths passes as planned. Scenarios: 1 a .claude project gets one section and the skill ([IAF-01], [DG-15]); 2 a team's own CLAUDE.md stays, also on a second run ([IAF-02], [IAF-03]); 3 no agent gives no agent file and one note ([IAF-04]); 4 every gate passes (inputs/pr-checks.json: all but Verdict and CI, which wait for code review); 5 file evidence wins, else PATH ([IAF-05], [IAF-11]); 6 each harness gets its own files ([IAF-05], [IAF-06], [IAF-09]); 7 unsafe files keep their bytes ([IAF-07] to [IAF-09]); 8 failures are reported and a locked PATH folder is skipped ([IAF-10], [IAF-11]); 9 a stale skill fails and names the command ([ASG-01] to [ASG-04]); 10 unchanged callers pass (CI job CLI tests). The red-scope gate log passes at 08eae162.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
