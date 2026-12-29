@@ -141,6 +141,37 @@ function widen(text: string, ...items: readonly Item[]): string | undefined {
 
 const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
+const OPERAND_DEPS = 'Deps<ReturnType<typeof load>>';
+const BOTH_ITEMS: readonly Item[] = [
+  ["load('x')", 'error', 'NotFound'],
+  ["load('x')", 'dep', 'db'],
+];
+
+type KeyPair = readonly [errors: string, deps: string];
+const QUOTED_KEYS: readonly KeyPair[] = [
+  ['"errors"', "'deps'"],
+  ["'errors'", '"deps"'],
+];
+const COMPUTED_KEYS: readonly KeyPair[] = [
+  ["['errors']", '["deps"]'],
+  ['[`errors`]', '[`deps`]'],
+];
+
+const keyed = (members: string): string =>
+  source(
+    CORE_IMPORT,
+    NOT_FOUND_CLASS,
+    'export const load = (id: string) =>',
+    "  op<{ errors: NotFound; deps: { db: object } }>('load')(async ({ fail }) => fail(new NotFound(id)));",
+    ...mainUsing(`<{ ${members} }>`, "load('x')"),
+  );
+
+const widenKeys = (errors: string, deps: string): string | undefined =>
+  widen(keyed(`${errors}: Lost; ${deps}: { log: object }`), ...BOTH_ITEMS);
+
+const widenedSpec = (errors: string, deps: string): string =>
+  `op<{ ${errors}: Lost | ${OPERAND_ERROR}; ${deps}: { log: object } & ${OPERAND_DEPS} }>('main')`;
+
 describe('widenSpecsForUses', () => {
   it('[UF-01] an error item widens errors with the type of the argument', () => {
     const written = widen(ERROR_SOURCE, ["load('x')", 'error', 'NotFound']) ?? '';
@@ -283,5 +314,42 @@ describe('widenSpecsForUses', () => {
       "deps: Omit<Deps<ReturnType<typeof query>>, 'db'> & Deps<ReturnType<typeof query>> }",
     );
     expect(parseErrors(written)).toStrictEqual([]);
+  });
+
+  it('[UF-5186-1] a quoted key is widened in place and stays as written', () => {
+    for (const [errors, deps] of QUOTED_KEYS) {
+      const written = widenKeys(errors, deps) ?? '';
+      expect(written).toContain(widenedSpec(errors, deps));
+      expect(parseErrors(written)).toStrictEqual([]);
+    }
+  });
+
+  it('[UF-5186-2] a computed key that is a string literal is widened in place', () => {
+    for (const [errors, deps] of COMPUTED_KEYS) {
+      const written = widenKeys(errors, deps) ?? '';
+      expect(written).toContain(widenedSpec(errors, deps));
+      expect(parseErrors(written)).toStrictEqual([]);
+    }
+  });
+
+  it('[UF-5186-3] a spec with a computed key that is not a literal is left alone', () => {
+    for (const members of ['[KEY]: Lost', '[errors]: Lost', 'errors: Lost; [KEY]: object']) {
+      expect(widen(keyed(members), ...BOTH_ITEMS)).toBeUndefined();
+    }
+  });
+
+  it('[UF-5186-4] a second pass over a widened literal key changes nothing', () => {
+    for (const [errors, deps] of [...QUOTED_KEYS, ...COMPUTED_KEYS]) {
+      const written = widenKeys(errors, deps) ?? '';
+      expect(written).toContain(widenedSpec(errors, deps));
+      expect(widen(written, ...BOTH_ITEMS)).toBeUndefined();
+    }
+  });
+
+  it('[UF-5186-5] [regression] a quoted key with another name is not the member', () => {
+    const written = widen(keyed('"error": Lost'), ...BOTH_ITEMS) ?? '';
+    expect(written).toContain(
+      `op<{ "error": Lost; errors: ${OPERAND_ERROR}; deps: ${OPERAND_DEPS} }>('main')`,
+    );
   });
 });
