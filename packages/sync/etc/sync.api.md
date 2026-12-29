@@ -143,7 +143,7 @@ export interface TaskMap<E, R> extends Disposable {
 }
 
 // @public
-export const taskMap: <E, R>(scope: Scope<E, R>) => TaskMap<E, R>;
+export function taskMap<E, R>(scope: Scope<E, R>): TaskMap<E, R>;
 
 // @public
 export interface TaskRunOptions {
@@ -154,19 +154,15 @@ export interface TaskRunOptions {
 }
 
 // @public
-export interface TaskSlot<E, R> extends Disposable {
-    // (undocumented)
-    readonly abort: (reason?: unknown) => Promise<void>;
+export interface TaskSlot<E, R> extends Disposable, Pick<TaskMap<E, R>, 'abort' | 'whenEmpty'> {
     // (undocumented)
     readonly current: Task<unknown, E> | undefined;
     // (undocumented)
     readonly run: <A>(target: Op<A, E, R>, options?: TaskRunOptions) => Task<A, E>;
-    // (undocumented)
-    readonly whenEmpty: (options?: WhenEmptyOptions) => Promise<void>;
 }
 
 // @public
-export const taskSlot: <E, R>(scope: Scope<E, R>) => TaskSlot<E, R>;
+export function taskSlot<E, R>(scope: Scope<E, R>): TaskSlot<E, R>;
 
 // @public
 export interface TryReceiveAllOptions {
