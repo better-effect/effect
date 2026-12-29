@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T085353Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Renames the breaker duration from open to cooldown (DL-566), adds the changeset, removes two temporary test files that failed changed-lint, and hands off to code review.",
+  "verification": "schedule:test: 173 passed, 0 failed, on origin/main and with the rename. At e7b5bb08: kit:typecheck exit 0 with a temporary consumer type file; temporary boundary spec 2/0 failed; api-spec-copies 7, doc-pages-current 8, kit-reexports 12, options-read-once 6, all 0 failed; tools-repo-checks 787 passed; test-quality-gates 320 passed. The API report and two pages show cooldown. rstest list titles, doc samples and pnpm check were not run.",
+  "change": {
+    "base": "9cd68cb3c9554d5a067ad43ff0005359decfc4c6",
+    "message": "chore(schedule): remove the temporary cooldown check files",
+    "remove": [
+      "packages/kit/test/typetest-breaker-cooldown.ts",
+      "packages/schedule/test/breaker-cooldown.spec.ts"
+    ]
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "open-pr", "draft": false, "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/pipeline/rename-repair.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/tracker.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/pipeline/rename-repair.md",
+        "missing": "The file orders a TypeScript language-service rename, never by hand, but a worker with file tools only has no such rename. The worker edited each listed reference by hand."
+      },
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/pipeline/rename-repair.md",
+        "missing": "The PR body proof needs an rstest list diff, and no request of a worker runs rstest list. The PR body says that the titles were not compared by a run."
+      }
+    ]
+  }
+}
