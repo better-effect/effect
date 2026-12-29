@@ -68,16 +68,10 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
       docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
     },
     createOnce: (context) => {
-      const emptyCoreNames = (): CoreNames => new Map();
-      let names: CoreNames = emptyCoreNames();
-
       return {
-        Program(program: Node): void {
-          names = coreNames(program);
-        },
         CatchClause(node: Node): void {
           const clause = asRecord(node);
-          if (!reportedCatchClause(clause, names)) return;
+          if (!reportedCatchClause(clause, coreNames(context.sourceCode.ast))) return;
           const param = clause['param'] === null ? undefined : clause['param'];
           const suggestion = narrowByName(context.sourceCode, {
             block: clause['body'],
@@ -94,9 +88,8 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
           const call = asRecord(node);
           const property = catchProperty(call);
           const callback = catchCallback(call);
-          if (property === undefined || callback === undefined || !reportedCatchCall(call, names)) {
-            return;
-          }
+          if (property === undefined || callback === undefined) return;
+          if (!reportedCatchCall(call, coreNames(context.sourceCode.ast))) return;
           const params = callback['params'];
           const first: unknown = Array.isArray(params) ? params[0] : undefined;
           const suggestion =

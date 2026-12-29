@@ -46,9 +46,8 @@ export const migrateCacheRule: YagniRule = Object.freeze(
     },
     createOnce: (context) => {
       let bindings: Bindings;
-      let hinted: ReadonlySet<string>;
+      let hinted = new Set<string>();
       bindings = new Map();
-      hinted = new Set();
       const file = (): CacheFile => ({ sourceCode: context.sourceCode, bindings, hinted });
       return {
         before(): void {

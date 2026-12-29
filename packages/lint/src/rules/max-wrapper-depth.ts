@@ -2,7 +2,6 @@ import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
-import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { freshName, hoistableStatement } from '../kit/hoist.ts';
@@ -48,12 +47,8 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
       docs: { description: 'Report wrappers nested deeper than the limit.' },
     },
     createOnce: (context) => {
-      let namespaces: ReadonlyMap<string, string> = new Map();
-      let names: ReadonlyMap<string, BeName> = new Map();
+      let chainOf: (call: NodeRecord) => readonly WrapperLink[] = () => [];
       let max = DEFAULT_MAX_WRAPPER_DEPTH;
-
-      const chainOf = (call: NodeRecord): readonly WrapperLink[] =>
-        wrapperChain(call, names, namespaces);
 
       const isInnerLink = (call: NodeRecord): boolean => {
         const parent = call['parent'];
@@ -103,8 +98,9 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
           max = options.max;
         },
         Program(program: Node): void {
-          names = betterEffectNames(program);
-          namespaces = betterEffectNamespaces(program);
+          const names = betterEffectNames(program);
+          const namespaces = betterEffectNamespaces(program);
+          chainOf = (call) => wrapperChain(call, names, namespaces);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);

@@ -101,7 +101,6 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
     },
     createOnce: (context) => {
       let bindings: Bindings = new Map();
-      let program: NodeRecord = {};
 
       const returnsEffect = (fn: unknown): boolean =>
         isRecord(fn) &&
@@ -117,6 +116,7 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
         (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => {
           const [start, end] = rangeOf(call);
           const edits = [fixer.replaceTextRange([start, end], text)];
+          const program = asRecord(context.sourceCode.ast);
           if (!withImport || importsName(program, UNKNOWN_FAILURE_NAME)) return edits;
           const specifier = relativeModuleSpecifier(
             projectRelativePath(context.filename, context.cwd),
@@ -129,7 +129,8 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
         };
 
       const noteSignalGaps = (lifted: unknown): void => {
-        for (const gap of signalGaps(lifted, program, context.sourceCode.text)) {
+        const { ast, text } = context.sourceCode;
+        for (const gap of signalGaps(lifted, asRecord(ast), text)) {
           context.report({
             node: asNode(gap.call),
             messageId: 'noteSignal',
@@ -208,7 +209,6 @@ export const migratePromiseInteropRule: YagniRule = Object.freeze(
 
       return {
         Program(root: Node): void {
-          program = asRecord(root);
           bindings = bindingsOfProgram(context.sourceCode, root);
         },
         CallExpression: check,
