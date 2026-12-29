@@ -1,6 +1,16 @@
 import { panic } from '@better-effect/kernel';
-import { isNonNegativeInteger } from '@better-effect/kernel/guards';
 import { onAborted } from '@better-effect/kernel/internal';
+import {
+  checkCount,
+  checkItem,
+  checkOverflow,
+  ending,
+  remove,
+  sendInto,
+  takeBatch,
+  throwIfCancelled,
+} from './waiting.ts';
+import type { WaitingSender } from './waiting.ts';
 
 /**
  * A value a channel can carry: a primitive, an object or null, never undefined.
@@ -116,7 +126,6 @@ export const CHANNEL_DEFAULTS: Readonly<
   Required<ChannelOptions> & Required<Pick<CloseOptions, 'discard'>>
 > = Object.freeze({ overflow: 'wait', discard: false, handOff: 'first' });
 
-const OVERFLOWS: readonly string[] = Object.freeze(['wait', 'drop', 'slide']);
 const HAND_OFFS: readonly string[] = Object.freeze(['first', 'newest']);
 
 interface Slot<T> {
@@ -125,51 +134,19 @@ interface Slot<T> {
 
 type Deliver<T> = (slot: Slot<T>) => void;
 
-interface WaitingSender<T> {
-  readonly value: T;
-  readonly settle: (accepted: boolean) => void;
-}
-
 interface WaitingRead<T> {
   readonly promise: Promise<Slot<T> | undefined>;
   readonly stop: () => void;
 }
 
-function checkCount(value: unknown, argument: string): void {
-  if (isNonNegativeInteger(value)) return;
-  panic(
-    new RangeError(`channel: ${argument} must be a non-negative integer, got ${String(value)}`),
-  );
-}
-
 function checkModes(capacity: number, overflow: string, handOff: string): void {
-  if (!OVERFLOWS.includes(overflow)) {
-    panic(new RangeError(`channel: overflow must be wait, drop or slide, got ${overflow}`));
-  }
+  checkOverflow('channel', overflow);
   if (!HAND_OFFS.includes(handOff)) {
     panic(new RangeError(`channel: handOff must be first or newest, got ${handOff}`));
   }
   if (handOff === 'newest' && (capacity !== 0 || overflow !== 'slide')) {
     panic(new RangeError("channel: handOff 'newest' needs capacity 0 and overflow 'slide'"));
   }
-}
-
-function checkItem(value: unknown): void {
-  if (value !== undefined) return;
-  panic(new TypeError('channel: undefined is not an item, send null instead'));
-}
-
-function remove<W>(queue: W[], waiter: W): boolean {
-  const at = queue.indexOf(waiter);
-  if (at === -1) return false;
-  queue.splice(at, 1);
-  return true;
-}
-
-function throwIfCancelled(signal: AbortSignal | undefined, stop: () => void): void {
-  if (signal?.aborted !== true) return;
-  stop();
-  signal.throwIfAborted();
 }
 
 /**
@@ -180,16 +157,13 @@ function throwIfCancelled(signal: AbortSignal | undefined, stop: () => void): vo
 export function channel<T extends Item>(capacity: number, options?: ChannelOptions): Channel<T> {
   const overflow = options?.overflow ?? CHANNEL_DEFAULTS.overflow;
   const handOff = options?.handOff ?? CHANNEL_DEFAULTS.handOff;
-  checkCount(capacity, 'capacity');
+  checkCount('channel', capacity, 'capacity');
   checkModes(capacity, overflow, handOff);
 
   const buffer: T[] = [];
   const waitingSenders: WaitingSender<T>[] = [];
   const waitingReceivers: Deliver<T>[] = [];
-  const finished = Promise.withResolvers<undefined>();
-  const done = (async (): Promise<void> => {
-    await finished.promise;
-  })();
+  const { done, end } = ending();
   let closed = false;
   let closeReason: unknown;
   let newestSlot: Slot<T> | undefined;
@@ -197,7 +171,7 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
   function finishIfDrained(): void {
     if (!closed || buffer.length > 0 || waitingSenders.length > 0) return;
     for (const deliver of waitingReceivers.splice(0)) deliver({ value: undefined });
-    finished.resolve(undefined);
+    end();
   }
 
   function place(value: T): boolean | undefined {
@@ -237,35 +211,15 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
     return head === undefined ? sender?.value : head;
   }
 
-  async function send(value: T, sendOptions?: SendOptions): Promise<boolean> {
-    checkItem(value);
-    const signal = sendOptions?.signal;
-    signal?.throwIfAborted();
-    const { promise, resolve } = Promise.withResolvers<boolean | undefined>();
-    let stop = (): void => undefined;
-    const placed = place(value);
-    if (placed === undefined) {
-      const sender: WaitingSender<T> = { value, settle: resolve };
-      stop = onAborted(signal, () => {
-        if (!remove(waitingSenders, sender)) return;
-        resolve(undefined);
-        finishIfDrained();
-      });
-      throwIfCancelled(signal, stop);
-      const late = place(value);
-      if (late === undefined) waitingSenders.push(sender);
-      else resolve(late);
-    } else {
-      resolve(placed);
-    }
-    const accepted = await promise;
-    stop();
-    if (accepted === undefined) return panic(signal?.reason);
-    return accepted;
-  }
+  const send = sendInto<T>({
+    owner: 'channel',
+    waiting: waitingSenders,
+    place,
+    withdrawn: finishIfDrained,
+  });
 
   function trySend(value: T): boolean {
-    checkItem(value);
+    checkItem('channel', value);
     return place(value) === true;
   }
 
@@ -296,17 +250,12 @@ export function channel<T extends Item>(capacity: number, options?: ChannelOptio
   }
 
   function tryReceiveAll(batchOptions?: TryReceiveAllOptions): T[] {
-    const max = batchOptions?.max ?? undefined;
-    if (max !== undefined) checkCount(max, 'max');
-    const ready = capacity === 0 ? waitingSenders.length : buffer.length;
-    const count = Math.min(max ?? ready, ready);
-    const taken: T[] = [];
-    while (taken.length < count) {
-      const next = take();
-      if (next === undefined) break;
-      taken.push(next);
-    }
-    return taken;
+    return takeBatch<T>({
+      owner: 'channel',
+      options: batchOptions,
+      ready: () => (capacity === 0 ? waitingSenders.length : buffer.length),
+      take,
+    });
   }
 
   function close(closeOptions?: CloseOptions): boolean {

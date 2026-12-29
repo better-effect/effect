@@ -2,6 +2,7 @@ export {
   CHANNEL_DEFAULTS,
   DEFAULT_IF_BUSY,
   GATE_DEFAULTS,
+  TOPIC_DEFAULTS,
   channel,
   gate,
   taskMap,

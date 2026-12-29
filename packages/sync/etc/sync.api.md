@@ -131,17 +131,11 @@ export interface SendOptions {
 }
 
 // @public
-export interface Subscription<T extends Item> extends Disposable, AsyncIterable<T> {
+export interface Subscription<T extends Item> extends Pick<Receiver<T>, 'receive' | 'tryReceive' | 'tryReceiveAll'>, Disposable, AsyncIterable<T> {
     // (undocumented)
     readonly closeReason: unknown;
     // (undocumented)
-    readonly receive: (options?: ReceiveOptions) => Promise<T | undefined>;
-    // (undocumented)
     readonly size: number;
-    // (undocumented)
-    readonly tryReceive: () => T | undefined;
-    // (undocumented)
-    readonly tryReceiveAll: (options?: TryReceiveAllOptions) => T[];
 }
 
 // @public
@@ -207,7 +201,10 @@ export interface Topic<T extends Item> {
 }
 
 // @public
-export const topic: <T extends Item>(capacity: number, options?: TopicOptions) => Topic<T>;
+export function topic<T extends Item>(capacity: number, options?: TopicOptions): Topic<T>;
+
+// @public
+export const TOPIC_DEFAULTS: Readonly<Required<TopicOptions> & Required<Pick<CloseOptions, 'discard'>>>;
 
 // @public
 export interface TopicOptions {

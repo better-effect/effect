@@ -18,5 +18,5 @@ export { DEFAULT_IF_BUSY, taskMap } from './task-map.ts';
 export type { TaskMap, TaskRunOptions, WhenEmptyOptions } from './task-map.ts';
 export { taskSlot } from './task-slot.ts';
 export type { TaskSlot } from './task-slot.ts';
-export { topic } from './topic.ts';
+export { TOPIC_DEFAULTS, topic } from './topic.ts';
 export type { PublishOptions, Subscription, Topic, TopicOptions } from './topic.ts';

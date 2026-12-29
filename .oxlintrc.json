@@ -476,6 +476,7 @@
           "packages/sync/src/topic.ts": [
             "PublishOptions",
             "Subscription",
+            "TOPIC_DEFAULTS",
             "Topic",
             "TopicOptions",
             "topic"
@@ -1023,6 +1024,7 @@
               "packages/sync/src/topic.ts": [
                 "PublishOptions",
                 "Subscription",
+                "TOPIC_DEFAULTS",
                 "Topic",
                 "TopicOptions",
                 "topic"
@@ -1502,6 +1504,7 @@
               "packages/sync/src/topic.ts": [
                 "PublishOptions",
                 "Subscription",
+                "TOPIC_DEFAULTS",
                 "Topic",
                 "TopicOptions",
                 "topic"
