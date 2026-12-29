@@ -3,7 +3,7 @@ import { op, run } from '@better-effect/core';
 import type { OpContext, RunContext } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
 import type { WireOptions, Wiring } from '../../src/index.ts';
-import { valueOf } from './outcomes.ts';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { acquire } from './resources.ts';
 
 export type Body = (ctx: OpContext<never, object>) => Promise<unknown>;
@@ -20,7 +20,7 @@ export async function detachOn(app: Host, body: Body): Promise<void> {
     ctx.waitUntil(op('task')(body));
     return Promise.resolve();
   });
-  valueOf(await run(handler, {}, { waitUntil: app.waitUntil, shutdown: app.shutdown }));
+  assertOk(await run(handler, {}, { waitUntil: app.waitUntil, shutdown: app.shutdown }));
 }
 
 export function endWith(app: Host, result: unknown): void {
