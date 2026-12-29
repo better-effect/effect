@@ -467,4 +467,44 @@ td .clip{min-width:165px}
 .graph .node:nth-child(5){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18'/%3E%3C/svg%3E");--tone:var(--ok)}
 .graph .node:nth-child(6){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M20 11a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M17 17l5 5 M7 11l3 3 5-6'/%3E%3C/svg%3E");--tone:var(--warn)}
 .graph .node:nth-child(7){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M8 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 15a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M6 7v10 M6 7q2 8 10 8'/%3E%3C/svg%3E");--tone:var(--info)}
+
+.startup{max-width:1080px;overflow-wrap:anywhere;container-type:inline-size}
+.startup-tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 42px;align-items:start;margin:8px 0 30px}
+.startup-tree section{--accent:var(--info);position:relative;grid-column:1;padding:13px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;background:var(--surface)}
+.startup-tree .origin{background:var(--tint);border-color:var(--info)}
+.startup-tree .parent{--accent:var(--blue)}
+.startup-tree .child{--accent:var(--ok)}
+.startup-tree .startup-branch{grid-column:2}
+.startup-tree :where(section:not(.origin)):before{content:"";position:absolute;bottom:100%;height:32px;left:30px;border-left:2px solid var(--accent)}
+.startup-tree :where(section:not(.origin)):after{content:"";position:absolute;bottom:100%;left:25px;border:6px solid transparent;border-top:8px solid var(--accent);border-bottom:0}
+.startup-tree .startup-branch:before{left:calc(-100% - 15px);width:calc(100% + 44px);height:16px;border:solid var(--accent);border-width:2px 2px 0 0;border-radius:0 10px 0 0}
+.startup-tree .parent:not(.startup-branch):not(.launch){align-self:stretch}
+.startup small{color:var(--accent);font-weight:700;letter-spacing:.03em}
+.startup strong{display:block;font-size:17px;margin:2px 0}
+.startup .exits{display:grid;gap:5px;margin:14px 0;font-size:13px}
+.startup .exits button{display:grid;grid-template-columns:1fr 1.2fr 1.25fr;align-items:center;text-align:left;gap:6px}
+.startup .exits b:last-child{color:var(--info)}
+.startup button[aria-pressed=true]{background:var(--tint);border-color:var(--info)}
+.startup .work-branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:22px;position:relative}
+.startup .work-branches:before{content:"";position:absolute;left:25%;right:25%;top:10px;height:12px;border:solid var(--ok);border-width:2px 2px 0}
+.startup .work-branches:after{content:"";position:absolute;left:50%;height:10px;border-left:2px solid var(--ok)}
+.startup .work-branches div{padding:10px;background:var(--raised);border-radius:8px}
+.startup .work-branches b{display:block;color:var(--ok)}
+.startup summary{cursor:pointer;margin-top:12px}
+.startup .exits button{white-space:normal;height:auto}
+@container(max-width:650px){
+.startup-tree{grid-template-columns:1fr;margin-left:16px;gap:22px}
+.startup-tree .startup-branch{grid-column:1;margin-left:22px}
+.startup-tree :where(section:not(.origin)):before{height:22px}
+.startup-tree .direct{grid-row:3}
+.startup-tree .direct,.startup-tree .child{margin-left:24px}
+.startup-tree .startup-branch.parent{margin-left:0}
+.startup-tree :is(.direct,.child):before{left:-43px;top:-12px;bottom:-13px;height:auto;width:48px;border:solid var(--blue);border-width:2px 0 0 2px;border-radius:10px 0 0 0}
+.startup-tree :is(.direct,.child):after{top:18px;left:-12px;bottom:auto;transform:rotate(-90deg)}
+
+.startup-tree :is(.direct,.child) small:before{content:"";position:absolute;top:21px;left:-42px;width:33px;border-top:2px solid var(--accent)}
+.startup-tree :is(.role,.launch):before{height:22px}.startup-tree :is(.role,.launch) strong:after{content:"";position:absolute;top:100%;left:30px;height:13px;border-left:2px solid var(--blue)}
+.startup-tree .parent:not(.launch):before{left:-18px;width:48px;height:9px;border:solid var(--blue);border-width:2px 2px 0 0;bottom:100%;border-radius:0 6px 0 0}
+.startup-tree .parent:not(.launch):after{bottom:100%}
+}
 `;

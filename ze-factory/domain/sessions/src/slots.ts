@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf, JOB_NAMES } from '@better-effect/zf-model';
+import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf, jobSlotPart } from '@better-effect/zf-model';
 import type {
   Answer,
   AnswerLine,
@@ -39,7 +39,7 @@ export function slotName(prefix: string, n: number): string {
 }
 
 export function jobSlotName(prefix: string, job: JobName): string {
-  return `${prefix}-${job}`;
+  return `${prefix}-${jobSlotPart(job)}`;
 }
 
 export function whereLabel(slot: string, model: string, extra?: string): string {
@@ -51,12 +51,16 @@ function failed(check: string, message: string): CheckFailed {
   return new CheckFailed({ message, check, fix: SETUP_FIX });
 }
 
+function noPrefix(): CheckFailed {
+  return failed('prefix', 'the prefix is necessary (epic §A1, decision 18)');
+}
+
 export function slotsOf(
   answer: Answer,
   vendorOf: (line: AnswerLine) => string | undefined,
 ): OpResult<readonly SlotPlan[], CheckFailed> {
   if (answer.prefix === '') {
-    return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
+    return err(noPrefix());
   }
   const plans: SlotPlan[] = [];
   for (const line of answer.lines) {
@@ -101,12 +105,12 @@ export function jobSlotsOf(input: {
   readonly jobs: readonly JobChoice[];
 }): OpResult<readonly SlotPlan[], CheckFailed> {
   if (input.prefix === '') {
-    return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
+    return err(noPrefix());
   }
   const plans: SlotPlan[] = [];
-  for (const job of JOB_NAMES) {
-    const choice = input.jobs.find((each) => each.job === job);
-    if (choice === undefined) continue;
+  for (const choice of input.jobs) {
+    const { job } = choice;
+    if (plans.some((plan) => plan.role === job)) continue;
     const slot = jobSlotName(input.prefix, job);
     if (!SLOT_NAME_PATTERN.test(slot)) {
       return err(failed('slot-name', `${slot} does not match ${SLOT_NAME_TEXT}`));

@@ -1,5 +1,4 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Expression, Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
 import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -10,7 +9,6 @@ import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
-import { messagesOf } from '../catalogue.ts';
 import {
   contextAccessOf,
   coreNames,
@@ -119,9 +117,7 @@ const createNoFloatingOpRule = (): YagniRule =>
         description:
           'Report a dropped result of use, settle or run, also in a compound statement, or an op that is never run.',
       },
-      messages: messagesOf('no-floating-op'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       const coreOps: CoreOpCache = new WeakMap();
@@ -336,11 +332,4 @@ const createNoFloatingOpRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { 'no-floating-op': rule } });
-  return rule;
-};
-
-export const noFloatingOpRule: YagniRule = Object.freeze(
-  withEslintCreate(createNoFloatingOpRule()),
-);
+export const noFloatingOpRule: YagniRule = Object.freeze(createNoFloatingOpRule());

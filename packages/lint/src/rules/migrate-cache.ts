@@ -6,13 +6,10 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import type { Bindings, CacheFile } from './migrate-cache/cache-file.ts';
 import { migrateMake } from './migrate-cache/construction.ts';
 import { checkAwait, checkYield, migrateCall } from './migrate-cache/cache-use.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
-
-export { DEFAULT_KEY_PARAM } from './migrate-cache/memo-call.ts';
 
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
 
@@ -46,12 +43,11 @@ export const migrateCacheRule: YagniRule = Object.freeze(
         description: 'Replace Effect Cache with a memoised factory built by memo.',
         url: guideURL('cache-memo'),
       },
-      messages: messagesOf('migrate-cache'),
     },
-    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
-      let bindings: Bindings = new Map();
-      let hinted: ReadonlySet<string> = new Set();
+      let bindings: Bindings;
+      let hinted = new Set<string>();
+      bindings = new Map();
       const file = (): CacheFile => ({ sourceCode: context.sourceCode, bindings, hinted });
       return {
         before(): void {

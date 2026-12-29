@@ -1,6 +1,8 @@
 # Coming from the Effect editor tooling
 
-Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below, one section for each group.
+Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below or on a page of their own.
+
+Three groups have a page of their own: [correctness](./editor-tooling-correctness.md), [anti-patterns](./editor-tooling-anti-patterns.md), and [completions and quick info](./editor-tooling-completions.md).
 
 ## Editor setup
 
@@ -67,7 +69,7 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 
 ## Style and simplification
 
-Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Three rows are covered by a rule, and three open rows name the follow-up issue that carries their rule.
+Most rows of this group rewrite one Effect combinator into another. Our API has none of these combinators, so the rewrite does not apply, and each such row says so. Four rows are covered by a rule, and two open rows name the follow-up issue that carries their rule.
 
 | Upstream item                                 | Disposition | Our rule or reason                                                                                                                 | Follow-up |
 | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------- |
@@ -141,7 +143,7 @@ Most rows of this group rewrite one Effect combinator into another. Our API has 
 | `schemaUnionOfLiterals`                       | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `serviceNotAsClass`                           | not needed  | deps are plain objects; no service classes                                                                                         |           |
 | `sqlTaggedRowTypeToSqlSchema`                 | not needed  | SQL goes through user-owned airlocks (DL-05, DL-134)                                                                               |           |
-| `strictBooleanExpressions`                    | open        | `strict-boolean-expressions` joins the borrowed `strict-type-checked` list with the repository options (DL-464)                    | #2898     |
+| `strictBooleanExpressions`                    | covered by  | `strict-boolean-expressions` (borrowed, `error` in the strict-type-checked preset, DL-464) reports a condition that is not boolean |           |
 | `typeUnionToSchemaUnion`                      | not needed  | validator concern (zod/mini)                                                                                                       |           |
 | `unnecessaryArrowBlock`                       | not needed  | `arrow-body-style` is not borrowed (DL-464)                                                                                        |           |
 | `unnecessaryEffectGen`                        | not needed  | no generators                                                                                                                      |           |
@@ -169,12 +171,12 @@ Upstream refactors move code between forms of one library; our target form is an
 | `makeSchemaOpaqueWithNs`                             | not needed  | no namespaces: `erasableSyntaxOnly` is on in `tsconfig.base.json`                                                                                                                                            |           |
 | `pipeableToDatafirst`                                | not needed  | one call shape for each export; no pipe (DL-392)                                                                                                                                                             |           |
 | `removeUnnecessaryEffectGen`                         | not needed  | no generators (`no-generator-ops`)                                                                                                                                                                           |           |
-| `structuralTypeToSchema`                             | open        | nothing generates a zod/mini schema from a type; native-first (DL-34) points at an existing tool, and a new dependency needs an owner decision (DL-184)                                                      | #3694     |
+| `structuralTypeToSchema`                             | not needed  | the schema is the source and the type comes from it with `z.infer`; writing a schema for an existing type is a one-time step, so we ship no generator (#4471)                                                |           |
 | `toggleLazyConst`                                    | not needed  | an op body already runs only when `run` starts it (QG-02)                                                                                                                                                    |           |
 | `togglePipeStyle`                                    | not needed  | no pipe (DL-392)                                                                                                                                                                                             |           |
 | `toggleReturnTypeAnnotation`                         | not needed  | TypeScript's built-in refactors do it                                                                                                                                                                        |           |
 | `toggleTypeAnnotation`                               | not needed  | TypeScript's built-in refactors do it                                                                                                                                                                        |           |
-| `typeToEffectSchema`                                 | open        | same gap as `structuralTypeToSchema`                                                                                                                                                                         | #3694     |
+| `typeToEffectSchema`                                 | not needed  | same reason as `structuralTypeToSchema`                                                                                                                                                                      |           |
 | `typeToEffectSchemaClass`                            | not needed  | no schema classes; the plain-schema case is `structuralTypeToSchema`                                                                                                                                         |           |
 | `wrapWithEffectGen`                                  | not needed  | no generators (`no-generator-ops`)                                                                                                                                                                           |           |
 | `wrapWithPipe`                                       | not needed  | no pipe (DL-392)                                                                                                                                                                                             |           |
@@ -183,5 +185,5 @@ Upstream refactors move code between forms of one library; our target form is an
 | `service class to tag with static layer (LS list)`   | not needed  | no service classes or layers                                                                                                                                                                                 |           |
 | `codegen: annotate exported constants (LS)`          | not needed  | TypeScript's quick fix adds the annotation, and the API report (DL-173) lists each public export with its type                                                                                               |           |
 | `codegen: service accessors (LS)`                    | not needed  | no service classes                                                                                                                                                                                           |           |
-| `codegen: type to schema (LS)`                       | open        | same gap as `structuralTypeToSchema`                                                                                                                                                                         | #3694     |
+| `codegen: type to schema (LS)`                       | not needed  | same reason as `structuralTypeToSchema`                                                                                                                                                                      |           |
 | `misc: renaming a class renames its identifier (LS)` | covered by  | `no-name-class-mismatch` (`tagMismatch`): after a class is renamed, its `NamedError` string differs, and the suggestion `renameTag` sets the string to the new name                                          |           |

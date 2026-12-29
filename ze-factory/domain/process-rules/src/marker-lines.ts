@@ -1,11 +1,11 @@
 import {
-  JOB_NAMES,
   countOrNone,
   fieldsOf,
   firstLineOf,
   markerListOf,
   wordsOf,
   isHarnessID,
+  isJobName,
 } from '@better-effect/zf-model';
 import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model';
 import { parseSlotLines, slotLine } from './start-slots.ts';
@@ -91,10 +91,6 @@ const END_REASONS: readonly string[] = Object.freeze([
   'no-slot',
 ]);
 const SUFFIXES: readonly string[] = Object.freeze(['not-started', 'job']);
-
-function isJob(name: string): name is JobName {
-  return JOB_NAMES.some((job) => job === name);
-}
 
 function isEndReason(name: string): name is EndReason {
   return END_REASONS.includes(name);
@@ -269,7 +265,7 @@ export function parseJobLease(body: string): JobLeaseFields | undefined {
   const leaseUntil = fields.get('lease-until');
   const run = fields.get('run');
   if (
-    !isJob(job) ||
+    !isJobName(job) ||
     holder === undefined ||
     model === undefined ||
     vendor === undefined ||

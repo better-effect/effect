@@ -53,6 +53,7 @@ import type { Result } from '@better-effect/kernel';
 import type { RunSummary, StopSignal, Steps } from './steps.ts';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
@@ -66,8 +67,11 @@ import type { GhNoteMemory } from './gh-note.ts';
 import { newReloadMemory } from './reload-types.ts';
 import type { ReloadedRules, ReloadMemory, ReloadPort } from './reload-types.ts';
 import type { AheadMemory } from './ahead-state.ts';
+import type { OldTelemetry, UnreadTelemetry } from './daily-telemetry.ts';
 import { newPoolMemory } from './pool-state.ts';
 import type { PoolMemory } from './pool-state.ts';
+import { newQuestionRows } from '@better-effect/zf-work-order';
+import type { QuestionRows } from '@better-effect/zf-work-order';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -113,6 +117,7 @@ export interface LoopDeps {
   readonly host: HostInfo;
   readonly env: Environment;
   readonly harnesses: readonly HarnessPlugin[];
+  readonly jobPlugins: readonly JobPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (
@@ -148,6 +153,7 @@ export interface DailyReport {
   readonly priceAgeDays: number | undefined;
   readonly harnessVersions: Readonly<Record<string, string>>;
   readonly telemetry: 'ok' | 'down' | 'unknown';
+  readonly telemetryFiles?: OldTelemetry | UnreadTelemetry | undefined;
   readonly login: string | undefined;
 }
 
@@ -224,6 +230,7 @@ export interface LoopMemory {
   readonly ahead: AheadMemory;
   readonly pool: PoolMemory;
   readonly ready: ReadyMemory;
+  readonly questionRows: QuestionRows;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -254,7 +261,6 @@ export interface LoopMemory {
   claimTask: Task<void, never> | undefined;
   missedTicks: number;
   coreDownSince: number | undefined;
-  silentSaid: boolean;
   releaseSaid: Set<string>;
   releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
@@ -341,6 +347,7 @@ export function newMemory(): LoopMemory {
     ahead: newAheadMemory(),
     pool: newPoolMemory(),
     ready: newReadyMemory(),
+    questionRows: newQuestionRows(),
     startBeat: {
       fields: undefined,
       gone: false,
@@ -376,7 +383,6 @@ export function newMemory(): LoopMemory {
     claimTask: undefined,
     missedTicks: 0,
     coreDownSince: undefined,
-    silentSaid: false,
     releaseSaid: new Set(),
     releaseBy: new Map(),
     finishRetry: new Map(),

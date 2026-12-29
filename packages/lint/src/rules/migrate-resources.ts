@@ -22,7 +22,6 @@ import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import type { ReleaseContext } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
 import { spanningReplacement } from './migrate-services/edits.ts';
-import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 import { childOf, isProgramNode } from '../kit/node-guards.ts';
 
@@ -155,9 +154,7 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
         description: 'Replace Effect resource scopes with resource and await using.',
         url: guideURL('resources'),
       },
-      messages: messagesOf('migrate-resources'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let plans = new WeakMap<object, BodyPlan>();

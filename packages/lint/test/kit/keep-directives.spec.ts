@@ -17,6 +17,8 @@ import type { Edit, Report } from './keep-comments-support.ts';
 
 const CHECKED = { directivesChecked: true } as const;
 const SPREAD = 'next(\n  missing,\n  1,\n)';
+const EMOJI_COUNT = 20;
+const EMOJI = '😀'.repeat(EMOJI_COUNT);
 
 const appliedAs = (output: string): { output: string; reports: readonly Report[] } => ({
   output,
@@ -241,5 +243,26 @@ describe('keepingComments directives', () => {
     expect(writes.map((write) => insertedBelow(EXPECT_ERROR_LINE, write))).toStrictEqual(
       writes.map(() => untouched(`${EXPECT_ERROR_LINE}old(a);`)),
     );
+  });
+
+  it('[KM-96] [regression] withholds two edits after an emoji line comment', () => {
+    const target = `old(1,\n  ${DISABLE_RANGE}\n  2)`;
+    const code = `// 😀\n${target};\nmissing;`;
+    const rule = editingProbe(
+      { target, write: `next(missing,\n  ${DISABLE_RANGE}\n  2)` },
+      { target: 'missing;', write: 'next;' },
+    );
+    expect(outcome(rule, code, CHECKED)).toStrictEqual(untouched(code));
+  });
+
+  it('[KM-97] [regression] withholds a split call after twenty emoji in a line comment', () => {
+    const code = `// ${EMOJI}\n${NEXT_LINE}old(missing, 1);`;
+    expect(replaced(code, SPREAD)).toStrictEqual(untouched(code));
+  });
+
+  it('[KM-98] [regression] withholds a split call with twenty emoji in its replacement comment', () => {
+    const code = `${NEXT_LINE}old(missing);`;
+    const write = `next(/* ${EMOJI} */\n  missing,\n)`;
+    expect(replaced(code, write)).toStrictEqual(untouched(code));
   });
 });
