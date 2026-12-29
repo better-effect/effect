@@ -1063,9 +1063,9 @@ Package fate: see package summary
 Graph theory is a fine subject. It has its own libraries, and they have maintainers who think about graphs all day.
 
 - Nothing to install: `Map<Id, Set<Id>>` plus ES2025 set methods and iterator helpers, for small graphs
-- [graphology](https://www.npmjs.com/package/graphology): graph data structure (directed, undirected, mixed, attributes). Fits because: plain synchronous objects with JSON import/export; nothing to adapt to `Op`.
-- [graphology-library](https://www.npmjs.com/package/graphology-library): algorithm collection for graphology (shortest paths, components, traversal, DAG utilities). Fits because: pure functions over the graph; call them inside an op and check `signal` in long loops.
-- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): small graph structure with topological sort, cycles, components, Dijkstra. Fits because: compact, MIT, good for dependency-graph style problems.
+- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): the default of the migration; a graph structure with topological sort, cycles, components, shortest paths and a spanning tree. Fits because: plain synchronous objects, no dependencies, MIT.
+- A helper of your own in `src/migrated/` for an algorithm that graphlib lacks, such as A-star or maximum flow. Fits because: a pure function over the graph; call it inside an op and check `signal` in long loops.
+- [ngraph.graph](https://www.npmjs.com/package/ngraph.graph): graph data structure only. Fits because: small, BSD-3-Clause; the algorithms come from other packages or your own helpers.
 
 ## Notes and gaps
 
