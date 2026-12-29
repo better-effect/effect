@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261229T012456Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "settle-with-a-written-rule",
+  "summary": "Recorded the exact-match ownership rule. #3695 covers only its named scope-walk and containment pairs; the other open group rows remain unresolved.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "settled",
+      "bodyFile": "bodies/settled.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/responsibilities/work/read-your-work-order.md",
+      "ai-sdlc/responsibilities/work/write-the-result.md",
+      "ai-sdlc/routes/when-you-need-a-decision.md",
+      "ai-sdlc/responsibilities/any-stage/settle-with-a-written-rule.md"
+    ],
+    "offPath": []
+  }
+}
