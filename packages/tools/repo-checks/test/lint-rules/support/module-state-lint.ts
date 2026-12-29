@@ -15,8 +15,7 @@ function isEslintPlugin(value: unknown): value is ESLint.Plugin {
 }
 
 export function lint(code: string, filename: string = SAMPLE_FILE): readonly Linter.LintMessage[] {
-  const rule: unknown = Reflect.get(plugin.rules, RULE_NAME);
-  expect(rule, `the plugin has the rule ${RULE_NAME}`).toBeDefined();
+  expect(Object.keys(plugin.rules), `the plugin has the rule ${RULE_NAME}`).toContain(RULE_NAME);
   const registered: unknown = plugin;
   assert(isEslintPlugin(registered), 'the local plugin has no rules');
   const config: Linter.Config = {

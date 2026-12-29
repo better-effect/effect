@@ -23,8 +23,7 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
 }
 
 function lint(code: string): readonly Linter.LintMessage[] {
-  const rule: unknown = Reflect.get(plugin.rules, RULE_NAME);
-  expect(rule, `the plugin has the rule ${RULE_NAME}`).toBeDefined();
+  expect(Object.keys(plugin.rules), `the plugin has the rule ${RULE_NAME}`).toContain(RULE_NAME);
   const loaded: unknown = plugin;
   if (!isPlugin(loaded)) {
     return unreachable('the local plugin has no rules');

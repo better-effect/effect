@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { isFunction, propertyOf } from '@better-effect/kernel/guards';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -54,12 +55,10 @@ interface ModuleStateIo {
 
 function isModuleStateIo(value: unknown): value is ModuleStateIo {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'lintFiles') === 'function' &&
-    typeof Reflect.get(value, 'readFlags') === 'function' &&
-    typeof Reflect.get(value, 'loadPlugin') === 'function' &&
-    typeof Reflect.get(value, 'writeFixes') === 'function'
+    propertyOf(value, 'lintFiles', isFunction) !== undefined &&
+    propertyOf(value, 'readFlags', isFunction) !== undefined &&
+    propertyOf(value, 'loadPlugin', isFunction) !== undefined &&
+    propertyOf(value, 'writeFixes', isFunction) !== undefined
   );
 }
 

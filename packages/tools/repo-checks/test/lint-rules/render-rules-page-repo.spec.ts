@@ -15,7 +15,16 @@ const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const WRITE_COMMAND = 'pnpm nx run tools:rules-page';
 const SPAWN_TIMEOUT_MS = 30_000;
 const SECTION_START = /^## /m;
+const OFF_AT_ROOT = 'Rules that warn at the repository root';
 const USAGE = /usage:/i;
+const ENFORCED = 'warn for the repository; enforced on touched files';
+const EARLIER_WARNINGS: readonly string[] = [
+  `| \`kernel-boundary\` | ${ENFORCED} |`,
+  `| \`max-lines-per-function\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`naming-convention\` | ${ENFORCED}; in \`ts\` |`,
+  `| \`no-comments\` | ${ENFORCED} |`,
+  `| \`suggest-extract\` | ${ENFORCED} |`,
+];
 
 const tempDirs: string[] = [];
 
@@ -30,14 +39,20 @@ const rowWith = (id: string, fix: string): RulesPageRow => ({
   internal: [],
 });
 
-const idsOf = (text: string): readonly (string | undefined)[] =>
+const sectionsOf = (text: string): readonly (readonly string[])[] =>
   text
     .split(SECTION_START)
     .slice(1)
-    .map((part) => part.split('\n')[0]);
+    .map((part) => part.split('\n').filter((line) => line !== ''));
+
+const idsOf = (text: string): readonly (string | undefined)[] =>
+  sectionsOf(text).map((lines) => lines[0]);
+
+const sectionOf = (text: string, id: string): readonly string[] =>
+  sectionsOf(text).find((lines) => lines[0] === id) ?? [];
 
 const tableLinesOf = (text: string): readonly string[] =>
-  text.split('\n').filter((line) => line.startsWith('| `'));
+  sectionOf(text, OFF_AT_ROOT).filter((line) => line.startsWith('|'));
 
 function temporaryFolder(): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'rules-page-'));
@@ -86,19 +101,35 @@ describe('render-rules-page command', () => {
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
   });
 
-  it('[RP-19] the page lists a borrowed root warning with its reason and scopes', () => {
-    expect(tableLinesOf(committedPage())).toContain(
-      '| `local/no-constant-copy` | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |',
-    );
+  it('[RP-19] [regression] the page lists a borrowed rule that warns at the root with its reason and its scopes', () => {
+    const rows = tableLinesOf(committedPage())
+      .filter((line) => line.startsWith('| `local/no-constant-copy`'))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-constant-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`',
+        '',
+      ],
+    ]);
   });
 
-  it('[RP-4599-1] the written page holds the root warning of local/no-shared-copy', () => {
+  it('[RP-4599-1] the written page holds the root warning of the borrowed row local/no-shared-copy', () => {
     const folder = temporaryFolder();
     const target = path.join(folder, 'page.md');
     expect(runScript(['--write', '--file', target], folder).status).toBe(0);
-    expect(tableLinesOf(readFileSync(target, 'utf8'))).toContain(
-      '| `local/no-shared-copy` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |',
-    );
+    const rows = tableLinesOf(readFileSync(target, 'utf8'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => cells[1] === '`local/no-shared-copy`');
+    expect(rows).toStrictEqual([
+      [
+        '',
+        '`local/no-shared-copy`',
+        'warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files`',
+        '',
+      ],
+    ]);
   });
 
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
@@ -149,17 +180,18 @@ describe('render-rules-page command', () => {
     expect(await write(noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await write(usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toEqual([OFF_AT_ROOT, 'usable-rule']);
   });
 
-  it('[RP-4606-1] [regression] the committed page lists local/no-loop-only-expect once and keeps earlier warnings', () => {
-    const lines = tableLinesOf(committedPage());
-    expect(lines.filter((line) => line.includes('local/no-loop-only-expect'))).toHaveLength(1);
-    expect(lines.some((line) => line.includes('local/no-constant-copy'))).toBe(true);
-    expect(lines.some((line) => line.includes('local/no-pass-through-module'))).toBe(true);
+  it('[RP-4606-1] [regression] the committed page adds local/no-loop-only-expect once as a warning at the root for the spec files and keeps the earlier warnings', () => {
+    const lines = tableLinesOf(committedPage()).map((line) => line.replaceAll(/ +/g, ' '));
+    expect(lines).toEqual(expect.arrayContaining([...EARLIER_WARNINGS]));
+    expect(lines.filter((line) => line.includes('no-loop-only-expect'))).toStrictEqual([
+      `| \`local/no-loop-only-expect\` | ${ENFORCED}; in \`spec-files\` |`,
+    ]);
   });
 
-  it('[RP-20] the written page has the repository warning row for local/no-reflect-get', async () => {
+  it('[RP-20] the page has a table row for a repository rule that warns at the root, with its scopes', async () => {
     const folder = temporaryFolder();
     const target = path.join(folder, 'page.md');
     const usable = fileIn(folder, 'usable.mjs', catalogueOf([rowWith('usable-rule', 'fix it')]));
@@ -172,7 +204,7 @@ describe('render-rules-page command', () => {
     expect(tableRow ?? '').toContain('in `tool-package-src`, `tool-scripts`');
   });
 
-  it('[RP-21] [regression] the committed page lists local/no-pass-through-module with its scopes', () => {
+  it('[RP-21] [regression] the committed page lists local/no-pass-through-module as a root warning with its three scopes', () => {
     const tableRow = tableLinesOf(committedPage()).find((line) =>
       line.startsWith('| `local/no-pass-through-module` '),
     );
