@@ -272,6 +272,23 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
+  {
+    name: '[migrate-cli][MC-08] [regression] a type import of Flag stays while the command is rewritten',
+    code: lines(
+      "import { type Flag, Command } from 'effect/cli';",
+      'type Paint = Flag.Flag<boolean>;',
+      "const app = Command.make('app', {}, () => {});",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      "import { type Flag, Command } from 'effect/cli';",
+      CITTY_IMPORT,
+      'type Paint = Flag.Flag<boolean>;',
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+    ),
+  },
   ...importForms.map(importCase),
 ];
 
