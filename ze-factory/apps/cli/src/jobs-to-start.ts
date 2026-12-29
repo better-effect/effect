@@ -31,8 +31,9 @@ function vendorIn(usable: readonly UsableHarness[], line: JobLine): string | und
   return found === undefined ? undefined : offeredModel(found.offer, line.model)?.vendor;
 }
 
-function whyNot(line: JobLine): string {
-  return isCodeHarness(line.harness) ? JOB_NEEDS_HARNESS : JOB_NOT_OFFERED;
+export function whyNot(line: JobLine | undefined): string {
+  const code = line !== undefined && isCodeHarness(line.harness);
+  return code ? JOB_NEEDS_HARNESS : JOB_NOT_OFFERED;
 }
 
 export function vendorClash(
