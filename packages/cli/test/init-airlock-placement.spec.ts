@@ -107,6 +107,14 @@ describe('airlock placement', () => {
         facts({ packages: [{ folder: 'tools/airlocks', name: undefined, isApp: false }] }),
       ),
     ).toMatchObject({ folder: 'tools/airlocks', isLinked: false });
+    expect(
+      chooseAirlockPlacement(
+        facts({
+          patterns: ['apps/*', 'libs/*', 'tools/*'],
+          packages: [{ folder: 'tools/airlocks', name: '@team/doors', isApp: false }],
+        }),
+      ),
+    ).toMatchObject({ folder: 'tools/airlocks', name: '@team/doors', isLinked: true });
   });
 
   it('[APL-09] [regression] an existing root airlocks folder stays in use', async () => {

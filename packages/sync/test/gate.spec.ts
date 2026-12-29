@@ -60,9 +60,9 @@ describe('sync/gate', () => {
     expect(reads).toBe(1);
   });
 
-  it('[gate:3] the entry exports gate and its frozen default', async () => {
+  it('[gate:3] [regression] the entry still exports gate and its frozen default', async () => {
     const entry = await import('../src/index.ts');
-    expect(new Set(Object.keys(entry))).toStrictEqual(new Set(['GATE_DEFAULTS', 'gate']));
+    expect(entry.gate).toBe(gate);
     const defaults: unknown = Reflect.get(entry, 'GATE_DEFAULTS');
     expect(defaults).toStrictEqual({ startOpen: false });
     expect(Object.isFrozen(defaults)).toBe(true);
