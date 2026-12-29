@@ -8874,6 +8874,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
 | `@better-effect/no-dynamic-span-name` | 2 | warn | syntax | none | `withSpan(`${...}`, op)` or any non-literal first argument. | Span names stay low-cardinality; ids go in attributes (BP-04, OpenTelemetry guidance). (S-otel-01, BP-04 of otel, D-42) | Literal name plus `attributes` (no fix). |
+| `@better-effect/no-race-with-sleep` | 2 | warn | syntax | none | A core `race` of two racers where exactly one only sleeps. | A hand-written timeout never fails with `TimeoutLimitError`, so callers cannot tell a timeout from a result (DL-465) | Replace the race with `timeout(work, ms)` and add `TimeoutLimitError` to the op's `errors` (no fix). |
 
 #### Inbound airlock recipes (HTTP, RPC)
 
