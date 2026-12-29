@@ -4,7 +4,7 @@ import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
-import type { UsedImport } from '../deps.ts';
+import type { UsedImport } from '../deps-types.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
 import { batchOf, PolishHarnessVersionError } from '../polish.ts';
