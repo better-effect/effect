@@ -1,14 +1,13 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_UNBLOCK, attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
 import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
-import { intakeOf } from '@better-effect/zf-process-rules';
 import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
@@ -144,12 +143,6 @@ export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp
     : { kind: 'refused', runId: input.runId, round: input.nudge, file: input.problemsFile };
 }
 
-function unblockOf(c: WiringContext): Pick<JobPorts, 'unblock'> {
-  const { enabled, perPass } = c.plan.config.stall?.unblock ?? DEFAULT_UNBLOCK;
-  if (!enabled) return {};
-  return { unblock: { perPass, stalledAt: () => c.memory.candidates.stall.said?.at } };
-}
-
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
   const intervals = jobIntervals(c.knowledge.limitsText, c.deps.jobPlugins);
   return {
@@ -167,15 +160,16 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       workerReport: ['node', SOURCE_CONDITION, c.deps.tools.worker],
       otelReport: ['node', SOURCE_CONDITION, c.deps.tools.otel],
       hostRules: c.core.workerRules,
-      ...(c.plan.config.intake === undefined ? {} : { intake: c.plan.config.intake }),
     },
     core: c.core,
-    intake: {
-      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
-      limits: intakeOf(c.knowledge.limitsText),
-      mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
+    board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
+    facts: {
+      repository: c.plan.repository,
+      limitsText: c.knowledge.limitsText,
+      config: c.plan.config,
+      flags: c.plan.flags,
     },
-    ...unblockOf(c),
+    signals: { stalledAt: () => c.memory.candidates.stall.said?.at },
     plugins: c.deps.jobPlugins,
     intervals,
     parkPolicy: tuningOf(c).jobPark,

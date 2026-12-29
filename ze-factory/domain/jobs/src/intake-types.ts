@@ -24,17 +24,3 @@ export interface IntakeTake {
   readonly deferred: readonly IntakeDeferred[];
   readonly skipped: readonly IntakeSkipped[];
 }
-export type IntakeMention = 'none' | 'file' | 'missing';
-export interface IntakePolicy {
-  readonly runnerTakes: boolean;
-  readonly skipIdlePass: boolean;
-  readonly batch?: number;
-  readonly setsKinds?: boolean;
-  readonly readsOnce?: boolean;
-  readonly clearsEvents?: boolean;
-}
-export interface IntakeOutcome {
-  readonly mention: IntakeMention;
-  readonly idle: boolean;
-  readonly takenCount: number;
-}

@@ -1,10 +1,22 @@
 import { describe, expect, it } from '@rstest/core';
-import { jobOf, partnerIn, vendorLineOf, vendorPairOf, vendorPairsOf } from '../src/index.ts';
+import {
+  askModel,
+  jobOf,
+  partnerIn,
+  vendorLineOf,
+  vendorPairOf,
+  vendorPairsOf,
+} from '../src/index.ts';
 import type { JobPlugin } from '../src/index.ts';
 
-const LEAD: JobPlugin = { name: 'lead', fallbackMinutes: 5 };
-const CHECK: JobPlugin = { name: 'check', fallbackMinutes: 15, otherVendorThan: 'lead' };
-const ALONE: JobPlugin = { name: 'alone', fallbackMinutes: 10 };
+const LEAD: JobPlugin = { name: 'lead', fallbackMinutes: 5, prepare: askModel };
+const CHECK: JobPlugin = {
+  name: 'check',
+  fallbackMinutes: 15,
+  otherVendorThan: 'lead',
+  prepare: askModel,
+};
+const ALONE: JobPlugin = { name: 'alone', fallbackMinutes: 10, prepare: askModel };
 const PLUGINS = [LEAD, CHECK, ALONE];
 
 describe('the list of the jobs', () => {

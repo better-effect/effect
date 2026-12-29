@@ -3,6 +3,7 @@ import { panic } from '@better-effect/kernel';
 import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
 import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
+import { seamRig } from './support/seam-rig.ts';
 import { dueJobs, jobIntervals, jobMemory, tickJobs } from '../src/jobs.ts';
 import { passLimitMs } from '../src/job-kit.ts';
 import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
@@ -18,11 +19,11 @@ import { boardIssue } from '../src/testkit/job-board.ts';
 import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
 import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
 import { SAMPLE_JOBS } from '../src/testkit/job-plugins.ts';
-import { JOB_CONFIG, resultText, simRig } from '../src/testkit/job-sim.ts';
+import { resultText, simRig } from '../src/testkit/job-sim.ts';
 import type { SimRig } from '../src/testkit/job-sim.ts';
 
 const MINUTE = 60_000;
-const TAKES = { ...JOB_CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
+const TAKES = { intake: { runnerTakes: true, skipIdlePass: true } };
 const TICK = 15_000;
 
 async function tick(rig: SimRig, retiring: readonly string[] = []): Promise<void> {
@@ -617,7 +618,7 @@ describe('jobs: the exceptional ends of a pass, and the triage pass', () => {
   it('[JOB-44] a triage pass whose runner take leaves no model work ends with no send, the outcome completed and the count in the summary (valid)', async () => {
     const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
     const node = jobNode(world, jobSlot('triage'));
-    const rig = simRig(node, { config: TAKES });
+    const rig = seamRig(node, { director: TAKES });
     rig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
     await tick(rig);
     expect(rig.sim.sends).toHaveLength(0);
@@ -633,15 +634,15 @@ describe('jobs: the exceptional ends of a pass, and the triage pass', () => {
   it('[JOB-45] the same rig with one issue that has no priority sends the order, and a rig with the take off sends it for a prioritized issue (invalid)', async () => {
     const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: [] })] });
     const node = jobNode(world, jobSlot('triage'));
-    const rig = simRig(node, { config: TAKES });
+    const rig = seamRig(node, { director: TAKES });
     rig.sim.board.issues = [boardIssue(1, [])];
     await tick(rig);
     expect(rig.sim.sends).toHaveLength(1);
     expect(eventsOf(node, 'pass-ended')).toHaveLength(0);
     const off = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
     const offNode = jobNode(off, jobSlot('triage'));
-    const offRig = simRig(offNode, {
-      config: { ...TAKES, intake: { runnerTakes: false, skipIdlePass: true } },
+    const offRig = seamRig(offNode, {
+      director: { intake: { runnerTakes: false, skipIdlePass: true } },
     });
     offRig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
     await tick(offRig);
