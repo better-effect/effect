@@ -164,7 +164,7 @@ describe('report', () => {
     expect(fork?.outcome).toBe('fallback');
     expect(fork?.fallback).toStrictEqual({ kind: 'f1', reason: 'no equivalent runtime' });
     const markdown = renderMarkdown(report);
-    expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 f1no equivalent runtime\n');
+    expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 f1 no equivalent runtime\n');
   });
 
   it('[report] the Markdown lists the generated modules and the mapping hash', () => {
