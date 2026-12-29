@@ -5,7 +5,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions } from '../src/upgrade.ts';
 import { DEFAULT_STAGES } from '../src/upgrade.ts';
 import { RELEASE_VERSIONS } from '../src/deps.ts';
-import { CWD, CODEMOD_OK, fakes, world } from './support/upgrade-fakes.ts';
+import { CWD, CODEMOD_OK, fakes, world as makeWorld } from './support/upgrade-fakes.ts';
 import { dependenciesOf, record, worldJSON } from './support/upgrade-records.ts';
 import { FAKE_BASE, INSTALLED, fakeStages, formatterWorld } from './support/upgrade-format.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -17,7 +17,7 @@ const LIBRARY = 'libs/airlocks/src/policies.ts';
 type Style = 'packages' | 'kit';
 
 function cleanProject(path: string) {
-  const found = world();
+  const found = makeWorld();
   found.files.set(
     `${CWD}/package.json`,
     '{"name":"app","engines":{"node":">=20"},"dependencies":{}}',
@@ -29,7 +29,7 @@ function cleanProject(path: string) {
 }
 
 function seedPolicy(
-  found: ReturnType<typeof world>,
+  found: ReturnType<typeof makeWorld>,
   path: string,
   style: Style = 'packages',
 ): string {
@@ -300,7 +300,6 @@ describe('init policies', () => {
   it('[POL311-23] a retained policy does not replace a declared package version', async () => {
     for (const style of ['packages', 'kit'] as const) {
       const world = cleanProject(APP);
-      const target = `${CWD}/${APP}`;
       const name = style === 'kit' ? '@better-effect/kit' : '@better-effect/core';
       seedPolicy(world, APP, style);
       for (const field of ['dependencies', 'devDependencies'] as const) {

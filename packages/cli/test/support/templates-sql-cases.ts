@@ -1,6 +1,6 @@
 import { ok as assert } from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { sqlTemplate } from '../../src/templates/sql.ts';
+import type { sqlTemplate } from '../../src/templates/sql.ts';
 import { TEMPLATES } from '../../src/generate.ts';
 import type { ImportStyle, ImportExtension, GeneratedFile } from '../../src/types.ts';
 

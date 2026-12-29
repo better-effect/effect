@@ -306,6 +306,7 @@ describe('generate', () => {
   }, 60_000);
 
   it('[generate] importStyle kit changes the import specifiers inside templates', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
@@ -320,6 +321,7 @@ describe('generate', () => {
   });
 
   it('[generate] the extension option changes relative specifiers', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       for (const extension of ['.js', ''] as const) {
         const text = TEMPLATES[id].text({ importStyle: 'packages', extension });
