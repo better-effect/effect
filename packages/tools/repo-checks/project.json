@@ -30,6 +30,15 @@
         "cwd": "{projectRoot}"
       }
     },
+    "catalogue-tables": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/repo-checks/src/catalogue-tables.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
