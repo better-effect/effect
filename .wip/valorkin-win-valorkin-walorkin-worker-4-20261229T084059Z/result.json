@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T084059Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "summary": "Nothing committed. The director's offline lockfile update refused the first step of clearing the conflict with main. Follow-up 4 confirms that the files hold the text of the last commit. The conflict remains and the RED work of the plan is not started. The director also runs gen:lint-config, a script this branch does not hold.",
+  "cause": "environment: the director's pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime in ~/.cache/pnpm/v11/metadata-full/. The change adds no external dependency. A person must fill the metadata mirror for the whole lockfile on this machine, for example with one online pnpm install, before this item runs here again.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/main-conflicts.md",
+        "missing": "A way to clear a lockfile conflict when the director's offline lockfile update cannot read the metadata of existing dependencies."
+      },
+      {
+        "kind": "stop",
+        "file": "work-order.md",
+        "missing": "What to do when the director runs gen:lint-config, a generator script of main, on a branch that does not hold that script yet."
+      }
+    ]
+  }
+}
