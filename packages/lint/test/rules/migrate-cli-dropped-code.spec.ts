@@ -416,6 +416,51 @@ const invalid: readonly InvalidCase[] = [
     3,
     63,
   ),
+  unsupported(
+    '[migrate-cli][MC-18] a non-null handler keeps the tree',
+    'paint!',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', {}, paint!);"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an optional handler call keeps the tree',
+    'paint?.()',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', {}, paint?.());"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an optional config keeps the tree',
+    'config?.flags',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', config?.flags, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an optional flag pipe keeps the tree',
+    "Flag.Boolean('color')?.pipe(Flag.withDescription('paint'))",
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color')?.pipe(Flag.withDescription('paint'));",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an optional provide keeps the tree',
+    'Effect?.provide(AppLayer)',
+    lines(
+      NODE_IMPORT,
+      "import { Effect } from 'effect';",
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run(app, { version: '1.0.0' }).pipe(Effect?.provide(AppLayer), NodeRuntime.runMain);",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an optional run keeps the tree',
+    "Command.run?.(app, { version: '1.0.0' })",
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run?.(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+    ),
+  ),
 ];
 
 runRuleCases(
