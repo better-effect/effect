@@ -15,8 +15,14 @@ interface Waiting {
 
 type Answer = Settled<Given> | Waiting;
 
-function hasConfigErrorShape(value: unknown, name: unknown, issues: unknown): value is ConfigError {
-  return value instanceof Error && name === 'ConfigError' && Array.isArray(issues);
+interface Named {
+  readonly error: object;
+  readonly issues: unknown;
+}
+
+function isConfigError(named: Named): named is Named & { readonly error: ConfigError } {
+  const list = settleSync(() => Array.isArray(named.issues));
+  return list.kind === 'ok' && list.value;
 }
 
 function unread(value: unknown): Given {
@@ -41,8 +47,8 @@ function recognised({ value: given, readings }: Given): Settled<ConfigError | un
   const issues = readInto(readings, value, 'issues');
   if (issues.kind !== 'ok') return issues;
   if (issues.value.kind !== 'ok') return ok(undefined);
-  const known = hasConfigErrorShape(value, name.value.value, issues.value.value);
-  return known ? ok(value) : ok(undefined);
+  const named = { error: value, issues: issues.value.value };
+  return ok(isConfigError(named) ? named.error : undefined);
 }
 
 function resolved(value: unknown): Answer {

@@ -39,10 +39,15 @@ function readAt<A>(path: readonly PropertyKey[], read: () => A): Copy<A> {
   return settledAt(path, settleSync(read));
 }
 
-function shapeOf(value: object): 'array' | 'plain' | 'other' {
-  if (Array.isArray(value)) return 'array';
+type Shape =
+  | { readonly kind: 'array'; readonly list: readonly unknown[] }
+  | { readonly kind: 'plain' | 'other' };
+
+function shapeOf(value: object): Shape {
+  if (Array.isArray(value)) return { kind: 'array', list: value };
   const prototype = Reflect.getPrototypeOf(value);
-  return prototype === null || Reflect.getPrototypeOf(prototype) === null ? 'plain' : 'other';
+  const plain = prototype === null || Reflect.getPrototypeOf(prototype) === null;
+  return { kind: plain ? 'plain' : 'other' };
 }
 
 function isOwn(holder: object, key: PropertyKey): boolean {
@@ -128,9 +133,11 @@ function copyValue(value: unknown, place: Place): Copy<unknown> {
   if (place.ancestors.has(value)) return stopped(CIRCULAR, place.path);
   const shape = readAt(place.path, () => shapeOf(value));
   if (shape.kind !== 'ok') return shape;
-  if (shape.value === 'other') return ok(value);
+  if (shape.value.kind === 'other') return ok(value);
   const inside = { path: place.path, ancestors: new Set([...place.ancestors, value]) };
-  return Array.isArray(value) ? copyArray(value, inside) : copyObject(value, inside);
+  return shape.value.kind === 'array'
+    ? copyArray(shape.value.list, inside)
+    : copyObject(value, inside);
 }
 
 export function snapshotOf({ value, readings }: Given): Copy<object> {
