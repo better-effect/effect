@@ -1,0 +1,37 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 281ms on 6977 files using 16 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/lint/src/rules/migrate-services/managed-runtime.ts:259:38 complexity Arrow function has a complexity of 12. Maximum allowed is 10.
+packages/lint/src/rules/migrate-services/managed-runtime.ts:290:8 complexity Function 'importedRuntimeFix' has a complexity of 11. Maximum allowed is 10.
+packages/lint/src/rules/migrate-services/runtime-uses.ts:266:1 complexity Function 'referenceUses' has a complexity of 11. Maximum allowed is 10.
+changed-lint: 44 files, 3 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      23.1s
+  Cache:             0/1 hit (0%)
+  Critical path:     23.1s (1 task)
+  Recoverable time:  <1ms
