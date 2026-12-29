@@ -18,7 +18,7 @@ export type {
   FactoryNode,
 } from './compose.ts';
 export { RELEASE_VERSIONS, applyDependencies, planDependencies } from './deps.ts';
-export type { DepSource, DependencyOutcome, DependencyPlan, UsedImport } from './deps.ts';
+export type { DepSource, DependencyOutcome, DependencyPlan, UsedImport } from './deps-types.ts';
 export { MAX_REPAIR_ROUNDS, parseTscOutput, repairLoop } from './repair.ts';
 export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
