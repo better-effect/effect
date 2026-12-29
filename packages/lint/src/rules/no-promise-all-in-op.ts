@@ -166,36 +166,35 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
         return { useText, local, texts };
       };
 
+      const judgeCall = (node: Node): void => {
+        const call = asRecord(node);
+        const combinator = reportedCombinator(context.sourceCode, call, names);
+        if (combinator === undefined) return;
+        const rewrite = rewriteOf(call, combinator.body, combinator.name);
+        if (rewrite === undefined) {
+          context.report({ node, messageId: 'promiseCombinator' });
+          return;
+        }
+        const { useText, local, texts } = rewrite;
+        const [start, end] = span(call);
+        context.report({
+          node,
+          messageId: 'promiseCombinator',
+          suggest: [
+            {
+              messageId: 'useCombinator',
+              fix: (fixer) =>
+                fixer.replaceTextRange([start, end], `${useText}(${local}([${texts.join(', ')}]))`),
+            },
+          ],
+        });
+      };
+
       return {
         Program(program: Node): void {
           names = coreNames(program);
         },
-        CallExpression(node: Node): void {
-          const call = asRecord(node);
-          const combinator = reportedCombinator(context.sourceCode, call, names);
-          if (combinator === undefined) return;
-          const rewrite = rewriteOf(call, combinator.body, combinator.name);
-          if (rewrite === undefined) {
-            context.report({ node, messageId: 'promiseCombinator' });
-            return;
-          }
-          const { useText, local, texts } = rewrite;
-          const [start, end] = span(call);
-          context.report({
-            node,
-            messageId: 'promiseCombinator',
-            suggest: [
-              {
-                messageId: 'useCombinator',
-                fix: (fixer) =>
-                  fixer.replaceTextRange(
-                    [start, end],
-                    `${useText}(${local}([${texts.join(', ')}]))`,
-                  ),
-              },
-            ],
-          });
-        },
+        CallExpression: judgeCall,
       };
     },
   }),

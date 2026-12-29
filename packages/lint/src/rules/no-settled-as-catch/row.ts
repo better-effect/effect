@@ -7,12 +7,13 @@ export const row: CatalogueRow = Object.freeze(
     kind: 'enforce',
     severity: 'error',
     needs: 'syntax',
+    goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
     fix: 'none',
     engine: 'L1',
     presets: [],
+    docRow: '#2703',
     host: ['oxlint'],
     status: 'built',
-    goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
     messages: {
       settledAsCatch: {
         what: '`Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
@@ -39,6 +40,5 @@ export const row: CatalogueRow = Object.freeze(
         fix: 'call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result',
       },
     },
-    docRow: '#2703',
   }),
 );
