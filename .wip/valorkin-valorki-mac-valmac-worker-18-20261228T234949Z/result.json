@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-18@20261228T234949Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "The round 5 BRK-49 and BRK-50 conversions and MHD-267-1 forwarding fix are in d18b937ac5a8de24211e915921d3966aafc72c52. The approved plan trial identifies BRK-49 as the RED failure; BRK-50 and MHD-267-1 pass as regressions.",
+  "verification": "Read the round 5 verdict, the changed test code, the five preflight reports under inputs/target-runs/, and work-order-4.md. BRK-49 now supplies only { clock } through callWith while checking the returned defect, abort, and thrown unreadable-result error. BRK-50 reads deps.db, attempt, and clock from one call object. MHD-267-1 reads the final argument and forwards ...args unchanged. The review verdict's approved-plan trial reports BRK-49 as the sole RED failure and BRK-50/MHD-267-1 passing. These edits are test-only; the public Op interface is unchanged.",
+  "expectedRedFailures": true,
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "none",
+      "bodyFile": "bodies/review-answer.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
