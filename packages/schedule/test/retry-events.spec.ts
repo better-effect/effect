@@ -146,7 +146,7 @@ describe('schedule/retry events', () => {
     const options: Options = { times: 1, policy: () => 250, onAttempt: log.hook };
     const pending = run(retry(target.op, options), {}, { clock });
     await flush();
-    const waits = [...clock.pending];
+    const waits = clock.pending();
     await driven(clock, pending, DRIVE_STEP);
     expect(log.events[1]).toStrictEqual({
       kind: 'failure',
