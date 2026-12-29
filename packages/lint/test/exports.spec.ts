@@ -42,8 +42,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'DEFAULT_STRICT_MAX_DEPTH',
   'DEFAULT_STRICT_MAX_LINES_PER_FUNCTION',
   'FIX_MESSAGE_MISSING',
-  'KNOWN_NAMES',
-  'callSpecOf',
   'default',
   'filterByCompilerFlags',
   'rowOf',
@@ -59,6 +57,8 @@ const MOVED: readonly string[] = [
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
+  'KNOWN_NAMES',
+  'callSpecOf',
 ];
 
 const DROPPED: readonly string[] = [
@@ -123,6 +123,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
+  'no-manual-cause': true,
   'no-manual-release': true,
   'no-mixed-breakers': true,
   'no-mixed-rate-limiters': true,
@@ -168,6 +169,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-use-in-stream-callback': true,
   'no-wire-deps': true,
   'race-semantics': true,
+  'no-race-with-sleep': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,
   'see-link-resolves': true,

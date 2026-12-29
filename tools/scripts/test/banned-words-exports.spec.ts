@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   EXIT_CODES,
   ExceptionsError,
@@ -173,7 +173,7 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-05] an exception with a one-line reason lets the name pass', () => {
-    const exceptions = valueOf(
+    const exceptions = assertOk(
       parseExceptions(
         '[{"package":"core","name":"CauseOf","word":"Cause","reason":"Error cause value"}]',
       ),
@@ -191,7 +191,7 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-06] an exception for one package or one word does not pass the same name elsewhere', () => {
-    const exceptions = valueOf(
+    const exceptions = assertOk(
       parseExceptions(
         '[{"package":"core","name":"exitCodeOf","word":"Exit","reason":"Process exit code"},{"package":"core","name":"ExitLayer","word":"Exit","reason":"Process exit code"}]',
       ),
@@ -302,7 +302,7 @@ describe('banned-words exported names', () => {
       exceptionsFile: 'exceptions.json',
     });
     expect(
-      valueOf(result).map((finding) => [finding.file, finding.line, finding.word]),
+      assertOk(result).map((finding) => [finding.file, finding.line, finding.word]),
     ).toStrictEqual([['packages/cli/src/index.ts', 1, 'adapter']]);
   });
 
@@ -348,7 +348,7 @@ describe('banned-words exported names', () => {
       'exceptions.json',
       '--json',
     ]);
-    const parsed = valueOf(await parseJson(result.printed, 'banned-words output'));
+    const parsed = assertOk(await parseJson(result.printed, 'banned-words output'));
     const first = field(parsed, '0');
     expect(result.code).toBe(1);
     expect(field(first, 'name')).toBe('flatMap');
@@ -370,9 +370,9 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-16] every exception of the repository has a reason and matches an exported name of a committed report', () => {
-    expect(valueOf(parseExceptions('[]'))).toStrictEqual([]);
+    expect(assertOk(parseExceptions('[]'))).toStrictEqual([]);
     const file = path.join(REPO_ROOT, 'tools/scripts/banned-words-exceptions.json');
-    const exceptions = valueOf(parseExceptions(readFileSync(file, 'utf8')));
+    const exceptions = assertOk(parseExceptions(readFileSync(file, 'utf8')));
     const packages = [...new Set(exceptions.map((entry) => entry.package))];
     const reports = packages.map((packageName) => {
       const reportFile = `packages/${packageName}/etc/${packageName}.api.md`;

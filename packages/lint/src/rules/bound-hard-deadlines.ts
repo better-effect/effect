@@ -5,7 +5,6 @@ import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { projectRelativePath } from '../kit/generated.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
@@ -68,9 +67,7 @@ export const boundHardDeadlinesRule: YagniRule = Object.freeze(
       docs: {
         description: 'Require a bounded wait on every scope opened at a hard-deadline edge.',
       },
-      messages: messagesOf('bound-hard-deadlines'),
     },
-    defaultOptions: [DEFAULT_BOUND_HARD_DEADLINES_OPTIONS],
     createOnce: (context) => {
       const core = createCoreImports(context);
       let edge = false;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { HostRunResult } from '../../../scripts/lint-host-run.ts';
+import type { HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
 import {
   HOSTS,
   completedViolation,

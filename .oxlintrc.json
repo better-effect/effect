@@ -95,6 +95,9 @@
             "Memoized",
             "memo"
           ],
+          "packages/config/src/config-error.ts": ["ConfigError"],
+          "packages/config/src/config.ts": ["config"],
+          "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
           "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
           "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
           "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -216,7 +219,8 @@
             "MainContext",
             "MainOptions",
             "MainSignal",
-            "runMain"
+            "runMain",
+            "writeConsoleError"
           ],
           "packages/kernel/src/run.ts": ["run"],
           "packages/kernel/src/scope.ts": [
@@ -273,6 +277,7 @@
           "packages/kernel/src/unreachable.ts": ["unreachable"],
           "packages/kernel/src/yield-now.ts": ["yieldNow"],
           "packages/lint/src/catalogue.ts": [
+            "CATALOGUE",
             "FIX_MESSAGE_MISSING",
             "FixMessageFinding",
             "FixMessagePlugin",
@@ -376,6 +381,7 @@
             "RuleOptions",
             "Severity"
           ],
+          "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
           "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
           "packages/schedule/src/breaker.ts": [
             "BREAKER_DEFAULTS",
@@ -437,6 +443,21 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
+          "packages/sync/src/channel.ts": [
+            "CHANNEL_DEFAULTS",
+            "Channel",
+            "ChannelOptions",
+            "CloseOptions",
+            "HandOff",
+            "Item",
+            "Overflow",
+            "ReceiveOptions",
+            "Receiver",
+            "SendOptions",
+            "Sender",
+            "TryReceiveAllOptions",
+            "channel"
+          ],
           "packages/sync/src/gate.ts": [
             "GATE_DEFAULTS",
             "Gate",
@@ -444,9 +465,26 @@
             "GateWaitOptions",
             "gate"
           ],
+          "packages/sync/src/semaphore.ts": [
+            "AcquireOptions",
+            "DEFAULT_PERMITS",
+            "Permit",
+            "Semaphore",
+            "semaphore"
+          ],
+          "packages/sync/src/task-map.ts": [
+            "DEFAULT_IF_BUSY",
+            "TaskMap",
+            "TaskRunOptions",
+            "WhenEmptyOptions",
+            "taskMap"
+          ],
+          "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/wire/src/background.ts": ["BackgroundOptions"],
+          "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
             "Factories",
@@ -534,9 +572,11 @@
       }
     ],
     "@better-effect/no-hand-rolled-cache": "error",
+    "@better-effect/no-manual-cause": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
+    "@better-effect/no-race-with-sleep": "warn",
     "@better-effect/no-unchecked-path": "error",
     "@better-effect/no-raw-throw": "error",
     "@better-effect/no-unwrap-as-throw": "error",
@@ -597,6 +637,9 @@
                 "Memoized",
                 "memo"
               ],
+              "packages/config/src/config-error.ts": ["ConfigError"],
+              "packages/config/src/config.ts": ["config"],
+              "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
               "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
               "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
               "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -723,7 +766,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -780,6 +824,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
@@ -883,6 +928,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
@@ -944,6 +990,21 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
+                "Channel",
+                "ChannelOptions",
+                "CloseOptions",
+                "HandOff",
+                "Item",
+                "Overflow",
+                "ReceiveOptions",
+                "Receiver",
+                "SendOptions",
+                "Sender",
+                "TryReceiveAllOptions",
+                "channel"
+              ],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
                 "Gate",
@@ -951,9 +1012,26 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
+              ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -1038,6 +1116,9 @@
                 "Memoized",
                 "memo"
               ],
+              "packages/config/src/config-error.ts": ["ConfigError"],
+              "packages/config/src/config.ts": ["config"],
+              "packages/config/src/types.ts": ["ConfigRecord", "ConfigSource", "SourceFunction"],
               "packages/core/src/all.ts": ["DEFAULT_CONCURRENCY", "all", "allSettled"],
               "packages/core/src/idempotent.ts": ["Idempotent", "idempotent"],
               "packages/core/src/ids.ts": ["IdSource", "cryptoIds"],
@@ -1164,7 +1245,8 @@
                 "MainContext",
                 "MainOptions",
                 "MainSignal",
-                "runMain"
+                "runMain",
+                "writeConsoleError"
               ],
               "packages/kernel/src/run.ts": ["run"],
               "packages/kernel/src/scope.ts": [
@@ -1221,6 +1303,7 @@
               "packages/kernel/src/unreachable.ts": ["unreachable"],
               "packages/kernel/src/yield-now.ts": ["yieldNow"],
               "packages/lint/src/catalogue.ts": [
+                "CATALOGUE",
                 "FIX_MESSAGE_MISSING",
                 "FixMessageFinding",
                 "FixMessagePlugin",
@@ -1324,6 +1407,7 @@
                 "RuleOptions",
                 "Severity"
               ],
+              "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
               "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
               "packages/schedule/src/breaker.ts": [
                 "BREAKER_DEFAULTS",
@@ -1385,6 +1469,21 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
+                "Channel",
+                "ChannelOptions",
+                "CloseOptions",
+                "HandOff",
+                "Item",
+                "Overflow",
+                "ReceiveOptions",
+                "Receiver",
+                "SendOptions",
+                "Sender",
+                "TryReceiveAllOptions",
+                "channel"
+              ],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
                 "Gate",
@@ -1392,9 +1491,26 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
+              ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
+              "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
                 "Factories",
@@ -1420,6 +1536,7 @@
       "files": [
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
+        "packages/config/src/**/*.ts",
         "packages/core/src/**/*.ts",
         "packages/kernel/src/**/*.ts",
         "packages/kit/src/**/*.ts",
@@ -1437,6 +1554,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/doc-samples/src/**/*.ts",
         "packages/tools/docs-ci-pins/src/**/*.ts",
         "packages/tools/docs-nav/src/**/*.ts",
         "packages/tools/entry/src/**/*.ts",
@@ -1445,6 +1563,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/lint-rules/src/**/*.ts",
         "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
@@ -1485,12 +1604,14 @@
         "ze-factory/domain/run-report/src/**/*.ts",
         "ze-factory/domain/sessions/src/**/*.ts",
         "ze-factory/domain/state/src/**/*.ts",
+        "ze-factory/domain/team-log/src/**/*.ts",
         "ze-factory/domain/work-order/src/**/*.ts",
         "ze-factory/domain/worktrees/src/**/*.ts",
         "ze-factory/harnesses/claude/src/**/*.ts",
         "ze-factory/harnesses/codex/src/**/*.ts",
         "ze-factory/harnesses/grok/src/**/*.ts",
         "ze-factory/harnesses/opencode/src/**/*.ts",
+        "ze-factory/jobs/triage/src/**/*.ts",
         "ze-factory/support/pick/src/**/*.ts",
         "ze-factory/support/pricing/src/**/*.ts",
         "ze-factory/support/process-docs/src/**/*.ts",

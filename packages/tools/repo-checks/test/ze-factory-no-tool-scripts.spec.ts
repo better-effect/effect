@@ -49,6 +49,22 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
 ]);
+const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/doc-sample-io.ts',
+  'tools/scripts/doc-sample-blocks.ts',
+  'tools/scripts/doc-sample-guard.ts',
+  'tools/scripts/doc-sample-model.ts',
+  'tools/scripts/doc-sample-report.ts',
+  'tools/scripts/doc-sample-run.ts',
+  'tools/scripts/docs-samples.ts',
+  'tools/scripts/test/doc-sample-blocks.spec.ts',
+  'tools/scripts/test/doc-sample-gate.spec.ts',
+  'tools/scripts/test/doc-sample-guard.spec.ts',
+  'tools/scripts/test/doc-sample-report.spec.ts',
+  'tools/scripts/test/doc-sample-run.spec.ts',
+  'tools/scripts/test/docs-samples.spec.ts',
+  'tools/scripts/test/support/doc-sample-fixture.ts',
+]);
 const DELETED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/frozen-rename.ts',
   'tools/scripts/test/support/rename-repair.ts',
@@ -74,6 +90,36 @@ const PR_SIZE_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/pr-size-wiring.spec.ts',
   'tools/scripts/test/pr-size.spec.ts',
   'tools/scripts/test/support/pr-size.ts',
+]);
+const LINT_RULES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/lint-rule-rows-io.ts',
+  'tools/scripts/airlocks/module-state-io.ts',
+  'tools/scripts/check-lint-rule-rows.ts',
+  'tools/scripts/lint-host-run.ts',
+  'tools/scripts/lint-rule-rows-error.ts',
+  'tools/scripts/lint-rule-rows.ts',
+  'tools/scripts/module-state-report.ts',
+  'tools/scripts/render-rules-page.ts',
+  'tools/scripts/test/check-lint-rule-rows.spec.ts',
+  'tools/scripts/test/exact-message-assertion.spec.ts',
+  'tools/scripts/test/lint-host-run.spec.ts',
+  'tools/scripts/test/lint-module-state-kit.spec.ts',
+  'tools/scripts/test/lint-module-state-rules.spec.ts',
+  'tools/scripts/test/module-state-cli.spec.ts',
+  'tools/scripts/test/module-state-io.spec.ts',
+  'tools/scripts/test/module-state-report.spec.ts',
+  'tools/scripts/test/module-state-root.spec.ts',
+  'tools/scripts/test/module-state-sweep.spec.ts',
+  'tools/scripts/test/no-file-wide-disable.spec.ts',
+  'tools/scripts/test/no-guard-copy.spec.ts',
+  'tools/scripts/test/no-module-state-fix.spec.ts',
+  'tools/scripts/test/no-module-state.spec.ts',
+  'tools/scripts/test/render-rules-page.spec.ts',
+  'tools/scripts/test/rethrow-sites.spec.ts',
+  'tools/scripts/test/side-table-disables.spec.ts',
+  'tools/scripts/test/support/guard-copy-lint.ts',
+  'tools/scripts/test/support/local-rule-lint.ts',
+  'tools/scripts/test/support/module-state-lint.ts',
 ]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
@@ -211,6 +257,12 @@ describe('ze-factory and tools/scripts', () => {
     expect(entries.map((entry) => entry['instead']).join(' ')).toContain('packages/tools/');
   });
 
+  it('[ZNS-10] [regression] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
   it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
     expect(
       DELETED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
@@ -226,6 +278,12 @@ describe('ze-factory and tools/scripts', () => {
   it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-11] no file of the lint-rules group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      LINT_RULES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });

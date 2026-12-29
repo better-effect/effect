@@ -13,7 +13,7 @@ import {
 } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
-import { oneLineOf } from './intake-text.ts';
+import { oneLineOf } from '@better-effect/zf-job-contract';
 import { parseJobResult } from './job-order.ts';
 import { resultRules } from './job-order-text.ts';
 import { endPass, failPass } from './job-pass.ts';

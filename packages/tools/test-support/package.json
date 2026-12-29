@@ -7,6 +7,12 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./rstest": {
+      "@better-effect/source": "./src/rstest.ts",
+      "types": "./src/rstest.ts",
+      "import": "./src/rstest.ts",
+      "default": "./src/rstest.ts"
+    },
     "./results": {
       "@better-effect/source": "./src/results.ts",
       "types": "./src/results.ts",

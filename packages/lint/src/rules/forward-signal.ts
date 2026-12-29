@@ -7,7 +7,6 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
-import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
 import type { Insertion } from './forward-signal/insertion.ts';
 import { isAirlockCallee } from './forward-signal/airlock-callee.ts';
@@ -28,8 +27,6 @@ import {
   RAW_CALL_OPTIONS_SCHEMA,
 } from './no-raw-library-call/raw-call-finder.ts';
 import type { RawCallOptions } from './no-raw-library-call/raw-call-finder.ts';
-
-export type { SignalFunction } from './forward-signal/matching.ts';
 
 export const DEFAULT_FUNCTIONS: readonly SignalFunction[] = Object.freeze([
   Object.freeze({ name: 'fetch', argIndex: 1, option: 'signal' }),
@@ -119,9 +116,7 @@ const createForwardSignalRule = (): YagniRule =>
         description:
           'Require cancellable calls inside an op or airlock callback to receive the run signal, and link a controller signal to it.',
       },
-      messages: messagesOf('forward-signal'),
     },
-    defaultOptions: [{ functions: DEFAULT_FUNCTIONS, noRawLibraryCall: DEFAULT_RAW_CALL_OPTIONS }],
     createOnce: (context) => {
       const rawCalls = createRawCallFinder(context);
       let functions: readonly SignalFunction[] = DEFAULT_FUNCTIONS;

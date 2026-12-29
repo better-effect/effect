@@ -2,12 +2,14 @@ import { EventEmitter } from 'node:events';
 import process from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { yieldNow } from '@better-effect/core';
-import { op, run } from '@better-effect/kernel';
+import { fakeClock, ok, op, run } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
-import type { ChildEnd, SpawnedSelf, SpawnSelfInput } from '@better-effect/zf-host-node';
+import type { ChildEnd, spawnProcess, SpawnProcessInput } from '@better-effect/zf-host-node';
 import type { JSONValue } from '@better-effect/zf-model';
+import type { ProcessStartError } from '../src/process-manager.ts';
+import { processTargets } from '../src/process-targets.ts';
 import { childEnvOf, supervisorEntry } from '../src/supervisor-entry.ts';
-import { childArgs, nextStep, roleOf, supervise } from '../src/supervisor.ts';
+import { childArgs, nextStep, supervise } from '../src/supervisor.ts';
 import type { SupervisorPorts } from '../src/supervisor.ts';
 
 const HOUR = 3_600_000;
@@ -82,6 +84,18 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
         code: 77,
       },
     );
+  });
+
+  it('repeated resumes stay immediate and simultaneous outages stay capped with identical schedules', async () => {
+    const resumes = rig((restart) => endOf(restart < 100 ? 76 : 0, 1));
+    expect(await codeOf(resumes)).toBe(0);
+    expect(resumes.waits).toStrictEqual(Array.from({ length: 100 }, () => 0));
+    const outages = Array.from({ length: 2 }, () =>
+      rig((_, now) => endOf(now < 240_000 ? 77 : 0, 1)),
+    );
+    await Promise.all(outages.map(codeOf));
+    for (const outage of outages)
+      expect(outage.waits).toStrictEqual([5000, 10000, 20000, 40000, 60000, 60000, 60000]);
   });
 
   it('[OUT-11] a first start that meets an outage is started again as a first start (valid)', async () => {
@@ -263,44 +277,21 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     expect(usage.waits).toStrictEqual([]);
   });
 
-  it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
-    expect(roleOf({}, ['--stop'])).toBe('direct');
-    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
-    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
-    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run', '--login']) {
-      expect(roleOf({}, [flag])).toBe('direct');
-    }
-    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');
-    expect(roleOf({}, [])).toBe('supervisor');
-    expect(roleOf({ AGENT_DIRECTOR_CHILD: '0' }, ['--setup'])).toBe('supervisor');
-  });
-
-  it('[AD-SUP-22] both word forms of the login entry are direct, and a word that only looks alike is not (valid, invalid, exceptional)', () => {
-    for (const argv of [['--login', 'codex'], ['--login=codex'], ['--login=']]) {
-      expect(roleOf({}, argv)).toBe('direct');
-      expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, argv)).toBe('direct');
-    }
-    expect(roleOf({}, ['--logins=codex'])).toBe('supervisor');
-    expect(roleOf({}, ['--config=--login'])).toBe('supervisor');
-  });
-
   it('[AD-SUP-12] --setup is dropped from the first restart on, and no other word is (valid)', () => {
     const args = ['--setup', '--once', '--base-ref', 'origin/x'];
     expect(childArgs(args, 0)).toStrictEqual(args);
     expect(childArgs(args, 1)).toStrictEqual(['--once', '--base-ref', 'origin/x']);
   });
 
-  it('[AD-SUP-13] the child env keeps the variables, adds the child and restart variables, and drops undefined values (valid, invalid)', () => {
+  it('[AD-SUP-13] the child env keeps the variables, adds the restart count, and drops undefined values (valid, invalid)', () => {
     expect(childEnvOf({ PATH: '/bin', GONE: undefined }, 3)).toStrictEqual({
       PATH: '/bin',
-      AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '3',
     });
   });
 
   it('[ADSU-47] a commit that the supervisor went back from is named to the child (valid)', () => {
     expect(childEnvOf({}, 4, 'bad')).toStrictEqual({
-      AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '4',
       AGENT_DIRECTOR_BAD_COMMIT: 'bad',
     });
@@ -356,14 +347,13 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     );
     expect(child).toStrictEqual({
       PATH: '/bin',
-      AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '0',
     });
   });
 });
 
 interface FakeChild {
-  readonly input: SpawnSelfInput;
+  readonly input: SpawnProcessInput;
   ended: (end: ChildEnd) => void;
   termed: number;
 }
@@ -382,18 +372,17 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
       now: () => 0,
       sleep: async () => Promise.resolve(),
     };
-    const spawn = (input: SpawnSelfInput): SpawnedSelf => {
-      const child: FakeChild = { input, ended: () => undefined, termed: 0 };
-      const done = new Promise<ChildEnd>((resolve) => {
-        child.ended = resolve;
-      });
+    const spawn = (input: SpawnProcessInput): ReturnType<typeof spawnProcess> => {
+      const { promise: done, resolve } = Promise.withResolvers<ChildEnd>();
+      const child: FakeChild = { input, ended: resolve, termed: 0 };
       children.push(child);
-      return {
+      return ok({
         done,
         term: () => {
           child.termed += 1;
+          return true;
         },
-      };
+      });
     };
     return {
       target,
@@ -410,17 +399,32 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
             lines.push(line);
           },
           spawn,
+          targets: processTargets(),
         }),
     };
   }
 
+  it('a parent-only SIGINT stops restarts without terminating the active child', async () => {
+    const rigged = entryRig();
+    const running = run(rigged.entry());
+    await yieldNow();
+    rigged.target.emit('SIGINT');
+    await yieldNow();
+    expect(rigged.children[0]?.termed).toBe(0);
+    rigged.children[0]?.ended(endOf(4));
+    expect(await running).toMatchObject({ kind: 'failure', error: { code: 4 } });
+    expect(rigged.children).toHaveLength(1);
+    expect(rigged.target.eventNames()).toStrictEqual([]);
+  });
+
   it('[AD-SUP-14] SIGTERM is forwarded to the child once, SIGINT never, and the supervisor ends with the code of the child (exceptional)', async () => {
     const rigged = entryRig();
     const running = run(rigged.entry());
-    await Promise.resolve();
+    await yieldNow();
     rigged.target.emit('SIGINT');
     rigged.target.emit('SIGTERM');
     rigged.target.emit('SIGTERM');
+    await yieldNow();
     expect(rigged.children[0]?.termed).toBe(1);
     rigged.children[0]?.ended(endOf(0));
     const result = await running;
@@ -432,7 +436,7 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
   it('[AD-SUP-15] a restart passes no --setup and the restart number, and SIGHUP changes nothing (valid)', async () => {
     const rigged = entryRig();
     const running = run(rigged.entry());
-    await Promise.resolve();
+    await yieldNow();
     rigged.target.emit('SIGHUP');
     rigged.children[0]?.ended(endOf(75, SECOND));
     for (let turn = 0; turn < 200 && rigged.children.length < 2; turn += 1) {
@@ -462,15 +466,29 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
           names.push(name);
         },
         say: () => undefined,
-        entry: [
-          process.execPath,
-          '-e',
-          'process.exit(process.env.AGENT_DIRECTOR_RESTART === "0" ? 4 : 0)',
-        ],
+        targets: {
+          supervisor: processTargets().supervisor,
+          director: [
+            process.execPath,
+            '-e',
+            'process.exit(process.env.AGENT_DIRECTOR_RESTART === "0" ? 4 : 0)',
+            process.execPath,
+          ],
+        },
       }),
     );
     expect(result.kind).toBe('ok');
-    expect(names).toStrictEqual(['supervisor-start', 'supervisor-restart', 'supervisor-end']);
+    expect(names).toStrictEqual([
+      'supervisor-start',
+      'process-launch',
+      'process-spawned',
+      'process-end',
+      'supervisor-restart',
+      'process-launch',
+      'process-spawned',
+      'process-end',
+      'supervisor-end',
+    ]);
   });
 
   it('[AD-SUP-17] a restarted child that ends with 75 within a minute waits like a crash, and a long-lived child or the first child restarts after 2 s (exceptional)', () => {
@@ -542,5 +560,83 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
     const result = await run(supervise({ ...target.ports, renew }));
     expect(result.kind === 'ok' && result.value).toBe(78);
     expect(target.starts).toStrictEqual([0]);
+  });
+});
+
+describe('signal handling across supervisor phases', () => {
+  it('wakes a sleeping retry and removes every listener', async () => {
+    const target = new EventEmitter();
+    const clock = fakeClock();
+    let starts = 0;
+    const running = run(
+      supervisorEntry({
+        target,
+        clock,
+        targets: processTargets(),
+        args: [],
+        env: {},
+        say: () => undefined,
+        event: () => undefined,
+        spawn: () => {
+          starts += 1;
+          return ok({ done: Promise.resolve(endOf(4)), term: () => true });
+        },
+      }),
+    );
+    await yieldNow();
+    expect(clock.pending()).toStrictEqual([5000]);
+    target.emit('SIGTERM');
+    expect(await running).toMatchObject({ kind: 'failure', error: { code: 130 } });
+    expect(starts).toBe(1);
+    expect(clock.pending()).toStrictEqual([]);
+    expect(target.eventNames()).toStrictEqual([]);
+  });
+
+  it('forwards a TERM received during renewed supervisor publication once and observes close even after failed delivery', async () => {
+    const target = new EventEmitter();
+    const targets = processTargets();
+    const events: string[] = [];
+    const child = Promise.withResolvers<ChildEnd>();
+    const entries: unknown[] = [];
+    let terms = 0;
+    const running = run(
+      supervisorEntry({
+        target,
+        clock: { now: () => 0, sleep: async () => Promise.resolve() },
+        targets,
+        args: [],
+        env: {},
+        say: () => undefined,
+        event: (name) => {
+          events.push(name);
+        },
+        renew: (_, next) =>
+          op<{ errors: ProcessStartError }>('renew-test')(
+            async (ctx) => (await ctx.use(next.start({}))).code ?? 1,
+          ),
+        spawn: ({ entry }) => {
+          entries.push(entry);
+          if (entry === targets.director)
+            return ok({ done: Promise.resolve(endOf(76)), term: () => true });
+          target.emit('SIGTERM');
+          target.emit('SIGTERM');
+          return ok({
+            done: child.promise,
+            term: () => {
+              terms += 1;
+              return false;
+            },
+          });
+        },
+      }),
+    );
+    await yieldNow();
+    expect(entries).toStrictEqual([targets.director, targets.supervisor]);
+    expect(terms).toBe(1);
+    expect(events).toContain('process-control-failed');
+    expect(target.listenerCount('SIGTERM')).toBe(1);
+    child.resolve(endOf(0));
+    expect((await running).kind).toBe('ok');
+    expect(target.eventNames()).toStrictEqual([]);
   });
 });

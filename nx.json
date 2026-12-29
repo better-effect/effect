@@ -31,6 +31,7 @@
       "{workspaceRoot}/packages/*/package.json",
       "{workspaceRoot}/ze-factory/*/*/package.json",
       "{workspaceRoot}/packages/kernel/src/guards.ts",
+      "{workspaceRoot}/packages/kernel/test/support/outcomes.ts",
       "{workspaceRoot}/packages/lint/src/kit/ast.ts",
       "{workspaceRoot}/packages/tools/test-support/src/**/*",
       "{workspaceRoot}/ze-factory/support/testkit/src/results.ts",

@@ -166,8 +166,8 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const seen: AbortSignal[] = [];
-    const target = scope(async (s) => {
-      s.spawn(
+    const target = scope(async (group) => {
+      group.spawn(
         op('stuck')(async ({ signal }) => {
           seen.push(signal);
           await gate.promise;

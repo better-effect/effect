@@ -16,7 +16,9 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@better-effect/zf-model": "workspace:*"
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-ports": "workspace:*"
   },
   "engines": {
     "node": ">=24"
