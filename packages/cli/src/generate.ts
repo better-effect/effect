@@ -251,6 +251,22 @@ export const createGenerated = (
     return 'collision';
   });
 
+async function writeTemplate(
+  project: ProjectInfo,
+  id: GeneratedModuleId,
+  placement: AirlockPlacement,
+  ports: Ports,
+): Promise<GeneratedFile> {
+  const targetPath = id.startsWith('airlocks/')
+    ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
+    : id;
+  const text = replaceImports(targetPath, textOfModule(id, project), placement, project.extension);
+  const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
+  const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
+  const status = created === 'collision' ? 'present' : created;
+  return { module: id, path: targetPath, status };
+}
+
 export async function writeTemplates(
   project: ProjectInfo,
   requested: ReadonlySet<GeneratedModuleId>,
@@ -261,20 +277,7 @@ export async function writeTemplates(
   const wanted = new Set(requested);
   addTemplateImports(wanted, project);
   for (const id of templateIDs()) {
-    if (!wanted.has(id)) continue;
-    const targetPath = id.startsWith('airlocks/')
-      ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
-      : id;
-    const text = replaceImports(
-      targetPath,
-      textOfModule(id, project),
-      placement,
-      project.extension,
-    );
-    const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
-    const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
-    const status = created === 'collision' ? 'present' : created;
-    into.push({ module: id, path: targetPath, status });
+    if (wanted.has(id)) into.push(await writeTemplate(project, id, placement, ports));
   }
   return into;
 }
