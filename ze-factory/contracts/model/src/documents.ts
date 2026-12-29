@@ -338,6 +338,7 @@ export interface ResultFile {
     readonly patch?: string;
     readonly message: string;
     readonly remove?: readonly string[];
+    readonly trailers?: readonly string[];
   };
   readonly verification?: string;
   readonly version: 1;
