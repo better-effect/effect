@@ -97,9 +97,9 @@ export function topic<T extends Item>(capacity: number, options?: TopicOptions):
   const readers = new Set<Reader<T>>();
   const recent: T[] = [];
   const waiting: WaitingSender<T>[] = [];
-  const { done, end } = ending();
   let closed = false;
   let closeReason: unknown;
+  const { done, end } = ending();
 
   function fullReaders(): number {
     let full = 0;
