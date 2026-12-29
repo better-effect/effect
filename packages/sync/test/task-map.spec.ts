@@ -217,6 +217,25 @@ describe('sync/task-map', () => {
       b: { kind: 'aborted', reason: 'all' },
       c: { kind: 'aborted', reason: 'all' },
     });
+
+    const replacedCleanup = deferred<undefined>();
+    const replacedLog: string[] = [];
+    let replacedSoon: boolean | undefined;
+    const replacedTarget = scope(async (s) => {
+      const tasks = taskMap(s);
+      tasks.run('a', watcher('old', replacedLog, replacedCleanup.promise));
+      tasks.run('a', watcher('new', replacedLog));
+      const aborting = tasks.abort('all');
+      const probe = settledProbe(aborting);
+      await flushAll();
+      replacedSoon = probe.isDone();
+      replacedCleanup.resolve(undefined);
+      await aborting;
+      return 1;
+    });
+    expect(await settledPlain(replacedTarget)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(replacedSoon).toBe(false);
+    expect(replacedLog).toStrictEqual(['old:aborted', 'new:aborted', 'old:cleanup end']);
   });
 
   it('[task-map:6] an abort of the signal of whenEmpty rejects only the wait', async () => {
