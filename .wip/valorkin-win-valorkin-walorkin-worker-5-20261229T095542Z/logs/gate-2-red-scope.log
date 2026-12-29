@@ -1,0 +1,8 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 12
+RED scope (DL-423): the approved red-files list was not read: GET https://api.github.com/repos/better-effect/effect/issues/2170/comments?per_page=100&page=1 failed: no answer within 30000 ms
+RED scope (Q42, Q43): files outside RED scope since 1431a7a:
+packages/tools/lint-api/tsconfig.json
+packages/tools/lint-api/tsconfig.lib.json
+A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.
+red-scope: the stub shape is not checked: the branch has GREEN commits before 1431a7a4.
+[ELIFECYCLE] Command failed with exit code 1.
