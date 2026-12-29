@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T180119Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "accept-a-test-dispute",
+  "summary": "Accepted the dispute: the generated-paths list, case [ZNS-4074-1] and tsconfig reference are back beside main's lint-rules entries, main is merged, and both specs pass. Handed to red review.",
+  "verification": "Compared behavior before and after: read the repaired spec and tsconfig.spec.json; the case and its three paths are as the dispute states, and no file matches tools/scripts/**/generated-paths*. inputs/test-report-r1.md at 7c7752731b: ze-factory-no-tool-scripts 13 tests 0 failed, generated-paths-wiring 3 tests 0 failed. The tools-repo-checks typecheck and lint logs show exit 0. No public interface changed by this repair.",
+  "effects": [
+    { "kind": "push" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute-accepted",
+      "bodyFile": "bodies/dispute-accepted.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "red", "to": "red-review", "row": "dispute-accept" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/red/accept-a-test-dispute.md",
+        "missing": "Which sha the dispute accepted marker takes when an earlier run made the repair commit. Used the pushed head of this run and named the repair commit in the body."
+      }
+    ]
+  }
+}

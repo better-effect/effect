@@ -1,0 +1,12 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 6
+RED scope (DL-423): allowed by the approved red-files list of #4074:
+packages/tools/generated-paths/package.json
+packages/tools/generated-paths/project.json
+packages/tools/generated-paths/rstest.config.ts
+packages/tools/generated-paths/tsconfig.json
+packages/tools/generated-paths/tsconfig.lib.json
+packages/tools/generated-paths/tsconfig.spec.json
+packages/tools/repo-checks/tsconfig.spec.json
+tools/project.json
+RED scope (Q42, Q43): all files changed since 7c77527 are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before 7c775273.
