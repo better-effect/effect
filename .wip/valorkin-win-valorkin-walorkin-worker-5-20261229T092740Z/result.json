@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T092740Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 16: G20 done with 39 pairs (#5439, #5440). Pairs 790, 816 and 819 split into G26 with a new lint issue and dedup issue. 13 groups stay open. No repository change.",
+  "effects": [
+    { "kind": "file-issue", "id": "lint26", "title": "feat(lint): local/no-shared-copy covers three more ze-factory domain helpers", "bodyFile": "bodies/lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "dedup26", "title": "refactor(tools): work-order and worktrees share the input-file, name-test and lock helpers", "bodyFile": "bodies/dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/notice-lint.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/notice-dedup.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g26.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/questions/follow-up-work.md"],
+    "offPath": []
+  }
+}
