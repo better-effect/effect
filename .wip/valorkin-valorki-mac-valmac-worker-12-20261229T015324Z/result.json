@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261229T015324Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "implement-a-change",
+  "summary": "The G02 ownership check cannot be completed from the available snapshots without guessing.",
+  "cause": "environment: the approved plan requires comparing both spans at index commit 322abd13931505b300ab5a53a3ee2490dfd0bf25. The worker work order assigns all Git operations to the director, and none of the allowed requests can provide those historical source spans.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/issue.md",
+        "missing": "Source snapshots at the plan's index commit are needed to identify exact G02 pair ownership; only the current worktree is available to this worker."
+      }
+    ]
+  }
+}
