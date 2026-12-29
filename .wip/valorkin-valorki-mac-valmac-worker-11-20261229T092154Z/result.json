@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261229T092154Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "implement-a-change",
+  "summary": "The round 3 tracker read returned the same truncated #2812 comments input and still omitted the exact G01 record required for the retention copy. Batch 12 cannot safely proceed from the available evidence.",
+  "cause": "environment: the tracker input refresh repeated the truncated comments list and did not provide the required G01 comment body.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
