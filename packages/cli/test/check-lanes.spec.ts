@@ -175,15 +175,21 @@ describe('the lane runner', () => {
   });
 
   it('[LN-04] a lane that rejects rejects the run', async () => {
+    const running = Promise.withResolvers<AbortSignal>();
     const lanes = [
       laneOf('eslint', async () => {
-        await Promise.resolve();
+        await running.promise;
         return panic(new Error('lint broke'));
       }),
-      counted('tsc', []),
+      laneOf('tsc', async (signal, untilAborted) => {
+        running.resolve(signal);
+        await untilAborted();
+        return outcome('tsc');
+      }),
     ];
 
     expect(await refusal(runLanes(lanes, fakeContext()))).toBe('lint broke');
+    expect((await running.promise).aborted).toBe(true);
   });
 
   it(

@@ -119,7 +119,7 @@ const fileless = (
 ): CheckFinding => ({ rule: `tsc/TS${String(code)}`, file: config, message: `${text} ${next}` });
 
 const failed = (config: string, reason: string, output?: string): CheckFinding => {
-  const first = output === undefined ? '' : ` First output line: ${output}`;
+  const first = output === undefined ? '' : ` First output line: ${output}.`;
   return {
     rule: 'tsc/failed',
     file: config,
