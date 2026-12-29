@@ -119,8 +119,8 @@ describe('init policies', () => {
       const target = `${CWD}/${path}`;
       const report = worldJSON(world, 'be-migration/report.json');
       expect(result).toBe(0);
-      expect(world.files.get(target)).toContain('export const network');
-      expect(world.files.get(target)).toContain('export const database');
+      expect(world.files.get(target) ?? '').toContain('export const network');
+      expect(world.files.get(target) ?? '').toContain('export const database');
       expect(world.writes.filter((written) => written === target)).toStrictEqual([target]);
       expect(record(world).notes).toContain(`init: policies = ${expected} (written)`);
       expect(report).toMatchObject({ generated: { policies: expected } });

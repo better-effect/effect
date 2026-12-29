@@ -155,7 +155,7 @@ function isPlainJSON(text: string | undefined): boolean {
 const sorted = (paths: readonly string[]): readonly string[] => paths.toSorted();
 
 describe('[upgrade-format] with fake ports', () => {
-  it('[upgrade-format] [regression] formats the union of changed files once before check, then the report files', async () => {
+  it('[upgrade-format] formats the union of changed files once before check, then the report files', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
     const code = await valueOfOp(

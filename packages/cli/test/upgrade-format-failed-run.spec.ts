@@ -39,7 +39,7 @@ function isPlainJSON(text: string | undefined): boolean {
 }
 
 describe('[upgrade-format-failrun] a failed run with fake ports', () => {
-  it('[upgrade-format-failrun] [regression] formats the written files, then upgrade.json after it was written', async () => {
+  it('[upgrade-format-failrun] formats the written files, then upgrade.json after it was written', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
     const code = await valueOfOp(
