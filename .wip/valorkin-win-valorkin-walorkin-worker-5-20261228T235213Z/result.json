@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261228T235213Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 2 of the research of #2812: group comments for G06, G16, G23 and G24, each with a lint issue and a dedup issue, and the new group table. 12 groups are done and 12 stay open. No file of the repository changed.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "file-issue", "id": "g06-lint", "title": "feat(lint): a repository rule reports table rows that repeat the same builder fields", "bodyFile": "bodies/g06-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g06-dedup", "title": "refactor(lint): table rows take their shared fields from one home", "bodyFile": "bodies/g06-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "file-issue", "id": "g16-lint", "title": "feat(lint): a repository rule reports a second copy of the ending record step in core", "bodyFile": "bodies/g16-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g16-dedup", "title": "refactor(core): the group combinators share their ending records", "bodyFile": "bodies/g16-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "file-issue", "id": "g23-lint", "title": "feat(lint): a repository rule reports a hand-computed line start in a lint rule", "bodyFile": "bodies/g23-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g23-dedup", "title": "refactor(lint): fixers compute positions and edits through the kit", "bodyFile": "bodies/g23-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "file-issue", "id": "g24-lint", "title": "feat(lint): local/no-constant-copy also reports a copy of a shared table or list", "bodyFile": "bodies/g24-lint.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "g24-dedup", "title": "refactor(tools): each shared table and word list is declared once", "bodyFile": "bodies/g24-dedup.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
