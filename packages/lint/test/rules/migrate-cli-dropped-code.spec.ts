@@ -521,6 +521,11 @@ const invalid: readonly InvalidCase[] = [
     lines(COMMAND_IMPORT, "const app = Command.make('app', { ...shared }, () => {});"),
   ),
   unsupported(
+    '[migrate-cli][MC-09] a config value that is not a flag keeps the tree',
+    'other',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', { extra: other }, () => {});"),
+  ),
+  unsupported(
     '[migrate-cli][MC-18] a spread in the run options keeps the tree',
     '...extra',
     lines(
