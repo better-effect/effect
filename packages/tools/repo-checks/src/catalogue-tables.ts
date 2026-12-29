@@ -315,8 +315,8 @@ function renderBlocks(matrix: string, file: string): Answer<Readonly<Record<stri
   if (messages.kind !== 'ok') return messages;
   const auditRows = audit.value.map((row) => [row.guarantee, row.compiler, row.lint, row.test]);
   return ok({
-    [AUDIT]: `\n${renderTable(['Guarantee', 'Compiler', 'Lint', 'Test'], auditRows)}\n`,
-    [RULES]: `\n${renderTable(['Rule', 'Message', 'Severity', 'What', 'Fix'], messages.value)}\n`,
+    [AUDIT]: `\n\n${renderTable(['Guarantee', 'Compiler', 'Lint', 'Test'], auditRows)}\n\n`,
+    [RULES]: `\n\n${renderTable(['Rule', 'Message', 'Severity', 'What', 'Fix'], messages.value)}\n\n`,
   });
 }
 
