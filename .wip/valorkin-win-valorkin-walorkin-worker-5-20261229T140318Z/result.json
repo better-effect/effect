@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T140318Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 32: reposts G03, G18 and G10 unchanged for retention, records G02 pairs 295, 298 and 301-310, and posts the new group table. 15 pairs of G02 stay pending. No swap, no repository change.",
+  "verification": "Read the issue plan, the batch 31 table and progress, the comments of G03, G18 and G10, linked-issues.json, and both spans of pairs 295, 298 and 301-310 in the worktree at 0c66c816. No spec or target was run.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
