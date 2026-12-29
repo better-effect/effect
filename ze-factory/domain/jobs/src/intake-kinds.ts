@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { WAIT_LABEL, claimRef, pullsByIssue } from '@better-effect/tools-pick';
+import { firstLineOf } from '@better-effect/zf-job-contract';
 import { LEASE_MS, WORK_STATE_NAMES, tried } from '@better-effect/zf-model';
 import type { Board, IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
@@ -15,7 +16,6 @@ import { EVENT_LABEL, holderOf, parseMarker } from '@better-effect/zf-process-ru
 import { holdsCheckCommand, kindTargetOf, waitsForPerson } from './intake-signs.ts';
 import type { KindTarget } from './intake-signs.ts';
 import { ERROR_MAX, FAILED_IN_ROW, PLAN_LABEL, itemsRead } from './intake-take.ts';
-import { firstLineOf } from './intake-text.ts';
 
 export const KINDS_PER_PASS = 20;
 

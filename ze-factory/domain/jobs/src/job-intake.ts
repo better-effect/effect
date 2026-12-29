@@ -15,9 +15,10 @@ import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { IntakeLimits } from '@better-effect/zf-process-rules';
 import type { BoardSource, Log } from '@better-effect/zf-ports';
 import type { IntakeDeferred, IntakeSkipped, IntakeTake, IntakeTaken } from './intake-types.ts';
-import { firstLineOf, oneLineOf } from './intake-text.ts';
+import { firstLineOf, oneLineOf } from '@better-effect/zf-job-contract';
 
-export const INTAKE_FILE = 'inputs/intake.json';
+export const INTAKE_NAME = 'intake.json';
+export const INTAKE_FILE = `inputs/${INTAKE_NAME}`;
 export const INTAKE_STAGE = 'plan';
 export const CANDIDATE_MAX = 40;
 export const UNPRIORITIZED_MAX = 40;
