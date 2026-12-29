@@ -1,0 +1,3 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 5
+RED scope (Q42, Q43): all files changed since 8f18127 are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before 8f18127f.
