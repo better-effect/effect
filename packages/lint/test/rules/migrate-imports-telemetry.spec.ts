@@ -323,10 +323,19 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[OTI-25] a computed access on the NodeSdk namespace is reported as a use of the module',
+    name: '[OTI-25] a computed access with a literal key on the NodeSdk namespace is reported as its member',
     code: lines(
       "import * as NodeSdk from '@effect/opentelemetry/NodeSdk';",
       "export const layer = NodeSdk['layer'];",
+    ),
+    errors: [nodeSDKLayer],
+    output: null,
+  },
+  {
+    name: '[CME-28] [regression] a computed access with a name that is no literal is reported as a use of the module',
+    code: lines(
+      "import * as NodeSdk from '@effect/opentelemetry/NodeSdk';",
+      'export const layer = NodeSdk[name];',
     ),
     errors: [nodeSDKModule],
     output: null,

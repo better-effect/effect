@@ -8,7 +8,7 @@ export interface BuiltResult {
   readonly payload: NodeRecord | undefined;
 }
 
-const PAYLOAD_KEYS: ReadonlyMap<string, string> = new Map([
+export const PAYLOAD_KEYS: ReadonlyMap<string, string> = new Map([
   ['failure', 'error'],
   ['defect', 'defect'],
   ['aborted', 'reason'],

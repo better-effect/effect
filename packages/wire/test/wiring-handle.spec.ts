@@ -127,7 +127,11 @@ describe('wire/wiring-handle', () => {
   });
 
   it('[WH-03] the named defaults are lazy and retry a failed build', () => {
-    expect(WIRE_DEFAULTS).toEqual({ eager: false, onBuildFailure: 'retry' });
+    expect(WIRE_DEFAULTS).toEqual({
+      eager: false,
+      onBuildFailure: 'retry',
+      backgroundDeadline: 30_000,
+    });
   });
 
   it('[WH-04] the built flag is true only while a completed build is current', async () => {

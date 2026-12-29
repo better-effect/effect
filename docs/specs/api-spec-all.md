@@ -6992,6 +6992,13 @@ export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
+  /**
+   * The host's sink for detached work: `waitUntil(op)` of the op context hands it the promise of the
+   * work. `Wiring.waitUntil` of `@better-effect/wire` is one. Without a sink, `run` waits for the work.
+   */
+  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The signal of detached work that a host sink takes (`Wiring.shutdown`): it aborts when the host stops. */
+  readonly shutdown?: AbortSignal;
 }
 
 /**
@@ -9635,7 +9642,7 @@ A policy is a plain function `(info) => delayMs | undefined` (CONVENTIONS "polic
 | Repeating an op | `repeat`, `RepeatOptions` | G2 §5.1, ⚑ D-52 |
 | Policies | `Policy`, `PolicyInfo`, `exponential`, `ExponentialOptions`, `jitter`, `maxElapsed`, `Spacing` | G2 §5.1, PT-20, ⚑ D-52 |
 | Failover across deps | `fallback`, `FallbackStep`, `FallbackOptions`, `StepDeps`, `StepUnavailable`, `ProvidedBy`, `ProvidedByAll`, `FactoryFailure` | N-C09-01, ⚑ D-52 |
-| Observing attempts | `AttemptEvent`, `AttemptPosition` (`onAttempt` option) | ⚑ D-52, G2 RT-03 |
+| Observing attempts | `AttemptEvent`, `AttemptPosition` (`onAttempt` option) | DL-375, G2 RT-03 |
 
 ### What the package does not own
 
@@ -9697,8 +9704,8 @@ flowchart TD
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
 | `RepeatOptions` | type | `{ times?, delay? \| policy?, until?, onAttempt? }` | stable | 1 (C08:1220) | S-schedule-02, S-schedule-09 | 5 |
-| `AttemptEvent` | type | Union of `start` / `ok` / `failure` / `defect` / `aborted` events with position, `duration` and `delay` in ms | stable | 6 (C09:28, C09:30, C09:31, C09:32, C09:33, C11:253) | S-schedule-16 | 6 |
-| `AttemptPosition` | type | `{ attempt, step, stepAttempt }` | stable | 0 | S-schedule-16 | 6 |
+| `AttemptEvent` | type | Union of `start` / `ok` / `failure` / `defect` / `aborted` events, each with a nested `position`; end events have `duration`, and `ok` and `failure` have `delay`, in ms | stable | 6 (C09:28, C09:30, C09:31, C09:32, C09:33, C11:253) | S-schedule-16 | 6 |
+| `AttemptPosition` | type | `{ attempt, step, stepAttempt }`, the `position` of every `AttemptEvent` | stable | 0 | S-schedule-16 | 6 |
 | `FallbackStep` | type | `{ deps?, times?, delay? \| policy?, retryOnError?, retryIf? }` | beta | 1 (C09:23) | S-schedule-13 | 3 |
 | `FallbackOptions` | type | `{ onAttempt? }` | beta | 0 | S-schedule-16 | 6 |
 | `StepDeps` | type | Partial deps object or `(signal) => Promise<Partial<R>>` | beta | 0 | S-schedule-15 | 1 |
@@ -9832,7 +9839,7 @@ export declare function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Poli
 // 2. Attempt events (observability hook shared by retry, repeat and fallback)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Position of a run. All counters start at 1 except `step`, which is an index (⚑ D-52 / Q-B-coreother02-07). */
+/** Position of a run. All counters start at 1 except `step`, which is an index (DL-375). */
 export interface AttemptPosition {
   /** Run number across the whole call (1 for the first run). */
   readonly attempt: number;
@@ -9845,15 +9852,15 @@ export interface AttemptPosition {
 /**
  * One event per run start and exactly one end event per started run, in order.
  * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Result` (D-01).
- * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
- * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
+ * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (DL-375).
+ * An abort is its own event, never a failure (DL-375).
  */
 export type AttemptEvent<A, E> =
-  | (AttemptPosition & { readonly kind: "start" })
-  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly duration: number })
-  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly duration: number });
+  | { readonly kind: "start"; readonly position: AttemptPosition }
+  | { readonly kind: "ok"; readonly position: AttemptPosition; readonly value: A; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "failure"; readonly position: AttemptPosition; readonly error: E; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "defect"; readonly position: AttemptPosition; readonly defect: unknown; readonly duration: number }
+  | { readonly kind: "aborted"; readonly position: AttemptPosition; readonly reason: unknown; readonly duration: number };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. retry
@@ -10200,7 +10207,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Attempt events
 
-- **S-schedule-16** `onAttempt(event)` is called synchronously: one `start` before each run and exactly one end event after it (`ok`, `failure`, `defect` or `aborted`, mirroring `settle`, ⚑ D-01), in order and never replayed. Every event carries `attempt` (overall, from 1), `step` (index, 0 for `retry` / `repeat`) and `stepAttempt` (from 1 inside the step) (⚑ D-52 / Q-B-coreother02-07). End events carry `duration` (non-negative ms, on the run's clock); `ok` and `failure` carry `delay`, the wait before the next run or `undefined` when none follows (⚑ D-52 / Q-C01-03). An abort is its own `aborted` event with the reason, never a `failure` (⚑ D-52 / Q-B-coreother02-09). A defect is a `defect` event (⚑ Q-API-schedule-07). A callback that throws does not change the outcome and still receives the matching end event; the thrown value is dropped (⚑ D-41: no ambient logger; ⚑ Q-API-schedule-05). The op body never sees these numbers. B-ids: B-ExecutionPlan-coreother02-02, B-ExecutionPlan-coreother02-03, B-ExecutionPlan-coreother02-04, B-ExecutionPlan-coreother02-05, B-ExecutionPlan-coreother02-07, B-ExecutionPlan-coreother02-09 (re-based).
+- **S-schedule-16** `onAttempt(event)` is called synchronously: one `start` before each run and exactly one end event after it (`ok`, `failure`, `defect` or `aborted`, mirroring `settle`, ⚑ D-01), in order and never replayed. Every event carries `position`, a nested `AttemptPosition` with `attempt` (overall, from 1), `step` (index, 0 for `retry` / `repeat`) and `stepAttempt` (from 1 inside the step) (DL-375). End events carry `duration` (non-negative ms, on the run's clock); `ok` and `failure` carry `delay`, the wait before the next run or `undefined` when none follows (DL-375). An abort is its own `aborted` event with the reason, never a `failure` (DL-375). A defect is a `defect` event (DL-375). A callback that throws does not change the outcome and still receives the matching end event; the thrown value is dropped (DL-375). The op body never sees these numbers. B-ids: B-ExecutionPlan-coreother02-02, B-ExecutionPlan-coreother02-03, B-ExecutionPlan-coreother02-04, B-ExecutionPlan-coreother02-05, B-ExecutionPlan-coreother02-07, B-ExecutionPlan-coreother02-09 (re-based).
 
 ### Background loops
 
@@ -10354,7 +10361,7 @@ export const answer = (prompt: string, log: Log) =>
     { deps: { model: primary }, times: 2, policy: exponential({ base: 250 }) },
     { deps: { model: backup } },
   ], {
-    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.step, attempt: e.stepAttempt }); },
+    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.position.step, attempt: e.position.stepAttempt }); },
   });
 // `answer(p, log)` needs no `model` dep: every step provides one
 ```
@@ -14209,7 +14216,7 @@ The composition root and the values that live longer than one run:
 | Build the app's deps once, on first use, with typed build failures; dispose them in reverse order | `wire` | Layer (all constructors), ManagedRuntime, Layer#launch |
 | One value built on first use, retried after a failed build, refreshed in place (a token, a client) | `lazy` | LayerRef, RcRef, Resource, ScopedRef, Effect#cached (deps case) |
 | One shared, leased value per key (per-tenant clients) | `keyed` | LayerMap, RcMap, ScopedCache |
-| Work that outlives the op that starts it | `deps.background` (a member of `wire`'s result) | detached forks (⚑ D-05) |
+| Work that outlives the op that starts it | `waitUntil(op)`, taken by `Wiring.waitUntil` | detached forks (DL-102, DL-547) |
 
 ### What the package does not own
 
@@ -14222,7 +14229,7 @@ The composition root and the values that live longer than one run:
 | Memoising op results by key | `@better-effect/cache` (`memo`, `batch`) | `memo` for results; `keyed` is for resources with a lifetime and leases (CONVENTIONS: ScopedCache → `keyed`) |
 | Spans and metrics | `@better-effect/opentelemetry` | `withSpan('name', op)`; `wire(…, { trace: true })` wraps each build in `withSpan('wire.build <key>', …)` (S-wire-06) |
 | Process lifecycle (signals, exit codes) | The process-main recipe R-15, `airlocks/main.ts` (no package, DL-05; behaviour ⚑ D-25) | The recipe aborts the root signal, awaits runs, then disposes the wiring |
-| Host keep-alive (`waitUntil`) | Inbound airlock recipes (DL-05) | The Workers recipe R-16 and the Lambda recipe R-17 hand `task.done` to the host |
+| Host keep-alive (`waitUntil`) | Inbound airlock recipes (DL-05) | The Workers recipe R-16 and the Lambda recipe R-17 pass the host's `waitUntil` to `run` |
 
 ### Runtime floor
 
@@ -14238,10 +14245,10 @@ sequenceDiagram
     W->>F: start all in parallel, a read of an unbuilt key parks the factory
     F-->>W: values, or fail(e) / throw (dispose built ones, report failure or defect, cache nothing)
   end
-  W-->>H: Result { kind: ok, value: deps + background } (shared by later runs)
+  W-->>H: Result { kind: ok, value: deps } (shared by later runs)
   H->>H: run(op, deps, { signal })
   H->>W: waitUntil(op) (outlives the request)
-  Note over H,W: shutdown, dispose the wiring: drain background, then dispose values in reverse build order
+  Note over H,W: shutdown, dispose the wiring: drain detached work, then dispose values in reverse build order
 ```
 
 ## 2. Public surface
@@ -14250,28 +14257,28 @@ sequenceDiagram
 
 | Export | Kind | One-line contract | Stability (CC-11) | Upstream rows it replaces (count; §7) | B-ids (via S-rules) |
 |---|---|---|---|---|---|
-| `wire` | function | `wire(factories, options?)` → `Wiring`: an op that resolves to `deps & { background }` and is `AsyncDisposable`; lazy (built on first run) or `eager`, shared, parallel, typed build failures, a failed build not kept (`onBuildFailure`), reverse disposal (DL-32, DL-61) | stable; the call form is ⚑ Q-API-wire-10 | 28 (+24 that use it): Layer, ManagedRuntime, Logger#layer, index#Layer, HTTP layer constructors (the AI, SQL and RPC client rows are recipes since DL-05) | 17 (S-wire-01…08) |
+| `wire` | function | `wire(factories, options?)` → `Wiring`: an op that resolves to `deps` and is `AsyncDisposable`; lazy (built on first run) or `eager`, shared, parallel, typed build failures, a failed build not kept (`onBuildFailure`), reverse disposal (DL-32, DL-61) | stable; the call form is ⚑ Q-API-wire-10 | 28 (+24 that use it): Layer, ManagedRuntime, Logger#layer, index#Layer, HTTP layer constructors (the AI, SQL and RPC client rows are recipes since DL-05) | 17 (S-wire-01…08) |
 | `lazy` | function | `lazy((ctx) => value, { idleTtl? })` → a handle that is an op, with the ops `lease` and `refresh`, and `invalidate()`; shared build, typed build failures through `FactoryContext<E>`, failures not cached (DL-61; ⚑ Q-API-wire-12) | stable (G2 B-05); `idleTtl`, `lease`, `refresh` beta (N-C09-05, N-C10-04) | 26 (+1): LayerRef, RcRef, Resource, ScopedRef, ManagedRuntime pages, EntityResource, Effect#cached | 36 (S-wire-09…17) |
 | `keyed` | function | `keyed((key, ctx) => value, { capacity?, idleTtl?, ttl?, eager? })` → `get(key)` op giving a `Lease`; the factory's typed failures join `KeyedAtCapacity` (DL-61) | beta (N-C09-04, N-C10-03) | 17: LayerMap, RcMap, ScopedCache | 68 (S-wire-18…28) |
 | `KeyedAtCapacity` | class (`NamedError`) | Typed failure of `keyed.get`/`refresh` when every entry is leased | beta | — (new, N-C10-03) | B-RcMap-coreconc03-17 (S-wire-24) |
-| `WIRE_DEFAULTS` | const | Named defaults (CC-15): background capacity and deadline, lease drain deadline, keyed capacity and idle TTL, lazy idle TTL, `eager` (false), `onBuildFailure` (`'retry'`) | beta | — | — |
+| `WIRE_DEFAULTS` | const | Named defaults (CC-15): background deadline, lease drain deadline, keyed capacity and idle TTL, lazy idle TTL, `eager` (false), `onBuildFailure` (`'retry'`) | beta | — | — |
 
 9 statements are listed under "Not covered (why)" in §4.
 
-### 2.2 Type-only exports (24)
+### 2.2 Type-only exports (22)
 
-`ErrorReporter`, `FactoryContext`, `FactoryRecord`, `Wired`, `InputOf`, `BadInputs`, `FactoryError`, `BuildError`, `Wiring`, `Factories`, `WireOptions`, `BackgroundOptions`, `Background`, `WireExtras`, `WiredDeps`, `WireInputError`, `WireResult`, `Lease`, `HandleOptions`, `LazyOptions`, `Lazy`, `KeyedAtCapacityFields`, `KeyedOptions`, `Keyed`.
+`ErrorReporter`, `FactoryContext`, `FactoryRecord`, `Wired`, `InputOf`, `BadInputs`, `FactoryError`, `BuildError`, `Wiring`, `Factories`, `WireOptions`, `BackgroundOptions`, `WiredDeps`, `WireInputError`, `WireResult`, `Lease`, `HandleOptions`, `LazyOptions`, `Lazy`, `KeyedAtCapacityFields`, `KeyedOptions`, `Keyed`.
 
 ### 2.3 Export budget
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
 | Runtime exports | G2 §5.1 (`wire`, `lazy`) + N-C09-04 (`keyed`) + N-C10-03 (its failure) + CC-15 (one defaults object) = 5 | 5 | on budget |
-| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 24 | if types count: keep `Factories`, `FactoryContext`, `Wiring`, `WiredDeps`, `Background`, `Lease`, `Lazy`, `Keyed`, `*Options` (11); the 13 helper types stay undeclared-exported (still visible in hovers) |
+| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 22 | if types count: keep `Factories`, `FactoryContext`, `Wiring`, `WiredDeps`, `Lease`, `Lazy`, `Keyed`, `*Options` (10); the 12 helper types stay undeclared-exported (still visible in hovers) |
 
 ## 3. Signatures
 
-Exact declarations; the same text is `phase2/api/wire.d.ts`. Imports from `core.d.ts`: `Clock`, `Op`, `Resource`, `Task`, `TaggedError`.
+Exact declarations; the same text is `phase2/api/wire.d.ts`. Imports from `core.d.ts`: `Clock`, `Op`, `Resource`, `Result`, `TaggedError`.
 
 Since the propagation pass (DL-32) `wire` returns a `Wiring` at once, not a promise: `await using app = wire(map)` builds nothing, `await run(app, {}, { signal })` (or `await use(app)` inside an op) builds on first use and resolves to the deps. A factory declares a typed build failure on its second parameter, `ctx: FactoryContext<E>`, and raises it with `fail` or `use`.
 
@@ -14303,7 +14310,7 @@ Since the propagation pass (DL-32) `wire` returns a `Wiring` at once, not a prom
  * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
  */
 
-import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
+import type { Clock, Op, Resource, Result, NamedError } from "./core.js";
 // Pass 4: `lazy` and `keyed` take `FactoryContext<E>` (declared below) instead of a bare signal.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14312,8 +14319,7 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
 
 /**
  * Every default of this package, by name; durations are in ms. Values marked "proposed" are not decided.
- * - `backgroundCapacity`: running background tasks at most (⚑ D-05; 1 000 proposed).
- * - `backgroundDeadline`: how long disposal waits for background tasks before aborting them (⚑ D-05; 30 000 proposed).
+ * - `backgroundDeadline`: how long disposal waits for detached work before aborting it (DL-142, DL-505).
  * - `leaseDrainDeadline`: how long handle disposal waits for outstanding leases (⚑ D-40 / Q-B-coreconc02-09; 30 000 proposed).
  * - `keyedCapacity`: entries of a `keyed` handle (⚑ Q-API-wire-04; 1 000 proposed).
  * - `keyedIdleTtl`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
@@ -14322,7 +14328,6 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
  * - `onBuildFailure`: `'retry'`, a failed build is not kept (DL-61).
  */
 export declare const WIRE_DEFAULTS: {
-  readonly backgroundCapacity: 1000;
   readonly backgroundDeadline: 30000;
   readonly leaseDrainDeadline: 30000;
   readonly keyedCapacity: 1000;
@@ -14428,38 +14433,16 @@ export interface WireOptions {
    * ⚑ D-42). Default `false`.
    */
   readonly trace?: boolean;
-  /** The background scope (⚑ D-05). */
+  /** Detached work of the wiring (DL-102, DL-547). */
   readonly background?: BackgroundOptions;
   /** Errors from background tasks and late disposals. Default: `reportError` where present, else `console.error`. */
   readonly onError?: ErrorReporter;
 }
 
-/** Options of the background scope (⚑ D-05 / Q-C08-04). */
+/** Options for detached work (DL-505, DL-547). */
 export interface BackgroundOptions {
-  /** Running tasks at most. Default `WIRE_DEFAULTS.backgroundCapacity`. */
-  readonly capacity?: number;
-  /** Ms that disposal waits before aborting the tasks still running. Default `WIRE_DEFAULTS.backgroundDeadline`. */
+  /** Ms, 0 or more, that disposal waits before it aborts the work still running; `Infinity` waits for all of it. Default `WIRE_DEFAULTS.backgroundDeadline`. */
   readonly deadline?: number;
-}
-
-/**
- * Application-lifetime scope owned by the composition root: work that must outlive the op that
- * starts it ("respond now, finish later"). Internal since 1 Dec (DL-102): user code reaches it
- * only through `waitUntil(op)` on the op context; its capacity and shutdown deadline are the
- * named defaults below.
- *
- * - `spawn` runs the op with the wired deps and the background scope's own signal; aborting
- *   the op that called `spawn` does not abort the task.
- * - A task's typed failure or defect goes to `onError` and to its `done`; it never aborts
- *   other tasks (the background scope is not fail-fast).
- * - At capacity, `spawn` starts nothing and `done` resolves `aborted` with a `DOMException`
- *   named `QuotaExceededError` (⚑ Q-API-wire-05).
- * - An inbound airlock recipe hands `task.done` to the host's `waitUntil`.
- */
-export interface Background<R = {}> {
-  spawn<A, E>(op: Op<A, E, R>, options?: { readonly key?: PropertyKey }): Task<A, E>;
-  /** Tasks still running. */
-  readonly size: number;
 }
 
 /** The deps object a wiring builds: the built values. Disposal is on the `Wiring` handle.
@@ -14483,6 +14466,14 @@ export type WiredDeps<F> = Wired<F>;
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
   readonly built: boolean;
+  /**
+   * Takes detached work and never refuses it (DL-505, DL-547). A host passes it to each run with
+   * `shutdown`: `run(handler, built.value, { signal, waitUntil: app.waitUntil, shutdown: app.shutdown })`.
+   * Each error of the work goes to `onError` once.
+   */
+  readonly waitUntil: (work: Promise<Result<unknown, unknown>>) => void;
+  /** The signal of detached work. It aborts when the deadline of the disposal passes, or when the drain ends (DL-142, DL-505). */
+  readonly shutdown: AbortSignal;
 }
 
 /** What a call with a bad map returns instead of a wiring; running or disposing it is a type error naming the keys. */
@@ -14518,8 +14509,9 @@ export type WireResult<F> = [BadInputs<F> | Extract<keyof F, "background">] exte
  *   arrive, and nothing is cached: the next run builds again (B-05; DL-61 `onBuildFailure`,
  *   default `'retry'`; with `'keep'` the failed result is kept instead).
  * - Cleanup: a value that is `AsyncDisposable` or `Disposable` is disposed when the wiring is
- *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Background
- *   tasks are drained first. Disposing a wiring that never built disposes nothing.
+ *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Detached
+ *   work is drained first, up to `background.deadline`; the owner of the wiring awaits the disposal,
+ *   not a detached task (#5476). Disposing a wiring that never built disposes nothing.
  * - A cycle, or a read of an unbuilt key after the factory's first `await`, is a defect
  *   (`TypeError` naming the keys).
  * - Fail-fast boot of a long-running server: `wire(map, { eager: true })` and one
@@ -14717,7 +14709,6 @@ The compiler cannot infer a chain of unannotated factories (`db: ({ config }) =>
 - An unannotated input read is an error (declare it or use `satisfies Factories<…>`).
 - `background` is a reserved key. A wiring is an op: it runs with `run` or `use`, and its typed build failures must be declared by an op that uses it; the wiring is not the deps (passing it where deps are expected is an error); disposal is on the wiring, not on the built deps.
 - A factory's `fail` takes only the failure its `FactoryContext<E>` declares; a factory without a context annotation declares none.
-- An op spawned on `background` may require any wired dep (`Background<{ mailer: Mailer }>` accepts the full deps).
 - `lease.value` (removed by DL-110: a lease hands back the resource itself) (not `lease.deps`); `Lease<T>` is core's `Resource<T>`.
 - `keyed.get` is `Op<Lease<V>, KeyedAtCapacity, {}>`: the caller must declare `KeyedAtCapacity` or `recover` it. No per-call deps, no `preload`; keys built at startup are listed in `eager` (DL-67, Q-P3-40 closed 30 Nov).
 
@@ -14744,17 +14735,17 @@ Rules are numbered S-wire-nn. "Tested by" lists the behaviour statements (B-ids)
   - ⚑ D-40 / Q-B-coreconc02-06; DL-61 (30 Nov): Q-P3-30 closed (a failed build is not kept); Q-API-wire-11 closed (`lazy` and `keyed` have typed failures too) (recommended, not decided).
   - Decided: DL-32 decided 29 Nov evening: lazy, shared, parallel, typed build failures (Q-C09-04 closed: yes), reverse close.
   - Tested by: B-Layer-coreconc02-{02, 06, 07}; B-wire-misc02-03. Of these, written as open (assumed answer, matches this rule): B-Layer-coreconc02-02; B-wire-misc02-03.
-- **S-wire-05** **Abort during the build; cold-start deadline.** The build runs for the runs that wait for it. A caller whose signal aborts leaves only its own wait (it ends `aborted` with its reason); the shared build continues for the others. When the last waiting caller has left, or the wiring is disposed, the build is abandoned: every factory's `ctx.signal` aborts, factories that ignore it are not awaited, what was built (and what arrives later) is disposed, and nothing is cached. A cold-start deadline is therefore the signal given to the first run of the wiring.
+- **S-wire-05** **Abort during the build; cold-start deadline.** The build runs for the runs that wait for it. A caller whose signal aborts leaves only its own wait (it ends `aborted` with its reason); the shared build continues for the others. When the last waiting caller has left, or the wiring is disposed, the build is abandoned: every factory's `ctx.signal` aborts, factories that ignore it are not awaited, what was built (and what arrives later) is disposed, and nothing is cached. When disposal abandons the build while detached work runs, the waiting runs end at once and what was built is disposed after that work (S-wire-07). A cold-start deadline is therefore the signal given to the first run of the wiring.
   - ⚑ D-40 / Q-B-coreconc02-06, Q-B-coreconc02-07 (recommended, not decided).
   - Decided: DL-32 decided 29 Nov evening: lazy, shared, parallel, typed build failures (Q-C09-04 closed: yes), reverse close.
   - Tested by: B-Layer-coreconc02-01. Of these, written as open (assumed answer, matches this rule): B-Layer-coreconc02-01.
 - **S-wire-06** **Build spans (opt-in).** With `trace: true`, each factory build runs as `withSpan('wire.build <key>', build)` from `@better-effect/opentelemetry` (the same span rules as every traced op: S-otel-01 … S-otel-04), so the span is the active parent while the factory runs and ends when that build settles (error status on throw). `wire` is called outside any run, so the parent is the active OpenTelemetry context at the call (or none); `wire` writes no span code of its own. Off by default (QG-09); `@better-effect/opentelemetry` is an optional peer, loaded only when `trace: true`.
   - ⚑ D-40 / Q-C09-05; D-42 (recommended, not decided).
   - Tested by: B-Layer-coreconc02-11. Of these, written as open (assumed answer, matches this rule): B-Layer-coreconc02-11.
-- **S-wire-07** **Background scope.** `waitUntil(op)` runs `op` with the wired deps on an application-lifetime scope: the op that called `spawn` can end or be aborted without affecting it. Failures and defects go to `onError` and to the task's `done`, never to sibling tasks. At `capacity` running tasks, `spawn` starts nothing and `done` resolves `aborted`. Disposal stops accepting, waits up to `deadline` ms, aborts what is still running and waits for its cleanup, then disposes the factory values.
-  - ⚑ D-05 / Q-C08-04; Q-API-wire-05 (recommended, not decided).
+- **S-wire-07** **Detached work.** `Wiring.waitUntil(work)` takes every task; `Wiring.shutdown` is the signal of the tasks. The host passes both to `run`. A result that is not `ok` goes to `onError`, never to sibling tasks. Disposal waits up to `deadline` ms, aborts what still runs, waits for its cleanup, then disposes the factory values. Work that arrives later gets an aborted signal (DL-505, DL-547).
+  - Decided: DL-505, DL-547.
   - Tested by: none yet (new; conformance statements to be written in the final behaviour pass).
-- **S-wire-08** **Disposal from awkward places.** Disposal may be started from inside an op that uses the deps, from a child it spawned, from another disposer of the same deps or while a factory still builds (that build then ends as abandoned, S-wire-05). It never waits for its own caller, so it cannot deadlock on itself; the edge (the process-main recipe R-15, `airlocks/main.ts`) aborts the root signal, awaits the runs, then disposes the wiring.
+- **S-wire-08** **Disposal from awkward places.** Disposal may be started from inside an op that uses the deps, from a child it spawned, from another disposer of the same deps or while a factory still builds (that build then ends as abandoned, S-wire-05). It never waits for its own caller, with one exception: a detached task that awaits the disposal of its own wiring waits for itself, because disposal waits for every task (S-wire-07). The owner of the wiring awaits the disposal. A detached task starts it and returns; with a finite `deadline` it may also race it with its own signal (#5476); the edge (the process-main recipe R-15, `airlocks/main.ts`) aborts the root signal, awaits the runs, then disposes the wiring.
   - ⚑ D-40 / Q-B-coreconc02-09 (recommended, not decided).
   - Tested by: B-ManagedRuntime-coreconc02-04. Of these, written as open (assumed answer, matches this rule): B-ManagedRuntime-coreconc02-04.
 - **S-wire-29** **Eager build for servers.** `wire(map, { eager: true })` starts the build when `wire` is called, not on the first run (DL-61). The wiring is still returned at once and builds the same way (once, shared, parallel, typed failures). The first run waits for that build and reports its result, so a long-running server writes `const built = await run(app)` at start and stops when it is not `ok` (fail-fast boot); the process-main recipe (R-15) does exactly that. A typed failure or a defect of an eager build that nobody has run yet is held for the first run and is not reported as an unhandled rejection. Default `false` (`WIRE_DEFAULTS.eager`): Lambda and edge workers stay lazy, so a cold start pays only for what the first request needs.
@@ -14871,7 +14862,6 @@ Wire form (⚑ D-24): `{ "name": "KeyedAtCapacity", "capacity": 50 }`.
 | `AbortError` `DOMException` | runs on a disposed `lazy`/`keyed` handle | a defect; `settle` reports `aborted` only when the run's own signal is aborted, otherwise `defect` (⚑ Q-API-wire-06) | Handle disposed |
 | Disposer error | `refresh` (old value's disposer), deps disposal, `clear()` (`AggregateError` when several) | defect | Cleanup threw (D-04 / Q-P01-06 (decided 30 Nov, DL-59)) |
 | Background errors | `onError` (default `reportError`, else `console.error`) | reported, never thrown | Idle/TTL expiry, eviction, abandoned builds, background tasks (⚑ D-40 / Q-B-coreconc03-06) |
-| `QuotaExceededError` `DOMException` | `waitUntil` | abort reason in `task.done` | Background scope at capacity (⚑ Q-API-wire-05) |
 
 ## 6. Examples
 
@@ -14882,8 +14872,8 @@ All snippets compile with the declarations (`sync-wire.examples.ts`); validator:
 ```ts reference
 const Signup = z.object({ email: z.string() });
 const signup = (input: unknown) =>
-  op<{ errors: DbError | ParseError; deps: { db: Db; background: Background<{ mailer: Mailer }> } }>("signup")(
-    async ({ use, deps, signal, fail }) => {
+  op<{ errors: DbError | ParseError; deps: { db: Db; mailer: Mailer } }>("signup")(
+    async ({ use, deps, signal, fail, waitUntil }) => {
       const { email } = await use(decode(Signup)(input));
       await deps.db.query("insert into users(email) values ($1)", [email], signal).catch((cause) => fail(new DbError({ cause })));
       waitUntil(
@@ -14906,7 +14896,7 @@ const toResponse = (error: DbError | ParseError): Response =>
 export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
-  const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
+  const outcome = await run(signup(await req.json()), built.value, { signal: req.signal, waitUntil: app.waitUntil, shutdown: app.shutdown });
   if (outcome.kind === "failure") return toResponse(outcome.error);
   return Response.json(unwrap(outcome), { status: 201 }); // a defect or an abort is thrown again; the platform answers
 }
@@ -15133,7 +15123,7 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 | Question | Recommended answer used here | What changes if decided otherwise |
 |---|---|---|
 | D-08 / Q-C09-04, Q-U-P02-33 (**Q-C09-04 closed 29 Nov evening: yes, DL-32**) | `wire` build failures are typed: the wiring is an op whose `E` is the union of the factories' declared failures; failures never cached | — (decided for `wire` on 29 Nov, and for `lazy` and `keyed` on 30 Nov, DL-61) |
-| ⚑ D-05 / Q-C08-04 (user-owned) | `waitUntil(op)` on a wire-owned scope, drained at disposal with a deadline | Option a: no `background` member, no `WIRE_DEFAULTS.background*`; S-wire-07 disappears. Option c: a core `spawnDetached` |
+| D-05 / Q-C08-04 (**closed, DL-547**) | `waitUntil(op)`, taken by `Wiring.waitUntil`, drained at disposal with a deadline | — |
 | ⚑ D-16 / Q-U-RB-01 (user-owned) | `lease.value` (removed by DL-110: a lease hands back the resource itself) (`Lease<T> = Resource<T>`) | `lease.deps`: `Lease` stops being `Resource`; 23 snippets change |
 | ⚑ D-40 (all sub-questions: Q-U-P02-29/30/34/35, Q-C09-05, Q-C11-05, Q-B-coreconc02-06/07/08, Q-B-coreconc03-05/06/07/08/12/13, Q-B-coreconc04-01) | **Lazy by default (decided, DL-32)**, read-discovered order, independent factories in parallel; disposables returned by factories; the build's signal comes from the runs that wait for it; opt-in `trace`; caller abort cancels only its wait; no `preload`; `keyed` idle TTL 0, LRU-idle eviction else `KeyedAtCapacity`, `ttl` by value, no per-call deps, `refresh(key)`; `onError` | Option c (declaration order): S-wire-02 becomes "in map order". Laziness itself is decided; an eager start for fail-fast boot is the `eager` option (DL-61, Q-P3-24 closed) |
 | ⚑ Q-B-coreconc02-09 | Disposal waits for leases up to a named deadline; the process-main recipe (R-15) aborts, awaits, disposes | No wait: B-RcMap-coreconc03-01 holds as written; `leaseDrainDeadline` goes |
@@ -15149,7 +15139,7 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 | **Q-API-wire-02** (new) | `keyed.get(key)` is an op (typed `KeyedAtCapacity`, signal from the run) | A promise `get(key, signal)` that rejects with the failure (a defect, not typed); 2 ledger snippets keep their spelling |
 | **Q-API-wire-03** (new) | No helper for values without `Symbol.asyncDispose`; recipe `Object.assign(value, { [Symbol.asyncDispose]: … })` or a factory returning a wrapper | A `withCleanup(value, dispose)` export (+1 runtime export) |
 | **Q-API-wire-04** (new) | `keyed` capacity default is a named finite value (1 000 proposed), in the spirit of D-15 (no silent unbounded default) | Default `Infinity`: `KeyedAtCapacity` only when asked for |
-| **Q-API-wire-05** (new) | Background at capacity: `spawn` starts nothing, `done` resolves `aborted` (`QuotaExceededError`), `onError` notified | `spawn` waits for room (needs a signal), or throws `RangeError` (a defect in the handler) |
+| **Q-API-wire-05** (**closed, DL-547**) | No capacity: `Wiring.waitUntil` takes every task | — |
 | **Q-API-wire-06** (new) | Calls on a disposed handle reject with an `AbortError` `DOMException`; R5 (Q-B-coreconc03-07) says they "settle aborted". Recommended (consistency pass, 29 Nov, not decided): keep the `AbortError` and read R5's wording as "rejects with `AbortError`; `aborted` during shutdown". Core S-core-12 now states the rule both specs use: `settle` reports `aborted` only when the run's own signal is aborted (shutdown aborts the root signal first, so calls then settle `aborted`); a call on a disposed handle from a run that is not aborted is a `defect` (a use-after-dispose bug, DL-27) | A named thrown error (`HandleDisposed`, still a defect) for clearer reports; or core classifies every `AbortError` as `aborted` (hides use-after-dispose bugs and breaks S-core-12) |
 | **Q-API-wire-07** (new) | `keyed.clear()` kept (beta): B-ScopedCache statements assume it and disposing the handle is terminal | Drop it: `for (const k of h.keys()) h.invalidate(k)` |
 | **Q-API-wire-08** (new) | No per-key `idleTtl` function | Allow `idleTtl: number \| ((key) => number)`; 2 statements become tests |
@@ -15164,7 +15154,7 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 - **BP-01 Read inputs in the parameter list.** Source type: our design (S-wire-02, run-time discovery). A factory that reads deps after its first `await` may hit an unbuilt key (a defect); destructuring in the parameter list is always safe and also gives the input type.
 - **BP-02 The wiring belongs at module level.** Source type: G2 RT-04 / B-05, DL-32, and platform semantics of warm serverless containers. One `wire(…)` per module instance gives one build per container; a wiring created per request builds per request. No `lazy(…)` around it is needed any more.
 - **BP-03 A failed cold start is retried by the next request.** Source type: DL-32 and G2 B-05. Check the kind of `await run(app)` to answer 503 while a dependency is down (a typed build failure tells which one); nothing is cached, so recovery is automatic. Caveat: with a lazy wiring a broken dependency shows on the first request, not at boot; a long-running server uses `{ eager: true }` (DL-61). Code migrated from Effect keeps Effect's behaviour with `onBuildFailure: 'keep'`.
-- **BP-04 Background work needs the host's keep-alive.** Source type: R5 D-05 and platform semantics of Workers/Lambda (work after the response may be frozen). On those hosts the inbound airlock recipe must hand `task.done` to `waitUntil`; on Node the deadline at disposal bounds shutdown.
+- **BP-04 Background work needs the host's keep-alive.** Source type: R5 D-05 and platform semantics of Workers/Lambda (work after the response may be frozen). On those hosts the inbound airlock recipe must pass the host's `waitUntil` to `run`; on Node the deadline at disposal bounds shutdown.
 - **BP-05 `keyed` is for things with a lifetime, `memo` for results.** Source type: CONVENTIONS (ScopedCache → `keyed`) and D-49. Clients, pools and sessions need leases and disposal; computed values need `memo`.
 - **BP-06 Leases that are never ended pin values.** Source type: our design (S-wire-12, S-wire-27) and platform semantics of `await using`. Always take leases with `await using`; disposal waits only up to `leaseDrainDeadline`, after which values are disposed under the holder.
 - **BP-07 Unannotated factory inputs are a compile error.** Source type: measured compiler behaviour (tsc 5.9.3 and 7.0.2, §3) and Q-API-wire-01. Teams with an `AppDeps` type write `satisfies Factories<AppDeps>` once; others annotate the factories that read deps.

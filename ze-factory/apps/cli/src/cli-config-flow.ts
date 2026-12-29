@@ -1,8 +1,7 @@
 import { isBoolean } from '@better-effect/kernel/guards';
 import { DEFAULT_FLOW, DEFAULT_READY_PLANS } from '@better-effect/zf-model';
 import type { FlowConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 type Switch = 'latestFirst' | 'startedFirst';
 type Limit = Exclude<keyof FlowConfig, Switch>;
