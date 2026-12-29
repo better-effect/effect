@@ -32,9 +32,8 @@ import {
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
-import { sampleSnapshot } from '@better-effect/zf-testkit';
+import { sampleSnapshot, valueOf } from '@better-effect/zf-testkit';
 import { itemMarkersOf } from '../src/marker-keys.ts';
-import { valueOf } from '../src/testkit/route-fixtures.ts';
 import { SAMPLE_RECORD, SAMPLE_STEPS } from '../src/testkit/trace-fixtures.ts';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);

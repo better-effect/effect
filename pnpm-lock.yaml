@@ -839,10 +839,6 @@ importers:
       '@better-effect/tools-plan-readers':
         specifier: workspace:*
         version: link:../plan-readers
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-readers:
     dependencies:
@@ -858,10 +854,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-shape:
     dependencies:
@@ -871,10 +863,6 @@ importers:
       '@better-effect/tools-plan-base-check':
         specifier: workspace:*
         version: link:../plan-base-check
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/pr-size:
     dependencies:

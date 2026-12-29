@@ -19,7 +19,7 @@ import {
   validatePacked,
 } from '../pack-offline.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 
 const PROJECT_JSON = path.resolve(import.meta.dirname, '../../project.json');
 const PACKAGES_ROOT = path.resolve(import.meta.dirname, '../../../packages');
@@ -137,9 +137,9 @@ function docsPackage(files: readonly string[], pages: readonly string[]): string
 
 async function packedFiles(dir: string): Promise<readonly string[]> {
   const out = temporaryFolder();
-  valueOf(await runCommand('pnpm', ['pack', '--pack-destination', out], { cwd: dir }));
+  assertOk(await runCommand('pnpm', ['pack', '--pack-destination', out], { cwd: dir }));
   const [tarball = ''] = tarballs(out);
-  const listed = valueOf(await runCommand('tar', ['-tzf', path.join(out, tarball)], {}));
+  const listed = assertOk(await runCommand('tar', ['-tzf', path.join(out, tarball)], {}));
   return listed
     .split('\n')
     .filter((line) => line !== '')
@@ -371,7 +371,7 @@ describe('pack-offline', () => {
       );
       expect(packages.length).toBeGreaterThan(0);
       for (const { dir, name } of packages) {
-        const manifest = valueOf(await readJsonFile(path.join(dir, 'package.json'), name));
+        const manifest = assertOk(await readJsonFile(path.join(dir, 'package.json'), name));
         const problems = packedDocsProblems(dir, manifest, await packedFiles(dir));
         expect({ name, problems }).toStrictEqual({ name, problems: [] });
       }

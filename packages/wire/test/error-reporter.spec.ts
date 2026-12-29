@@ -5,7 +5,8 @@ import { wire } from '../src/index.ts';
 import type { ErrorReporter, FactoryContext, WireOptions } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate } from './support/async.ts';
-import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { defectOf, reasonOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { FLUSHES, tolerate } from './support/provisional-log.ts';
 import { failingRelease } from './support/resources.ts';
 import { expectMutual } from './support/types.ts';
@@ -398,7 +399,7 @@ describe('wire/error reporter', () => {
   it('[OER-13] [regression] exposes the optional reporter type and accepts a call without it', async () => {
     expectMutual<ErrorReporter, NonNullable<WireOptions['onError']>>();
     const app = wire({ value: () => 1 });
-    valueOf(await run(app));
+    assertOk(await run(app));
     // @ts-expect-error -- a reporter must be a function that receives an unknown error
     wire({ value: () => 1 }, { onError: 'report' });
   });

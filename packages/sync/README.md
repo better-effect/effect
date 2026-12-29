@@ -72,5 +72,6 @@ await run(
 - The scope waits for a replaced task at its exit.
 - A task that did not start has a handle that ends as `aborted`.
 - A key stays busy until its task has ended, so `skip` starts nothing during a cleanup.
-- `delete(key)` waits for the current task of the key, not for a replaced task that still cleans up. `abort()` and `whenEmpty()` wait for both.
-- A task that awaits `abort()` or `delete()` of its own container waits for itself and does not end.
+- `delete(key, reason?)` aborts the current task of the key and returns `true` at once. It returns `false` when the key has no task. It does not wait for the cleanup.
+- To wait for a deleted task, save `get(key)` before you delete and await its `done`. `abort()` and `whenEmpty()` wait for running and replaced tasks.
+- A task that awaits `abort()` of its own container waits for itself and does not end.
