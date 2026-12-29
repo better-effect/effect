@@ -95,9 +95,13 @@ export function sampleShapes(fileName: string, code: string): SampleShapes {
   return { switches, calls, wildcards };
 }
 
-const NO_SAMPLES: PageScan = { samples: [], problems: [], references: 0 };
+const NO_SAMPLES: PageScan = Object.freeze({
+  samples: Object.freeze([]),
+  problems: Object.freeze([]),
+  references: 0,
+});
 
-const REFERENCE_BLOCK: PageScan = { samples: [], problems: [], references: 1 };
+const REFERENCE_BLOCK: PageScan = Object.freeze({ ...NO_SAMPLES, references: 1 });
 
 const problemOf = (
   file: string,
