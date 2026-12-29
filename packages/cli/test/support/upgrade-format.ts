@@ -67,6 +67,7 @@ export function fakeStages(
   return {
     codemod: async () => Promise.resolve(codemodResult(choices.codemodChanged)),
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    appLayout: async () => Promise.resolve({ written: [], lines: [] }),
     generate: async () => Promise.resolve(choices.generated),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () => Promise.resolve(choices.install),

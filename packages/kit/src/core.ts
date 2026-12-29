@@ -68,6 +68,7 @@ export type {
   IdSource,
   Idempotent,
   Intersect,
+  KeyValueStore,
   MainArgs,
   MainContext,
   MainOptions,
@@ -108,4 +109,5 @@ export type {
   UnknownTags,
   ValueOf,
   ValuesOf,
+  Work,
 } from '@better-effect/core';

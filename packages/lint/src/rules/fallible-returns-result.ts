@@ -1,6 +1,5 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Node } from '@oxlint/plugins';
-import { messagesOf } from '../catalogue.ts';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
 import { AIRLOCK_DIRS_DESCRIPTION, isInBorder } from '../kit/airlock-border.ts';
@@ -170,9 +169,7 @@ function fallibleReturnsResult(): YagniRule {
         description:
           'Require an exported function that can fail, and every function of an airlock file, to declare a Result or an op as its return type, and report one-line wrappers in airlock files.',
       },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_FALLIBLE_RETURNS_RESULT_OPTIONS],
     createOnce: (context) => {
       let options = DEFAULT_FALLIBLE_RETURNS_RESULT_OPTIONS;
       return {

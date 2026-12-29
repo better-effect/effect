@@ -9,6 +9,7 @@ import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
 import { fixUnknownFailure } from './repair-fixes.ts';
 import type { FixContext } from './repair-fixes.ts';
+import { airlockPlacementOf } from './init/placement.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
@@ -182,10 +183,14 @@ const rewriteUnknownFailures = (
     }> => {
       const sites: { file: string; line: number }[] = [];
       if (diagnostics.length === 0) return { sites, diagnostics };
+      const airlocks = await ctx.use(airlockPlacementOf(project, ports));
       for (const [file, group] of groupByFile(project, diagnostics)) {
         await ctx.use(
           rewrite(file, (source) => {
-            const fixed = fixUnknownFailure(source, group, fixContextOf(project, file));
+            const fixed = fixUnknownFailure(source, group, {
+              ...fixContextOf(project, file),
+              airlocks,
+            });
             for (const line of fixed.unknownLines) sites.push({ file, line });
             return fixed.text;
           }),

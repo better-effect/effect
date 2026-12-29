@@ -1,19 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, tried } from '@better-effect/zf-model';
+import { MINUTE_MS, RUN_FILES, tried } from '@better-effect/zf-model';
 import type { ResultInvalid, StateError, RunRecord } from '@better-effect/zf-model';
 import {
   BLOCKED_PASS_MS,
   MAX_JOB_NUDGES,
-  MINUTE_MS,
   RESULT_PROBLEMS_FILE,
+  minutesOf,
   passLimitMs,
   passStartOf,
   recordOf,
 } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
-import { oneLineOf } from './intake-text.ts';
+import { oneLineOf } from '@better-effect/zf-job-contract';
 import { parseJobResult } from './job-order.ts';
 import { resultRules } from './job-order-text.ts';
 import { endPass, failPass } from './job-pass.ts';
@@ -169,7 +169,7 @@ function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
     const record = recordOf(ports, input.slot);
     const self = record === undefined ? undefined : leaseSelfOf(record);
     if (self === undefined) return;
-    if (overLimit(ports, run, ports.intervals.minutes[self.job])) {
+    if (overLimit(ports, run, minutesOf(ports.intervals, self.job))) {
       await ctx.use(escPass(ports, input.slot));
       await ctx.use(failPass(ports, { ...input, cause: 'pass-too-long' }));
       return;

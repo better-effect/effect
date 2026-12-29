@@ -6,10 +6,10 @@ import {
   UsageError,
   DEFAULT_BASE_REF,
   isHarnessID,
-  JOB_NAMES,
   WORK_STATE_NAMES,
 } from '@better-effect/zf-model';
 import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { reportFlagsOf } from './report-flags.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
@@ -129,6 +129,7 @@ const FIELDS: readonly Field[] = Object.freeze([
         to: textOf(raw, 'to'),
         otlp: raw['otlp'] === true,
         otlpFile: textOf(raw, 'otlp-file'),
+        otlpAll: raw['otlp-all'] === true,
       }),
       (part) => part,
     ),
@@ -160,6 +161,7 @@ function baseOf(raw: Raw): Flags {
     status: raw['status'] === true,
     stop: undefined,
     ...(raw['dry-start'] === true ? { dryStart: true } : {}),
+    ...(raw['otel'] === true ? { otel: true } : {}),
     checkCore: raw['check-core'] === true,
     report: raw['report'] === true,
     cleanup: raw['cleanup'] === true,
@@ -193,6 +195,10 @@ function modesOf(flags: Flags): number {
   ].filter(Boolean).length;
 }
 
+export function isDirect(flags: Flags): boolean {
+  return flags.dryRun || modesOf(flags) > 0;
+}
+
 function setRunFlag(flags: Flags): string | undefined {
   const flagged: readonly (readonly [string, boolean])[] = [
     ['--setup', flags.setup],
@@ -204,6 +210,7 @@ function setRunFlag(flags: Flags): string | undefined {
     ['--only', flags.only !== undefined],
     ['--states', flags.states !== undefined],
     ['--jobs', flags.jobs.length > 0],
+    ['--otel', flags.otel === true],
     ['--space', flags.placement !== undefined],
     ['--base-ref', flags.baseRef !== DEFAULT_BASE_REF],
     ['--max-items', flags.maxItems !== undefined],
@@ -262,6 +269,8 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         json: { type: 'boolean' },
         otlp: { type: 'boolean' },
         'otlp-file': { type: 'string' },
+        'otlp-all': { type: 'boolean' },
+        otel: { type: 'boolean' },
         first: { type: 'string' },
         only: { type: 'string' },
         states: { type: 'string' },

@@ -1,7 +1,7 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit } from '@better-effect/zf-model';
+import { attemptGit, insideBy } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   OrderInput,
@@ -25,6 +25,7 @@ import { orderOf } from './order-build.ts';
 import type { PrepareContext } from './order-build.ts';
 import { mainConflictInputs } from './main-conflict.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
+import { WIP_FILE, WIP_WHAT, wipInputText } from './wip-input.ts';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
 import { isSwapRepair } from './swap-repair.ts';
@@ -162,8 +163,22 @@ type Inputs =
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
-function resumedFile(text: string): InputFile {
-  return { name: RESUMED_FILE, path: `${INPUTS_FOLDER}/${RESUMED_FILE}`, what: RESUMED_WHAT, text };
+function namedFile(name: string, what: string, text: string): InputFile {
+  return { name, path: `${INPUTS_FOLDER}/${name}`, what, text };
+}
+
+function earlierWork(
+  context: PrepareContext,
+  issue: number,
+  resumed: string | undefined,
+): Op<readonly InputFile[]> {
+  return op('order-earlier-work')(async (ctx) => {
+    const wip = context.wip === true ? await ctx.use(wipInputText(context, issue)) : undefined;
+    return [
+      ...(resumed === undefined ? [] : [namedFile(RESUMED_FILE, RESUMED_WHAT, resumed)]),
+      ...(wip === undefined ? [] : [namedFile(WIP_FILE, WIP_WHAT, wip)]),
+    ];
+  });
 }
 
 interface Collecting {
@@ -224,11 +239,11 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   const { markers } = input;
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
-    const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
+    const earlier = await ctx.use(earlierWork(context, claimed.issue, tree.resumed));
     const proof = await ctx.use(
       planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
     );
-    const known = [...resumed, ...proof];
+    const known = [...earlier, ...list, ...proof];
     const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writtenInputs(context, input, listed)));
     if (!written.ok) {
@@ -260,7 +275,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
   const { claimed, snapshot, queue, markers, route, tree } = input;
   const { worktree } = tree;
   return op<{ errors: StateError }>('finish-order')(async (ctx) => {
-    const ready = await ctx.use(inputsOf(context, input));
+    const ready = await ctx.use(insideBy(context.meter, 'order:inputs', inputsOf(context, input)));
     if (ready.kind === 'end') return ready.end;
     const main = await ctx.use(attemptGit(context.git.revParse('origin/main', context.mainClone)));
     const order = orderOf({
@@ -280,7 +295,9 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const written = await ctx.use(unwritable(storedOrder(context, input, order)));
+    const written = await ctx.use(
+      insideBy(context.meter, 'order:write', unwritable(storedOrder(context, input, order))),
+    );
     if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
     return {
       kind: 'ordered',
@@ -295,8 +312,9 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
 
 export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prepared, StateError> {
   const aborted = (): boolean => context.signal.aborted;
+  const { meter } = context;
   return op<{ errors: StateError }>('prepare-order')(async (ctx) => {
-    const read = await ctx.use(snapshotOf(context, claimed));
+    const read = await ctx.use(insideBy(meter, 'order:snapshot', snapshotOf(context, claimed)));
     if (read.kind === 'unreadable')
       return failed(unreadCauseOf(read.failure), read.detail, undefined);
     const { snapshot, queue } = read;
@@ -318,10 +336,22 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const forked = forkEnd(context, claimed, snapshot);
     if (forked !== undefined) return forked;
     const branch = branchOf(context, claimed, snapshot);
-    const steps = await ctx.use(orderStepsOf(context, claimed, { entry: route.entry, markers }));
+    const steps = await ctx.use(
+      insideBy(
+        meter,
+        'order:steps',
+        orderStepsOf(context, claimed, { entry: route.entry, markers }),
+      ),
+    );
     const collect = collectOf(context, { claimed, snapshot, queue, markers, branch, steps });
     const holdHead = isSwapRepair(claimed.state, snapshot, markers);
-    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, holdHead, collect }));
+    const tree = await ctx.use(
+      insideBy(
+        meter,
+        'order:tree',
+        treeOf(context, claimed, { snapshot, branch, holdHead, collect }),
+      ),
+    );
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
       finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree, steps }),

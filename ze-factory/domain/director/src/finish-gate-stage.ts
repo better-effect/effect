@@ -263,7 +263,8 @@ const planGates: Stage = (a, held) =>
     const deps = gateDepsOf(a, held, { runner, tally: newTally() });
     const step = await ctx.use(planBaseStep(a, held, deps, wanted));
     if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
-    return step.kind === 'failed' ? failedEnding(step.cause) : GO;
+    if (step.kind === 'failed') return failedEnding(step.cause);
+    return step.kind === 'ok' && step.notes !== undefined ? { ...GO, extra: step.notes } : GO;
   });
 
 export const gates: Stage = (a, held) =>

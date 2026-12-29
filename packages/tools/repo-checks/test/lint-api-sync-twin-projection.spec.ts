@@ -7,7 +7,7 @@ import { apiOk } from '../../../../tools/scripts/test/support/lint-api-entries.t
 import {
   createFixtureRoot,
   removeFixtureRoots,
-} from '../../../../tools/scripts/test/support/lint-api-root.ts';
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 
 const PROJECTED = `type Pick1<T> = T extends { inner: infer I } ? I : never;

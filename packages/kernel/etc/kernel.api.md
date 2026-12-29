@@ -91,7 +91,7 @@ export const DEFAULT_DETACH_GRACE = 30000;
 // @public
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public
@@ -131,22 +131,22 @@ export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 // @public
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-// @public (undocumented)
+// @public
 export interface FakeClock extends Clock {
     // (undocumented)
     readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
     readonly monotonic: () => number;
     // (undocumented)
-    readonly pending: readonly number[];
+    readonly pending: () => number[];
     // (undocumented)
-    readonly set: (time: number) => Promise<void>;
+    readonly setTime: (time: number) => Promise<void>;
 }
 
-// @public (undocumented)
+// @public
 export function fakeClock(options?: FakeClockOptions): FakeClock;
 
-// @public (undocumented)
+// @public
 export interface FakeClockOptions {
     // (undocumented)
     readonly now?: number;
@@ -182,6 +182,16 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const isTransient: (failure: unknown) => boolean;
 
 // @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
+
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
@@ -204,7 +214,9 @@ export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly report?: false | ((result: Result<A, E>) => void);
     // (undocumented)
-    readonly signals?: readonly MainSignal[];
+    readonly signals?: readonly MainSignal[] | {
+        readonly once: readonly MainSignal[];
+    };
 }
 
 // @public

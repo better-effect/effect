@@ -1044,6 +1044,17 @@ describe('factory board guide', () => {
       ),
     ).toContain('--max-items · 5 / 5');
   });
+  it('starts the architecture trace at the terminal and branches at the process manager', () => {
+    const view = boardViewOf('#/architecture', '');
+    expect(renderTabs(STATE, view.route)).toContain('href="#/architecture" aria-current="page"');
+    const html = renderBoard(STATE, LIVE, NOW, view);
+    expect(html).toContain('pnpm contribute');
+    expect(html.indexOf('pnpm contribute')).toBeLessThan(html.indexOf('director-main.ts'));
+    expect(html).toContain('Return to step 3');
+    for (const text of ['Workers', 'Jobs', 'Detached commands', 'Failed stop', 'director-main.ts'])
+      expect(html).toContain(text);
+  });
+
   it('links every operational page to a matching guide and separates live data from help', () => {
     const guide = board(STATE, 'how-it-works');
     expect(guide).not.toContain('Find an issue or PR');
@@ -1051,7 +1062,7 @@ describe('factory board guide', () => {
       guide.matchAll(/href="\?#\/how-it-works\/([a-z-]+)"/gu),
       (m) => m[1] ?? '',
     );
-    expect(sequence).toHaveLength(19);
+    expect(sequence).toHaveLength(20);
     for (const [i, topic] of sequence.entries()) {
       const html = renderBoard(STATE, LIVE, NOW, boardViewOf(`#/how-it-works/${topic}`, ''));
       expect(html).not.toContain('item-number');
@@ -1064,7 +1075,7 @@ describe('factory board guide', () => {
     const topics = Array.from(tabs.matchAll(/id="tab-([a-z-]+)"/gu), (m) => m[1] ?? '').filter(
       (t) => t !== 'how-it-works',
     );
-    expect(topics).toHaveLength(18);
+    expect(topics).toHaveLength(19);
     for (const topic of topics) {
       const marker = `href="?#/how-it-works/${topic}"`;
       expect(guide).toContain(marker);
@@ -1124,11 +1135,11 @@ it('indexes live AI SDLC tasks, routing conditions and their instructions', () =
   expect(docs.find((d) => d.file === 'ai-sdlc/tasks/run-a-sweep.md')?.steps.length).toBeGreaterThan(
     0,
   );
-  const triage = docs.find((d) => d.file === 'ai-sdlc/tasks/triage-the-backlog.md');
+  const triage = docs.find((d) => d.category === 'Task' && d.title === 'Triage the backlog');
   expect(triage?.steps.flatMap((s) => s.targets)).toContain(
     'ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md',
   );
-  expect(entry?.steps.flatMap((s) => s.targets)).toContain('ai-sdlc/tasks/triage-the-backlog.md');
+  expect(entry?.steps.flatMap((s) => s.targets)).toContain(triage?.file);
   expect(
     docs.some(
       (d) =>

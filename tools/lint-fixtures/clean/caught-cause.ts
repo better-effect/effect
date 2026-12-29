@@ -1,8 +1,10 @@
+import { panic } from '@better-effect/core';
+
 export const parseWithCause = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new TypeError('invalid json', { cause: error });
+    return panic(new TypeError('invalid json', { cause: error }));
   }
 };
 

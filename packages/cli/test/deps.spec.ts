@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
-import type { DepSource } from '../src/deps.ts';
+import type { DepSource } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -23,6 +23,7 @@ const RELEASE_PACKAGE_NAMES = [
   '@better-effect/test',
   '@better-effect/kit',
   '@better-effect/schema',
+  '@better-effect/sync',
 ] as const;
 const REGISTRY: DepSource = { kind: 'registry' };
 
@@ -87,7 +88,8 @@ async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
 }
 
 async function thrownBy(run: () => unknown): Promise<Error | undefined> {
-  return await rejectionOf(Promise.resolve().then(run));
+  const settle = async (): Promise<unknown> => await run();
+  return await rejectionOf(settle());
 }
 
 async function planUnknownPackage(): Promise<() => unknown> {
@@ -137,7 +139,7 @@ describe('deps', () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
-    expect(plan.changes).toEqual(
+    expect(plan.changes).toStrictEqual(
       expect.arrayContaining([
         changeWith({ name: 'effect', field: 'dependencies', action: 'removed' }),
         changeWith({ name: '@effect/platform', field: 'devDependencies', action: 'removed' }),
@@ -149,7 +151,7 @@ describe('deps', () => {
     const after = await parsed(dir);
     expect(after['dependencies']).not.toHaveProperty('effect');
     expect(after['dependencies']).toHaveProperty('@aws-sdk/client-sqs', '^3.0.0');
-    expect(after['devDependencies']).toEqual({ typescript: '^5.9.0' });
+    expect(after['devDependencies']).toStrictEqual({ typescript: '^5.9.0' });
     expect(after['pnpm']).toBeUndefined();
   });
 
@@ -159,7 +161,7 @@ describe('deps', () => {
       install: false,
     });
     const added = plan.changes.filter((c) => c.action === 'added');
-    expect(added.map((c) => c.name).toSorted()).toEqual([
+    expect(added.map((c) => c.name).toSorted()).toStrictEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
@@ -189,7 +191,7 @@ describe('deps', () => {
     ];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     const core = plan.changes.filter((c) => c.name === '@better-effect/core');
-    expect(core).toEqual([changeWith({ field: 'dependencies', action: 'added' })]);
+    expect(core).toStrictEqual([changeWith({ field: 'dependencies', action: 'added' })]);
   });
 
   it('[deps] tarball mode writes file: specifiers relative to package.json', async () => {
@@ -208,7 +210,7 @@ describe('deps', () => {
         .filter((c) => c.action === 'added')
         .map((c) => c.spec)
         .toSorted(),
-    ).toEqual([
+    ).toStrictEqual([
       'file:vendor/better-effect-core-0.0.0.tgz',
       'file:vendor/better-effect-wire-0.0.0.tgz',
     ]);
@@ -253,7 +255,7 @@ describe('deps', () => {
   it('[deps] [regression] a manifest that is an array rejects with "package.json is not a JSON object", writes nothing and runs no install', async () => {
     const { failure, calls, text } = await applyToArrayManifest();
     expect(failure?.message).toBe('package.json is not a JSON object');
-    expect(calls).toEqual([]);
+    expect(calls).toStrictEqual([]);
     expect(text).toBe('[]');
   });
 
@@ -269,7 +271,7 @@ describe('deps', () => {
     const expected = Object.fromEntries(
       RELEASE_PACKAGE_NAMES.map((name) => [name, typeof version === 'string' ? version : '']),
     );
-    expect(RELEASE_VERSIONS).toEqual(expected);
+    expect(RELEASE_VERSIONS).toStrictEqual(expected);
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
   });
 
@@ -281,7 +283,7 @@ describe('deps', () => {
       { specifier: '@better-effect/kit/testing', production: true },
     ];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(plan.changes.filter((c) => c.action === 'added').map((c) => c.name)).toEqual([
+    expect(plan.changes.filter((c) => c.action === 'added').map((c) => c.name)).toStrictEqual([
       '@better-effect/kit',
     ]);
   });
@@ -305,14 +307,14 @@ describe('deps', () => {
     expect(text.startsWith('{\n\t"name"')).toBe(true);
     expect(text.endsWith('\n')).toBe(false);
     const after = objectOf(JSON.parse(text));
-    expect(Object.keys(after)).toEqual([
+    expect(Object.keys(after)).toStrictEqual([
       'name',
       'version',
       'dependencies',
       'devDependencies',
       'engines',
     ]);
-    expect(Object.keys(objectOf(after['dependencies']))).toEqual([
+    expect(Object.keys(objectOf(after['dependencies']))).toStrictEqual([
       '@aws-sdk/client-sqs',
       '@better-effect/cache',
       '@better-effect/core',
@@ -330,7 +332,7 @@ describe('deps', () => {
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY);
     const { exec, calls } = recordingExec(0, '');
     const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
-    expect(calls).toEqual([['pnpm', 'install']]);
+    expect(calls).toStrictEqual([['pnpm', 'install']]);
     expect(outcome.installCode).toBe(0);
     expect(outcome.exitCode).toBe(0);
   });
@@ -342,7 +344,7 @@ describe('deps', () => {
     const { exec, calls } = recordingExec(0, '');
     const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(plan.install).toBe(false);
-    expect(calls).toEqual([]);
+    expect(calls).toStrictEqual([]);
     expect(outcome.installCode).toBeUndefined();
   });
 
@@ -370,6 +372,6 @@ describe('deps', () => {
     const again = planDependencies(await projectInfo(dir), ROUTER_IMPORTS, REGISTRY, {
       install: false,
     });
-    expect(again.changes).toEqual([]);
+    expect(again.changes).toStrictEqual([]);
   });
 });

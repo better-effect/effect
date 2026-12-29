@@ -91,7 +91,7 @@ describe('the tables the rules export are frozen', () => {
     expect(tables.length).toBeGreaterThan(0);
     expect(
       tables.filter((table) => !Object.isFrozen(table.value)).map((table) => table.path),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[MR-05] a write to any array or plain object of a table throws a TypeError (invalid)', () => {
@@ -140,15 +140,15 @@ const durationReportsAt = (...calls: readonly string[]): readonly number[] =>
 
 describe('no-suspicious-duration keeps no state between calls', () => {
   it('[MR-06] [regression] only the numbers without a unit comment are reported', () => {
-    expect(durationReportsAt(...MARKED_ONLY)).toEqual([]);
-    expect(durationReportsAt(...MIXED)).toEqual([60, 105]);
-    expect(durationReportsAt(...UNMARKED_ONLY)).toEqual([33, 51]);
+    expect(durationReportsAt(...MARKED_ONLY)).toStrictEqual([]);
+    expect(durationReportsAt(...MIXED)).toStrictEqual([60, 105]);
+    expect(durationReportsAt(...UNMARKED_ONLY)).toStrictEqual([33, 51]);
   });
 
   it('[MR-06] [regression] three files linted one after another give what each gives alone', () => {
-    expect(durationReportsAt(...MARKED_ONLY)).toEqual([]);
-    expect(durationReportsAt(...MIXED)).toEqual([60, 105]);
-    expect(durationReportsAt(...UNMARKED_ONLY)).toEqual([33, 51]);
+    expect(durationReportsAt(...MARKED_ONLY)).toStrictEqual([]);
+    expect(durationReportsAt(...MIXED)).toStrictEqual([60, 105]);
+    expect(durationReportsAt(...UNMARKED_ONLY)).toStrictEqual([33, 51]);
   });
 });
 

@@ -93,4 +93,18 @@ describe('commentsIn', () => {
       texts.map(() => ({ comments: [], complete: false })),
     );
   });
+
+  it('[SLM-03] [regression] never reads an unclosed block comment as a division or a regular expression', () => {
+    expect(['a /* open', 'x = /* open /b'].map(commentsIn)).toStrictEqual([
+      { comments: [], complete: false },
+      { comments: [], complete: false },
+    ]);
+  });
+
+  it('[SLM-04] [regression] stops at the slash after the head of a leading if', () => {
+    expect(['if (a) / b /* c */', 'if (a) /x/ /* c */'].map(commentsIn)).toStrictEqual([
+      { comments: [], complete: false },
+      { comments: [], complete: false },
+    ]);
+  });
 });

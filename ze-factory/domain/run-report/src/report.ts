@@ -1,3 +1,4 @@
+import { bouncesOf } from './bounces.ts';
 import { inWindow } from './events.ts';
 import { noRunIDCount, runEndsOf, unpostedCount } from './runs.ts';
 import type { RunReport, ReportInput } from './report-types.ts';
@@ -20,6 +21,7 @@ export function buildReport(input: ReportInput): RunReport {
     times: timesOf(ends, input.folders),
     rounds: roundsOf(folders),
     verdicts: verdictsOf(ends, input.folders),
+    bounces: bouncesOf(ends, input.folders),
     tokens: tokensOf(ends, input.folders),
     heavy: heavyOf(events),
     skips: skipsOf(events),

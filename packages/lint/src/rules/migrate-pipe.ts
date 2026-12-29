@@ -11,11 +11,10 @@ import {
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -125,6 +124,10 @@ function splitPipeCall(
   return isEffectPipeFunction(context, callee, bindings) ? functionForm : undefined;
 }
 
+function hasEffectBinding(bindings: Bindings): boolean {
+  return [...bindings.values()].some((binding) => isEffectBinding(binding));
+}
+
 function isRecognisedPipe(
   split: PipeSplit & { readonly receiver: NodeRecord },
   bindings: Bindings,
@@ -135,7 +138,7 @@ function isRecognisedPipe(
     (arg) => arg['type'] !== 'SpreadElement' && isOperator(arg, bindings),
   ).length;
   if (operatorCount > 0) return true;
-  if (rest.length === 0 && bindings.size > 0) return true;
+  if (rest.length === 0 && hasEffectBinding(bindings)) return true;
   const receiverIsEffectCall =
     isOperator(receiver, bindings) && receiver['type'] === 'CallExpression';
   return receiverIsEffectCall && rest.some((arg) => arg['type'] === 'SpreadElement');
@@ -164,6 +167,11 @@ export function pipeUseOf(context: Context, call: NodeRecord, bindings: Bindings
   if (kind !== 'none') return 'manual';
   const callee = call['callee'];
   return isRecord(callee) && isMethodPipeCallee(callee) ? 'manual' : 'none';
+}
+
+export function isReportedPipe(context: Context, call: NodeRecord): boolean {
+  const imported = effectBindingsOf(context.sourceCode.ast);
+  return classify(context, call, imported).kind !== 'none';
 }
 
 function hasPipelineBelow(context: Context, root: NodeRecord, bindings: Bindings): boolean {
@@ -244,9 +252,7 @@ function migratePipe(): YagniRule {
         description: 'Replace Effect pipelines with nested data-first calls.',
         url: guideURL('pipe'),
       },
-      messages: messagesOf('migrate-pipe'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       return {

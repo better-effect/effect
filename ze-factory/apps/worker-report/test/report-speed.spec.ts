@@ -140,7 +140,7 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
       new Set([
         'config --list --show-scope -z',
         'status --porcelain --ignore-submodules=dirty',
-        'rev-list --count HEAD --not --remotes',
+        'rev-list --count HEAD --not --exclude=origin/wip/[0-9]* --remotes',
       ]),
     );
     expect(git.peak()).toBeGreaterThan(1);

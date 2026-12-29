@@ -2,8 +2,8 @@ import { map, recover } from '@better-effect/core';
 import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
-import type { CpuTargetConfig, CpuTimes, JSONValue } from '@better-effect/zf-model';
-import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
+import type { CpuTargetConfig, CpuTimes, JSONValue, UpkeepLane } from '@better-effect/zf-model';
+import type { HeavyKind, HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
   claim,
@@ -17,16 +17,20 @@ import {
   latestOf,
   drop,
   mayStart,
+  placed,
   queuedDetail,
   runningIn,
+  slowIDs,
   slowLine,
   start,
+  startableIDs,
   startedDetail,
   told,
   unclaim,
   waitingSinceOf,
   withAged,
 } from './queue-state.ts';
+import { turnLook } from './queue-look.ts';
 import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
@@ -35,6 +39,9 @@ import type { ShortWidth } from './queue-width.ts';
 import { widthNote } from './queue-width-note.ts';
 import type { WidthView } from './queue-width-note.ts';
 import { cpuLanes } from './cpu-lanes.ts';
+import { placeBook, placesOf } from './queue-places.ts';
+import type { QueuePlace } from './queue-places.ts';
+import { GROUPS } from './group-share.ts';
 import { expectedWaitOf, runTimes } from './expected-wait.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
@@ -71,7 +78,6 @@ export interface HeavyQueueOptions {
   readonly loadLimit?: number;
   readonly staggerMs?: number;
   readonly followWindowMs?: number;
-  readonly sequenceGapMs?: number;
   readonly maxPassed?: number;
   readonly shortByCores?: {
     readonly loadPerCore: number;
@@ -81,10 +87,20 @@ export interface HeavyQueueOptions {
   };
   readonly cpuTarget?: CpuTargetConfig;
   readonly backgroundAgeMs?: number;
+  readonly sharedLook?: boolean;
+  readonly upkeepLane?: UpkeepLane;
+  readonly keepPlacesMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
   | { readonly kind: 'dropped' };
+export interface GroupDepth {
+  readonly group: HeavyGroup;
+  readonly width: number;
+  readonly running: number;
+  readonly waiting: number;
+  readonly oldestMs: number;
+}
 export interface HeavyQueue {
   readonly run: <A, E>(
     request: HeavyRequest,
@@ -93,6 +109,9 @@ export interface HeavyQueue {
   ) => Op<Queued<A>, E>;
   readonly waitingSince: (slot: string) => number | undefined;
   readonly spare?: (group: HeavyGroup) => boolean;
+  readonly depths?: () => readonly GroupDepth[];
+  readonly places?: (isLost: (kind: HeavyKind) => boolean) => readonly QueuePlace[];
+  readonly restore?: (places: readonly QueuePlace[]) => number;
   readonly expectedWaitMs?: (request: Pick<HeavyRequest, 'gate' | 'kind'>) => number;
 }
 
@@ -101,6 +120,11 @@ type Take =
   | { readonly kind: 'busy' }
   | { readonly kind: 'broken'; readonly text: string };
 type Turn = { readonly kind: 'turn'; readonly taken: LaneTaken } | { readonly kind: 'dropped' };
+
+interface Ask {
+  readonly job: HeavyJob;
+  readonly cancelled: () => boolean;
+}
 
 const DROPPED: { readonly kind: 'dropped' } = Object.freeze({ kind: 'dropped' });
 
@@ -137,9 +161,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const { clock, log } = deps;
   const longGates = options.longGates ?? DEFAULT_LONG_GATES;
   const groups = laneGroups(deps, options);
-  const groupOf = (request: Pick<HeavyRequest, 'gate' | 'kind'>): HeavyGroup => {
-    if (request.gate !== undefined && longGates.includes(request.gate)) return 'long';
-    return request.kind === 'prepare' ? groups.prepareGroup : 'short';
+  const groupOf = (request: Pick<HeavyRequest, 'gate' | 'kind' | 'background'>): HeavyGroup => {
+    const { gate, kind, background } = request;
+    if (gate !== undefined && longGates.includes(gate)) return 'long';
+    const isApart = kind === 'upkeep' && options.upkeepLane === 'prepare' && background !== true;
+    return kind === 'prepare' || isApart ? groups.prepareGroup : 'short';
   };
   const lanesOf = (group: HeavyGroup): HeavyLanes => groups.lanes[group];
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
@@ -153,7 +179,8 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const stoodBack = new Map<number, number>();
   const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
-  const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
+  const chains = sequences(DEFAULT_SEQUENCE_GAP_MS);
+  const book = placeBook(options.keepPlacesMs);
   const openedAt = clock.now();
   const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
@@ -169,6 +196,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const busyIn = (group: HeavyGroup): number =>
     runningIn(state, group) + claimsIn(state, group).length;
 
+  const lastWidths = new Map<HeavyGroup, number>();
   const noted = (width: ShortWidth, view: WidthView, now: number): number => {
     const waiting = state.waiting.filter(({ group }) => group === 'short').length;
     const detail = note.told(width, view, { now, waiting });
@@ -197,8 +225,10 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const byCpu = cpuLanes(deps, { ...options, widths: groups.widths });
 
   const widthOf = (group: HeavyGroup): number => {
-    if (byCpu !== undefined) return byCpu(group, state, clock.now());
-    return group === 'short' ? shortByCores() : groups.widths[group];
+    const fixed = (): number => (group === 'short' ? shortByCores() : groups.widths[group]);
+    const width = byCpu === undefined ? fixed() : byCpu(group, state, clock.now());
+    lastWidths.set(group, width);
+    return width;
   };
 
   const loadIsLow = (): boolean => {
@@ -231,9 +261,14 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
+    const added = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
+    const found = book.take(request, now);
+    const entered = found === undefined ? added : placed(added, found.rank, found.place);
     state = entered.state;
-    emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
+    emit(entered.job, 'heavy-queued', {
+      ...queuedDetail(entered.job, aheadOf(state, entered.job.id)),
+      ...(found === undefined ? {} : { waitedMs: found.place.leftAt - found.place.since }),
+    });
     return entered.job;
   };
 
@@ -333,30 +368,71 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return false;
   };
 
-  const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
+  const decide = (ask: Ask): Op<Turn | undefined> | undefined => {
+    const { job, cancelled } = ask;
+    const now = clock.now();
+    if (cancelled()) return valueOp(giveUp(job, now));
+    if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
+    if (!mayRun(job, now)) return undefined;
+    stoodBack.delete(job.id);
+    return holds(job, now) ? undefined : attempt(job, now);
+  };
+  const asksOf = (asks: readonly Ask[]): readonly Ask[] => {
+    const now = clock.now();
+    const slow = new Set(slowIDs(state, now, options.slowWaitMs));
+    for (const { job } of asks) if (slow.has(job.id)) tellSlow(job, now);
+    if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
+    const dropped = new Set(asks.filter(({ cancelled }) => cancelled()));
+    let rest = state;
+    for (const { job } of dropped) rest = drop(rest, job.id);
+    const startable = new Map(
+      GROUPS.map((group) => [
+        group,
+        hasWaiting(rest, group)
+          ? startableIDs(rest, group, widthOf(group), windows.slots(group, now))
+          : [],
+      ]),
+    );
+    const isOpen = ({ job }: Pick<Ask, 'job'>): boolean =>
+      (startable.get(job.group) ?? []).length > 0;
+    for (const { job } of asks) if (!isOpen({ job })) stoodBack.delete(job.id);
+    const line = [...[...startable.values()].flat(), ...rest.waiting.map(({ id }) => id)];
+    const turnOf = new Map([...new Set(line)].map((id, index) => [id, index]));
+    const others = asks
+      .filter((ask) => !dropped.has(ask) && isOpen(ask))
+      .toSorted((a, b) => (turnOf.get(a.job.id) ?? 0) - (turnOf.get(b.job.id) ?? 0));
+    return [...dropped, ...others];
+  };
+  const looks =
+    options.sharedLook === true ? turnLook(clock, turns, poll, { asksOf, decide }) : undefined;
+
+  const step = (ask: Ask): Op<Turn | undefined> =>
     op('heavy-step')(async (ctx) => {
-      const now = clock.now();
-      if (cancelled()) return giveUp(job, now);
-      if (backgroundAgeMs !== undefined) state = withAged(state, now, backgroundAgeMs);
-      if (!mayRun(job, now)) return undefined;
-      stoodBack.delete(job.id);
-      if (holds(job, now)) return undefined;
-      return ctx.use(attempt(job, now));
+      const decision = decide(ask);
+      return decision === undefined ? undefined : ctx.use(decision);
+    });
+  const nextStep = (ask: Ask): Op<Turn | undefined> =>
+    op('heavy-next-step')(async (ctx) => {
+      if (looks !== undefined) return ctx.use(await ctx.use(looks.wait(ask)));
+      await ctx.use(turns.nap(poll));
+      return ctx.use(step(ask));
     });
 
   const waitTurn = (job: HeavyJob, cancelled: () => boolean): Op<Turn> =>
     op('heavy-wait-turn')(async (ctx) => {
+      const ask = { job, cancelled };
       try {
-        for (;;) {
-          const turn = await ctx.use(step(job, cancelled));
-          if (turn !== undefined) return turn;
+        const joins = looks?.isInRound() === true;
+        let turn = joins ? undefined : await ctx.use(step(ask));
+        while (turn === undefined) {
           tellSlow(job, clock.now());
-          await ctx.use(turns.nap(poll));
+          turn = await ctx.use(nextStep(ask));
         }
+        return turn;
       } finally {
         held.delete(job.id);
         stoodBack.delete(job.id);
-        state = drop(state, job.id);
+        state = drop(unclaim(state, job.id), job.id);
       }
     });
 
@@ -369,9 +445,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     });
 
   const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
-    const beaten = scope<Result<A, E>, E>(async (s) => {
-      s.spawn(beatLoop(taken));
-      return s.spawn(work).done;
+    const beaten = scope<Result<A, E>, E>(async (group) => {
+      group.spawn(beatLoop(taken));
+      return group.spawn(work).done;
     });
     return async (given, ctx) => {
       const outer = await beaten(given, ctx);
@@ -395,10 +471,24 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') reserve(job, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
-    turns.wake();
+    if (looks === undefined) turns.wake();
+    else looks.wake();
+  };
+
+  const depthOf = (group: HeavyGroup): GroupDepth => {
+    const waiting = state.waiting.filter((job) => job.group === group);
+    const now = clock.now();
+    return {
+      group,
+      width: lastWidths.get(group) ?? groups.widths[group],
+      running: runningIn(state, group),
+      waiting: waiting.length,
+      oldestMs: Math.max(0, ...waiting.map((job) => now - job.queuedAt)),
+    };
   };
 
   return {
+    depths: () => GROUPS.map(depthOf),
     waitingSince: (slot) => waitingSinceOf(state, slot),
     spare: (asked) => {
       const group = asked === 'prepare' ? groups.prepareGroup : asked;
@@ -408,6 +498,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         loadIsLow()
       );
     },
+    places: (isLost) => {
+      const now = clock.now();
+      return placesOf(state, now, isLost, book.left(now));
+    },
+    restore: (places) => book.restore(places, clock.now()),
     expectedWaitMs: (request) => {
       const group = groupOf(request);
       const width = widthOf(group);

@@ -5,6 +5,7 @@ import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
+  | 'airlock-needs-library-call'
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
@@ -57,17 +58,20 @@ export type RuleName =
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
+  | 'no-manual-cause'
   | 'no-manual-release'
   | 'no-mixed-breakers'
   | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
+  | 'no-ok-flag-union'
   | 'no-orphan-promise'
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
   | 'no-raw-library-call'
   | 'no-raw-throw'
+  | 'no-unchecked-path'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
@@ -95,9 +99,11 @@ export type RuleName =
   | 'no-unmapped-failure'
   | 'no-untyped-failure'
   | 'no-unused-deps'
+  | 'no-unwrap-as-throw'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
+  | 'no-race-with-sleep'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
   | 'see-link-resolves'
@@ -151,7 +157,15 @@ export interface RuleOptions {
     readonly minimum?: number;
   };
   'no-ambient-clock': {
-    readonly sources?: readonly ('Date.now' | 'new Date' | 'setTimeout' | 'Math.random')[];
+    readonly sources?: readonly (
+      | 'Date.now'
+      | 'new Date'
+      | 'setTimeout'
+      | 'setInterval'
+      | 'Math.random'
+      | 'crypto.randomUUID'
+      | 'crypto.getRandomValues'
+    )[];
   };
   'no-handle-in-op-body': {
     readonly names?: readonly string[];

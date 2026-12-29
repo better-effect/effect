@@ -6,7 +6,6 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import { withLineBreak } from './migrate-imports/support.ts';
 import { canThrow } from './migrate-schema/can-throw.ts';
 import { annotatedRange, chainOf, errorOption, planChain } from './migrate-schema/chain.ts';
@@ -27,6 +26,9 @@ import {
   singleStringProperty,
 } from './migrate-schema/model.ts';
 import type { Bindings } from './migrate-schema/model.ts';
+import { isInsideKept, isKeptName, planTagged } from './migrate-schema/tagged.ts';
+import { isTaggedMember } from './migrate-schema/tagged-shape.ts';
+import type { SchemaFile, TaggedMember } from './migrate-schema/tagged-shape.ts';
 import { childOf, isProgramNode, listOf } from '../kit/node-guards.ts';
 
 const ISSUE_COMMENT = '/* may expose rejected input, e.g. secrets */';
@@ -43,14 +45,13 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           'Replace Effect Schema with zod/mini values and @better-effect/schema decoding.',
         url: guideURL('rule-migrate-schema'),
       },
-      messages: messagesOf('migrate-schema'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let consts: ReadonlySet<string> = new Set();
       let formatters: ReadonlyMap<string, Formatter> = new Map();
       const source = (): string => context.sourceCode.text;
+      const taggedFile = (): SchemaFile => ({ sourceCode: context.sourceCode, bindings });
       const fixRange = (
         node: Node | NodeRecord,
         messageId: string,
@@ -58,6 +59,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         replacement: string,
       ): void => {
         if (!isHostNode(node) || isInsideModelClass(asRecord(node), bindings)) return;
+        if (isInsideKept(taggedFile(), asRecord(node))) return;
         context.report({
           node,
           messageId,
@@ -174,6 +176,19 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         } else if (SYNC_DECODE_MEMBERS.has(member)) note(call, 'fallbackDecodeSync');
       };
 
+      const visitTagged = (member: NodeRecord, used: TaggedMember): void => {
+        const plan = planTagged(taggedFile(), member, used);
+        if (plan === undefined) return;
+        if (plan.kind === 'report') note(member, plan.messageId);
+        else fixRange(member, plan.messageId, plan.range, plan.text);
+      };
+      const convertedName = (name: unknown): string | undefined => {
+        const base = nameOf(name);
+        const isConverted =
+          base !== undefined && consts.has(base) && !isKeptName(taggedFile(), name);
+        return isConverted ? base : undefined;
+      };
+
       const visitFormatterUse = (call: NodeRecord): void => {
         const callee = nameOf(call['callee']);
         const args = listOf(call['arguments']);
@@ -248,6 +263,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const member = asRecord(node);
           const used = schemaMember(member, bindings, 'Schema');
           if (used === 'String') visitHead(member, false);
+          else if (isTaggedMember(used)) visitTagged(member, used);
           else if (used !== undefined && TRANSFORM_MEMBERS.has(used))
             note(member, 'fallbackTransform');
           else if (isModelClass(member, bindings)) noteModelClass(member);
@@ -263,9 +279,9 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           const query = asRecord(node);
           const target = query['exprName'];
           if (!isRecord(target) || target['type'] !== 'TSQualifiedName') return;
-          const base = nameOf(target['left']);
+          const base = convertedName(target['left']);
           const kind = nameOf(target['right']);
-          if (base === undefined || !consts.has(base)) return;
+          if (base === undefined) return;
           if (kind !== 'Type' && kind !== 'Encoded') return;
           const helper = kind === 'Type' ? 'infer' : 'input';
           fixRange(query, 'autoSchemaType', rangeOf(query), `z.${helper}<typeof ${base}>`);

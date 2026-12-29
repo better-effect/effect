@@ -12,10 +12,13 @@ import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { earlyGatesStarted } from './finish-early-gates.ts';
 import { headProblem, retry, stop, unsafePath } from './proposal-common.ts';
+import { allowedPathsOf } from './proposal-allowed.ts';
+import { attributesPathsOf, attributesStep, unplannedText } from './proposal-attributes.ts';
 import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
 import { stuckStep } from './generate-failures.ts';
 import { changedOnBranch, regenerated } from './proposal-generate.ts';
+import type { GenerateInput, Regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
@@ -42,6 +45,7 @@ function named(paths: readonly string[]): string {
 export function editProblem(
   paths: readonly ChangedPath[],
   own: readonly string[] = [],
+  allowed: readonly string[] = [],
 ): string | undefined {
   if (paths.length === 0) return NO_CHANGE_TEXT;
   const known = new Set(own);
@@ -53,10 +57,12 @@ export function editProblem(
   if (odd.length > 0) {
     return `The director commits plain files only. These entries are a link, a folder with its own repository, a submodule, a file with a new mode or an unmerged file: ${named(odd)}. Restore them.`;
   }
-  const unsafe = paths.map((each) => each.path).filter(unsafePath);
+  const unsafe = paths
+    .map((each) => each.path)
+    .filter((file) => unsafePath(file) && !allowed.includes(file));
   return unsafe.length === 0
     ? undefined
-    : `The director commits no file with these paths: ${named(unsafe)}. Restore them.`;
+    : `The director commits no file with these paths: ${named(unsafe)}. Restore them.${unplannedText(unsafe)}`;
 }
 
 export function digestOfEdit(paths: readonly ChangedPath[], head: string): string {
@@ -79,6 +85,11 @@ interface EditInput {
   readonly path: string;
   readonly head: string;
   readonly change: Change;
+}
+
+interface EditFilesInput extends EditInput {
+  readonly changed: readonly ChangedPath[];
+  readonly files: readonly string[];
 }
 
 function replayed(held: Held, input: EditInput): boolean {
@@ -119,6 +130,29 @@ export function removeProblem(paths: readonly string[]): string | undefined {
   return unsafe.length === 0
     ? undefined
     : `The director removes no file with these paths: ${named(unsafe)}. Name paths of files from the root of the worktree.`;
+}
+
+type GenerationStop = Step | { readonly kind: 'retry'; readonly text: string };
+type CompletedGeneration = Extract<Regenerated, { readonly kind: 'done' }>;
+
+function generationStopped(made: Regenerated): GenerationStop | undefined {
+  if (made.kind === 'broken') return { kind: 'retry', text: made.notes.join(' ') };
+  if (made.kind === 'stuck') return stuckStep(made.cause);
+  return made.kind === 'failed' ? stop('director-commit-failed') : undefined;
+}
+
+function completedGeneration(
+  a: ActInput,
+  held: Held,
+  input: GenerateInput,
+): Op<CompletedGeneration | Step, StateError> {
+  return op<{ errors: StateError }>('edit-generation-result')(async (inner) => {
+    const made = await inner.use(regenerated(a, held, input));
+    const stopped = generationStopped(made);
+    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
+    if (stopped !== undefined) return stopped;
+    return made.kind === 'done' ? made : stop('director-commit-failed');
+  });
 }
 
 function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
@@ -171,44 +205,80 @@ export function formattedHandoff(a: ActInput, held: Held, path: string): Op<Step
   });
 }
 
+function generatedEdit(
+  a: ActInput,
+  held: Held,
+  input: EditFilesInput & {
+    readonly upkept: readonly string[];
+  },
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-generated-output')(async (inner) => {
+    const { path, head, change, changed, files, upkept } = input;
+    const sources = await inner.use(changedOnBranch(a, path, files));
+    const beside = earlyGatesStarted(a, held, { path, message: change.message });
+    const completed = await inner.use(
+      completedGeneration(a, held, { path, files: sources, beside }),
+    );
+    if (completed.kind !== 'done') return completed;
+    return inner.use(
+      commitChecked(a, held, {
+        path,
+        head,
+        change,
+        digestOf: (after) => digestOfEdit(changed, after),
+        allowed: [...files, ...upkept, ...completed.written],
+        notes: completed.notes,
+      }),
+    );
+  });
+}
+
+function stagedFiles(a: ActInput, held: Held, input: EditFilesInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-staged-files')(async (inner) => {
+    const { path, head, change, changed, files } = input;
+    const unfit = await inner.use(attributesStep(a, held, { path, head, files }));
+    if (unfit !== undefined) return unfit;
+    const staged = await inner.use(attempt(a.d.git.stagePaths(path, files)));
+    if (staged.kind !== 'ok') return stop('director-commit-failed');
+    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
+    if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
+    if (upkept.kind === 'failed') return stop('director-commit-failed');
+    return inner.use(
+      generatedEdit(a, held, { path, head, change, changed, files, upkept: upkept.files }),
+    );
+  });
+}
+
 function stagedEdit(
   a: ActInput,
   held: Held,
   input: EditInput & { readonly found: readonly ChangedPath[] },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-staged')(async (inner) => {
-    const { d } = a;
     const { path, head, change, found } = input;
     const own = await inner.use(ownFiles(a, path));
-    const problem = editProblem(found, own);
+    const allowed = [...allowedPathsOf(a, held), ...attributesPathsOf(a.order)];
+    const problem = editProblem(found, own, allowed);
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const edited = found.map((each) => each.path);
     await inner.use(formatChanged(a, held, { path, files: [...new Set([...edited, ...own])] }));
-    const left = await inner.use(attempt(d.git.changedPaths(path)));
+    const left = await inner.use(attempt(a.d.git.changedPaths(path)));
     if (left.kind !== 'ok') return stop('director-commit-failed');
     if (left.value.length === 0) return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
     const files = left.value.map((each) => each.path);
-    const staged = await inner.use(attempt(d.git.stagePaths(path, files)));
-    if (staged.kind !== 'ok') return stop('director-commit-failed');
-    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
-    if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
-    if (upkept.kind === 'failed') return stop('director-commit-failed');
-    const sources = await inner.use(changedOnBranch(a, path, files));
-    const { message } = change;
-    const beside = earlyGatesStarted(a, held, { path, message });
-    const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
-    if (made.kind === 'stuck') return stuckStep(made.cause);
-    if (made.kind !== 'done') return stop('director-commit-failed');
-    return inner.use(
-      commitChecked(a, held, {
-        path,
-        head,
-        change,
-        digestOf: (after) => digestOfEdit(left.value, after),
-        allowed: [...files, ...upkept.files, ...made.written],
-        notes: made.notes,
-      }),
+    return inner.use(stagedFiles(a, held, { path, head, change, changed: left.value, files }));
+  });
+}
+
+function gatesAgain(a: ActInput, held: Held, head: string): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('edit-gates-again')(async (inner) => {
+    const { proposal } = held.run;
+    if (a.order.state !== 'red' || proposal?.verified !== false || proposal.head !== head)
+      return false;
+    await inner.use(
+      patchRun(a.d, held.slot.slot, (r) => ({ ...r, proposal: { ...proposal, base: head } })),
     );
+    return true;
   });
 }
 
@@ -216,11 +286,13 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
   return op<{ errors: StateError }>('edit-generated')(async (inner) => {
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
-    const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
-    if (made.kind === 'stuck') return stuckStep(made.cause);
-    if (made.kind !== 'done') return stop('director-commit-failed');
-    const { written, notes } = made;
+    const completed = await inner.use(
+      completedGeneration(a, held, { path, files: sources, fresh: true }),
+    );
+    if (completed.kind !== 'done') return completed;
+    const { written, notes } = completed;
     if (written.length === 0) {
+      if (await inner.use(gatesAgain(a, held, head))) return { ...GO, extra: notes };
       return inner.use(retry(a, held, [NO_CHANGE_TEXT, ...notes].join(' ')));
     }
     const outputs = written.map((file) => ({ path: file, regular: true }));
