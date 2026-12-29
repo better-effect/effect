@@ -15,8 +15,9 @@ import {
   roomOf,
 } from '../src/job-intake.ts';
 import { oneLineOf } from '@better-effect/zf-job-contract';
-import { INTAKE_LIMITS, boardIssue, boardKit, kitPorts, value } from '../src/testkit/index.ts';
-import type { BoardKit } from '../src/testkit/index.ts';
+import { boardIssue, boardKit, value } from '@better-effect/zf-jobs/testkit';
+import { INTAKE_LIMITS, kitPorts } from './support/triage-kit.ts';
+import type { BoardKit } from '@better-effect/zf-jobs/testkit';
 
 const AT = '2026-12-23T10:00:00Z';
 const LIMITS = INTAKE_LIMITS;
