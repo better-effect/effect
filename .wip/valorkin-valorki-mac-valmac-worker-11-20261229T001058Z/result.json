@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261229T001058Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Recorded G11 research and filed separate coverage-extension and dedup issues. The remaining groups stay open for later batches.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/group-g11.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "lint-g11",
+      "title": "Extend no-shared-copy coverage for TypeScript API helpers (G11)",
+      "bodyFile": "bodies/lint-g11.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup-g11",
+      "title": "Consolidate TypeScript API helpers (G11)",
+      "bodyFile": "bodies/dedup-g11.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/group-table-3.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
