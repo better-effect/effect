@@ -1,6 +1,6 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { migrateCliRule } from '../../src/rules/migrate-cli.ts';
 
 const FILENAME = 'src/sample.ts';
@@ -14,11 +14,21 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const LEAF =
   "const deploy = Command.make('deploy', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { ship(verbose); });";
 
-const unsupported = (name: string, use: string, code: string): InvalidCase => ({
+const unsupported = (
+  name: string,
+  use: string,
+  code: string,
+  line?: number,
+  column?: number,
+): InvalidCase => ({
   name,
   code,
   filename: FILENAME,
-  errors: [report('fallbackCliTree', { use })],
+  errors: [
+    line === undefined || column === undefined
+      ? report('fallbackCliTree', { use })
+      : reportAt('fallbackCliTree', line, column, { use }),
+  ],
   output: null,
 });
 
@@ -257,6 +267,59 @@ const invalid: InvalidCase[] = [
       "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
     ),
   },
+  unsupported(
+    '[migrate-cli][MC-17] [regression] two commands in one declaration keep the tree',
+    'Command.make',
+    lines(
+      CLI_IMPORT,
+      "const ship = Command.make('ship', {}, () => {}), dock = Command.make('dock', {}, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a flag that shares its declaration with another binding keeps the tree',
+    'Flag.Boolean',
+    lines(
+      CLI_IMPORT,
+      "const hidden = Flag.Boolean('hidden'), other = 1;",
+      "const app = Command.make('app', { hidden }, ({ hidden }) => { paint(hidden); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a command declared with let keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "let app = Command.make('app', {}, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a command with a type annotation keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "const app: Command.Command<string> = Command.make('app', {}, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a typeof query of a command keeps the tree',
+    'app',
+    lines(CLI_IMPORT, "const app = Command.make('app', {}, () => {});", 'type App = typeof app;'),
+    3,
+    19,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a call that receives the command keeps the tree',
+    'app',
+    lines(CLI_IMPORT, "const app = Command.make('app', {}, () => {});", 'register(app);'),
+    3,
+    10,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a run statement inside a function keeps the tree',
+    'Command.run',
+    lines(
+      NODE_IMPORT,
+      CLI_IMPORT,
+      LEAF,
+      'function main() {',
+      "  Command.run(deploy, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+      '}',
+    ),
+  ),
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
