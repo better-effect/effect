@@ -191,6 +191,12 @@ The first part of an order copies the process files of its entry, so the model o
 
 - The model edits the files of its worktree with its file tools. It runs no command and makes no commit. The place of the session makes the worktree writable for this order only: see "Runner: sessions".
 - The model ends its turn with a `change` object and no `requests`. The change goes alone, with the outcome `needs-input` and empty `effects`, or together with the whole hand-off (see below). `change.base` is the head that the order names. `change.message` is one commit subject of at most 200 characters on one line. `change.patch` is optional. A result with a `patch` keeps the old rules: the director applies the diff with `applyPatch`, and the worktree must be clean.
+- `change.trailers` is optional. It is a list of at most 100 Git trailer lines of at most 1000 characters each, with one of two forms:
+  - `Rename-only: oldName -> newName`, one line for each distinct old name. A name matches `[A-Za-z_$][A-Za-z0-9_$]*`, and the new name differs from the old one.
+  - `Formatter-only: true`, as the only line.
+  - Each entry is one whole line. The result schema refuses another key, other text on the line and a line break. The intake refuses a repeated old name, an unchanged name, a repeated formatter line and a list of both forms, and it names the first bad index under `/change/trailers`.
+  - The director commits the subject, an empty line and the lines in their order. With no list or an empty list, the message is the subject alone. A trailer proves nothing by itself: the gates still check the diff.
+  - With a list that is not empty, a result counts as the replay of a recorded hand-off only when its digest is the recorded one. An equal `base` is not enough.
 - A result with no `patch` is a request to commit what the model changed. The code is `editProposal` in `ze-factory/domain/director/src/proposal-edit.ts`. The steps are:
   1. The head must be the expected head: the head of the last proposal, or the base of the order. Another head ends the run with the cause `worktree-changed-outside-director`. A `base` that is not the head gets the follow-up "Stale change. Read the updated files and use base `<head>`".
   2. The director reads the changed paths with `changedPaths` of the git port. The call lists the files that are new, changed or deleted. A rename is a delete and an add.
