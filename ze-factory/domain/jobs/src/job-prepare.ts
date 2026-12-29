@@ -2,7 +2,7 @@ import { timeout } from '@better-effect/core';
 import type { TimeoutLimitError } from '@better-effect/core';
 import { op, settle, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { isString } from '@better-effect/kernel/guards';
+import { isRecord, isString } from '@better-effect/kernel/guards';
 import { oneLineOf } from '@better-effect/zf-job-contract';
 import type {
   JobFault,
@@ -24,6 +24,16 @@ export const PREPARE_LIMIT_MS = LEASE_MS / 2;
 export const PREPARE_FAILED_EVENT = 'job-prepare-failed';
 export const INPUT_NAME = Object.freeze(/^[a-z0-9][a-z0-9-]*\.json$/u);
 const WHY_MAX = 200;
+const INPUT_KINDS: readonly string[] = Object.freeze(['file', 'note']);
+const PLAN_KINDS: readonly string[] = Object.freeze(['done', 'ask-model']);
+const FAULT_NAMES: readonly string[] = Object.freeze([
+  'TrackerError',
+  'GhRateLimitError',
+  'PickError',
+  'GitError',
+  'StateError',
+  'TimeoutLimitError',
+]);
 const JSON_INDENT = 2;
 
 export type Prepared =
@@ -65,8 +75,20 @@ function filesOf(plan: PassPlan): readonly JobFile[] {
       );
 }
 
+function isLine(input: JobInput): boolean {
+  return (
+    INPUT_KINDS.includes(input.kind) && isString(input.kind === 'file' ? input.about : input.text)
+  );
+}
+
+function isAnswer(plugin: JobPlugin, plan: PassPlan): boolean {
+  if (!PLAN_KINDS.includes(plan.kind)) return false;
+  if (plan.kind === 'done') return isString(plan.summary);
+  return plugin.model !== undefined && plan.inputs.every(isLine);
+}
+
 function isSound(plugin: JobPlugin, plan: PassPlan): boolean {
-  if (plan.kind === 'ask-model' && plugin.model === undefined) return false;
+  if (!isAnswer(plugin, plan)) return false;
   const names = filesOf(plan).map(({ name }) => name);
   return (
     new Set(names).size === names.length &&
@@ -107,7 +129,9 @@ function writeInputs(
 function causeOfEnd(
   ended: Exclude<Result<unknown, JobFault | TimeoutLimitError>, { readonly kind: 'ok' }>,
 ): PassCause {
-  return ended.kind === 'failure' ? faultCauseOf(ended.error) : 'code-fault';
+  return ended.kind === 'failure' && isRecord(ended.error) && FAULT_NAMES.includes(ended.error.name)
+    ? faultCauseOf(ended.error)
+    : 'code-fault';
 }
 
 export function preparePass(ports: JobPorts, input: PrepareInput): Op<Prepared> {

@@ -1,5 +1,6 @@
 import { RUN_FILES } from '@better-effect/zf-model';
 import type { JobName } from '@better-effect/zf-model';
+import { oneLineOf } from '@better-effect/zf-job-contract';
 import type { JobInput } from '@better-effect/zf-job-contract';
 import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
@@ -37,11 +38,13 @@ export function resultRules(runID: string): readonly string[] {
   ];
 }
 
+const INPUT_LINE_MAX = 1000;
+
 export function inputLines(runDir: string, inputs: readonly JobInput[]): readonly string[] {
   return inputs.map((input) =>
     input.kind === 'file'
-      ? `- ${runDir}/${INPUTS_FOLDER}/${input.name}: ${input.about}`
-      : `- ${input.text}`,
+      ? `- ${runDir}/${INPUTS_FOLDER}/${input.name}: ${oneLineOf(input.about, INPUT_LINE_MAX)}`
+      : `- ${oneLineOf(input.text, INPUT_LINE_MAX)}`,
   );
 }
 
