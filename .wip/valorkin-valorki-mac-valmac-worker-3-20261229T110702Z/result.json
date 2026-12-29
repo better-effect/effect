@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-3@20261229T110702Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 23: reposts G20 and G26, completes G09 (6 pairs), moves 377-378 to new G28 and files its lint and dedup issues. Open: G02, G03, G06, G08, G10, G11, G14, G18, G19, G28. Next batch should be retention only.",
+  "verification": "Research only, no repository file changed. Read both spans of pairs 377-378, 393, 425, 432-434 and 470 in the worktree at daafd8ffabe00d2c35e5a558bce86a20bbcb30ce; they match the index ranges. Read the bodies of #5405 and #5406 (inputs/issue-5405.md, issue-5406.md): both name pnpm check, #5405 names epic #1299, #5406 has Depends on #5405. Searched for parseArgs and option loops. Retention sizes are estimates from line lengths. No test or gate run is claimed.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g26.md" },
+    {
+      "kind": "file-issue",
+      "id": "lint28",
+      "title": "feat(lint): a repository rule reports a hand-wrapped parseArgs and names the shared reader (#2812 G28)",
+      "bodyFile": "bodies/lint28.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup28",
+      "title": "refactor(tools): the tools read node parseArgs through one shared reader (#2812 G28)",
+      "bodyFile": "bodies/dedup28.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g28.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/filed-lint.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/filed-dedup.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
