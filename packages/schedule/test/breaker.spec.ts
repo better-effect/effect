@@ -61,12 +61,12 @@ describe('schedule/breaker', () => {
   });
 
   it('[BRK-05] a trial that never ends frees its slot after the trial limit', async () => {
-    for (const [cooldown, limit] of [
+    for (const [open, limit] of [
       [1000, 30_000],
       [60_000, 60_000],
     ] as const) {
       const clock = fakeClock();
-      const guard = await pastOpen(clock, { cooldown });
+      const guard = await pastOpen(clock, { open });
       const hanging = call(guard(good(limit * 3).op), clock);
       await flush();
       await clock.advance(limit - 1);
@@ -122,7 +122,7 @@ describe('schedule/breaker', () => {
   it('[BRK-11] retry waits the retryAfter of a CircuitOpen', async () => {
     const clock = fakeClock();
     const flaky = scripted((attempt) => (attempt === 1 ? failWith('x') : succeed('done')));
-    const guarded = breaker({ failureThreshold: 1, cooldown: 45_000 })(flaky.op);
+    const guarded = breaker({ failureThreshold: 1, open: 45_000 })(flaky.op);
     const pending = run(retry(guarded, { times: 2 }), {}, { clock });
     await flush();
     expect(clock.pending()).toStrictEqual([45_000]);
@@ -239,7 +239,7 @@ describe('schedule/breaker', () => {
 
   it('[BRK-22] retryAfter is the time left, rounded up to whole milliseconds', async () => {
     const clock = fakeClock();
-    const guard = breaker({ failureThreshold: 1, cooldown: 1000.5 });
+    const guard = breaker({ failureThreshold: 1, open: 1000.5 });
     await trip(guard(bad().op), clock, 1);
     const target = guard(good().op);
     expect(await call(target, clock)).toBe(1001);
@@ -253,7 +253,7 @@ describe('schedule/breaker', () => {
 
   it('[BRK-23] CircuitOpen is flat: name, retryAfter and message, with no key when there is no store', async () => {
     const clock = fakeClock();
-    const target = breaker({ failureThreshold: 1, cooldown: 1200 })(bad().op);
+    const target = breaker({ failureThreshold: 1, open: 1200 })(bad().op);
     await trip(target, clock, 1);
     const error = failureOf(await run(target, {}, { clock }));
     if (!(error instanceof CircuitOpen)) return throwNow(new Error('expected a CircuitOpen'));
@@ -290,7 +290,7 @@ describe('schedule/breaker', () => {
   it('[BRK-26] BREAKER_DEFAULTS is 5, 30000 and 1, and breaker() uses it', async () => {
     expect(BREAKER_DEFAULTS).toStrictEqual({
       failureThreshold: 5,
-      cooldown: 30_000,
+      open: 30_000,
       halfOpenTrials: 1,
     });
     expect(Object.isFrozen(BREAKER_DEFAULTS)).toBe(true);
@@ -316,7 +316,7 @@ describe('schedule/breaker', () => {
 
   it('[BRK-28] an open time of 0 still runs one trial at a time', async () => {
     const clock = fakeClock();
-    const guard = await pastOpen(clock, { failureThreshold: 1, cooldown: 0 });
+    const guard = await pastOpen(clock, { failureThreshold: 1, open: 0 });
     const hanging = call(guard(good(OPEN * 2).op), clock);
     await flush();
     expect(await call(guard(good().op), clock)).toBe(0);

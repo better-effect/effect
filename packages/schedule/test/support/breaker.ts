@@ -64,7 +64,7 @@ export async function trip(target: Target, clock: FakeClock, times = 5): Promise
 export async function pastOpen(clock: FakeClock, options: BreakerOptions = {}): Promise<Guard> {
   const guard = breaker(options);
   await trip(guard(bad().op), clock, options.failureThreshold);
-  await clock.advance(options.cooldown ?? OPEN);
+  await clock.advance(options.open ?? OPEN);
   return guard;
 }
 
