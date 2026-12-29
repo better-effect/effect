@@ -42,6 +42,7 @@ const REAL_PATTERNS: readonly string[] = [
   'packages/*/docs/*.md',
   'docs/agent-guide/llms-migration.txt',
   'docs/site/nav/*.json',
+  'packages/cli/skills/better-effect/SKILL.md',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/migration/exports/core.md',
@@ -55,6 +56,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/cache/docs/memo.md',
   'docs/agent-guide/llms-migration.txt',
   'docs/site/nav/guide.json',
+  'packages/cli/skills/better-effect/SKILL.md',
 ];
 const temporary: string[] = [];
 const captured = useConsoleCapture();
