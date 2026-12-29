@@ -1,8 +1,7 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { mapError } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON, parseJson } from '@better-effect/tools-io';
 import { SETUP_FIX, answerFailure, ask, choiceParser, isEndedInput } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
@@ -250,10 +249,7 @@ function questions(
 
 function savedJobsOf(text: string | undefined, saved: Answer | undefined): readonly JobLine[] {
   if (saved !== undefined) return saved.jobs;
-  const parsed = text === undefined ? undefined : parseJson(text);
-  return parsed?.kind === 'ok' && isRecord(parsed.value)
-    ? decodeJobLines(parsed.value['jobs'], isJobName)
-    : [];
+  return decodeJobLines(recordOfJSON(text ?? '')?.['jobs'], isJobName);
 }
 
 function refusalOf(
