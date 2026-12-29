@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-8 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-8@20261229T075912Z outcome=handed-off off-path=0 tokens=3852702 tokens-in=112876 tokens-cached=3722561 tokens-out=17265 cost=3.0693 price=2026-12-24 usage=reported issue=5446 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T07:59:24Z ended=2026-12-29T08:17:42Z agent-s=457 gates-s=0 heavy-wait-s=46 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md common-knowledge/pipeline/rename-repair.md common-knowledge/pipeline/5w1h.md repository/knowledge/planning.md repository/knowledge/migration.md setup/tracker.md repository/knowledge/checks.md
+steps: claim-an-item:191,in-plan:907
+self-check: no worktree
+summary: Plan #5446 as a DL-566 rename repair. Move the breaker duration from open to cooldown on both entry points, preserve the stored state and timing, migrate tests and documentation, and add the breaking migration note. All requested scratch checks passed.
