@@ -1,5 +1,6 @@
 import type { Scope, SourceCode, Variable } from '@oxlint/plugins';
-import { identifierName, isRecord, nameOrValueOf } from './ast.ts';
+import { asRecord, identifierName, isRecord, nameOrValueOf, rangeOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 import { declaredVariablesAt, scopeAt } from './node-guards.ts';
 import { importedNames } from './imports.ts';
 
@@ -84,9 +85,9 @@ function importBindingInfo(variable: Variable): ImportBindingInfo | undefined {
 }
 
 function nodeRange(value: unknown): readonly [number, number] | undefined {
-  if (!isRecord(value) || !Array.isArray(value['range'])) return undefined;
-  const [start, end] = value['range'];
-  return typeof start === 'number' && typeof end === 'number' ? [start, end] : undefined;
+  if (!isRecord(value)) return undefined;
+  const range = rangeOf(value);
+  return Number.isFinite(range[0]) && Number.isFinite(range[1]) ? range : undefined;
 }
 
 function rangeContains(outer: unknown, inner: unknown): boolean {
@@ -100,7 +101,7 @@ function rangeContains(outer: unknown, inner: unknown): boolean {
   );
 }
 
-function isFunctionNode(value: unknown): value is Record<string, unknown> {
+function isFunctionNode(value: unknown): value is NodeRecord {
   return (
     isRecord(value) &&
     (value['type'] === 'FunctionDeclaration' ||
@@ -115,9 +116,40 @@ function isParameterInitializerScope(scope: Scope, at: unknown): boolean {
   return block['params'].some((parameter: unknown) => rangeContains(parameter, at));
 }
 
-function parameterOwner(sourceCode: SourceCode, at: unknown): Record<string, unknown> | undefined {
+function parameterOwner(sourceCode: SourceCode, at: unknown): NodeRecord | undefined {
   for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
-    if (isParameterInitializerScope(scope, at)) return scope.block as Record<string, unknown>;
+    const block: unknown = scope.block;
+    if (isParameterInitializerScope(scope, at) && isFunctionNode(block)) return block;
+  }
+  return undefined;
+}
+
+function shouldSkipVariable(
+  scope: Scope,
+  variable: Variable,
+  owner: NodeRecord | undefined,
+  ignored: ReadonlySet<Variable>,
+): boolean {
+  if (ignored.has(variable)) return true;
+  if (!variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return true;
+  const block = asRecord(scope.block);
+  return (
+    (block === owner || block === owner?.['body']) &&
+    !variable.defs.some((entry) => entry.type === 'Parameter')
+  );
+}
+
+function resolvedVariable(
+  sourceCode: SourceCode,
+  at: unknown,
+  name: string,
+  ignored: ReadonlySet<Variable> = new Set(),
+): Variable | undefined {
+  const owner = parameterOwner(sourceCode, at);
+  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
+    const variable = scope.set.get(name);
+    if (variable === undefined) continue;
+    if (!shouldSkipVariable(scope, variable, owner, ignored)) return variable;
   }
   return undefined;
 }
@@ -128,25 +160,11 @@ function importStatus(
   name: string,
   ignored: ReadonlySet<Variable> = new Set(),
 ): ImportStatus {
-  const owner = parameterOwner(sourceCode, at);
-  const ownerBody = owner?.['body'];
-  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
-    const variable = scope.set.get(name);
-    if (variable === undefined) continue;
-    if (ignored.has(variable)) continue;
-    const valueDefinitions = variable.defs.filter((entry) => !TYPE_DEFINITIONS.has(entry.type));
-    if (valueDefinitions.length === 0) continue;
-    if (
-      (scope.block === owner || scope.block === ownerBody) &&
-      !variable.defs.some((entry) => entry.type === 'Parameter')
-    ) {
-      continue;
-    }
-    const info = importBindingInfo(variable);
-    if (info === undefined) return 'other';
-    return info.typeOnly ? 'type' : 'value';
-  }
-  return 'unbound';
+  const variable = resolvedVariable(sourceCode, at, name, ignored);
+  if (variable === undefined) return 'unbound';
+  const info = importBindingInfo(variable);
+  if (info === undefined) return 'other';
+  return info.typeOnly ? 'type' : 'value';
 }
 
 export function isEmittedCallee(sourceCode: SourceCode, callee: unknown, base: string): boolean {
@@ -168,22 +186,8 @@ function visibleImport(
   at: unknown,
   name: string,
 ): ImportBindingInfo | undefined {
-  const owner = parameterOwner(sourceCode, at);
-  const ownerBody = owner?.['body'];
-  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
-    const variable = scope.set.get(name);
-    if (variable === undefined) continue;
-    if (
-      (scope.block === owner || scope.block === ownerBody) &&
-      !variable.defs.some((entry) => entry.type === 'Parameter')
-    ) {
-      continue;
-    }
-    const info = importBindingInfo(variable);
-    if (info !== undefined) return info;
-    if (variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return undefined;
-  }
-  return undefined;
+  const variable = resolvedVariable(sourceCode, at, name);
+  return variable === undefined ? undefined : importBindingInfo(variable);
 }
 
 export function emittedNameAt(
