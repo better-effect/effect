@@ -35,7 +35,7 @@ function readList<A>(
   if (!isNonNegativeSafeInteger(length) || length > LARGEST_LENGTH) return undefined;
   const items: A[] = [];
   for (let index = 0; index < length; index += 1) {
-    const item = read(value[index]);
+    const item = Object.hasOwn(value, index) ? read(value[index]) : undefined;
     if (item === undefined) return undefined;
     items.push(item);
   }
