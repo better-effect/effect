@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T070055Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "prove-the-tests-fail",
+  "summary": "No file changed and no RED work done. Clearing the conflict with main needs package.json and pnpm-lock.yaml changes. Run walorkin-worker-11@20261229T062255Z reports that the director's offline lockfile update refused such a change. I did not retry it, and my read of the pnpm mirror was denied, so I have not confirmed that the fault is still there.",
+  "cause": "environment: per result-2.json and work-order-2.md of run walorkin-worker-11@20261229T062255Z, pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/vite-plugin-astro (mirror ~/.cache/pnpm/v11/metadata-full/). A person must fill the mirror on this machine, for example with one online pnpm install, before this item runs again. Not retested in this run.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/main-conflicts.md",
+        "missing": "A way to clear a lockfile conflict when the director's offline lockfile update cannot read the metadata of existing dependencies."
+      }
+    ]
+  }
+}
