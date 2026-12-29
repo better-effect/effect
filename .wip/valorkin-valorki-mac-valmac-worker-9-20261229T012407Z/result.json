@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261229T012407Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Updated #4074 for plan round 4. Only ENOENT counts as an absent project folder, script manifests keep the legacy root join, and the decoy fixture handles drive-qualified targets. All three review findings have measured regression cases.",
+  "verification": "I compared inputs/issue.md and the round 3 verdict in inputs/issue-comments.json with tools/scripts/generated-paths.ts, its spec, tools/project.json, .oxlintrc.json, the kernel and tools-io helpers and docs/architecture/arc42/D1.md. The old gate can hide lookup failures and joins script paths to the root. The patch diagnoses non-ENOENT listing failures with exit 2, preserves script joins and resolves settings separately. Both Nx names and published APIs stay unchanged. The private library adds settings and the CLI requires --config. inputs/plan-base-check.txt exited 0 at 95e2e047 with only a generated lint config note. inputs/changed-lint.txt exited 1 with one existing Loaded finding across four files. Only docs changed through the tested Base 2c1fd36c2627819e18f114e018f0c992a8d1165e. In inputs/target-runs/ the r1-1 test and r1-2 typecheck reports passed (26 tests), r1-3 had one prefer-template finding. After correction r2-1-tools-generated-paths-test.log shows exit 0 with 26/26 in two suites on macOS, r2-2-tools-generated-paths-typecheck.log exit 0 and r2-3-tools-changed-lint.log exit 0 with 0 findings on 6 files. The new cases cover GP-06, GP-4074-7 and GP-4074-13. Windows path functions ran on macOS. Native Windows I/O, actual workspace linking, integrated repo-checks, cold gate runs and pnpm check remain unverified.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
