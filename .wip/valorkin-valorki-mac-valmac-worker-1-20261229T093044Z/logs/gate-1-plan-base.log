@@ -1,0 +1,13 @@
+plan-base-check: no listed file changed on main since the plan base 6b28bb51.
+plan-measures: 2 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- the path packages/kit/test/typetest-breaker-cooldown.ts is not on main
+- the path packages/schedule/test/breaker-cooldown.spec.ts is not on main
+plan-readers: 15 changed files have 8 readers that the plan does not list.
+  packages/tools/repo-checks/test/api-source-exports.spec.ts (holds this path as text)
+  packages/tools/repo-checks/test/lint/api-source-presets-repo.spec.ts (holds this path as text)
+  packages/tools/repo-checks/test/lint/upgrade-names-repo.spec.ts (holds this path as text)
+  tools/scripts/test/vocabulary-check.spec.ts (holds this path as text)
+  tools/tsconfig.spec.json (names tools/scripts/test/**/*.ts)
+  packages/tools/repo-checks/test/repo-tool-targets.spec.ts (holds the folder tools/scripts/test as text)
+  tools/scripts/test/entry-package.spec.ts (holds the folder tools/scripts/test as text)
+  tools/scripts/test/package-check.spec.ts (holds the folder tools/scripts/test as text)
