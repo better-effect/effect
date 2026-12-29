@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T050001Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested on #5479 at 57b57ec9. Three critical findings cover sparse arrays accepting inherited values, multiline config errors and undeclared script names passing resolution. Return #4074 to plan to cover the logic change in references.ts, currently a move-only split.",
+  "verification": "Compared inputs/diff.patch and files-changed.txt against the approved issue body, body-history.json and the detached head 57b57ec9c83e8cf99d1e306de01cfd76c1363ab0. Reviewed the removed script, package sources, exports, tests, repo-checks wiring, config, Nx targets and generated files. The parser and Nx names remain, the three root-only operations take settings, main takes --config and both private subpaths are linked. The original resolver also used inherited membership. No published API change. All 16 original IDs accounted for. inputs/frozen-diff.md shows no changes after RED. inputs/pr-checks.json reports successful static, unit, CLI, e2e, tools shards, Gates and smoke checks. CI setup uses frozen installation and sync checks, and Gates covers repo-scopes RC-09. The gate-2 logs in inputs/gate-logs/index.md show changed-lint 9 files with 0 findings, format, generated-paths, API reports, vocabulary and clean-room 0 shared lines. No separate clean writer or native Windows run claimed. inputs/test-report-r1.md and inputs/test-runs/r1-1-review-inputs.spec.ts.log show 20 failures in 39 director-run scratch cases with no implementation edits. F01–F08 accepted inherited slots including writes, F09–F17 split config errors, F18–F20 accepted absent scripts. Both original package suites passed 12 and 14 cases respectively. No previous review threads or formal reviews. No proposed fix was run.",
+  "effects": [
+    { "kind": "review", "file": "bodies/review.json" },
+    { "kind": "comment", "on": "pr", "marker": "verdict-changes-requested", "bodyFile": "bodies/verdict.md" },
+    { "kind": "verdict-status", "state": "failure", "description": "CHANGES REQUESTED round 1 by gpt-6.3-astra" },
+    { "kind": "comment", "on": "issue", "marker": "plan-gap", "bodyFile": "bodies/plan-gap.md" },
+    { "kind": "swap-state-label", "from": "code-review", "to": "plan", "row": "review-plan-gap" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/repository/knowledge/review.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/security.md",
+      "ai-sdlc/common-knowledge/review/performance.md",
+      "ai-sdlc/common-knowledge/review/bugs.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/commands/verdict-status.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
