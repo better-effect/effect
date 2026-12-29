@@ -70,15 +70,15 @@ describe('cache/memo clock', () => {
     }
   });
 
-  it('[MCL-03] [regression] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
+  it('[MCL-03] a load sleeps on the clock of its run while the clock of the memo stands still @DL-230', async () => {
     const clock = fakeClock();
     const runClock = fakeClock();
     const l = loader<string, number, never>(always(succeed(5, LOAD_MS)));
     const m = memo(l.factory, { key: id, ttl: MINUTE, clock });
     const first = call(m('k'), { clock: runClock });
     await flush();
-    expect(runClock.pending).toEqual([LOAD_MS]);
-    expect(clock.pending).toEqual([]);
+    expect(runClock.pending()).toEqual([LOAD_MS]);
+    expect(clock.pending()).toEqual([]);
     await runClock.advance(LOAD_MS);
     expect(await first).toEqual({ kind: 'ok', value: 5 });
   });

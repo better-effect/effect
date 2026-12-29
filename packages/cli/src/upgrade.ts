@@ -10,6 +10,7 @@ import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
+import { generateAppLayout } from './init/app-layout.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
@@ -34,6 +35,7 @@ export type Promised<F extends (...args: never[]) => Op<unknown>> = (
 export interface UpgradeStages {
   readonly preflight: Promised<typeof preflight>;
   readonly init: Promised<typeof runInit>;
+  readonly appLayout: Promised<typeof generateAppLayout>;
   readonly codemod: Promised<typeof runCodemod>;
   readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
@@ -57,6 +59,7 @@ const promised =
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight: Object.freeze(promised(preflight)),
   init: Object.freeze(promised(runInit)),
+  appLayout: Object.freeze(promised(generateAppLayout)),
   codemod: Object.freeze(promised(runCodemod)),
   compose: Object.freeze(promised(compose)),
   generate: generateModules,
@@ -95,13 +98,13 @@ export interface UpgradeOptions {
 
 export type ParsedUpgradeArgs =
   | {
-      readonly ok: true;
+      readonly kind: 'ok';
       readonly options: Omit<
         UpgradeOptions,
         'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
       > & { readonly polishHarness?: 'auto' | HarnessName };
     }
-  | { readonly ok: false; readonly message: string };
+  | { readonly kind: 'invalid'; readonly message: string };
 
 export interface UpgradeRecord {
   readonly exitCode: number;
@@ -119,8 +122,6 @@ export interface UpgradeRecord {
 }
 
 export { MAPPINGS_HASH_UNAVAILABLE };
-export { parseUpgradeArgs } from './upgrade/args.ts';
-export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
 export const upgrade = (
   options: UpgradeOptions,

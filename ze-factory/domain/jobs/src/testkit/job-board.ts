@@ -2,10 +2,6 @@ import { err, ok } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import type { Blocker, BoardIssue, BoardPull } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
-import type { IntakeLimits } from '@better-effect/zf-process-rules';
-import type { IntakePorts } from '../job-intake.ts';
-
-export const INTAKE_LIMITS: IntakeLimits = Object.freeze({ limit: 20, perPlanner: 2, perPass: 5 });
 
 export interface BoardKit {
   issues: readonly BoardIssue[];
@@ -73,11 +69,4 @@ export function kitBoard(kit: BoardKit): BoardSource['board'] {
       }),
     );
   };
-}
-
-export function kitPorts(
-  kit: BoardKit,
-  limits: IntakeLimits | undefined = INTAKE_LIMITS,
-): IntakePorts {
-  return { board: kitBoard(kit), limits };
 }

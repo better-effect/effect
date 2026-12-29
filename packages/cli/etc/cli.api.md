@@ -6,9 +6,11 @@
 
 import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
+import type { IdSource } from '@better-effect/core';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { Result } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
@@ -44,6 +46,18 @@ export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>
 // @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
+// @public (undocumented)
+export interface BenchComparison {
+    // (undocumented)
+    readonly after?: BenchTask;
+    // (undocumented)
+    readonly before?: BenchTask;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly ratio?: number;
+}
+
 // Warning: (ae-forgotten-export) The symbol "BenchError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -55,6 +69,27 @@ export class BenchError extends BenchError_base<{
     constructor(code: string, exitCode: 2 | 4 | 7, message: string);
     // (undocumented)
     toString(): string;
+}
+
+// @public (undocumented)
+export interface BenchFailure {
+    // (undocumented)
+    readonly path: string;
+    // (undocumented)
+    readonly reason: string;
+    // (undocumented)
+    readonly side: BenchSide;
+}
+
+// @public (undocumented)
+export type BenchSide = 'before' | 'after';
+
+// @public (undocumented)
+export interface BenchTask {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly series: Series;
 }
 
 // @public (undocumented)
@@ -190,6 +225,8 @@ export interface CodemodResult {
     //
     // (undocumented)
     readonly formatter?: FormatterName;
+    // (undocumented)
+    readonly idempotentCallsBefore?: ReadonlyMap<string, number>;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -389,10 +426,17 @@ export interface EntryPoint {
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run: (command: string, args: readonly string[], cwd: string, options?: {
-        readonly maxBuffer?: number;
-        readonly signal?: AbortSignal;
-    }) => Promise<ExecResult>;
+    run: (command: string, args: readonly string[], cwd: string, options?: ExecOptions) => Promise<ExecResult>;
+}
+
+// @public (undocumented)
+export interface ExecOptions {
+    // (undocumented)
+    readonly maxBuffer?: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
+    // (undocumented)
+    readonly timeout?: number;
 }
 
 // @public (undocumented)
@@ -406,6 +450,8 @@ export interface ExecResult {
     readonly stderr: string;
     // (undocumented)
     readonly stdout: string;
+    // (undocumented)
+    readonly stopped?: 'timeout';
 }
 
 // @public (undocumented)
@@ -483,6 +529,8 @@ export interface FileRecord {
     // (undocumented)
     readonly file: string;
     // (undocumented)
+    readonly idempotentCallsBefore?: number;
+    // (undocumented)
     readonly sha256After: string;
     // (undocumented)
     readonly sha256Before: string;
@@ -559,7 +607,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'src/migrated/bun-sqlite.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/mssql.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {
@@ -615,6 +663,8 @@ export interface HarnessMeasures {
     // (undocumented)
     readonly measureTypecheck: typeof measureTypecheck;
     // (undocumented)
+    readonly measureWorkersBundle: typeof measureWorkersBundle;
+    // (undocumented)
     readonly readEntries: typeof readEntries;
     // (undocumented)
     readonly runTests: typeof runTests;
@@ -635,6 +685,8 @@ export interface HarnessOptions {
 
 // @public (undocumented)
 export interface HarnessResult {
+    // (undocumented)
+    readonly benches?: ProjectBenches;
     // (undocumented)
     readonly bundle: {
         readonly before: BundleSizes;
@@ -663,6 +715,11 @@ export interface HarnessResult {
     readonly typecheck: {
         readonly before: TypecheckSeries;
         readonly after: TypecheckSeries;
+    };
+    // (undocumented)
+    readonly workers?: {
+        readonly before: WorkersBundle;
+        readonly after: WorkersBundle;
     };
 }
 
@@ -772,6 +829,9 @@ export const measureRuntime: (side: Worktree, entry: RuntimeEntry, fixtures: rea
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
 
 // @public (undocumented)
+export const measureWorkersBundle: (side: Worktree, ports: Ports, ids?: IdSource) => Op<WorkersBundle>;
+
+// @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
     readonly polishStallLimit: number;
 }>;
@@ -875,22 +935,16 @@ export const NOISE_CV = 0.05;
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public (undocumented)
-export type ParsedCheckArgs = {
-    readonly ok: true;
-    readonly options: CheckOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
+export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
-    readonly ok: true;
+    readonly kind: 'ok';
     readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
         readonly polishHarness?: 'auto' | HarnessName;
     };
 } | {
-    readonly ok: false;
+    readonly kind: 'invalid';
     readonly message: string;
 };
 
@@ -1059,6 +1113,14 @@ export interface PreflightResult {
 export const PROBE_SUFFIX = ".be-probe.ts";
 
 // @public (undocumented)
+export interface ProjectBenches {
+    // (undocumented)
+    readonly comparisons: readonly BenchComparison[];
+    // (undocumented)
+    readonly failures: readonly BenchFailure[];
+}
+
+// @public (undocumented)
 export interface ProjectInfo {
     // (undocumented)
     readonly bundlerEntries: readonly string[];
@@ -1069,7 +1131,7 @@ export interface ProjectInfo {
     // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
-    readonly packageJson: Readonly<Record<string, unknown>>;
+    readonly packageJSON: Readonly<Record<string, unknown>>;
     // (undocumented)
     readonly tsconfig: string;
 }
@@ -1121,6 +1183,7 @@ export interface ReportParts {
         readonly file: string;
         readonly sha256Before: string;
         readonly sha256After: string;
+        readonly idempotentCallsBefore?: number;
     }[];
     // (undocumented)
     readonly finishedAt: string;
@@ -1563,6 +1626,10 @@ export interface UpgradeRecord {
 
 // @public (undocumented)
 export interface UpgradeStages {
+    // Warning: (ae-forgotten-export) The symbol "generateAppLayout" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly appLayout: Promised<typeof generateAppLayout>;
     // (undocumented)
     readonly applyDependencies: Promised<typeof applyDependencies>;
     // (undocumented)
@@ -1611,6 +1678,20 @@ export interface UsedImport {
 
 // @public (undocumented)
 export function validateReport(report: MigrationReport): readonly string[];
+
+// @public (undocumented)
+export type WorkersBundle = {
+    readonly kind: 'measured';
+    readonly sizes: WorkersSizes;
+} | {
+    readonly kind: 'skipped';
+    readonly note: string;
+} | {
+    readonly kind: 'absent';
+};
+
+// @public (undocumented)
+export type WorkersSizes = Readonly<Record<string, Omit<BundleSize, 'minBrotli'>>>;
 
 // @public (undocumented)
 export interface Worktree {

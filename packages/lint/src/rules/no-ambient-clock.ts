@@ -1,6 +1,5 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes } from '../kit/ast.ts';
-import { messagesOf } from '../catalogue.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -69,9 +68,7 @@ export const noAmbientClockRule: YagniRule = Object.freeze(
       docs: {
         description: 'Report ambient time, timers, randomness and crypto IDs inside an op body.',
       },
-      messages: messagesOf('no-ambient-clock'),
     },
-    defaultOptions: [{ sources: AMBIENT_SOURCES }],
     createOnce: (context) => {
       let sources: readonly AmbientSource[] = AMBIENT_SOURCES;
       return {

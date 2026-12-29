@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok, run } from '@better-effect/kernel';
-import { githubCiRuns, trackerPort } from '../src/index.ts';
+import { err, ok, run } from '@better-effect/kernel';
+import { TrackerError } from '@better-effect/zf-model';
+import { githubCiCancel, githubCiRuns, trackerPort } from '../src/index.ts';
 import type { GhRun } from '../src/index.ts';
 
 const REPOSITORY = 'octo/repo';
@@ -38,6 +39,7 @@ const CLOCK = { now: () => NOW, sleep: async (): Promise<void> => Promise.resolv
 
 function lowPort(remaining: number) {
   const count = { calls: 0 };
+  const seen: string[] = [];
   const port = trackerPort({
     repository: REPOSITORY,
     trustedLogins: [],
@@ -46,8 +48,9 @@ function lowPort(remaining: number) {
     bodyFolder: '/bodies',
     now: () => NOW,
     budget: { cacheEntries: 5, reservePercent: 15 },
-    exec: () => {
+    exec: ({ args }) => {
       count.calls += 1;
+      seen.push(args.join(' '));
       const head = [
         'HTTP/2.0 200 OK',
         'x-ratelimit-limit: 5000',
@@ -61,10 +64,10 @@ function lowPort(remaining: number) {
   });
   const { ciRuns } = port;
   if (ciRuns === undefined) expect.unreachable('the tracker port reads no CI run');
-  return { ciRuns, count };
+  return { ciRuns, count, seen };
 }
 
-describe('github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07)', () => {
+describe('github ci runs: unit tests generated from this BDD description: Given the workflow runs of a commit on GitHub, When the runs and the jobs are read, Then each row keeps the sha, the workflow, the branch, the repository and the state of each step (GCR-01, GCR-02), a row with a missing field makes the read fail (GCR-03), a job that waits has no steps (GCR-04), the log of a job loses the job name, the time and the colors (GCR-05), and the reads of the tracker wait when the budget is low (GCR-06), and the must reads of the same port go on until the last part of the budget (GCR-07), a job has started only when a machine works on it or ended it (GCR-08), and the cancel of a run is a write that a low budget does not stop and a failed one gives its error (GCR-09)', () => {
   it('[GCR-01] the runs of a commit are read with its sha (valid)', async () => {
     const { port, seen } = portOf(`${JSON.stringify(RUN)}\n`);
     expect(await run(port.runsOf(SHA))).toMatchObject({
@@ -156,5 +159,47 @@ describe('github ci runs: unit tests generated from this BDD description: Given 
       error: { refused: 'budget-low' },
     });
     expect(last.count.calls).toBe(1);
+  });
+
+  it('[GCR-08] only a job in progress or a job that ended has started (valid, invalid)', async () => {
+    for (const [status, started] of [
+      ['in_progress', true],
+      ['completed', true],
+      ['queued', false],
+      ['waiting', false],
+      ['pending', false],
+    ] as const) {
+      const { port } = portOf(JSON.stringify({ ...JOB, status }));
+      expect(await run(port.jobsOf(41))).toMatchObject({ value: [{ started }] });
+    }
+  });
+
+  it('[GCR-09] the cancel of a run is one POST that goes on under a low budget, and a refused one is a failure (valid, exceptional)', async () => {
+    const { ciRuns, count, seen } = lowPort(10);
+    await run(ciRuns.runsOf(SHA), {}, { clock: CLOCK });
+    const { cancelRun } = ciRuns;
+    if (cancelRun === undefined) expect.unreachable('the port cannot cancel a run');
+    expect((await run(cancelRun(41), {}, { clock: CLOCK })).kind).toBe('ok');
+    expect(count.calls).toBe(2);
+    expect(seen[1]).toContain('-X POST');
+    expect(seen[1]).toContain('repos/octo/repo/actions/runs/41/cancel');
+    const refused: GhRun = (_args, { write }) => {
+      const error = new TrackerError({
+        message: 'gh: HTTP 409',
+        class: 'invalid-transition',
+        status: 409,
+        write,
+      });
+      return async () => Promise.resolve(err(error));
+    };
+    const cancel = githubCiCancel({
+      run: refused,
+      repository: REPOSITORY,
+      trust: { trustedLogins: [] },
+    });
+    expect(await run(cancel(41))).toMatchObject({
+      kind: 'failure',
+      error: { status: 409, write: true },
+    });
   });
 });

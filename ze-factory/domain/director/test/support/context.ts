@@ -1,7 +1,7 @@
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
-import type { LoopDeps } from '../../src/loop.ts';
+import type { LoopDeps } from '../../src/loop-context.ts';
 import type { DirectorState, StartPlan } from '@better-effect/zf-model';
 import { stateCell } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
@@ -34,6 +34,7 @@ import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { memoryAttempts } from '@better-effect/zf-effects/testkit';
+import { SAMPLE_JOBS } from '@better-effect/zf-jobs/testkit';
 import { fakeSteps } from './fake-steps.ts';
 import type { FakeSteps } from './fake-steps.ts';
 import { fakeTelemetry } from '../../src/testkit/fake-telemetry.ts';
@@ -117,6 +118,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     host: { pid: FAKE_PID, hostName: state.machine, userHome: '/home/octo' },
     env: {},
     harnesses: over.harnesses ?? fakeHarnesses({}),
+    jobPlugins: SAMPLE_JOBS,
     steps: () => steps,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     attempts: () => attempts,
