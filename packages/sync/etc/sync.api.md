@@ -11,7 +11,10 @@ export interface Channel<T extends Item> extends Sender<T>, Receiver<T> {
 }
 
 // @public
-export const channel: <T extends Item>(capacity: number, options?: ChannelOptions) => Channel<T>;
+export function channel<T extends Item>(capacity: number, options?: ChannelOptions): Channel<T>;
+
+// @public
+export const CHANNEL_DEFAULTS: Readonly<Required<ChannelOptions> & Required<Pick<CloseOptions, 'discard'>>>;
 
 // @public
 export interface ChannelOptions {

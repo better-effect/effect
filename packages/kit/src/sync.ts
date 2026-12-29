@@ -1,4 +1,4 @@
-export { GATE_DEFAULTS, channel, gate } from '@better-effect/sync';
+export { CHANNEL_DEFAULTS, GATE_DEFAULTS, channel, gate } from '@better-effect/sync';
 export type {
   Channel,
   ChannelOptions,

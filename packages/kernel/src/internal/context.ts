@@ -1,9 +1,8 @@
 import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_ATTEMPT, DEFAULT_RANDOM, DEFAULT_SIGNAL } from '../defaults.ts';
 import { panic } from '../panic.ts';
+import { settleSync } from '../settle-sync.ts';
 import type { Clock, RunContext } from '../types.ts';
-
-export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';
 
 export interface ResolvedContext extends RunContext {
   readonly signal: AbortSignal;
@@ -77,8 +76,14 @@ export function onAborted(signal: AbortSignal | undefined, callback: () => void)
   };
   if (signal.aborted) {
     callback();
-  } else {
+    return stop;
+  }
+  const added = settleSync(() => {
     signal.addEventListener('abort', listener);
+  });
+  if (added.kind === 'defect') {
+    stop();
+    return panic(added.defect);
   }
   return stop;
 }

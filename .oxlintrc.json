@@ -438,6 +438,7 @@
             "UniqueViolation"
           ],
           "packages/sync/src/channel.ts": [
+            "CHANNEL_DEFAULTS",
             "Channel",
             "ChannelOptions",
             "CloseOptions",
@@ -960,6 +961,7 @@
                 "UniqueViolation"
               ],
               "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
                 "Channel",
                 "ChannelOptions",
                 "CloseOptions",
@@ -1415,6 +1417,7 @@
                 "UniqueViolation"
               ],
               "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
                 "Channel",
                 "ChannelOptions",
                 "CloseOptions",
