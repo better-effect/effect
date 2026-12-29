@@ -249,6 +249,94 @@ const invalid: readonly InvalidCase[] = [
       "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
     ),
   ),
+  unsupported(
+    '[migrate-cli][MC-18] a type assertion on the config keeps the tree',
+    '{} as Options',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', {} as Options, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a satisfies check on the config keeps the tree',
+    '{} satisfies Options',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', {} satisfies Options, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a non-null config keeps the tree',
+    'config!',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', config!, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a call around Command.make keeps the tree',
+    "wrap(Command.make('app', {}, () => {}))",
+    lines(COMMAND_IMPORT, "const app = wrap(Command.make('app', {}, () => {}));"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a function in the command pipe keeps the tree',
+    'keep',
+    lines(COMMAND_IMPORT, "const app = Command.make('app', {}, () => {}).pipe(keep);"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a function in the run pipe keeps the tree',
+    'keep',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run(app, { version: '1.0.0' }).pipe(keep, NodeRuntime.runMain);",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] options of runMain keep the tree',
+    '{ renderErrors: true }',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "NodeRuntime.runMain(Command.run(app, { version: '1.0.0' }), { renderErrors: true });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a run option other than version keeps the tree',
+    "name: 'ship'",
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run(app, { version: '1.0.0', name: 'ship' }).pipe(NodeRuntime.runMain);",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a description applied twice in a pipe keeps the tree',
+    'Flag.withDescription',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color').pipe(Flag.withDescription('a'), Flag.withDescription('b'));",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    69,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a description applied twice data-first keeps the tree',
+    'Flag.withDescription',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withDescription(Flag.withDescription(Flag.Boolean('color'), 'a'), 'b');",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a description applied in a pipe and then data-first keeps the tree',
+    'Flag.withDescription',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withDescription(Flag.Boolean('color').pipe(Flag.withDescription('a')), 'b');",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
 ];
 
 runRuleCases(
