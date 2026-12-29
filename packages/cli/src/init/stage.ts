@@ -2,7 +2,7 @@ import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import type { GeneratedFile, ProjectInfo } from '../types.ts';
-import { readPackageJSON } from '../project.ts';
+import { loadProject } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
   NOT_DETECTED,
@@ -15,13 +15,14 @@ import type { Detection, ProjectSnapshot } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
 import { snapshotOf } from './snapshot.ts';
 import { airlocksLine, readAirlockPlacement } from './placement.ts';
+import { writeRecipes } from './recipes.ts';
 
 export type TemplateStyle = Pick<ProjectInfo, 'importStyle' | 'extension'>;
 
 export interface InitResult {
   readonly detections: readonly Detection[];
-  readonly airlocks?: readonly GeneratedFile[];
-  readonly changedFiles?: readonly string[];
+  readonly airlocks: readonly GeneratedFile[];
+  readonly changedFiles: readonly string[];
   readonly stopped?: { readonly cause: unknown };
   readonly lines: readonly string[];
 }
@@ -54,12 +55,11 @@ function kitLine(manifest: ProjectSnapshot['manifest']): string {
     : `init: kit = ${KIT_PACKAGE} not in package.json (the dependency stage adds it)`;
 }
 
-export const runInit: (cwd: string, ports: Ports, style?: TemplateStyle) => Op<InitResult> = (
-  cwd,
-  ports,
-) =>
+export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<InitResult> =>
   op('runInit')(async (ctx): Promise<InitResult> => {
-    const manifest = await ctx.use(readPackageJSON(cwd, ports));
+    const loaded = await ctx.use(loadProject(cwd, style.importStyle, ports));
+    const project = { ...loaded, extension: style.extension };
+    const manifest = project.packageJSON;
     const snapshot = await ctx.use(snapshotOf(cwd, manifest, ports));
     const workspaceProblems: string[] = [];
     const placement = await ctx.use(readAirlockPlacement(cwd, manifest, ports, workspaceProblems));
@@ -70,12 +70,17 @@ export const runInit: (cwd: string, ports: Ports, style?: TemplateStyle) => Op<I
       const line = used.source === 'override' ? overrideLine(found, used) : detectedLine(found);
       return { used, line };
     });
+    const recipes = await ctx.use(writeRecipes(project, placement, ports));
     return {
       detections: results.map((result) => result.used),
+      airlocks: recipes.airlocks,
+      changedFiles: recipes.changedFiles,
+      ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
       lines: [
         ...results.map((result) => result.line),
         airlocksLine(placement),
         kitLine(snapshot.manifest),
+        ...recipes.lines,
         ...problems.map((problem) => `init: ${problem}`),
         ...workspaceProblems.map((problem) => `init: ${problem}`),
       ],

@@ -175,8 +175,7 @@ export async function generateModules(
     }
     addWantedFromImports(wanted, file, text, placement);
   }
-  addTemplateImports(wanted, project);
-  const result = await writeGeneratedModules(project, wanted, placement, ports);
+  const result = await writeTemplates(project, wanted, placement, ports, []);
   if (placement.kind === 'library') {
     await rewriteMigratedImports(project, migratedFiles, placement, ports);
   }
@@ -252,13 +251,25 @@ export const createGenerated = (
     return 'collision';
   });
 
+export async function writeTemplates(
+  project: ProjectInfo,
+  requested: ReadonlySet<GeneratedModuleId>,
+  placement: AirlockPlacement,
+  ports: Ports,
+  into: GeneratedFile[],
+): Promise<readonly GeneratedFile[]> {
+  const wanted = new Set(requested);
+  addTemplateImports(wanted, project);
+  return writeGeneratedModules(project, wanted, placement, ports, into);
+}
+
 async function writeGeneratedModules(
   project: ProjectInfo,
   wanted: ReadonlySet<GeneratedModuleId>,
   placement: AirlockPlacement,
   ports: Ports,
+  into: GeneratedFile[],
 ): Promise<readonly GeneratedFile[]> {
-  const result: GeneratedFile[] = [];
   for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
     const targetPath = id.startsWith('airlocks/')
@@ -273,9 +284,9 @@ async function writeGeneratedModules(
     const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
     const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
     const status = created === 'collision' ? 'present' : created;
-    result.push({ module: id, path: targetPath, status });
+    into.push({ module: id, path: targetPath, status });
   }
-  return result;
+  return into;
 }
 
 async function rewriteMigratedImports(
