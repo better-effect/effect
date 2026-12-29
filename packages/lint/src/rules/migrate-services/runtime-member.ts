@@ -1,4 +1,4 @@
-import { identifierName, nodesOf, parentOf } from '../../kit/ast.ts';
+import { identifierName, nodesOf, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { unwrapped } from '../../kit/local-binding.ts';
 
@@ -43,7 +43,11 @@ export function slotOf(value: NodeRecord): ValueSlot {
 }
 
 export function memberFinding(member: NodeRecord, at: NodeRecord): RuntimeFinding {
-  const api = `ManagedRuntime.${String(identifierName(member['property']))}`;
+  const method =
+    member['computed'] === true
+      ? stringTextOf(member['property'])
+      : identifierName(member['property']);
+  const api = `ManagedRuntime.${String(method)}`;
   return { node: at, messageId: 'fallbackRuntimeMember', data: { api } };
 }
 
@@ -51,8 +55,11 @@ export function directMemberFindings(value: NodeRecord): readonly RuntimeFinding
   const { node } = slotOf(value);
   const member = parentOf(node);
   if (member?.['type'] !== 'MemberExpression' || member['object'] !== node) return [];
-  if (member['computed'] === true) return [];
-  if (MAPPED_METHODS.has(identifierName(member['property']) ?? '')) return [];
+  const method =
+    member['computed'] === true
+      ? stringTextOf(member['property'])
+      : identifierName(member['property']);
+  if (method === undefined || MAPPED_METHODS.has(method)) return [];
   const call = parentOf(member);
   const isCall = call?.['type'] === 'CallExpression' && call['callee'] === member;
   return [memberFinding(member, isCall ? call : member)];

@@ -9,6 +9,7 @@ import {
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { unwrapped } from '../../kit/local-binding.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
@@ -254,6 +255,34 @@ function firstRunCall(references: readonly NodeRecord[]): NodeRecord | undefined
   return disposed ? methodCalls(references, RUN_METHODS)[0] : undefined;
 }
 
+function hasOptionalRuntimeUse(references: readonly NodeRecord[]): boolean {
+  return references.some((reference) => {
+    let node = reference;
+    for (let parent = parentOf(node); parent !== undefined; parent = parentOf(node)) {
+      if (unwrapped(parent) === unwrapped(node)) {
+        node = parent;
+        continue;
+      }
+      if (
+        parent['type'] !== 'MemberExpression' ||
+        unwrapped(parent['object']) !== unwrapped(node) ||
+        (!RUN_METHODS.includes(identifierName(parent['property']) ?? '') &&
+          identifierName(parent['property']) !== 'dispose')
+      ) {
+        return false;
+      }
+      const call = parentOf(parent);
+      return (
+        parent['optional'] === true ||
+        (call?.['type'] === 'CallExpression' &&
+          call['callee'] === parent &&
+          call['optional'] === true)
+      );
+    }
+    return false;
+  });
+}
+
 function isProvenFinding(finding: RuntimeFinding): boolean {
   return finding.messageId === 'fallbackExitUsage' || UNMAPPED_APIS.has(finding.data['api'] ?? '');
 }
@@ -269,7 +298,9 @@ export function importedRuntimeFix(
   const id = heldId(init);
   if (program === undefined || declared === undefined || id === undefined) return undefined;
   if (!isRecord(factory) || !importsRelative(sourceCode, factory)) return undefined;
-  const call = firstRunCall(referencesOf(sourceCode, parentOf(init) ?? init, id));
+  const references = referencesOf(sourceCode, parentOf(init) ?? init, id);
+  if (hasOptionalRuntimeUse(references)) return undefined;
+  const call = firstRunCall(references);
   if (call === undefined) return undefined;
   const uses = runtimeUseEdits(file, program, declared.name, new Set([declared.id]));
   const rewrite = rewriteOf(sourceCode.text, [], uses);
