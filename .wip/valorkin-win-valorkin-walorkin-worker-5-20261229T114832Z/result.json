@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T114832Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 27: read all 26 G06 pairs, replaced the G06 record, filed a coverage extension for the row.ts headers (depends on #5413), reposted G12, G16, G23, G24 and posted the table. G06 stays open until the new issue is read back.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "rowheader",
+      "title": "feat(lint): a repository rule reports a row.ts that writes the shared row header by hand (#2812 G06)",
+      "bodyFile": "bodies/rowheader-issue.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/notice.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/copy-g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/copy-g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/copy-g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/copy-g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
