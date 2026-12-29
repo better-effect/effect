@@ -34,6 +34,17 @@ function diagnostic(
   return result.error.message;
 }
 
+function refusal(guide: string, matrix: string): string {
+  const result = syncCatalogueTables(guide, matrix, 'write');
+  expect(result.kind).toBe('failure');
+  if (result.kind !== 'failure') return '';
+  const { code = '', message } = result.error;
+  expect(code, message).not.toBe('');
+  expect(code, message).not.toBe('STALE_TABLES');
+  expect(code, message).not.toMatch(/^E[A-Z0-9]+$/u);
+  return message;
+}
+
 function read(file: string): string {
   return readFileSync(file, 'utf8');
 }
@@ -131,6 +142,20 @@ function expectedAudit(matrix: string): string[][] {
     ]);
 }
 
+function expectedMessages(): string[][] {
+  return builtRows().flatMap((row) =>
+    Object.entries(row.messages)
+      .toSorted(([left], [right]) => compare(left, right))
+      .map(([key, message]) => [
+        `\`${row.id}\``,
+        `\`${key}\``,
+        row.severity,
+        message.what,
+        message.fix,
+      ]),
+  );
+}
+
 function auditOf(file: string): string[][] {
   return tableOf(block(read(file), AUDIT));
 }
@@ -164,29 +189,33 @@ describe('catalogue tables in the agent guide', () => {
     const [header, , ...rows] = auditOf(generate());
     expect(header).toStrictEqual(['Guarantee', 'Compiler', 'Lint', 'Test']);
     expect(rows).toStrictEqual(expected);
+
+    const matrix = read(MATRIX);
+    const listed = '`no-floating-op` (error)';
+    const variant = matrix.replace(listed, () => `${listed}, \`no-swallowed-abort\``);
+    expect(variant).not.toBe(matrix);
+    const [, , ...aliased] = auditOf(generate(fixture(variant)));
+    expect(aliased).toStrictEqual(expectedAudit(variant));
+    const severity = rowOf('no-signal-swallow')?.severity ?? '';
+    const current = `\`no-signal-swallow\` (${severity})`;
+    expect(aliased[0]?.[2]?.split(current)).toHaveLength(2);
+    expect(aliased[2]?.[2]).toContain(current);
+    expect(aliased.flat().join('\n')).not.toContain('`no-swallowed-abort`');
   });
 
   it('[QGTB-03] every built message has one row with its id, severity, what and fix', () => {
-    const expected = builtRows().flatMap((row) =>
-      Object.entries(row.messages)
-        .toSorted(([left], [right]) => compare(left, right))
-        .map(([key, message]) => [
-          `\`${row.id}\``,
-          `\`${key}\``,
-          row.severity,
-          message.what,
-          message.fix,
-        ]),
-    );
+    const expected = expectedMessages();
     expect(expected).not.toHaveLength(0);
     const table = block(read(generate()), RULES);
     const [header, , ...rows] = tableOf(table);
     expect(header).toStrictEqual(['Rule', 'Message', 'Severity', 'What', 'Fix']);
     expect(rows).toStrictEqual(expected);
     const prose = table.split('\n').map((line) => line.replaceAll(/`[^`]*`/gu, ''));
-    expect(prose.filter((line) => line.startsWith('|') && /(?<!\\)</u.test(line))).toStrictEqual(
+    expect(prose.filter((line) => line.startsWith('|') && /(?<!\\)[<>]/u.test(line))).toStrictEqual(
       [],
     );
+    expect(table).toContain('&lt;https URL or #issue&gt;');
+    expect(table).toContain('`// workaround: #<issue>`');
   });
 
   it('[QGTB-04] a stale audit names only the audit and check leaves it intact', () => {
@@ -202,21 +231,33 @@ describe('catalogue tables in the agent guide', () => {
   });
 
   it('[QGTB-06] CRLF, unrelated prose and the final newline state survive repeated writes', () => {
-    const other = '<!-- generated:other -->\r\nkeep $& | <this>\r\n<!-- /generated:other -->';
-    for (const ending of ['', '\r\n']) {
-      const body = template().replaceAll('\n', '\r\n');
-      const file = fixture(`${other}\r\n\r\n${body}${ending}`);
+    const reference = read(generate());
+    expect(tableOf(block(reference, AUDIT)).slice(2)).toStrictEqual(expectedAudit(read(MATRIX)));
+    expect(tableOf(block(reference, RULES)).slice(2)).toStrictEqual(expectedMessages());
+    const forms = ['\n', '\r\n'].flatMap((eol) => [
+      { eol, ending: '' },
+      { eol, ending: eol },
+    ]);
+    for (const { eol, ending } of forms) {
+      const other = '<!-- generated:other -->\nkeep $& | <this>\n<!-- /generated:other -->';
+      const initial = `${other}\n\n${template()}`.replaceAll('\n', eol) + ending;
+      const file = fixture(initial);
       const stale = diagnostic(file, MATRIX, 'check', true);
       expect(stale).toContain(AUDIT);
       expect(stale).toContain(RULES);
       expect(stale).toContain(COMMAND);
+      expect(read(file)).toBe(initial);
       expect(diagnostic(file, MATRIX, 'write')).toBe('');
+      let expected = initial;
+      for (const name of [AUDIT, RULES]) {
+        const interior = block(reference, name).replaceAll('\n', eol);
+        expected = expected.replace(
+          markers(name).replaceAll('\n', eol),
+          () => `<!-- generated:${name} -->${interior}<!-- /generated:${name} -->`,
+        );
+      }
       const fresh = read(file);
-      const outside = fresh
-        .replace(block(fresh, AUDIT), '\r\nold\r\n')
-        .replace(block(fresh, RULES), '\r\nold\r\n');
-      expect(outside).toBe(`${other}\r\n\r\n${body}${ending}`);
-      expect(fresh.replaceAll('\r\n', '')).not.toContain('\n');
+      expect(fresh).toBe(expected);
       expect(diagnostic(file, MATRIX, 'check')).toBe('');
       expect(diagnostic(file, MATRIX, 'write')).toBe('');
       expect(read(file)).toBe(fresh);
@@ -229,22 +270,28 @@ describe('catalogue tables in the agent guide', () => {
     const broken = [AUDIT, RULES].flatMap((name) => {
       const start = `<!-- generated:${name} -->`;
       const end = `<!-- /generated:${name} -->`;
+      const affected = new RegExp(name, 'u');
       return [
-        { name, text: contents.replace(start, `${start}suffix`) },
-        { name, text: contents.replace(end, '') },
-        { name, text: `${contents}\n${markers(name)}` },
-        { name, text: contents.replace(markers(name), `${end}\n${start}`) },
-      ];
+        contents.replace(start, `${start}suffix`),
+        contents.replace(end, `${end}suffix`),
+        contents.replace(start, ''),
+        contents.replace(end, ''),
+        contents.replace(markers(name), ''),
+        `${contents}\n${markers(name)}`,
+        contents.replace(markers(name), `${end}\n${start}`),
+      ].map((text) => ({ affected, text }));
     });
-    const unnamed = [
-      { name: '', text: '' },
-      { name: '', text: markers(AUDIT).replace('old', markers(RULES)) },
-    ];
-    for (const { name, text } of [...broken, ...unnamed]) {
+    const either = new RegExp(`${AUDIT}|${RULES}`, 'u');
+    const whole = ['', markers(AUDIT).replace('old', markers(RULES))].map((text) => ({
+      affected: either,
+      text,
+    }));
+    for (const { affected, text } of [...broken, ...whole]) {
+      expect(text).not.toBe(contents);
       const file = fixture(text);
-      const problem = diagnostic(file, MATRIX, 'write', false);
+      const problem = refusal(file, MATRIX);
       expect(problem, text).toMatch(/marker/iu);
-      expect(problem, text).toContain(name);
+      expect(problem, text).toMatch(affected);
       expect(problem, text).toContain(file);
       expect(read(file)).toBe(text);
     }
@@ -275,25 +322,26 @@ describe('catalogue tables in the agent guide', () => {
     const line = lines[index] ?? '';
     expect(line).not.toBe('');
     const here = new RegExp(`line ${index + 1}\\b`, 'u');
-    const anywhere = /line \d+/u;
+    const next = new RegExp(`line ${index + 2}\\b`, 'u');
+    const header = lines.findIndex((entry) => entry.startsWith('| Guarantee | Compiler |'));
+    expect(header).toBeGreaterThan(-1);
+    const table = new RegExp(`line ${header + 1}\\b`, 'u');
     const cases = [
-      { row: '', at: anywhere },
-      { row: `${line}\n${line}`, at: anywhere },
+      { row: '', at: table },
+      { row: `${line}\n${line}`, at: next },
       { row: line.replace('QS-06, QS-16', ''), at: here },
       { row: line.replace('`signal` on the context and in the airlock callback', ''), at: here },
       { row: line.replace(/\| `forward-signal`[^|]*\|/u, '| |'), at: here },
+      { row: line.replace(/\| `forward-signal`[^|]*\|/u, '| the signal rules |'), at: here },
       { row: line.replace('forward-signal', 'unknown-rule'), at: here },
       { row: line.replace(' | ', ' / '), at: here },
-      {
-        row: `${line}\n${line.replace('QG-10.3', 'QG-10.3a')}`,
-        at: new RegExp(`line ${index + 2}\\b`, 'u'),
-      },
+      { row: `${line}\n${line.replace('QG-10.3', 'QG-10.3a')}`, at: next },
     ];
     for (const { row, at } of cases) {
       expect(row).not.toBe(line);
       const file = fixture(template());
       const source = fixture(matrix.replace(line, () => row));
-      const problem = diagnostic(file, source, 'write', false);
+      const problem = refusal(file, source);
       expect(problem, row).toContain(source);
       expect(problem, row).toMatch(at);
       expect(read(file)).toBe(template());
@@ -304,6 +352,8 @@ describe('catalogue tables in the agent guide', () => {
     const file = fixture(template());
     const missing = `${file}.missing`;
     expect(diagnostic(file, missing, 'write', false)).toContain(missing);
+    const absent = syncCatalogueTables(file, missing, 'write');
+    expect(absent.kind === 'failure' ? absent.error.code : absent.kind).toBe('ENOENT');
     expect(read(file)).toBe(template());
     expect(diagnostic(missing, MATRIX, 'check', false)).toContain(missing);
     const result = syncCatalogueTables(missing, MATRIX, 'check');
