@@ -1,6 +1,5 @@
 import { askModel } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
-import { triageJob } from '../triage-job.ts';
 
 export const SAMPLE_JOBS: readonly JobPlugin[] = Object.freeze([
   Object.freeze({
@@ -28,5 +27,10 @@ export const SAMPLE_JOBS: readonly JobPlugin[] = Object.freeze([
     model: Object.freeze({ phrase: 'heal the process' }),
     prepare: askModel,
   }),
-  triageJob,
+  Object.freeze({
+    name: 'triage',
+    fallbackMinutes: 10,
+    model: Object.freeze({ phrase: 'triage the backlog' }),
+    prepare: askModel,
+  }),
 ]);

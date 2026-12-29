@@ -1,17 +1,15 @@
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { DirectorConfig, Flags } from '@better-effect/zf-model';
 import { SAMPLE_REPOSITORY, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
-import { jobIntervals, tickJobs } from '../../src/jobs.ts';
-import type { JobPorts } from '../../src/job-kit.ts';
-import type { JobConfig } from '../../src/job-order.ts';
-import {
-  INTAKE_LIMITS_TEXT,
-  SAMPLE_JOBS,
-  kitBoard,
-  simRig,
-  value,
-} from '../../src/testkit/index.ts';
-import type { JobNode, SimRig } from '../../src/testkit/index.ts';
+import { jobIntervals, tickJobs } from '../jobs.ts';
+import type { JobPorts } from '../job-kit.ts';
+import type { JobConfig } from '../job-order.ts';
+import { kitBoard } from './job-board.ts';
+import { SAMPLE_JOBS } from './job-plugins.ts';
+import { value } from './job-rig.ts';
+import type { JobNode } from './job-rig.ts';
+import { simRig } from './job-sim.ts';
+import type { SimRig } from './job-sim.ts';
 
 export interface SeamOver {
   readonly plugins?: readonly JobPlugin[];
@@ -42,7 +40,7 @@ export function seamRig(node: JobNode, over: SeamOver = {}): SeamRig {
     board: kitBoard(rig.sim.board),
     facts: {
       repository: SAMPLE_REPOSITORY,
-      limitsText: over.limitsText ?? INTAKE_LIMITS_TEXT,
+      limitsText: over.limitsText ?? '',
       config: sampleConfig(over.director),
       flags: sampleFlags(over.flags),
     },
