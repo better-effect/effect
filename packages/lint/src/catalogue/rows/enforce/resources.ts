@@ -162,7 +162,7 @@ export const RESOURCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'fix',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         retryIfTakesError: [
@@ -337,7 +337,7 @@ export const RESOURCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         widenedFailures: [
