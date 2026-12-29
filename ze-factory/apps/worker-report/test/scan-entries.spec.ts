@@ -17,7 +17,7 @@ const TRACES = { kind: 'traces', file: path.join(FIXTURES, 'traces.jsonl'), sinc
 const JOBS = [LOGS, TRACES, LOGS] as const;
 const GONE = path.join(FIXTURES, 'no-such-worker.ts');
 
-describe('scan entries: unit tests generated from this BDD description: Given the usage entries that the caller passes to the scan pool and the scan worker that serves the registry, When the caller passes a subset of the entries and the files are scanned on worker threads or, when no thread starts, in the calling thread, Then the worker serves only the entries that the caller names, so the answers of both paths are the same and differ from the answers of all entries (SCE-01), a worker that cannot start gives the same answers in the calling thread (SCE-02), the worker data names the harness ids and an entry list is rebuilt from it in registry order, and data that is not a list of ids rebuilds none (SCE-03), and a worker that gets no entries closes its port and answers no job (SCE-04)', () => {
+describe('scan entries', () => {
   it('[SCE-01] a worker given a subset answers like the calling thread with that subset, and not like the registry (valid)', async () => {
     const subset = OTEL_ENTRIES.filter((entry) => entry.harness === 'claude');
     const full = JOBS.map((job) => scanFile(OTEL_ENTRIES, job));
