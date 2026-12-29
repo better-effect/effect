@@ -1,40 +1,35 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
-import { fakeFiles, fakeLog } from '@better-effect/zf-testkit';
-import type { FakeFiles } from '@better-effect/zf-testkit';
-import { digestOf, readMemory, settledReads, writeMemory } from '../src/intake-memory.ts';
-import type { MemoryPorts, TriageMemory } from '../src/intake-memory.ts';
+import { fakeLog } from '@better-effect/zf-testkit';
+import { digestOf, settledReads, storedMemory } from '../src/intake-memory.ts';
+import type { TriageMemory } from '../src/intake-memory.ts';
+import type { JobPassPorts } from '@better-effect/zf-job-contract';
 import { candidatePoolOf } from '../src/job-intake.ts';
 import { boardIssue, value } from '../src/testkit/index.ts';
 
-const DIR = '/home/octo/.better-effect/agent-director/job-memory';
 const OLD = 'aaaaaaaaaaaaaaaa';
 const NEW = 'bbbbbbbbbbbbbbbb';
 const EMPTY = { version: 1, read: {}, sent: null };
 
-function portsOf(files: FakeFiles) {
+type StorePorts = Pick<JobPassPorts, 'store' | 'log'>;
+
+function portsOf(kept: unknown) {
   const log = fakeLog();
-  const writes: string[] = [];
-  const ports: MemoryPorts = {
+  const ports: StorePorts = {
     log,
-    runs: {
-      read: files.runs.read,
-      write: (dir, name, text) => {
-        writes.push(text);
-        return files.runs.write(dir, name, text);
-      },
+    store: {
+      read: () => async () => Promise.resolve(ok(kept)),
+      write: () => async () => Promise.resolve(ok(undefined)),
     },
   };
-  return { ports, log, writes };
+  return { ports, log };
 }
 
-async function stored(text: string) {
-  const files = fakeFiles();
-  await value(files.runs.write(DIR, 'triage.json', text));
-  const found = portsOf(files);
-  const memory = await value(readMemory(found.ports, DIR));
-  return { memory, events: found.log.events.map((event) => event.event) };
+async function stored(content: unknown) {
+  const { ports, log } = portsOf(content);
+  const memory = await value(storedMemory(ports));
+  return { memory, events: log.events.map((event) => event.event) };
 }
 
 function sentMemory(read: TriageMemory['read'], items: TriageMemory['read']): TriageMemory {
@@ -60,25 +55,23 @@ describe('intake memory: what the model has read, kept between two passes of the
     expect(new Set([base, ...others]).size).toBe(5);
   });
 
-  it('[TPR-02] with no file the memory is empty and no event is logged (valid)', async () => {
-    const { ports, log } = portsOf(fakeFiles());
-    expect(await value(readMemory(ports, DIR))).toStrictEqual(EMPTY);
-    expect(log.events).toStrictEqual([]);
+  it('[TPR-02] with an empty store the memory is empty and no event is logged (valid)', async () => {
+    expect(await stored(undefined)).toStrictEqual({ memory: EMPTY, events: [] });
   });
 
-  it('[TPR-03] a broken file or another version gives an empty memory and one event, and a bad entry is dropped (exceptional)', async () => {
-    const texts = ['{', 'null', '[]', '{"version":2,"read":{"5":"aaaaaaaaaaaaaaaa"},"sent":null}'];
-    for (const text of texts) {
-      expect(await stored(text)).toStrictEqual({
+  it('[TPR-03] a value that is no memory or has another version gives an empty memory and one event, and a bad entry is dropped (exceptional)', async () => {
+    const values = [null, [], 'text', { version: 2, read: { 5: OLD }, sent: null }];
+    for (const content of values) {
+      expect(await stored(content)).toStrictEqual({
         memory: EMPTY,
         events: ['job-store-unreadable'],
       });
     }
-    const mixed = JSON.stringify({
+    const mixed = {
       version: 1,
       read: { 5: OLD, x: OLD, '1.5': OLD, 6: 'short', 7: 1, 8: 'AAAAAAAAAAAAAAAA' },
       sent: { runId: 'run-1', items: { 9: NEW, 10: 'zzzzzzzzzzzzzzzz' } },
-    });
+    };
     expect(await stored(mixed)).toStrictEqual({
       memory: sentMemory({ 5: OLD }, { 9: NEW }),
       events: [],
@@ -120,21 +113,13 @@ describe('intake memory: what the model has read, kept between two passes of the
     });
   });
 
-  it('[TPR-07] the same memory is not written again, and a failed read is a state error (exceptional)', async () => {
-    const files = fakeFiles();
-    const { ports, writes } = portsOf(files);
+  it('[TPR-07] a stored memory comes back as it was, and a failed read is a state error (valid, exceptional)', async () => {
     const memory = sentMemory({ 1: OLD }, { 2: NEW });
-    await value(writeMemory(ports, DIR, memory));
-    await value(writeMemory(ports, DIR, memory));
-    expect(writes).toHaveLength(1);
-    expect(await value(readMemory(ports, DIR))).toStrictEqual(memory);
-    await value(writeMemory(ports, DIR, sentMemory({ 1: NEW }, { 2: NEW })));
-    expect(writes).toHaveLength(2);
+    expect(await stored(memory)).toStrictEqual({ memory, events: [] });
     const error = new StateError({ message: 'no read', file: 'triage.json', problems: [] });
-    const broken: MemoryPorts = {
-      log: fakeLog(),
-      runs: { read: () => async () => Promise.resolve(err(error)), write: files.runs.write },
-    };
-    expect(await run(readMemory(broken, DIR))).toStrictEqual(err(error));
+    const { ports } = portsOf(undefined);
+    const read: StorePorts['store']['read'] = () => async () => Promise.resolve(err(error));
+    const broken = { ...ports, store: { ...ports.store, read } };
+    expect(await run(storedMemory(broken))).toStrictEqual(err(error));
   });
 });
