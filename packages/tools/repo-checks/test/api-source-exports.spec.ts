@@ -186,7 +186,7 @@ const FAILURE_NAMES = [
 const TRANSIENT_NAMES = 'ConnectionFailed | Deadlock | SerializationFailure | DbTimeout';
 const TAGS = FAILURE_NAMES.map((name) => `\`${name}\``).join(', ');
 const SEVEN_SQL_CLASSES =
-  /\b(?:seven|7)\s+(?:(?:sql|flat|recipe|integration|failure|`NamedError`)\s+)*(?:tags?|classes|failures?)\b|\ball seven extend `Error`|\bunions? of the seven\b/iu;
+  /\b(?:seven|7)\s+(?:(?:sql|flat|recipe|integration|failure|`NamedError`)\s+)*(?:tags?|classes|failures?)\b|\ball seven extend `Error`|\b(?:unions? of|one of) the seven\b/iu;
 
 function sqlSection(name: string): string {
   return partOf(
@@ -273,6 +273,8 @@ describe('SQL failure contracts', () => {
 
   it('[ASE-1375-4] SQL failure counts exclude unrelated quantities @DL-234', () => {
     expect(SEVEN_SQL_CLASSES.test('seven SQL failure classes')).toBe(true);
+    const classifierRow = 'Classifies any rejection into one of the seven; total, pure';
+    expect(SEVEN_SQL_CLASSES.test(classifierRow)).toBe(true);
     expect(SEVEN_SQL_CLASSES.test('all seven options')).toBe(false);
     const sections = ['kysely', 'drizzle', 'sql-common'].flatMap((name) => [
       sqlSection(name),
@@ -317,7 +319,7 @@ describe('SQL failure contracts', () => {
       if (prefix.includes('ConnectionError')) {
         expect(line).toContain('nothing was committed');
       } else if (prefix.includes('SqlErrorReason')) {
-        expect(line).toContain(`type DbFailure = ${FAILURE_NAMES.join(' | ')}`);
+        expect(line).toContain(`type DbFailure = ${FAILURE_NAMES.join(' | ')}\``);
       } else {
         expect(line).toContain(TAGS);
       }
