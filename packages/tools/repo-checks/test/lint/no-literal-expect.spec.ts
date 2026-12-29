@@ -1,10 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import {
-  lintRule,
-  reportsOfRule,
-} from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { lintRule, reportsOfRule } from '../lint-rules/support/local-rule-lint.ts';
 
 const RULE = 'no-literal-expect';
 const SPEC = 'packages/sample/test/sample.spec.ts';

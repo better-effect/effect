@@ -2,7 +2,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { hostRunProblems } from '../../../scripts/lint-host-run.ts';
+import { hostRunProblems } from '@better-effect/tools-lint-rules/lint-host-run';
 import {
   CLEAN_RUN,
   HOSTS,
