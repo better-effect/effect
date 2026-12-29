@@ -20,7 +20,7 @@ A hook records the kind of each event of a run that succeeds at once:
 
 ```ts
 import { deepStrictEqual } from 'node:assert';
-import { ok, op, run } from '@better-effect/core';
+import { op, run } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
 import type { RetryOptions } from '@better-effect/schedule';
 
@@ -32,7 +32,7 @@ const options: RetryOptions<string, never> = {
   },
 };
 
-const ping = op(async () => ok('pong'));
+const ping = op('ping')(async () => 'pong');
 await run(retry(ping, options));
 
 deepStrictEqual(kinds, ['start', 'ok']);

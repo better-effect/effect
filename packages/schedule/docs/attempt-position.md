@@ -16,12 +16,12 @@ For `retry`, `step` stays 0 and `stepAttempt` equals `attempt`:
 
 ```ts
 import { deepStrictEqual } from 'node:assert';
-import { ok, op, run } from '@better-effect/core';
+import { op, run } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
 import type { AttemptPosition } from '@better-effect/schedule';
 
 const starts: AttemptPosition[] = [];
-const ping = op(async () => ok('pong'));
+const ping = op('ping')(async () => 'pong');
 
 await run(
   retry(ping, {
