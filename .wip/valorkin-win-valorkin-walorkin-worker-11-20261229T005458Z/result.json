@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T005458Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 6 of #2812: group comments for G08 and G20, one lint issue and one dedup issue each, and the new group table. G02, G04, G13, G19 and G21 stay open. No repository change.",
+  "verification": "Read the plan and batch 5 table in the inputs, the searches for G08 and G20 (no existing issue), and source at 95e2e047 for the sites named in each comment. Not every pair was read on both sides; each comment says so. No lint predicate, spec or partition check ran.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "file-issue", "id": "l08", "title": "feat(lint): a repository rule reports a hand-written exit class in a tool entry", "bodyFile": "bodies/lint08.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "d08", "title": "refactor(tools): the tools share one command-line entry step", "bodyFile": "bodies/dedup08.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "file-issue", "id": "l20", "title": "feat(lint): local/no-shared-copy covers nameOfPath and the absent-file read of ze-factory domain packages", "bodyFile": "bodies/lint20.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "d20", "title": "refactor(tools): session, work order and worktree steps share their helpers", "bodyFile": "bodies/dedup20.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
