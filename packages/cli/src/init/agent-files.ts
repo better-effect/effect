@@ -131,13 +131,13 @@ function plannedFiles(found: readonly Found[]): readonly PlannedFile[] {
   for (const { name } of found) {
     const { agentFile, skillFolder } = AGENT_TARGETS[name];
     const skillPath = `${skillFolder}/${SKILL_FILE}`;
+    files.set(skillPath, { path: skillPath, whole: skill, section: skillSection, isSkill: true });
     files.set(agentFile, {
       path: agentFile,
       whole: `${POINTER_SECTION}\n`,
       section: POINTER_SECTION,
       isSkill: false,
     });
-    files.set(skillPath, { path: skillPath, whole: skill, section: skillSection, isSkill: true });
   }
   return [...files.values()];
 }
