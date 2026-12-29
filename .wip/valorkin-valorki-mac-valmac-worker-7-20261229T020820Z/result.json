@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T020820Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "No separate change is needed for #4523. The plan for #494 explicitly folds it in and covers all five corrections. The merged type check and full check remain with PR #2871.",
+  "verification": "Compared inputs/issue.md with inputs/linked-issues/494.md. Line 8 folds #4523 into #494. Lines 360, 329, 337 and AC 7 record the converter wrapper, guarded import and T-1371 assertion by expression. Lines 54 and 414–425 cover the backbone and readers. Line 31 cites the frozen-path rule, consistent with the repository scope guide and DL-194 in docs/architecture/arc42/D1.md. At the scratch base from inputs/measurements.md, packages/cli/src/repair-estree.ts lacks the branch converters, packages/cli/test/codemod-op-spec-recover-handlers.spec.ts lacks guarded and packages/cli/test/repair-generic-combinator.spec.ts still expects Op. inputs/linked-issues.json lists #494 and PR #2871 as open. No merged verification is claimed. inputs/plan-base-check.txt exited 1 for the missing Base line on the original issue. The proposed body adds ffe74a56be9129acd1a7fa20914d982f8621bdc3. inputs/changed-lint.txt reports no applicable file and no run.",
+  "effects": [
+    {"kind":"edit-issue-body","bodyFile":"bodies/plan.md"},
+    {"kind":"comment","on":"issue","marker":"plan-ready","bodyFile":"bodies/plan-ready.md"},
+    {"kind":"swap-state-label","from":"plan","to":"plan-review","row":"plan-handoff"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md"
+    ],
+    "offPath": []
+  }
+}

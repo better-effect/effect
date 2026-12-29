@@ -1,0 +1,5 @@
+plan-base-check: no listed file changed on main since the plan base ffe74a56.
+plan-measures: 2 points to look at. A point refuses nothing: check it, then correct the plan or leave it.
+- criteria "**Given** the merged PR of #494, **when*", "**Given** the plan of #494, **when** a r", "**Given** existing callers, **then** beh", "**Given** `pnpm check`, **then** every g" have no number
+- criteria "**Given** existing callers, **then** beh", "**Given** `pnpm check`, **then** every g" have no When
+plan-readers: no changed file.
