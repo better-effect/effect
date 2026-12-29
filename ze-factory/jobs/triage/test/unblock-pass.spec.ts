@@ -9,7 +9,7 @@ import {
   sampleIssue,
 } from '@better-effect/zf-testkit';
 import { LEFT_MAX, unblockPass } from '../src/unblock-pass.ts';
-import { boardIssue, boardKit, boardPull, kitBoard, value } from '../src/testkit/index.ts';
+import { boardIssue, boardKit, boardPull, kitBoard, value } from '@better-effect/zf-jobs/testkit';
 
 interface Seed {
   readonly labels: readonly string[];

@@ -14,7 +14,7 @@ import {
 } from '@better-effect/zf-testkit';
 import { setKinds } from '../src/intake-kinds.ts';
 import type { KindInput, KindPorts } from '../src/intake-kinds.ts';
-import { boardIssue, boardPull, inMinutes, value } from '../src/testkit/index.ts';
+import { boardIssue, boardPull, inMinutes, value } from '@better-effect/zf-jobs/testkit';
 
 const CHECK = '## Check command\n\n```sh\ngh pr view 5006\n```';
 const SENTENCE = 'A person builds this issue.';
