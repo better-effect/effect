@@ -50,14 +50,14 @@ function isRuntimeMake(init: unknown, bindings: Bindings): boolean {
 function isFileRuntime(receiver: NodeRecord, file: RunnerFile): boolean {
   if (receiver['type'] !== 'Identifier') return false;
   const variable = visibleVariable(scopeAt(file.sourceCode, receiver), String(receiver['name']));
-  if (variable === undefined || variable.defs.length !== 1) return false;
+  if (variable?.defs.length !== 1) return false;
   const declaration = variable.defs[0]?.node;
-  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclarator') return false;
-  const id = declaration['id'];
+  if (!isRecord(declaration) || declaration.type !== 'VariableDeclarator') return false;
+  const id = declaration.id;
   if (
     !isRecord(id) ||
-    id['name'] !== receiver['name'] ||
-    !isRuntimeMake(declaration['init'], file.bindings)
+    id.name !== receiver['name'] ||
+    !isRuntimeMake(declaration.init, file.bindings)
   ) {
     return false;
   }

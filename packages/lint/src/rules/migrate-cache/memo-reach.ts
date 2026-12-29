@@ -1,5 +1,12 @@
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, nodesOf, parentOf, stringTextOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
 import { childOf, listOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
