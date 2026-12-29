@@ -1,0 +1,5 @@
+HEAD:packages/tools/generated-paths/test/command.spec.ts
+HEAD:packages/tools/generated-paths/test/generated-paths.spec.ts
+HEAD:packages/tools/repo-checks/test/generated-paths-wiring.spec.ts
+HEAD:packages/tools/repo-checks/test/ze-factory-no-tool-scripts.spec.ts
+origin/main:tools/scripts/test/generated-paths.spec.ts
