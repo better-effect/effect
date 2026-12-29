@@ -1,9 +1,13 @@
+// eslint-disable-next-line node/no-unpublished-import -- a package-private `imports` entry of this package, which the rule cannot resolve
+import { bodyEnded, enter, leave, waitEnd, waitStart } from '#live-registry';
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
+import { LIVE_PARENT } from './internal/live-registry-types.ts';
+import type { LiveHandle } from './internal/live-registry-types.ts';
 import { DIRECT, throughHook } from './internal/run-hook.ts';
 import type { HookEntry } from './internal/run-hook.ts';
 import { settle } from './outcome.ts';
@@ -25,6 +29,20 @@ type Settled = Result<unknown, unknown>;
 
 function isOp<A, E, R>(value: unknown): value is Op<A, E, R> {
   return typeof value === 'function';
+}
+
+function isHandle(value: unknown): value is LiveHandle {
+  return typeof value === 'object' && value !== null && 'id' in value && 'name' in value;
+}
+
+function parentOf(resolved: ResolvedContext): LiveHandle | undefined {
+  const parent: unknown = Reflect.get(resolved, LIVE_PARENT);
+  return isHandle(parent) ? parent : undefined;
+}
+
+function childOf(resolved: ResolvedContext, live: LiveHandle | undefined): ResolvedContext {
+  const child = { ...resolved, [LIVE_PARENT]: live };
+  return child;
 }
 
 function foreignFailure(signal: FailSignal, thrownIn: string): TypeError {
@@ -88,6 +106,11 @@ function boundaryDefect(
   return defect;
 }
 
+/**
+ * Makes a named op from an async body that gets its deps and its context.
+ *
+ * @see https://better-effect.dev/api/core/op
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
@@ -111,97 +134,112 @@ export function op<Spec extends OpSpec = {}>(
       if (resolved.signal.aborted) {
         return panic(resolved.signal.reason);
       }
-      const { attempt } = resolved;
-      const raised: FailSignal<E>[] = [];
-      const raise = (error: E): never => {
-        const signal = new FailSignal(error, name);
-        raised.push(signal);
-        return panic(signal);
-      };
-      let settled = false;
-      const bodyCtx: OpContext<E, R> = {
-        deps,
-        signal: resolved.signal,
-        attempt,
-        waitUntil(detached: Op<unknown, unknown, R>): void {
-          if (settled) {
-            return panic(new TypeError('waitUntil was called after the op had settled'));
-          }
-          if (resolved.signal.aborted) {
-            return panic(resolved.signal.reason);
-          }
-          const detachedSignal = detachedSignalOf(resolved);
-          let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
-          sinkOf(resolved)(
-            new Promise<Settled>((resolve) => {
-              start = resolve;
-            }),
-          );
-          start(
-            // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
-            invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
-              (r): Settled => (r.kind === 'ok' ? r.value : r.error),
-            ),
-          );
-        },
-        async use<B>(sub: Op<B, E, R>): Promise<B> {
-          if (resolved.signal.aborted) {
-            return panic(resolved.signal.reason);
-          }
-          if (!isOp<B, E, R>(sub)) {
-            return panic(new TypeError('use needs an op'));
-          }
-          const result = await invoke(sub, deps, { ...resolved });
-          if (result.kind === 'ok') {
-            return result.value;
-          }
-          return raise(result.error);
-        },
-        fail(error: E): never {
-          return raise(error);
-        },
-        now: () => resolved.clock.now(),
-        async sleep(ms: number, options?: SleepOptions): Promise<void> {
-          const signal =
-            options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
-          await resolved.clock.sleep(ms, { signal });
-        },
-        random: () => resolved.random(),
-      };
-      let pending: Promise<A>;
+      const live = enter(name, parentOf(resolved), resolved.signal);
       try {
-        pending = body(bodyCtx);
-      } catch (error) {
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
-        pending = Promise.reject(error);
-      }
-      const failure = (error: E): OpResult<A, E> => {
-        if (resolved.signal.aborted) {
-          reportEnding(resolved, {
-            kind: 'failure',
-            value: error,
-            errors: [resolved.signal.reason],
-          });
+        const { attempt } = resolved;
+        const raised: FailSignal<E>[] = [];
+        const raise = (error: E): never => {
+          const signal = new FailSignal(error, name);
+          raised.push(signal);
+          return panic(signal);
+        };
+        let settled = false;
+        const bodyCtx: OpContext<E, R> = {
+          deps,
+          signal: resolved.signal,
+          attempt,
+          waitUntil(detached: Op<unknown, unknown, R>): void {
+            if (settled) {
+              return panic(new TypeError('waitUntil was called after the op had settled'));
+            }
+            if (resolved.signal.aborted) {
+              return panic(resolved.signal.reason);
+            }
+            const detachedSignal = detachedSignalOf(resolved);
+            let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
+            sinkOf(resolved)(
+              new Promise<Settled>((resolve) => {
+                start = resolve;
+              }),
+            );
+            const detachedCtx = { ...childOf(resolved, live), signal: detachedSignal };
+            start(
+              // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
+              invoke(settle(detached), deps, detachedCtx).then((r): Settled =>
+                r.kind === 'ok' ? r.value : r.error,
+              ),
+            );
+          },
+          async use<B>(sub: Op<B, E, R>): Promise<B> {
+            if (resolved.signal.aborted) {
+              return panic(resolved.signal.reason);
+            }
+            if (!isOp<B, E, R>(sub)) {
+              return panic(new TypeError('use needs an op'));
+            }
+            waitStart(live);
+            try {
+              const result = await invoke(sub, deps, childOf(resolved, live));
+              if (result.kind === 'ok') {
+                return result.value;
+              }
+              return raise(result.error);
+            } finally {
+              waitEnd(live);
+            }
+          },
+          fail(error: E): never {
+            return raise(error);
+          },
+          now: () => resolved.clock.now(),
+          async sleep(ms: number, options?: SleepOptions): Promise<void> {
+            const signal =
+              options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
+            await resolved.clock.sleep(ms, { signal });
+          },
+          random: () => resolved.random(),
+        };
+        let pending: Promise<A>;
+        try {
+          pending = body(bodyCtx);
+        } catch (error) {
+          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
+          pending = Promise.reject(error);
         }
-        return err(error);
-      };
-      let value: A;
-      try {
-        value = await pending;
-        settled = true;
-      } catch (error) {
-        settled = true;
-        const own = raised.find((signal) => signal === error);
-        if (own !== undefined) {
-          return failure(own.error);
+        const failure = (error: E): OpResult<A, E> => {
+          if (resolved.signal.aborted) {
+            reportEnding(resolved, {
+              kind: 'failure',
+              value: error,
+              errors: [resolved.signal.reason],
+            });
+          }
+          return err(error);
+        };
+        let value: A;
+        try {
+          try {
+            value = await pending;
+          } finally {
+            bodyEnded(live);
+          }
+          settled = true;
+        } catch (error) {
+          settled = true;
+          const own = raised.find((signal) => signal === error);
+          if (own !== undefined) {
+            return failure(own.error);
+          }
+          return rejectEscaped(error, name, raised, resolved);
         }
-        return rejectEscaped(error, name, raised, resolved);
+        const last = raised.at(-1);
+        if (last !== undefined) {
+          return failure(last.error);
+        }
+        return ok(value);
+      } finally {
+        leave(live);
       }
-      const last = raised.at(-1);
-      if (last !== undefined) {
-        return failure(last.error);
-      }
-      return ok(value);
     };
     return Object.defineProperty(run, 'name', { value: name });
   };
