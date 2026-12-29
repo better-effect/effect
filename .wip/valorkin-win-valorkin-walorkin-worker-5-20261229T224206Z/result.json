@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T224206Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G08 research batch: 17 more pairs read (397, 418-419, 436-446, 448, 471-472), 40 of the row in total, 18 pending. One progress comment replaces c8197106735. No ID, owner or row state changed. No repository change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g08-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
