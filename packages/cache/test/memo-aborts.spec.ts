@@ -212,10 +212,12 @@ describe('cache/memo', () => {
     const starter = call(m('k'), { clock });
     await flush();
     let joinerSettled = false;
-    const joiner = call(m('k'), { clock }).then((o) => {
+    const join = async () => {
+      const outcome = await call(m('k'), { clock });
       joinerSettled = true;
-      return o;
-    });
+      return outcome;
+    };
+    const joiner = join();
     await clock.advance(50);
     expect(joinerSettled).toBe(false);
     await clock.advance(50);
