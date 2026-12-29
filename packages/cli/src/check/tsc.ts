@@ -53,7 +53,7 @@ export const tscLane: CheckLane = Object.freeze({
       const stopped: CheckFinding[] = [];
       const command = await tscCommand(cwd);
       for (const config of configs.configs) {
-        const result = await attempt(() =>
+        const result = await attempt(async () =>
           exec.run(command.command, [...command.args, ...TSC_FLAGS, '-p', config], cwd, {
             signal: ctx.signal,
             timeout: DEFAULT_LANE_TIMEOUT,
@@ -214,13 +214,14 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
     return byColumn !== 0 ? byColumn : left.code - right.code;
   });
   const unique = sorted.filter((diagnostic, index) => {
+    if (index === 0) return true;
     const prior = sorted[index - 1];
     return (
-      prior?.file !== diagnostic.file ||
-      prior?.line !== diagnostic.line ||
-      prior?.column !== diagnostic.column ||
-      prior?.code !== diagnostic.code ||
-      prior?.message !== diagnostic.message
+      prior.file !== diagnostic.file ||
+      prior.line !== diagnostic.line ||
+      prior.column !== diagnostic.column ||
+      prior.code !== diagnostic.code ||
+      prior.message !== diagnostic.message
     );
   });
   const typed = unique.map((diagnostic): CheckFinding => {
