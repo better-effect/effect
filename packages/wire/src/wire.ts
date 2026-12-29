@@ -190,6 +190,11 @@ interface CallerLeft {
   readonly kind: 'left';
   readonly reason: unknown;
 }
+interface WaitingCaller {
+  readonly signal: AbortSignal;
+  observed: boolean;
+  reason?: unknown;
+}
 interface Started {
   readonly result: Promise<Final>;
   readonly settled: Promise<void>;
@@ -197,7 +202,8 @@ interface Started {
   readonly succeeded: () => boolean;
   readonly departed: readonly unknown[];
   readonly join: (waiter: object, signal: AbortSignal | undefined) => void;
-  readonly decide: (waiter: object, left: boolean) => void;
+  readonly observe: (waiter: object, reason: unknown) => void;
+  readonly decide: (waiter: object, left: boolean, reason?: unknown) => void;
 }
 interface Build extends Started {
   readonly eager: boolean;
@@ -256,11 +262,15 @@ function startBuild(
   const known: unknown[] = [];
   const echoes: unknown[] = [];
   const departed: unknown[] = [];
-  const waiting = new Map<object, AbortSignal>();
+  const waiting = new Map<object, WaitingCaller>();
   const undecided: unknown[] = [];
   const cleanupErrors: unknown[] = [];
   const isReasonOfAbortedWaiter = (error: unknown): boolean =>
-    [...waiting.values()].some((caller) => caller.aborted && Object.is(caller.reason, error));
+    [...waiting.values()].some((caller) =>
+      caller.observed
+        ? Object.is(caller.reason, error)
+        : caller.signal.aborted && Object.is(caller.signal.reason, error),
+    );
   const reportLate = (error: unknown): void => {
     if (!state.collected) {
       late.push(error);
@@ -275,12 +285,18 @@ function startBuild(
     report(error);
   };
   const join = (waiter: object, caller: AbortSignal | undefined): void => {
-    if (caller !== undefined) waiting.set(waiter, caller);
+    if (caller !== undefined) waiting.set(waiter, { signal: caller, observed: false });
   };
-  const decide = (waiter: object, left: boolean): void => {
+  const observe = (waiter: object, reason: unknown): void => {
     const caller = waiting.get(waiter);
     if (caller === undefined) return;
-    if (left) departed.push(caller.reason);
+    caller.observed = true;
+    caller.reason = reason;
+  };
+  const decide = (waiter: object, left: boolean, reason?: unknown): void => {
+    const caller = waiting.get(waiter);
+    if (caller === undefined) return;
+    if (left) departed.push(reason);
     waiting.delete(waiter);
     for (const error of undecided.splice(0)) reportLate(error);
   };
@@ -468,7 +484,7 @@ function startBuild(
 
   const succeeded = (): boolean => state.finished && !state.closed;
 
-  return { result, settled, abort, succeeded, departed, join, decide };
+  return { result, settled, abort, succeeded, departed, join, observe, decide };
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -597,6 +613,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     build.join(left, signal);
     const stopListening = linkAbort(signal, {
       abort: (reason) => {
+        build.observe(left, reason);
         left.resolve({ kind: 'left', reason });
       },
     });
@@ -604,7 +621,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const first = await Promise.race([build.result, left.promise]);
     stopListening();
     build.waiters -= 1;
-    build.decide(left, first.kind === 'left');
+    build.decide(left, first.kind === 'left', first.kind === 'left' ? first.reason : undefined);
     if (first.kind === 'left') return leave(build, ctx, first.reason);
     build.received = true;
     receive(build, first);
