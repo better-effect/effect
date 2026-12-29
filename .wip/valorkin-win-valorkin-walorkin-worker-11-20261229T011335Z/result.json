@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T011335Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 8 of #2812: group G21 (48 pairs, adapter I/O steps) has its research comment, reuses the planned rule of #2704, and gets one dedup issue. New group table. Open: G02, G04, G19. No repository change.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g21.md" },
+    {
+      "kind": "file-issue",
+      "id": "g21-dedup",
+      "title": "refactor(tools): the adapters write each shared I/O step once (G21 of #2812)",
+      "bodyFile": "bodies/g21-dedup.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
