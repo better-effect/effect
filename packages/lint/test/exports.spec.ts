@@ -42,8 +42,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'DEFAULT_STRICT_MAX_DEPTH',
   'DEFAULT_STRICT_MAX_LINES_PER_FUNCTION',
   'FIX_MESSAGE_MISSING',
-  'KNOWN_NAMES',
-  'callSpecOf',
   'default',
   'filterByCompilerFlags',
   'rowOf',
@@ -59,6 +57,8 @@ const MOVED: readonly string[] = [
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
+  'KNOWN_NAMES',
+  'callSpecOf',
 ];
 
 const DROPPED: readonly string[] = [

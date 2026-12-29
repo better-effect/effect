@@ -2,12 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { fakeExec, fakeGit, fakePrompter } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import {
-  endMoveOf,
-  moveAfterDrain,
-  moveAndInstall,
-  RESUME_INSTALL_MS,
-} from '../src/main-install.ts';
+import { RESUME_INSTALL_MS } from '../src/install-clone.ts';
+import { endMoveOf, moveAfterDrain, moveAndInstall } from '../src/main-install.ts';
+
 import type { MoveInput } from '../src/main-install.ts';
 
 const OLD = 'a'.repeat(40);

@@ -59,6 +59,7 @@ import { sessionCheckRuleFor } from './session-check-rule.ts';
 import { decideRulesOf } from './decide-quorum-rule.ts';
 import { commitAllowRulesOf } from './commit-allow-rule.ts';
 import { attributesRulesOf, plannedAttributesOf, plansAttributes } from './planned-attributes.ts';
+import { plannedFilesOf } from './planned-files.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext extends OrderTuning {
@@ -191,6 +192,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     mainSha: context.base.mainSha,
     ...suppliedOf(parts),
     ...plannedAttributesOf(planned),
+    ...plannedFilesOf({ edits, state: claimed.state, body: snapshot.issue.body, markers }),
     issue: { number: snapshot.issue.number, title: snapshot.issue.title, url: snapshot.issue.url },
     state: claimed.state,
     round: roundOf(claimed.state, markers),

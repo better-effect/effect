@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -165,12 +165,12 @@ async function readRepository(): Promise<{
   readonly agents: string;
   readonly workspace: Workspace;
 }> {
-  const agents = valueOf(await readText(path.join(ROOT, TOOLCHAIN_FILE), TOOLCHAIN_FILE));
-  const yaml = valueOf(
+  const agents = assertOk(await readText(path.join(ROOT, TOOLCHAIN_FILE), TOOLCHAIN_FILE));
+  const yaml = assertOk(
     await readText(path.join(ROOT, 'pnpm-workspace.yaml'), 'pnpm-workspace.yaml'),
   );
-  const text = valueOf(await readText(path.join(ROOT, 'package.json'), 'package.json'));
-  const manifest = valueOf(await parseJson(text, 'package.json'));
+  const text = assertOk(await readText(path.join(ROOT, 'package.json'), 'package.json'));
+  const manifest = assertOk(await parseJson(text, 'package.json'));
   return { agents, workspace: { catalog: parseCatalog(yaml), manifest } };
 }
 

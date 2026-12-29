@@ -5,7 +5,8 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { flushAll, gate, watch } from './support/async.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire } from './support/resources.ts';
 import { FLUSHES, count, label, marking, tolerate } from './support/provisional-log.ts';
 
@@ -38,7 +39,7 @@ describe('wire/provisional-release', () => {
     await flushAll(FLUSHES);
     expect(log).toContain('a run 2');
     retainGate.resolve();
-    const outcome = valueOf(await pending);
+    const outcome = assertOk(await pending);
     expect(outcome.b).toBe(shared);
     expect(shared.live).toBe(true);
     expect(count(log, 'release shared')).toBe(0);
@@ -88,7 +89,7 @@ describe('wire/provisional-release', () => {
     middleGate.resolve();
     await flushAll(FLUSHES);
     lastGate.resolve();
-    const outcome = valueOf(await pending);
+    const outcome = assertOk(await pending);
     expect(outcome.b).toBe(shared);
     expect(outcome.c).toBe(shared);
     expect(shared.live).toBe(true);

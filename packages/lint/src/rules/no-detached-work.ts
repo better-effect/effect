@@ -7,7 +7,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, scopeOf, variableNamed } from '../kit/imports.ts';
 import { isErased } from '../kit/platform-globals.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'queueMicrotask',
@@ -46,9 +45,7 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         description:
           'Report `void run(...)` and timer callbacks that start ops, which nobody waits for.',
       },
-      messages: messagesOf('no-detached-work'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       const core = createCoreImports(context);
 

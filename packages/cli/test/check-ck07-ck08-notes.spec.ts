@@ -135,9 +135,9 @@ async function printed(
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
   return (result.notes ?? [])
     .filter((note) => note.rule === rule)
-    .toSorted((a, b) => {
-      const nameResult = a.file.localeCompare(b.file);
-      const lineDelta = (a.line ?? 0) - (b.line ?? 0);
+    .toSorted((left, right) => {
+      const nameResult = left.file.localeCompare(right.file);
+      const lineDelta = (left.line ?? 0) - (right.line ?? 0);
       return nameResult !== 0 ? nameResult : lineDelta;
     });
 }
@@ -337,7 +337,7 @@ describe('check notes', () => {
   );
 
   it(
-    '[CN-13] the JSON and agent outputs leave the notes out',
+    '[CN-13] [regression] notes leave JSON, agent lines and agent exit status unchanged',
     async () => {
       const dir = await makeProject({ ...NOTED_PROJECT, ...NOTE_SOURCES });
       const project = await projectInfo(dir);
@@ -350,6 +350,7 @@ describe('check notes', () => {
       const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, realPorts));
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
       expect(agent.lines).toStrictEqual(plain.lines);
+      expect(agent.exitCode).toBe(plain.exitCode);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

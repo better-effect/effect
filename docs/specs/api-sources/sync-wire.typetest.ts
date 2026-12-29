@@ -160,6 +160,12 @@ const slots = op<{ errors: Boom; deps: { db: Db } }>("slots")(async ({ use }) =>
       expectType<Task<number, Boom>>()(h);
       using tasks = taskMap(group);
       tasks.run("a", tick);
+      expectType<boolean>()(tasks.delete("a"));
+      expectType<boolean>()(tasks.delete("a", new Error("stop")));
+      // @ts-expect-error -- [tm-delete:8] [regression] delete takes only a key and an optional reason
+      tasks.delete("a", undefined, signal);
+      // @ts-expect-error -- [tm-delete:9] [regression] the map has no remove alias
+      tasks.remove("a");
       expectType<Task<unknown, Boom> | undefined>()(tasks.get("a"));
       // @ts-expect-error the child's deps must be satisfied by the scope's deps
       slot.run(needsMailer);
@@ -238,6 +244,7 @@ async function wiring() {
     return "accepted";
   });
   await run(handler, deps);
+  await run(handler, deps, { signal, waitUntil: app.waitUntil, shutdown: app.shutdown });
 
   // @ts-expect-error a factory reads a key that no factory builds
   await using e1 = wire({ users: usersRepo });

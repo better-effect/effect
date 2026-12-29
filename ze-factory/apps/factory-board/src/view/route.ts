@@ -24,6 +24,7 @@ export type TabName =
   | 'analytics'
   | 'journey'
   | 'how-it-works'
+  | 'architecture'
   | 'concepts';
 
 export interface Route {
@@ -58,6 +59,7 @@ const TAB_NAMES: readonly TabName[] = Object.freeze([
   'analytics',
   'journey',
   'how-it-works',
+  'architecture',
   'concepts',
 ]);
 

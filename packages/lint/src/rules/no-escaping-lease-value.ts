@@ -14,7 +14,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { acquiredBindings, createHandleMatcher } from '../kit/handles.ts';
 import { scopeOf, variableNamed } from '../kit/imports.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const noEscapingLeaseValueRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -23,9 +22,7 @@ export const noEscapingLeaseValueRule: YagniRule = Object.freeze(
       type: 'suggestion',
       schema: [],
       docs: { description: 'Report a lease or resource value that outlives its block.' },
-      messages: messagesOf('no-escaping-lease-value'),
     },
-    defaultOptions: [],
     createOnce: (context) => ({
       Program(program: Node): void {
         const matcher = createHandleMatcher(context, asRecord(program));

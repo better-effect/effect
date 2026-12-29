@@ -2,7 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { z } from 'zod/mini';
 import { ConfigError, config } from '../src/index.ts';
-import { failureOf, throwNow } from '../../kernel/test/support/ops.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 
 const Login = z.object({ password: z.string().check(z.minLength(8, 'too short')) });
 
@@ -33,7 +34,7 @@ describe('config/config-error', () => {
       issues: [{ message: 'no file', path: ['file'] }],
       cause: thrown,
     });
-    const failure = failureOf(await run(config(Login, () => throwNow(foreign))));
+    const failure = assertFailure(await run(config(Login, () => throwNow(foreign))));
     expect(foreign).not.toBeInstanceOf(ConfigError);
     expect(failure).toBe(foreign);
     expect(failure.cause).toBe(thrown);
@@ -54,7 +55,7 @@ describe('config/config-error', () => {
 
   it('[CNFG-03] [regression] the message and the JSON of a source failure do not hold the text of the thrown error', async () => {
     const thrown = new Error('token-4711 was refused');
-    const failure = failureOf(await run(config(Login, () => throwNow(thrown))));
+    const failure = assertFailure(await run(config(Login, () => throwNow(thrown))));
     expect(failure.cause).toBe(thrown);
     expect(failure.message).toBe('the config source failed');
     expect(JSON.stringify(failure)).toBe(
@@ -63,7 +64,7 @@ describe('config/config-error', () => {
   });
 
   it('[CNFG-13] [regression] a rejected input value is in neither the message nor the JSON when the validator does not repeat it', async () => {
-    const failure = failureOf(await run(config(Login, { password: 'hunter2' })));
+    const failure = assertFailure(await run(config(Login, { password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
     expect(JSON.stringify(failure)).toBe(
       '{"name":"ConfigError","issues":[{"message":"too short","path":["password"]}]}',

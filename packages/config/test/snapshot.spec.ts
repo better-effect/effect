@@ -3,7 +3,8 @@ import { panic, run } from '@better-effect/core';
 import type { StandardSchema } from '@better-effect/schema';
 import { ConfigError, config } from '../src/index.ts';
 import type { ConfigRecord, SourceFunction } from '../src/index.ts';
-import { failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 
 interface Recorder {
   readonly schema: StandardSchema;
@@ -37,7 +38,7 @@ function withoutPrototype(fields: ConfigRecord): object {
 
 async function copyOf(source: ConfigRecord): Promise<object> {
   const { schema, seen } = recorder();
-  valueOf(await run(config(schema, source)));
+  assertOk(await run(config(schema, source)));
   expect(seen).toHaveLength(1);
   return objectOf(seen[0]);
 }
@@ -141,7 +142,7 @@ describe('config/snapshot', () => {
       },
     };
     const { schema, seen } = recorder();
-    const failure = failureOf(await run(config(schema, source)));
+    const failure = assertFailure(await run(config(schema, source)));
     expect(failure).toBeInstanceOf(ConfigError);
     expect(failure.issues).toStrictEqual([
       { message: 'the config value cannot be read', path: ['database', 'password'] },
@@ -156,8 +157,8 @@ describe('config/snapshot', () => {
     const root: Record<string, unknown> = {};
     root['root'] = root;
     const { schema, seen } = recorder();
-    const nested = failureOf(await run(config(schema, { group })));
-    const direct = failureOf(await run(config(schema, root)));
+    const nested = assertFailure(await run(config(schema, { group })));
+    const direct = assertFailure(await run(config(schema, root)));
     const message = 'the config value refers to itself';
     expect(nested).toBeInstanceOf(ConfigError);
     expect(nested.issues).toStrictEqual([{ message, path: ['group', 'self'] }]);
@@ -203,7 +204,7 @@ describe('config/snapshot', () => {
     for (const value of given) {
       // @ts-expect-error -- a source in plain JavaScript can give any value
       const source: SourceFunction = () => value;
-      const failure = failureOf(await run(config(schema, source)));
+      const failure = assertFailure(await run(config(schema, source)));
       expect(failure).toBeInstanceOf(ConfigError);
       expect(failure.issues).toStrictEqual([
         { message: 'the config source must give an object', path: [] },
@@ -259,7 +260,7 @@ describe('config/snapshot', () => {
     const thrown = new Error('vault is sealed');
     const { schema, seen } = recorder();
     const list = listWith('own', () => throwNow(thrown));
-    const failure = failureOf(await run(config(schema, { list })));
+    const failure = assertFailure(await run(config(schema, { list })));
     expect(failure.issues).toStrictEqual([
       { message: 'the config value cannot be read', path: ['list', 0] },
     ]);

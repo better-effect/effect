@@ -16,7 +16,8 @@ import {
   writeTextFile,
 } from '../../../packages/tools/lint-parity/src/airlocks/lint-parity-io.ts';
 import { LintParityError } from '../../../packages/tools/lint-parity/src/errors.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const EXIT_WITH_OUTPUT = 'console.log("out"); console.error("err"); process.exit(1)';
@@ -41,7 +42,7 @@ afterEach(() => {
 describe('[lint-parity] door', () => {
   it('[LPIO-01] readTextFile returns the text of a file (valid)', async () => {
     writeFileSync(path.join(root, 'a.txt'), 'hello');
-    expect(valueOf(await readTextFile(path.join(root, 'a.txt')))).toBe('hello');
+    expect(assertOk(await readTextFile(path.join(root, 'a.txt')))).toBe('hello');
   });
 
   it('[LPIO-02] readTextFile of a missing path is a failure with the system code (invalid)', async () => {
@@ -49,7 +50,7 @@ describe('[lint-parity] door', () => {
   });
 
   it('[LPIO-03] parseJson returns the value of valid text (valid)', async () => {
-    expect(valueOf(await parseJSON('{"a":1}', 'x'))).toStrictEqual({ a: 1 });
+    expect(assertOk(await parseJSON('{"a":1}', 'x'))).toStrictEqual({ a: 1 });
   });
 
   it('[LPIO-04] parseJson of broken text is a failure that starts with the label (invalid)', async () => {
@@ -59,7 +60,7 @@ describe('[lint-parity] door', () => {
   });
 
   it('[LPIO-05] execHost keeps stdout and stderr of a process that exits non-zero (valid)', async () => {
-    const output = valueOf(await execHost(execPath, ['-e', EXIT_WITH_OUTPUT], root));
+    const output = assertOk(await execHost(execPath, ['-e', EXIT_WITH_OUTPUT], root));
     expect(output.stdout).toContain('out');
     expect(output.stderr).toContain('err');
   });
@@ -71,7 +72,7 @@ describe('[lint-parity] door', () => {
   it('[LPIO-07] listEntries names the entries and flags the folders, and fails on a file (exceptional)', async () => {
     mkdirSync(path.join(root, 'sub'));
     writeFileSync(path.join(root, 'a.txt'), '');
-    const listed = valueOf(await listEntries(root));
+    const listed = assertOk(await listEntries(root));
     expect(listed.toSorted((left, right) => left.name.localeCompare(right.name))).toStrictEqual([
       { name: 'a.txt', isDirectory: false },
       { name: 'sub', isDirectory: true },
@@ -81,15 +82,15 @@ describe('[lint-parity] door', () => {
 
   it('[LPIO-08] makeDirectory, writeTextFile and copyDirectory build a tree that reads back, and writing below a file fails (exceptional)', async () => {
     const source = path.join(root, 'source', 'deep');
-    valueOf(await makeDirectory(source));
-    valueOf(await writeTextFile(path.join(source, 'a.txt'), 'copied'));
-    valueOf(await copyDirectory(path.join(root, 'source'), path.join(root, 'target')));
-    expect(valueOf(await readTextFile(path.join(root, 'target', 'deep', 'a.txt')))).toBe('copied');
+    assertOk(await makeDirectory(source));
+    assertOk(await writeTextFile(path.join(source, 'a.txt'), 'copied'));
+    assertOk(await copyDirectory(path.join(root, 'source'), path.join(root, 'target')));
+    expect(assertOk(await readTextFile(path.join(root, 'target', 'deep', 'a.txt')))).toBe('copied');
     expectDoorFailure(await writeTextFile(path.join(source, 'a.txt', 'below.txt'), 'x'), 'ENOTDIR');
   });
 
   it('[LPIO-09] resolveModule returns an absolute path for an installed module and fails for an unknown one (exceptional)', async () => {
-    const resolved = valueOf(
+    const resolved = assertOk(
       await resolveModule(path.join(REPO_ROOT, 'package.json'), 'typescript-eslint'),
     );
     expect(path.isAbsolute(resolved)).toBe(true);

@@ -135,10 +135,16 @@ const FIRST_ENTRIES = [
     ],
   ),
   ...rowsOf(
+    'packages/kernel/test/support/outcomes.ts',
+    'packages/kernel/test/support/outcomes.ts',
+    TOOLING,
+    ['assertOk', 'assertFailure'],
+  ),
+  ...rowsOf(
     'packages/tools/test-support/src/results.ts',
     '@better-effect/tools-test-support/results',
     TOOLING,
-    ['valueOf', 'messageOf'],
+    ['messageOf'],
   ),
   ...rowsOf(
     'packages/tools/test-support/src/isolated-git.ts',
