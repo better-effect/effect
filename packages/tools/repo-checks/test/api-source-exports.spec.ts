@@ -13,7 +13,7 @@ const AIRLOCK_ENDING = /\bQ-API-core-13\b/u;
 const AIRLOCK_ROW = '| Q-API-core-13 ';
 
 function declaredNames(statement: ts.Statement): readonly string[] {
-  if (ts.isFunctionDeclaration(statement)) {
+  if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
     return statement.name === undefined ? [] : [statement.name.text];
   }
   if (!ts.isVariableStatement(statement)) return [];
@@ -169,5 +169,194 @@ describe('the API specs list the shipped exports of the decision', () => {
     expect(partOf(section, '\n## Self-check', '\n## ')).toContain(
       '`schedule.d.ts`: **15** (no export limit',
     );
+  });
+});
+
+const SQL_COMMON = 'recipe-sql-common.d.ts';
+const FAILURE_NAMES = [
+  'ConnectionFailed',
+  'CommitOutcomeUnknown',
+  'Deadlock',
+  'SerializationFailure',
+  'DbTimeout',
+  'UniqueViolation',
+  'ConstraintViolation',
+  'DbError',
+];
+const TRANSIENT_NAMES = 'ConnectionFailed | Deadlock | SerializationFailure | DbTimeout';
+const TAGS = FAILURE_NAMES.map((name) => `\`${name}\``).join(', ');
+const SEVEN_SQL_CLASSES =
+  /\b(?:seven|7)\s+(?:(?:sql|flat|recipe|integration|failure|`NamedError`)\s+)*(?:tags?|classes|failures?)\b|\ball seven extend `Error`|\b(?:unions? of|one of) the seven\b/iu;
+
+function sqlSection(name: string): string {
+  return partOf(
+    SPEC_TEXT,
+    `<!-- file: phase2/api/adapter-${name}.md -->`,
+    '<!-- file: ',
+  ).replaceAll('\r\n', '\n');
+}
+
+function sqlSource(name: string): string {
+  return parsed(`docs/specs/api-sources/${name}`).text.replaceAll('\r\n', '\n');
+}
+
+function sqlLine(text: string, prefix: string): string {
+  const lines = text.split('\n').filter((line) => line.startsWith(prefix));
+  expect(lines.map((line) => line.slice(0, prefix.length))).toStrictEqual([prefix]);
+  return lines[0] ?? '';
+}
+
+function sqlErrors(): string {
+  const bundle = readFileSync(path.join(SCAN_ROOT, 'docs/conversion/C29-effect-sql-01.md'), 'utf8');
+  return partOf(bundle, '<!-- file: api/packages/effect/sql/SqlError.md -->', '<!-- file: ');
+}
+
+describe('SQL failure contracts', () => {
+  it('[ASE-1375-1] the unknown commit outcome keeps the code without a transient flag @DL-234', () => {
+    const declaration = documented(SQL_COMMON, 'CommitOutcomeUnknown').replaceAll('\r\n', '\n');
+    expect(declaration.startsWith('/**')).toBe(true);
+    expect(declaration).toContain(
+      'export declare class CommitOutcomeUnknown extends Error implements NamedError<"CommitOutcomeUnknown">',
+    );
+    expect(declaration).toContain('readonly code?: string;');
+    expect(declaration).not.toContain('readonly transient');
+    expect(declaration).toContain('readonly cause: unknown;');
+    expect(declaration).toContain('toJSON(): DbFailureJson<"CommitOutcomeUnknown">;');
+    expect(sqlSection('sql-common')).toContain(declaration);
+  });
+
+  it('[ASE-1375-2] both copies have eight failure members and four transient members @DL-234', () => {
+    for (const text of [sqlSource(SQL_COMMON), sqlSection('sql-common')]) {
+      expect(sqlLine(text, 'export type DbFailure =')).toBe('export type DbFailure =');
+      expect(text).toContain(`export type DbFailure =\n  | ${FAILURE_NAMES.join('\n  | ')};`);
+      expect(sqlLine(text, 'export type TransientDbFailure =')).toBe(
+        `export type TransientDbFailure = ${TRANSIENT_NAMES};`,
+      );
+    }
+  });
+
+  it('[ASE-1375-3] both integrations publish eleven values including nine shared values @DL-234', () => {
+    for (const name of ['kysely', 'drizzle']) {
+      const section = sqlSection(name);
+      for (const [prefix, text] of [
+        ['recipe', sqlSource(`recipe-${name}.d.ts`)],
+        ['adapter', section],
+      ] as const) {
+        expect(sqlLine(text, ' * Runtime exports:')).toContain(
+          '11 (`transaction`, `query`, `toDbFailure` and the eight failure',
+        );
+        expect(text).toContain(
+          `export {\n  ${FAILURE_NAMES.join(',\n  ')},\n  toDbFailure,\n} from "./${prefix}-sql-common.js";`,
+        );
+      }
+      expect(sqlLine(section, '| Failures and classification (shared) |')).toContain(
+        `${TAGS}, \`toDbFailure\``,
+      );
+      expect(sqlLine(section, '| Runtime exports |')).toContain(
+        '| 11 | within budget, 1 to spare |',
+      );
+      expect(sqlLine(section, '- Runtime exports in')).toContain(
+        `**11** (transaction, query, ${FAILURE_NAMES.join(', ')}, toDbFailure;`,
+      );
+    }
+    const shared = sqlSection('sql-common');
+    expect(sqlLine(shared, '| Failures |')).toContain(`${TAGS}, \`DbFailure\``);
+    expect(sqlLine(shared, '- Runtime exports:')).toContain(
+      'Kysely 11, Drizzle 11 (9 of them shared',
+    );
+    for (const text of [shared, sqlSource(SQL_COMMON)]) {
+      expect(sqlLine(text, ' * Runtime exports defined here')).toContain(
+        '9 — the eight failure classes',
+      );
+    }
+  });
+
+  it('[ASE-1375-4] SQL failure counts exclude unrelated quantities @DL-234', () => {
+    expect(SEVEN_SQL_CLASSES.test('seven SQL failure classes')).toBe(true);
+    const classifierRow = 'Classifies any rejection into one of the seven; total, pure';
+    expect(SEVEN_SQL_CLASSES.test(classifierRow)).toBe(true);
+    expect(SEVEN_SQL_CLASSES.test('all seven options')).toBe(false);
+    const sections = ['kysely', 'drizzle', 'sql-common'].flatMap((name) => [
+      sqlSection(name),
+      sqlSource(`recipe-${name}.d.ts`),
+    ]);
+    for (const text of [...sections, sqlErrors(), sqlSource('recipe-sql.examples.ts')]) {
+      expect(text.length).toBeGreaterThan(0);
+      expect(text.split(/\r?\n/u).filter((line) => SEVEN_SQL_CLASSES.test(line))).toStrictEqual([]);
+    }
+  });
+
+  it('[ASE-1375-5] all three wire examples include the unknown outcome without a constraint @DL-234', () => {
+    for (const text of [
+      sqlSource('recipe-sql.examples.ts'),
+      sqlSection('kysely'),
+      sqlSection('sql-common'),
+    ]) {
+      const wire = partOf(text, 'const DbFailureWire = ', '\n]);');
+      const row = sqlLine(wire, '  z.object({ name: z.enum(["ConnectionFailed"');
+      expect(row).toContain(
+        '["ConnectionFailed", "CommitOutcomeUnknown", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]',
+      );
+      expect(row).not.toContain('constraint');
+    }
+  });
+
+  it('[ASE-1375-6] C29 distinguishes the runner from the classifier in both forms @DL-234', () => {
+    const section = sqlErrors();
+    for (const prefix of [
+      '| `ConnectionError` | class',
+      '- `SqlError.ConnectionError`',
+      '| `SqlErrorReason` | type',
+      '- `SqlError.SqlErrorReason` (type)',
+      '| `SqlError` | class',
+      '- `SqlError.SqlError`',
+    ]) {
+      const line = sqlLine(section, prefix).replaceAll('\\|', '|');
+      expect(line).toContain('only the runner reports `CommitOutcomeUnknown`');
+      expect(line).toContain('raw driver `code`');
+      expect(line).toContain('never retries it');
+      expect(line).not.toContain('built by `toDbFailure(cause)`');
+      if (prefix.includes('ConnectionError')) {
+        expect(line).toContain('nothing was committed');
+      } else if (prefix.includes('SqlErrorReason')) {
+        expect(line).toContain(`type DbFailure = ${FAILURE_NAMES.join(' | ')}\``);
+      } else {
+        expect(line).toContain(TAGS);
+      }
+    }
+  });
+
+  it('[ASE-1375-7] only the transaction knows that COMMIT was sent @DL-234', () => {
+    for (const text of [sqlSource('recipe-kysely.d.ts'), sqlSection('kysely')]) {
+      expect(text).toContain('and other COMMIT failures use `toDbFailure(cause)`.');
+      expect(text).toContain('connection loss after COMMIT was sent as `CommitOutcomeUnknown`');
+      expect(text).not.toContain('BEGIN, SAVEPOINT and COMMIT failures are');
+    }
+    const shared = sqlSection('sql-common');
+    const commit = sqlLine(shared, '- **S-sql-05 ');
+    expect(commit).toContain('only the runner reports `CommitOutcomeUnknown`');
+    expect(commit).toContain('raw driver `code`');
+    expect(commit).toContain('never retries it');
+    expect(commit).toContain('Other COMMIT failures use `toDbFailure(cause)`');
+    expect(commit).not.toContain('settles `failure` with `toDbFailure(cause)`');
+    const rule = sqlLine(shared, '- **S-sql-18 ');
+    expect(rule).toContain(`A \`DbFailure\` is exactly one of ${TAGS} (catch-all).`);
+    expect(rule).toContain('`toDbFailure(cause)` alone never returns `CommitOutcomeUnknown`');
+    expect(partOf(rule, 'safe to repeat, ', ', carry')).toBe(
+      '`ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`',
+    );
+    expect(sqlLine(shared, '| `CommitOutcomeUnknown` | `cause`')).toContain('| no |');
+    expect(sqlLine(shared, '3. `toDbFailure(cause)`')).toContain(
+      'Only the runner can report `CommitOutcomeUnknown`',
+    );
+    expect(sqlLine(shared, '| D-57 |')).toContain('Only the runner reports `CommitOutcomeUnknown`');
+    const comparison = sqlLine(shared, '- **C29 `SqlError#*`');
+    expect(comparison).toContain(
+      'B-toDbFailure-misc02-01 covers only the results of `toDbFailure(cause)`',
+    );
+    expect(comparison).toContain('Only the transaction runner can add `CommitOutcomeUnknown`');
+    for (const prefix of ['- **BP-05 ', '| Q-API-sql-15 |']) {
+      expect(sqlLine(shared, prefix)).toContain('`CommitOutcomeUnknown`');
+    }
   });
 });
