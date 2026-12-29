@@ -6,6 +6,7 @@ import type { InitResult } from '../src/init/stage.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 
 const ROOT = '/work/app';
+const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 
 const manifestWith = (init: unknown): Readonly<Record<string, unknown>> => ({
   [INIT_OVERRIDE_KEY]: { init },
@@ -18,7 +19,7 @@ async function runWith(init: unknown, marker: string): Promise<InitResult> {
       [at(ROOT, marker)]: '{}',
     },
   });
-  return valueOfOp(runInit(ROOT, world.ports));
+  return valueOfOp(runInit(ROOT, world.ports, STYLE));
 }
 
 describe('[init-overrides] a valid override', () => {
