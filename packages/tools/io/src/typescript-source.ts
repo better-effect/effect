@@ -1,6 +1,5 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { notImplemented } from '@better-effect/kernel';
-import { isBuiltin } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 
@@ -47,7 +46,9 @@ export function programOf(
   return ts.createProgram([...files], options, host);
 }
 
-export const ambientTypeRoot: (from: string) => string = notImplemented;
+export function ambientTypeRoot(from: string): string {
+  return path.dirname(path.dirname(createRequire(from).resolve('@types/node/package.json')));
+}
 
 export interface BuiltinImport {
   readonly specifier: string;

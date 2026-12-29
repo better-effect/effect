@@ -4,10 +4,13 @@ import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
 import { isRecord } from '@better-effect/kernel/guards';
-import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
+import {
+  ambientTypeRoot,
+  baseCompilerOptions,
+  programOf,
+} from '@better-effect/tools-io/typescript-source';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
-  AMBIENT_TYPE_ROOT,
   AMBIENT_TYPES,
   API_RULES,
   failed,
@@ -185,7 +188,7 @@ function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError
   return ok({
     ...base,
     types: [...AMBIENT_TYPES],
-    typeRoots: [AMBIENT_TYPE_ROOT],
+    typeRoots: [ambientTypeRoot(import.meta.url)],
     noEmit: true,
     composite: false,
     declaration: false,

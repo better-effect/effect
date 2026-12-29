@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { err, NamedError, panic, settleSync } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
@@ -29,10 +28,6 @@ export const METADATA_EXPORT = /\.json$/;
 export const RULE_PREFIX = 'lint:api/';
 
 export const AMBIENT_TYPES: readonly string[] = ['node'];
-
-export const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
 
 export const NO_NODE_BUILTINS_IN_ROOT_RULE = 'no-node-builtins-in-root';
 
