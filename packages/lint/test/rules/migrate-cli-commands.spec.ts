@@ -553,6 +553,30 @@ const invalid: InvalidCase[] = [
       "const rollback = (deps: Deps<ReturnType<typeof rollbackHandler>>) => defineCommand({ meta: { name: 'db-migrate' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(rollbackHandler({ dry: args.dry }), { deps }) });",
     ),
   },
+  {
+    name: '[migrate-cli][MC-01] [regression] an optional Command make is rewritten',
+    code: lines(FLAG_IMPORT, "const app = Command?.make('app', {}, () => {});"),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] [regression] an optional call of Command make is rewritten',
+    code: lines(FLAG_IMPORT, "const app = Command.make?.('app', {}, () => {});"),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+    ),
+  },
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
