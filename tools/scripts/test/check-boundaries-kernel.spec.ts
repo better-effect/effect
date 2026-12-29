@@ -8,7 +8,7 @@ import type {
   WorkspaceGraph,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];
@@ -29,8 +29,8 @@ function field(value: unknown, key: string): unknown {
 }
 
 async function readJSON(file: string): Promise<unknown> {
-  const text = valueOf(await readText(path.join(ROOT, file), file));
-  return valueOf(await parseJson(text, file));
+  const text = assertOk(await readText(path.join(ROOT, file), file));
+  return assertOk(await parseJson(text, file));
 }
 
 function tagsOf(value: unknown): readonly string[] {
@@ -68,7 +68,7 @@ async function loadProjects(): Promise<void> {
 
 beforeAll(async () => {
   await loadProjects();
-  RULES.push(...valueOf(parseRules(await readJSON('tools/scripts/boundaries.json'))));
+  RULES.push(...assertOk(parseRules(await readJSON('tools/scripts/boundaries.json'))));
 });
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {

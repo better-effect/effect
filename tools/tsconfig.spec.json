@@ -23,6 +23,7 @@
     "../docs/migration/examples/**/*.ts",
     "../packages/core/src/**/*.ts",
     "../packages/kernel/src/**/*.ts",
+    "../packages/kernel/test/support/outcomes.ts",
     "../packages/schedule/src/**/*.ts",
     "../packages/cache/src/**/*.ts",
     "../packages/wire/src/**/*.ts",

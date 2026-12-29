@@ -1,6 +1,6 @@
 # WireOptions
 
-The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, and a reporter for errors no run receives.
+The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, a reporter for errors no run receives, and the options for detached work.
 
 ```dts
 export interface WireOptions {
@@ -8,6 +8,7 @@ export interface WireOptions {
     readonly onBuildFailure?: 'retry' | 'keep';
     readonly eager?: boolean;
     readonly onError?: ErrorReporter;
+    readonly background?: BackgroundOptions;
 }
 ```
 

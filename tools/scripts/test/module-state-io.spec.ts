@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { isFunction, isRecordOrArray } from '@better-effect/kernel/guards';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/module-state-io.ts');
 const GLOB = 'packages/*/src/**/*.ts';
@@ -46,11 +47,10 @@ interface ModuleStateIo {
 
 function isModuleStateIo(value: unknown): value is ModuleStateIo {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'lintFiles') === 'function' &&
-    typeof Reflect.get(value, 'readFlags') === 'function' &&
-    typeof Reflect.get(value, 'writeFixes') === 'function'
+    isRecordOrArray(value) &&
+    isFunction(value['lintFiles']) &&
+    isFunction(value['readFlags']) &&
+    isFunction(value['writeFixes'])
   );
 }
 
@@ -108,7 +108,7 @@ describe('module-state airlocks', () => {
     const { lintFiles } = await loadIo();
     write('packages/alpha/src/one.ts');
     write('packages/beta/src/deep/two.ts');
-    const results = valueOf(await lintFiles(root, PARSE_ONLY, GLOB));
+    const results = assertOk(await lintFiles(root, PARSE_ONLY, GLOB));
     expect(results.map((result) => path.relative(root, result.filePath)).toSorted()).toStrictEqual([
       path.join('packages', 'alpha', 'src', 'one.ts'),
       path.join('packages', 'beta', 'src', 'deep', 'two.ts'),
@@ -145,27 +145,27 @@ describe('module-state airlocks', () => {
 
   it('[MSI-05] readFlags gives the root of --root, and the default root without it (valid)', async () => {
     const { readFlags } = await loadIo();
-    expect(valueOf(await readFlags(['--root', root], DEFAULT_ROOT))).toStrictEqual({
+    expect(assertOk(await readFlags(['--root', root], DEFAULT_ROOT))).toStrictEqual({
       root,
       fix: false,
       files: [],
     });
-    expect(valueOf(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
+    expect(assertOk(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: [],
     });
-    expect(valueOf(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
+    expect(assertOk(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: true,
       files: ['a.ts', 'b.ts'],
     });
-    expect(valueOf(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
+    expect(assertOk(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
       root,
       fix: true,
       files: [],
     });
-    expect(valueOf(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
+    expect(assertOk(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
       root: DEFAULT_ROOT,
       fix: false,
       files: ['a.ts'],
@@ -198,7 +198,7 @@ describe('module-state airlocks', () => {
   it('[MSI-09] writeFixes rewrites a file whose result holds a fix, and lintFiles alone writes nothing (valid)', async () => {
     const { lintFiles, writeFixes } = await loadIo();
     const target = writeSource(ONE, 'var value = 1;\n');
-    const results = valueOf(await lintFiles(root, VAR_FIXER, GLOB, true));
+    const results = assertOk(await lintFiles(root, VAR_FIXER, GLOB, true));
     expect(readFileSync(target, 'utf8')).toBe('var value = 1;\n');
     const written = await writeFixes(results);
     expect(written.kind).toBe('ok');

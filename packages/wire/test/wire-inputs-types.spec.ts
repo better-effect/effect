@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
-import { failureOf } from './support/outcomes.ts';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import {
   COMPILE_TIMEOUT_MS,
   badKeys,
@@ -131,7 +131,7 @@ describe('wire/wire-inputs types', () => {
       const wiring = wire({
         remote: async (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
-      expect(failureOf(await run(wiring))).toBe('unavailable');
+      expect(assertFailure(await run(wiring))).toBe('unavailable');
     },
     COMPILE_TIMEOUT_MS,
   );

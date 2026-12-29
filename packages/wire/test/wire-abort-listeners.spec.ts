@@ -5,7 +5,8 @@ import type { FactoryContext } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
 import { early, flushAll, gate, watch } from './support/async.ts';
-import { reasonOf, valueOf } from './support/outcomes.ts';
+import { reasonOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 function gatedWiring(onStart: () => void = () => undefined) {
   const buildGate = gate();
@@ -80,7 +81,7 @@ describe('wire/abort listeners', () => {
     expect(reasonOf(await leaving)).toBe(abortReason);
     expect(at.signals.map((signal) => signal.aborted)).toStrictEqual([false]);
     at.buildGate.resolve();
-    expect(valueOf(await waiting)).toStrictEqual({ value: 'value' });
+    expect(assertOk(await waiting)).toStrictEqual({ value: 'value' });
     expect(abortListenerCount(first.signal)).toBe(0);
     expect(abortListenerCount(second.signal)).toBe(0);
   });
@@ -137,7 +138,7 @@ describe('wire/abort listeners', () => {
     expect(abortedBeforeTheGate).toStrictEqual([false]);
     expect(outcomes[0].kind).toBe('aborted');
     expect(reasonOf(outcomes[0])).toBe(Number.NaN);
-    expect(valueOf(outcomes[1])).toStrictEqual({ value: 'value' });
+    expect(assertOk(outcomes[1])).toStrictEqual({ value: 'value' });
     expect(at.reported).toStrictEqual([]);
   });
 
@@ -161,7 +162,7 @@ describe('wire/abort listeners', () => {
       expect(abortedBeforeTheGate).toStrictEqual([kind === 'alone']);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe(Number.NaN);
-      expect(received.map((other) => valueOf(other))).toStrictEqual(
+      expect(received.map((other) => assertOk(other))).toStrictEqual(
         others.map(() => ({ value: 'value' })),
       );
       expect(at.reported).toStrictEqual([]);

@@ -91,7 +91,7 @@ async function checked(files: Readonly<Record<string, string>>): Promise<CheckRe
 function removed(findings: readonly CheckFinding[]): readonly CheckFinding[] {
   return findings
     .filter((finding) => finding.rule === 'CK-12')
-    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0));
+    .toSorted((left, right) => (left.line ?? 0) - (right.line ?? 0));
 }
 
 function placesOf(findings: readonly CheckFinding[]): readonly string[] {
