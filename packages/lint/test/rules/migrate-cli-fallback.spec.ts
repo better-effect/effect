@@ -436,6 +436,49 @@ const invalid: InvalidCase[] = [
     15,
   ),
   unsupported(
+    '[migrate-cli][MC-16] a block-local runCli at the run site keeps the tree',
+    'Command.run',
+    lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      '{',
+      '  const runCli = () => {};',
+      "  Command.run(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+      '}',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-09] [regression] a type-only defineCommand import keeps the tree',
+    'Command.make',
+    lines("import type { defineCommand } from 'citty';", CLI_IMPORT, LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a type-only runMain import keeps the tree',
+    'Command.make',
+    lines("import type { runMain } from '@better-effect/core';", CLI_IMPORT, LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a namespace named runMain keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'namespace runMain { export const make = 1; }', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a var named runMain keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, '{', '  var runMain = 1;', '}', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a namespace named runCli keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'namespace runCli { export const make = 1; }', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a var named runCli keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, '{', '  var runCli = 1;', '}', LEAF),
+  ),
+  unsupported(
     '[migrate-cli][MC-17] [regression] two commands in one declaration keep the tree',
     'Command.make',
     lines(
