@@ -43,6 +43,7 @@ export type GeneratedModuleId =
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
+  | 'airlocks/mssql.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts';
