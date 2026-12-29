@@ -246,7 +246,10 @@ describe('sync/gate', () => {
     const reason = new Error('first signal');
     const pending = latch.wait(options);
     const state = settledProbe(pending);
-    const rejection = expect(pending).rejects.toBe(reason);
+    const outcome = pending.then(
+      () => ({ status: 'resolved' as const }),
+      (error: unknown) => ({ status: 'rejected' as const, reason: error }),
+    );
     expect(reads).toBe(1);
     expect(getEventListeners(firstController.signal, 'abort')).toHaveLength(1);
     expect(getEventListeners(secondController.signal, 'abort')).toHaveLength(0);
@@ -259,7 +262,7 @@ describe('sync/gate', () => {
     ]);
 
     firstController.abort(reason);
-    await rejection;
+    expect(await outcome).toStrictEqual({ status: 'rejected', reason });
     expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
       1, 0,
     ]);
