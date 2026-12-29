@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-14@20261229T041731Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Moves the generated-paths gate and attribute parser into packages/tools/generated-paths, switches the two tools targets to it and removes the old scripts. Round 3 reorders the properties of the package rstest.config.ts to remove the one new jscpd clone.",
+  "verification": "Compared the new sources with the two old scripts and the plan's behaviour table: finding texts and order, exit codes and success lines are kept; usage line, repair hint, config and folder errors and writer rechecks change as the plan says. Parser exports unchanged; location constants and TOOL_CONFIGS removed; root functions now take settings. Read in round 2: tools-generated-paths test 26 passed, 0 failed; generated-paths-wiring.spec.ts 3 tests, 0 failed; typecheck of tools-generated-paths and tools exit 0; changed-lint 1 finding, since addressed by freezing the entry constant. Read in round 3: the green-repository log, which shows 1 new jscpd clone, with generated-paths/rstest.config.ts as the only file of the package in a clone, and the generated-paths run line 'every generated pattern has a generator and a gate' on the committed head. The reorder keeps every setting; no report covers it yet.",
+  "change": {
+    "base": "ca4b1a63e67a6f7d320eca69f05fe08464944d8e",
+    "message": "refactor(tools): generated-paths adds no new clone under jscpd"
+  },
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "implementation-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/tracker/pr-body-lines.md"],
+    "offPath": []
+  }
+}
