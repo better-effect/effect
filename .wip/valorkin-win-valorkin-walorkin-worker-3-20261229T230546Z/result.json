@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T230546Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G08 of #2812: all 58 pairs are read. Found that runTool already exists and that #4610 overlaps #5437. The rule decisions, references and group comment are left. No repository change.",
+  "verification": "Read spec run r2 printed the index-commit spans of pairs 485 and 486: 29 tests, 0 failed. Read the bodies of #5437, #5438, #5421 and #4610, four tracker searches (a fifth failed), and source searches for runTool and the outcome body.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/progress-g08.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
