@@ -127,16 +127,12 @@ export function removeProblem(paths: readonly string[]): string | undefined {
     : `The director removes no file with these paths: ${named(unsafe)}. Name paths of files from the root of the worktree.`;
 }
 
-function generationStopped(
-  a: ActInput,
-  held: Held,
-  made: Regenerated,
-): Op<Step, StateError> | undefined {
-  if (made.kind === 'broken') return retry(a, held, made.notes.join(' '));
-  if (made.kind === 'stuck') return op('generation-stopped')(async () => stuckStep(made.cause));
-  return made.kind === 'failed'
-    ? op('generation-stopped')(async () => stop('director-commit-failed'))
-    : undefined;
+type GenerationStop = Step | { readonly kind: 'retry'; readonly text: string };
+
+function generationStopped(made: Regenerated): GenerationStop | undefined {
+  if (made.kind === 'broken') return { kind: 'retry', text: made.notes.join(' ') };
+  if (made.kind === 'stuck') return stuckStep(made.cause);
+  return made.kind === 'failed' ? stop('director-commit-failed') : undefined;
 }
 
 function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
@@ -218,8 +214,9 @@ function stagedEdit(
     const { message } = change;
     const beside = earlyGatesStarted(a, held, { path, message });
     const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
-    const stopped = generationStopped(a, held, made);
-    if (stopped !== undefined) return inner.use(stopped);
+    const stopped = generationStopped(made);
+    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
+    if (stopped !== undefined) return stopped;
     if (made.kind !== 'done') return stop('director-commit-failed');
     return inner.use(
       commitChecked(a, held, {
@@ -251,8 +248,9 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
     const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
-    const stopped = generationStopped(a, held, made);
-    if (stopped !== undefined) return inner.use(stopped);
+    const stopped = generationStopped(made);
+    if (stopped?.kind === 'retry') return inner.use(retry(a, held, stopped.text));
+    if (stopped !== undefined) return stopped;
     if (made.kind !== 'done') return stop('director-commit-failed');
     const { written, notes } = made;
     if (written.length === 0) {

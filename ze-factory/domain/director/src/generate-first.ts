@@ -4,7 +4,6 @@ import { entriesOf } from '@better-effect/zf-gates';
 import { attempt, outputPathsOf } from '@better-effect/zf-model';
 import type { GeneratorOutput, GeneratorRun, StateError } from '@better-effect/zf-model';
 import { settingsOf } from '@better-effect/zf-worktrees';
-import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
 import { isOutput } from './generate-memory.ts';
 import { heldBack, literalStatus } from './generate-output.ts';
@@ -131,6 +130,20 @@ export function firstLook(a: ActInput, path: string, run: GeneratorRun): Op<Firs
   });
 }
 
+interface Snapshot {
+  readonly status: readonly string[];
+  readonly index: string;
+}
+
+function snapshotOf(a: ActInput, path: string): Op<Snapshot | undefined> {
+  return op('generated-first-snapshot')(async (inner) => {
+    const status = await inner.use(attempt(literalStatus(a, path)));
+    const index = await inner.use(attempt(a.d.git.indexEntries(path)));
+    if (status.kind !== 'ok' || index.kind !== 'ok') return undefined;
+    return { status: status.value, index: index.value };
+  });
+}
+
 function pathsFromStatus(status: readonly string[]): readonly string[] {
   return status.map((line) => line.slice(3));
 }
@@ -139,76 +152,146 @@ function broken(command: string, why: string): Outcome {
   return { kind: 'broken', notes: [`The director ran \`${command}\`, but ${why}.`] };
 }
 
+function safetyProblem(command: string, before: Snapshot, after: Snapshot): Outcome | undefined {
+  if (after.index !== before.index) {
+    return broken(command, `the index changed from ${before.index} to ${after.index}`);
+  }
+  const lost = before.status.filter((line) => !after.status.includes(line));
+  if (lost.length > 0) {
+    return broken(
+      command,
+      `the earlier status line for ${pathsFromStatus(lost).join(', ')} is gone`,
+    );
+  }
+  const changed = changedBy(before.status, after.status, () => true);
+  const unsafe = [...new Set(changed)].filter(unsafePath);
+  return unsafe.length > 0
+    ? broken(command, `it changed unsafe path ${unsafe.join(', ')}`)
+    : undefined;
+}
+
+function outputResult(
+  a: ActInput,
+  run: GeneratorRun,
+  changed: readonly string[],
+  result: Made,
+): {
+  readonly written: readonly string[];
+  readonly extra: readonly string[];
+  readonly missing: readonly string[];
+  readonly ok: boolean;
+} {
+  const planned = plannedFor(run.writes, a.order.plannedFiles ?? []);
+  const written = changed.filter((file) => isOutput(run.writes, file));
+  const extra = changed.filter((file) => !planned.includes(file));
+  const missing = planned.filter((file) => !written.includes(file));
+  return {
+    written,
+    extra,
+    missing,
+    ok: result.kind === 'ok' && extra.length === 0 && missing.length === 0,
+  };
+}
+
+function mismatchNote(
+  command: string,
+  extra: readonly string[],
+  missing: readonly string[],
+): string {
+  const why =
+    extra.length > 0
+      ? `it wrote unplanned path ${extra.join(', ')}`
+      : `it did not write ${missing.join(', ')}`;
+  return `The director ran \`${command}\`, but ${why}.`;
+}
+
+function outputFailureNote(
+  result: Made,
+  command: string,
+  extra: readonly string[],
+  missing: readonly string[],
+): string {
+  if (result.kind !== 'bad') return mismatchNote(command, extra, missing);
+  if (extra.length === 0) return result.note;
+  return `${result.note} It also wrote unplanned path ${extra.join(', ')}.`;
+}
+
+function takeBackFirstOutput(
+  a: ActInput,
+  path: string,
+  before: Snapshot,
+  changed: readonly string[],
+  result: Made,
+  command: string,
+  extra: readonly string[],
+  missing: readonly string[],
+): Op<Outcome, StateError> {
+  return op<{ errors: StateError }>('generated-first-take-back')(async (inner) => {
+    if (changed.length > 0) {
+      const cleaned = await inner.use(
+        attempt(heldBack(a, { path, before: before.status, written: changed })),
+      );
+      if (cleaned.kind !== 'ok') return FAILED;
+    }
+    if (result.kind === 'stuck') return result;
+    return noted([], outputFailureNote(result, command, extra, missing));
+  });
+}
+
+function stageFirstOutput(
+  a: ActInput,
+  path: string,
+  found: ReturnType<typeof outputResult>,
+  batch: boolean,
+): Op<Outcome, StateError> {
+  return op<{ errors: StateError }>('generated-first-stage')(async (inner) => {
+    if (!batch && found.written.length > 0) {
+      const staged = await inner.use(attempt(a.d.git.stagePaths(path, found.written)));
+      if (staged.kind !== 'ok') return FAILED;
+    }
+    return noted(found.written, undefined);
+  });
+}
+
+function firstOutputResult(
+  a: ActInput,
+  path: string,
+  run: GeneratorRun,
+  before: Snapshot,
+  changed: readonly string[],
+  result: Made,
+  command: string,
+  batch: boolean,
+): Op<Outcome, StateError> {
+  return op<{ errors: StateError }>('generated-first-output')(async (inner) => {
+    const found = outputResult(a, run, changed, result);
+    if (found.ok) return inner.use(stageFirstOutput(a, path, found, batch));
+    return inner.use(
+      takeBackFirstOutput(a, path, before, changed, result, command, found.extra, found.missing),
+    );
+  });
+}
+
 export function firstMade(
   a: ActInput,
-  held: Held,
   input: {
     readonly path: string;
     readonly run: GeneratorRun;
-    readonly before: readonly string[];
     readonly batch: boolean;
     readonly make: Op<Made, StateError>;
   },
 ): Op<Outcome, StateError> {
   return op<{ errors: StateError }>('generated-first-made')(async (inner) => {
-    const { path, run, before, batch, make } = input;
+    const { path, run, batch, make } = input;
     const command = run.command.join(' ');
-    const beforeStatus = await inner.use(attempt(literalStatus(a, path)));
-    const beforeIndex = await inner.use(attempt(a.d.git.indexEntries(path)));
-    if (beforeStatus.kind !== 'ok' || beforeIndex.kind !== 'ok') return FAILED;
-
+    const before = await inner.use(snapshotOf(a, path));
+    if (before === undefined) return FAILED;
     const result = await inner.use(make);
-    const afterStatus = await inner.use(attempt(literalStatus(a, path)));
-    const afterIndex = await inner.use(attempt(a.d.git.indexEntries(path)));
-    if (afterStatus.kind !== 'ok' || afterIndex.kind !== 'ok') return FAILED;
-
-    if (afterIndex.value !== beforeIndex.value) {
-      return broken(command, `the index changed from ${beforeIndex.value} to ${afterIndex.value}`);
-    }
-    const lost = beforeStatus.value.filter((line) => !afterStatus.value.includes(line));
-    if (lost.length > 0) {
-      return broken(
-        command,
-        `the earlier status line for ${pathsFromStatus(lost).join(', ')} is gone`,
-      );
-    }
-
-    const changed = changedBy(beforeStatus.value, afterStatus.value, () => true);
-    const changedPaths = [...new Set(changed)];
-    const unsafe = changedPaths.filter(unsafePath);
-    if (unsafe.length > 0) {
-      return broken(command, `it changed unsafe path ${unsafe.join(', ')}`);
-    }
-
-    const planned = plannedFor(run.writes, a.order.plannedFiles ?? []);
-    const written = changedPaths.filter((file) => isOutput(run.writes, file));
-    const extra = changedPaths.filter((file) => !planned.includes(file));
-    const missing = planned.filter((file) => !written.includes(file));
-    const ok = result.kind === 'ok' && extra.length === 0 && missing.length === 0;
-    if (!ok) {
-      if (changedPaths.length > 0) {
-        const cleaned = await inner.use(
-          attempt(heldBack(a, { path, before: beforeStatus.value, written: changedPaths })),
-        );
-        if (cleaned.kind !== 'ok') return FAILED;
-      }
-      if (result.kind === 'stuck') return result;
-      if (result.kind === 'bad') {
-        const extraNote =
-          extra.length > 0 ? ` It also wrote unplanned path ${extra.join(', ')}.` : '';
-        return noted([], `${result.note}${extraNote}`);
-      }
-      const why =
-        extra.length > 0
-          ? `it wrote unplanned path ${extra.join(', ')}`
-          : `it did not write ${missing.join(', ')}`;
-      return noted([], `The director ran \`${command}\`, but ${why}.`);
-    }
-
-    if (!batch && written.length > 0) {
-      const staged = await inner.use(attempt(a.d.git.stagePaths(path, written)));
-      if (staged.kind !== 'ok') return FAILED;
-    }
-    return noted(written, undefined);
+    const after = await inner.use(snapshotOf(a, path));
+    if (after === undefined) return FAILED;
+    const problem = safetyProblem(command, before, after);
+    if (problem !== undefined) return problem;
+    const changedPaths = [...new Set(changedBy(before.status, after.status, () => true))];
+    return inner.use(firstOutputResult(a, path, run, before, changedPaths, result, command, batch));
   });
 }

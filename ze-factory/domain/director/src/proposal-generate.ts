@@ -281,7 +281,7 @@ function madeOnce(
     if (known !== undefined) return noted([], known.note);
     const { before, fresh, batch, first } = input;
     const make = generated(a, held, { path, run, source, fresh, batch, first });
-    if (first) return inner.use(firstMade(a, held, { path, run, before, batch, make }));
+    if (first) return inner.use(firstMade(a, { path, run, batch, make }));
     const made = await inner.use(make);
     const one = { path, writes: run.writes, before, ok: made.kind === 'ok', batch };
     const output = await inner.use(settledOutput(a, one));
