@@ -15,7 +15,7 @@ export interface BreakerRecord {
 
 export interface Limits {
   readonly failureThreshold: number;
-  readonly open: number;
+  readonly cooldown: number;
   readonly halfOpenTrials: number;
   readonly trialLimit: number;
 }
@@ -108,7 +108,7 @@ function deadline(now: number, wait: number): number {
 export function waitLeft(record: BreakerRecord, limits: Limits, now: number): number {
   const elapsed = now - record.openedAt;
   if (!Number.isFinite(elapsed)) return elapsed > 0 ? 0 : Number.MAX_VALUE;
-  const left = exact(limits.open) + exact(record.openedAt) - exact(now);
+  const left = exact(limits.cooldown) + exact(record.openedAt) - exact(now);
   if (left <= 0n) return 0;
   const ms = (left + ONE_MS - 1n) / ONE_MS;
   const hint = Number(ms);
