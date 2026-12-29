@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T181838Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 45: reposts the current records of G15, G17, G22, G25, G08, G13, G07, G06 and G02 unchanged and posts the new group table. No new pair read, no repository change. Open: G02, G08, G11, G19. One more retention batch is due before new reads.",
+  "verification": "Read in inputs/issue.md the plan with its retention rule, and in inputs/issue-comments.json the batch 44 table and the nine current records that are copied. No spec was run and no repository file changed. The retention sizes in the table are estimates.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g25.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g07.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
