@@ -41,8 +41,10 @@ export const EMPTY_LANE: LaneOutcome = Object.freeze({
 
 export const eslintLane: CheckLane = Object.freeze({
   id: 'eslint',
-  run: ({ project, presets, airlockFolder }) =>
-    op('eslintLane')(() => lintSources(project.cwd, presets, airlockFolder)),
+  run: (context: LaneContext) =>
+    op('eslintLane')(async () =>
+      lintSources(context.project.cwd, context.presets, context.airlockFolder),
+    ),
 });
 
 export const runLanes = (

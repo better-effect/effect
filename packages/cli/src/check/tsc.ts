@@ -8,7 +8,7 @@ import { parseTscOutput, relativeFile, tscCommand } from '../repair.ts';
 import type { ExecResult, Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 import { DEFAULT_LANE_TIMEOUT, EMPTY_LANE } from './lanes.ts';
-import type { CheckLane, LaneOutcome } from './lanes.ts';
+import type { CheckLane, LaneContext, LaneOutcome } from './lanes.ts';
 
 export const TSC_RULE_PREFIX = 'tsc/';
 
@@ -34,8 +34,9 @@ export interface TscRun {
 
 export const tscLane: CheckLane = Object.freeze({
   id: 'tsc',
-  run: ({ project, ports }) =>
+  run: (context: LaneContext) =>
     op('tscLane')(async (ctx): Promise<LaneOutcome> => {
+      const { project, ports } = context;
       const cwd: unknown = project.cwd;
       const tsconfig: unknown = project.tsconfig;
       const exec = ports.exec;
@@ -81,6 +82,12 @@ interface ConfigList {
   readonly failures: readonly CheckFinding[];
 }
 
+interface ConfigRead {
+  readonly compile: boolean;
+  readonly references: readonly string[];
+  readonly failure: CheckFinding | undefined;
+}
+
 const failed = (config: string, reason: string, firstLine?: string): CheckFinding => ({
   rule: TSC_FAILED_RULE,
   file: config,
@@ -93,45 +100,59 @@ const referencesOf = (
   config: unknown,
 ): { readonly paths: readonly string[]; readonly invalid: boolean } => {
   if (!isRecord(config)) return { paths: [], invalid: true };
-  const references: unknown = config.references;
+  const references: unknown = config['references'];
   if (references === undefined || references === null) return { paths: [], invalid: false };
   if (!isArray(references)) return { paths: [], invalid: true };
   const paths: string[] = [];
   for (const entry of references) {
-    if (!isRecord(entry) || !isString(entry.path)) return { paths: [], invalid: true };
-    paths.push(entry.path);
+    if (!isRecord(entry) || !isString(entry['path'])) return { paths: [], invalid: true };
+    paths.push(entry['path']);
   }
   return { paths, invalid: false };
 };
 
+const configRead = (path: string, printed: string, fs: Ports['fs']) =>
+  op('configRead')(async (): Promise<ConfigRead> => {
+    const text = await attempt(async () => fs.readText(path));
+    const value: unknown = text.kind === 'ok' ? text.value : undefined;
+    if (text.kind !== 'ok' || !isString(value)) {
+      const cause = text.kind === 'ok' ? 'readText gave no text' : errorMessage(causeOf(text));
+      return {
+        compile: false,
+        references: [],
+        failure: failed(printed, `the config could not be read (${cause})`),
+      };
+    }
+    const parsed = parseConfigFileTextToJson(path, value);
+    if (parsed.error !== undefined) {
+      return {
+        compile: true,
+        references: [],
+        failure: failed(printed, 'the references of the config could not be read'),
+      };
+    }
+    const refs = referencesOf(parsed.config);
+    if (refs.invalid) {
+      return {
+        compile: true,
+        references: [],
+        failure: failed(printed, 'the references of the config could not be read'),
+      };
+    }
+    return { compile: true, references: refs.paths, failure: undefined };
+  });
+
 const readConfigs = (cwd: string, tsconfig: string, fs: Ports['fs']) =>
-  op('readConfigs')(async (): Promise<ConfigList> => {
+  op('readConfigs')(async (ctx): Promise<ConfigList> => {
     const root = resolve(cwd, tsconfig);
     const names = new Map<string, string>([[root, tsconfig]]);
     const configs: string[] = [];
     const failures: CheckFinding[] = [];
-    const visited = new Set<string>();
-    while (true) {
-      const next = [...names].find(([path]) => !visited.has(path));
-      if (next === undefined) break;
-      const [path, printed] = next;
-      visited.add(path);
-      const text = await attempt(() => fs.readText(path));
-      const value: unknown = text.kind === 'ok' ? text.value : undefined;
-      if (text.kind !== 'ok' || !isString(value)) {
-        const cause = text.kind === 'ok' ? 'readText gave no text' : errorMessage(causeOf(text));
-        failures.push(failed(printed, `the config could not be read (${cause})`));
-        continue;
-      }
-      configs.push(printed);
-      const parsed = parseConfigFileTextToJson(path, value);
-      const refs =
-        parsed.error === undefined ? referencesOf(parsed.config) : { paths: [], invalid: true };
-      if (refs.invalid) {
-        failures.push(failed(printed, 'the references of the config could not be read'));
-        continue;
-      }
-      for (const reference of refs.paths) {
+    for (const [path, printed] of names) {
+      const read = await ctx.use(configRead(path, printed, fs));
+      if (read.compile) configs.push(printed);
+      if (read.failure !== undefined) failures.push(read.failure);
+      for (const reference of read.references) {
         const target = reference.endsWith('.json')
           ? join(dirname(path), reference)
           : join(dirname(path), reference, 'tsconfig.json');
@@ -165,7 +186,7 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
     const stdout: unknown = result.stdout;
     const stderr: unknown = result.stderr;
     if (!isString(stdout) || !isString(stderr)) return panic(new TypeError(TSC_OUTPUT_MESSAGE));
-    const text = `${stdout}\n${stderr}`.replace(
+    const text = `${stdout}\n${stderr}`.replaceAll(
       /^error TS(\d+): (.*)$/gmu,
       (_line, code: string, message: string) => `${config}(0,0): error TS${code}: ${message}`,
     );
@@ -174,7 +195,7 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
       diagnostics.push({
         ...diagnostic,
         file: diagnostic.line === 0 ? config : projectFile(cwd, diagnostic.file),
-        message: diagnostic.message.replace(/\s*\n\s*/gu, ' '),
+        message: diagnostic.message.replaceAll(/\s*\n\s*/gu, ' '),
       });
     }
     if (result.stopped === 'timeout') {
@@ -184,20 +205,22 @@ export const tscFindings = (cwd: string, runs: readonly TscRun[]): readonly Chec
       failures.push(failed(config, `tsc exited with code ${String(result.code)}`, first));
     }
   }
-  diagnostics.sort((left, right) => {
+  const sorted = diagnostics.toSorted((left, right) => {
     if (left.file < right.file) return -1;
     if (left.file > right.file) return 1;
-    return left.line - right.line || left.column - right.column || left.code - right.code;
+    const byLine = left.line - right.line;
+    if (byLine !== 0) return byLine;
+    const byColumn = left.column - right.column;
+    return byColumn !== 0 ? byColumn : left.code - right.code;
   });
-  const unique = diagnostics.filter((diagnostic, index) => {
-    const prior = diagnostics[index - 1];
+  const unique = sorted.filter((diagnostic, index) => {
+    const prior = sorted[index - 1];
     return (
-      prior === undefined ||
-      prior.file !== diagnostic.file ||
-      prior.line !== diagnostic.line ||
-      prior.column !== diagnostic.column ||
-      prior.code !== diagnostic.code ||
-      prior.message !== diagnostic.message
+      prior?.file !== diagnostic.file ||
+      prior?.line !== diagnostic.line ||
+      prior?.column !== diagnostic.column ||
+      prior?.code !== diagnostic.code ||
+      prior?.message !== diagnostic.message
     );
   });
   const typed = unique.map((diagnostic): CheckFinding => {
