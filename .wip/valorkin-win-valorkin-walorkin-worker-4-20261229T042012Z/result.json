@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T042012Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "cause": "environment: pnpm install --lockfile-only --offline --ignore-scripts fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime in ~/.cache/pnpm/v11/metadata-full/. The change adds no external dependency. Earlier runs hit the same check. A person fills the metadata mirror for the whole lockfile on this machine, for example with one online pnpm install, then the item runs again.",
+  "summary": "Nothing committed; the files match head 2b6471d9, as the director confirmed. The conflict with main remains in 12 files. gen:lint-config is also missing on this branch until main is merged.",
+  "effects": [],
+  "trace": {
+    "read": ["ai-sdlc/routes/in-red.md"],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/write-the-backbone.md",
+        "missing": "what to do when the offline lockfile update fails on a missing pnpm metadata cache entry while the worker clears a conflict with main, and a hand restore still leaves the director seeing changes"
+      }
+    ]
+  }
+}
