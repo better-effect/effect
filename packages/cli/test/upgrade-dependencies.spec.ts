@@ -13,7 +13,7 @@ import {
 } from './support/upgrade-records.ts';
 
 const ZOD_3_NOTE =
-  'deps: zod ^3.x is kept, but `zod/mini` needs zod >= 4.1; upgrade zod (the migrated schemas import `zod/mini`)';
+  'deps: zod ^3.x is kept, but the migrated schemas need zod ^4.1.0 (the peer range of `@better-effect/schema`); upgrade zod';
 
 describe('[upgrade]', () => {
   it('[upgrade] deps keeps effect while a migrated source still imports it', async () => {

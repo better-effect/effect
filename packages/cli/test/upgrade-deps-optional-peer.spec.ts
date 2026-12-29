@@ -21,7 +21,7 @@ const SCHEMA_AND_ZOD: readonly UsedImport[] = [
   { specifier: 'zod/mini', production: true },
 ];
 const ZOD_3_NOTE =
-  'deps: zod ^3.x is kept, but `zod/mini` needs zod >= 4.1; upgrade zod (the migrated schemas import `zod/mini`)';
+  'deps: zod ^3.x is kept, but the migrated schemas need zod ^4.1.0 (the peer range of `@better-effect/schema`); upgrade zod';
 
 async function scanned(source: string): Promise<readonly UsedImport[]> {
   const dir = await makeProject({ 'package.json': BASE, 'src/a.ts': source });
