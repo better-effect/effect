@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261229T093528Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Recorded G27 for pair 316, split it from G02, and filed an epic-linked coverage extension for local/no-shared-copy plus its dependent cleanup issue. G02 remains open with the remaining pair IDs listed as pending; its comment no longer has a forward URL placeholder.",
+  "verification": "Read the approved plan and its index evidence for pair 316; inspected both current spans in packages/lint/src/rules/name-your-ops.ts and packages/lint/src/rules/no-repo-paths/texts.ts; reviewed packages/lint/src/kit/ast.ts, tools/lint-local/shared-helpers.ts, tools/lint-local/no-shared-copy.ts, and tools/config/lint/borrowed.ts. Read issue #4599 and its latest comments, issue #4085 and its latest comments, and the returned open and closed issue searches. These records establish the proposed helper path, the existing 12-token floor and warning/error behavior, and no existing owner for this exact scope. No gate result is claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g01-retained.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "lint316",
+      "title": "feat(lint): local/no-shared-copy covers string literal value readers (#2812 G27)",
+      "bodyFile": "bodies/lint316.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/followup-lint316.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup316",
+      "title": "refactor(lint): share the string literal reader in lint rules (#2812 G27)",
+      "bodyFile": "bodies/dedup316.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/followup-dedup316.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/group-g02.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/group-g27.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/batch17.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
