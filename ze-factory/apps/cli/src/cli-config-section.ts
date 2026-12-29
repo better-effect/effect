@@ -1,5 +1,5 @@
-import { notImplemented } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray, isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
+import { AUTO_SIZE } from '@better-effect/zf-model';
 import type { PoolSize } from '@better-effect/zf-model';
 
 export interface Section {
@@ -28,35 +28,87 @@ export interface SectionTable<Value> {
   readonly read: (source: unknown, path: string, problems: string[]) => Value;
 }
 
-export const sectionOf: (source: unknown, path: string, problems: string[]) => Section =
-  notImplemented;
-
-export const wholeIn: (
+export function wholeIn(
   source: unknown,
   key: string,
   fallback: number,
-  min?: number,
-) => number | undefined = notImplemented;
+  min = 1,
+): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  const valid = found !== undefined && Number.isInteger(found) && found >= min;
+  return valid ? found : undefined;
+}
 
-export const poolSizeIn: (
-  source: unknown,
-  key: string,
-  fallback: PoolSize,
-) => PoolSize | undefined = notImplemented;
+export function poolSizeIn(source: unknown, key: string, fallback: PoolSize): PoolSize | undefined {
+  if (isRecord(source) && source[key] === AUTO_SIZE) return AUTO_SIZE;
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  return wholeIn(source, key, 0, 0);
+}
 
-export const fractionIn: (source: unknown, key: string, fallback: number) => number | undefined =
-  notImplemented;
+export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
+}
 
-export const whole: (fallback: number, options?: { readonly min?: number }) => Field<number> =
-  notImplemented;
+export function sectionOf(source: unknown, path: string, problems: string[]): Section {
+  const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
+  return {
+    has: (key) => isRecord(source) && Object.hasOwn(source, key),
+    whole: (key, fallback, min) => {
+      const found = wholeIn(source, key, fallback, min);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    flag: (key, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = propertyOf(source, key, isBoolean);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    word: (key, words, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = words.find((word) => word === source[key]);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    part: (key) => {
+      const found = isRecord(source) && Object.hasOwn(source, key) ? source[key] : {};
+      if (!isRecord(found)) problems.push(named(key));
+      return sectionOf(isRecord(found) ? found : {}, named(key), problems);
+    },
+  };
+}
 
-export const flag: (fallback: boolean) => Field<boolean> = notImplemented;
+export function whole(fallback: number, options?: { readonly min?: number }): Field<number> {
+  return (at, key) => at.whole(key, fallback, options?.min);
+}
 
-export const optional: <Value>(field: Field<Value>, omit?: Value) => Field<Value | undefined> =
-  notImplemented;
+export function flag(fallback: boolean): Field<boolean> {
+  return (at, key) => at.flag(key, fallback);
+}
 
-const sectionTable: <Shape extends Fields>(fields: Shape) => SectionTable<Values<Shape>> =
-  notImplemented;
+export function optional<Value>(field: Field<Value>, omit?: Value): Field<Value | undefined> {
+  return (at, key) => {
+    if (!at.has(key)) return undefined;
+    const value = field(at, key);
+    return value === omit ? undefined : value;
+  };
+}
+
+function sectionTable<Shape extends Fields>(fields: Shape): SectionTable<Values<Shape>>;
+function sectionTable(fields: Fields): SectionTable<Readonly<Record<string, unknown>>> {
+  const entries = Object.entries(fields);
+  return {
+    keys: Object.freeze(Object.fromEntries(entries.map(([name]) => [name, 'value' as const]))),
+    read: (source, path, problems) => {
+      const at = sectionOf(source, path, problems);
+      const read = entries.map(([name, field]) => [name, field(at, name)] as const);
+      return Object.fromEntries(read.filter(([, value]) => value !== undefined));
+    },
+  };
+}
 
 export { sectionTable as section };
 
