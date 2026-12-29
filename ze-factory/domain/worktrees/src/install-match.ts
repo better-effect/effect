@@ -1,7 +1,8 @@
 import { recover } from '@better-effect/core';
-import { op, settleSync } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -70,9 +71,9 @@ export function sameLock(wanted: string | undefined, installed: string | undefin
 }
 
 function linkedPart(text: string | undefined): string | undefined {
-  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { scripts, ...rest } = parsed.value;
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return undefined;
+  const { scripts, ...rest } = parsed;
   const kept = Object.entries(rest).filter(([key]) => !NEUTRAL_KEYS.includes(key));
   const hooks = Object.entries(isRecord(scripts) ? scripts : {}).filter(([key]) =>
     INSTALL_SCRIPTS.includes(key),

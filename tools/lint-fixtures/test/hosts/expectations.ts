@@ -2,8 +2,8 @@ import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { hostRunProblems, runLintHost } from '../../../scripts/lint-host-run.ts';
-import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-run.ts';
+import { hostRunProblems, runLintHost } from '@better-effect/tools-lint-rules/lint-host-run';
+import type { HostExpectation, HostRunResult } from '@better-effect/tools-lint-rules/lint-host-run';
 
 export type HostName = 'oxlint' | 'eslint';
 export type Folder = 'violations' | 'clean';

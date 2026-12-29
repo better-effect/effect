@@ -1,7 +1,7 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { messageOf } from '@better-effect/zf-model';
 import type { GitError, StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
@@ -38,9 +38,9 @@ function restOf(value: unknown): CleanupPlace['rest'] {
 }
 
 export function parsePlace(text: string): CleanupPlace | undefined {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { cursor, rest } = parsed.value;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { cursor, rest } = parsed;
   return isString(cursor) ? { cursor, rest: restOf(rest) } : undefined;
 }
 

@@ -1,10 +1,9 @@
 import type { KeyObject } from 'node:crypto';
 import { asResult, causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { actingLogin } from '@better-effect/tools-pick';
-import { TrackerError } from '@better-effect/zf-model';
+import { SECOND_MS, TrackerError } from '@better-effect/zf-model';
 import type { ActsFor, GithubAppConfig } from '@better-effect/zf-model';
 import type { HTTPAnswer, HTTPRequest } from './airlocks/http-call.ts';
 import { signedToken } from './app-key.ts';
@@ -12,7 +11,6 @@ import { API_ORIGIN } from './gh-request.ts';
 import { loginLost } from './login-lost.ts';
 import { numberField, recordField, textField } from './row-fields.ts';
 
-const SECOND = 1000;
 const ISSUED_BEFORE_S = 60;
 const EXPIRES_AFTER_S = 540;
 export const REFRESH_BEFORE_MS = 300_000;
@@ -79,8 +77,7 @@ function away(status: number): TrackerError {
 }
 
 function rowOf(answer: HTTPAnswer): Readonly<Record<string, unknown>> {
-  const parsed = parseJson(answer.text);
-  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
+  return recordOfJSON(answer.text) ?? {};
 }
 
 function serverTime(answer: HTTPAnswer): number | undefined {
@@ -130,7 +127,7 @@ function asApp(
     const { input } = session;
     const key = await ctx.use(input.key());
     const send = async (): Promise<HTTPAnswer> => {
-      const now = Math.floor((ctx.now() + session.skew) / SECOND);
+      const now = Math.floor((ctx.now() + session.skew) / SECOND_MS);
       const claims = {
         iat: now - ISSUED_BEFORE_S,
         exp: now + EXPIRES_AFTER_S,

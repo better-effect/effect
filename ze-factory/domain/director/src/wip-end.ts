@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt, RUN_FILES, wipBranchOf } from '@better-effect/zf-model';
 import type { GitError } from '@better-effect/zf-model';
 import type { KeptFile } from '@better-effect/zf-ports';
@@ -84,8 +84,7 @@ function firstOf(d: EndDeps, dir: string, names: readonly string[]): Op<string |
 }
 
 function planBodyOf(result: string | undefined): readonly string[] {
-  const parsed = parseJson(result ?? '');
-  const effects = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['effects'] : [];
+  const effects = recordOfJSON(result ?? '')?.['effects'];
   const list: readonly unknown[] = Array.isArray(effects) ? effects : [];
   const named = list.flatMap((effect) => {
     if (!isRecord(effect) || effect['kind'] !== 'edit-issue-body') return [];
