@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T002451Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Round 8 adds the mixed migration guide and catalogue conflict resolution to RED scope. Keep the existing Command.make seed and manual anchor, regenerate from the reconciled sources, preserve #5170 and check final output in GREEN. The director's merge stopped on all 18 paths listed in the plan for PR #3157.",
+  "verification": "Read #352, its PLAN GAP, PR #3157, the WIP gate and diff at 37cb3d4495, and main's guide, generators and .gitattributes. Only the guide failed red-scope. Its row comes from the seed, its messages from CLI_ROWS and its anchor from manual prose. inputs/plan-base-check.txt exited 1 on the saved plan for the guide alone (#5170). Refreshed Base to 1c7989935b7c2f76bacc71d3baa64af55949acef. inputs/changed-lint.txt exited 1 with 7 findings in 23 files covered by the plan. work-order-2.md reports 18 conflicts, all matched to resolutions. CI 49245613024 flagged the frozen baseline fixture. inputs/test-report-r1.md reproduced RP-06/08 on 83e6497367 (14 passed, 2 failed). inputs/test-report-r1-2.md shows 22 guide tests passed on main. inputs/plan-proof.md shows 16 branch failures including unsafe edits and overlap. For a deploy CLI, command specs cover MC-01–04, 07, 15, 19, 21 with exact factories and preserved handlers. Run specs cover MC-05–08, 21, 23 with one entry and safe bindings. Fallback, dropped-code and smoke specs cover MC-09–10, 12, 15–18, 20–21, 23–24 with unchanged unsupported trees, first diagnostic or silence for unrelated code. CLI tree covers MC-11 and 22 with a stable second run and strict compilation. Catalogue, mapping, preset and guide checks cover MC-13. MC-14 requires pnpm check. Merged build, new tests and full check remain outstanding. Bodies are 64761 and 2059 bytes.",
+  "effects": [
+    {"kind":"edit-issue-body","bodyFile":"bodies/plan.md"},
+    {"kind":"comment","on":"issue","marker":"plan-ready","bodyFile":"bodies/plan-ready.md"},
+    {"kind":"swap-state-label","from":"plan","to":"plan-review","row":"plan-handoff"}
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
