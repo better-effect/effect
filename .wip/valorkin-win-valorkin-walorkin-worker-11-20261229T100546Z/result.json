@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T100546Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 19 of #2812 is retention only: reposts the 18 oldest required group records (G12 with an update that #1214 is closed) and a new group table that links the copies. No pair was read and no ID, state or owner changed. Open: G02, G03, G06-G11, G14, G18, G19, G27.",
+  "verification": "Read inputs/issue-comments.json (totalCount 98, truncated true): the batch 18 table, the G02 progress comment and each copied record. The retention need is an estimate from line lengths, not a sizeOf count. The G12 update rests on the round 5 plan review and a search of the worktree that shows ambientTypeRoot in typescript-source.ts and its import in api-report.ts. No spec or check ran; no repository file changed.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g07.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g25.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
