@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 196 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 197 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1009,6 +1009,13 @@ Severity: warn. Autofix: none. Presets: none.
   - Fix: move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline
 - The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
   - Fix: move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline
+
+## no-manual-cause
+
+Severity: error. Autofix: applied by `--fix`. Presets: strict.
+
+- This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed
+  - Fix: call `causeOf({{result}})` from `@better-effect/core`
 
 ## no-manual-release
 

@@ -287,8 +287,11 @@ function resolveQualified(
   node: NodeRecord,
   bindings: ReadonlyMap<string, EffectBinding>,
 ): EffectMember | undefined {
-  if (node['type'] === 'MemberExpression' && node['computed'] !== true) {
-    const member = nameOrValueOf(node['property']);
+  if (node['type'] === 'MemberExpression') {
+    const property = node['property'];
+    const isLiteralKey = isRecord(property) && property['type'] === 'Literal';
+    if (node['computed'] === true && !isLiteralKey) return undefined;
+    const member = nameOrValueOf(property);
     if (member === undefined || !isRecord(node['object'])) return undefined;
     return resolvePair(node['object'], member, bindings);
   }
