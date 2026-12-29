@@ -159,7 +159,7 @@ describe('[presets] generated presets', () => {
 });
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
+  it('[presets] [regression] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
     const cases: readonly (readonly [PresetName, readonly string[]])[] = [
       ['recommended', RECOMMENDED_IDS],
       ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
@@ -180,7 +180,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
     expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(66);
-    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(78);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(79);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',

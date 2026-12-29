@@ -209,22 +209,15 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-cli][MC-04] a root with its own handler adds its deps type first and gets a run field',
+    name: '[migrate-cli][MC-04][MCS-162] a parent with its own handler and children keeps the tree',
     code: lines(
       FLAG_IMPORT,
       "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); });",
       "const app = Command.make('app', { quiet: Flag.Boolean('quiet') }, ({ quiet }) => { greet(quiet); }).pipe(Command.withSubcommands([deploy]));",
     ),
     filename: FILENAME,
-    errors: [report('autoCliTree')],
-    output: lines(
-      FLAG_IMPORT,
-      CITTY_IMPORT,
-      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
-      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
-      'const appHandler = ({ quiet }: { readonly quiet: boolean }) => { greet(quiet); };',
-      "const app = (deps: Deps<ReturnType<typeof appHandler>> & Parameters<typeof deploy>[0]) => defineCommand({ meta: { name: 'app' }, args: { quiet: { type: 'boolean', default: false } }, subCommands: { deploy: deploy(deps) }, run: ({ args }) => runMain(appHandler({ quiet: args.quiet }), { deps }) });",
-    ),
+    errors: [reportAt('fallbackCliTree', 3, 105, { use: 'Command.withSubcommands' })],
+    output: null,
   },
   {
     name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
