@@ -21,7 +21,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'BigDecimal',
     disposition: 'out-of-scope',
     target:
-      '`big.js` with `Big.DP` and `Big.RM` set from the old scale and rounding, or integer minor units in `bigint`',
+      '`bignumber.js` with `DECIMAL_PLACES` and `ROUNDING_MODE` set from the old scale and rounding, or integer minor units in `bigint`',
     anchor: 'not-yet-covered',
     source: 'C08:393',
   }),

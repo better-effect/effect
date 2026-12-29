@@ -1,5 +1,4 @@
 import type { Comment, Fixer } from '@oxlint/plugins';
-import { messagesOf } from '../catalogue.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { deletionRange, followsToolComment, isToolComment } from './no-comments/deletion.ts';
@@ -100,9 +99,7 @@ export const noCommentsRule: YagniRule = Object.freeze(
         description:
           'Report comments that are not workaround links, directives with a reason or DL-217 doc blocks.',
       },
-      messages: messagesOf('no-comments'),
     },
-    defaultOptions: [DEFAULT_NO_COMMENTS_OPTIONS],
     createOnce: (context) => {
       let publicNames: ReadonlySet<string> = new Set();
       return {

@@ -14,7 +14,6 @@ import { getTypedServices } from '../kit/typed.ts';
 import { guideURL } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -194,9 +193,7 @@ const createMigrateConcurrencyRule = (): YagniRule =>
           'Replace Effect forEach, all, race, timeout and fork with all, any, timeout and scope.',
         url: guideURL('concurrency'),
       },
-      messages: messagesOf('migrate-concurrency'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let consumed = new WeakSet<object>();

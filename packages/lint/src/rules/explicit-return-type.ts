@@ -8,7 +8,6 @@ import { getTypedServices } from '../kit/typed.ts';
 import { insertReturnType, printedReturnType } from './explicit-return-type/annotation.ts';
 import { coreImportNames, returnsCoreOp } from './explicit-return-type/core-calls.ts';
 import { fixableReturnType } from './explicit-return-type/fixable-type.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_ONLY_OPS = false;
 
@@ -44,9 +43,7 @@ const createExplicitReturnTypeRule = (): YagniRule =>
         description:
           'Require a declared return type on exported functions and on the public methods of exported classes.',
       },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [{ onlyOps: DEFAULT_ONLY_OPS }],
     createOnce: (context) => {
       let onlyOps = DEFAULT_ONLY_OPS;
       return {
