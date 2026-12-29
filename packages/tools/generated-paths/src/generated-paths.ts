@@ -237,6 +237,10 @@ async function runCheck(cwd: string, settings: GeneratedPathsSettings): Promise<
   return EXIT_FINDINGS;
 }
 
+function oneLine(message: string): string {
+  return message.replaceAll('\r', '\\r').replaceAll('\n', '\\n');
+}
+
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const words = argumentsOf(args);
   const { value: file, rest } = takeOption(words ?? [], CONFIG_FLAG);
@@ -247,7 +251,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   }
   const settings = await readSettings(cwd, file);
   if (settings.kind !== 'ok') {
-    console.error(settings.error);
+    console.error(oneLine(settings.error));
     return EXIT_INPUT;
   }
   return rest.length === 1 ? runWrite(cwd, settings.value) : runCheck(cwd, settings.value);

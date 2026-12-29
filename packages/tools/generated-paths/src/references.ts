@@ -78,7 +78,7 @@ function splitReference(reference: string): readonly [string, string] {
 async function resolveScript(repository: Repository, reference: string): Promise<boolean> {
   const colon = reference.indexOf(':');
   const manifest = await readOptionalJSON(path.join(repository.root, reference.slice(0, colon)));
-  return colon > 0 && reference.slice(colon + 1) in recordOf(manifest['scripts']);
+  return colon > 0 && Object.hasOwn(recordOf(manifest['scripts']), reference.slice(colon + 1));
 }
 
 async function generatorResolves(repository: Repository, reference: string): Promise<boolean> {
