@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
@@ -19,7 +19,9 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isDeadlockName, isTagRead, taggedHeritage } from '../kit/failure-tag.ts';
+import { failureBaseOf } from '../kit/const-base.ts';
+import type { BetterEffectImports } from '../kit/const-base.ts';
+import { isDeadlockName, isTagRead } from '../kit/failure-tag.ts';
 import { listOf } from '../kit/node-guards.ts';
 import { hasOpaqueKey, hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
 import { memberName } from '../kit/scan.ts';
@@ -255,19 +257,15 @@ function retriesStatement(call: NodeRecord, core: ReturnType<typeof createCoreIm
   return core.memberOf(airlockCall['callee']) === 'airlock' && isStatementLevel(airlockCall);
 }
 
-function indexOf(
-  program: Node,
-  names: ReadonlyMap<string, BeName>,
-  namespaces: ReadonlyMap<string, string>,
-): ClassIndex {
+function indexOf(context: Context, program: Node, imports: BetterEffectImports): ClassIndex {
   const classes = new Map<string, NodeRecord>();
   const tags = new Map<string, string[]>();
   for (const statement of nodesOf(asRecord(program)['body'])) {
     const entry = classOf(statement);
     if (entry === undefined) continue;
     classes.set(entry[0], entry[1]);
-    const call = taggedHeritage(entry[1], names, namespaces);
-    const tag = call === undefined ? undefined : stringTextOf(nodesOf(call['arguments'])[0]);
+    const base = failureBaseOf(context, entry[1], imports);
+    const tag = base === undefined ? undefined : stringTextOf(nodesOf(base.call['arguments'])[0]);
     if (tag !== undefined) tags.set(tag, [...(tags.get(tag) ?? []), entry[0]]);
   }
   return { classes, tags };
@@ -357,7 +355,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
           core.read(program);
           names = betterEffectNames(program);
           namespaces = betterEffectNamespaces(program);
-          index = indexOf(program, names, namespaces);
+          index = indexOf(context, program, { names, namespaces });
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
