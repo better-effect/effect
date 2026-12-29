@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T141917Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "cause": "environment: pnpm install --lockfile-only --offline fails on this machine with ERR_PNPM_NO_OFFLINE_META (typescript-eslint in this run, @ctrl/tinycolor in an earlier one). The edit adds no dependency. It needs one pnpm install with network access on this machine, or a run on another machine.",
+  "summary": "No change to commit: the director confirms the files hold the text of the last commit. The conflict with main is still there and no round 29 RED work is done. After the pnpm cache is filled: remove only the branch's lint-api entries from package.json, tools/tsconfig.lib.json and pnpm-lock.yaml, let main be merged, then do the RED work.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
