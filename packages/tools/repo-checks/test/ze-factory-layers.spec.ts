@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   contractDependencyProblems,
   directorProblems,
+  jobRuntimeProblems,
   domainOrderProblems,
   siblingProblems,
 } from './support/ze-factory-layers.ts';
@@ -49,6 +50,21 @@ describe('ze-factory layers: unit tests generated from this BDD description: Giv
       'ze-factory/domain/director/src/a.ts: imports node:fs',
       'ze-factory/domain/director/src/a.ts: imports net',
       'ze-factory/domain/director/src/a.ts: imports node:child_process',
+    ]);
+  });
+
+  it('[ZFL-09] [regression] no job package depends on zf-jobs at run time and the runtime of the jobs names none of them, and a synthetic workspace that does both is reported (valid, invalid)', () => {
+    expect(readPackages().filter((found) => found.group === 'jobs').length).toBeGreaterThan(0);
+    expect(jobRuntimeProblems()).toStrictEqual([]);
+    const root = workspaceWith({
+      'jobs/broom/package.json': packageText('job-broom', ['jobs']),
+      'domain/jobs/package.json': packageText('jobs', []),
+      'domain/jobs/src/a.ts': "export const first = 'broom';\n",
+      'domain/jobs/src/testkit/b.ts': "export const second = 'broom';\n",
+    });
+    expect(jobRuntimeProblems(root)).toStrictEqual([
+      'ze-factory/jobs/broom: depends on @better-effect/zf-jobs at run time',
+      'ze-factory/domain/jobs/src/a.ts: names the job broom',
     ]);
   });
 
