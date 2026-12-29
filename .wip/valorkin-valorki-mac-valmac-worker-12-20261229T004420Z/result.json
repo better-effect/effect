@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261229T004420Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "record-g25",
+  "summary": "Split the exact pair already owned by #4448 from G02 and recorded G25 with its dependent lint coverage issue.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g25.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "g25-lint",
+      "title": "lint(tools): extend no-shared-copy for the lint-kit free-name helper",
+      "bodyFile": "bodies/g25-lint.md",
+      "labels": [
+        "scope:tools",
+        "priority:P2"
+      ],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/group-table-5.md"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-green.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md"
+    ],
+    "offPath": []
+  }
+}
