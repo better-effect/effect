@@ -1,6 +1,5 @@
 import type { Fix, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import { asRecord } from './ast.ts';
-import { commentFreeText } from './comment-free-text.ts';
 import { hidesValueAt } from './emitted-names.ts';
 import { importedNames } from './imports.ts';
 import { paramsText } from './text.ts';
@@ -159,6 +158,7 @@ function bindingsOf(text: string, name: string): number {
 
 function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
   const [from, to] = range;
+  let replaced = sourceCode.text.slice(from, to);
   let written = text;
   const longestFirst = sourceCode
     .getAllComments()
@@ -166,9 +166,11 @@ function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix)
   for (const comment of longestFirst) {
     const [open, close] = comment.range;
     if (open < from || close > to) continue;
-    written = written.replaceAll(sourceCode.text.slice(open, close), () => ' ');
+    const spelling = sourceCode.text.slice(open, close);
+    replaced = replaced.replaceAll(spelling, () => ' ');
+    written = written.replaceAll(spelling, () => ' ');
   }
-  return bindingsOf(written, name) > bindingsOf(commentFreeText(sourceCode, range), name);
+  return bindingsOf(written, name) > bindingsOf(replaced, name);
 }
 
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
