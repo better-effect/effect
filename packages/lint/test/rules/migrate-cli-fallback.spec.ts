@@ -368,6 +368,74 @@ const invalid: InvalidCase[] = [
     ),
   },
   unsupported(
+    '[migrate-cli][MC-16] an enum named runMain keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "enum runMain { A = 'a' }", LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] an enum named runCli keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "enum runCli { A = 'a' }", LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] an enum named Deps keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "enum Deps { A = 'a' }", LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a namespace named Deps keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'namespace Deps { export const make = 1; }', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a var named Deps keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, '{', '  var Deps = 1;', '}', LEAF),
+  ),
+  {
+    name: '[migrate-cli][MC-16] [regression] a parameter named Deps still rewrites the command',
+    code: lines(CLI_IMPORT, 'function wrap(Deps: unknown): void {}', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function wrap(Deps: unknown): void {}',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  unsupported(
+    '[migrate-cli][MC-16] a type named ReturnType keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'type ReturnType<T> = T;', LEAF),
+  ),
+  {
+    name: '[migrate-cli][MC-16] [regression] a value named ReturnType still rewrites the command',
+    code: lines(CLI_IMPORT, 'const ReturnType = 1;', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'const ReturnType = 1;',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  unsupported(
+    '[migrate-cli][MC-16] a type named Parameters keeps the tree',
+    'Command.make',
+    lines(
+      CLI_IMPORT,
+      'type Parameters<T> = never;',
+      "const child = Command.make('child', {}, () => {});",
+      "const app = Command.make('app').pipe(Command.withSubcommands([child]));",
+    ),
+    3,
+    15,
+  ),
+  unsupported(
     '[migrate-cli][MC-17] [regression] two commands in one declaration keep the tree',
     'Command.make',
     lines(
