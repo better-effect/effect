@@ -520,6 +520,11 @@ describe('core structured concurrency conformance', () => {
         aborted.resolve(undefined);
       });
       await aborted.promise;
+      const cleanup = deferred<undefined>();
+      afterTask(() => {
+        cleanup.resolve(undefined);
+      });
+      await cleanup.promise;
       log.push('aborted');
       return 'ended';
     });
