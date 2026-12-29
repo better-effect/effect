@@ -4,7 +4,7 @@ import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/results';
 import { isRecord } from '@better-effect/kernel/guards';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
