@@ -11,13 +11,13 @@ export class RuleNameError extends NamedError('RuleNameError')<{
 export const RULE_NAME_MISSING = 'defineYagniRule: a rule needs a name';
 
 export type YagniRuleMeta<M extends string> = RuleMeta & {
-  readonly messages: Readonly<Record<M, string>>;
+  readonly messages?: Readonly<Record<M, string>>;
 };
 
 export interface YagniRuleSpec<O extends readonly unknown[], M extends string> {
   readonly name: string;
   readonly meta: YagniRuleMeta<M>;
-  readonly defaultOptions: O;
+  readonly defaultOptions?: O;
   createOnce: (context: Context) => VisitorWithHooks;
 }
 
