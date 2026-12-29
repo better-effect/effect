@@ -1,6 +1,6 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
-import { emittedName } from '../kit/emitted-names.ts';
+import { emittedNameAt } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -54,6 +54,10 @@ const TYPE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   Error: 'ErrorOf',
   Services: 'Deps',
 });
+
+function wrapperOf(site: GenSite): NodeRecord | undefined {
+  return site.kind === 'fn' ? site.fn : undefined;
+}
 
 function needsParens(call: NodeRecord): boolean {
   const parent = parentOf(call);
@@ -168,6 +172,18 @@ export const migrateGenRule: YagniRule = Object.freeze(
         return syncTexts;
       };
 
+      const reportUnconverted = (
+        node: Node,
+        result: Exclude<Analysis, { readonly kind: 'ok' }>,
+      ): void => {
+        if (result.kind === 'manual') {
+          for (const issue of result.nodes)
+            context.report({ node: asNode(issue), messageId: 'fallbackYield' });
+          return;
+        }
+        context.report({ node, ...waitingReport(result) });
+      };
+
       const reportSite = (node: Node, call: NodeRecord, site: GenSite): void => {
         const syncText = syncFunctionTexts().get(call);
         if (syncText !== undefined) {
@@ -180,13 +196,8 @@ export const migrateGenRule: YagniRule = Object.freeze(
           return;
         }
         const result = env.analyze(call);
-        if (result.kind === 'manual') {
-          for (const issue of result.nodes)
-            context.report({ node: asNode(issue), messageId: 'fallbackYield' });
-          return;
-        }
         if (result.kind !== 'ok') {
-          context.report({ node, ...waitingReport(result) });
+          reportUnconverted(node, result);
           return;
         }
         const source = context.sourceCode.text;
@@ -198,16 +209,13 @@ export const migrateGenRule: YagniRule = Object.freeze(
         const opName = opNameAt(call, context.filename, source);
         const named = (text: string): string =>
           site.name === undefined ? withOpName(text, opName) : text;
+        const builder = emittedNameAt(context.sourceCode, 'op', call, wrapperOf(site));
+        if (builder === undefined) {
+          context.report({ node, messageId: 'autoGen' });
+          return;
+        }
         const fixText = wrap(
-          named(
-            opText(
-              result.state,
-              result.body,
-              undefined,
-              site.name,
-              emittedName(context.sourceCode, 'op'),
-            ),
-          ),
+          named(opText(result.state, result.body, undefined, site.name, builder)),
         );
         const suggest: {
           messageId: string;
@@ -225,15 +233,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
             return printed;
           };
           const inlineText = wrap(
-            named(
-              opText(
-                result.state,
-                result.body,
-                resolve,
-                site.name,
-                emittedName(context.sourceCode, 'op'),
-              ),
-            ),
+            named(opText(result.state, result.body, resolve, site.name, builder)),
           );
           if (state.complete && inlineText !== fixText) {
             suggest.push({

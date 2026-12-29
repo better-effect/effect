@@ -1,7 +1,8 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName } from './ast.ts';
+import { identifierName, isRecord } from './ast.ts';
+import { isValueDefinition, valueVariable } from './const-base.ts';
+import { declaredVariablesAt, scopeAt } from './node-guards.ts';
 import { importedNames } from './imports.ts';
-import { scopeAt, visibleVariable } from './node-guards.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 const ALIAS_SUFFIX = 'Op';
@@ -16,16 +17,23 @@ export function declaredNames(sourceCode: SourceCode): ReadonlySet<string> {
   return names;
 }
 
-function importedLocal(sourceCode: SourceCode, name: string): string | undefined {
+function importedLocal(
+  sourceCode: SourceCode,
+  name: string,
+  accepts: (local: string) => boolean,
+): string | undefined {
   for (const [local, entry] of importedNames(sourceCode.ast)) {
-    if (entry.imported === name && entry.source.startsWith(BETTER_EFFECT_SCOPE)) return local;
+    if (entry.imported !== name || !entry.source.startsWith(BETTER_EFFECT_SCOPE)) continue;
+    if (accepts(local)) return local;
   }
   return undefined;
 }
 
 export function emittedName(sourceCode: SourceCode, name: string): string {
-  const local = importedLocal(sourceCode, name);
-  if (local !== undefined) return local;
+  return importedLocal(sourceCode, name, () => true) ?? freshLocal(sourceCode, name);
+}
+
+function freshLocal(sourceCode: SourceCode, name: string): string {
   const declared = declaredNames(sourceCode);
   if (!declared.has(name)) return name;
   let alias = `${name}${ALIAS_SUFFIX}`;
@@ -44,12 +52,48 @@ export function isEmitted(name: unknown, base: string): boolean {
   return name === base || (typeof name === 'string' && aliasBase(name) === base);
 }
 
+type ImportStatus = 'unbound' | 'value' | 'type' | 'other';
+
+function importStatus(sourceCode: SourceCode, at: unknown, name: string): ImportStatus {
+  const variable = valueVariable(scopeAt(sourceCode, at), name);
+  if (variable === undefined) return 'unbound';
+  const definition = variable.defs.find(isValueDefinition);
+  if (definition?.type !== 'ImportBinding') return 'other';
+  const specifier: unknown = definition.node;
+  const declaration: unknown = definition.parent;
+  if (!isRecord(specifier) || !isRecord(declaration)) return 'other';
+  return specifier['importKind'] === 'type' || declaration['importKind'] === 'type'
+    ? 'type'
+    : 'value';
+}
+
 export function isEmittedCallee(sourceCode: SourceCode, callee: unknown, base: string): boolean {
   const name = identifierName(callee);
   if (name === undefined) return false;
-  const variable = visibleVariable(scopeAt(sourceCode, callee), name);
-  if (variable === undefined) return isEmitted(name, base);
-  if (variable.defs[0]?.type !== 'ImportBinding') return false;
+  const status = importStatus(sourceCode, callee, name);
+  if (status === 'unbound') return isEmitted(name, base);
+  if (status !== 'value') return false;
   const entry = importedNames(sourceCode.ast).get(name);
   return entry?.imported === base && entry.source.startsWith(BETTER_EFFECT_SCOPE);
+}
+
+export function emittedNameAt(
+  sourceCode: SourceCode,
+  name: string,
+  call: unknown,
+  wrapper: unknown,
+): string | undefined {
+  const parameters = declaredVariablesAt(sourceCode, wrapper);
+  const state = { hidden: false };
+  const local = importedLocal(sourceCode, name, (candidate) => {
+    const status = importStatus(sourceCode, call, candidate);
+    if (status === 'type') return false;
+    if (status === 'value' && !parameters.some((variable) => variable.name === candidate)) {
+      return true;
+    }
+    state.hidden = true;
+    return false;
+  });
+  if (local !== undefined || state.hidden) return local;
+  return freshLocal(sourceCode, name);
 }

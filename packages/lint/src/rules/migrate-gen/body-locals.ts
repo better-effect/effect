@@ -42,12 +42,19 @@ function patternNames(node: unknown, into: Set<string>): void {
   }
 }
 
+const NAMED_DECLARATIONS: ReadonlySet<string> = new Set([
+  'FunctionDeclaration',
+  'ClassDeclaration',
+  'TSEnumDeclaration',
+  'TSModuleDeclaration',
+]);
+
 export function bodyLocals(body: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   const walk = (node: NodeRecord): void => {
     for (const child of childNodes(node)) {
       const type = String(child['type']);
-      if (type === 'FunctionDeclaration') {
+      if (NAMED_DECLARATIONS.has(type)) {
         patternNames(child['id'], names);
         continue;
       }

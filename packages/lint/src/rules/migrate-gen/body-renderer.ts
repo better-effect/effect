@@ -31,13 +31,27 @@ import { calledText, inlineOpSpec } from './operand-text.ts';
 import { newState } from './spec.ts';
 import type { SpecState } from './spec.ts';
 import { serviceMember, serviceOperand } from './yield-shapes.ts';
-import { childOf } from '../../kit/node-guards.ts';
+import { childOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 
 type EffectLeaf = (value: NodeRecord, parent: NodeRecord | undefined) => string | undefined;
 
 type KnownCallee =
   | { readonly kind: 'errors'; readonly errors: readonly string[] }
   | { readonly kind: 'pending'; readonly name: string };
+
+function contextNameTaken(env: BodyEnv, body: NodeRecord): (name: string) => boolean {
+  const locals = new Set(bodyLocals(body));
+  const scope = scopeAt(env.sourceCode, body);
+  for (const reference of scope?.through ?? []) locals.add(reference.identifier.name);
+  return (name) => locals.has(name) || (visibleVariable(scope, name)?.defs.length ?? 0) > 0;
+}
+
+function contextAlias(member: ContextMember, taken: (name: string) => boolean): string {
+  const base = `ctx${capitalised(member)}`;
+  let alias = base;
+  for (let counter = 2; taken(alias); counter += 1) alias = `${base}${String(counter)}`;
+  return alias;
+}
 
 export class Renderer {
   readonly state: SpecState = newState();
@@ -61,9 +75,9 @@ export class Renderer {
     const coreOf = coreCalleeOf(env.sourceCode);
     this.combinatorOf = (callee) =>
       coreOf(callee) ?? effectFormOf(effectMemberOf(callee, env.bindings));
-    const locals = bodyLocals(body);
+    const taken = contextNameTaken(env, body);
     for (const member of CONTEXT_NAMES) {
-      if (locals.has(member)) this.state.aliases.set(member, `ctx${capitalised(member)}`);
+      if (taken(member)) this.state.aliases.set(member, contextAlias(member, taken));
     }
   }
 
