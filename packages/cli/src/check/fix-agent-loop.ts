@@ -10,6 +10,7 @@ import { REPORT_DIR } from '../report-model.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../types.ts';
 import { companionLine, companionsOf, neededBy } from './fix-agent-companions.ts';
 import type { CompanionRules } from './fix-agent-companions.ts';
+import type { AgentRepository } from './fix-agent-repository.ts';
 import {
   UNREADABLE_MODES,
   addCheckout,
@@ -31,6 +32,7 @@ export interface AgentTools {
 
 export interface AgentRun {
   readonly project: ProjectInfo;
+  readonly repository?: AgentRepository;
   readonly options: CheckOptions;
   readonly ports: Ports;
   readonly harness: PolishHarness;
