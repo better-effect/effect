@@ -172,13 +172,13 @@ describe('behaviour-coverage', () => {
     ]);
   });
 
-  it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
+  it('[BC-13][regression] default ledger is the 2,156-row ledger', () => {
     expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
       .filter((line) => line.trim().length > 0);
-    expect(lines).toHaveLength(2152);
+    expect(lines).toHaveLength(2156);
   });
 
   it('[BC-14] each location is a required argument: a run without one ends with exit 2', async () => {
