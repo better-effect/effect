@@ -151,9 +151,14 @@ interface LibraryDependency {
   readonly spec: string;
 }
 
+interface Consumers {
+  readonly owners: readonly string[];
+  readonly apps: ReadonlySet<string>;
+}
+
 const consumerDependencies = (
   project: ProjectInfo,
-  owners: readonly string[],
+  { owners, apps }: Consumers,
   { name, spec }: LibraryDependency,
   ports: Ports,
   into: string[],
@@ -162,7 +167,7 @@ const consumerDependencies = (
     for (const owner of owners) {
       const root = owner === '';
       const path = root ? project.cwd : join(project.cwd, owner);
-      if (!(await ports.fs.exists(join(path, 'package.json')))) continue;
+      if (!apps.has(owner) && !(await ports.fs.exists(join(path, 'package.json')))) continue;
       const manifestFile = root ? 'package.json' : `${owner}/package.json`;
       await ctx.use(assertDestination(project.cwd, manifestFile, ports));
       if (await ctx.use(addDependency(path, name, spec, ports))) {
@@ -196,7 +201,10 @@ export const linkAirlockLibrary = (
     }
     const owners = await ctx.use(importerOwners(project, placement, [...files], ports));
     const dependency = { name: placement.name, spec };
-    await ctx.use(consumerDependencies(project, owners, dependency, ports, into));
+    const apps = new Set(
+      placement.packages.filter((item) => item.isApp).map((item) => item.folder),
+    );
+    await ctx.use(consumerDependencies(project, { owners, apps }, dependency, ports, into));
   });
 
 export const ensureAirlockLibrary = (
