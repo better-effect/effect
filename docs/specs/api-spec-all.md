@@ -6133,7 +6133,7 @@ export type ConfigRecord = { readonly [key: string]: unknown };
  *   variable, a file); `config` copies it into `issue.key` (⚑ D-51 / Q-B-coreother01-08).
  */
 export interface SourceFunction {
-  (signal: AbortSignal): ConfigRecord | PromiseLike<ConfigRecord>;
+  (signal: AbortSignal): ConfigRecord | ConfigError | PromiseLike<ConfigRecord | ConfigError>;
   readonly keyOf?: (path: readonly PropertyKey[]) => string | undefined;
 }
 
@@ -9635,7 +9635,7 @@ A policy is a plain function `(info) => delayMs | undefined` (CONVENTIONS "polic
 | Repeating an op | `repeat`, `RepeatOptions` | G2 §5.1, ⚑ D-52 |
 | Policies | `Policy`, `PolicyInfo`, `exponential`, `ExponentialOptions`, `jitter`, `maxElapsed`, `Spacing` | G2 §5.1, PT-20, ⚑ D-52 |
 | Failover across deps | `fallback`, `FallbackStep`, `FallbackOptions`, `StepDeps`, `StepUnavailable`, `ProvidedBy`, `ProvidedByAll`, `FactoryFailure` | N-C09-01, ⚑ D-52 |
-| Observing attempts | `AttemptEvent`, `AttemptPosition` (`onAttempt` option) | ⚑ D-52, G2 RT-03 |
+| Observing attempts | `AttemptEvent`, `AttemptPosition` (`onAttempt` option) | DL-375, G2 RT-03 |
 
 ### What the package does not own
 
@@ -9697,8 +9697,8 @@ flowchart TD
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
 | `RepeatOptions` | type | `{ times?, delay? \| policy?, until?, onAttempt? }` | stable | 1 (C08:1220) | S-schedule-02, S-schedule-09 | 5 |
-| `AttemptEvent` | type | Union of `start` / `ok` / `failure` / `defect` / `aborted` events with position, `duration` and `delay` in ms | stable | 6 (C09:28, C09:30, C09:31, C09:32, C09:33, C11:253) | S-schedule-16 | 6 |
-| `AttemptPosition` | type | `{ attempt, step, stepAttempt }` | stable | 0 | S-schedule-16 | 6 |
+| `AttemptEvent` | type | Union of `start` / `ok` / `failure` / `defect` / `aborted` events, each with a nested `position`; end events have `duration`, and `ok` and `failure` have `delay`, in ms | stable | 6 (C09:28, C09:30, C09:31, C09:32, C09:33, C11:253) | S-schedule-16 | 6 |
+| `AttemptPosition` | type | `{ attempt, step, stepAttempt }`, the `position` of every `AttemptEvent` | stable | 0 | S-schedule-16 | 6 |
 | `FallbackStep` | type | `{ deps?, times?, delay? \| policy?, retryOnError?, retryIf? }` | beta | 1 (C09:23) | S-schedule-13 | 3 |
 | `FallbackOptions` | type | `{ onAttempt? }` | beta | 0 | S-schedule-16 | 6 |
 | `StepDeps` | type | Partial deps object or `(signal) => Promise<Partial<R>>` | beta | 0 | S-schedule-15 | 1 |
@@ -9832,7 +9832,7 @@ export declare function maxElapsed<E, A>(policy: Policy<E, A>, ms: number): Poli
 // 2. Attempt events (observability hook shared by retry, repeat and fallback)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Position of a run. All counters start at 1 except `step`, which is an index (⚑ D-52 / Q-B-coreother02-07). */
+/** Position of a run. All counters start at 1 except `step`, which is an index (DL-375). */
 export interface AttemptPosition {
   /** Run number across the whole call (1 for the first run). */
   readonly attempt: number;
@@ -9845,15 +9845,15 @@ export interface AttemptPosition {
 /**
  * One event per run start and exactly one end event per started run, in order.
  * A data union, so the discriminant is `kind` (D-29). End kinds mirror `Result` (D-01).
- * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (⚑ D-52 / Q-C01-03).
- * An abort is its own event, never a failure (⚑ D-52 / Q-B-coreother02-09).
+ * `duration`: ms that the run took. `delay`: ms until the next run, or `undefined` when no run follows (DL-375).
+ * An abort is its own event, never a failure (DL-375).
  */
 export type AttemptEvent<A, E> =
-  | (AttemptPosition & { readonly kind: "start" })
-  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly duration: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly duration: number })
-  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly duration: number });
+  | { readonly kind: "start"; readonly position: AttemptPosition }
+  | { readonly kind: "ok"; readonly position: AttemptPosition; readonly value: A; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "failure"; readonly position: AttemptPosition; readonly error: E; readonly duration: number; readonly delay: number | undefined }
+  | { readonly kind: "defect"; readonly position: AttemptPosition; readonly defect: unknown; readonly duration: number }
+  | { readonly kind: "aborted"; readonly position: AttemptPosition; readonly reason: unknown; readonly duration: number };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. retry
@@ -10200,7 +10200,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 ### Attempt events
 
-- **S-schedule-16** `onAttempt(event)` is called synchronously: one `start` before each run and exactly one end event after it (`ok`, `failure`, `defect` or `aborted`, mirroring `settle`, ⚑ D-01), in order and never replayed. Every event carries `attempt` (overall, from 1), `step` (index, 0 for `retry` / `repeat`) and `stepAttempt` (from 1 inside the step) (⚑ D-52 / Q-B-coreother02-07). End events carry `duration` (non-negative ms, on the run's clock); `ok` and `failure` carry `delay`, the wait before the next run or `undefined` when none follows (⚑ D-52 / Q-C01-03). An abort is its own `aborted` event with the reason, never a `failure` (⚑ D-52 / Q-B-coreother02-09). A defect is a `defect` event (⚑ Q-API-schedule-07). A callback that throws does not change the outcome and still receives the matching end event; the thrown value is dropped (⚑ D-41: no ambient logger; ⚑ Q-API-schedule-05). The op body never sees these numbers. B-ids: B-ExecutionPlan-coreother02-02, B-ExecutionPlan-coreother02-03, B-ExecutionPlan-coreother02-04, B-ExecutionPlan-coreother02-05, B-ExecutionPlan-coreother02-07, B-ExecutionPlan-coreother02-09 (re-based).
+- **S-schedule-16** `onAttempt(event)` is called synchronously: one `start` before each run and exactly one end event after it (`ok`, `failure`, `defect` or `aborted`, mirroring `settle`, ⚑ D-01), in order and never replayed. Every event carries `position`, a nested `AttemptPosition` with `attempt` (overall, from 1), `step` (index, 0 for `retry` / `repeat`) and `stepAttempt` (from 1 inside the step) (DL-375). End events carry `duration` (non-negative ms, on the run's clock); `ok` and `failure` carry `delay`, the wait before the next run or `undefined` when none follows (DL-375). An abort is its own `aborted` event with the reason, never a `failure` (DL-375). A defect is a `defect` event (DL-375). A callback that throws does not change the outcome and still receives the matching end event; the thrown value is dropped (DL-375). The op body never sees these numbers. B-ids: B-ExecutionPlan-coreother02-02, B-ExecutionPlan-coreother02-03, B-ExecutionPlan-coreother02-04, B-ExecutionPlan-coreother02-05, B-ExecutionPlan-coreother02-07, B-ExecutionPlan-coreother02-09 (re-based).
 
 ### Background loops
 
@@ -10354,7 +10354,7 @@ export const answer = (prompt: string, log: Log) =>
     { deps: { model: primary }, times: 2, policy: exponential({ base: 250 }) },
     { deps: { model: backup } },
   ], {
-    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.step, attempt: e.stepAttempt }); },
+    onAttempt: (e) => { if (e.kind === "failure") log.warn("model attempt failed", { step: e.position.step, attempt: e.position.stepAttempt }); },
   });
 // `answer(p, log)` needs no `model` dep: every step provides one
 ```

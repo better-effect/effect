@@ -4,7 +4,7 @@ import { holdPolicyOf, TICK_MS } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import type { DirectorEnd } from '../../src/loop.ts';
+import type { DirectorEnd } from '../../src/loop-context.ts';
 import { runDirector } from '../../src/loop.ts';
 import { selfUpdateSignal } from '../../src/self-update.ts';
 import { exitCodeOf } from '../../src/stop-policy.ts';
