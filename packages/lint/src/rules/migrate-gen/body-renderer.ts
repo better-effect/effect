@@ -15,7 +15,7 @@ import { durationToMs } from '../../kit/duration.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
-import { isEmitted } from '../../kit/emitted-names.ts';
+import { isEmitted, isEmittedCallee } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
@@ -219,7 +219,7 @@ export class Renderer {
   }
 
   private inlineOp(call: NodeRecord, callee: NodeRecord): string | undefined {
-    if (!isEmitted(identifierName(callee['callee']), 'op')) return undefined;
+    if (!isEmittedCallee(this.env.sourceCode, callee['callee'], 'op')) return undefined;
     const spec = inlineOpSpec(this.env.sourceCode, call);
     const text = this.node(call);
     this.state.context.add('use');
