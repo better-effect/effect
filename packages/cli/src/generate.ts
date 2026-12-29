@@ -40,7 +40,10 @@ export interface Template {
 }
 
 const policiesText: Template['text'] = notImplemented;
-const policiesTemplate: Template = { path: 'airlocks/policies.ts', text: policiesText };
+const policiesTemplate: Template = Object.freeze({
+  path: 'airlocks/policies.ts',
+  text: policiesText,
+});
 
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
   'airlocks/unknown.ts': unknownTemplate,
