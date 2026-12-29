@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261229T031645Z outcome=handed-off off-path=0 tokens=1178789 tokens-in=70512 tokens-cached=1099947 tokens-out=8330 cost=1.3219 price=2026-12-24 usage=reported issue=2812 stage=plan round=4 harness=codex stage-since=2026-12-29T03:14:59Z claimed=2026-12-29T03:17:52Z ended=2026-12-29T03:25:11Z agent-s=209 gates-s=0 heavy-wait-s=36 class=none gate=none
+read: common-knowledge/review/round-number.md common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md repository/knowledge/planning.md responsibilities/plan-review/confirm-a-verification.md common-knowledge/questions/follow-up-work.md
+steps: claim-an-item:149,in-plan:289
+self-check: no worktree
+summary: Revised #2812 for plan review round 4. GREEN now protects the current group comments and table against input truncation, checks all evidence before verification and reopens any incomplete row. The 849-pair index and criteria are unchanged.

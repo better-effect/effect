@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T031645Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Revised #2812 for plan review round 4. GREEN now protects the current group comments and table against input truncation, checks all evidence before verification and reopens any incomplete row. The 849-pair index and criteria are unchanged.",
+  "verification": "I read inputs/issue.md, the batch 11 table and round 4 verdict in inputs/issue-comments.json, inputs/linked-issues.json, the prior work record and inputs/transitions.md. The initial inputs/plan-base-check.txt exited 0 with no required change since 27ddab68. The two missing specs are temporary probes. inputs/measurements.md sets Base to 0f638ac3de5d9a753add0db43542e742604955eb. I checked the generated .oxlintrc.json scope against tools/config/lint/borrowed.ts, both sides of 316 and 816, and the extra ahead.ts caller. input-bounds.ts, input-cut.ts, gather-reads.ts and wip-end.ts confirm the byte limit, suffix selection and absence of a comment recovery path. The revised delivery steps require readable evidence for criteria 2–5, a fresh partition pass for criterion 1, no repository changes for 6 and a check of filed bodies for 7. DL-437 and DL-409 remain in force. inputs/changed-lint.txt reports no applicable file. No repository edits or new measurements were planned. The plan body is 64,946 bytes. GREEN still owns the research and final verification.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": []
+  }
+}
