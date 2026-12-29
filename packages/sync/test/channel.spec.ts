@@ -982,7 +982,7 @@ describe('sync/channel part 2', () => {
     expect(discarded.tryReceive()).toBeUndefined();
   });
 
-  it('[B-Queue-coreconc03-21] abort skips a reader and the committed item stays', async () => {
+  it('[B-Queue-coreconc03-21] [regression] abort skips a reader and the committed item stays', async () => {
     const reason = Symbol('R');
     const before = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
     const waitingReader = abortController();
@@ -996,16 +996,26 @@ describe('sync/channel part 2', () => {
     const committed = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
     const controller = abortController();
     const held = committed.receive({ signal: controller.signal });
-    expect(committed.trySend(6)).toBe(true);
+    expect(committed.trySend(1)).toBe(true);
     controller.abort(reason);
-    await expect(held).resolves.toBe(6);
+    await expect(held).resolves.toBe(1);
     expect(committed.tryReceive()).toBeUndefined();
 
     const closed = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
     const kept = closed.receive();
-    expect(closed.trySend(8)).toBe(true);
+    expect(closed.trySend(1)).toBe(true);
     expect(closed.close()).toBe(true);
-    await expect(kept).resolves.toBe(8);
+    await expect(kept).resolves.toBe(1);
+    await expect(closed.done).resolves.toBeUndefined();
+  });
+
+  it('[channel:33] [regression] a discarding close keeps the item with its receiver', async () => {
+    const queue = channel<number>(0, { overflow: 'slide', handOff: 'newest' });
+    const kept = queue.receive();
+    expect(queue.trySend(1)).toBe(true);
+    expect(queue.close({ discard: true })).toBe(true);
+    await expect(kept).resolves.toBe(1);
+    await expect(queue.done).resolves.toBeUndefined();
   });
 
   it('[B-Queue-coreconc03-04] later edits to the source array do not change the sent items', () => {

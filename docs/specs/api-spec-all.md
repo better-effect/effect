@@ -888,7 +888,7 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Drizzle n
 |---|---|
 | Transactions and savepoints | `transaction`, `DrizzleTransactionOptions`, `TransactionOptions`, `IsolationLevel`, `TransactionAdmission` |
 | One statement as an op | `query` |
-| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
+| Failures and classification (shared) | `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
 | Dep shapes | `DrizzleDb`, `DrizzleDeps` |
 
 ### What the package does not own
@@ -917,7 +917,8 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 | `transaction` | function | Runs an op in a transaction (savepoint when nested); value, same failure, `DbFailure` from control statements; admitted only for interactive drivers | beta (⚑ D-14, D-57) | 0 | S-sql-01 … S-sql-15, S-drizzle-01 … S-drizzle-05, S-drizzle-07 | 14 |
 | `query` | function | One builder call as an op on `deps.db`; synchronous drivers allowed; rejections classified | beta (⚑ D-57) | 0 | S-sql-16, S-sql-17, S-drizzle-06 | 2 |
 | `toDbFailure` | function | Classifier (common §5); unwraps `DrizzleQueryError` | beta (⚑ D-57 / Q-C29-02) | 17 (C29:5, C29:43, C29:44, C29:45, C29:46, C29:47, … (+11)) | S-sql-18 … S-sql-29 | 8 |
-| `ConnectionFailed` | class | Transient connection failure | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
+| `ConnectionFailed` | class | Transient connection failure. Nothing was committed | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
+| `CommitOutcomeUnknown` | class | Connection lost after COMMIT was sent. Not transient (DL-234) | beta | 0 | S-sql-05, S-sql-18 | 2 |
 | `Deadlock` | class | Transient deadlock | beta | 1 (C29:50) | S-sql-18, S-sql-25 | 1 |
 | `SerializationFailure` | class | Transient serialisation conflict | beta | 1 (C29:51) | S-sql-05, S-sql-12, S-sql-18 | 3 |
 | `DbTimeout` | class | Transient server or driver time limit | beta | 2 (C29:52, C29:53) | S-sql-18, S-sql-25 | 1 |
@@ -934,7 +935,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 | `TransactionAdmission<Db>` | Compile-time refusal of synchronous drivers and of `db` types a transaction object does not satisfy | S-drizzle-01, S-drizzle-02 |
 | `DrizzleTransactionOptions` | Shared options plus `deferrable` (Postgres) and `behavior` (SQLite) | S-sql-10, S-drizzle-07 |
 | `TransactionOptions`, `IsolationLevel` | Shared options | S-sql-10 |
-| `DbFailure`, `TransientDbFailure` | Unions of the seven and of the four transient tags | S-sql-18 |
+| `DbFailure`, `TransientDbFailure` | Unions of the eight tags and of the four transient tags | S-sql-18 |
 | `DbFailureFields`, `ConstraintFields` | Constructor fields | S-sql-19, S-sql-20 |
 | `DbFailureJson` | Wire form | S-sql-28 |
 
@@ -942,7 +943,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 10 | within budget, 2 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 with DL-234 gives three functions and eight classes; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 11 | within budget, 1 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 12 | — |
 | Named defaults (CC-15) | — | 0 | — |
 
@@ -973,7 +974,7 @@ The declarations below are `phase2/api/adapter-drizzle.d.ts` verbatim; the share
  * `TransactionRollbackError`; drivers `NodePgDatabase`, `MySql2Database`, `LibSQLDatabase`,
  * `BetterSQLite3Database`, `DrizzleSqliteDODatabase`, `DrizzleD1Database`, `NeonHttpDatabase`.
  *
- * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
+ * Runtime exports: 11 (`transaction`, `query`, `toDbFailure` and the eight failure
  * classes; proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  */
 import type { PgDatabase } from "drizzle-orm/pg-core";
@@ -984,6 +985,7 @@ import type { DbFailure, TransactionOptions } from "./adapter-sql-common.js";
 
 export {
   ConnectionFailed,
+  CommitOutcomeUnknown,
   Deadlock,
   SerializationFailure,
   DbTimeout,
@@ -1322,7 +1324,7 @@ Common §9 applies. Specific to Drizzle:
 - Conversion-ledger rows for this package (disposition core / package / new-in-be / adapter in C29, C36, C37 applying to Drizzle or both, plus rows elsewhere naming the package): **41** (core 19, package 22) in 16 upstream modules. In the migration map: 41. **Missing: 0.** Rows without an assignment: 0. Rows to re-spell: 1. Rows elsewhere that name the package with core/package/new-in-be/adapter: 0.
 - Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL integrations: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
 - S rules that apply: 36 (29 shared S-sql, 7 S-drizzle). S rules without a B-id: 0. B-ids cited that do not exist in a behaviour ledger: 0. References to an S rule that does not exist: 0. Statements to re-base: 5.
-- Runtime exports in `adapter-drizzle.d.ts`: **10** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 11. Surface table vs `.d.ts` mismatch: 0.
+- Runtime exports in `adapter-drizzle.d.ts`: **11** (transaction, query, ConnectionFailed, CommitOutcomeUnknown, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 11. Surface table vs `.d.ts` mismatch: 0.
 - `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party declarations verified (scratch install `/home/claude/scratch-sql`, `npm install --ignore-scripts`): `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT). Also checked with `npm view`: `drizzle-kit@0.31.11` (MIT), `kysely-ctl@0.22.0` (MIT), `kysely-codegen@0.20.0` (MIT), `node-pg-migrate@9.0.0` (MIT), `umzug@3.8.3` (MIT), `drizzle-valibot@0.4.2` (Apache-2.0), `@libsql/kysely-libsql@0.4.1` (MIT), `@opentelemetry/instrumentation-pg@0.78.0` (Apache-2.0).
 - Old-scope check (grep for the retired short scope prefix over the outputs): 0 matches.
@@ -1940,7 +1942,7 @@ Clean room (C-05, ST-46): our own words; no upstream code or doc text. Kysely na
 |---|---|
 | Transactions and savepoints | `transaction`, `KyselyTransactionOptions` |
 | One statement as an op | `query` |
-| Failures and classification (shared) | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
+| Failures and classification (shared) | `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `toDbFailure`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson`, `MaybeTagged` |
 | Dep shapes | `KyselyDeps`, `AnyKyselyDeps` |
 
 ### What the package does not own
@@ -1970,7 +1972,8 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 | `transaction` | function | Runs an op in a transaction (savepoint when nested); value, same failure, `DbFailure` from control statements | beta (⚑ D-14, D-57) | 0 | S-sql-01 … S-sql-15, S-kysely-01, S-kysely-02, S-kysely-03, S-kysely-05, S-kysely-06 | 14 |
 | `query` | function | One builder call as an op on `deps.db`, signal forwarded, rejections classified | beta (⚑ D-57) | 0 | S-sql-16, S-sql-17, S-kysely-04 | 2 |
 | `toDbFailure` | function | Classifier (common §5) | beta (⚑ D-57 / Q-C29-02) | 17 (C29:5, C29:43, C29:44, C29:45, C29:46, C29:47, … (+11)) | S-sql-18 … S-sql-29 | 8 |
-| `ConnectionFailed` | class | Transient connection failure | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
+| `ConnectionFailed` | class | Transient connection failure. Nothing was committed | beta | 1 (C29:44) | S-sql-18, S-sql-25 | 1 |
+| `CommitOutcomeUnknown` | class | Connection lost after COMMIT was sent. Not transient (DL-234) | beta | 0 | S-sql-05, S-sql-18 | 2 |
 | `Deadlock` | class | Transient deadlock | beta | 1 (C29:50) | S-sql-18, S-sql-25 | 1 |
 | `SerializationFailure` | class | Transient serialisation conflict | beta | 1 (C29:51) | S-sql-05, S-sql-12, S-sql-18 | 3 |
 | `DbTimeout` | class | Transient server or driver time limit | beta | 2 (C29:52, C29:53) | S-sql-18, S-sql-25 | 1 |
@@ -1985,7 +1988,7 @@ Everything in common §1 "What the integrations do not own", and specifically fo
 | `KyselyDeps<DB>` | `{ readonly db: Kysely<DB> }` | S-sql-01, S-sql-17 |
 | `AnyKyselyDeps` | Constraint of `transaction`'s body deps | S-sql-01 |
 | `KyselyTransactionOptions` | `{ isolation?: Kysely IsolationLevel; readOnly? }` | S-sql-10, S-kysely-06 |
-| `DbFailure`, `TransientDbFailure` | Unions of the seven and of the four transient tags | S-sql-18 |
+| `DbFailure`, `TransientDbFailure` | Unions of the eight tags and of the four transient tags | S-sql-18 |
 | `DbFailureFields`, `ConstraintFields` | Constructor fields | S-sql-19, S-sql-20 |
 | `DbFailureJson` | Wire form | S-sql-28 |
 
@@ -1995,7 +1998,7 @@ Every ledger row this package replaces is in §7. B-id counts are the statements
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 names "three functions and seven classes"; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 10 | within budget, 2 to spare |
+| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; D-57 with DL-234 gives three functions and eight classes; `isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169) | 11 | within budget, 1 to spare |
 | Type-only exports | not counted (as ⚑ D-36 for core) | 9 | — |
 | Named defaults (CC-15) | — | 0 (no numeric default; the rollback deadline is core's `DEFAULT_RELEASE_DEADLINE_MS`) | — |
 
@@ -2024,8 +2027,8 @@ The declarations below are `phase2/api/adapter-kysely.d.ts` verbatim; the shared
  * `ControlledTransaction`, `IsolationLevel`, `ConnectionBuilder.execute(cb, { signal })`,
  * query `execute({ signal })`.
  *
- * Runtime exports: 10 (`transaction`, `query`, `toDbFailure` and the seven failure
- * classes; proposed budget 12, Q-API-schedule-04; D-57 names "three functions and seven classes",
+ * Runtime exports: 11 (`transaction`, `query`, `toDbFailure` and the eight failure
+ * classes; proposed budget 12, Q-API-schedule-04; D-57 with DL-234 gives three functions and eight classes,
  * `isTransient` was dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only exports: 8.
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
@@ -2034,6 +2037,7 @@ import type { DbFailure } from "./adapter-sql-common.js";
 
 export {
   ConnectionFailed,
+  CommitOutcomeUnknown,
   Deadlock,
   SerializationFailure,
   DbTimeout,
@@ -2092,7 +2096,9 @@ export interface KyselyTransactionOptions {
  *   connection; nested calls inside one parent run one at a time (S-sql-07, S-sql-09).
  * - Typed failure of the body: ROLLBACK (or ROLLBACK TO SAVEPOINT), the same failure object.
  *   Defect: rollback, the same thrown value. Abort: rollback, `aborted`.
- * - BEGIN, SAVEPOINT and COMMIT failures are `DbFailure`s from `toDbFailure`. A failing
+ * - Only the runner reports connection loss after COMMIT was sent as `CommitOutcomeUnknown`.
+ *   It keeps the raw driver `code` and never retries that failure (DL-234). BEGIN, SAVEPOINT
+ *   and other COMMIT failures use `toDbFailure(cause)`. A failing
  *   rollback or release is a defect that keeps the earlier ending in `errors`.
  * - The handle is guarded: once its transaction or savepoint has ended, any statement through it
  *   throws (defect) and never reaches the connection (⚑ Q-B-misc02-07, S-sql-11).
@@ -2282,7 +2288,7 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
 ```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
 const DbFailureWire = z.discriminatedUnion("name", [
-  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["ConnectionFailed", "CommitOutcomeUnknown", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
   z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>
@@ -2404,7 +2410,7 @@ Common §9 applies. Specific to Kysely:
 - Conversion-ledger rows for this package (disposition core / package / new-in-be / adapter in C29, C36, C37 applying to Kysely or both, plus rows elsewhere naming the package): **41** (core 19, package 22) in 16 upstream modules. In the migration map: 41. **Missing: 0.** Rows without an assignment: 0. Rows to re-spell: 1. Rows elsewhere that name the package with core/package/new-in-be/adapter: 0.
 - Behaviour rows (`spec` or `open`) whose `beTarget` names the SQL integrations: **0** (all in B-misc-02). Cited by an S rule: 0. Listed under "Not covered (why)": 1. **Missing: 0.**
 - S rules that apply: 35 (29 shared S-sql, 6 S-kysely). S rules without a B-id: 0. B-ids cited that do not exist in a behaviour ledger: 0. References to an S rule that does not exist: 0. Statements to re-base: 5.
-- Runtime exports in `adapter-kysely.d.ts`: **10** (transaction, query, ConnectionFailed, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 8. Surface table vs `.d.ts` mismatch: 0.
+- Runtime exports in `adapter-kysely.d.ts`: **11** (transaction, query, ConnectionFailed, CommitOutcomeUnknown, Deadlock, SerializationFailure, DbTimeout, UniqueViolation, ConstraintViolation, DbError, toDbFailure; proposed budget 12). Type-only exports: 8. Surface table vs `.d.ts` mismatch: 0.
 - `tsc -p phase2/scripts/api-sql/tc` (`--strict --erasableSyntaxOnly`, target es2024, lib es2024 + esnext.disposable + dom, paths to the scratch install) over `adapter-sql-common.d.ts`, `adapter-kysely.d.ts`, `adapter-drizzle.d.ts`, `adapter-sql.typetest.ts`, `adapter-sql.examples.ts`: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party declarations verified (scratch install `/home/claude/scratch-sql`, `npm install --ignore-scripts`): `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT). Also checked with `npm view`: `drizzle-kit@0.31.11` (MIT), `kysely-ctl@0.22.0` (MIT), `kysely-codegen@0.20.0` (MIT), `node-pg-migrate@9.0.0` (MIT), `umzug@3.8.3` (MIT), `drizzle-valibot@0.4.2` (Apache-2.0), `@libsql/kysely-libsql@0.4.1` (MIT), `@opentelemetry/instrumentation-pg@0.78.0` (Apache-2.0).
 - Old-scope check (grep for the retired short scope prefix over the outputs): 0 matches.
@@ -3728,7 +3734,7 @@ There is no `@better-effect/sql` (C29, CONVENTIONS "SQL (C29)"). The application
 
 1. `transaction(body, options?)`: runs an op inside a database transaction, hands the transaction to the body as `deps.db`, nests as savepoints, and maps the control statements' failures to typed failures.
 2. `query(run)`: lifts one builder call into an op that reads `deps.db`, forwards the run's signal and classifies rejections.
-3. `toDbFailure(cause)` with seven flat `NamedError` failures whose classes decide retry safety (DL-92; the predicate `isTransient` was dropped; core exports its own, DL-169), so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
+3. `toDbFailure(cause)` classifies ordinary rejections. Only the runner can report `CommitOutcomeUnknown` (DL-234). Together they cover eight flat `NamedError` failures whose classes decide retry safety (DL-92; the predicate `isTransient` was dropped; core exports its own, DL-169), so that "retry a deadlock, never retry a duplicate key" (CC-06) is one option instead of a per-app code table.
 
 Both integrations implement the same contract; they differ only in how the builder is driven (S-kysely-nn, S-drizzle-nn).
 
@@ -3738,7 +3744,7 @@ Both integrations implement the same contract; they differ only in how the build
 |---|---|---|
 | Transactions | `transaction`, `KyselyTransactionOptions` / `DrizzleTransactionOptions`, `TransactionOptions`, `IsolationLevel` | G2 §5.1 (integration row), ⚑ D-14 / Q-C29-01, ⚑ D-57 |
 | One statement as an op | `query` | ⚑ D-57, C29 `SqlClient#SqlClient` |
-| Failures | `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson` | ⚑ D-57 / Q-C29-02, C20 flat unions, ⚑ D-24 |
+| Failures | `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError`, `DbFailure`, `TransientDbFailure`, `DbFailureFields`, `ConstraintFields`, `DbFailureJson` | ⚑ D-57 / Q-C29-02, C20 flat unions, ⚑ D-24 |
 | Classification | `toDbFailure`, `MaybeTagged` | ⚑ D-57 / Q-C29-02, ⚑ Q-B-misc02-11 |
 | Dep shapes | `KyselyDeps`, `AnyKyselyDeps`; `DrizzleDb`, `DrizzleDeps`, `TransactionAdmission` | CONVENTIONS C29 (`deps: { db }`) |
 
@@ -3792,15 +3798,16 @@ Each integration exports these names from its own entry point (`@better-effect/a
 
 | Export | Kind | Contract | Stability (CC-11) | S rules | B-ids |
 |---|---|---|---|---|---|
-| `ConnectionFailed` | class | Connection could not be opened or was lost; transient | beta (⚑ D-57) | S-sql-18, S-sql-25, S-sql-26, S-sql-27 | 1 |
+| `ConnectionFailed` | class | Transient connection failure. Nothing was committed | beta (⚑ D-57) | S-sql-18, S-sql-25, S-sql-26, S-sql-27 | 1 |
+| `CommitOutcomeUnknown` | class | Connection lost after COMMIT was sent. Not transient (DL-234) | beta | S-sql-05, S-sql-18 | 2 |
 | `Deadlock` | class | Deadlock victim; transient | beta | S-sql-18, S-sql-25, S-sql-26, S-sql-27 | 1 |
 | `SerializationFailure` | class | Serialisation conflict (40001); transient | beta | S-sql-18, S-sql-05, S-sql-12 | 3 |
 | `DbTimeout` | class | Statement, lock or busy timeout on the server or driver; transient | beta | S-sql-18, S-sql-25 | 1 |
 | `UniqueViolation` | class | Unique or primary-key constraint; `constraint?`; not transient | beta | S-sql-20 … S-sql-24 | 5 |
 | `ConstraintViolation` | class | Other integrity constraint; `constraint?`; not transient | beta | S-sql-24, S-sql-25 | 2 |
 | `DbError` | class | Catch-all; not transient | beta | S-sql-18, S-sql-21 | 2 |
-| `toDbFailure` | function | Classifies any rejection into one of the seven; total, pure | beta (⚑ D-57 / Q-C29-02) | S-sql-18 … S-sql-29 | 8 |
-| `DbFailure` | type | Union of the seven | beta | S-sql-18 | 1 |
+| `toDbFailure` | function | Classifies a cause alone. Excludes `CommitOutcomeUnknown`; total, pure | beta (⚑ D-57 / Q-C29-02) | S-sql-18 … S-sql-29 | 8 |
+| `DbFailure` | type | Union of the eight tags | beta | S-sql-18 | 1 |
 | `TransientDbFailure` | type | Union of the four transient tags | beta | S-sql-18 | 1 |
 | `DbFailureFields` | type | `{ cause, message?, code? }` | beta | S-sql-19 | 1 |
 | `ConstraintFields` | type | `DbFailureFields` plus `constraint?` | beta | S-sql-20, S-sql-23 | 2 |
@@ -3832,14 +3839,14 @@ The declarations below are `phase2/api/adapter-sql-common.d.ts` verbatim. Each i
  * point and bundles its own copy (⚑ Q-API-sql-01): match failures by `name`, never by
  * `instanceof` across the two integrations (same rule as `ParseError`, schema.d.ts).
  *
- * Runtime exports defined here (re-exported by each integration): 8 — the seven failure classes and
+ * Runtime exports defined here (re-exported by each integration): 9 — the eight failure classes and
  * `toDbFailure` (`isTransient` dropped 1 Dec, DL-92; core exports its own, DL-169). Type-only: 7 (`DbFailureFields`, `ConstraintFields`,
  * `DbFailureJson`, `DbFailure`, `TransientDbFailure`, `IsolationLevel`, `TransactionOptions`).
  */
 import type { NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Failure classes: seven flat tags (⚑ D-57 / Q-C29-02)
+// 1. Failure classes: eight flat tags (⚑ D-57 / Q-C29-02, DL-234)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Fields every database failure is built from. */
@@ -3885,7 +3892,7 @@ export type DbFailureJson<Tag extends string> = {
 /**
  * The connection could not be opened, was lost, or the server refused or dropped it
  * (socket errors, SQLSTATE class 08, server shutdown, too many connections, pool connect
- * timeout). Transient. A loss during COMMIT leaves the outcome unknown (S-sql-05, Q-API-sql-15).
+ * timeout). Transient. Nothing was committed. A loss after COMMIT was sent is `CommitOutcomeUnknown` (DL-234).
  */
 export declare class ConnectionFailed extends Error implements NamedError<"ConnectionFailed"> {
   constructor(fields: DbFailureFields);
@@ -3895,6 +3902,19 @@ export declare class ConnectionFailed extends Error implements NamedError<"Conne
   readonly cause: unknown;
   readonly code?: string;
   toJSON(): DbFailureJson<"ConnectionFailed">;
+}
+
+/**
+ * The connection was lost after COMMIT was sent. The transaction may have committed.
+ * Keeps the raw driver `code`. Not transient and never retried by the runner (DL-234).
+ * Check an idempotency key or read back the result before repeating the work.
+ */
+export declare class CommitOutcomeUnknown extends Error implements NamedError<"CommitOutcomeUnknown"> {
+  constructor(fields: DbFailureFields);
+  readonly name: "CommitOutcomeUnknown";
+  readonly cause: unknown;
+  readonly code?: string;
+  toJSON(): DbFailureJson<"CommitOutcomeUnknown">;
 }
 
 /** The database chose this transaction as a deadlock victim (pg 40P01, MySQL 1213, SQL Server 1205). Transient. */
@@ -3970,6 +3990,7 @@ export declare class DbError extends Error implements NamedError<"DbError"> {
 /** The flat union every integration op can fail with (C20 convention: no wrapper, no reason field). */
 export type DbFailure =
   | ConnectionFailed
+  | CommitOutcomeUnknown
   | Deadlock
   | SerializationFailure
   | DbTimeout
@@ -3985,7 +4006,7 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Turns a rejection from a driver or query builder into exactly one `DbFailure`
+ * Classifies a cause alone. Only the transaction runner can report `CommitOutcomeUnknown`
  * (tables in adapter-sql-common.md §5; ⚑ D-57 / Q-C29-02, Q-API-sql-04).
  *
  * - Never throws, never returns `undefined`; unknown input gives `DbError` with that input as `cause`.
@@ -4002,8 +4023,9 @@ export declare function toDbFailure(cause: unknown): DbFailure;
  * `isTransient` and its parameter type `MaybeTagged` were dropped 1 Dec (DL-92, Q-P3-41; core exports its own, DL-169): retry
  * safety comes from separate error classes. Retry the transaction-conflict classes by name,
  * `retry(transaction(body), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] })`;
- * the recipe's code table picks the class. `ConnectionFailed` is not in that list on purpose: a
- * `COMMIT` that lost its connection may have committed (Effect's own guidance says the same).
+ * the recipe's code table picks the class. `ConnectionFailed` is not in that list. Nothing was committed.
+ * Statement airlocks treat it as transient (DL-203). Connection loss after COMMIT was sent
+ * is `CommitOutcomeUnknown`, which the runner never retries (DL-234).
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4041,7 +4063,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it; one sh
   - Once COMMIT has been sent it is the point of no return: COMMIT runs to completion even if the caller aborts meanwhile, and the op settles with COMMIT's own result (`ok`, or the classified COMMIT failure), consistent with the cooperative rule that an op whose work completed ends `ok` (⚑ D-61 / Q-B-coreconc02-03). ⚑ Q-API-sql-06.
   - `query` (S-sql-16) settles `aborted` at once while its statement is pending.
   B-ids: B-transaction-misc02-06.
-- **S-sql-05 COMMIT fails.** When COMMIT is rejected and the cleanup after it succeeds, the op settles `failure` with `toDbFailure(cause)` (so `recover` and `retry` can act on it) and the connection is released. A `SerializationFailure` at COMMIT is the common case and is retried by S-sql-12. A `ConnectionFailed` at COMMIT means the outcome is unknown (the server may have committed): it is still reported as `ConnectionFailed` and `isTransient` is still true, so a whole-transaction retry is only safe for idempotent work (CC-06, PT-34; ⚑ Q-API-sql-15). B-ids: B-transaction-misc02-04.
+- **S-sql-05 COMMIT fails.** When COMMIT fails and cleanup succeeds, the connection is released and the op settles `failure`. For a connection lost after COMMIT was sent, only the runner reports `CommitOutcomeUnknown` with the raw driver `code`. It is not transient and the runner never retries it (DL-234). The server may have committed. Keep the same `cause` and `message` and check an idempotency key or read back the result before repeating the work (CC-06, PT-34). `ConnectionFailed` means nothing was committed. Other COMMIT failures use `toDbFailure(cause)`. A `SerializationFailure` can be retried under S-sql-12. B-ids: B-transaction-misc02-04.
 - **S-sql-06 Cleanup that fails.** If the cleanup after an ending fails (ROLLBACK after a failed COMMIT or a failed body, or releasing the connection), the op settles `defect` with the cleanup error as the primary value and the earlier ending in `errors` (core S-core-13, S-core-53); a `recover` on the earlier tag does not turn this into success. The connection is still released, or destroyed when the driver cannot reuse it. B-ids: B-transaction-misc02-05.
 - **S-sql-07 Nested transaction = savepoint.** When `deps.db` is a transaction handle of this integration, `transaction(sub)` creates a savepoint on the same connection instead of a new transaction. Creating the savepoint can fail: that is a typed failure (`toDbFailure`) and `sub` does not run. When `sub` ends `ok`, the savepoint is released (on dialects that support release) and its work stays part of the outer transaction. When `sub` ends with a failure, defect or abort, only that savepoint is rolled back and then released; the outer transaction stays usable and can still commit. Savepoint names are generated by the integration and unique per transaction. B-ids: B-transaction-misc02-10.
 - **S-sql-08 Savepoint cleanup fails.** If rolling back to a savepoint fails, or releasing it fails, the nested op settles `defect` (the earlier body failure, if any, in `errors`); release is not attempted after a failed rollback; the outer transaction is marked broken, so the outermost `transaction` rolls back and releases its connection whatever its body returns. B-ids: B-transaction-misc02-11.
@@ -4060,7 +4082,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it; one sh
 
 ### Classification (`toDbFailure`; retry by class, DL-92)
 
-- **S-sql-18 Seven flat tags, transient set.** `toDbFailure` returns exactly one of `ConnectionFailed`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError` (catch-all). Authentication, authorisation, syntax and data errors are not separate tags; they fall into `DbError` (an app that branches on one wraps the integration op with `recover({ DbError: … })` and reads `code`). The four classes that are safe to repeat, `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, carry `transient: true` (DL-54: the ready classifier pre-marks them, so a user-owned airlock may list them in `transient`); `isTransient(failure)` is true for exactly those four and false for every other value. `Deadlock` and `SerializationFailure` are listed only on the airlock that wraps the whole transaction, never on a statement-level one (DL-54, Q-P3-19 closed; lint `no-unsafe-transient`): after either, the transaction is lost and only a new transaction can succeed (S-sql-12). How often and how long to retry is not written here: the airlock imports the user's shared `policies` module (`retry: policies.database`, DL-42). ⚑ D-57 / Q-C29-02. B-ids: B-toDbFailure-misc02-01.
+- **S-sql-18 Eight flat tags, transient set.** A `DbFailure` is exactly one of `ConnectionFailed`, `CommitOutcomeUnknown`, `Deadlock`, `SerializationFailure`, `DbTimeout`, `UniqueViolation`, `ConstraintViolation`, `DbError` (catch-all). `toDbFailure(cause)` alone never returns `CommitOutcomeUnknown`. Only `transaction` knows that COMMIT was sent (S-sql-05, DL-234). Authentication, authorisation, syntax and data errors are not separate tags; they fall into `DbError` (an app that branches on one wraps the integration op with `recover({ DbError: … })` and reads `code`). The four classes that are safe to repeat, `ConnectionFailed`, `Deadlock`, `SerializationFailure` and `DbTimeout`, carry `transient: true` (DL-54: the ready classifier pre-marks them, so a user-owned airlock may list them in `transient`); `isTransient(failure)` is true for exactly those four and false for every other value. `Deadlock` and `SerializationFailure` are listed only on the airlock that wraps the whole transaction, never on a statement-level one (DL-54, Q-P3-19 closed; lint `no-unsafe-transient`): after either, the transaction is lost and only a new transaction can succeed (S-sql-12). How often and how long to retry is not written here: the airlock imports the user's shared `policies` module (`retry: policies.database`, DL-42). ⚑ D-57 / Q-C29-02. B-ids: B-toDbFailure-misc02-01.
 - **S-sql-19 Cause, message, code.** Every `DbFailure` keeps the driver's error as `cause`, the same object. A drizzle-orm `DrizzleQueryError` is unwrapped once: `cause` is the driver error it wraps, so the query text and its parameters are not carried on the failure (⚑ Q-API-sql-02). `message` is the driver message when it is a non-empty string, otherwise the tag name. `code` is the code that decided the tag, as text (⚑ Q-API-sql-05), absent when there was none. B-ids: B-toDbFailure-misc02-02.
 - **S-sql-20 `UniqueViolation`.** Built with a constraint name it exposes it as `constraint`; it is not transient; it is matched by `name` everywhere, never by `instanceof` across copies (`instanceof UniqueViolation` holds only for failures produced by the same copy of the recipe module) (⚑ Q-API-sql-01). B-ids: B-toDbFailure-misc02-03.
 - **S-sql-21 SQLite: unique violations.** A SQLite error is a `UniqueViolation` when its code is the unique-constraint name (`SQLITE_CONSTRAINT_UNIQUE`), or the number 2067 appears in any code field (`code`, `errno`, node:sqlite `errcode`, libSQL `rawCode`, or `extendedCode` as a name), including when `code` is the generic 19 and another field holds 2067: the most specific (extended) code wins. The constraint name is the error's `constraint` field with blanks trimmed. A code that is not a SQLite code (and no SQLite marker on the error) leads to the other families or to `DbError`. B-ids: B-toDbFailure-misc02-04 (extended: `errcode`, `rawCode`, `extendedCode`, verified on node:sqlite 22.23.5 and @libsql/client 0.18.0).
@@ -4107,6 +4129,7 @@ These belong to another package or to a docs recipe; they are listed so that the
 | Tag | Fields | Transient | Postgres (pg, PGlite, Neon; SQLSTATE in `code`) |
 |---|---|---|---|
 | `ConnectionFailed` | `cause`, `message`, `code?` | yes | class `08` (`08000`, `08001`, `08003`, `08004`, `08006`), `57P01`, `57P02`, `57P03`, `53300`; socket codes of §5.5; pg-pool messages "timeout exceeded when trying to connect", "Connection terminated" |
+| `CommitOutcomeUnknown` | `cause`, `message`, `code?` | no | Only the runner can identify a connection loss after sending COMMIT. The code alone cannot distinguish it (S-sql-05, DL-234). |
 | `Deadlock` | same | yes | `40P01` |
 | `SerializationFailure` | same | yes | `40001` |
 | `DbTimeout` | same | yes | `57014` (statement timeout or cancel), `55P03` (lock not available), `25P03` (idle-in-transaction timeout) |
@@ -4114,7 +4137,7 @@ These belong to another package or to a docs recipe; they are listed so that the
 | `ConstraintViolation` | same plus `constraint?` | no | every other `23xxx` (`23502`, `23503`, `23514`, `23P01`, `23001`) |
 | `DbError` | `cause`, `message`, `code?` | no | everything else (`28xxx` authentication, `42xxx` syntax and permission, `22xxx` data) |
 
-All seven extend `Error`, carry `name` equal to the tag, and capture a stack (⚑ D-61 / Q-B-coreother02-04). The core `TimeoutLimitError` of `timeout(op, ms)` (⚑ D-03) is not a `DbFailure` and is never produced by the classifier.
+All eight extend `Error`, carry `name` equal to the tag, and capture a stack (⚑ D-61 / Q-B-coreother02-04). The core `TimeoutLimitError` of `timeout(op, ms)` (⚑ D-03) is not a `DbFailure` and is never produced by the classifier.
 
 ### 5.2 MySQL (mysql2)
 
@@ -4183,7 +4206,7 @@ Per package: `adapter-kysely.md` §6 and `adapter-drizzle.md` §6 (type-checked 
 
 ```ts reference
 const DbFailureWire = z.discriminatedUnion("name", [
-  z.object({ name: z.enum(["ConnectionFailed", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
+  z.object({ name: z.enum(["ConnectionFailed", "CommitOutcomeUnknown", "Deadlock", "SerializationFailure", "DbTimeout", "DbError"]), message: z.string(), code: z.optional(z.string()) }),
   z.object({ name: z.enum(["UniqueViolation", "ConstraintViolation"]), message: z.string(), code: z.optional(z.string()), constraint: z.optional(z.string()) }),
 ]);
 export const readRemoteFailure = (body: unknown) =>
@@ -4237,7 +4260,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | D-id | User-owned | Questions | Used as | If decided otherwise |
 |---|---|---|---|---|
 | D-14 | **yes** ⚑ | Q-C29-01, Q-C37-01 | The SQL integrations ship helpers (`transaction`, `query`); Durable Object SQLite is Drizzle-only, raw `sql.exec` otherwise, no shipped Kysely dialect | Option a (recipe only): both packages shrink to nothing or to the classifier; the helpers become a docs recipe and S-sql-01 … 17 become the recipe's acceptance list |
-| D-57 | no | Q-C29-02, Q-C36-01, Q-C36-02, Q-C36-03, Q-B-coreother03-01 | `transaction`, `query`, `toDbFailure` with seven tags, no retryable flag; no `transaction` where the driver has no interactive transactions (S-drizzle-02); first-party dialects only in docs; embedded databases migrate in the `wire` factory | Option b: no classifier (S-sql-18 … 29 and the seven classes go; apps map errors); option c: eleven reasons with flags (contradicts CC-06 placement) |
+| D-57 | no | Q-C29-02, Q-C36-01, Q-C36-02, Q-C36-03, Q-B-coreother03-01 | `transaction`, `query`, `toDbFailure` for causes alone. Only the runner reports `CommitOutcomeUnknown` (DL-234), completing the eight tags; no `transaction` where the driver has no interactive transactions (S-drizzle-02); first-party dialects only in docs; embedded databases migrate in the `wire` factory | Option b: no classifier (S-sql-18 … 29 and the classifier classes go; apps map errors); option c: eleven reasons with flags (contradicts CC-06 placement) |
 | D-27 | **yes** ⚑ | Q-C26-03 | No invalidation hub; S-sql-14 is a composition | A hub in `@better-effect/cache` would let `transaction` publish keys after commit itself |
 | D-34 | no | Q-C28-01 | Table-first model variants in docs; no `repository(table)` | Option c adds one helper per integration |
 | D-46 | no | Q-C10-02 | No pool; the driver's pool | Option b: `transaction` could take a pool from `@better-effect/sync` |
@@ -4253,7 +4276,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 
 | Q-id | Question | Recommended here (not decided) | If decided otherwise |
 |---|---|---|---|
-| Q-API-sql-01 | Where do the seven failure classes live? | In a shared source module bundled into each integration; each integration exports its own copy. Match by `name` across integrations (as `ParseError`) | A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across integrations) but contradicts "no `@better-effect/sql`" (C29) |
+| Q-API-sql-01 | Where do the eight failure classes live? | In a shared source module bundled into each integration; each integration exports its own copy. Match by `name` across integrations (as `ParseError`) | A tiny `@better-effect/sql-failures` package gives one class identity (`instanceof` across integrations) but contradicts "no `@better-effect/sql`" (C29) |
 | Q-API-sql-02 | Drizzle wraps driver errors in `DrizzleQueryError` (query text and parameters in the message): unwrap? | Yes, once: `cause` is the driver error; nothing of the wrapper is copied (no parameters in logs) | Keep the wrapper as `cause`; B-toDbFailure-misc02-02 then holds only for Kysely |
 | Q-API-sql-03 | SQLite primary-key violations (1555): `UniqueViolation` or `ConstraintViolation`? | `UniqueViolation`, same tag as Postgres, MySQL and SQL Server for a duplicate key | `ConstraintViolation` as the batch assumed; apps tested on SQLite and run on Postgres see different tags |
 | Q-API-sql-04 | Which driver families does the classifier know, and may it read messages? | Postgres, MySQL, SQLite (incl. node:sqlite, libSQL, D1), SQL Server; message patterns only for SQLite's constraint and lock messages and pg-pool's connection messages | Fewer families (SQL Server to `DbError`); or no message patterns (D1 and Durable Object SQLite then classify everything as `DbError`) |
@@ -4267,8 +4290,8 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 | Q-API-sql-12 | `query`'s builder type when there is no contextual type | Inferred from the enclosing `use` (verified, tsc 5.9.3 and 7.0.2); standalone calls annotate `db` | A curried `query<DB>()(run)` form; one more call shape |
 | Q-API-sql-13 | Transaction body as an op only, or also a plain async function `(db, signal) => …`? | Op only: the body declares its failures and deps like any op | Overload for async functions; failures of the function are then all classified |
 | Q-API-sql-14 | `retry(transaction(body), { retryOnError })` written inline did not infer (tsc 5.9.3 and 7.0.2; the same happened with core `shield`, so it was `retry`'s signature) | Resolved in the consistency pass (29 Nov): schedule's `retry` / `repeat` / `fallback` and otel's `withSpan` take the op itself as type parameter (`<O extends AnyOp>`), so the inline form infers; example K2 is written inline again. Close | — (if reverted: bind the transaction to a `const` first) |
-| Q-API-sql-15 | `ConnectionFailed` at COMMIT has an unknown outcome: separate tag or field? | No: seven tags as D-57; documented (S-sql-05, BP-05) | A `phase: 'commit'` field or a `CommitUnknown` tag; `isTransient` false for it |
-| Q-API-sql-16 | Export budget for the integrations | 10 runtime exports each since 1 Dec (budget 12, Q-API-schedule-04; D-57's "three functions and seven classes"; `isTransient` dropped, DL-92; core exports its own, DL-169) | — |
+| Q-API-sql-15 | How does the runner report a connection lost after sending COMMIT? | Decided 4 Dec (DL-234). `CommitOutcomeUnknown` is a separate tag. `isTransient` returns false (S-sql-05, BP-05). | — |
+| Q-API-sql-16 | Export budget for the integrations | 11 runtime exports each (budget 12, Q-API-schedule-04; D-57 with DL-234 gives three functions and eight classes; `isTransient` dropped, DL-92; core exports its own, DL-169) | — |
 
 ### 8.3 Behaviour-batch questions (Q-B-misc02-05 … 11): adopted or flagged
 
@@ -4284,7 +4307,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 
 ### 8.4 Places where R5, conversion rows, other specs or finished batches disagree; needs from other packages
 
-- **C29 `SqlError#*` rows vs D-57.** C29 has the app declare its own tags with different names (`DbUnavailable`, `LockTimeout`, `StatementTimeout`, `DbForbidden`, `toDbError`) and treats syntax errors as defects; D-57 and B-toDbFailure-misc02-01 ship seven integration tags with syntax in `DbError`. This spec follows D-57; §7 marks the rows to re-spell.
+- **C29 `SqlError#*` rows vs D-57.** B-toDbFailure-misc02-01 covers only the results of `toDbFailure(cause)`, including `DbError` for syntax errors. Only the transaction runner can add `CommitOutcomeUnknown` to those outcomes (DL-234). Together they form the eight tags of `DbFailure`.
 - **C29 `SqlClient#makeWithTransaction` is `out-of-scope` and `SqlClient#BeginTransaction` `not-needed`,** while `transaction` replaces exactly that behaviour. Suggest `adapter` → `transaction` at the next reconciliation (§7 of each package lists them).
 - **Ledger gap (from B-misc-02, confirmed here):** the client members `withTransaction`, `afterCommit`, `batch`, `reactive`, `reserve` (and the name-transform switch) of upstream `sql/SqlClient` have no ledger rows; they appear only in the `SqlClient` module row's prose. Proposed rows: `withTransaction` → integration `transaction`; `afterCommit` → not-needed (S-sql-13, next line); `batch` → integration (Drizzle `db.batch` inside `query`, a transaction elsewhere); `reactive` → open, ⚑ D-27 / Q-C26-03; `reserve` → integration (Kysely `db.connection().execute(cb, { signal })`, Drizzle: a transaction or the driver's pool client); name transforms off → builder (`withoutPlugins()` / no `casing`).
 - **B-misc-02 caveat on `CamelCasePlugin`** says the plugin leaves keys inside JSON values alone by default and needs `maintainNestedObjectKeys`; kysely 0.29.9 does the opposite (nested plain objects are converted by default; `maintainNestedObjectKeys: true` keeps them). Verified in `camel-case-plugin.js`. The n/a row B-NA-Statement-misc02-01 and C29 `Statement#defaultTransforms` should be corrected.
@@ -4301,7 +4324,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 - **BP-02 Retry whole transactions, never statements inside one.** After a deadlock or serialisation failure the transaction is aborted on the server; only a new transaction can succeed. `retry(transaction(body), { retryOnError: ["Deadlock", "SerializationFailure"] })`. Source type: database semantics (SQLSTATE 40001 / 40P01), CC-06.
 - **BP-03 Keep side effects out of the body.** A retried transaction re-runs its body; e-mails, HTTP calls and queue messages belong after the outermost commit (S-sql-13) or in an outbox table written in the same transaction. Source type: behaviour spec (B-transaction-misc02-09, -13), PT-34.
 - **BP-04 No concurrency inside one transaction.** One connection runs one statement at a time; concurrent nested calls are serialised (S-sql-09) and plain statements issued during an open savepoint land in it. Use `all` outside the transaction or for independent reads on the pool. Source type: this spec.
-- **BP-05 A connection lost during COMMIT has an unknown outcome.** `ConnectionFailed` is transient, but retrying a non-idempotent transaction can apply it twice. Use idempotency keys or natural unique keys for such work. Source type: CC-06, PT-34, Q-API-sql-15.
+- **BP-05 A connection lost during COMMIT has an unknown outcome.** The runner reports `CommitOutcomeUnknown` and never retries it. Repeating a non-idempotent transaction can apply it twice. Check whether it landed with an idempotency key, a natural unique key or a read-back (DL-234, CC-06, PT-34).
 - **BP-06 Map database failures at the edge before they leave the process.** `recover(op, { UniqueViolation: … })` into a domain tag (`EmailTaken`), `DbError` into a 503. The wire form carries no `cause`, but MySQL's duplicate-key message contains the duplicated value. Source type: C29 `SqlErrorReason` row, D-24, this spec (S-sql-28).
 - **BP-07 Use `'immediate'` for SQLite writers** (`behavior` in Drizzle) and a `busy_timeout`; a deferred transaction that upgrades to a write lock is the usual source of `SQLITE_BUSY` (`DbTimeout`). Source type: SQLite documentation (locking), C36 `sqlite-*` rows.
 - **BP-08 Abort strategy for in-flight Kysely queries is the app's choice.** Kysely's default stops waiting while the server keeps running the statement; `'cancel query'` asks the server to stop. The integration only forwards the signal. Source type: kysely 0.29.9 `AbortableQueryOptions` declarations.
@@ -4314,7 +4337,7 @@ The rows of the failure model (upstream `sql/SqlError` and the driver error rows
 - Union of both packages: **44** conversion-ledger rows (core 19, package 25): Kysely only 3, Drizzle only 3, both 38. **Missing from the migration maps: 0** (each row is in the map of every package it applies to; shared failure rows also in §7 here: 18).
 - Behaviour rows targeting the SQL integrations: **0**; cited by an S rule: 0; not covered (why): 1 (B-transaction-misc02-14); **missing: 0**. Out-of-package statement groups listed: -1.
 - S rules defined: 42 (S-sql 29, S-kysely 6, S-drizzle 7). Without a B-id: 0. Unknown B-ids cited: 0. Dangling S references: 0.
-- Runtime exports: Kysely 10, Drizzle 10 (9 of them shared, defined in `adapter-sql-common.d.ts`); type-only: Kysely 8, Drizzle 11.
+- Runtime exports: Kysely 11, Drizzle 11 (9 of them shared, defined in `adapter-sql-common.d.ts`); type-only: Kysely 8, Drizzle 11.
 - Type-check: Version 5.9.3: pass (0 errors); Version 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 12.
 - Third-party versions verified: `kysely@0.29.9` (MIT), `drizzle-orm@0.45.4` (Apache-2.0), `pg@8.23.1` (MIT), `@types/pg@8.23.1` (MIT), `mysql2@3.24.6` (MIT), `better-sqlite3@13.2.0` (MIT), `@types/better-sqlite3@9.6.0` (MIT), `@libsql/client@0.18.0` (MIT), `tedious@20.4.3` (MIT), `valibot@1.5.0` (MIT).
 - Old-scope check (grep for the retired short scope prefix over the three specs): 0.
@@ -6110,7 +6133,7 @@ export type ConfigRecord = { readonly [key: string]: unknown };
  *   variable, a file); `config` copies it into `issue.key` (⚑ D-51 / Q-B-coreother01-08).
  */
 export interface SourceFunction {
-  (signal: AbortSignal): ConfigRecord | PromiseLike<ConfigRecord>;
+  (signal: AbortSignal): ConfigRecord | ConfigError | PromiseLike<ConfigRecord | ConfigError>;
   readonly keyOf?: (path: readonly PropertyKey[]) => string | undefined;
 }
 
