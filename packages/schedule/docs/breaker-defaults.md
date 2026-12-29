@@ -5,7 +5,7 @@ The options that `breaker` uses when you leave them out: 5 failures, 30 seconds 
 ```dts
 export declare const BREAKER_DEFAULTS: Readonly<{
     readonly failureThreshold: 5;
-    readonly open: 30000;
+    readonly cooldown: 30000;
     readonly halfOpenTrials: 1;
 }>;
 ```
