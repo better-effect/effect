@@ -158,6 +158,7 @@ describe('init agent files', () => {
     expect(fileLines(lines)).toStrictEqual([]);
     expect(stopped).toBeUndefined();
     expect(treeOf(root)).toStrictEqual(['package.json']);
+    expect(textOf(root, '.gitignore')).toBe('be-check.jsonl\n');
   });
 
   it('[IAF-05] file evidence wins over a harness program in PATH', async () => {
