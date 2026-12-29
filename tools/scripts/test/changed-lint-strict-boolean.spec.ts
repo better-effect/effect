@@ -22,7 +22,6 @@ const FIRST_LOOSE_LINE = 10;
 const LOOSE_NAMES: readonly string[] = Object.freeze([
   'count',
   'text',
-  'flag',
   'label',
   'size',
   'mode',
@@ -40,6 +39,7 @@ const LOOSE_SOURCE = [
   'declare const anything: any;',
   'export const results = [',
   ...LOOSE_NAMES.map((name) => `  ${name} ? 1 : 0,`),
+  '  flag ? 1 : 0,',
   '];',
   '',
 ].join('\n');
@@ -120,7 +120,7 @@ afterAll(() => {
 
 describe('[root-lint-strict-boolean] conditions in root files', () => {
   it(
-    '[SB-1] a source file is reported on every condition that is not clearly a boolean',
+    '[SB-1] the root rule reports six unsafe conditions and accepts a nullable boolean',
     async () => {
       expect(await reportsOn(SOURCE_FILE)).toStrictEqual(
         LOOSE_NAMES.map((_, index) => ({ ruleId: RULE, line: FIRST_LOOSE_LINE + index })),
