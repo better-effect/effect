@@ -16,7 +16,6 @@ import {
 } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { someOutsideFunctions } from '../kit/scan.ts';
-import { messagesOf } from '../catalogue.ts';
 import { reportedCatchCall, reportedCatchClause } from './no-catch-all-in-op.ts';
 
 export const SCHEDULER_GLOBALS: ReadonlySet<string> = new Set([
@@ -254,9 +253,7 @@ function kernelBoundary(): YagniRule {
       type: 'problem',
       schema: [],
       docs: { description: 'Report raw primitives outside the kernel.' },
-      messages: messagesOf('kernel-boundary'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       let undefinedReads: ReadonlySet<NodeRecord> = new Set();
