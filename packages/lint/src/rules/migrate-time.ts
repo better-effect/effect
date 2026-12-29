@@ -17,7 +17,6 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import {
   clockEffectLayerPlan,
   clockLayerPlan,
@@ -265,9 +264,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
           'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
         url: guideURL('time'),
       },
-      messages: messagesOf('migrate-time'),
     },
-    defaultOptions: DEFAULT_OPTIONS,
     createOnce: (context) => {
       let factories: ReadonlySet<string> = new Set();
       let clock: ClockContext | undefined;
