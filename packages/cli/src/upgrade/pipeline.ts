@@ -316,17 +316,17 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const { cwd, ports } = run;
     const preflighted = await ctx.use(preflightStage(run));
     if ('stop' in preflighted) return preflighted.stop;
-    const ownDeps = await initStage(run);
+    const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
+    const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
+    const { ownDeps, airlocks } = await initStage(run, preflighted.project);
     if (run.options.bench) {
       recordBefore(run, await ctx.use(addBeforeWorktree(cwd, ports, run.cleanup)));
       run.ran.push('worktree');
     }
-    const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
-    const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
     const codemod = await codemodStage(run, sourceBefore);
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
-    const firstGenerated = await generateStage(run, preflighted.project);
+    const firstGenerated = await generateStage(run, preflighted.project, airlocks);
     const deps = await ctx.use(depsStage(run, preflighted.project, ownDeps));
     const repaired = await repairStage(run, deps.project);
     const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);

@@ -17,6 +17,7 @@ import type { FakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 const ROOT = '/work/app';
+const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const CHOICES: StageChoices = { codemodChanged: [], generated: [], install: INSTALLED };
 const PLATFORM_LINE =
   'init: platform = not detected (evidence: none of fastly.toml, @fastly/js-compute, bundle.json; to set it use "better-effect".init.platform)';
@@ -36,12 +37,12 @@ const manifest = (dependencies: Readonly<Record<string, string>>): string =>
   JSON.stringify({ name: 'app', dependencies });
 
 async function linesOf(world: FakeWorld): Promise<readonly string[]> {
-  const result = await valueOfOp(runInit(ROOT, world.ports));
+  const result = await valueOfOp(runInit(ROOT, world.ports, STYLE));
   return result.lines;
 }
 
 async function expectBareProject(files: Readonly<Record<string, string>>): Promise<void> {
-  const { detections, lines } = await valueOfOp(runInit(ROOT, worldWith(files).ports));
+  const { detections, lines } = await valueOfOp(runInit(ROOT, worldWith(files).ports, STYLE));
   expect(detections.map((found) => [found.id, found.value])).toStrictEqual([
     ['layout', 'single-app'],
     ['platform', 'not detected'],

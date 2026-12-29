@@ -5,6 +5,34 @@
 ```ts
 
 // @public
+export interface Channel<T extends Item> extends Sender<T>, Receiver<T> {
+    // (undocumented)
+    readonly capacity: number;
+}
+
+// @public
+export function channel<T extends Item>(capacity: number, options?: ChannelOptions): Channel<T>;
+
+// @public
+export const CHANNEL_DEFAULTS: Readonly<Required<ChannelOptions> & Required<Pick<CloseOptions, 'discard'>>>;
+
+// @public
+export interface ChannelOptions {
+    // (undocumented)
+    readonly handOff?: HandOff;
+    // (undocumented)
+    readonly overflow?: Overflow;
+}
+
+// @public
+export interface CloseOptions {
+    // (undocumented)
+    readonly discard?: boolean;
+    // (undocumented)
+    readonly reason?: unknown;
+}
+
+// @public
 export interface Gate {
     // (undocumented)
     readonly close: () => void;
@@ -34,6 +62,65 @@ export interface GateOptions {
 export interface GateWaitOptions {
     // (undocumented)
     readonly signal?: AbortSignal;
+}
+
+// @public
+export type HandOff = 'first' | 'newest';
+
+// @public
+export type Item = string | number | boolean | bigint | symbol | object | null;
+
+// @public
+export type Overflow = 'wait' | 'drop' | 'slide';
+
+// @public
+export interface ReceiveOptions {
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export interface Receiver<T extends Item> extends AsyncIterable<T> {
+    // (undocumented)
+    readonly closed: boolean;
+    // (undocumented)
+    readonly closeReason: unknown;
+    // (undocumented)
+    readonly done: Promise<void>;
+    // (undocumented)
+    readonly receive: (options?: ReceiveOptions) => Promise<T | undefined>;
+    // (undocumented)
+    readonly size: number;
+    // (undocumented)
+    readonly tryReceive: () => T | undefined;
+    // (undocumented)
+    readonly tryReceiveAll: (options?: TryReceiveAllOptions) => T[];
+}
+
+// @public
+export interface Sender<T extends Item> {
+    // (undocumented)
+    readonly close: (options?: CloseOptions) => boolean;
+    // (undocumented)
+    readonly closed: boolean;
+    // (undocumented)
+    readonly closeReason: unknown;
+    // (undocumented)
+    readonly send: (value: T, options?: SendOptions) => Promise<boolean>;
+    // (undocumented)
+    readonly trySend: (value: T) => boolean;
+}
+
+// @public
+export interface SendOptions {
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export interface TryReceiveAllOptions {
+    // (undocumented)
+    readonly max?: number;
 }
 
 // (No @packageDocumentation comment for this package)

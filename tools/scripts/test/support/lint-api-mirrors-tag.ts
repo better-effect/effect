@@ -1,4 +1,4 @@
-import type { ApiFinding, ApiRule } from '../../lint-api.ts';
+import type { ApiFinding, ApiRule } from '../../lint-api-types.ts';
 import { mirroredDeclarations } from '../../lint-api/mirrors-tag.ts';
 import type { MirroredDeclaration } from '../../lint-api/mirrors-tag.ts';
 import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';

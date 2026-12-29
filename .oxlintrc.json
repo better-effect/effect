@@ -439,6 +439,21 @@
             "SerializationFailure",
             "UniqueViolation"
           ],
+          "packages/sync/src/channel.ts": [
+            "CHANNEL_DEFAULTS",
+            "Channel",
+            "ChannelOptions",
+            "CloseOptions",
+            "HandOff",
+            "Item",
+            "Overflow",
+            "ReceiveOptions",
+            "Receiver",
+            "SendOptions",
+            "Sender",
+            "TryReceiveAllOptions",
+            "channel"
+          ],
           "packages/sync/src/gate.ts": [
             "GATE_DEFAULTS",
             "Gate",
@@ -950,6 +965,21 @@
                 "SerializationFailure",
                 "UniqueViolation"
               ],
+              "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
+                "Channel",
+                "ChannelOptions",
+                "CloseOptions",
+                "HandOff",
+                "Item",
+                "Overflow",
+                "ReceiveOptions",
+                "Receiver",
+                "SendOptions",
+                "Sender",
+                "TryReceiveAllOptions",
+                "channel"
+              ],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
                 "Gate",
@@ -1393,6 +1423,21 @@
                 "Deadlock",
                 "SerializationFailure",
                 "UniqueViolation"
+              ],
+              "packages/sync/src/channel.ts": [
+                "CHANNEL_DEFAULTS",
+                "Channel",
+                "ChannelOptions",
+                "CloseOptions",
+                "HandOff",
+                "Item",
+                "Overflow",
+                "ReceiveOptions",
+                "Receiver",
+                "SendOptions",
+                "Sender",
+                "TryReceiveAllOptions",
+                "channel"
               ],
               "packages/sync/src/gate.ts": [
                 "GATE_DEFAULTS",
