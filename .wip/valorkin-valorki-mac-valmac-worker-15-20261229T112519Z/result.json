@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-15@20261229T112519Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 24 of the #2812 research: reposts the G01, G02 and G05 records and the G02 progress comment unchanged, then posts the group table with the new links. No ID, state or owner changed; no repository file changed. Research stays in GREEN.",
+  "verification": "Read the plan part of inputs/issue.md (retention rules and ends), inputs/markers.txt, and in inputs/issue-comments.json the batch 23 table and the four copied records. The batch 23 note orders a retention-only batch. No report was run; sizes are estimated, not counted with sizeOf.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g01.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g05.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
