@@ -138,7 +138,7 @@ export interface FakeClock extends Clock {
     // (undocumented)
     readonly monotonic: () => number;
     // (undocumented)
-    readonly pending: readonly number[];
+    readonly pending: () => number[];
     // (undocumented)
     readonly setTime: (time: number) => Promise<void>;
 }
@@ -180,6 +180,16 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
 // @public
 export const isTransient: (failure: unknown) => boolean;
+
+// @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
 
 // @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {

@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { batchOf } from '../src/polish.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';

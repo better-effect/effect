@@ -218,6 +218,16 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
+  'no-race-with-sleep': {
+    raceWithSleep: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+    raceWithUnnamedDelay: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+  },
   'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
@@ -367,6 +377,18 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     callPanic: [
       '`unwrap` wraps a failure that is not an `Error` in `UnwrapError`, and `panic` throws it as it is',
       'replace the call with `panic(<value>)`',
+    ],
+  },
+  'no-ok-flag-union': {
+    okFlagUnion: [
+      'The type `{{name}}` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`',
+      'use `Result` from `@better-effect/core`',
+    ],
+  },
+  'no-unchecked-path': {
+    uncheckedPath: [
+      '`{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder',
+      'Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin',
     ],
   },
 };

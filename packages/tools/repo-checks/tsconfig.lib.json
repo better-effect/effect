@@ -36,6 +36,9 @@
       "path": "../preflight/tsconfig.lib.json"
     },
     {
+      "path": "../new-package/tsconfig.lib.json"
+    },
+    {
       "path": "../lint-config/tsconfig.lib.json"
     },
     {
@@ -49,6 +52,7 @@
     },
     { "path": "../changed-files/tsconfig.lib.json" },
     { "path": "../pr-size/tsconfig.lib.json" },
+    { "path": "../generated-paths/tsconfig.lib.json" },
     {
       "path": "../../lint/tsconfig.lib.json"
     }

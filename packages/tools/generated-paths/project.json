@@ -1,0 +1,43 @@
+{
+  "name": "tools-generated-paths",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/generated-paths/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    },
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/generated-paths/src/main.ts --config tools/config/generated-paths/generated-paths.json",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "write": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/generated-paths/src/main.ts --config tools/config/generated-paths/generated-paths.json --write",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

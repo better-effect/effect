@@ -9,11 +9,21 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { readJsonFile, runCommand } from '@better-effect/tools-io/script-io';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatSums, main, validatePacked } from '../pack-offline.ts';
+import {
+  formatSums,
+  listPublishable,
+  main,
+  packedDocsProblems,
+  validatePacked,
+} from '../pack-offline.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const PROJECT_JSON = path.resolve(import.meta.dirname, '../../project.json');
+const PACKAGES_ROOT = path.resolve(import.meta.dirname, '../../../packages');
+const PACK_TIMEOUT_MS = 120_000;
 const PACK_COMMANDS = [
   'nx run-many -t build',
   'node --conditions=@better-effect/source tools/scripts/pack-offline.ts',
@@ -39,6 +49,16 @@ const GOOD_MANIFEST = {
   dependencies: { '@better-effect/core': '^0.0.0' },
 };
 const GOOD_FILES = ['package.json', 'dist/index.js', 'dist/index.d.ts'];
+const SOURCE = [
+  'export function memo(): number { return 1; }',
+  'export interface Memo { readonly size: number }',
+  'export const LIMIT = 2;',
+  '',
+].join('\n');
+const PACKED = ['package.json', 'docs/limit.md', 'docs/memo.md'];
+const FIX =
+  'write it with pnpm nx run tools:doc-pages -- --package demo and list "docs" in "files"';
+const LISTED = ['dist', 'docs'];
 
 const tempDirs: string[] = [];
 const capture = useConsoleCapture();
@@ -89,6 +109,41 @@ async function run(workspace: Workspace): Promise<Output> {
 
 function tarballs(dir: string): readonly string[] {
   return readdirSync(dir).filter((name) => name.endsWith('.tgz'));
+}
+
+const docsManifest = (files: readonly string[]): Readonly<Record<string, unknown>> => ({
+  name: 'demo',
+  version: '0.0.0',
+  type: 'module',
+  exports: { '.': { '@better-effect/source': './src/index.ts' } },
+  publishConfig: { exports: { '.': './dist/index.js' } },
+  files,
+});
+
+function temporaryFolder(): string {
+  const folder = mkdtempSync(path.join(tmpdir(), 'pack-docs-'));
+  tempDirs.push(folder);
+  return folder;
+}
+
+function docsPackage(files: readonly string[], pages: readonly string[]): string {
+  const dir = path.join(temporaryFolder(), 'packages', 'demo');
+  write(dir, 'package.json', JSON.stringify(docsManifest(files)));
+  write(dir, 'src/index.ts', SOURCE);
+  write(dir, 'dist/index.js', 'export const LIMIT = 2;\n');
+  for (const page of pages) write(dir, `docs/${page}`, `# ${page}\n`);
+  return dir;
+}
+
+async function packedFiles(dir: string): Promise<readonly string[]> {
+  const out = temporaryFolder();
+  valueOf(await runCommand('pnpm', ['pack', '--pack-destination', out], { cwd: dir }));
+  const [tarball = ''] = tarballs(out);
+  const listed = valueOf(await runCommand('tar', ['-tzf', path.join(out, tarball)], {}));
+  return listed
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => line.slice('package/'.length));
 }
 
 afterEach(() => {
@@ -256,5 +311,80 @@ describe('pack-offline', () => {
     expect(project).toMatchObject({
       targets: { pack: { options: { commands: PACK_COMMANDS, parallel: false } } },
     });
+  });
+
+  it('[PK-156] a tarball with one page for each public export has no problem (valid)', () => {
+    const dir = docsPackage(LISTED, ['limit.md', 'memo.md']);
+    expect(packedDocsProblems(dir, docsManifest(LISTED), PACKED)).toStrictEqual([]);
+  });
+
+  it('[PK-157] a missing page names every export that it documents (invalid)', () => {
+    const dir = docsPackage(LISTED, ['limit.md']);
+    const packed = ['package.json', 'docs/limit.md'];
+    expect(packedDocsProblems(dir, docsManifest(LISTED), packed)).toStrictEqual([
+      `export memo has no page docs/memo.md in the tarball; ${FIX}`,
+      `export Memo has no page docs/memo.md in the tarball; ${FIX}`,
+    ]);
+  });
+
+  it('[PK-158] each packed page of a name that is no longer exported is a problem (invalid)', () => {
+    const dir = docsPackage(LISTED, ['limit.md', 'memo.md', 'gone.md', 'lost.md']);
+    const packed = [...PACKED, 'docs/gone.md', 'docs/lost.md'];
+    expect(packedDocsProblems(dir, docsManifest(LISTED), packed)).toStrictEqual([
+      'docs/gone.md is no page of a public export; delete it or export its name again',
+      'docs/lost.md is no page of a public export; delete it or export its name again',
+    ]);
+  });
+
+  it('[PK-159] a manifest that lists docs needs the pages also when the folder is gone (exceptional)', () => {
+    const dir = docsPackage(LISTED, []);
+    expect(packedDocsProblems(dir, docsManifest(LISTED), ['package.json'])).toStrictEqual([
+      `export LIMIT has no page docs/limit.md in the tarball; ${FIX}`,
+      `export memo has no page docs/memo.md in the tarball; ${FIX}`,
+      `export Memo has no page docs/memo.md in the tarball; ${FIX}`,
+    ]);
+  });
+
+  it('[PK-160] a package with no doc pages and no docs entry is left alone (valid)', () => {
+    const dir = docsPackage(['dist'], []);
+    expect(packedDocsProblems(dir, docsManifest(['dist']), ['package.json'])).toStrictEqual([]);
+  });
+
+  it('[PK-161] the pack command exits 1 when files leaves the pages out (invalid)', async () => {
+    const root = path.dirname(docsPackage(['dist'], ['limit.md', 'memo.md']));
+    const out = temporaryFolder();
+    capture.lines.splice(0);
+    const code = await main(['--out', out, '--packages-root', root], root);
+    expect(code).toBe(1);
+    expect(capture.lines.splice(0)).toStrictEqual([
+      `demo: export LIMIT has no page docs/limit.md in the tarball; ${FIX}`,
+      `demo: export memo has no page docs/memo.md in the tarball; ${FIX}`,
+      `demo: export Memo has no page docs/memo.md in the tarball; ${FIX}`,
+    ]);
+  });
+
+  it(
+    '[PK-162] every package with a docs folder ships the page of every public export (valid)',
+    async () => {
+      const packages = listPublishable(PACKAGES_ROOT).filter(({ dir }) =>
+        existsSync(path.join(dir, 'docs')),
+      );
+      expect(packages.length).toBeGreaterThan(0);
+      for (const { dir, name } of packages) {
+        const manifest = valueOf(await readJsonFile(path.join(dir, 'package.json'), name));
+        const problems = packedDocsProblems(dir, manifest, await packedFiles(dir));
+        expect({ name, problems }).toStrictEqual({ name, problems: [] });
+      }
+    },
+    PACK_TIMEOUT_MS,
+  );
+
+  it('[PK-163] a package with no main entry gives the message of the page reader (exceptional)', () => {
+    const dir = docsPackage(LISTED, ['limit.md', 'memo.md']);
+    const manifest = { name: 'demo', files: LISTED };
+    write(dir, 'package.json', JSON.stringify(manifest));
+    expect(packedDocsProblems(dir, manifest, PACKED)).toStrictEqual([
+      'demo: package.json "exports" has no "." entry',
+    ]);
   });
 });

@@ -1,12 +1,12 @@
 import type { ValueOf } from '@better-effect/core';
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { readReport } from '../src/check/migration-report.ts';
 import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report.ts';
-import type { FileRecord, SiteRecord } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
+import type { FileRecord, SiteRecord } from '../src/report-model.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
@@ -212,6 +212,7 @@ describe('check notes', () => {
   it(
     '[CN-03] each markdown line that names a retired API is one CK-08 note',
     async () => {
+      expect(MAPPING).toBeDefined();
       const keys = new Set(MAPPING.map((row) => row.key));
       expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toStrictEqual([]);
       const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
@@ -231,6 +232,7 @@ describe('check notes', () => {
   it(
     '[CN-03] the note names the longest mapping key that matches',
     async () => {
+      expect(MAPPING).toBeDefined();
       const keys = new Set(MAPPING.map((row) => row.key));
       expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toStrictEqual([]);
       const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });

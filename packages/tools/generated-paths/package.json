@@ -1,0 +1,35 @@
+{
+  "name": "@better-effect/tools-generated-paths",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "Checks the generators, gates and ignore lists of generated files.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./generated-paths": {
+      "@better-effect/source": "./src/generated-paths.ts",
+      "types": "./src/generated-paths.ts",
+      "import": "./src/generated-paths.ts",
+      "default": "./src/generated-paths.ts"
+    },
+    "./generated-paths-attributes": {
+      "@better-effect/source": "./src/generated-paths-attributes.ts",
+      "types": "./src/generated-paths-attributes.ts",
+      "import": "./src/generated-paths-attributes.ts",
+      "default": "./src/generated-paths-attributes.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pr-size": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

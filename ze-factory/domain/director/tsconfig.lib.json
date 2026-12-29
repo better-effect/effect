@@ -54,6 +54,9 @@
       "path": "../claims/tsconfig.lib.json"
     },
     {
+      "path": "../../support/process-docs/tsconfig.lib.json"
+    },
+    {
       "path": "../../support/pick/tsconfig.lib.json"
     },
     {
@@ -67,6 +70,9 @@
     },
     {
       "path": "../../support/testkit/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/job/tsconfig.lib.json"
     }
   ]
 }
