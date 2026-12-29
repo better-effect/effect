@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261229T160551Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved at a8056b46. The four critical findings of round 1 are fixed and there is no new one. 16 cases fail at RED for the planned reasons, also after a merge with main. With the planned source every case passes except [ASG-01], which my placeholder skill makes fail. One follow-up issue for a missing regression case. The CI log of Gates and shard-3 could not be read; the verdict says so.",
+  "verification": "Scenario, expected result and evidence for each of the 10 criteria are in the table of bodies/verdict.md. I read both changed specs whole, inputs/red-commit.patch, inputs/plan-proof.patch and the reports. inputs/test-report-r1.md (RED head a8056b46): init-agent-files 11 of 11 fail with AssertionError, agent-skill 4 of 4 with NotImplemented, dist-scan-gate 1 of 5 ([DG-15], AssertionError), generated-paths 16 of 16 pass. inputs/test-report-r1-2.md (merged with main): the same results. inputs/test-report-r1-3.md (RED head with the planned source): 11 of 11, 3 of 4, 5 of 5 and 16 of 16 pass; [ASG-01] fails because the patch held a placeholder SKILL.md. Criteria 4 and 10 stay open until GREEN. Not verified: the CI log of run 52558960417, which had not ended. The causes of the red checks Gates and shard-3 are inferred from .github/workflows/ci.yml, tools/project.json and the runs above. CLI tests was still pending.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "skill-section-case",
+      "title": "test(cli): an old section in an installed skill is updated in place",
+      "bodyFile": "bodies/follow-up-issue.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 307
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-comment.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
