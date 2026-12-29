@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T201514Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "The branch already holds the whole change of the plan: init detects the AI harness and installs agent files. No file edited. The specs pass on the merged head, so the PR goes to code review.",
+  "verification": "Read inputs/test-report-r1.md, run at 2c5887c287: 9 spec files, 113 cases, 0 failed. Scenarios and expected results per criterion are in bodies/ready.md. Evidence: (1) IAF-01, DG-15; (2) IAF-02, IAF-03; (3) IAF-04; (4) open, CI runs on the pushed head; (5) IAF-05, IAF-11; (6) IAF-05, IAF-06, IAF-09; (7) IAF-07, IAF-08, IAF-09, with the dangling folder link left to #5601; (8) IAF-10, IAF-11; (9) agent-skill.spec.ts 4 of 4; (10) init-stage 8, init-git-ignore 12, init-recipes 27, polish-launchers 20. The full cli test run was not part of this report. Also read packages/cli/src/init/stage.ts and agent-files.ts in the worktree: the agent files are installed after the git-ignore step, and the skill is planned before the agent file. A search of cli/src/init and repo-checks/src found no stub and no conflict marker.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "mark-pr-ready" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
