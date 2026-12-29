@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T225710Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G08 research batch: 16 more pairs read (463-468, 476-480, 488-489, 593, 842-843). 56 read, 485 and 486 pending. Posts one cumulative progress comment. No repository change.",
+  "verification": "Read in the worktree at 32a3a8528b717b701297c045b9ab31842ce74ee9: the scripts and ze-factory sources of the new pairs, lint-rules entry.ts and package.json, frozen-history.ts. 477-479 were matched by shape at shifted lines. The index commit was not read in this run, so 485 and 486 stay pending. No test or gate was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g08-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
