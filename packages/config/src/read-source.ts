@@ -15,6 +15,10 @@ interface Waiting {
 
 type Answer = Settled<Given> | Waiting;
 
+function hasConfigErrorShape(value: Error, name: unknown, issues: unknown): value is ConfigError {
+  return name === 'ConfigError' && Array.isArray(issues);
+}
+
 function unread(value: unknown): Given {
   return { value, readings: new Map() };
 }
@@ -34,7 +38,7 @@ function recognised({ value, readings }: Given): Settled<ConfigError | undefined
   if (name.value !== 'ConfigError') return ok(undefined);
   const issues = readInto(readings, value, 'issues');
   if (issues.kind !== 'ok') return { kind: 'defect', defect: issues.defect };
-  return Array.isArray(issues.value) ? ok(value as ConfigError) : ok(undefined);
+  return hasConfigErrorShape(value, name.value, issues.value) ? ok(value) : ok(undefined);
 }
 
 function resolved(value: unknown): Answer {
