@@ -668,15 +668,23 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     await Promise.all(lingering);
   };
 
+  const drainAfterCaller = async (): Promise<void> => {
+    await Promise.resolve();
+    await drain();
+  };
+
   const release = async (build: Build): Promise<void> => {
     const reason = new WireDisposedError({ message: DISPOSED_MESSAGE });
-    build.abort(reason, (): Promise<void> | undefined => {
-      if (drained !== undefined) {
-        for (const letGo of callers) letGo({ kind: 'left', reason });
-      }
-      return drained;
+    const draining = Promise.withResolvers<undefined>();
+    build.abort(reason, async (): Promise<void> => {
+      await draining.promise;
+      if (drained === undefined) return;
+      for (const letGo of callers) letGo({ kind: 'left', reason });
+      await drained;
     });
+    await Promise.resolve();
     drained = background.drain(reason);
+    draining.resolve(undefined);
     if (drained !== undefined) await drained;
     const final = await build.result;
     await Promise.all(lingering);
@@ -689,11 +697,12 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const build = current;
     disposed = true;
     current = undefined;
+    const published = Promise.withResolvers<{ readonly done: Promise<void> }>();
     disposing = (async (): Promise<void> => {
-      await Promise.resolve();
-      if (build === undefined) await drain();
-      else await release(build);
+      const { done } = await published.promise;
+      await done;
     })();
+    published.resolve({ done: build === undefined ? drainAfterCaller() : release(build) });
     return disposing;
   };
 
