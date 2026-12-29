@@ -32,6 +32,20 @@ const unsupported = (
   output: null,
 });
 
+const keptLeaf = (name: string, ...binding: string[]): InvalidCase => ({
+  name,
+  code: lines(CLI_IMPORT, ...binding, LEAF),
+  filename: FILENAME,
+  errors: [report('autoCliTree')],
+  output: lines(
+    CLI_IMPORT,
+    CITTY_IMPORT,
+    ...binding,
+    'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+    "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+  ),
+});
+
 const valid: ValidCase[] = [
   {
     name: '[migrate-cli][MC-12] a command tree of another library is not touched',
@@ -713,6 +727,34 @@ const invalid: InvalidCase[] = [
       "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
     ),
   },
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] a var named deps still rewrites the command',
+    '{',
+    '  var deps = 1;',
+    '}',
+  ),
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] an enum named deps still rewrites the command',
+    "enum deps { A = 'a' }",
+  ),
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] a namespace named deps still rewrites the command',
+    'namespace deps { export const make = 1; }',
+  ),
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] a var named args still rewrites the command',
+    '{',
+    '  var args = 1;',
+    '}',
+  ),
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] an enum named args still rewrites the command',
+    "enum args { A = 'a' }",
+  ),
+  keptLeaf(
+    '[migrate-cli][MC-23] [regression] a namespace named args still rewrites the command',
+    'namespace args { export const make = 1; }',
+  ),
   unsupported(
     '[migrate-cli][MC-17] [regression] two commands in one declaration keep the tree',
     'Command.make',
