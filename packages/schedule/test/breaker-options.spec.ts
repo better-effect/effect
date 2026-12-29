@@ -11,7 +11,7 @@ const OPEN_MESSAGE = 'breaker needs an open time of 0 or more milliseconds';
 const PAIR_MESSAGE = 'breaker needs a store and a key together, or neither';
 
 const BAD_COUNTS = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
-const FIELDS = ['cooldown', 'failureThreshold', 'halfOpenTrials', 'key', 'store'];
+const FIELDS = ['failureThreshold', 'halfOpenTrials', 'key', 'open', 'store'];
 
 function refusalOf(options: object): unknown {
   const made = settleSync<unknown>(() => Reflect.apply(breaker, undefined, [options]));
@@ -36,8 +36,8 @@ describe('schedule/breaker options', () => {
   });
 
   it('[BRK-40] an open time that is negative, NaN or Infinity is refused with its own message', () => {
-    for (const cooldown of [-1, -0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expectRangeError({ cooldown }, OPEN_MESSAGE);
+    for (const open of [-1, -0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expectRangeError({ open }, OPEN_MESSAGE);
     }
   });
 
@@ -59,7 +59,7 @@ describe('schedule/breaker options', () => {
     };
     const values = {
       failureThreshold: 2,
-      cooldown: 40,
+      open: 40,
       halfOpenTrials: 2,
       store: first.store,
       key: KEY,
@@ -68,8 +68,8 @@ describe('schedule/breaker options', () => {
       get failureThreshold() {
         return read('failureThreshold', values.failureThreshold);
       },
-      get cooldown() {
-        return read('cooldown', values.cooldown);
+      get open() {
+        return read('open', values.open);
       },
       get halfOpenTrials() {
         return read('halfOpenTrials', values.halfOpenTrials);
@@ -83,7 +83,7 @@ describe('schedule/breaker options', () => {
     });
     Object.assign(values, {
       failureThreshold: 9,
-      cooldown: 7000,
+      open: 7000,
       halfOpenTrials: 1,
       store: later.store,
       key: 'later',

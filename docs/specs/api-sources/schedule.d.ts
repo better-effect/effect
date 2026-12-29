@@ -348,7 +348,7 @@ export declare const BREAKER_DEFAULTS: {
   /** Consecutive failures that open the breaker. */
   readonly failureThreshold: 5;
   /** Ms the breaker stays open before a half-open trial. */
-  readonly cooldown: 30000;
+  readonly open: 30000;
   /** Calls let through while half-open. */
   readonly halfOpenTrials: 1;
 };
@@ -356,7 +356,7 @@ export declare const BREAKER_DEFAULTS: {
 /** Options of `breaker` (DL-101). Every field has a named default; durations are ms numbers (DL-111). */
 export interface BreakerOptions<K extends string = string> {
   readonly failureThreshold?: number;
-  readonly cooldown?: number;
+  readonly open?: number;
   readonly halfOpenTrials?: number;
   /** One breaker state per key; default: one shared state. */
   readonly key?: K;
@@ -374,9 +374,9 @@ export declare class CircuitOpen extends Error implements NamedError<"CircuitOpe
 }
 
 /**
- * Wraps an op in a circuit breaker: `breaker({ failureThreshold, cooldown, halfOpenTrials, key, store })(op)`.
+ * Wraps an op in a circuit breaker: `breaker({ failureThreshold, open, halfOpenTrials, key, store })(op)`.
  * Closed → open after `failureThreshold` consecutive typed failures or defects; open → fails at
- * once with `CircuitOpen` until the `cooldown` period passed; half-open → `halfOpenTrials` calls decide.
+ * once with `CircuitOpen` until the `open` period passed; half-open → `halfOpenTrials` calls decide.
  * Aborts do not count. One breaker library per project: lint `no-mixed-breakers` (DL-95).
  */
 export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;

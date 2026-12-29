@@ -142,7 +142,7 @@ repeat(chargeFor(1), { until: (v) => v > 2, times: 3 });
 
 // ── H11. Breaker and limiter (DL-101, DL-89, DL-86) ────────────────────────────
 {
-  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, cooldown: 30_000, key: "stripe" })(charge);
+  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, open: 30_000, key: "stripe" })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | CircuitOpen, { stripe: unknown }>>()(guarded);
   const limited = limiter({ limit: 10, window: 1_000 })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | RateLimitExceeded, { stripe: unknown }>>()(limited);

@@ -26,7 +26,7 @@ const search = op<{ errors: SearchDown }>('search')(async (context) =>
   context.fail(new SearchDown()),
 );
 
-const guarded = breaker({ failureThreshold: 1, cooldown: 10_000 })(search);
+const guarded = breaker({ failureThreshold: 1, open: 10_000 })(search);
 
 await run(guarded);
 const rejected = await run(guarded);

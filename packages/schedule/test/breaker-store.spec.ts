@@ -229,7 +229,7 @@ describe('schedule/breaker over a store', () => {
   it('[BRK-29] the state is stored under the key, and CircuitOpen names the key', async () => {
     const clock = fakeClock();
     const shared = switchable();
-    const options = { failureThreshold: 2, cooldown: 1200, store: shared.store, key: KEY };
+    const options = { failureThreshold: 2, open: 1200, store: shared.store, key: KEY };
     const target = breaker(options)(bad().op);
     await trip(target, clock, 1);
     await clock.advance(40);
