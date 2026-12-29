@@ -1,8 +1,8 @@
 import type { Scope, SourceCode, Variable } from '@oxlint/plugins';
-import { asRecord, identifierName, isRecord, nameOrValueOf, rangeOf } from './ast.ts';
+import { identifierName, isRecord, nameOrValueOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { declaredVariablesAt, scopeAt } from './node-guards.ts';
-import { importedNames } from './imports.ts';
+import { declaredVariablesAt, listOf, scopeAt } from './node-guards.ts';
+import { importDeclarations, importedNames } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 const ALIAS_SUFFIX = 'Op';
@@ -77,11 +77,25 @@ function importBindingInfo(variable: Variable): ImportBindingInfo | undefined {
   const imported = nameOrValueOf(specifier['imported']);
   const source = isRecord(declaration['source']) ? nameOrValueOf(declaration['source']) : undefined;
   if (imported === undefined || source === undefined) return undefined;
-  return {
-    imported,
-    source,
-    typeOnly: specifier['importKind'] === 'type' || declaration['importKind'] === 'type',
-  };
+  return { imported, source, typeOnly: isTypeOnly(specifier, declaration) };
+}
+
+function isTypeOnly(specifier: NodeRecord, declaration: NodeRecord): boolean {
+  return specifier['importKind'] === 'type' || declaration['importKind'] === 'type';
+}
+
+function typeOnlyLocals(sourceCode: SourceCode): ReadonlySet<string> {
+  const found = new Set<string>();
+  for (const declaration of importDeclarations(sourceCode.ast)) {
+    const specifiers = declaration['specifiers'];
+    if (!Array.isArray(specifiers)) continue;
+    for (const specifier of listOf(specifiers)) {
+      if (!isRecord(specifier) || !isTypeOnly(specifier, declaration)) continue;
+      const local = nameOrValueOf(specifier['local']);
+      if (local !== undefined) found.add(local);
+    }
+  }
+  return found;
 }
 
 function nodeRange(value: unknown): readonly [number, number] | undefined {
@@ -116,25 +130,17 @@ function isParameterInitializerScope(scope: Scope, at: unknown): boolean {
   return block['params'].some((parameter: unknown) => rangeContains(parameter, at));
 }
 
-function parameterOwner(sourceCode: SourceCode, at: unknown): NodeRecord | undefined {
-  for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
-    const block: unknown = scope.block;
-    if (isParameterInitializerScope(scope, at) && isFunctionNode(block)) return block;
-  }
-  return undefined;
-}
-
 function shouldSkipVariable(
   scope: Scope,
   variable: Variable,
-  owner: NodeRecord | undefined,
+  at: unknown,
   ignored: ReadonlySet<Variable>,
 ): boolean {
   if (ignored.has(variable)) return true;
   if (!variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return true;
-  const block = asRecord(scope.block);
   return (
-    (block === owner || block === owner?.['body']) &&
+    scope.type === 'function' &&
+    isParameterInitializerScope(scope, at) &&
     !variable.defs.some((entry) => entry.type === 'Parameter')
   );
 }
@@ -145,11 +151,10 @@ function resolvedVariable(
   name: string,
   ignored: ReadonlySet<Variable> = new Set(),
 ): Variable | undefined {
-  const owner = parameterOwner(sourceCode, at);
   for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
     const variable = scope.set.get(name);
     if (variable === undefined) continue;
-    if (!shouldSkipVariable(scope, variable, owner, ignored)) return variable;
+    if (!shouldSkipVariable(scope, variable, at, ignored)) return variable;
   }
   return undefined;
 }
@@ -205,10 +210,11 @@ export function emittedNameAt(
       (variable) => !variable.defs.some((definition) => definition.type === 'Parameter'),
     ),
   );
+  const typeOnly = typeOnlyLocals(sourceCode);
   const state = { hidden: false };
   const local = importedLocal(sourceCode, name, (candidate) => {
+    if (typeOnly.has(candidate)) return false;
     const status = importStatus(sourceCode, call, candidate, ignored);
-    if (status === 'type') return false;
     if (status === 'value') {
       const info = visibleImport(sourceCode, call, candidate);
       if (
