@@ -18,6 +18,7 @@ import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
 import { stuckStep } from './generate-failures.ts';
 import { changedOnBranch, regenerated } from './proposal-generate.ts';
+import type { Regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
@@ -126,6 +127,18 @@ export function removeProblem(paths: readonly string[]): string | undefined {
     : `The director removes no file with these paths: ${named(unsafe)}. Name paths of files from the root of the worktree.`;
 }
 
+function generationStopped(
+  a: ActInput,
+  held: Held,
+  made: Regenerated,
+): Op<Step, StateError> | undefined {
+  if (made.kind === 'broken') return retry(a, held, made.notes.join(' '));
+  if (made.kind === 'stuck') return op('generation-stopped')(async () => stuckStep(made.cause));
+  return made.kind === 'failed'
+    ? op('generation-stopped')(async () => stop('director-commit-failed'))
+    : undefined;
+}
+
 function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-removed')(async (inner) => {
     const paths = input.change.remove ?? [];
@@ -205,7 +218,8 @@ function stagedEdit(
     const { message } = change;
     const beside = earlyGatesStarted(a, held, { path, message });
     const made = await inner.use(regenerated(a, held, { path, files: sources, beside }));
-    if (made.kind === 'stuck') return stuckStep(made.cause);
+    const stopped = generationStopped(a, held, made);
+    if (stopped !== undefined) return inner.use(stopped);
     if (made.kind !== 'done') return stop('director-commit-failed');
     return inner.use(
       commitChecked(a, held, {
@@ -237,7 +251,8 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
     const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
-    if (made.kind === 'stuck') return stuckStep(made.cause);
+    const stopped = generationStopped(a, held, made);
+    if (stopped !== undefined) return inner.use(stopped);
     if (made.kind !== 'done') return stop('director-commit-failed');
     const { written, notes } = made;
     if (written.length === 0) {

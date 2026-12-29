@@ -65,9 +65,7 @@ function stageMarkerOf(marker: ItemMarker): StageMarker {
 }
 
 export function listsNoRedFiles(issueBody: string, planReady: string | undefined): boolean {
-  const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
-  const paths = block.split(/\r?\n/u).filter((line) => line.trim() !== '');
-  if (paths.length > 0) return false;
+  if (redFilesOf(planReady).length > 0) return false;
   const stated = `${planReady ?? ''}\n${issueBody}`;
   return (
     NONE_STATED.test(stated) ||
@@ -75,6 +73,14 @@ export function listsNoRedFiles(issueBody: string, planReady: string | undefined
     RED_LIST_EMPTY.test(stated) ||
     !TEST_FILE.test(issueBody)
   );
+}
+
+export function redFilesOf(planReady: string | undefined): readonly string[] {
+  const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
+  return block
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
 }
 
 function approvedOn(
