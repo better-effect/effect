@@ -86,7 +86,7 @@ describe('render-rules-page command', () => {
     expect(idsOf(committedPage())).toContain('core-mcwa-only');
   });
 
-  it('[RP-19] [regression] the page lists a borrowed root warning with its reason and scopes', () => {
+  it('[RP-19] the page lists a borrowed root warning with its reason and scopes', () => {
     expect(tableLinesOf(committedPage())).toContain(
       '| `local/no-constant-copy` | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |',
     );
