@@ -181,7 +181,7 @@ export const BORROWED_ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'strict-boolean-expressions',
-      goal: 'Borrowed: a condition is a boolean, so an empty string, a zero or a nullable value cannot pick the branch',
+      goal: 'Borrowed: allow nullable booleans and objects in conditions and require explicit checks for strings and numbers',
       severity: 'error',
       needs: 'types',
       fix: 'none',
@@ -190,7 +190,7 @@ export const BORROWED_ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       kind: 'borrowed',
       status: 'built',
       docRow: 'D1 DL-464',
-      what: 'A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness',
+      what: 'A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed',
       how: 'Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`',
     }),
   ),
