@@ -11,7 +11,7 @@ import {
   redFilesOf,
   targetOf,
 } from '../red-scope-plan.ts';
-import type { PlanTarget } from '../red-scope-plan.ts';
+import type { ApprovedPlan, PlanTarget } from '../red-scope-plan.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   EDITED_AT,
@@ -23,6 +23,7 @@ import {
   editedReason,
   pagesOf,
   planReadyComment,
+  planTextComment,
   readerOf,
   verdictComment,
 } from './support/red-scope-plan.ts';
@@ -47,6 +48,31 @@ const SECOND_FILES = ['tools/scripts/b.json', 'docs/c.md'];
 
 const LATER_FILES = ['tools/scripts/later.json'];
 
+const STATING_TEXTS: readonly string[] = [
+  'RED files: none',
+  'RED files: none \t \nThe rest of the plan.',
+  'RED files: none\r\nThe rest of the plan.\r\n',
+  'RED files: none.',
+  'This plan only renames exports. RED files: none.',
+  'Is this a rename? RED files: none. GREEN changes four files.',
+  'RED files: none\n\n<!-- red-files\n-->',
+];
+
+const OTHER_TEXTS: readonly (readonly [string, readonly string[]])[] = [
+  ['RED files: none\n\n<!-- red-files\ntools/scripts/a.json\n-->', FIRST_FILES],
+  ['<!-- red-files\nRED files: none\n-->', ['RED files: none']],
+  ['`RED files: none`', []],
+  ['The check looks for "RED files: none".', []],
+  ['> RED files: none', []],
+  ['red files: none', []],
+  ['**RED files: none**', []],
+  ['- RED files: none', []],
+  ['RED files: none, GREEN files: four', []],
+  ['RED files: none of them is new.', []],
+  ['RED files: none.json', []],
+  ['This plan has RED files: none.', []],
+];
+
 function okValue<Value, Failure>(result: Result<Value, Failure>): Value {
   if (result.kind !== 'ok') assert.fail(`expected ok, got ${result.kind}`);
   return result.value;
@@ -60,12 +86,7 @@ function failureOf<Value>(result: Result<Value, PlanEvidenceError>): PlanEvidenc
 async function approved(
   comments: readonly FakeComment[],
   calls: Call[] = [],
-): Promise<
-  Result<
-    { readonly issue: number; readonly commentId: number; readonly files: readonly string[] },
-    PlanEvidenceError
-  >
-> {
+): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
   return await approvedRedFiles(readerOf(pagesOf(comments, COMMENT_PAGE_SIZE), calls), TARGET);
 }
 
@@ -162,13 +183,49 @@ describe('red-scope-plan: the approved plan', () => {
         planReadyComment(LATER_FILES, { id: 102, association, createdAt: '2026-12-10T04:00:00Z' }),
       ];
       const plan = okValue(await approved(comments));
-      expect(plan).toEqual({ issue: ISSUE, commentId: 101, files: SECOND_FILES });
+      expect(plan).toEqual({
+        issue: ISSUE,
+        commentId: 101,
+        files: SECOND_FILES,
+        noRedFiles: false,
+      });
     }
   });
 
   it('[RSP-11] a verdict with a PLAN READY that has no block gives an empty list (valid)', async () => {
     const plan = okValue(await approved([planReadyComment(undefined), verdictComment()]));
-    expect(plan).toEqual({ issue: ISSUE, commentId: 100, files: [] });
+    expect(plan).toEqual({ issue: ISSUE, commentId: 100, files: [], noRedFiles: false });
+  });
+
+  it('[RSP-24] a plan that says it has no RED files, as a whole line or a whole sentence and with no listed path, is read as such (valid)', async () => {
+    for (const text of STATING_TEXTS) {
+      const plan = okValue(await approved([planTextComment(text), verdictComment()]));
+      expect([text, plan]).toEqual([
+        text,
+        { issue: ISSUE, commentId: 100, files: [], noRedFiles: true },
+      ]);
+    }
+  });
+
+  it('[RSP-25] a plan that lists a path, that has the words in another form, or that follows a plan with the words, is not read as one with no RED files (invalid)', async () => {
+    for (const [text, files] of OTHER_TEXTS) {
+      const plan = okValue(await approved([planTextComment(text), verdictComment()]));
+      expect([text, plan]).toEqual([
+        text,
+        { issue: ISSUE, commentId: 100, files, noRedFiles: false },
+      ]);
+    }
+    const replaced = await approved([
+      planTextComment('RED files: none', { id: 99, createdAt: '2026-12-09T19:10:00Z' }),
+      planReadyComment(undefined),
+      verdictComment(),
+    ]);
+    expect(okValue(replaced)).toEqual({
+      issue: ISSUE,
+      commentId: 100,
+      files: [],
+      noRedFiles: false,
+    });
   });
 
   it('[RSP-12] an APPROVED verdict from a non-collaborator is ignored and the failure names the missing verdict (invalid)', async () => {
@@ -208,6 +265,7 @@ describe('red-scope-plan: the approved plan', () => {
       issue: ISSUE,
       commentId: 100,
       files: FIRST_FILES,
+      noRedFiles: false,
     });
     const onlyForged = await approved([
       planReadyComment(FIRST_FILES, { association: 'NONE' }),
@@ -242,7 +300,12 @@ describe('red-scope-plan: the approved plan', () => {
       planReadyComment(FIRST_FILES, { id: 100, updatedAt: '2026-12-10T03:00:00Z' }),
       verdictComment({ id: 900 }),
     ]);
-    expect(okValue(outcome)).toEqual({ issue: ISSUE, commentId: 100, files: FIRST_FILES });
+    expect(okValue(outcome)).toEqual({
+      issue: ISSUE,
+      commentId: 100,
+      files: FIRST_FILES,
+      noRedFiles: false,
+    });
   });
 
   it('[RSP-17] no PLAN READY before the verdict fails and names it (invalid)', async () => {

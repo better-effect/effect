@@ -9,7 +9,12 @@ import { getJson } from '@better-effect/tools-io/github-io';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
-import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
+import {
+  branchCommits,
+  isOwnerPassFile,
+  ownershipOf,
+  withoutRedPhase,
+} from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
 import { approvedRedFiles, botsOfConfig, targetOf } from './red-scope-plan.ts';
 import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
@@ -18,7 +23,9 @@ import {
   isToolScript,
   stubShapeFindings,
   stubShapeMessage,
+  stubShapeSkipped,
 } from './red-scope-stubs.ts';
+import type { StubShapeFinding } from './red-scope-stubs.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
@@ -238,29 +245,15 @@ interface Refs {
   readonly red: string;
 }
 
-async function greenCommits(
-  cwd: string,
-  fork: string,
-  red: string,
-): Promise<Result<readonly Commit[], GateFailure>> {
-  const commits = await branchCommits(cwd, fork, red);
-  if (commits.kind !== 'ok') return commits;
-  const greens = commits.value.filter((entry) => entry.green).length;
-  if (greens === 0) return ok([]);
-  console.log(`${GREEN_HEADING}${String(greens)}`);
-  return commits;
-}
-
 async function outOfScope(
   cwd: string,
   refs: Refs,
+  commits: readonly Commit[],
 ): Promise<Result<readonly string[], GateFailure>> {
   const { base, fork, red } = refs;
   const changed = await git(cwd, ['diff', '-z', '--no-renames', '--name-only', fork, red, '--']);
   if (changed.kind !== 'ok') return changed;
-  const commits = await greenCommits(cwd, fork, red);
-  if (commits.kind !== 'ok') return commits;
-  const owned = await ownershipOf(cwd, commits.value);
+  const owned = await ownershipOf(cwd, commits.some((entry) => entry.green) ? commits : []);
   if (owned.kind !== 'ok') return owned;
   const remaining = nulPaths(changed.value).filter(
     (file) => !isRedScopePath(file) && !owned.value.greenOnly.has(file),
@@ -337,30 +330,74 @@ function applyPlan(
   return { files: files.filter((file) => !listed.has(file)), issue: plan.value.issue };
 }
 
-async function scopeExit(
-  env: Readonly<Record<string, string | undefined>>,
+function scopeExit(
   red: string,
   files: readonly string[],
-): Promise<number> {
-  if (files.length === 0) return pass(red);
-  const remaining = applyPlan(await lookupPlan(env), files);
+  plan: Result<ApprovedPlan, PlanEvidenceError> | undefined,
+): number {
+  const remaining = plan === undefined ? { files, issue: undefined } : applyPlan(plan, files);
   return remaining.files.length === 0 ? pass(red) : report(red, remaining.files, remaining.issue);
 }
 
-async function stubExit(
+interface Findings {
+  readonly greens: number;
+  readonly files: readonly string[];
+  readonly stubs: readonly StubShapeFinding[];
+}
+
+async function findingsOf(
   cwd: string,
-  fork: string,
-  red: string,
-  scope: number,
-): Promise<Result<number, GateFailure>> {
-  const commits = await branchCommits(cwd, fork, red);
-  if (commits.kind !== 'ok') return commits;
-  const stubs = await stubShapeFindings(cwd, fork, red, commits.value);
+  refs: Refs,
+  commits: readonly Commit[],
+): Promise<Result<Findings, GateFailure>> {
+  const files = await outOfScope(cwd, refs, commits);
+  if (files.kind !== 'ok') return files;
+  const stubs = await stubShapeFindings(cwd, refs.fork, refs.red, commits);
   if (stubs.kind !== 'ok') return stubs;
-  for (const finding of stubs.value) {
+  const greens = commits.filter((entry) => entry.green).length;
+  return ok({ greens, files: files.value, stubs: stubs.value });
+}
+
+function needsPlan(found: Findings, commits: readonly Commit[]): boolean {
+  if (found.files.length > 0) return true;
+  return found.stubs.length > 0 && commits.some((entry) => entry.implementation);
+}
+
+function verdictOf(
+  red: string,
+  found: Findings,
+  plan: Result<ApprovedPlan, PlanEvidenceError> | undefined,
+): number {
+  if (found.greens > 0) console.log(`${GREEN_HEADING}${String(found.greens)}`);
+  const scope = scopeExit(red, found.files, plan);
+  if (found.greens > 0) console.log(stubShapeSkipped(red));
+  for (const finding of found.stubs) {
     for (const line of stubShapeMessage(finding)) console.log(line);
   }
-  return ok(scope === EXIT_PASS && stubs.value.length === 0 ? EXIT_PASS : EXIT_VIOLATION);
+  return scope === EXIT_PASS && found.stubs.length === 0 ? EXIT_PASS : EXIT_VIOLATION;
+}
+
+interface Run {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly refs: Refs;
+}
+
+async function judge(run: Run): Promise<Result<number, GateFailure>> {
+  const { cwd, env, refs } = run;
+  const commits = await branchCommits(cwd, refs.fork, refs.red);
+  if (commits.kind !== 'ok') return commits;
+  const found = await findingsOf(cwd, refs, commits.value);
+  if (found.kind !== 'ok') return found;
+  if (!needsPlan(found.value, commits.value)) {
+    return ok(verdictOf(refs.red, found.value, undefined));
+  }
+  const plan = await lookupPlan(env);
+  if (plan.kind !== 'ok' || !plan.value.noRedFiles) {
+    return ok(verdictOf(refs.red, found.value, plan));
+  }
+  const again = await findingsOf(cwd, refs, withoutRedPhase(commits.value));
+  return again.kind === 'ok' ? ok(verdictOf(refs.red, again.value, plan)) : again;
 }
 
 async function check(
@@ -381,9 +418,7 @@ async function check(
   const base = env[ENV_BASE] ?? DEFAULT_BASE_REF;
   const fork = await mergeBase(cwd, base, red);
   if (fork.kind !== 'ok') return fork;
-  const files = await outOfScope(cwd, { base, fork: fork.value, red });
-  if (files.kind !== 'ok') return files;
-  return stubExit(cwd, fork.value, red, await scopeExit(env, red, files.value));
+  return judge({ cwd, env, refs: { base, fork: fork.value, red } });
 }
 
 export async function main(

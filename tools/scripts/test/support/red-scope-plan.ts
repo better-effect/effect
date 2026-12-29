@@ -114,6 +114,11 @@ export function planReadyComment(
   };
 }
 
+export function planTextComment(text: string, options: CommentOptions = {}): FakeComment {
+  const comment = planReadyComment(undefined, options);
+  return { ...comment, body: `${comment.body}\n\n${text}` };
+}
+
 export function chatterComment(id: number): FakeComment {
   return {
     id,
@@ -141,12 +146,12 @@ export function pagesOf(comments: readonly FakeComment[], size: number): (page: 
 }
 
 async function closeServer(server: Server): Promise<void> {
-  await new Promise<void>((resolve) => {
-    server.closeAllConnections();
-    server.close(() => {
-      resolve();
-    });
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  server.closeAllConnections();
+  server.close(() => {
+    resolve(undefined);
   });
+  await promise;
 }
 
 function answer(
@@ -176,9 +181,11 @@ export async function startGithubFake(
     requests.push({ path: request.url ?? '', authorization: request.headers.authorization });
     answer(comments, options.status ?? 200, request, response);
   });
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  server.listen(0, '127.0.0.1', () => {
+    resolve(undefined);
   });
+  await promise;
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
   return {

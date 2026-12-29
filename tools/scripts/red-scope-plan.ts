@@ -5,6 +5,8 @@ import {
   GITHUB_API_ORIGIN,
   REPOSITORY_PATTERN,
 } from '@better-effect/tools-queue-verdict/queue-verdict';
+import { Parser } from 'commonmark';
+import type { NodeType } from 'commonmark';
 import { parseJson } from '@better-effect/tools-io';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
@@ -13,6 +15,37 @@ export const MAX_COMMENT_PAGES = 20;
 export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
 const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
+const NO_RED_FILES = /(?:^|[.!?][ \t]+)RED files: none(?:\.(?=\s|$)|[ \t]*$)/mu;
+const MASKED_BLOCKS: ReadonlySet<NodeType> = new Set([
+  'block_quote',
+  'code_block',
+  'heading',
+  'html_block',
+  'paragraph',
+]);
+const ESCAPE = /\\[!-/:-@[-`{-~]/u;
+const HTML_COMMENT = /(?<comment><!--[\s\S]*?-->)/u;
+const HTML_TAG =
+  /<(?<closing>\/?)(?<element>[A-Za-z][A-Za-z0-9-]*)(?:\s+[^\s"'=<>`/]+(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>/u;
+const CODE_SPAN = /(?<span>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|`+/u;
+const QUOTE_LINE = /(?<quoteLine>^[ \t]*>)/u;
+const QUOTE_CHARACTER = /(?<mark>["'“”‘’])/u;
+const INLINE_TOKEN = new RegExp(
+  [ESCAPE, HTML_COMMENT, HTML_TAG, CODE_SPAN, QUOTE_LINE, QUOTE_CHARACTER]
+    .map((pattern) => pattern.source)
+    .join('|'),
+  'gmu',
+);
+const QUOTATION_ELEMENTS: ReadonlySet<string> = new Set(['blockquote', 'code', 'pre', 'q']);
+const OPENING_MARKS: ReadonlySet<string> = new Set(['"', "'", '“', '‘']);
+const OPENER_OF: ReadonlyMap<string, string> = new Map([
+  ['"', '"'],
+  ["'", "'"],
+  ['”', '“'],
+  ['’', '‘'],
+]);
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+const QUOTE_MARK = '_';
 const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
 const BRANCH_PATTERN = /^issue-(\d+)$/u;
 const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
@@ -45,6 +78,7 @@ export interface ApprovedPlan {
   readonly issue: number;
   readonly commentId: number;
   readonly files: readonly string[];
+  readonly noRedFiles: boolean;
 }
 
 interface Comment {
@@ -64,6 +98,186 @@ export function redFilesOf(text: string): readonly string[] {
   const block = RED_FILES_BLOCK.exec(text);
   const lines = block?.[1]?.split('\n') ?? [];
   return lines.map((line) => line.trim()).filter((line) => line !== '');
+}
+
+interface OpenQuote {
+  readonly mark: string;
+}
+
+interface QuoteState {
+  readonly marks: OpenQuote[];
+  readonly buffered: { readonly words: string[]; readonly text: string }[];
+}
+
+interface BlockScan {
+  readonly words: string[];
+  readonly quotes: QuoteState;
+  readonly open: string[];
+  quoted: boolean;
+}
+
+const shows = (scan: BlockScan): boolean => !scan.quoted && scan.open.length === 0;
+
+function keep(scan: BlockScan, text: string): void {
+  if (!shows(scan)) return;
+  if (scan.quotes.marks.length > 0) {
+    scan.quotes.buffered.push({ words: scan.words, text });
+  } else {
+    scan.words.push(text);
+  }
+}
+
+function takeMark(scan: BlockScan, match: RegExpExecArray): void {
+  const [mark] = match;
+  const { input, index } = match;
+  const opener = OPENER_OF.get(mark);
+  const depth = scan.quotes.marks.findLastIndex((quote) => quote.mark === opener);
+  const beforeWord = WORD_CHARACTER.test(input.charAt(index + 1));
+  if (depth >= 0 && !((mark === "'" || mark === '’') && beforeWord)) {
+    scan.quotes.marks.splice(depth);
+    if (scan.quotes.marks.length === 0) scan.quotes.buffered.length = 0;
+    keep(scan, QUOTE_MARK);
+    return;
+  }
+  const afterWord = WORD_CHARACTER.test(input.charAt(index - 1));
+  if (OPENING_MARKS.has(mark) && !(mark === "'" && afterWord)) {
+    scan.quotes.marks.push({ mark });
+  }
+  keep(scan, mark);
+}
+
+function takeTag(scan: BlockScan, match: RegExpExecArray): void {
+  const element = match.groups?.['element']?.toLowerCase() ?? '';
+  if (!QUOTATION_ELEMENTS.has(element)) {
+    keep(scan, QUOTE_MARK);
+    return;
+  }
+  const opened = scan.open.lastIndexOf(element);
+  if (match.groups?.['closing'] === '') {
+    keep(scan, QUOTE_MARK);
+    scan.open.push(element);
+  } else if (opened === -1) {
+    keep(scan, QUOTE_MARK);
+  } else {
+    scan.open.splice(opened);
+  }
+}
+
+function takeToken(scan: BlockScan, match: RegExpExecArray): void {
+  const groups = match.groups ?? {};
+  if (groups['quoteLine'] !== undefined) {
+    keep(scan, QUOTE_MARK);
+    scan.quoted = true;
+  } else if (groups['element'] !== undefined) {
+    takeTag(scan, match);
+  } else if (groups['comment'] !== undefined || groups['span'] !== undefined) {
+    keep(scan, QUOTE_MARK);
+  } else if (groups['mark'] !== undefined) {
+    takeMark(scan, match);
+  } else {
+    keep(scan, match[0]);
+  }
+}
+
+function ownInlineWordsOf(source: string, open: string[], quotes: QuoteState): string[] {
+  const scan: BlockScan = { words: [], quotes, open, quoted: false };
+  let end = 0;
+  for (const match of source.matchAll(INLINE_TOKEN)) {
+    keep(scan, source.slice(end, match.index));
+    takeToken(scan, match);
+    end = match.index + match[0].length;
+  }
+  keep(scan, source.slice(end));
+  return scan.words;
+}
+
+function ownBlockWordsOf(
+  type: NodeType,
+  info: string | null,
+  literal: string | null,
+  source: string,
+  open: string[],
+  quotes: QuoteState,
+): string[] {
+  if (type === 'block_quote') return [QUOTE_MARK];
+  if (type === 'code_block') {
+    return info !== null && open.length === 0
+      ? [QUOTE_MARK, ownWordsOf(literal ?? ''), QUOTE_MARK]
+      : [QUOTE_MARK];
+  }
+  return ownInlineWordsOf(source, open, quotes);
+}
+
+function ownWordsOf(markdown: string): string {
+  const masked = maskReferenceDefinitions(markdown);
+  const sourceLines = masked.split('\n');
+  const lines: string[][][] = sourceLines.map((line) => [[line]]);
+  const open: string[] = [];
+  const quotes: QuoteState = { marks: [], buffered: [] };
+  const walker = new Parser().parse(masked).walker();
+  for (let step = walker.next(); step !== null; step = walker.next()) {
+    const { node, entering } = step;
+    if (!entering || !MASKED_BLOCKS.has(node.type)) continue;
+    const [[start, column], [end]] = node.sourcepos;
+    const [head = '', ...tail] = sourceLines.slice(start - 1, end);
+    if (node.type === 'block_quote') walker.resumeAt(node, false);
+    const source = [head.slice(column - 1), ...tail].join('\n');
+    const words = ownBlockWordsOf(node.type, node.info, node.literal, source, open, quotes);
+    lines.fill([[]], start - 1, end);
+    lines[start - 1] = [[head.slice(0, column - 1)], words];
+  }
+  for (const { words, text } of quotes.buffered) words.push(text);
+  return lines.map((line) => line.flatMap((part) => part).join('')).join('\n');
+}
+
+interface Fence {
+  readonly mark: string;
+  readonly size: number;
+}
+
+function fenceMarkOf(line: string): string | undefined {
+  return /^[ ]{0,3}(?<mark>`{3,}|~{3,})/u.exec(line)?.groups?.['mark'];
+}
+
+function closesFence(mark: string | undefined, fence: Fence): boolean {
+  return mark?.startsWith(fence.mark.slice(0, 1).repeat(fence.size)) ?? false;
+}
+
+function referenceDefinitionContinues(line: string | undefined): boolean {
+  return line !== undefined && /^[ \t]+\S/u.test(line);
+}
+
+function isReferenceDefinition(line: string): boolean {
+  return /^[ ]{0,3}\[[^\]\n]+\]:/u.test(line);
+}
+
+function maskReferenceDefinitions(markdown: string): string {
+  const lines = markdown.split('\n');
+  let fence: Fence | undefined;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    const fenceLine = fenceMarkOf(line);
+    if (fence !== undefined) {
+      if (closesFence(fenceLine, fence)) fence = undefined;
+      continue;
+    }
+    if (fenceLine !== undefined) {
+      fence = { mark: fenceLine, size: fenceLine.length };
+      continue;
+    }
+    if (!isReferenceDefinition(line)) continue;
+    lines[index] = '';
+    if (referenceDefinitionContinues(lines[index + 1])) {
+      index += 1;
+      lines[index] = '';
+    }
+  }
+  return lines.join('\n');
+}
+
+function statesNoRedFiles(text: string): boolean {
+  if (redFilesOf(text).length > 0) return false;
+  return NO_RED_FILES.test(ownWordsOf(text.replaceAll(/\r\n?/gu, '\n')));
 }
 
 function issueNumbersOf(body: string): readonly number[] {
@@ -175,7 +389,7 @@ function newestPlanBefore(comments: readonly Comment[], verdict: Comment): Comme
   return comments
     .filter(
       (comment) =>
-        PLAN_READY_START.test(comment.body.trimStart()) && comment.created <= verdict.created,
+        PLAN_READY_START.test(comment.body.trimStart()) && newestFirst(comment, verdict) > 0,
     )
     .toSorted(newestFirst)[0];
 }
@@ -200,5 +414,10 @@ export async function approvedRedFiles(
       `plan comment ${String(plan.id)} was edited at ${plan.updatedAt}, after the approving verdict at ${verdict.createdAt}`,
     );
   }
-  return ok({ issue: target.issue, commentId: plan.id, files: redFilesOf(plan.body) });
+  return ok({
+    issue: target.issue,
+    commentId: plan.id,
+    files: redFilesOf(plan.body),
+    noRedFiles: statesNoRedFiles(plan.body),
+  });
 }

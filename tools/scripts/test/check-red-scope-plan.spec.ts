@@ -3,19 +3,33 @@ import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { main } from '../check-red-scope.ts';
 import {
+  RED_SPEC,
+  commit,
   expectEnding,
   linesOf,
   makeRepo,
   remove,
   removeTempDirs,
 } from '@better-effect/tools-test-support/pr-frozen';
-import type { ProcessResult, Repo, Variables } from '@better-effect/tools-test-support/pr-frozen';
-import { HINT_LINE, headerLine, listedFiles, passedLine } from './support/red-scope.ts';
+import type {
+  Files,
+  ProcessResult,
+  Repo,
+  Variables,
+} from '@better-effect/tools-test-support/pr-frozen';
+import {
+  HINT_LINE,
+  headerLine,
+  listedFiles,
+  passedLine,
+  skippedLine,
+} from './support/red-scope.ts';
 import {
   EDITED_AT,
   ISSUE,
   LISTED_JSON,
   NOTE_PREFIX,
+  REPOSITORY,
   TOKEN,
   UNLISTED_JSON,
   VERDICT_AT,
@@ -25,6 +39,7 @@ import {
   gateVariables,
   listText,
   planReadyComment,
+  planTextComment,
   startGithubFake,
   unlistedLine,
   verdictComment,
@@ -81,6 +96,46 @@ const handEditRepo = makeRepo({
 });
 
 const DELETE_SHA = remove(handEditRepo.cwd, 'delete', [DELETED_FILE]);
+
+const STATEMENT = 'RED files: none';
+
+const NO_RED_PLAN: readonly FakeComment[] = [planTextComment(STATEMENT), verdictComment()];
+
+const COMMENTS_PATH = `/repos/${REPOSITORY}/issues/${String(ISSUE)}/comments?per_page=100&page=1`;
+
+const CORE_OP = 'packages/core/src/op.ts';
+
+const OP_BEFORE = 'export function op(a: number): number {\n  return a + 1;\n}\n';
+
+const OP_AFTER = 'export function op(a: number): number {\n  return a + 2;\n}\n';
+
+const STUB_FINDING: readonly string[] = [
+  `red-scope: ${CORE_OP}:1 holds logic in a RED stub.`,
+  'Fix: replace the body with the stub. GREEN writes the logic.',
+  '  export function op(a: number): number { return notImplemented(); }',
+  'Guide: ai-sdlc/repository/knowledge/stubs.md',
+];
+
+const RENAME_NOTES = 'docs/rename.md';
+
+const SHARED_NOTES = 'docs/shared.md';
+
+const REPAIR_NOTES = 'docs/repair.md';
+
+function branchOf(steps: readonly (readonly [string, Files])[]): Repo {
+  const repo = makeRepo({ base: { [CORE_OP]: OP_BEFORE } });
+  const shas = steps.map(([subject, files]) => commit(repo.cwd, subject, files));
+  return { ...repo, redSha: shas.at(-1) ?? repo.redSha };
+}
+
+const renameRepo = branchOf([
+  ['refactor(core): rename', { [CORE_OP]: OP_AFTER }],
+  ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+]);
+
+function stubsNotCheckedLine(sha: string): string {
+  return `red-scope: the stub shape is not checked: the branch has GREEN commits before ${sha.slice(0, 8)}.`;
+}
 
 async function runRedScope(repo: Repo, variables: Variables): Promise<ProcessResult> {
   const start = capture.lines.length;
@@ -276,5 +331,140 @@ describe('check-red-scope reads the approved red-files list (DL-423)', () => {
     const outcome = await gate(twoAppendsRepo, APPROVED_PLAN, `Closes #${String(ISSUE)}\n`);
     expectEnding(outcome, 0, 'no RED-SHA line: RED scope is not checked');
     expect(outcome.requests).toEqual([]);
+  });
+});
+
+describe('check-red-scope under an approved plan with no RED files (DL-423)', () => {
+  it('[RSG-17] a refactor commit that changes source before the first test commit counts as GREEN, and the plan is read once (valid)', async () => {
+    const outcome = await gate(renameRepo, NO_RED_PLAN);
+    expect(outcome.status).toBe(0);
+    expect(outcome.lines).toStrictEqual([
+      skippedLine(1),
+      passedLine(renameRepo.redSha),
+      stubsNotCheckedLine(renameRepo.redSha),
+    ]);
+    expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
+  });
+
+  it('[RSG-18] files outside RED scope that only implementation commits changed are not listed, and each such commit is counted (valid)', async () => {
+    const repo = branchOf([
+      ['refactor(core): rename', { [CORE_OP]: OP_AFTER, [RENAME_NOTES]: 'rename\n' }],
+      ['docs(core): describe the rename', { [SHARED_NOTES]: 'shared\n' }],
+      ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(0);
+    expect(outcome.lines).toStrictEqual([
+      skippedLine(2),
+      passedLine(repo.redSha),
+      stubsNotCheckedLine(repo.redSha),
+    ]);
+  });
+
+  it('[RSG-19] files outside RED scope that the test commit changed are listed, also one that the refactor commit changed before (invalid)', async () => {
+    const repo = branchOf([
+      [
+        'refactor(core): rename',
+        { [CORE_OP]: OP_AFTER, [RENAME_NOTES]: 'rename\n', [SHARED_NOTES]: 'shared\n' },
+      ],
+      ['test(core): repair', { [SHARED_NOTES]: 'shared repair\n', [REPAIR_NOTES]: 'repair\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(1);
+    expect(listedFiles(outcome)).toStrictEqual([REPAIR_NOTES, SHARED_NOTES]);
+    expect(outcome.lines).toContain(headerLine(repo.redSha));
+    expect(outcome.lines).toContain(skippedLine(1));
+    expect(outcome.lines).toContain(stubsNotCheckedLine(repo.redSha));
+  });
+
+  it('[RSG-20] [regression] a plan without the statement, or with the statement and a listed RED file, keeps the stub findings (invalid)', async () => {
+    const listing = planTextComment(`${STATEMENT}\n\n<!-- red-files\n${RED_SPEC}\n-->`);
+    for (const comments of [EMPTY_PLAN, [listing, verdictComment()]]) {
+      const outcome = await gate(renameRepo, comments);
+      expect(outcome.status).toBe(1);
+      expect(outcome.lines).toStrictEqual([passedLine(renameRepo.redSha), ...STUB_FINDING]);
+    }
+  });
+
+  it('[RSG-21] [regression] logic that a test commit adds is reported with no request when the branch has no implementation commit (invalid)', async () => {
+    const repo = branchOf([['test(core): repair', { [CORE_OP]: OP_AFTER }]]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(1);
+    expect(outcome.lines).toStrictEqual([passedLine(repo.redSha), ...STUB_FINDING]);
+    expect(outcome.requests).toStrictEqual([]);
+  });
+
+  it('[RSG-22] a plan that cannot be read gives the note with the cause and keeps the stub findings (exceptional)', async () => {
+    const outcome = await gate(renameRepo, NO_RED_PLAN, undefined, {}, { status: 500 });
+    expect(outcome.status).toBe(1);
+    expect(noteOf(outcome).replace(/127\.0\.0\.1:\d+/u, 'host')).toBe(
+      `${NOTE_PREFIX}GET http://host${COMMENTS_PATH}: HTTP 500`,
+    );
+    expect(outcome.lines.slice(-STUB_FINDING.length)).toStrictEqual(STUB_FINDING);
+    expect(outcome.lines).not.toContain(skippedLine(1));
+    expect(outcome.output).not.toContain(TOKEN);
+  });
+
+  it('[RSG-23] a plan comment edited after the verdict gives the edit note and keeps the stub findings (invalid)', async () => {
+    const outcome = await gate(renameRepo, [
+      planTextComment(STATEMENT, { id: 100, updatedAt: EDITED_AT }),
+      verdictComment({ id: 900 }),
+    ]);
+    expect(outcome.status).toBe(1);
+    expect(noteOf(outcome)).toBe(`${NOTE_PREFIX}${editedReason(100, EDITED_AT, VERDICT_AT)}`);
+    expect(outcome.lines.slice(-STUB_FINDING.length)).toStrictEqual(STUB_FINDING);
+    expect(outcome.lines).not.toContain(skippedLine(1));
+  });
+
+  it('[RSG-24] [regression] a branch with no finding makes no request, with the implementation commit after or before the first test commit (valid)', async () => {
+    const greenAfterRed = branchOf([
+      ['test(core): op red', { [RED_SPEC]: 'red again\n' }],
+      ['refactor(core): rename', { [CORE_OP]: OP_AFTER, [RENAME_NOTES]: 'rename\n' }],
+      ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+    ]);
+    const after = await gate(greenAfterRed, NO_RED_PLAN);
+    expect(after.status).toBe(0);
+    expect(after.lines).toStrictEqual([
+      skippedLine(1),
+      passedLine(greenAfterRed.redSha),
+      stubsNotCheckedLine(greenAfterRed.redSha),
+    ]);
+    expect(after.requests).toStrictEqual([]);
+
+    const nothingFound = branchOf([
+      ['refactor(core): move a case', { [RED_SPEC]: 'moved\n' }],
+      ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+    ]);
+    const before = await gate(nothingFound, NO_RED_PLAN);
+    expect(before.status).toBe(0);
+    expect(before.lines).toStrictEqual([passedLine(nothingFound.redSha)]);
+    expect(before.requests).toStrictEqual([]);
+  });
+
+  it('[RSG-25] a file outside RED scope that only the refactor commit changed is not listed when there is no stub finding, and the plan is read once (valid)', async () => {
+    const repo = branchOf([
+      ['refactor(core): rename', { [RENAME_NOTES]: 'rename\n' }],
+      ['test(core): repair', { [RED_SPEC]: 'repair a\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(0);
+    expect(outcome.lines).toStrictEqual([
+      skippedLine(1),
+      passedLine(repo.redSha),
+      stubsNotCheckedLine(repo.redSha),
+    ]);
+    expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
+  });
+
+  it('[RSG-26] with no stub finding, only the files outside RED scope that the test commit changed are listed, and the plan is read once (invalid)', async () => {
+    const repo = branchOf([
+      ['refactor(core): rename', { [RENAME_NOTES]: 'rename\n', [SHARED_NOTES]: 'shared\n' }],
+      ['test(core): repair', { [SHARED_NOTES]: 'shared repair\n', [REPAIR_NOTES]: 'repair\n' }],
+    ]);
+    const outcome = await gate(repo, NO_RED_PLAN);
+    expect(outcome.status).toBe(1);
+    expect(listedFiles(outcome)).toStrictEqual([REPAIR_NOTES, SHARED_NOTES]);
+    expect(outcome.lines).toContain(skippedLine(1));
+    expect(outcome.requests).toStrictEqual([COMMENTS_PATH]);
   });
 });
