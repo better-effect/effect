@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T013951Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 9 of the research: G04 (lint rule scaffold, 80 pairs) gets its group comment, one lint issue, one dedup issue and a new group table. G02 and G19 stay open for later batches. No repository change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g04.md"
+    },
+    {
+      "kind": "file-issue",
+      "id": "lint",
+      "title": "feat(lint): local/no-inline-option-schema reports a rule option schema declared again (#2812 G04)",
+      "bodyFile": "bodies/g04-lint.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup",
+      "title": "refactor(lint): share the rule option schemas and the registry setup (#2812 G04)",
+      "bodyFile": "bodies/g04-dedup.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
