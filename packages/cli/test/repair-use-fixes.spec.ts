@@ -172,6 +172,16 @@ const widenKeys = (errors: string, deps: string): string | undefined =>
 const widenedSpec = (errors: string, deps: string): string =>
   `op<{ ${errors}: Lost | ${OPERAND_ERROR}; ${deps}: { log: object } & ${OPERAND_DEPS} }>('main')`;
 
+const ALL_KEYS: readonly KeyPair[] = [['errors', 'deps'], ...QUOTED_KEYS, ...COMPUTED_KEYS];
+
+const formsWithoutType = (key: string): readonly string[] => [
+  `set ${key}(value: Lost)`,
+  `${key}(): Lost`,
+  `${key}?(): Lost`,
+  `get ${key}()`,
+  key,
+];
+
 describe('widenSpecsForUses', () => {
   it('[UF-01] an error item widens errors with the type of the argument', () => {
     const written = widen(ERROR_SOURCE, ["load('x')", 'error', 'NotFound']) ?? '';
@@ -351,5 +361,47 @@ describe('widenSpecsForUses', () => {
     expect(written).toContain(
       `op<{ "error": Lost; errors: ${OPERAND_ERROR}; deps: ${OPERAND_DEPS} }>('main')`,
     );
+  });
+
+  it('[UF-5186-6] the type of a getter is widened in place', () => {
+    for (const [errors, deps] of ALL_KEYS) {
+      const members = `get ${errors}(): never; get ${deps}(): {}`;
+      const written = widen(keyed(members), ...BOTH_ITEMS) ?? '';
+      expect(written).toContain(
+        `op<{ get ${errors}(): ${OPERAND_ERROR}; get ${deps}(): ${OPERAND_DEPS} }>('main')`,
+      );
+      expect(parseErrors(written)).toStrictEqual([]);
+      expect(widen(written, ...BOTH_ITEMS)).toBeUndefined();
+    }
+  });
+
+  it('[UF-5186-7] a getter is widened beside its setter, and the setter stays as written', () => {
+    for (const [errors, deps] of ALL_KEYS) {
+      const setErrors = `set ${errors}(value: Lost)`;
+      const setDeps = `set ${deps}(value: object)`;
+      const members = `get ${errors}(): Lost; ${setErrors}; ${setDeps}; get ${deps}(): object`;
+      const written = widen(keyed(members), ...BOTH_ITEMS) ?? '';
+      expect(written).toContain(
+        `op<{ get ${errors}(): Lost | ${OPERAND_ERROR}; ${setErrors}; ${setDeps}; get ${deps}(): object & ${OPERAND_DEPS} }>('main')`,
+      );
+      expect(parseErrors(written)).toStrictEqual([]);
+      expect(widen(written, ...BOTH_ITEMS)).toBeUndefined();
+    }
+  });
+
+  it('[UF-5186-8] a spec whose asked member has no value type is left alone', () => {
+    const members = ALL_KEYS.flat().flatMap((key) => formsWithoutType(key));
+    const results = members.map((member) => widen(keyed(member), ...BOTH_ITEMS));
+    expect(new Set(results)).toStrictEqual(new Set([undefined]));
+  });
+
+  it('[UF-5186-9] [regression] a method that no item asks for stops nothing', () => {
+    for (const [errors, deps] of ALL_KEYS) {
+      const members = `${errors}(): Lost; ${deps}: { log: object }`;
+      const written = widen(keyed(members), ["load('x')", 'dep', 'db']) ?? '';
+      expect(written).toContain(
+        `op<{ ${errors}(): Lost; ${deps}: { log: object } & ${OPERAND_DEPS} }>('main')`,
+      );
+    }
   });
 });
