@@ -34,6 +34,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run tools:doc-pages --output-style=static -- --package kernel',
       'pnpm run gen:kit-reexports',
       'pnpm nx run tools:rules-page',
+      'pnpm nx run cli:effect-deny-bundle',
     ]);
     expect(
       generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
@@ -134,5 +135,24 @@ describe('the generators key of the config: unit tests generated from this BDD d
     expect(pagesOf('docs/rules/lint-rules.md', 'docs/architecture/arc42/index.md')).toStrictEqual(
       [],
     );
+  });
+
+  it('[CGN-10] a cli, a core and a kernel source and the cli project file start the bundle of the repository config, and a schedule source and a cli test do not (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const bundled = (file: string): readonly string[] =>
+      generatorRunsOf(generators, [file])
+        .filter((run) => [run.writes].flat().includes('tools/gates/effect-deny.mjs'))
+        .map((run) => run.command.join(' '));
+    const command = ['pnpm nx run cli:effect-deny-bundle'];
+    const expected: readonly [string, readonly string[]][] = [
+      ['packages/cli/src/exit-codes.ts', command],
+      ['packages/core/src/result.ts', command],
+      ['packages/kernel/src/scope.ts', command],
+      ['packages/cli/project.json', command],
+      ['packages/schedule/src/index.ts', []],
+      ['packages/cli/test/exit-codes.spec.ts', []],
+    ];
+    expect(expected.map(([file]) => [file, bundled(file)])).toStrictEqual(expected);
   });
 });
