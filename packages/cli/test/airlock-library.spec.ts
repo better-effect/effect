@@ -521,6 +521,13 @@ describe('airlock library', () => {
     expect(record(world).notes).toContain(
       'init: run the package manager install to link @acme/airlocks',
     );
+    expect(
+      JSON.parse(world.files.get(inSrc('libs/airlocks/package.json')) ?? 'null'),
+    ).toStrictEqual(LIBRARY_MANIFEST);
+    expect(JSON.parse(world.files.get(inSrc('apps/api/package.json')) ?? 'null')).toStrictEqual({
+      name: '@acme/api',
+      dependencies: { '@acme/airlocks': 'workspace:*' },
+    });
   });
 
   it('[ALB-13] [regression] no airlock import creates no library', async () => {
