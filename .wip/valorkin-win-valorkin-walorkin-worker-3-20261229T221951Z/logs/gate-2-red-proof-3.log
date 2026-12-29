@@ -1,0 +1,107 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T22:32:00.370Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-1241/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 3,
+    "failedFiles": 1,
+    "tests": 24,
+    "failedTests": 1,
+    "passedTests": 23,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 735,
+    "build": 185,
+    "tests": 550
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/lint/catalogue-fix-format-repo.spec.ts :: strict-boolean-expressions preset > [SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message
+
+repro:
+
+```bash
+pnpm exec rstest 'test/lint/catalogue-fix-format-repo.spec.ts' --testNamePattern 'strict-boolean-expressions preset > \[SBP-04\] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/lint/catalogue-fix-format-repo.spec.ts",
+  "project": "rstest",
+  "fullName": "strict-boolean-expressions preset > [SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { …(12) } to match object { kind: 'borrowed', …(6) }\n(6 matching properties omitted from actual)",
+      "topFrame": {
+        "file": "test/lint/catalogue-fix-format-repo.spec.ts",
+        "line": 31,
+        "column": 17,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/lint/catalogue-fix-format-repo.spec.ts",
+      "line": 31
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+@@ -1,7 +1,7 @@
+  {
+-   "engine": "l2",
++   "engine": "L2",
+    "fix": "none",
+    "kind": "borrowed",
+    "needs": "types",
+    "presets": [
+      "strict-type-checked",
+```
+
+codeFrame (error 1):
+
+```text
+29 |   it('[SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message', () => {
+30 |     const row = rowOf(RULE_NAME);
+31 |     expect(row).toMatchObject({
+   |                 ^
+32 |       kind: 'borrowed',
+33 |       status: 'built',
+```
+
