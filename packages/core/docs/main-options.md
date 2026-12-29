@@ -10,7 +10,9 @@ export interface MainOptions<A, E, R> {
     readonly report?: false | ((result: Result<A, E>) => void);
     readonly onShutdown?: () => void | PromiseLike<void>;
     readonly exitTimeout?: number;
-    readonly signals?: readonly MainSignal[];
+    readonly signals?: readonly MainSignal[] | {
+        readonly once: readonly MainSignal[];
+    };
 }
 ```
 
