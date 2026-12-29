@@ -9,6 +9,10 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": [
+        { "projects": ["core"], "target": "build" },
+        { "projects": ["packages/*"], "target": "build" }
+      ],
       "inputs": [
         "default",
         "^production",

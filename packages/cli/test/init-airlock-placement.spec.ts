@@ -597,4 +597,33 @@ describe('airlock placement', () => {
       ).toMatchObject({ name, isLinked: true });
     }
   });
+
+  it('[APL-30] [regression] a covered existing package links by its own name and an invalid name only turns linking off', () => {
+    const placementOf = (name: string | undefined): AirlockPlacement =>
+      chooseAirlockPlacement(
+        facts({
+          patterns: ['libs/*', 'tools/*'],
+          packages: [{ folder: 'tools/airlocks', name, isApp: false }],
+        }),
+      );
+    const linked = placementOf('@team/doors');
+    expect(linked).toStrictEqual({
+      kind: 'library',
+      folder: 'tools/airlocks',
+      moduleFolder: 'tools/airlocks/src',
+      policiesFile: 'tools/airlocks/src/policies.ts',
+      evidence: 'an existing airlocks package',
+      name: '@team/doors',
+      isLinked: true,
+      packages: [{ folder: 'tools/airlocks', name: '@team/doors', isApp: false }],
+    });
+    for (const name of [undefined, '.hidden']) {
+      expect(placementOf(name), String(name)).toStrictEqual({
+        ...linked,
+        name: undefined,
+        isLinked: false,
+        packages: [{ folder: 'tools/airlocks', name, isApp: false }],
+      });
+    }
+  });
 });

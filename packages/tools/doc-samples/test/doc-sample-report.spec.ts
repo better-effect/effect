@@ -1,12 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import type { DocSample, SampleProblem } from '../doc-sample-model.ts';
+import type { DocSample, SampleProblem } from '../src/doc-sample-model.ts';
 import {
   formatProblem,
   resultProblem,
   sortProblems,
   summaryLine,
   tscProblems,
-} from '../doc-sample-report.ts';
+} from '../src/doc-sample-report.ts';
 
 const PAGE = 'packages/alpha/docs/page.md';
 const NETWORK_LINE = 'doc-sample-guard: network connection refused (fetch)';
