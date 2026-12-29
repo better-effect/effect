@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T091223Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "list-the-files",
+  "summary": "Reproduced the empty-object error and verified a three-line template fix for package imports. Both kit renderings still require #376. Record the evidence and dependency before plan review.",
+  "cause": "Criterion 2 requires both import styles to compile against real packages. On origin/main both kit layouts import wire and Wiring from the unexported @better-effect/kit root (TS2307). Open #376 owns the subpath correction in packages/cli/src/templates/imports.ts.",
+  "verification": "On 6b28bb517df7a9689b0dcb6b074afb3814ff59e0, inputs/test-runs/r1-1-app-layout-wiring.spec.ts.log shows TS2307 in both kit layouts. inputs/linked-issues/376.md names the shared writer, and packages/kit/package.json exports ./wire only for wire. The first package fixture lacked noPropertyAccessFromIndexSignature. Extending tsconfig.base.json isolated the error. inputs/test-report-r2.md and inputs/test-runs/r2-1-app-layout-wiring.spec.ts.log show 1 of 3 failed on main, ALW-01, with @typescript-eslint/no-generated-empty-object-type in kept/src/deps.ts:7:35. inputs/test-report-r2-6.md shows 3 of 3 passed with a frozen empty factory map and Wiring<typeof factories>. inputs/target-runs/r2-2-tools-changed-lint.log shows 2 files, zero findings. r2-3-cli-typecheck.log exited 0, r2-4-cli-test.log passed 2643 tests and r2-5-tools-repo-checks-test.log passed 797. inputs/plan-base-check.txt exited 1 because the original issue lacks Base. No full pnpm check or kit pass claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/kit-dependency.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 376
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/decisions/model-decisions.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
