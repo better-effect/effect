@@ -72,6 +72,57 @@ const valid: ValidCase[] = [
     ),
     filename: FILENAME,
   },
+  {
+    name: '[migrate-cli][MC-12] [regression] a parameter hides the imported Command',
+    code: lines(
+      "import { Command } from 'effect/cli';",
+      'function build(Command: { make(label: string): string }): string {',
+      "  return Command.make('app');",
+      '}',
+    ),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-12] [regression] a block var hides the imported Command',
+    code: lines(
+      "import { Command } from 'effect/cli';",
+      'function wrap(): string {',
+      '  {',
+      '    var Command = { make: (label: string) => label };',
+      "    return Command.make('app');",
+      '  }',
+      '}',
+    ),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-12] [regression] an enum hides the imported Command',
+    code: lines(
+      "import { Command } from 'effect/cli';",
+      'function wrap(): string {',
+      '  enum Command {',
+      "    make = 'make',",
+      '  }',
+      "  return Command.make('app');",
+      '}',
+    ),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-12] [regression] a namespace hides the imported Command',
+    code: lines(
+      "import { Command } from 'effect/cli';",
+      'function wrap(): string {',
+      '  namespace Command {',
+      '    export function make(label: string): string {',
+      '      return label;',
+      '    }',
+      '  }',
+      "  return Command.make('app');",
+      '}',
+    ),
+    filename: FILENAME,
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -265,6 +316,55 @@ const invalid: InvalidCase[] = [
       '}',
       'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
       "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  unsupported(
+    '[migrate-cli][MC-16] an enum named defineCommand keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, "enum defineCommand { A = 'a' }", LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a namespace named defineCommand keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'namespace defineCommand { export const make = 1; }', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a var named defineCommand keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, '{', '  var defineCommand = 1;', '}', LEAF),
+  ),
+  {
+    name: '[migrate-cli][MC-16] [regression] a parameter named defineCommand still rewrites the command',
+    code: lines(CLI_IMPORT, 'function wrap(defineCommand: unknown): void {}', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function wrap(defineCommand: unknown): void {}',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-16] a free read of the proposed handler name gets a fresh name',
+    code: lines(
+      CLI_IMPORT,
+      'function show(): unknown {',
+      '  return appHandler;',
+      '}',
+      "const app = Command.make('app', {}, () => {});",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function show(): unknown {',
+      '  return appHandler;',
+      '}',
+      'const appHandler2 = () => {};',
+      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler2({ }), { deps }) });",
     ),
   },
   unsupported(
