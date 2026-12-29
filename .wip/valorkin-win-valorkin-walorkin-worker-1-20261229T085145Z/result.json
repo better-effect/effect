@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261229T085145Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 4: one critical finding and two notes. A second change of answer.json during the new targeted pass is lost: a worker that is added back is dropped, and a model that is changed back stays on the slot. A throwaway run shows both, and its control case passes. The round 3 finding is addressed in the plan.",
+  "verification": "Representative run: inputs/test-report-r1.md, team-pass-overlap.spec.ts at 8fc94d74 with a patch that rebuilds only the targeted pass of the plan: exit code 1, 3 tests, 2 failed, the control passed. Compatibility with existing users: read the current callers and readers in loop-work.ts, reload-team.ts, loop-finish.ts, loop-wake.ts, claim-first.ts, start-retry.ts, holds.ts, wiring-deps.ts, wiring-finish.ts, wiring-start-beat.ts, jobs.ts, sessions.ts, session-place.ts, team-change.ts, stop-now.ts, core.ts and core-guard.ts. inputs/plan-base-check.txt: exit code 0, no listed file changed since bbfb54db. inputs/changed-lint.txt: exit code 1, nine findings on main, each with a conversion in the plan. Not confirmed: the test counts, typechecks and lint run of the planner, because inputs/plan-proof.md says none and the full proof was not rebuilt.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
