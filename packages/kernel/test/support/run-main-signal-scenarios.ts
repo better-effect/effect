@@ -47,14 +47,18 @@ export function signalScenarios(
       Reflect.apply(runMain, undefined, [app, { signals, report }]);
     },
     'signal-partial': (argument) => {
+      const other = (): void => {};
+      process.on('SIGINT', other);
       const names: MainSignal[] = ['SIGINT', 'SIGTERM'];
       Object.defineProperty(names, 1, { get: () => panic(new Error('signals-marker')) });
       const once: Readonly<Record<string, unknown>> = {
         throwing: names,
-        invalid: ['SIGINT', 'fake'],
+        invalid: ['SIGINT', 'toString'],
         'not-array': null,
       };
       Reflect.apply(runMain, undefined, [instantOp, { signals: { once: once[argument] } }]);
+      emit({ event: 'released', listeners: listeners() });
+      process.off('SIGINT', other);
     },
   };
 }

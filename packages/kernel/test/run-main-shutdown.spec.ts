@@ -55,7 +55,10 @@ describe('runMain signals and shutdown', () => {
       const run = runScenario('signal-partial', argument);
       expect(run.status).toBe(1);
       expect(run.printed.map((text) => text.split('\n')[0])).toStrictEqual([firstLine]);
-      expect(run.names).toStrictEqual(['exit']);
+      expect(run.names).toStrictEqual(['released', 'exit']);
+      expect(eventsNamed(run, 'released')).toStrictEqual([
+        { event: 'released', listeners: { ...NONE, SIGINT: 1 } },
+      ]);
       expect(eventsNamed(run, 'exit')[0]?.['listeners']).toStrictEqual(NONE);
     });
   }
