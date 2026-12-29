@@ -7,6 +7,7 @@ const FILENAME = 'src/sample.ts';
 const COMMAND_IMPORT = "import { Command } from 'effect/cli';";
 const FLAG_IMPORT = "import { Command, Flag } from 'effect/cli';";
 const ARGUMENT_IMPORT = "import { Argument, Command } from 'effect/cli';";
+const NODE_IMPORT = "import { NodeRuntime } from '@effect/platform-node';";
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -170,6 +171,82 @@ const invalid: readonly InvalidCase[] = [
       ARGUMENT_IMPORT,
       "const target = Argument.String('target').pipe(Argument.withDefault(1));",
       "const app = Command.make('app', { target }, ({ target }) => { open(target); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] an empty command name keeps the tree',
+    "''",
+    lines(COMMAND_IMPORT, "const app = Command.make('', {}, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] an empty flag name keeps the tree',
+    "''",
+    lines(
+      FLAG_IMPORT,
+      "const token = Flag.String('');",
+      "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] an extra flag argument keeps the tree',
+    'extra',
+    lines(
+      FLAG_IMPORT,
+      "const token = Flag.String('token', extra);",
+      "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] a sparse literal list keeps the tree',
+    "['fast',,'safe']",
+    lines(
+      FLAG_IMPORT,
+      "const mode = Flag.Literals('mode', ['fast',,'safe']);",
+      "const app = Command.make('app', { mode }, ({ mode }) => { pick(mode); });",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] an empty subcommand list keeps the tree',
+    '[]',
+    lines(COMMAND_IMPORT, "const app = Command.make('app').pipe(Command.withSubcommands([]));"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] a missing version option keeps the tree',
+    'Command.run',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'Command.run(app).pipe(NodeRuntime.runMain);',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] a repeated version option keeps the tree',
+    "version: '2.0.0'",
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "Command.run(app, { version: '1.0.0', version: '2.0.0' }).pipe(NodeRuntime.runMain);",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] a numeric version option keeps the tree',
+    'version: 1',
+    lines(
+      NODE_IMPORT,
+      COMMAND_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'Command.run(app, { version: 1 }).pipe(NodeRuntime.runMain);',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-24] [regression] a missing flag argument keeps the tree',
+    'Flag.String',
+    lines(
+      FLAG_IMPORT,
+      'const token = Flag.String();',
+      "const app = Command.make('app', { token }, ({ token }) => { show(token); });",
     ),
   ),
 ];
