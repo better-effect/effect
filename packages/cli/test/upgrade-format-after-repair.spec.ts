@@ -238,7 +238,9 @@ describe('[upgrade-format] with fake ports', () => {
 
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
     const log: string[] = [];
-    const w = formatterWorld(log, ['oxfmt']);
+    const w = formatterWorld(log, ['oxfmt'], OK, {
+      [`${CWD}/src/policies.ts`]: 'export const mine = 1;\n',
+    });
     expect(
       await valueOfOp(upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)),
     ).toBe(0);

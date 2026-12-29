@@ -46,19 +46,6 @@ const scenarios = {
       },
     }),
   },
-  commitConflictThenValue: {
-    faults: (_controller, conflicts) => {
-      let commits = 0;
-      return {
-        onCommit: () => {
-          if (commits++ > 0) return;
-          const conflict = Object.assign(new Error('could not serialize'), { code: '40001' });
-          conflicts.push(conflict);
-          throw conflict;
-        },
-      };
-    },
-  },
   rollbackFails: {
     faults: () => ({ rollback: lost }),
     act: async (_setup, fail) => fail(refused),

@@ -83,7 +83,9 @@ async function dependencyCase(path: string, style: Style, restart: boolean): Pro
     const changed = (found.files.get(target) ?? '')
       .replaceAll("'", '"')
       .replaceAll(';', '')
+      .replaceAll(' } from', ',\n} from')
       .replaceAll('\n', '\r\n');
+    expect(changed).toContain(',\r\n} from');
     found.files.set(target, changed);
     found.execCalls.length = 0;
   }
@@ -127,6 +129,20 @@ describe('init policies', () => {
       expect(report).toHaveProperty('generated.airlocks', []);
       expect(report).toHaveProperty('generated.helpers', []);
       expect(world.files.get(`${CWD}/be-migration/report.md`)).toContain(`Policies: ${expected}`);
+
+      const edited = 'export const mine = true;\r\n';
+      world.files.set(target, edited);
+      world.execCalls.length = 0;
+      expect(await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports))).toBe(0);
+      expect(record(world).notes).toContain(`init: policies = ${expected} (present)`);
+      expect(world.files.get(target)).toBe(edited);
+      expect(world.writes.filter((written) => written === target)).toStrictEqual([target]);
+      expect(world.execCalls.flatMap((call) => call.args)).not.toContain(target);
+      const second = worldJSON(world, 'be-migration/report.json');
+      expect(second).not.toHaveProperty('generated.policies');
+      expect(second).toHaveProperty('generated.airlocks', []);
+      expect(second).toHaveProperty('generated.helpers', []);
+      expect(world.files.get(`${CWD}/be-migration/report.md`)).not.toContain('Policies:');
     }
   });
 
@@ -160,6 +176,7 @@ describe('init policies', () => {
       expect(report).toHaveProperty('generated.helpers', []);
       expect(world.files.get(`${CWD}/be-migration/report.md`)).not.toContain('Policies:');
       expect(world.writes.filter((written) => written === target)).toStrictEqual([]);
+      expect(world.execCalls.flatMap((call) => call.args)).not.toContain(target);
     }
   });
 

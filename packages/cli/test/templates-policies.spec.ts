@@ -1,13 +1,21 @@
+import { mkdir, symlink } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { execPath } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { checkAirlockTemplates } from '../src/check/airlock-templates.ts';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { FAKES } from './support/templates-transaction-fakes.ts';
 import { PROBE as TRANSACTION_PROBE } from './support/templates-transaction-probe.ts';
 import { printed, textOf } from './support/templates-transaction-fixture.ts';
+import { tscPath } from './support/templates-sql-cases.ts';
 import {
   cleanupProjects,
+  FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
+  PIPELINE_TEST_TIMEOUT_MS,
   projectInfo,
   readFileText,
   realPorts,
@@ -43,15 +51,21 @@ function templateOf(id: string) {
   return Object.entries(TEMPLATES).find(([key]) => key === id)?.[1];
 }
 
+const entryOf = (id: string): 'network' | 'database' =>
+  id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+
+const policyImportsOf = (text: string): readonly string[] =>
+  text
+    .split('\n')
+    .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+
 const policyImportProblems = (): readonly string[] =>
   (['packages', 'kit'] as const).flatMap((importStyle) =>
     OUTBOUND.flatMap((id) => {
       const template = templateOf(id);
       const text = template?.text({ importStyle, extension: '.ts' }) ?? '';
-      const imports = text
-        .split('\n')
-        .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
-      const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+      const imports = policyImportsOf(text);
+      const entry = entryOf(id);
       return imports.length === 1 &&
         imports[0] === `import { ${entry} } from '../src/policies.ts';` &&
         text.includes(`${entry}.times`) &&
@@ -67,11 +81,8 @@ const extensionProblems = (): readonly string[] =>
       (['.ts', '.js', ''] as const).flatMap((extension) => {
         const template = templateOf(id);
         const text = template?.text({ importStyle, extension }) ?? '';
-        const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
-        const expected = `import { ${entry} } from '../src/policies${extension}';`;
-        const imports = text
-          .split('\n')
-          .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+        const expected = `import { ${entryOf(id)} } from '../src/policies${extension}';`;
+        const imports = policyImportsOf(text);
         return imports.length === 1 && imports[0] === expected
           ? []
           : [`${importStyle}:${id}:${extension}`];
@@ -79,27 +90,48 @@ const extensionProblems = (): readonly string[] =>
     ),
   );
 
-async function assertStandalonePolicy(layout: 'app' | 'nx', importStyle: 'packages' | 'kit') {
-  const expected = layout === 'app' ? 'src/policies.ts' : 'libs/airlocks/src/policies.ts';
+const USE_EVERY_RECIPE = OUTBOUND.map((id) => `import '../${id}';\n`).join('');
+const NODE_TYPES = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
+const GENERATED_TSCONFIG = FIXTURE_TSCONFIG.replace('"types":[]', '"types":["node"]').replace(
+  '"airlocks"',
+  '"airlocks","libs"',
+);
+
+async function assertGeneratedProject(layout: 'app' | 'nx', importStyle: 'packages' | 'kit') {
+  const moduleFolder = layout === 'app' ? 'airlocks' : 'libs/airlocks/src';
+  const policiesFile = layout === 'app' ? 'src/policies.ts' : 'libs/airlocks/src/policies.ts';
+  const specifier = layout === 'app' ? '../src/policies.ts' : './policies.ts';
   const dir = await makeProject({
-    'package.json': JSON.stringify({ name: '@acme/app', dependencies: {} }),
-    ...(layout === 'nx'
-      ? { 'nx.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - libs/*\n' }
-      : {}),
+    'package.json': JSON.stringify({ name: '@acme/app', type: 'module', dependencies: {} }),
+    'tsconfig.json': GENERATED_TSCONFIG,
+    'src/use.ts': USE_EVERY_RECIPE,
+    ...(layout === 'nx' ? { 'nx.json': '{}' } : {}),
   });
-  const generated = await generateModules(
-    await projectInfo(dir, { importStyle, extension: '.ts' }),
-    [],
-    realPorts,
-  );
-  expect(generated).toStrictEqual([
-    { module: 'airlocks/policies.ts', path: expected, status: 'written' },
-  ]);
-  const text = await readFileText(dir, expected);
+  const project = await projectInfo(dir, { importStyle, extension: '.ts' });
+  const generated = await generateModules(project, ['src/use.ts'], realPorts);
+  expect(generated.map((file) => file.module)).not.toContain(POLICY_ID);
+  const policies = await readFileText(dir, policiesFile);
   const packageName = importStyle === 'kit' ? '@better-effect/kit/core' : '@better-effect/core';
-  expect(text).toContain(`from '${packageName}'`);
-  expect(text).toContain('export const network');
-  expect(text).toContain('export const database');
+  expect(policies).toContain(`from '${packageName}'`);
+  expect(policies).toContain('export const network');
+  expect(policies).toContain('export const database');
+  for (const id of OUTBOUND) {
+    const recipe = await readFileText(dir, `${moduleFolder}/${id.slice('airlocks/'.length)}`);
+    expect(policyImportsOf(recipe)).toStrictEqual([
+      `import { ${entryOf(id)} } from '${specifier}';`,
+    ]);
+  }
+  expect(await valueOfOp(checkAirlockTemplates(project, realPorts))).toStrictEqual([]);
+  await linkWorkspace(dir, ['core', 'kit']);
+  await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
+  await symlink(NODE_TYPES, join(dir, 'node_modules', '@types', 'node'));
+  const checked = await realPorts.exec.run(
+    execPath,
+    [tscPath, '--noEmit', '-p', 'tsconfig.json'],
+    dir,
+  );
+  expect(checked.stdout + checked.stderr).toBe('');
+  expect(checked.code).toBe(0);
 }
 
 const transactionResult = (results: Readonly<Record<string, unknown>>, key: string) => {
@@ -134,8 +166,8 @@ async function transactionResults(
   return await printed(dir, 'probe.mjs');
 }
 
-const policySource = (times: string, wait: string): string =>
-  `export const network = { times: 3, policy: () => 0 };\nexport const database = { times: ${times}, policy: () => ${wait} };\n`;
+const policySource = (times: string, policy: string): string =>
+  `export const network = { times: 3, policy: () => 0 };\nexport const database = { times: ${times}, policy: ${policy} };\n`;
 
 async function policyOutput(): Promise<string | undefined> {
   const found = Object.entries(TEMPLATES).find(([id]) => id === POLICY_ID)?.[1];
@@ -180,74 +212,93 @@ describe('policies template', () => {
 
   it('[POL311-02] each outbound recipe imports and consumes its shared policy entry', async () => {
     expect(policyImportProblems()).toStrictEqual([]);
-    for (const layout of ['app', 'nx'] as const)
-      for (const importStyle of ['packages', 'kit'] as const)
-        await assertStandalonePolicy(layout, importStyle);
+    const dir = await makeProject({ 'package.json': '{"name":"@acme/app"}' });
+    expect(await generateModules(await projectInfo(dir), [], realPorts)).toStrictEqual([]);
   });
 
-  it('[POL311-03] outbound policy imports keep each relative extension', () => {
-    expect(extensionProblems()).toStrictEqual([]);
-  });
+  it(
+    '[POL311-03] outbound policy imports keep each relative extension',
+    async () => {
+      expect(extensionProblems()).toStrictEqual([]);
+      for (const layout of ['app', 'nx'] as const)
+        for (const importStyle of ['packages', 'kit'] as const)
+          await assertGeneratedProject(layout, importStyle);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[POL311-12] transaction recipes use the policy budget once per commit retry', async () => {
-    const one = await transactionResults(policySource('1', '16.25'));
-    const two = await transactionResults(policySource('2', '16.25'));
-    for (const library of ['kysely', 'drizzle']) {
-      expect(transactionResult(one, `${library}:commitConflict`)).toMatchObject({
-        kind: 'failure',
-        name: 'SerializationFailure',
-        waits: [17],
-      });
-      expect(transactionResult(two, `${library}:commitConflict`)).toMatchObject({
-        kind: 'failure',
-        name: 'SerializationFailure',
-        waits: [17, 17],
-      });
-      expect(transactionResult(two, `${library}:commitConflictThenValue`)).toMatchObject({
-        kind: 'ok',
-        waits: [17],
-      });
-    }
-  });
-
-  it('[POL311-13] transaction recipes reject invalid counts and waits with field defects', async () => {
-    const noRetries = await transactionResults(policySource('0', '0'));
-    const zeroWait = await transactionResults(policySource('1', '0'));
-    for (const library of ['kysely', 'drizzle']) {
-      expect(transactionResult(noRetries, `${library}:commitConflict`)).toMatchObject({
-        kind: 'failure',
-        name: 'SerializationFailure',
-        waits: [],
-      });
-      expect(transactionResult(zeroWait, `${library}:commitConflict`)).toMatchObject({
-        kind: 'failure',
-        name: 'SerializationFailure',
-        waits: [0],
-      });
-    }
-    for (const times of ['NaN', '-1', '1.5', 'Infinity']) {
-      const results = await transactionResults(policySource(times, '0'));
+  it(
+    '[POL311-12] transaction recipes use the policy budget once per commit retry',
+    async () => {
+      const one = await transactionResults(policySource('1', '() => 16.25'));
+      const two = await transactionResults(policySource('2', '() => 16.25'));
+      const stopped = await transactionResults(
+        policySource('2', '({ attempt }) => (attempt === 1 ? 16.25 : undefined)'),
+      );
       for (const library of ['kysely', 'drizzle']) {
-        expect(transactionResult(results, `${library}:commitConflict`)).toMatchObject({
-          defect: 'transaction: database.times must be a whole number of 0 or more',
-          kind: 'defect',
-          log: [],
-          waits: [],
+        expect(transactionResult(one, `${library}:commitConflict`)).toMatchObject({
+          kind: 'failure',
+          name: 'SerializationFailure',
+          waits: [17],
+        });
+        expect(transactionResult(two, `${library}:commitConflict`)).toMatchObject({
+          kind: 'failure',
+          name: 'SerializationFailure',
+          waits: [17, 17],
+        });
+        expect(transactionResult(stopped, `${library}:commitConflict`)).toMatchObject({
+          kind: 'failure',
+          name: 'SerializationFailure',
+          waits: [17],
         });
       }
-    }
-    for (const wait of ['NaN', '-1', 'Infinity']) {
-      const results = await transactionResults(policySource('1', wait));
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[POL311-13] transaction recipes reject invalid counts and waits with field defects',
+    async () => {
+      const noRetries = await transactionResults(policySource('0', '() => 0'));
+      const zeroWait = await transactionResults(policySource('1', '() => 0'));
       for (const library of ['kysely', 'drizzle']) {
-        const result = transactionResult(results, `${library}:commitConflict`);
-        expect(result).toMatchObject({
-          defect:
-            'transaction: database.policy must return milliseconds of 0 or more, or undefined',
-          kind: 'defect',
+        expect(transactionResult(noRetries, `${library}:commitConflict`)).toMatchObject({
+          kind: 'failure',
+          name: 'SerializationFailure',
           waits: [],
         });
-        expect(result.log).not.toStrictEqual([]);
+        expect(transactionResult(zeroWait, `${library}:commitConflict`)).toMatchObject({
+          kind: 'failure',
+          name: 'SerializationFailure',
+          waits: [0],
+        });
       }
-    }
-  });
+      for (const times of ['NaN', '-1', '1.5', 'Infinity', 'Number.MAX_SAFE_INTEGER + 1']) {
+        const results = await transactionResults(policySource(times, '() => undefined'));
+        for (const library of ['kysely', 'drizzle']) {
+          expect(transactionResult(results, `${library}:commitConflict`)).toMatchObject({
+            defect: 'transaction: database.times must be a whole number of 0 or more',
+            kind: 'defect',
+            log: [],
+            waits: [],
+          });
+        }
+      }
+      for (const wait of ['NaN', '-1', 'Infinity']) {
+        const results = await transactionResults(policySource('1', `() => ${wait}`));
+        for (const library of ['kysely', 'drizzle']) {
+          const oneTry = transactionResult(noRetries, `${library}:commitConflict`);
+          const result = transactionResult(results, `${library}:commitConflict`);
+          expect(result).toMatchObject({
+            defect:
+              'transaction: database.policy must return milliseconds of 0 or more, or undefined',
+            kind: 'defect',
+            waits: [],
+          });
+          expect(result.log).toStrictEqual(oneTry.log);
+        }
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
