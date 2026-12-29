@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T151744Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 36 for the tracker-only research: reposts the group records G21, G04, G19, G27 and G11 and an updated group table. No new pair read, no file changed. G02, G03, G08, G10, G11, G14, G18 and G19 stay open.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g21.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g04.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g19.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g27.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
