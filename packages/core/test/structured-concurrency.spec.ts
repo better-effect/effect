@@ -155,7 +155,9 @@ function nestedStop(
 }
 
 function isStopReason(reason: unknown, value: unknown): boolean {
-  return value === undefined ? reason instanceof DOMException : Object.is(reason, value);
+  return value === undefined
+    ? reason instanceof DOMException && reason.name === 'AbortError'
+    : Object.is(reason, value);
 }
 
 const STARTERS: readonly Starter[] = [
@@ -510,9 +512,11 @@ describe('core structured concurrency conformance', () => {
   it('[SCF-09] [regression] a body that throws a proxy with a getPrototypeOf trap still aborts and awaits its children @D-38', async () => {
     const hostile = trappedProxy();
     const log: string[] = [];
+    const reasons: unknown[] = [];
     const child = op('child')(async (ctx) => {
       const aborted = deferred<undefined>();
       onAbort(ctx.signal, () => {
+        reasons.push(ctx.signal.reason);
         aborted.resolve(undefined);
       });
       await aborted.promise;
@@ -529,6 +533,7 @@ describe('core structured concurrency conformance', () => {
     );
     expect((await run(target)).kind).toBe('defect');
     expect(log).toStrictEqual(['aborted']);
+    expect(reasons.map((reason) => Object.is(reason, hostile))).toStrictEqual([true]);
   });
 
   it('[SCF-10] [regression] a body that throws the defect of its child again ends with the failure, not with two defects @D-38', async () => {
@@ -597,8 +602,7 @@ describe('core structured concurrency conformance', () => {
     const reasons: unknown[] = [];
     const target = all([failing(undefined), reasonRecorder('child', reasons)]);
     expect(await run(target)).toStrictEqual({ kind: 'failure', error: undefined });
-    expect(reasons).toHaveLength(1);
-    expect(reasons[0]).toBeInstanceOf(DOMException);
+    expect(reasons.map((reason) => isStopReason(reason, undefined))).toStrictEqual([true]);
   });
 
   it('[SCF-15] a child of all that throws undefined after a failure of undefined ends all with that defect @D-38', async () => {
