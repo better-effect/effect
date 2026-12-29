@@ -1,7 +1,7 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { parseJson, recordOfJSON } from '@better-effect/tools-io';
 import { SPAWN_FAILED } from '@better-effect/zf-host-node';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import {
@@ -69,8 +69,7 @@ export function handoverOf(env: Environment): Handover | undefined {
 }
 
 export function handoverIn(text: string): Handover {
-  const parsed = parseJson(text);
-  const found = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
+  const found = recordOfJSON(text) ?? {};
   return {
     restart: Math.max(1, countOf(found['restart']) ?? 1),
     last: lastOf(found['last']),

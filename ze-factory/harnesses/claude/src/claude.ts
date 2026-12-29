@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, propertyOf, isBoolean, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { StateError, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { tried } from '@better-effect/zf-model';
@@ -77,9 +77,8 @@ export const CLAUDE_DENY_PROMPTS: readonly DenyPrompt[] = Object.freeze([
 ]);
 
 export function claudeLoginKind(stdout: string): LoginKind {
-  const parsed = parseJson(stdout);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'unknown';
-  const status = parsed.value;
+  const status = recordOfJSON(stdout);
+  if (status === undefined) return 'unknown';
   if (propertyOf(status, 'loggedIn', isBoolean) !== true) return 'none';
   return propertyOf(status, 'authMethod', isString) === 'claude.ai' &&
     propertyOf(status, 'apiProvider', isString) === 'firstParty'
@@ -95,11 +94,11 @@ function isSet(value: unknown): boolean {
 
 export function claudeSettingsKind(text: string | undefined): SettingsKind {
   if (text === undefined) return 'clean';
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'unreadable';
-  const env = parsed.value['env'];
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return 'unreadable';
+  const env = parsed['env'];
   const named = isRecord(env) && CLAUDE_KEY_VARIABLES.some((name) => isSet(env[name]));
-  return named || isSet(parsed.value['apiKeyHelper']) ? 'key' : 'clean';
+  return named || isSet(parsed['apiKeyHelper']) ? 'key' : 'clean';
 }
 
 function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<LoginKind> {
