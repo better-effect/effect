@@ -2,6 +2,8 @@ import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 import { checkMs } from './internal/context.ts';
+import { SIGNAL_NUMBERS, signalNames } from './internal/main-signals.ts';
+import type { SignalSelection } from './internal/main-signals.ts';
 import { MAIN_OWN_KEYS, fieldsWithout } from './internal/run-hook.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
@@ -25,7 +27,7 @@ export interface MainOptions<A, E, R> {
   readonly report?: false | ((result: Result<A, E>) => void);
   readonly onShutdown?: () => void | PromiseLike<void>;
   readonly exitTimeout?: number;
-  readonly signals?: readonly MainSignal[];
+  readonly signals?: readonly MainSignal[] | { readonly once: readonly MainSignal[] };
 }
 
 /**
@@ -58,14 +60,6 @@ export const DEFAULT_EXIT_TIMEOUT = 10_000;
  */
 export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
 
-const SIGNAL_NUMBERS: Readonly<Record<MainSignal, number>> = Object.freeze({
-  SIGHUP: 1,
-  SIGINT: 2,
-  SIGQUIT: 3,
-  SIGTERM: 15,
-  SIGBREAK: 21,
-});
-
 const SIGNAL_EXIT_BASE = 128;
 const FAILURE_EXIT_CODE = 1;
 const LARGEST_EXIT_CODE = 255;
@@ -93,7 +87,7 @@ interface Settings<A, E> {
   readonly exitTimeout: number;
   readonly onShutdown: MainOptions<A, E, object>['onShutdown'];
   readonly report: MainOptions<A, E, object>['report'];
-  readonly signals: readonly MainSignal[];
+  readonly signals: SignalSelection;
 }
 
 interface Listening {
@@ -213,7 +207,7 @@ async function within<T>(ms: number, work: Promise<T>): Promise<Bounded<T>> {
   }
 }
 
-function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
+function listen(host: HostProcess, selection: SignalSelection): Listening {
   const controller = new AbortController();
   const arrival = Promise.withResolvers<undefined>();
   const received: MainSignal[] = [];
@@ -224,14 +218,18 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
     }
   };
   try {
+    const { once, names } = signalNames(selection);
     for (const name of names) {
       const listener = (): void => {
+        if (once) {
+          release();
+        }
         received.push(name);
         controller.abort(new DOMException(`runMain: received ${name}`, 'AbortError'));
         arrival.resolve(undefined);
       };
-      host.on(name, listener);
       installed.push([name, listener]);
+      host.on(name, listener);
     }
   } catch (error) {
     release();
