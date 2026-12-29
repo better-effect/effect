@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T222604Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Move batch 4 of the approved plan: files record issue 4 with the comments of G18, G03, G12, G16, G23, G24 and G10, and posts table batch 51. Every row now names a record. G02, G08, G11 and G19 stay open.",
+  "verification": "Copied the seven group comments from inputs/issue-comments.json into bodies/record-4.md. inputs/test-report-r2.md shows the copy check on origin/main ea1d134ee5: 8 tests, 0 failed (7 copies and the size limit). inputs/search-1.json lists records 1 to 3 only (#5625, #5630, #5635). The table rows come from table batch 50 (c8201176345), with the new record column filled and its doubled # before 5635 removed. No repository file changed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record4",
+      "title": "Research record 4 of #2812: G18, G03, G12, G16, G23, G24, G10",
+      "bodyFile": "bodies/record-4.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-51.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
