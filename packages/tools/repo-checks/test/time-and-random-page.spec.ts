@@ -44,6 +44,21 @@ export const delay: Delay = { ms: 5 };
   expectedExit: 0,
 };
 
+const EXEMPTED: DocSample = {
+  page: 'exempted.md',
+  line: 1,
+  code: `// eslint-disable-next-line no-console -- probe
+// oxlint-disable-next-line no-console -- probe
+/* eslint no-console: off */
+// @ts-expect-error -- probe
+// @ts-ignore -- probe
+// @ts-nocheck -- probe
+export const delay = 5;
+`,
+  mode: 'run',
+  expectedExit: 0,
+};
+
 function page(): string {
   if (!readdirSync(path.dirname(PAGE)).includes(path.basename(PAGE))) return '';
   return readFileSync(PAGE, 'utf8').replaceAll('\r\n', '\n');
@@ -144,6 +159,17 @@ describe('the time and random page', () => {
           'oxlint @better-effect(no-suspicious-duration)',
         ],
       });
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[TAR-5530-3] [regression] each inline exemption in a sample is a finding with its line',
+    () => {
+      const { findings } = checkedSamples([EXEMPTED]);
+      expect(findings.filter((finding) => finding.endsWith(' exemption'))).toStrictEqual(
+        [1, 2, 3, 4, 5, 6].map((line) => `sample-0000.ts:${String(line)} exemption`),
+      );
     },
     CHECK_TIMEOUT_MS,
   );

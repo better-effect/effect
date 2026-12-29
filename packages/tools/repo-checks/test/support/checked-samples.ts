@@ -24,6 +24,18 @@ const LINT_ENV = Object.freeze({
   ESLINT_FLAGS: 'unstable_native_nodejs_ts_config',
   NODE_OPTIONS: '--conditions=@better-effect/source',
 });
+const EXEMPTION =
+  /(?:eslint|oxlint)-disable|\/\*\s*(?:eslint|oxlint)\s|@ts-(?:expect-error|ignore|nocheck)/u;
+
+function exemptionsOf(samples: readonly DocSample[]): readonly string[] {
+  return samples.flatMap(({ code }, index) =>
+    code
+      .split('\n')
+      .flatMap((text, row) =>
+        EXEMPTION.test(text) ? [`${sampleFileName(index)}:${String(row + 1)} exemption`] : [],
+      ),
+  );
+}
 
 function recordsOf(value: unknown): readonly Readonly<Record<string, unknown>>[] {
   return isArray(value) ? value.filter(isRecord) : [];
@@ -72,6 +84,7 @@ export function checkedSamples(samples: readonly DocSample[]): CheckedSamples {
     return {
       typeErrors: typed.value.trim(),
       findings: [
+        ...exemptionsOf(samples),
         ...eslintFindings(scratch.folder, files),
         ...oxlintFindings(scratch.folder, files),
       ],
