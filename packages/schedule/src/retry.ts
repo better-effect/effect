@@ -149,10 +149,20 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
-const notify: <A, E>(
+type Notify = <A, E>(
   hook: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void,
   info: PolicyInfo<E, A>,
-) => void = notImplemented;
+) => void;
+
+function isNotify(value: unknown): value is Notify {
+  return typeof value === 'function';
+}
+
+const notImplementedValue: unknown = notImplemented;
+const notify: Notify = (hook, info) => {
+  if (!isNotify(notImplementedValue)) throw new Error('notImplemented must be callable');
+  notImplementedValue(hook, info);
+};
 
 /**
  * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.

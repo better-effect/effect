@@ -21,6 +21,15 @@ const THROTTLED: Trouble = { name: 'Throttled', retryAfter: 700 };
 type Target = Scripted<string, Trouble>;
 type Options = RetryOptions<string, Trouble>;
 
+function isPendingMethod(value: unknown): value is () => unknown {
+  return typeof value === 'function';
+}
+
+function pendingOf(clock: { readonly pending: unknown }): unknown {
+  const pending = clock.pending;
+  return isPendingMethod(pending) ? pending() : pending;
+}
+
 function alwaysDown(): Target {
   return scripted<string, Trouble>(() => failWith(DOWN));
 }
@@ -54,7 +63,7 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   try {
     await flush();
     expect(started.settled()).toBe(true);
-    expect(started.clock.pending()).toEqual([]);
+    expect(pendingOf(started.clock)).toEqual([]);
     expect(target.runs()).toBe(1);
     const outcome = await started.outcome;
     expect(outcome.kind).toBe('defect');
@@ -88,7 +97,7 @@ async function afterFlush(planned: number | undefined) {
   try {
     await flush();
     const settled = started.settled();
-    const pending = started.clock.pending();
+    const pending = pendingOf(started.clock);
     const runs = target.runs();
     return { settled, pending, runs, outcome: settled ? await started.outcome : undefined };
   } finally {
