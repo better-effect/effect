@@ -2,8 +2,6 @@ import { getEventListeners } from 'node:events';
 import { promiseHooks } from 'node:v8';
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../../kernel/src/airlock.ts';
-import { run } from '../../kernel/src/run.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush, onAbort } from '../../kernel/test/support/ops.ts';
 import { countAbortAdds } from '../../kernel/test/support/probes.ts';
@@ -198,7 +196,7 @@ describe('sync/gate', () => {
     expect(unhandled).toStrictEqual([]);
   });
 
-  it('[gate:19] [regression] a hostile options object fails only the call that reads it', async () => {
+  it('[gate:19] [regression] hostile getters fail before registration', async () => {
     const boom = new Error('getter');
     const hostile = {
       get startOpen(): boolean {
@@ -206,27 +204,24 @@ describe('sync/gate', () => {
       },
     };
     expect(await thrownBy(() => gate(hostile))).toBe(boom);
+    const first = AbortSignal.abort('first');
     let reads = 0;
-    const firstSignal = AbortSignal.abort('first');
     const waitOptions = {
       get signal(): AbortSignal {
         reads += 1;
-        return reads === 1 ? firstSignal : panic(boom);
+        return reads === 1 ? first : panic(boom);
       },
     };
     const latch = gate();
     await expect(latch.wait(waitOptions)).rejects.toBe('first');
     let registrationStarted = false;
-    const later = waitDuring(
-      latch,
-      () => {
-        registrationStarted = true;
-      },
-      waitOptions,
-    );
-    await expect(later.pending).rejects.toBe(boom);
+    const markRegistration = (): void => {
+      registrationStarted = true;
+    };
+    const failed = waitDuring(latch, markRegistration, waitOptions);
+    await expect(failed.pending).rejects.toBe(boom);
     expect(registrationStarted).toBe(false);
-    expect(getEventListeners(firstSignal, 'abort')).toHaveLength(0);
+    expect(getEventListeners(first, 'abort')).toHaveLength(0);
     expect(reads).toBe(2);
     const plain = settledProbe(latch.wait());
     latch.pulse();
@@ -235,37 +230,27 @@ describe('sync/gate', () => {
   });
 
   it('[GATE-3844-1] [regression] wait reads signal once and uses the first signal', async () => {
-    const firstController = abortController();
-    const secondController = abortController();
+    const first = abortController();
+    const second = abortController();
     let reads = 0;
-    const options = {
+    const pending = gate().wait({
       get signal(): AbortSignal {
         reads += 1;
-        return reads === 1 ? firstController.signal : secondController.signal;
+        return reads === 1 ? first.signal : second.signal;
       },
-    };
-    const latch = gate();
-    const reason = new Error('first signal');
-    const pending = run(
-      airlock<unknown>({ classify: (error) => error })(async () => latch.wait(options)),
-    );
-    const state = settledProbe(pending);
+    });
+    const probe = settledProbe(pending);
     expect(reads).toBe(1);
-    expect(getEventListeners(firstController.signal, 'abort')).toHaveLength(1);
-    expect(getEventListeners(secondController.signal, 'abort')).toHaveLength(0);
-
-    secondController.abort(new Error('second signal'));
+    expect(getEventListeners(first.signal, 'abort')).toHaveLength(1);
+    expect(getEventListeners(second.signal, 'abort')).toHaveLength(0);
+    second.abort(new Error('ignored'));
     await flush();
-    expect(state.isDone()).toBe(false);
-    expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
-      1, 1,
-    ]);
-
-    firstController.abort(reason);
-    expect(await pending).toStrictEqual({ kind: 'failure', error: reason });
-    expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
-      1, 0,
-    ]);
+    expect(probe.isDone()).toBe(false);
+    const reason = new Error('first');
+    first.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+    expect(getEventListeners(first.signal, 'abort')).toHaveLength(0);
+    expect(reads).toBe(1);
   });
 
   it.each([
