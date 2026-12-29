@@ -17,7 +17,7 @@ import {
   editOf,
   isStableSubject,
   needsParensAsOperand,
-  positionOf,
+  placeOf,
   renderEdits,
   textOf,
   typeOfNode,
@@ -56,8 +56,7 @@ function arrowExpectedType(
 }
 
 function expectedTypeOfCall(scan: Scan, call: NodeRecord): Type | undefined {
-  const position = positionOf(call);
-  const parent = parentOf(position);
+  const { position, parent } = placeOf(call);
   return variableExpectedType(scan, parent, position) ?? arrowExpectedType(scan, parent, position);
 }
 
@@ -90,8 +89,7 @@ export function hasSpread(args: readonly NodeRecord[]): boolean {
 }
 
 function asArrowBodyObject(call: NodeRecord, text: string): string {
-  const position = positionOf(call);
-  const parent = parentOf(position);
+  const { position, parent } = placeOf(call);
   return parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === position
     ? `(${text})`
     : text;

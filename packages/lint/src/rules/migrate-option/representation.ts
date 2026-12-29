@@ -246,14 +246,17 @@ function wrapsInParent(node: NodeRecord, parent: NodeRecord): boolean {
   return WRAPPING_PARENTS.has(type) || (slot !== undefined && parent[slot] === node);
 }
 
-export function positionOf(node: NodeRecord): NodeRecord {
-  const parent = parentOf(node);
-  return parent?.['type'] === 'ChainExpression' ? parent : node;
+export function placeOf(node: NodeRecord): {
+  readonly position: NodeRecord;
+  readonly parent: NodeRecord | undefined;
+} {
+  const outer = parentOf(node);
+  const position = outer?.['type'] === 'ChainExpression' ? outer : node;
+  return { position, parent: parentOf(position) };
 }
 
 export function wrapInContext(node: NodeRecord, text: string): string {
-  const position = positionOf(node);
-  const parent = parentOf(position);
+  const { position, parent } = placeOf(node);
   return parent !== undefined && wrapsInParent(position, parent) ? `(${text})` : text;
 }
 
