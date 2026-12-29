@@ -42,7 +42,7 @@ Glue between two event vocabularies. It is a `switch` statement, and it is yours
 
 Type-checked against `@ag-ui/core@1.0.5`, `@ag-ui/encoder@1.0.5`, `ai@7.0.184` and `hono@4`. `stream` is the proposed helper from `ai/LanguageModel` (N-C07-05); without it, call `streamText` and read `result.stream`.
 
-```ts
+```ts reference
 import { EventType } from '@ag-ui/core';
 import type { AGUIEvent, Message, RunAgentInput } from '@ag-ui/core';
 import { RunAgentInputSchema } from '@ag-ui/core/schemas';
@@ -695,7 +695,7 @@ A service that owns an array so that it can push to it for you, with a semaphore
 
 ### Recipe: a conversation turn with saved history
 
-```ts
+```ts reference
 import { modelMessageSchema, type ModelMessage } from 'ai';
 import { z } from "zod/mini"; // the SDK's message schema is a Zod schema; Zod schemas are Standard Schemas, so `decode` takes it
 
@@ -1117,7 +1117,7 @@ A service with three methods and nine exported types whose job is to work out wh
 
 Type-checked against `ai@7.0.184` with `--strict --erasableSyntaxOnly`. This is also the recipe if Q-C07-01 lands on "no package".
 
-```ts
+```ts reference
 import { APICallError, NoObjectGeneratedError, generateText, streamText } from 'ai';
 import type { LanguageModel, TextStreamPart, ToolSet } from 'ai';
 import { NamedError, op } from '@better-effect/core';
@@ -1170,7 +1170,7 @@ export const stream = (options: GenerateOptions) =>
 
 Usage, with the pieces better-effect already has:
 
-```ts
+```ts reference
 const Answer = toStandardJsonSchema(z.object({ total: z.number(), currency: z.string() }));
 
 export const answer = (question: string) =>
@@ -1275,7 +1275,7 @@ A second implementation of the client half of a protocol whose reference client 
 
 Type-checked against `@modelcontextprotocol/client@2.4.0`.
 
-```ts
+```ts reference
 import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import type { CallToolResult } from '@modelcontextprotocol/client';
 
@@ -1998,7 +1998,7 @@ An MCP server implemented on a house RPC framework, which then needs protocol re
 
 Type-checked against `@modelcontextprotocol/server@2.4.0`; the round trip (list, call, typed failure, defect) was run over `InMemoryTransport`.
 
-```ts
+```ts reference
 import { run, settle } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { McpServer } from '@modelcontextprotocol/server';
@@ -2087,7 +2087,7 @@ In-memory testing of a protocol server. The SDK ships the two-ended pipe; `fakeD
 
 ### Recipe: test an MCP server in memory
 
-```ts
+```ts reference
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { Client } from '@modelcontextprotocol/client';
 
@@ -2789,7 +2789,7 @@ A class for a folder with a Markdown file in it.
 
 ### Recipe: read and write a skill bundle
 
-```ts
+```ts reference
 import { parse, stringify } from 'yaml';
 import { z } from 'zod/mini';
 
@@ -2838,7 +2838,7 @@ The name pattern above is the usual lower-case-with-hyphens rule; check it again
 
 Upstream purpose: Upstream's typing of the OpenTelemetry GenAI semantic conventions: interfaces for the `gen_ai.*` attribute groups (provider, operation, output type, token usage, request settings, response), unions of the well-known values, a helper that writes those attributes onto a span with the right prefixes and snake_case names, and a service through which an application can add its own attributes to every model-call span.
 
-Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `traced('name', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
+Module disposition: standard → the OpenTelemetry GenAI semantic conventions as published: constants from `@opentelemetry/semantic-conventions/incubating`, spans emitted by the AI SDK's OpenTelemetry integration (`registerTelemetry(new OpenTelemetry({ tracer }))` from `@ai-sdk/otel`), parent span from `traced('generateAnswer', op)` (`@better-effect/opentelemetry`). Ownership and span options are Q-C07-05
 
 Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath becomes the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (proposed, N-C07-01) and the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) over the official MCP SDK (proposed, N-C07-06); AG-UI, tokenizers and agent frameworks are out of scope. There is no `@better-effect/ai` (DL-05)
 
@@ -2907,7 +2907,7 @@ Template-literal types that convert `inputTokens` to `gen_ai.usage.input_tokens`
 
 ### Recipe: GenAI spans today
 
-```ts
+```ts reference
 // composition root, next to the NodeSDK setup from C24
 import { registerTelemetry } from 'ai';
 import { OpenTelemetry } from '@ai-sdk/otel';
@@ -3163,7 +3163,7 @@ Thirty utility types to recover, from a tool value, the things you wrote down wh
 
 Type-checked against `ai@7.0.184`. The cast is internal: the SDK's `Tool` type is conditional on the output type, which a generic helper cannot resolve.
 
-```ts
+```ts reference
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { FlexibleSchema, Tool } from 'ai';
@@ -3312,7 +3312,7 @@ Keyless auth, done carefully. The careful part is worth keeping; the HttpClient 
 
 ### Recipe: exchanged token on a provider's `fetch`
 
-```ts
+```ts reference
 class TokenExchangeFailed extends NamedError('TokenExchangeFailed')<{ status: number | undefined }> {}
 
 const exchange = op<{ errors: TokenExchangeFailed; deps: { identityToken: () => Promise<string>; fetch: typeof fetch } }>('exchange')(

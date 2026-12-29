@@ -3,13 +3,14 @@ import { op, recover, run } from '@better-effect/core';
 import { decode, formatIssues, ParseError } from '../src/index.ts';
 import type { Issue, StandardIssue } from '../src/index.ts';
 import { typeOnly } from './support/expect-type.ts';
-import { failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
+import { assertFailure, assertOk } from '../../kernel/test/support/outcomes.ts';
 import { validator } from './support/validators.ts';
 import { LoginForm } from './airlocks/zod-fixtures.ts';
 
 async function parseFailure(issues: readonly StandardIssue[]): Promise<ParseError> {
   const rejecting = validator<unknown, never>(() => ({ issues }));
-  return failureOf(await run(decode(rejecting)('input')));
+  return assertFailure(await run(decode(rejecting)('input')));
 }
 
 describe('schema/parse-error', () => {
@@ -91,7 +92,7 @@ describe('schema/parse-error', () => {
   });
 
   it('[D-32] by default the rejected input never appears in the message', async () => {
-    const failure = failureOf(await run(decode(LoginForm)({ password: 'hunter2' })));
+    const failure = assertFailure(await run(decode(LoginForm)({ password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
     expect(failure.message).not.toContain('hunter2');
     expect(JSON.stringify(failure)).not.toContain('hunter2');
@@ -157,7 +158,7 @@ describe('schema/parse-error', () => {
     expect(made.name).toBe('ParseError');
     const failing = op<{ errors: ParseError }>('failing')((ctx) => ctx.fail(made));
     const recovered = recover(failing, { ParseError: (error) => `handled ${error.message}` });
-    expect(valueOf(await run(recovered))).toBe('handled a: x');
+    expect(assertOk(await run(recovered))).toBe('handled a: x');
     typeOnly(() => {
       // @ts-expect-error -- issues are required
       new ParseError({ message: 'x' });

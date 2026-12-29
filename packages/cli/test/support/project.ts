@@ -128,7 +128,7 @@ export async function projectInfo(
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
-    packageJson: manifest,
+    packageJSON: manifest,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',

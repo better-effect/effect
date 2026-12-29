@@ -2,8 +2,7 @@ import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
 import { prepareStepsOf, requestStepsOf } from './cli-config-prepare-steps.ts';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 import { harnessListOf } from './cli-config-warm.ts';
 
 const KEY = 'orderSpeed';
@@ -56,20 +55,20 @@ function prepareStepsIn(
 ): Pick<OrderSpeedConfig, 'prepareSteps'> {
   const key = 'prepareSteps';
   if (!Object.hasOwn(source, key)) return {};
-  const prepareSteps = prepareStepsOf(source[key]);
-  if (prepareSteps !== undefined) return { prepareSteps };
-  problems.push(`${KEY}.${key}`);
-  return {};
+  const prepareSteps = prepareStepsOf(source[key], `${KEY}.${key}`, problems);
+  return prepareSteps === undefined ? {} : { prepareSteps };
 }
 
-function parallelRunsIn(
+type Switches = Pick<OrderSpeedConfig, 'keepUntouchedBuild' | 'parallelRuns'>;
+
+function switchIn(
   source: Record<string, unknown>,
+  key: keyof Switches,
   problems: string[],
-): Pick<OrderSpeedConfig, 'parallelRuns'> {
-  const key = 'parallelRuns';
+): Switches {
   if (!Object.hasOwn(source, key)) return {};
-  const parallelRuns = propertyOf(source, key, isBoolean);
-  if (parallelRuns !== undefined) return { parallelRuns };
+  const found = propertyOf(source, key, isBoolean);
+  if (found !== undefined) return { [key]: found };
   problems.push(`${KEY}.${key}`);
   return {};
 }
@@ -99,8 +98,9 @@ export function orderSpeedIn(
       ...questionWaitIn(section, problems),
       ...lazyRoomIn(section, problems),
       ...prepareStepsIn(section, problems),
-      ...parallelRunsIn(section, problems),
+      ...switchIn(section, 'parallelRuns', problems),
       ...requestStepsIn(section, problems),
+      ...switchIn(section, 'keepUntouchedBuild', problems),
     },
   };
 }

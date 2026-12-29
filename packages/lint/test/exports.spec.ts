@@ -5,14 +5,17 @@ import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
 import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
+import { noUncheckedPathRule } from '../src/rules/no-unchecked-path.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
+import type { RuleName } from '../src/types.ts';
 
 const ENTRY = '../src/lint.plugin.ts';
+const INTERNAL = '../src/internal/index.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
-async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
-  const loaded: unknown = await import(ENTRY);
+async function loadEntry(path = ENTRY): Promise<Readonly<Record<string, unknown>>> {
+  const loaded: unknown = await import(path);
   return typeof loaded === 'object' && loaded !== null
     ? Object.fromEntries(Object.entries(loaded))
     : {};
@@ -31,7 +34,6 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
 }
 
 const RUNTIME_EXPORTS: readonly string[] = [
-  'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
   'DEFAULT_RECOMMENDED_COMPLEXITY',
   'DEFAULT_RECOMMENDED_MAX_DEPTH',
@@ -40,28 +42,35 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'DEFAULT_STRICT_MAX_DEPTH',
   'DEFAULT_STRICT_MAX_LINES_PER_FUNCTION',
   'FIX_MESSAGE_MISSING',
+  'default',
+  'filterByCompilerFlags',
+  'rowOf',
+];
+
+const MOVED: readonly string[] = [
+  'PLUGIN_PREFIX',
+  'borrowed',
+  'presets',
+  'checkFixMessages',
   'GENERATED_NAMES',
-  'KNOWN_NAMES',
   'MAPPING',
   'MAPPING_HASH',
   'MESSAGE_KEYS',
   'MESSAGE_KEY_WINS',
-  'OXLINT_PRESET_FILES',
-  'PLUGIN_PREFIX',
-  'borrowed',
-  'buildPresets',
+  'KNOWN_NAMES',
   'callSpecOf',
-  'checkFixMessages',
-  'configs',
-  'default',
-  'filterByCompilerFlags',
-  'presetRowIds',
-  'presets',
-  'renderOxlintPreset',
-  'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<string, true>> = {
+const DROPPED: readonly string[] = [
+  'configs',
+  'buildPresets',
+  'presetRowIds',
+  'renderOxlintPreset',
+  'OXLINT_PRESET_FILES',
+  'BORROWED_TYPESCRIPT_FILES',
+];
+
+const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
@@ -115,11 +124,13 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
+  'no-manual-cause': true,
   'no-manual-release': true,
   'no-mixed-breakers': true,
   'no-mixed-rate-limiters': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
+  'no-ok-flag-union': true,
   'no-orphan-promise': true,
   'no-pipe-chains': true,
   'no-platform-duplicate': true,
@@ -135,6 +146,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-repo-paths': true,
   'no-weakmap-side-table': true,
   'airlock-at-edges': true,
+  'airlock-needs-library-call': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,
@@ -145,6 +157,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-top-level-await': true,
   'no-unannotated-factory': true,
   'no-unbounded-capacity': true,
+  'no-unchecked-path': true,
   'no-unbounded-repeat': true,
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
@@ -153,9 +166,11 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-unmapped-failure': true,
   'no-untyped-failure': true,
   'no-unused-deps': true,
+  'no-unwrap-as-throw': true,
   'no-use-in-stream-callback': true,
   'no-wire-deps': true,
   'race-semantics': true,
+  'no-race-with-sleep': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,
   'see-link-resolves': true,
@@ -166,15 +181,15 @@ const REGISTERED: Readonly<Record<string, true>> = {
 };
 
 describe('lint public entry', () => {
-  it('[exports] the entry exports the mapping table', async () => {
-    const entry = await loadEntry();
+  it('[exports] the internal entry exports the mapping table', async () => {
+    const entry = await loadEntry(INTERNAL);
     const rows = asEntries(entry['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.map((row) => row['key'])).toStrictEqual(TABLE.map((row) => row.key));
   });
 
   it('[exports] every exported entry carries what a report row needs', async () => {
-    const rows = asEntries((await loadEntry())['MAPPING']);
+    const rows = asEntries((await loadEntry(INTERNAL))['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(typeof row['key']).toBe('string');
@@ -185,20 +200,27 @@ describe('lint public entry', () => {
     expect(rows.map((row) => row['key'])).toContain('Effect.runPromise');
   });
 
-  it('[exports] the entry exports a stable hash of the table', async () => {
-    const first = (await loadEntry())['MAPPING_HASH'];
-    const second = (await loadEntry())['MAPPING_HASH'];
+  it('[exports] the internal entry exports a stable hash of the table', async () => {
+    const first = (await loadEntry(INTERNAL))['MAPPING_HASH'];
+    const second = (await loadEntry(INTERNAL))['MAPPING_HASH'];
     expect(typeof first).toBe('string');
     expect(first).toMatch(/^[0-9a-f]{8,}$/);
     expect(second).toBe(first);
   });
 
-  it('[exports] the entry keeps its existing exports', async () => {
+  it('[exports] the root entry keeps default and moves or drops the repository-only names', async () => {
     const entry = await loadEntry();
+    const internal = await loadEntry(INTERNAL);
     expect(entry['default']).toBeDefined();
     expect(entry['plugin']).toBeUndefined();
-    expect(entry['presets']).toBeDefined();
-    expect(entry['configs']).toBeDefined();
+    for (const name of MOVED) {
+      expect(entry[name], `root ${name}`).toBeUndefined();
+      expect(internal[name], `internal ${name}`).toBeDefined();
+    }
+    for (const name of DROPPED) {
+      expect(entry[name], `root ${name}`).toBeUndefined();
+      expect(internal[name], `internal ${name}`).toBeUndefined();
+    }
   });
 
   it('[exports] the entry exports the named defaults of check', async () => {
@@ -248,6 +270,10 @@ describe('lint public entry', () => {
 
   it('[registry] no-io-outside-op is registered as the no-io-outside-op rule module', () => {
     expect(registry['no-io-outside-op']).toBe(noIoOutsideOpRule);
+  });
+
+  it('[NUP-21] no-unchecked-path is registered as the no-unchecked-path rule module', () => {
+    expect(registry['no-unchecked-path']).toBe(noUncheckedPathRule);
   });
 
   it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {
