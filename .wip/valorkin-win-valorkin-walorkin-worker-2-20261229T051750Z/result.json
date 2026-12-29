@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261229T051750Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested in round 1 with three critical findings: no step or case makes the herdr adapter set ownedByInstance, so the sweep can do nothing in production; criterion 11 contradicts the How for a slot that still holds a run; no test or named command checks the process part of criterion 8. Six notes.",
+  "verification": "Read the plan in inputs/issue.md and, at origin/main 5d66f095 in the scratch worktree, the source files that it changes in the host contract, the herdr adapter, the testkit, zf-sessions and zf-director, parts of sessions.spec.ts, stop.spec.ts and core.spec.ts, all of reload-team.spec.ts, the runner guide, and the callers claim-first.ts, start-retry.ts, holds.ts, loop.ts and loop-run.ts. inputs/plan-base-check.txt: exit code 0, no listed file changed since the plan base bc7fb6cd. inputs/changed-lint.txt: exit code 1, 7 findings in 19 files on main, each covered by the conversion work that the plan names. Representative run: none was made in this review. inputs/plan-proof.md holds no patch, I did not rebuild it, and the test counts of the plan are not confirmed here. Compatibility with existing users was checked by reading: callers of terminals() with no argument keep their form, and the third caller of ensureSlots, holds.ts, is missing from the Readers of the plan and is a note in the verdict.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md"
+    ],
+    "offPath": []
+  }
+}
