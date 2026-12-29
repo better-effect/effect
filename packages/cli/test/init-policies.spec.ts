@@ -105,6 +105,20 @@ async function dependencyCase(path: string, style: Style, restart: boolean): Pro
   return dependenciesOf(worldJSON(found, 'package.json'))[name];
 }
 
+function driverProject(path: string) {
+  const found = cleanProject(path);
+  found.files.set(
+    `${CWD}/package.json`,
+    '{"name":"app","engines":{"node":">=20"},"dependencies":{"pg":"8"}}',
+  );
+  return found;
+}
+
+const recipePaths = (path: string): readonly string[] =>
+  ['sql-failures', 'pg'].map((name) =>
+    path === LIBRARY ? `libs/airlocks/src/${name}.ts` : `airlocks/${name}.ts`,
+  );
+
 describe('init policies', () => {
   it('[POL311-04] writes policies during init when no recipe imports it', async () => {
     for (const [path, expected] of [
@@ -513,5 +527,58 @@ describe('init policies', () => {
     expect(dependenciesOf(worldJSON(world, 'package.json'))['@better-effect/core']).toBe(
       RELEASE_VERSIONS['@better-effect/core'],
     );
+  });
+
+  it('[POL311-30] a driver recipe of init and the policies file are each written once', async () => {
+    for (const path of [APP, LIBRARY]) {
+      const world = driverProject(path);
+      const options = settings('packages');
+      const stages = { ...options.stages, generate: DEFAULT_STAGES.generate };
+      expect(await valueOfOp(upgrade({ ...options, stages }, world.ports))).toBe(0);
+      const target = `${CWD}/${path}`;
+      const recipes = recipePaths(path);
+      const imported = path === LIBRARY ? './policies.ts' : '../src/policies.ts';
+      expect(world.files.get(target) ?? '').toContain('export const database');
+      expect(world.files.get(`${CWD}/${recipes[1] ?? ''}`)).toContain(
+        `import { database } from '${imported}';`,
+      );
+      for (const file of [path, ...recipes]) {
+        const full = `${CWD}/${file}`;
+        expect(world.writes.filter((written) => written === full)).toStrictEqual([full]);
+      }
+      expect(record(world).notes).toContain(`init: policies = ${path} (written)`);
+      const report = worldJSON(world, 'be-migration/report.json');
+      expect(report).toHaveProperty('generated.policies', path);
+      expect(report).toHaveProperty('generated.airlocks', recipes);
+    }
+  });
+
+  it('[POL311-31] a stop before the policies write keeps the recipe, and the next run adds the file', async () => {
+    for (const path of [APP, LIBRARY]) {
+      const world = driverProject(path);
+      const target = `${CWD}/${path}`;
+      const recipe = `${CWD}/${recipePaths(path)[1] ?? ''}`;
+      const fs = {
+        ...world.ports.fs,
+        writeText: async (file: string, text: string) =>
+          file === target
+            ? Promise.reject(new Error('disk full'))
+            : world.ports.fs.writeText(file, text),
+      };
+      expect(await valueOfOp(upgrade(settings('packages'), { ...world.ports, fs }))).not.toBe(0);
+      expect(record(world).notes.join('\n')).toContain('disk full');
+      expect(world.files.has(target)).toBe(false);
+      const bytes = world.files.get(recipe);
+      expect(bytes).toContain('export const pg');
+      expect(await valueOfOp(upgrade(settings('packages'), world.ports))).toBe(0);
+      expect(world.files.get(recipe)).toBe(bytes);
+      expect(world.writes.filter((file) => file === recipe)).toStrictEqual([recipe]);
+      expect(world.files.get(target) ?? '').toContain('export const database');
+      expect(world.writes.filter((file) => file === target)).toStrictEqual([target]);
+      expect(record(world).notes).toContain(`init: policies = ${path} (written)`);
+      const report = worldJSON(world, 'be-migration/report.json');
+      expect(report).toHaveProperty('generated.policies', path);
+      expect(report).toHaveProperty('generated.airlocks', recipePaths(path));
+    }
   });
 });
