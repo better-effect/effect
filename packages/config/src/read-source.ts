@@ -15,8 +15,8 @@ interface Waiting {
 
 type Answer = Settled<Given> | Waiting;
 
-function hasConfigErrorShape(value: Error, name: unknown, issues: unknown): value is ConfigError {
-  return name === 'ConfigError' && Array.isArray(issues);
+function hasConfigErrorShape(value: unknown, name: unknown, issues: unknown): value is ConfigError {
+  return value instanceof Error && name === 'ConfigError' && Array.isArray(issues);
 }
 
 function unread(value: unknown): Given {
