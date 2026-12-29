@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { argv, stderr } from 'node:process';
-import { err, NamedError, ok, op, panic, runMain } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import { movePath, readText, removePath, ToolIoError, writeFile } from '@better-effect/tools-io';
 import type { ToolIoError as ToolIoFailure } from '@better-effect/tools-io';
 import { AUDIT, invalid, renderBlocks, RULES } from './catalogue-tables-render.ts';
 import type { Answer } from './catalogue-tables-render.ts';
 import { REPOSITORY_ROOT } from './index.ts';
+import { runSyncMain } from './sync-main.ts';
 
 const COMMAND = 'pnpm nx run tools-repo-checks:catalogue-tables';
 
@@ -198,25 +197,12 @@ function syncCatalogueTables(
   return publish(guideFile, matrixFile, prepared.value);
 }
 
-class CatalogueTablesExit extends NamedError('CatalogueTablesExit')<{ readonly code: number }> {}
-
-const isMain =
-  argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(argv[1])).href;
-if (isMain) {
-  runMain(
-    op<{ errors: CatalogueTablesExit }>('catalogue-tables-entry')(async (context) => {
-      const guide = path.join(REPOSITORY_ROOT, 'docs/agent-guide/agent-guide.md');
-      const matrix = path.join(REPOSITORY_ROOT, 'docs/architecture/arc42/G3.md');
-      const outcome = await Promise.resolve(syncCatalogueTables(guide, matrix, 'write'));
-      if (outcome.kind === 'defect') return panic(outcome.defect);
-      if (outcome.kind === 'failure') {
-        stderr.write(`${outcome.error.message}\n`);
-        return context.fail(new CatalogueTablesExit({ code: 1 }));
-      }
-      return 0;
-    }),
-    { exitCode: (failure) => failure.code, report: false, signals: [] },
-  );
-}
+runSyncMain(import.meta.url, () =>
+  syncCatalogueTables(
+    path.join(REPOSITORY_ROOT, 'docs/agent-guide/agent-guide.md'),
+    path.join(REPOSITORY_ROOT, 'docs/architecture/arc42/G3.md'),
+    'write',
+  ),
+);
 
 export { syncCatalogueTables };

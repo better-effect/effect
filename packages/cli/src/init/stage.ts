@@ -16,6 +16,8 @@ import { overridePath, readInitOverrides } from './overrides.ts';
 import { snapshotOf } from './snapshot.ts';
 import { airlocksLine, readAirlockPlacement } from './placement.ts';
 import { writeRecipes } from './recipes.ts';
+import { installAgentFiles } from './agent-files.ts';
+import type { AgentFilesResult } from './agent-files.ts';
 
 export type TemplateStyle = Pick<ProjectInfo, 'importStyle' | 'extension'>;
 
@@ -71,16 +73,20 @@ export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<Ini
       return { used, line };
     });
     const recipes = await ctx.use(writeRecipes(project, placement, ports));
+    const agents: AgentFilesResult =
+      recipes.stopped === undefined ? await ctx.use(installAgentFiles(cwd, ports)) : { lines: [] };
+    const stopped = recipes.stopped ?? agents.stopped;
     return {
       detections: results.map((result) => result.used),
       airlocks: recipes.airlocks,
       changedFiles: recipes.changedFiles,
-      ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
+      ...(stopped === undefined ? {} : { stopped }),
       lines: [
         ...results.map((result) => result.line),
         airlocksLine(placement),
         kitLine(snapshot.manifest),
         ...recipes.lines,
+        ...agents.lines,
         ...problems.map((problem) => `init: ${problem}`),
         ...workspaceProblems.map((problem) => `init: ${problem}`),
       ],
