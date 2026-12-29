@@ -48,6 +48,13 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/support/otel-report-ops.ts',
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
+  'tools/scripts/check-test-ids.ts',
+  'tools/scripts/test-id-focus.ts',
+  'tools/scripts/test-id-harness.ts',
+  'tools/scripts/test-id-map.ts',
+  'tools/scripts/test-id-syntax.ts',
+  'tools/scripts/test/check-test-ids.spec.ts',
+  'tools/scripts/test/test-id-map.spec.ts',
 ]);
 const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/airlocks/doc-sample-io.ts',

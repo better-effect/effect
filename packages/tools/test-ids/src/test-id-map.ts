@@ -24,7 +24,6 @@ export {
   SUITE_CALLEE,
   RUNNER_MODULE,
   HARNESS_CALLEE,
-  HARNESS_PATH,
   REGISTER_MODIFIERS,
   FOCUS_MODIFIER,
   RULE_ID_PATTERN,
@@ -59,13 +58,12 @@ export interface DuplicateTestId {
   readonly other: TestCase;
 }
 
-const CASE_CALLEES: readonly string[] = ['it', 'test'];
-const LEADING_TAGS = /^\s*((?:\[[^\]\s]+\]\s*)+)/u;
-const CASE_ID = /^[A-Z][\w:-]*\d[\w:-]*$/u;
-const DECISION_ID = /^DL-\d+$/u;
-const NUMBERED_ID = /^([A-Z][A-Z0-9]*)-\d/u;
-const LEDGER_PREFIXES: readonly string[] = ['B', 'DL'];
-const BRACKETED = /\[([^\]\s]+)\]/g;
+const CASE_CALLEES: readonly string[] = Object.freeze(['it', 'test']);
+const LEADING_TAGS: Readonly<RegExp> = Object.freeze(/^\s*((?:\[[^\]\s]+\]\s*)+)/u);
+const CASE_ID: Readonly<RegExp> = Object.freeze(/^[A-Z][\w:-]*\d[\w:-]*$/u);
+const DECISION_ID: Readonly<RegExp> = Object.freeze(/^DL-\d+$/u);
+const NUMBERED_ID: Readonly<RegExp> = Object.freeze(/^([A-Z][A-Z0-9]*)-\d/u);
+const LEDGER_PREFIXES: readonly string[] = Object.freeze(['B', 'DL']);
 
 function isFunctionBody(node: ts.Expression | undefined, names: Names): boolean {
   if (node === undefined) return false;
@@ -115,10 +113,11 @@ function provingCalls(
   sourceFile: ts.SourceFile,
   file: string,
   nodes: readonly ts.Node[],
+  harness: string,
 ): ReadonlySet<ts.CallExpression> {
   const facts: Facts = {
     ...namesOf(sourceFile, nodes),
-    bound: boundCallees(sourceFile, file, nodes),
+    bound: boundCallees(sourceFile, file, nodes, harness),
     focusBelow: new Map(),
     focused: new Set(),
     proving: new Set(),
@@ -137,7 +136,8 @@ function titleText(node: ts.Expression): string {
 }
 
 function titleIds(node: ts.Expression): readonly string[] {
-  return Array.from(titleText(node).matchAll(BRACKETED), (match) => String(match[1])).filter((id) =>
+  const bracketed = /\[([^\]\s]+)\]/g;
+  return Array.from(titleText(node).matchAll(bracketed), (match) => String(match[1])).filter((id) =>
     RULE_ID_PATTERN.test(id),
   );
 }
@@ -155,10 +155,14 @@ function namedBy(
   return { kind: 'title', ids: titleIds(title) };
 }
 
-export function scanTestIds(source: string, file: string): readonly TestIdMention[] {
+export function scanTestIds(
+  source: string,
+  file: string,
+  harness: string,
+): readonly TestIdMention[] {
   const sourceFile = parseSource(file, source);
   const nodes = nodesOf(sourceFile);
-  const proving = provingCalls(sourceFile, file, nodes);
+  const proving = provingCalls(sourceFile, file, nodes, harness);
   return nodes.filter(ts.isCallExpression).flatMap((call) => {
     const named = namedBy(call);
     const first = call.arguments[0];

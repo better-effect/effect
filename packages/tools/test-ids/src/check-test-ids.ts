@@ -1,6 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { gitBytesSync } from '@better-effect/tools-io/git';
 import {
@@ -11,28 +10,26 @@ import {
   testCasesOf,
 } from './test-id-map.ts';
 import type { TestCase, TestIdMention } from './test-id-map.ts';
+import { parseArgs, PREFIX } from './test-id-options.ts';
+import type { Attempt, CheckLocations } from './test-id-options.ts';
 import { settleSync } from '@better-effect/kernel';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
-export const DEFAULT_SPECS_DIR = 'packages/lint/test/rules';
+export { DEFAULT_BASE } from './test-id-options.ts';
+export type { CheckLocations } from './test-id-options.ts';
+
 export const SPEC_SUFFIX = '.spec.ts';
-export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
-export const RESERVED_TITLE_TAGS: readonly string[] = ['regression'];
+export const RESERVED_TITLE_TAGS: readonly string[] = Object.freeze(['regression']);
 export const RULE_WITHOUT_TEST = 'be/rule-without-test';
 export const UNKNOWN_RULE_IN_TEST = 'be/unknown-rule-in-test';
-export const DEFAULT_BASE = 'origin/main';
 
-const PREFIX = 'check-test-ids: ';
 const EXIT_FAILED = 1;
 const EXIT_BAD_INPUT = 2;
-const SPECS_FLAG = '--specs';
-const CHANGED_FLAG = '--changed';
-const BASE_FLAG = '--base';
 const SPEC_PATHSPEC = `*${SPEC_SUFFIX}`;
 const GIT_VARIABLE_PREFIX = 'GIT_';
 const NEWLINE = 10;
-const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
-const STATUSES: readonly string[] = ['built', 'backlog'];
+const KINDS: readonly string[] = Object.freeze(['migrate', 'enforce', 'borrowed']);
+const STATUSES: readonly string[] = Object.freeze(['built', 'backlog']);
 
 export interface CatalogueRowFacts {
   readonly id: string;
@@ -59,15 +56,6 @@ interface SpecTrees {
   readonly fork: string;
 }
 
-type Attempt<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly line: string };
-
-type Parsed =
-  | { readonly ok: true; readonly kind: 'specs'; readonly dir: string }
-  | { readonly ok: true; readonly kind: 'changed'; readonly base: string }
-  | { readonly ok: false; readonly line: string };
-
 function isKind(value: unknown): value is CatalogueRowFacts['kind'] {
   return typeof value === 'string' && KINDS.includes(value);
 }
@@ -76,8 +64,8 @@ function isStatus(value: unknown): value is CatalogueRowFacts['status'] {
   return typeof value === 'string' && STATUSES.includes(value);
 }
 
-function rowError(row: unknown, index: number): string | undefined {
-  const head = `${CATALOGUE_SOURCE}: row ${String(index)}`;
+function rowError(row: unknown, index: number, source: string): string | undefined {
+  const head = `${source}: row ${String(index)}`;
   if (!isRecordOrArray(row) || typeof row['id'] !== 'string') return `${head} has no string "id"`;
   const named = `${head} (${row['id']})`;
   if (!isKind(row['kind'])) return `${named} has a "kind" outside ${KINDS.join(', ')}`;
@@ -91,15 +79,18 @@ function toFacts(row: unknown): readonly CatalogueRowFacts[] {
   return typeof id === 'string' && isKind(kind) && isStatus(status) ? [{ id, kind, status }] : [];
 }
 
-export function readCatalogueRows(value: unknown): {
+export function readCatalogueRows(
+  value: unknown,
+  source: string,
+): {
   readonly rows: readonly CatalogueRowFacts[];
   readonly errors: readonly string[];
 } {
   if (!Array.isArray(value)) {
-    return { rows: [], errors: [`${CATALOGUE_SOURCE} does not export an array CATALOGUE`] };
+    return { rows: [], errors: [`${source} does not export an array CATALOGUE`] };
   }
   const items: readonly unknown[] = value;
-  const errors = items.flatMap((row, index) => rowError(row, index) ?? []);
+  const errors = items.flatMap((row, index) => rowError(row, index, source) ?? []);
   return errors.length > 0
     ? { rows: [], errors: errors.slice(0, 1) }
     : { rows: items.flatMap(toFacts), errors: [] };
@@ -134,11 +125,11 @@ export function checkTestIds(
   };
 }
 
-export function formatFinding(finding: TestIdFinding): string {
+export function formatFinding(finding: TestIdFinding, rowsFile: string): string {
   if (finding.code === RULE_WITHOUT_TEST) {
     return `${RULE_WITHOUT_TEST} ${finding.id}: no test that runs names it (DL-69). Add [${finding.id}] to the title of a test that runs, or call runRuleCases('${finding.id}', …) with an active host and non-empty cases`;
   }
-  return `${finding.location ?? ''} ${UNKNOWN_RULE_IN_TEST} [${finding.id}] is not a lint catalogue id. Change it to the id of a row in packages/lint/src/catalogue/rows.ts, or drop the brackets; [regression] is the only other bracket tag (Q86)`;
+  return `${finding.location ?? ''} ${UNKNOWN_RULE_IN_TEST} [${finding.id}] is not a lint catalogue id. Change it to the id of a row in ${rowsFile}, or drop the brackets; [regression] is the only other bracket tag (Q86)`;
 }
 
 function gitRead(cwd: string, args: readonly string[], input?: string): Attempt<Buffer> {
@@ -261,31 +252,6 @@ function checkChanged(cwd: string, base: string): number {
   return 0;
 }
 
-function parseChanged(args: readonly string[]): Parsed {
-  const [flag, base, ...rest] = args;
-  if (flag === undefined) return { ok: true, kind: 'changed', base: DEFAULT_BASE };
-  if (flag !== BASE_FLAG) return { ok: false, line: `${PREFIX}unknown argument: ${flag}` };
-  if (base === undefined) return { ok: false, line: `${PREFIX}${BASE_FLAG} needs a commit` };
-  const [extra] = rest;
-  return extra === undefined
-    ? { ok: true, kind: 'changed', base }
-    : { ok: false, line: `${PREFIX}unknown argument: ${extra}` };
-}
-
-function parseArgs(args: readonly string[]): Parsed {
-  if (args.length === 0) return { ok: true, kind: 'specs', dir: DEFAULT_SPECS_DIR };
-  const [first, dir, ...rest] = args;
-  if (first === CHANGED_FLAG) return parseChanged(args.slice(1));
-  if (first === SPECS_FLAG && dir === undefined) {
-    return { ok: false, line: `${PREFIX}${SPECS_FLAG} needs a folder` };
-  }
-  if (first === SPECS_FLAG && dir !== undefined && rest.length === 0) {
-    return { ok: true, kind: 'specs', dir };
-  }
-  const unknown = first === SPECS_FLAG ? rest[0] : first;
-  return { ok: false, line: `${PREFIX}unknown argument: ${unknown ?? ''}` };
-}
-
 function codeOrText(error: unknown): string {
   return isRecordOrArray(error) && typeof error['code'] === 'string'
     ? error['code']
@@ -312,15 +278,23 @@ function specFiles(folder: string): readonly string[] {
     .toSorted();
 }
 
-function mentionsOf(cwd: string, folder: string, relative: string): readonly TestIdMention[] {
+function mentionsOf(
+  cwd: string,
+  folder: string,
+  relative: string,
+  harness: string,
+): readonly TestIdMention[] {
   const resolved = path.resolve(folder, relative);
   const name = path.relative(cwd, resolved).split(path.sep).join('/');
-  return scanTestIds(readFileSync(resolved, 'utf8'), name);
+  return scanTestIds(readFileSync(resolved, 'utf8'), name, harness);
 }
 
-async function loadRows(cwd: string): Promise<ReturnType<typeof readCatalogueRows>> {
-  const loaded: unknown = await import(pathToFileURL(path.resolve(cwd, CATALOGUE_SOURCE)).href);
-  return readCatalogueRows(isRecordOrArray(loaded) ? loaded['CATALOGUE'] : undefined);
+async function loadRows(
+  cwd: string,
+  catalogue: string,
+): Promise<ReturnType<typeof readCatalogueRows>> {
+  const loaded: unknown = await import(pathToFileURL(path.resolve(cwd, catalogue)).href);
+  return readCatalogueRows(isRecordOrArray(loaded) ? loaded['CATALOGUE'] : undefined, catalogue);
 }
 
 function fail(lines: readonly string[], code: number): number {
@@ -328,7 +302,7 @@ function fail(lines: readonly string[], code: number): number {
   return code;
 }
 
-async function checkSpecs(cwd: string, dir: string): Promise<number> {
+async function checkSpecs(cwd: string, dir: string, locations: CheckLocations): Promise<number> {
   const folder = path.resolve(cwd, dir);
   const checked = attempt('spec folder', dir, () => checkFolder(folder, dir));
   if (!checked.ok) return fail([checked.line], EXIT_BAD_INPUT);
@@ -338,18 +312,23 @@ async function checkSpecs(cwd: string, dir: string): Promise<number> {
   if (listed.value.length === 0) {
     return fail([`${PREFIX}no *${SPEC_SUFFIX} files under ${dir}`], EXIT_BAD_INPUT);
   }
-  const catalogue = await loadRows(cwd);
+  const catalogue = await loadRows(cwd, locations.catalogue);
   if (catalogue.errors.length > 0) return fail(catalogue.errors, EXIT_BAD_INPUT);
   const mentions: TestIdMention[] = [];
   for (const relative of listed.value) {
     const read = attempt('spec file', `${dir}/${relative}`, () =>
-      mentionsOf(cwd, folder, relative),
+      mentionsOf(cwd, folder, relative, locations.harness),
     );
     if (!read.ok) return fail([read.line], EXIT_BAD_INPUT);
     mentions.push(...read.value);
   }
   const check = checkTestIds(catalogue.rows, mentions);
-  if (check.findings.length > 0) return fail(check.findings.map(formatFinding), EXIT_FAILED);
+  if (check.findings.length > 0) {
+    return fail(
+      check.findings.map((finding) => formatFinding(finding, locations.rows)),
+      EXIT_FAILED,
+    );
+  }
   console.log(
     `${PREFIX}${String(check.mapSize)} rule ids named in ${String(listed.value.length)} spec files; all ${String(check.required)} required rules covered`,
   );
@@ -359,9 +338,7 @@ async function checkSpecs(cwd: string, dir: string): Promise<number> {
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const parsed = parseArgs(args);
   if (!parsed.ok) return fail([parsed.line], EXIT_BAD_INPUT);
-  return parsed.kind === 'changed' ? checkChanged(cwd, parsed.base) : checkSpecs(cwd, parsed.dir);
-}
-
-if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), process.cwd());
+  return parsed.kind === 'changed'
+    ? checkChanged(cwd, parsed.base)
+    : checkSpecs(cwd, parsed.dir, parsed.locations);
 }
