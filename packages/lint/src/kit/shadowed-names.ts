@@ -1,5 +1,6 @@
 import type { Fix, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import { asRecord } from './ast.ts';
+import { commentFreeText } from './comment-free-text.ts';
 import { hidesValueAt } from './emitted-names.ts';
 import { importedNames } from './imports.ts';
 import { paramsText } from './text.ts';
@@ -17,6 +18,12 @@ const TYPE_TOKEN = Object.freeze(
   /=>|[<>]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/.*/u,
 );
 const NO_VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ImportBinding', 'Type']);
+const NESTING: ReadonlyMap<string, number> = new Map([
+  ['{', 1],
+  ['[', 1],
+  ['}', -1],
+  [']', -1],
+]);
 
 function copiesOf(text: string, part: string): number {
   const startsAsWord = IDENTIFIER_AT_START.test(part);
@@ -110,12 +117,65 @@ function isHiddenFrom(sourceCode: SourceCode, name: string, fix: Fix): boolean {
   });
 }
 
+function destructuredMembers(list: string): readonly string[] {
+  const members: string[] = [];
+  let member = '';
+  let depth = 0;
+  for (const [token] of list.matchAll(
+    /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|[\s\S]/gu,
+  )) {
+    const step = NESTING.get(token) ?? 0;
+    depth += Math.min(step, 0);
+    if (step < 0 && depth === 0) break;
+    if (depth === 1 && token === ',') {
+      members.push(member);
+      member = '';
+    } else if (depth > 0) {
+      member += token;
+    }
+    depth += Math.max(step, 0);
+  }
+  return [...members, member];
+}
+
+function parameterNames(parameters: string): readonly string[] {
+  const names = parameters.trimStart().startsWith('{')
+    ? destructuredMembers(parameters).map((member) =>
+        member.replace(/=[\s\S]*$/u, '').replace(/^[^:]*:/u, ''),
+      )
+    : parameters.replace(/[:=?][\s\S]*$/u, '').split(',');
+  return names.map((name) => name.trim());
+}
+
+function bindingsOf(text: string, name: string): number {
+  const parameters = [...text.matchAll(/\(([^()]*)\)\s*(?:=>|\{)/gu)].flatMap(([, list = '']) =>
+    parameterNames(list),
+  );
+  const declared = [
+    ...text.matchAll(/(?<![\p{ID_Continue}$.])(?:const|using)\s+([\p{ID_Continue}$]+)/gu),
+  ].map(([, constant]) => constant);
+  return [...parameters, ...declared].filter((bound) => bound === name).length;
+}
+
+function bindsItself(sourceCode: SourceCode, name: string, { range, text }: Fix): boolean {
+  const [from, to] = range;
+  let written = text;
+  for (const comment of sourceCode.getAllComments()) {
+    const [open, close] = comment.range;
+    if (open < from || close > to) continue;
+    written = written.replaceAll(sourceCode.text.slice(open, close), () => ' ');
+  }
+  return bindingsOf(written, name) > bindingsOf(commentFreeText(sourceCode, range), name);
+}
+
 export function writesShadowedName(sourceCode: SourceCode, fixes: readonly Fix[]): boolean {
   return [...importedNames(sourceCode.ast)].some(
     ([name, { source }]) =>
       source.startsWith(BETTER_EFFECT_SCOPE) &&
       fixes.some(
-        (fix) => mentionEnds(fix.text, name).length > 0 && isHiddenFrom(sourceCode, name, fix),
+        (fix) =>
+          mentionEnds(fix.text, name).length > 0 &&
+          (isHiddenFrom(sourceCode, name, fix) || bindsItself(sourceCode, name, fix)),
       ),
   );
 }
