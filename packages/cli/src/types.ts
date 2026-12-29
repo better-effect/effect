@@ -45,7 +45,8 @@ export type GeneratedModuleId =
   | 'airlocks/sqlite.ts'
   | 'airlocks/kysely.ts'
   | 'airlocks/drizzle.ts'
-  | 'airlocks/fs.ts';
+  | 'airlocks/fs.ts'
+  | 'airlocks/policies.ts';
 
 export interface GeneratedFile {
   readonly module: GeneratedModuleId;
