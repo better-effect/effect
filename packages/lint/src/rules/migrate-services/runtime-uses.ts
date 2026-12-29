@@ -251,6 +251,25 @@ function callOfMember(member: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
+function wrappedExitFindings(file: RuntimeFile, node: NodeRecord): readonly RuntimeFinding[] {
+  const slot = slotOf(node);
+  const member = parentOf(slot.node);
+  if (
+    member?.['type'] !== 'MemberExpression' ||
+    member['object'] !== slot.node ||
+    identifierName(member['property']) !== 'runPromiseExit'
+  ) {
+    return [];
+  }
+  const call = callOfMember(member);
+  if (call === undefined) return [];
+  return runtimeExitReads(file.sourceCode, call, file.bindings).unrecognised.map((read) => ({
+    node: read,
+    messageId: 'fallbackExitUsage',
+    data: {},
+  }));
+}
+
 function memberUses(
   file: RuntimeFile,
   name: string,
@@ -273,23 +292,10 @@ function referenceUses(
   if (member === undefined) return BLOCKED_USE;
   if (isNonReference(node, member)) return NO_USES;
   if (isPlainMemberOf(member, node)) return memberUses(file, name, member, clockOptions);
-  const slot = slotOf(node);
-  const actualMember = parentOf(slot.node);
-  const call =
-    actualMember?.['type'] === 'MemberExpression' && actualMember['object'] === slot.node
-      ? callOfMember(actualMember)
-      : undefined;
-  const exitFindings =
-    actualMember?.['type'] === 'MemberExpression' &&
-    call !== undefined &&
-    identifierName(actualMember['property']) === 'runPromiseExit'
-      ? runtimeExitReads(file.sourceCode, call, file.bindings).unrecognised.map((read) => ({
-          node: read,
-          messageId: 'fallbackExitUsage' as const,
-          data: {},
-        }))
-      : [];
-  return { ...BLOCKED_USE, findings: [...directMemberFindings(node), ...exitFindings] };
+  return {
+    ...BLOCKED_USE,
+    findings: [...directMemberFindings(node), ...wrappedExitFindings(file, node)],
+  };
 }
 
 function variableAt(file: RuntimeFile, node: unknown, name: string): unknown {

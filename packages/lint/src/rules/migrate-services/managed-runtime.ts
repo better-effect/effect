@@ -255,32 +255,70 @@ function firstRunCall(references: readonly NodeRecord[]): NodeRecord | undefined
   return disposed ? methodCalls(references, RUN_METHODS)[0] : undefined;
 }
 
-function hasOptionalRuntimeUse(references: readonly NodeRecord[]): boolean {
-  return references.some((reference) => {
-    let node = reference;
-    for (let parent = parentOf(node); parent !== undefined; parent = parentOf(node)) {
-      if (unwrapped(parent) === unwrapped(node)) {
-        node = parent;
-        continue;
-      }
-      if (
-        parent['type'] !== 'MemberExpression' ||
-        unwrapped(parent['object']) !== unwrapped(node) ||
-        (!RUN_METHODS.includes(identifierName(parent['property']) ?? '') &&
-          identifierName(parent['property']) !== 'dispose')
-      ) {
-        return false;
-      }
-      const call = parentOf(parent);
-      return (
-        parent['optional'] === true ||
-        (call?.['type'] === 'CallExpression' &&
-          call['callee'] === parent &&
-          call['optional'] === true)
-      );
+function isRuntimeUseMember(member: NodeRecord, receiver: NodeRecord): boolean {
+  const method = identifierName(member['property']);
+  return (
+    member['type'] === 'MemberExpression' &&
+    unwrapped(member['object']) === unwrapped(receiver) &&
+    (RUN_METHODS.includes(method ?? '') || method === 'dispose')
+  );
+}
+
+function isOptionalRuntimeMember(member: NodeRecord): boolean {
+  const call = parentOf(member);
+  return (
+    member['optional'] === true ||
+    (call?.['type'] === 'CallExpression' && call['callee'] === member && call['optional'] === true)
+  );
+}
+
+function isOptionalRuntimeReference(reference: NodeRecord): boolean {
+  let node = reference;
+  for (let parent = parentOf(node); parent !== undefined; parent = parentOf(node)) {
+    if (unwrapped(parent) === unwrapped(node)) {
+      node = parent;
+      continue;
     }
-    return false;
-  });
+    return isRuntimeUseMember(parent, node) && isOptionalRuntimeMember(parent);
+  }
+  return false;
+}
+
+function hasOptionalRuntimeUse(references: readonly NodeRecord[]): boolean {
+  return references.some(isOptionalRuntimeReference);
+}
+
+interface ImportedRuntimeContext {
+  readonly declared: { readonly id: unknown; readonly name: string };
+  readonly program: NodeRecord;
+  readonly id: NodeRecord;
+  readonly references: readonly NodeRecord[];
+}
+
+function importedRuntimeContext(
+  file: RuntimeFile,
+  init: NodeRecord,
+): ImportedRuntimeContext | undefined {
+  const { sourceCode } = file;
+  const declared = declaredRuntime(init);
+  const factory = init['callee'];
+  const program = programOf(init);
+  const id = heldId(init);
+  if (
+    program === undefined ||
+    declared === undefined ||
+    id === undefined ||
+    !isRecord(factory) ||
+    !importsRelative(sourceCode, factory)
+  ) {
+    return undefined;
+  }
+  return {
+    declared,
+    program,
+    id,
+    references: referencesOf(sourceCode, parentOf(init) ?? init, id),
+  };
 }
 
 function isProvenFinding(finding: RuntimeFinding): boolean {
@@ -292,13 +330,9 @@ export function importedRuntimeFix(
   init: NodeRecord,
 ): (RuntimeRewrite & { readonly node: NodeRecord }) | undefined {
   const { sourceCode } = file;
-  const declared = declaredRuntime(init);
-  const factory = init['callee'];
-  const program = programOf(init);
-  const id = heldId(init);
-  if (program === undefined || declared === undefined || id === undefined) return undefined;
-  if (!isRecord(factory) || !importsRelative(sourceCode, factory)) return undefined;
-  const references = referencesOf(sourceCode, parentOf(init) ?? init, id);
+  const context = importedRuntimeContext(file, init);
+  if (context === undefined) return undefined;
+  const { declared, program, references } = context;
   if (hasOptionalRuntimeUse(references)) return undefined;
   const call = firstRunCall(references);
   if (call === undefined) return undefined;
