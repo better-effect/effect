@@ -1,0 +1,235 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T07:59:22.614Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"<clone>/.worktrees/red-352/packages/cli"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 5,
+    "failedTests": 3,
+    "passedTests": 2,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 4005,
+    "build": 266,
+    "tests": 3739
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/codemod-cli-tree.spec.ts :: codemod over a single-file Effect command tree > [migrate-cli][MC-11] the tree becomes citty commands that import their helpers from core (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-cli-tree.spec.ts' --testNamePattern 'codemod over a single-file Effect command tree > \[migrate-cli\]\[MC-11\] the tree becomes citty commands that import their helpers from core \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-cli-tree.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over a single-file Effect command tree > [migrate-cli][MC-11] the tree becomes citty commands that import their helpers from core (valid)",
+  "status": "fail",
+  "duration": 668,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'op', 'Deps', 'ErrorOf', 'Op' ] to strictly equal ArrayContaining{…}",
+      "topFrame": {
+        "file": "test/codemod-cli-tree.spec.ts",
+        "line": 253,
+        "column": 32,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-cli-tree.spec.ts",
+      "line": 253
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- ArrayContaining [
++ [
+    "op",
+-   "runMain",
+    "Deps",
++   "ErrorOf",
++   "Op",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+251 |       expect(first).toContain("import { defineCommand, runMain as runCli } from 'citty';");
+252 |       expect(first).toContain('await runCli(app({}));');
+253 |       expect(coreNames(first)).toStrictEqual(expect.arrayContaining(['op', 'runMain', 'Deps']));
+    |                                ^
+254 |     },
+255 |     PIPELINE_TEST_TIMEOUT_MS,
+```
+
+### [F02] test/codemod-cli-tree.spec.ts :: codemod over a single-file Effect command tree > [migrate-cli][MC-22] a handlerless parent of two leaves type-checks before repair
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-cli-tree.spec.ts' --testNamePattern 'codemod over a single-file Effect command tree > \[migrate-cli\]\[MC-22\] a handlerless parent of two leaves type-checks before repair'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-cli-tree.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over a single-file Effect command tree > [migrate-cli][MC-22] a handlerless parent of two leaves type-checks before repair",
+  "status": "fail",
+  "duration": 1497,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to have a length of 2 but got +0",
+      "topFrame": {
+        "file": "test/codemod-cli-tree.spec.ts",
+        "line": 284,
+        "column": 53,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-cli-tree.spec.ts",
+      "line": 284
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- 2
++ 0
+```
+
+codeFrame (error 1):
+
+```text
+282 |       expect(errors).toStrictEqual([]);
+283 |       expect(release).toBe(RELEASE);
+284 |       expect(childText(first).match(/run:/g) ?? []).toHaveLength(2);
+    |                                                     ^
+285 |       expect(parentText(first)).not.toContain('run:');
+286 |       expect(parentText(first)).toContain('deploy(deps)');
+```
+
+### [F03] test/codemod-cli-tree.spec.ts :: codemod over a single-file Effect command tree > [migrate-cli][MCS-173] a version that captures deps.version keeps the original command and run site
+
+repro:
+
+```bash
+pnpm exec rstest 'test/codemod-cli-tree.spec.ts' --testNamePattern 'codemod over a single-file Effect command tree > \[migrate-cli\]\[MCS-173\] a version that captures deps\.version keeps the original command and run site'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/codemod-cli-tree.spec.ts",
+  "project": "rstest",
+  "fullName": "codemod over a single-file Effect command tree > [migrate-cli][MCS-173] a version that captures deps.version keeps the original command and run site",
+  "status": "fail",
+  "duration": 185,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected 'import type { Deps } from \\'@better-e…' to contain 'const app = Command.make(\\'app\\', {},…'",
+      "topFrame": {
+        "file": "test/codemod-cli-tree.spec.ts",
+        "line": 299,
+        "column": 21,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/codemod-cli-tree.spec.ts",
+      "line": 299
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- const app = Command.make('app', {}, () => {});
++ import type { Deps } from '@better-effect/core';
++ import { defineCommand, runMain as runCli } from 'citty';
++
++ const appHandler = () => {};
++ const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app', version: deps.version }, run: ({ args }) => runMain(appHandler({  }), { deps }) });
++
++ await runCli(app({}));
++
+```
+
+codeFrame (error 1):
+
+```text
+297 |       const { first, errors } = await migrateCapture();
+298 |       expect(errors).toStrictEqual([]);
+299 |       expect(first).toContain("const app = Command.make('app', {}, () => {});");
+    |                     ^
+300 |       expect(first).toContain(
+301 |         'Command.run(app, { version: deps.version }).pipe(NodeRuntime.runMain);',
+```
+

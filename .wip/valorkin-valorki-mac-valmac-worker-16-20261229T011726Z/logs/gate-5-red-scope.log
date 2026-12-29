@@ -1,0 +1,5 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 7
+RED scope (DL-423): allowed by the approved red-files list of #352:
+docs/migration/effect-to-better-effect.md
+RED scope (Q42, Q43): all files changed since cb616cb are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before cb616cbf.

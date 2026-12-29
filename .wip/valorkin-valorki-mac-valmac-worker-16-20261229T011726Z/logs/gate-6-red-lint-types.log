@@ -1,0 +1,382 @@
+
+ NX   Running targets lint, typecheck, build for 80 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- recipes
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-ci-pins
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-job-contract
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:lint  [existing outputs match the cache, left as is]
+✔  nx run core:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-test-support:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-io:lint  [existing outputs match the cache, left as is]
+✔  nx run test:lint  [existing outputs match the cache, left as is]
+✔  nx run schedule:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-entry:lint  [existing outputs match the cache, left as is]
+✔  nx run cache:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-model:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-pick:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-ports:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-host-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-testkit:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-state:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-process-rules:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-eligibility:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-claims:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-gates:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-worktrees:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-process-docs:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-work-order:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-job-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run schema:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-changed-files:lint  [existing outputs match the cache, left as is]
+✔  nx run sql-pg:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-sessions:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-host-herdr:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-opencode:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-claude:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-grok:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-codex:lint  [existing outputs match the cache, left as is]
+✔  nx run cli:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-host-node:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-lint-config:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-registry:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-readers:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-preflight:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-hooks:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-pr-size:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-new-package:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-check-boundaries:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-pricing:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-repo-checks:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-effects:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-jobs:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tracker-github:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-git:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-heavy-queue:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-otel-report:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-base-check:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-director:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-worker-report:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-run-report:lint  [existing outputs match the cache, left as is]
+✔  nx run wire:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-otel-setup:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-behaviour-coverage:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tracing:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-queue-verdict:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-release-version:lint  [existing outputs match the cache, left as is]
+✔  nx run sync:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-clean-room:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-banned-words:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-dependencies-migration:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-global-changes:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-lint-parity:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-package-check:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-cli:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-factory-board:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tap-bridge:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-docs-nav:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-check:lint  [existing outputs match the cache, left as is]
+✔  nx run kit:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-docs-ci-pins:lint  [existing outputs match the cache, left as is]
+✔  nx run recipes:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-shape:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-build-info-check:lint  [existing outputs match the cache, left as is]
+✔  nx run core:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run sql-pg:build  [local cache]
+✔  nx run zf-model:typecheck  [local cache]
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run tools-changed-files:typecheck  [local cache]
+✔  nx run tools-new-package:typecheck  [local cache]
+✔  nx run tools-check-boundaries:typecheck  [local cache]
+✔  nx run tools-preflight:typecheck  [local cache]
+✔  nx run tools-clean-room:typecheck  [local cache]
+✔  nx run tools-queue-verdict:typecheck  [local cache]
+✔  nx run tools-banned-words:typecheck  [local cache]
+✔  nx run tools-release-version:typecheck  [local cache]
+✔  nx run tools-package-check:typecheck  [local cache]
+✔  nx run zf-ports:typecheck  [local cache]
+✔  nx run tools-pr-size:typecheck  [local cache]
+✔  nx run tools-hooks:typecheck  [local cache]
+✔  nx run zf-eligibility:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-plan-readers:typecheck  [local cache]
+✔  nx run tools-dependencies-migration:typecheck  [local cache]
+✔  nx run zf-session-host-contract:typecheck  [local cache]
+✔  nx run tools-plan-base-check:typecheck  [local cache]
+✔  nx run zf-testkit:typecheck  [local cache]
+✔  nx run zf-process-rules:typecheck  [local cache]
+✔  nx run zf-state:typecheck  [local cache]
+✔  nx run zf-gates:typecheck  [local cache]
+✔  nx run zf-claims:typecheck  [local cache]
+✔  nx run zf-worktrees:typecheck  [local cache]
+✔  nx run zf-work-order:typecheck  [local cache]
+✔  nx run tools-lint-config:typecheck
+✔  nx run cli:typecheck
+✔  nx run cli:build  [local cache]
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run tools:typecheck
+✔  nx run website:sync
+✔  nx run website:typecheck  [existing outputs match the cache, left as is]
+✔  nx run website:lint  [existing outputs match the cache, left as is]
+✔  nx run website:build  [local cache]
+✔  nx run tools:lint
+
+> nx run lint:lint
+
+> oxlint packages/lint
+
+packages/lint/src/rules/forward-signal.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./forward-signal/matching.ts"
+packages/lint/src/rules/migrate-gen/body.ts:7:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "../../kit/ast.ts"
+packages/lint/src/rules/migrate-gen/body.ts:8:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./yield-shapes.ts"
+packages/lint/src/rules/migrate-gen/body.ts:9:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./body-walk.ts"
+packages/lint/src/rules/migrate-gen/body.ts:10:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./operand-text.ts"
+packages/lint/src/rules/migrate-gen/body.ts:11:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./body-env.ts"
+packages/lint/src/rules/migrate-gen/body.ts:12:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./body-walk.ts"
+packages/lint/test/rules/no-handle-in-op-body.spec.ts:277:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_HANDLE_NAMES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/better-effect-imports.spec.ts:46:3: warning local(no-constant-restatement): This test only repeats the value of BE_PACKAGES. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/src/rules/migrate-cache/hoist.ts:19:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./memo-reach.ts"
+packages/lint/test/rules/no-instant-network-retry.spec.ts:126:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_NETWORK_CALLS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-nested-run.spec.ts:275:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_AIRLOCK_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/failure-tag.spec.ts:25:3: warning local(no-constant-restatement): This test only repeats the value of FAILURE_TAG_KEYS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-raw-library-call.spec.ts:379:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_ALLOW, DEFAULT_AIRLOCK_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/suggest-extract-rule-objects.spec.ts:112:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_PURE_MEMBERS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-undisposed-handle.spec.ts:260:3: warning local(no-constant-restatement): This test only repeats the value of RESOURCE_FACTORIES, LEASE_METHODS, PERMIT_METHODS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/rules/no-duration-string.spec.ts:184:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_TIME_KEYS, EFFECT_DURATION_CALLS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/src/rules/migrate-logging/message.ts:65:17: warning local(no-shared-copy): `isNodeRecord` has the same body as the shared `isNode`. Delete it and import `isNode` from `packages/lint/src/kit/ast.ts`
+packages/lint/src/mapping/seed.ts:6:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./seed-build.ts"
+packages/lint/src/mapping/seed.ts:7:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./seed-build.ts"
+packages/lint/test/repo-config.spec.ts:49:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/lint/src/rules/migrate-time/clock.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+packages/lint/test/airlocks-project-files.spec.ts:17:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/lint/test/presets.spec.ts:112:29: warning @better-effect(kernel-boundary): `.then(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191). Fix: move the callback into an `async` function that awaits the promise, and call that function in place of the chain
+packages/lint/src/kit/exported-functions.ts:48:17: warning local(no-shared-copy): `nodesOf` has the same body as the shared `nodesOf`. Delete it and import `nodesOf` from `packages/lint/src/kit/ast.ts`
+packages/lint/src/repo/rule-blocks.ts:9:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "../catalogue/row-types.ts"
+packages/lint/src/presets.ts:13:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./presets/borrowed.ts"
+packages/lint/src/presets.ts:14:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./presets/borrowed.ts"
+packages/lint/src/rules/migrate-cache.ts:15:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./migrate-cache/memo-call.ts"
+packages/lint/test/rules/no-effect-data-shape.spec.ts:156:3: warning local(no-constant-restatement): This test only repeats the value of EFFECT_SHAPE_TAGS, DEFAULT_ALLOW_TAGS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/src/rules/migrate-error-handling/catch-cause.ts:15:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./catch-cause-handler.ts"
+packages/lint/src/rules/migrate-error-handling/catch-cause.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./catch-cause-nodes.ts"
+packages/lint/src/rules/no-repo-paths.ts:18:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./no-repo-paths/texts.ts"
+packages/lint/test/support/effective-rules.ts:40:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/lint/src/rules/no-raw-library-call.ts:12:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./no-raw-library-call/raw-call-finder.ts"
+packages/lint/src/rules/migrate-combinators/suggest.ts:1:1: warning local(no-pass-through-module): This file only passes names on: delete the file and import each name from the file that declares it
+packages/lint/src/rules/migrate-imports.ts:28:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./migrate-imports/support.ts"
+packages/lint/src/rules/migrate-imports.ts:29:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./migrate-imports/support.ts"
+packages/lint/test/internal-entry.spec.ts:30:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+packages/lint/src/rules/no-unmapped-failure.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./no-unmapped-failure/recipe.ts"
+packages/lint/test/support/parse.ts:43:10: warning local(no-shared-copy): `isNodeValue` has the same body as the shared `isNode`. Delete it and import `isNode` from `packages/lint/src/kit/ast.ts`
+packages/lint/test/kit/handles.spec.ts:32:3: warning local(no-constant-restatement): This test only repeats the value of RESOURCE_FACTORIES, LEASE_METHODS, PERMIT_METHODS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/edges.spec.ts:5:3: warning local(no-constant-restatement): This test only repeats the value of DEFAULT_EDGE_DIRS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/test/kit/wire-options.spec.ts:5:3: warning local(no-constant-restatement): This test only repeats the value of WIRE_OPTIONS. It fails on each change of the value and checks no behaviour. Fix: test what the value does, or delete the test. Guide: ai-sdlc/repository/knowledge/code.md
+packages/lint/scripts/catalogue/gen-catalogue.ts:13:18: warning @better-effect(kernel-boundary): `.catch(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e). Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
+> eslint packages/lint
+
+
+<clone>/.worktrees/red-352/packages/lint/src/airlocks/project-files.ts
+  21:17  warning  Function name `parseJsonText` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-352/packages/lint/src/rules/no-comments/links.ts
+  5:17  warning  Function name `isHttpsLink` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-352/packages/lint/src/rules/see-link-resolves/judge.ts
+  11:10  warning  Function name `isPageUrl` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-352/packages/lint/test/borrowed-namespace.spec.ts
+  96:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/borrowed-preset-agreement.spec.ts
+  37:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/catalogue-attributes.spec.ts
+  51:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/compat/table.spec.ts
+   43:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+   64:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+   70:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+   82:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  102:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  109:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  115:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  121:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  145:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/kit/create-rule.spec.ts
+  180:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/kit/imports.spec.ts
+  60:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/presets.spec.ts
+  323:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  384:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+  391:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/rule-renames.spec.ts
+  56:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/rules/migrate-cli.spec.ts
+  88:9  error  Unexpected number value in conditional. An explicit zero/NaN check is required  @typescript-eslint/strict-boolean-expressions
+  89:9  error  Unexpected number value in conditional. An explicit zero/NaN check is required  @typescript-eslint/strict-boolean-expressions
+
+<clone>/.worktrees/red-352/packages/lint/test/site-key-guard.spec.ts
+  129:5  warning  Every expect of this test is in a loop over a computed list. The test passes when the list is empty.
+Fix: check first that the list has rows.
+  expect(rows).not.toHaveLength(0);  local/no-loop-only-expect
+
+<clone>/.worktrees/red-352/packages/lint/test/support/effective-rules.ts
+  187:10  warning  Function name `readJsonFile` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+✖ 25 problems (2 errors, 23 warnings)
+
+Warning: command "eslint packages/lint" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 80 projects and 1 task they depend on failed
+
+Failed tasks:
+
+- lint:lint
+
+Output of 132 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      46.9s
+  Cache:             125/132 hit (95%)
+  Critical path:     45.6s (1 task)
+  Recoverable time:  1.2s (3% of the run)
+
+  Recommendations:
+    - Speed up or split the longest tasks on the critical path:
+        lint:lint    45.6s

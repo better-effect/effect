@@ -1,0 +1,392 @@
+
+ NX   Running targets lint, typecheck, build for 80 projects and 1 task they depend on:
+
+- cache
+- cli
+- core
+- kernel
+- kit
+- lint
+- recipes
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-docs-ci-pins
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-config
+- tools-lint-parity
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-job-contract
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run kernel:lint  [existing outputs match the cache, left as is]
+✔  nx run core:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-test-support:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-io:lint  [existing outputs match the cache, left as is]
+✔  nx run test:lint  [existing outputs match the cache, left as is]
+✔  nx run schedule:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-entry:lint  [existing outputs match the cache, left as is]
+✔  nx run cache:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-model:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-pick:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-ports:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-host-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-testkit:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-state:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-process-rules:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-eligibility:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-claims:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-gates:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-worktrees:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-process-docs:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-work-order:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-job-contract:lint  [existing outputs match the cache, left as is]
+✔  nx run schema:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-changed-files:lint  [existing outputs match the cache, left as is]
+✔  nx run sql-pg:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-sessions:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-host-herdr:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-opencode:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-claude:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-grok:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-harness-codex:lint  [existing outputs match the cache, left as is]
+✔  nx run cli:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-host-node:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-lint-config:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-registry:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-readers:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-preflight:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-hooks:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-pr-size:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-new-package:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-check-boundaries:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-pricing:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-repo-checks:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-effects:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-jobs:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tracker-github:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-git:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-heavy-queue:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-otel-report:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-base-check:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-director:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-worker-report:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-run-report:lint  [existing outputs match the cache, left as is]
+✔  nx run wire:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-otel-setup:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-behaviour-coverage:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tracing:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-queue-verdict:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-release-version:lint  [existing outputs match the cache, left as is]
+✔  nx run sync:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-clean-room:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-banned-words:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-dependencies-migration:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-global-changes:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-lint-parity:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-package-check:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-cli:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-factory-board:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-tap-bridge:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-docs-nav:lint  [existing outputs match the cache, left as is]
+✔  nx run zf-session-check:lint  [existing outputs match the cache, left as is]
+✔  nx run kit:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-docs-ci-pins:lint  [existing outputs match the cache, left as is]
+✔  nx run recipes:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-plan-shape:lint  [existing outputs match the cache, left as is]
+✔  nx run tools-build-info-check:lint  [existing outputs match the cache, left as is]
+✔  nx run core:typecheck  [local cache]
+✔  nx run tools-entry:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-test-support:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run test:typecheck  [local cache]
+✔  nx run sql-pg:typecheck  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run schema:typecheck  [local cache]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run schedule:typecheck  [local cache]
+✔  nx run cache:typecheck  [local cache]
+✔  nx run sql-pg:build  [local cache]
+✔  nx run zf-model:typecheck  [local cache]
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run tools-changed-files:typecheck  [local cache]
+✔  nx run tools-new-package:typecheck  [local cache]
+✔  nx run tools-check-boundaries:typecheck  [local cache]
+✔  nx run tools-preflight:typecheck  [local cache]
+✔  nx run tools-clean-room:typecheck  [local cache]
+✔  nx run tools-queue-verdict:typecheck  [local cache]
+✔  nx run tools-banned-words:typecheck  [local cache]
+✔  nx run tools-release-version:typecheck  [local cache]
+✔  nx run tools-package-check:typecheck  [local cache]
+✔  nx run zf-ports:typecheck  [local cache]
+✔  nx run tools-pr-size:typecheck  [local cache]
+✔  nx run tools-hooks:typecheck  [local cache]
+✔  nx run zf-eligibility:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-plan-readers:typecheck  [local cache]
+✔  nx run tools-dependencies-migration:typecheck  [local cache]
+✔  nx run zf-session-host-contract:typecheck  [local cache]
+✔  nx run tools-plan-base-check:typecheck  [local cache]
+✔  nx run zf-testkit:typecheck  [local cache]
+✔  nx run zf-process-rules:typecheck  [local cache]
+✔  nx run zf-state:typecheck  [local cache]
+✔  nx run zf-gates:typecheck  [local cache]
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run cli:typecheck
+✔  nx run cli:build  [local cache]
+✔  nx run zf-worktrees:typecheck
+✔  nx run zf-work-order:typecheck  [local cache]
+✔  nx run tools-repo-checks:typecheck
+✔  nx run tools-behaviour-coverage:typecheck
+✔  nx run tools:typecheck
+✔  nx run website:sync
+✔  nx run website:typecheck  [existing outputs match the cache, left as is]
+✔  nx run website:lint  [existing outputs match the cache, left as is]
+✔  nx run website:build  [local cache]
+
+> nx run tools:lint
+
+> oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+tools/scripts/test-id-harness.ts:5:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:8:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:11:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:14:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:32:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:47:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:65:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:85:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test/lint-api-no-bare-unknown.spec.ts:310:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/export-drift-refusals.spec.ts:44:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/lint-fixtures/test/core-one-way-config.spec.ts:34:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/vocabulary-model.ts:2:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/lint-api/bytes-walk.ts:198:17: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/lint-api/bytes-walk.ts:213:5: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/lint-api/bytes-walk.ts:297:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/clean/single-resolution.ts:2:3: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/lint-fixtures/test/node-rules-config.spec.ts:36:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/lint-fixtures/test/import-cycles.spec.ts:28:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/api-report-settings.ts:9:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/test/changed-lint-names.spec.ts:93:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:93:45: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:98:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:140:32: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/test/modern-ways-config.spec.ts:51:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/check-test-ids.ts:62:6: warning @better-effect(no-ok-flag-union): The type `Attempt` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/check-test-ids.ts:66:6: warning @better-effect(no-ok-flag-union): The type `Parsed` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test/api-report-gate.spec.ts:74:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/clean/deferred-call.ts:2:52: warning @better-effect(kernel-boundary): `setInterval` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c). Fix: use `ctx.sleep` so that the clock can be replaced in tests
+tools/lint-fixtures/clean/deferred-call.ts:1:52: warning @better-effect(kernel-boundary): `setTimeout` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c). Fix: use `ctx.sleep` so that the clock can be replaced in tests
+tools/scripts/changed-lint-sweep.ts:36:13: warning @better-effect(no-ok-flag-union): The type `Outcome` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint-sweep.ts:266:7: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/lint-api-signals.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+tools/scripts/lint-api-signals.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+tools/scripts/red-scope-stubs.ts:321:10: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/doc-pages.ts:49:6: warning @better-effect(no-ok-flag-union): The type `Read` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test/no-file-wide-disable.spec.ts:26:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/test/hosts/expectations.ts:58:14: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/llms.ts:131:20: warning @better-effect(suggest-extract): The library call `ts.getCombinedNodeFlags` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/render-migration-guide.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/render-migration-guide.ts:17:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/changed-lint.ts:46:6: warning @better-effect(no-ok-flag-union): The type `Configured` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint.ts:142:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/lint-api-model.ts:20:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/changed-lint-public.ts:76:25: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/module-state-io.spec.ts:51:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/module-state-io.spec.ts:52:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/module-state-io.spec.ts:53:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test-id-syntax.ts:4:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:7:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:10:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:13:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:16:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:19:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:22:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:25:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:28:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:31:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:39:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:45:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:47:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:49:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:51:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:90:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:121:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:136:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:170:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:181:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:196:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:209:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:218:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:227:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:239:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/render-export-migration.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/scripts/render-export-migration.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/scripts/doc-pages-exports.ts:260:29: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 5 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/package-exports.ts:73:19: warning @better-effect(suggest-extract): The library call `ts.createProgram` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/lint-api.ts:31:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-model.ts"
+tools/scripts/lint-api.ts:40:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-types.ts"
+tools/scripts/test-id-map.ts:22:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-syntax.ts"
+tools/scripts/test-id-map.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-harness.ts"
+tools/scripts/test/support/api-report-fixtures.ts:59:17: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test-id-focus.ts:58:10: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 5 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test-id-focus.ts:66:17: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 6 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test-id-focus.ts:72:16: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 7 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test-id-focus.ts:16:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:35:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:53:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:61:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:76:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:83:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:100:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:108:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:117:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:128:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test/support/red-scope-plan.ts:144:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/test/support/red-scope-plan.ts:179:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/vocabulary-check.ts:24:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-model.ts"
+tools/scripts/vocabulary-check.ts:42:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-model.ts"
+tools/scripts/vocabulary-check.ts:50:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-docs.ts"
+tools/scripts/vocabulary-check.ts:51:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-match.ts"
+tools/scripts/vocabulary-check.ts:52:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-parse.ts"
+tools/scripts/vocabulary-check.ts:53:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-surface.ts"
+tools/scripts/vocabulary-check.ts:54:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-table.ts"
+tools/scripts/airlocks/module-state-io.ts:29:33: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/size-check-airlocks.spec.ts:28:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/conformance/support/libraries.ts:11:55: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/geolocation-recipe.spec.ts:22:22: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 6 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/support/runtime-smoke-fixtures.ts:32:7: warning local(no-shared-copy): `writeTree` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/lint-fixtures/clean/one-way-forms.ts:26:3: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/lint-fixtures/clean/one-way-forms.ts:16:5: warning @better-effect(kernel-boundary): a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
+tools/scripts/test/conformance/global-changes.spec.ts:25:29: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/conformance/global-changes.spec.ts:25:48: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/conformance/global-changes.spec.ts:26:27: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/conformance/global-changes.spec.ts:53:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/clean/global-this-and-listeners.ts:4:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+tools/scripts/test/support/package-check-module.ts:31:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:32:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:33:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/module-state-lint.ts:18:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/deviations-lint-rules.ts:167:11: warning @better-effect(suggest-extract): The library call `ts.getModifiers` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/deviations-lint-rules.ts:195:16: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 7 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/runtime-smoke.ts:267:7: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/doc-sample-blocks.ts:80:18: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 8 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/lint-fixtures/clean/caught-cause.ts:11:24: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/lint-fixtures/clean/caught-cause.ts:6:5: warning @better-effect(kernel-boundary): a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
+tools/scripts/behaviour-owners.ts:31:13: warning @better-effect(no-ok-flag-union): The type `OwnerResult` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/generated-paths.ts:55:6: warning @better-effect(no-ok-flag-union): The type `Loaded` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/runtime-smoke-probe.ts:21:21: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:21:61: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:29:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:31:10: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/full-set-findings.ts:57:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/full-set-findings.ts:60:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/vocabulary-check.ts:80:10: warning local(no-shared-copy): `writeFiles` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/export-drift-stars.spec.ts:41:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/size-check.spec.ts:47:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/size-check.spec.ts:48:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/size-check.spec.ts:49:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:48:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:68:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:83:35: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:105:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/lint-api-sync-twin-shared.spec.ts:19:3: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 9 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/test-id-map.spec.ts:1:1: warning @better-effect(no-comments): This comment is not a workaround link or a tool directive, and our code carries no other comments. Fix: Delete the comment and put what it says into a name, as in `const retryDelay = 100`
+tools/scripts/test/vocabulary-name-of.spec.ts:9:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/export-drift.spec.ts:35:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/lint-api-node-types.spec.ts:92:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+> eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+Warning: command "eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts" exited with non-zero status code
+> nx run lint:lint
+
+> oxlint packages/lint
+
+Warning: command "oxlint packages/lint" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 80 projects and 1 task they depend on did not complete
+
+Tasks stopped before they finished:
+
+- tools:lint
+- lint:lint
+
+
+Output of 131 successful tasks and 2 stopped tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      9.7s
+  Cache:             123/131 hit (94%)
+  Critical path:     7.8s (1 task)
+  Recoverable time:  1.5s (15% of the run)
