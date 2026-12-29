@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DependencyOutcome } from '../src/deps.ts';
+import type { DependencyOutcome } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
 import type { ReportParts } from '../src/report-model.ts';
