@@ -2244,7 +2244,7 @@ export const signUp = (email: string) =>
 
 ```ts reference
 // Imports as at the top of adapter-sql.examples.ts (core, schedule, schema, sync, wire, otel, valibot, the builder).
-const invalidations = topic<string>({ capacity: 1_000, overflow: "drop" });
+const invalidations = topic<string>(1_000, { overflow: "drop" });
 
 export const renameUser = (id: number, email: string) =>
   op<{ errors: K.DbFailure; deps: { db: Db } }>("renameUser")(async ({ use }) => {
@@ -5370,7 +5370,7 @@ export const makeUserLoader = (db: Db) => {
 ### 6.4 Op-shaped loader with a span
 
 ```ts reference
-// 4. An op-shaped loader uses the shared signal and the opening caller's clock and random source.
+// 4. Pass `context` to `run` with the shared `signal` and the opening caller's optional `clock` and `random`.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
   batch<string, User, NotFound | DbError>((ids, context) => run(withSpan("users.batch", loadManyOp(ids)), deps, context));
@@ -8848,7 +8848,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-unbounded-capacity` | 2 | warn | syntax | none | `channel({ capacity: Infinity })`, `topic({ capacity: Infinity })`, `semaphore(Infinity)`; with `flagConcurrency` also `concurrency: 'unbounded'`. | There is no default capacity so that every queue size is visible in review (D-15); `Infinity` is legal but should be a decision. (S-sync-12, D-15, BP-06 of sync) | Write a number (no fix). |
+| `@better-effect/no-unbounded-capacity` | 2 | warn | syntax | none | `semaphore(Infinity)`, and `Infinity` in the option form `channel({ capacity })` and `topic({ capacity })`; with `flagConcurrency` also `concurrency: 'unbounded'`. | Every size is visible in review. `Infinity` is legal only for `semaphore`, and should be a decision there; a channel and a topic refuse it. (DL-109, S-sync-12, S-sync-21, BP-06 of sync) | Write a number (no fix). |
 
 #### Streams
 
@@ -12092,10 +12092,10 @@ These are not exports. Each is a short generator or scope recipe on the page "St
 
 | Statements | Owner | Stream rule relied on | Fits as written? | Note |
 |---|---|---|---|---|
-| B-Stream-coreconc04-04 | `@better-effect/sync` (toQueue recipe) | S-stream-03, S-stream-29 | yes | `forEach(src, (x) => ch.send(x, signal))` in a spawned op, `ch.close()` in `finally`. |
+| B-Stream-coreconc04-04 | `@better-effect/sync` (toQueue recipe) | S-stream-03, S-stream-29 | yes | `forEach(src, (x) => ch.send(x, { signal }))` in a spawned op, `ch.close()` in `finally`. |
 | B-Stream-coreconc04-{55, 56} | `@better-effect/sync` (partition recipe) | S-stream-29, S-stream-31 | yes | Same early-stop rule as group-by: a stopped side closes its channel; sends to it resolve `false`. |
 | B-Stream-coreconc04-57 | `@better-effect/sync` (partition failure) | S-stream-31 | no: written for another answer | Assumes a channel can be closed with an error (Q-C10-03). Under ⚑ D-06 it cannot; the pump's failure fails the shared scope, which aborts both side consumers. |
-| B-Stream-coreconc04-{38, 63, 64, 65} | `@better-effect/sync` (`topic` share / replay / failure / broadcast) | S-stream-29 | 38, 63, 65 yes; 64 no | 64 assumes a topic closed with a failure; under ⚑ D-06 the subscribers are aborted by the scope instead. |
+| B-Stream-coreconc04-{38, 63, 64, 65} | `@better-effect/sync` (`topic` share / replay / failure / broadcast) | S-stream-29 | 38, 65 yes; 63, 64 no | 64 assumes a topic closed with a failure; under ⚑ D-06 the subscribers are aborted by the scope instead. 63 assumes a replay after close (DL-204). |
 | B-Stream-coreconc04-59; B-Channel-coreconc01-01 | `@better-effect/schedule` (`retry` around the consuming op) | S-stream-01, S-stream-05 | yes | Re-running the consuming op re-opens the source from scratch (operators are lazy and re-iterable). |
 
 ## 5. Errors
@@ -12104,7 +12104,7 @@ These are not exports. Each is a short generator or scope recipe on the page "St
 |---|---|---|---|---|
 | `LineTooLong` | `splitLines` (through the body's `fail`, or thrown without it) | `maxLength`, `line` | typed failure (or defect without `fail`) | A line exceeded `maxLength` UTF-16 code units |
 | (the body's own failures) | `map` op form, `forEach` op form, `idleTimeout` `orElse`, any callback calling `use` / `fail` | as declared by the app | typed failure | Ends the consuming op (⚑ D-06) |
-| `RangeError` | `buffer` with a capacity that is not a positive integer or `Infinity`; `chunk` with a `maxWait` that is negative or `NaN`; `throttle` with a negative `limit` or `per` | message names the option | defect | Misuse (DL-27; same rule as `channel`, ⚑ D-48 / Q-B-coreconc03-01) |
+| `RangeError` | `buffer` with a capacity that is not a positive integer or `Infinity`; `chunk` with a `maxWait` that is negative or `NaN`; `throttle` with a negative `limit` or `per` | message names the option | defect | Misuse (DL-27; ⚑ D-48 / Q-B-coreconc03-01) |
 | `SuppressedError` | any operator whose cleanup throws after it already ended with another value | `error` (cleanup), `errors` (earlier) | defect | S-stream-06 (⚑ Q-API-stream-06) |
 | `signal.reason` | terminal ops on abort | — | aborted | S-stream-28 |
 
@@ -12215,11 +12215,11 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
           await use(forEach(events, async (e) => {
             let ch = groups.get(e.user);
             if (ch === undefined) {
-              const fresh = channel<Ev>({ capacity: 16 });
+              const fresh = channel<Ev>(16);
               groups.set(e.user, (ch = fresh));
               group.spawn(op("fresh")(async () => { try { await handle(e.user, fresh); } finally { fresh.close(); } }));
             }
-            await ch.send(e, signal); // false once that group's consumer has stopped: the item is dropped
+            await ch.send(e, { signal }); // false once that group's consumer has stopped: the item is dropped
           }));
         } finally {
           for (const ch of groups.values()) ch.close();
@@ -12323,9 +12323,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C09:774 | `index#Sink` | package | `@better-effect/stream` terminal operators; `WritableStream` | – |
 | C09:777 | `index#Stream` | package | `@better-effect/stream` over `AsyncIterable` / `ReadableStream` | – |
 | C10:516 | `PubSub#takeBetween` | new-in-be | The `takeBetween` loop shown for Queue, on `sub` | – |
-| C10:571 | `Queue#takeBetween` | package | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive(signal); if (x === undefined) break; items.push(x, ...ch.drain(max - items.length - 1)); }` | – |
+| C10:571 | `Queue#takeBetween` | package | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive({ signal }); if (x === undefined) break; items.push(x, ...ch.tryReceiveAll({ max: max - items.length - 1 })); }` | – |
 | C11:409 | `Sink` | package | `@better-effect/stream` terminal operators `collect`, `forEach`, `drain` (each returns an `Op`), a `for await` loop for custom folds, and `WritableStream` / `pipeTo` for byte sinks | – |
-| C11:424 | `Sink#fromQueue` | package | `await use(forEach(stream, (x) => ch.send(x, signal)))` with `channel` from `@better-effect/sync` | – |
+| C11:424 | `Sink#fromQueue` | package | `await use(forEach(stream, (x) => ch.send(x, { signal })))` with `channel` from `@better-effect/sync` | – |
 | C11:425 | `Sink#fromPubSub` | package | `await use(forEach(stream, (x) => events.publish(x)))` with `topic` from `@better-effect/sync` (N-C10-02) | – |
 | C11:436 | `Sink#drain` | package | `await use(drain(stream))` | – |
 | C11:444 | `Sink#mapInput` | package | `collect(map(f)(stream))` | – |
@@ -12337,7 +12337,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C11:468 | `Sink#collect` | package | `const items = await use(collect(stream))`; outside an op: `await Array.fromAsync(stream)` | – |
 | C11:475 | `Sink#forEach` | package | `await use(forEach(stream, (x) => save(x)))` | – |
 | C11:476 | `Sink#forEachArray` | package | `await use(forEach(chunk(stream, { size: 100 }), (xs) => saveMany(xs)))` | D-45 / Q-RB-02 |
-| C12:301 | `TxQueue#takeBetween` | package | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive(signal); if (x === undefined) break; items.push(x, ...ch.drain(max - items.length - 1)); }` | – |
+| C12:301 | `TxQueue#takeBetween` | package | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive({ signal }); if (x === undefined) break; items.push(x, ...ch.tryReceiveAll({ max: max - items.length - 1 })); }` | – |
 | C12:364 | `Stream` | package | `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), asyn … | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:378 | `Stream#HaltStrategy` | package | `merge([a, b], { until: "first" })` | – |
 | C12:425 | `Stream#map` | package | `map((x) => x.id)(src)` | – |
@@ -12361,7 +12361,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:476 | `Stream#filterMap` | package | `filter(map(parse)(src), (x) => x !== undefined)` | – |
 | C12:477 | `Stream#filterEffect` | package | `map(([x]) => x)(filter(map(async (x) => [x, await use(isAllowed(x))] as const)(src), ([, ok]) => ok))` | – |
 | C12:478 | `Stream#filterMapEffect` | package | `filter(map((x) => tryEnrich(x), { use })(src), (x) => x !== undefined)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
-| C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | – |
+| C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>(16), rest = channel<T>(16); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, { signal })));` | – |
 | C12:484 | `Stream#buffer` | package | `buffer(src, { capacity: 16 })` | – |
 | C12:510 | `Stream#take` | new-in-be | `take(src, 10)` | – |
 | C12:515 | `Stream#takeWhile` | new-in-be | `takeWhile(src, (x) => x.ts < cutoff)` | – |
@@ -12373,9 +12373,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:540 | `Stream#throttle` | package | `throttle(src, { limit: 10, per: 1000 })` | – |
 | C12:541 | `Stream#grouped` | package | `chunk(src, { size: 100 })` | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:548 | `Stream#aggregateWithin` | package | `map(summarize)(chunk(src, { size: 100, maxWait: 1000 }))` | D-45 / Q-RB-02: stream `batch` → `chunk` |
-| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
-| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
+| C12:551 | `Stream#share` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
 | C12:556 | `Stream#accumulate` | package | `scan(src, (all, x) => [...all, x], [] as T[])` | – |
 | C12:562 | `Stream#splitLines` | package | `splitLines(text)` | – |
 | C12:567 | `Stream#interruptWhen` | package | `const stop = new AbortController(); group.spawn(op<{}>('name')(async ({ use }) => { await use(trigger); stop.abort(); })); for await (const x of takeUntil(src, stop.signal)) …` | – |
@@ -12385,9 +12385,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:597 | `Stream#runForEachArray` | package | `await use(forEach(chunk(src, { size: 100 }), (xs) => saveAll(xs)))` | D-45 / Q-RB-02: stream `batch` → `chunk`; op form of `forEach`: the callback returns the op |
 | C12:598 | `Stream#runDrain` | package | `await use(drain(src))` | – |
 | C12:609 | `Stream#runIntoPubSub` | new-in-be | `await use(forEach(src, (x) => t.publish(x, signal)))` | – |
-| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
-| C12:612 | `Stream#toQueue` | package | `const ch = channel<T>({ capacity: 16 }); group.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | – |
-| C12:613 | `Stream#runIntoQueue` | package | `try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); }` | – |
+| C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>(16); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
+| C12:612 | `Stream#toQueue` | package | `const ch = channel<T>(16); group.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, { signal }))); } finally { ch.close(); } }));` | – |
+| C12:613 | `Stream#runIntoQueue` | package | `try { await use(forEach(src, (x) => ch.send(x, { signal }))); } finally { ch.close(); }` | – |
 | C18:45 | `encoding/Csv#decodeSchemaString` | package | `const users = map((x) => decode(User)(x), { use })(source.pipe(parse({ columns: true })))` then `await use(collect(users))` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:46 | `encoding/Csv#decodeSchema` | package | `map((x) => decode(User)(x), { use })(createReadStream(path).pipe(parse({ columns: true })))` | op form needs the body's `use` (Q-API-stream-01) |
 | C18:58 | `encoding/JsonArray#decodeSchema` | package | `map((x) => decode(Item)(x), { use })(map((x) => x.value)(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] }))))` | op form needs the body's `use` (Q-API-stream-01) |
@@ -12527,7 +12527,7 @@ Coordination between concurrent ops and plain async code inside one process:
 | Resource pool | ⚑ D-46 / Q-C10-02: drivers have pools; pools are costly to get right (DL-05) | The client's own pool (pg, mysql2, undici); `tarn` (MIT) brought in through an airlock (`airlock({ classify })`); `p-limit` (MIT) when only a concurrency cap is needed |
 | Priority queue | ⚑ D-48 / Q-C12-03 | `heap-js` (BSD-3-Clause) or `@datastructures-js/priority-queue` (MIT) plus a `gate`; `p-queue` (MIT) for prioritised jobs |
 | Durable or cross-process queues | Out of scope (C25: page "Queues and Redis: bring a client library") | `bullmq` (MIT), `pg-boss` (MIT) |
-| Typed failure on a channel, `peek`, `resize`, partial permit release | ⚑ D-06, D-48; Q-B-coreconc05-05 | Send a `Result` element or a domain message; `tryReceive` + put back is not offered on purpose; acquire smaller permits |
+| Typed failure on a channel, `peek`, partial permit release | DL-103; DL-172(3), (4); ⚑ Q-B-coreconc05-05 | Send a `Result` element or a domain message; `tryReceive` + put back is not offered on purpose; acquire smaller permits |
 | Transactions over several primitives (Tx* modules) | No transaction concept: synchronous code between `await`s is already atomic (B-core-conc-05 note) | Plain variables plus the primitives above |
 | Detached work | Belongs to the composition root | `waitUntil(op)` from `@better-effect/wire` (⚑ D-05) |
 
@@ -12555,25 +12555,25 @@ flowchart LR
 
 | Export | Kind | One-line contract | Stability (CC-11) | Upstream rows it replaces (count; §7) | B-ids (via S-rules) |
 |---|---|---|---|---|---|
-| `channel` | function | `channel<T>({ capacity, overflow? })` → multi-producer, multi-consumer queue; end of queue is `undefined` | stable | 58 (+1 that uses it): Queue, TxQueue, Channel#…Queue, Cause#ExceededCapacity*, Sink#fromQueue, Stream#toQueue/partitionQueue/groupBy, PersistedQueue#layerStoreMemory | 55 (S-sync-01…11) |
-| `topic` | function | `topic<T>({ capacity, overflow?, replay? })` → broadcast hub; `subscribe()` gives a `Disposable` cursor | beta (N-C10-02) | 19: PubSub, TxPubSub, Stream#broadcast/share/toPubSub, Channel#fromPubSub, Sink#fromPubSub | 40 (S-sync-12…20) |
-| `semaphore` | function | `semaphore(n)` → `acquire({ permits?, signal?, partition? })` gives a `Disposable` permit | stable | 39: Semaphore, TxSemaphore, PartitionedSemaphore, SynchronizedRef, TxReentrantLock | 49 (S-sync-21…26) |
+| `channel` | function | `channel<T>(capacity, { overflow?, handOff? })` → multi-producer, multi-consumer queue; end of queue is `undefined` | stable | 58 (+1 that uses it): Queue, TxQueue, Channel#…Queue, Cause#ExceededCapacity*, Sink#fromQueue, Stream#toQueue/partitionQueue/groupBy, PersistedQueue#layerStoreMemory | 53 (S-sync-01…11) |
+| `topic` | function | `topic<T>(capacity, { overflow?, replay? })` → broadcast hub; `subscribe()` gives a `Disposable` cursor | beta (N-C10-02) | 19: PubSub, TxPubSub, Stream#broadcast/share/toPubSub, Channel#fromPubSub, Sink#fromPubSub | 34 (S-sync-12…20) |
+| `semaphore` | function | `semaphore(n)` → `acquire({ permits?, signal?, partition? })` gives a `Disposable` permit; `resize(n)` | stable | 39: Semaphore, TxSemaphore, PartitionedSemaphore, SynchronizedRef, TxReentrantLock | 50 (S-sync-21…26) |
 | `gate` | function | `gate({ open? })` → `open`, `close`, `pulse`, `wait(signal)` | beta (N-C09-03) | 5: Latch | 6 (S-sync-29) |
 | `taskSlot` | function | `taskSlot(group)` → at most one child of scope `s`; `run(op, { ifBusy })` | beta (N-C09-02) | 4: FiberHandle | 18 shared with `taskMap` (S-sync-30…33) |
 | `taskMap` | function | `taskMap(group)` → one child per key of scope `s` | beta (N-C09-02) | 4: FiberMap | as above |
 
-The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 37 statements are listed under "Not covered (why)" in §4.
+The observable-value recipe (S-sync-34) is tested by 9 statements but ships no export. 44 statements are listed under "Not covered (why)" in §4.
 
-### 2.2 Type-only exports (18)
+### 2.2 Type-only exports (21)
 
-`Overflow`, `ChannelOptions`, `CloseOptions`, `Sender`, `Receiver`, `Channel`, `TopicOptions`, `Subscription`, `Topic`, `AcquireOptions`, `Permit`, `Semaphore`, `GateOptions`, `Gate`, `TaskRunOptions`, `TaskSlot`, `TaskMap`.
+`Overflow`, `HandOff`, `ChannelOptions`, `SendOptions`, `ReceiveOptions`, `TryReceiveAllOptions`, `CloseOptions`, `Sender`, `Receiver`, `Channel`, `TopicOptions`, `Subscription`, `Topic`, `AcquireOptions`, `Permit`, `Semaphore`, `GateOptions`, `Gate`, `TaskRunOptions`, `TaskSlot`, `TaskMap`.
 
 ### 2.3 Export budget
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
 | Runtime exports | G2 §5.1 (3) + accepted proposals N-C10-02, N-C09-03, N-C09-02 (4) = 7 | 7 | on budget |
-| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 18 | if types count, fold the four `*Options` types into their call sites: 14 |
+| Type-only exports | do not count (⚑ D-36 / Q-U-P02-13) | 21 | if types count, fold the nine `*Options` types into their call sites: 12 |
 | Named defaults (CC-15) | every tunable default named | none needed: `capacity` is required on `channel` and `topic`; `overflow: 'wait'` and `replay: 0` are behaviour switches, not tuning numbers | see BP-06 |
 
 QG-01's 60-export cap applies to core only; this package has no numeric cap in G1, so the budget is "what G2 and accepted proposals name".
@@ -12601,7 +12601,7 @@ Exact declarations; the same text is `phase2/api/sync.d.ts`. Imports from `core.
  *   `signal.reason`, its waiter slot and listener are removed, and nothing it was about to
  *   take or give is lost (CC-02 Cancellation).
  * - Ends are values, not errors: an ended channel or subscription reads `undefined`; a send or
- *   publish that was not accepted resolves `false` (⚑ D-06 / Q-C10-03: no typed failure on channels).
+ *   publish that was not accepted resolves `false` (DL-103: no typed failure on channels).
  * - Misuse (bad sizes and counts) throws `RangeError` synchronously: a defect (⚑ D-48 / Q-B-coreconc03-01, DL-27).
  * - Waiters are served first come, first served (FIFO) unless a rule says otherwise.
  * - Nothing here is owned by the op that created it: a primitive created inside a child that is
@@ -12622,19 +12622,41 @@ import type { Op, Result, Scope, Task } from "./core.js";
  */
 export type Overflow = "wait" | "drop" | "slide";
 
+/** Which send reaches a waiting reader. "newest" is for migrated Effect code only (DL-603). */
+export type HandOff = "first" | "newest";
+
 /**
- * Options of `channel`.
- * `capacity` is required (CC-15 Defaults; ⚑ D-15 / Q-P01-04): an integer ≥ 0, or `Infinity`
- * written by hand for an unbounded buffer. `0` is a rendezvous channel: an item passes only
- * from a sender to a receiver that meet (⚑ D-48 / Q-B-coreconc03-03).
+ * Options of `channel`. The capacity is the required first argument, not an option
+ * (DL-204), so every queue size is visible at the call.
  */
 export interface ChannelOptions {
-  readonly capacity: number;
   readonly overflow?: Overflow;
+  /** Default "first". "newest" is for migrated Effect code only, with capacity 0 and slide. */
+  readonly handOff?: HandOff;
+}
+
+/** Options of `send`. */
+export interface SendOptions {
+  /** Aborts the wait for room. */
+  readonly signal?: AbortSignal;
+}
+
+/** Options of `receive` on a channel. */
+export interface ReceiveOptions {
+  /** Aborts the wait for an item. */
+  readonly signal?: AbortSignal;
+}
+
+/** Options of `tryReceiveAll`. */
+export interface TryReceiveAllOptions {
+  /** The most items to take: an integer ≥ 0 (else `RangeError`). Default: all of them. */
+  readonly max?: number;
 }
 
 /** Options of `close` on a channel or a topic. */
 export interface CloseOptions {
+  /** Why it closed; read back as `closeReason`. Only the first close sets it (DL-204). */
+  readonly reason?: unknown;
   /**
    * `false` (default): graceful. Buffered items and items already handed to a waiting send stay
    * deliverable; new sends resolve `false`.
@@ -12648,22 +12670,25 @@ export interface CloseOptions {
 export interface Sender<T> {
   /**
    * Offers one item. Resolves `true` when the item was accepted (buffered, handed to a
-   * receiver, or accepted by sliding out the oldest item) and `false` when the channel is
-   * closed or the item was refused under `overflow: 'drop'`.
+   * receiver, or accepted under slide) and `false` when closed or refused under drop.
+   * At capacity 0, slide accepts and discards an unmatched item. A waiting receiver gets
+   * the first matching send by default (DL-395).
    * Under `overflow: 'wait'` it waits for room. If `signal` aborts while waiting, the call
    * rejects with `signal.reason` and the item is withdrawn: it is never delivered later.
    * The item is stored by reference at the moment of the call.
    */
-  send(value: T, signal?: AbortSignal): Promise<boolean>;
+  send(value: T, options?: SendOptions): Promise<boolean>;
   /** Offers one item without waiting. `true` when accepted, `false` when it would have to wait, was refused, or the channel is closed. */
   trySend(value: T): boolean;
   /**
-   * Closes the channel. Returns `true` the first time and `false` on every later call
-   * (a no-op). See `CloseOptions` for graceful versus immediate.
+   * Closes the channel. Returns `true` the first time and `false` on every later call. A later
+   * `close({ discard: true })` still drops what is buffered (DL-204). See `CloseOptions`.
    */
   close(options?: CloseOptions): boolean;
   /** `true` once `close` has been called (graceful or not). */
   readonly closed: boolean;
+  /** The `reason` of the first `close`; `undefined` while open, or when it gave none (DL-204, DL-394). */
+  readonly closeReason: unknown;
 }
 
 /**
@@ -12677,50 +12702,59 @@ export interface Receiver<T> extends AsyncIterable<T> {
    * once the channel is closed and drained. If `signal` aborts, rejects with `signal.reason`
    * and takes nothing (an item already reserved for this call goes back to the head).
    */
-  receive(signal?: AbortSignal): Promise<T | undefined>;
-  /** Takes the oldest item without waiting; `undefined` when none is buffered. */
+  receive(options?: ReceiveOptions): Promise<T | undefined>;
+  /**
+   * Takes the oldest item without waiting; `undefined` when no item is ready. With capacity 0
+   * it takes the item of the oldest waiting sender.
+   */
   tryReceive(): T | undefined;
   /**
-   * Takes up to `max` buffered items (default: all) without waiting, oldest first, and
-   * admits waiting senders into the freed room. `max` must be an integer ≥ 0 (else `RangeError`).
-   * Does not close the channel.
+   * Takes up to `max` items (default: all that are ready) without waiting, oldest first: the
+   * buffered items or, with capacity 0, the items of waiting senders. Admits waiting senders into
+   * the freed room. `max` must be an integer ≥ 0 (else `RangeError`). Does not close the channel.
    */
-  drain(max?: number): T[];
-  /** Number of buffered items (items of senders still waiting are not counted). */
+  tryReceiveAll(options?: TryReceiveAllOptions): T[];
+  /** Number of buffered items. Items of waiting senders are not counted, so 0 does not mean done. */
   readonly size: number;
   /** `true` once `close` has been called. */
   readonly closed: boolean;
-  /** Resolves when the channel is closed and every item has been taken. Never rejects. */
+  /** As `Sender.closeReason`. */
+  readonly closeReason: unknown;
+  /**
+   * Resolves when the channel is closed and no item is left to deliver: each buffered item and
+   * each waiting send was taken, withdrawn by an abort or discarded. Never rejects.
+   */
   readonly done: Promise<void>;
 }
 
-/** A bounded (or explicitly unbounded) multi-producer, multi-consumer work queue. */
+/** A bounded multi-producer, multi-consumer work queue. */
 export interface Channel<T> extends Sender<T>, Receiver<T> {
   /** The capacity given at creation. */
   readonly capacity: number;
 }
 
 /**
- * Creates a channel (G1 parity row "Queue"; ⚑ D-15, D-48).
+ * Creates a channel (G1 parity row "Queue"; DL-204). `capacity` is required: an integer ≥ 0.
+ * `0` is a direct hand-off: an item passes only from a sender to a receiver that meet (DL-172).
  * `T` excludes `undefined`, which marks the end of the channel (⚑ D-48 / Q-B-coreconc03-02).
- * Throws `RangeError` for a capacity that is negative, fractional or NaN.
+ * Throws `RangeError` for a capacity that is negative, fractional, NaN or `Infinity`: a channel
+ * is always bounded (DL-109). Invalid overflow or handOff modes also throw `RangeError`,
+ * including "newest" without both capacity 0 and slide.
  */
-export declare function channel<T extends {} | null>(options: ChannelOptions): Channel<T>;
+export declare function channel<T extends {} | null>(capacity: number, options?: ChannelOptions): Channel<T>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. topic: broadcast (every subscription sees every message from its own cursor)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Options of `topic` (N-C10-02; ⚑ D-15).
- * - `capacity`: per-subscription buffer; a positive integer or `Infinity` written by hand. Required.
+ * Options of `topic` (N-C10-02; DL-204). The capacity is the required first argument.
  * - `overflow`: what a full subscription does with one more message (default `'wait'`: the
  *   publisher waits until every subscription has room).
  * - `replay`: how many of the last accepted messages a new subscription receives first
  *   (integer ≥ 0, default 0 = none) (⚑ D-15 / Q-C01-02).
  */
 export interface TopicOptions {
-  readonly capacity: number;
   readonly overflow?: Overflow;
   readonly replay?: number;
 }
@@ -12736,10 +12770,15 @@ export interface Subscription<T> extends Disposable, AsyncIterable<T> {
   receive(signal?: AbortSignal): Promise<T | undefined>;
   /** As `Receiver.tryReceive`. */
   tryReceive(): T | undefined;
-  /** As `Receiver.drain`. */
+  /**
+   * Takes up to `max` unread messages (default: all) without waiting, oldest first. `max` must
+   * be an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once.
+   */
   drain(max?: number): T[];
   /** Unread messages of this subscription (replayed ones included). */
   readonly size: number;
+  /** The `closeReason` of the topic (DL-204). */
+  readonly closeReason: unknown;
 }
 
 /** A broadcast hub. */
@@ -12755,12 +12794,17 @@ export interface Topic<T> {
   publish(value: T, signal?: AbortSignal): Promise<boolean>;
   /** Publishes without waiting; `false` if it would have to wait, was dropped, or the topic is closed. */
   tryPublish(value: T): boolean;
-  /** Starts a cursor at the current end of the topic, preceded by the replay window. */
+  /**
+   * Starts a cursor at the current end of the topic, preceded by the replay window. After
+   * `close` it returns a subscription that has already ended (DL-204).
+   */
   subscribe(): Subscription<T>;
   /** Number of live (not disposed) subscriptions. */
   readonly subscribers: number;
   readonly capacity: number;
   readonly closed: boolean;
+  /** As `Sender.closeReason`. */
+  readonly closeReason: unknown;
   /** Resolves once the topic is closed. Never rejects. */
   readonly done: Promise<void>;
   /** Closes the topic; same rule as `channel` (⚑ D-48 / Q-B-coreconc03-04). `true` the first time. */
@@ -12768,11 +12812,11 @@ export interface Topic<T> {
 }
 
 /**
- * Creates a topic (upstream PubSub; N-C10-02; ⚑ D-15).
- * Throws `RangeError` for a capacity that is not a positive integer or `Infinity`, or a
- * replay that is not an integer ≥ 0.
+ * Creates a topic (upstream PubSub; N-C10-02; DL-204). `capacity` is the required buffer size of
+ * each subscription. Throws `RangeError` for a capacity that is not an integer ≥ 1 (a topic is
+ * always bounded, DL-109), or a replay that is not an integer ≥ 0.
  */
-export declare function topic<T extends {} | null>(options: TopicOptions): Topic<T>;
+export declare function topic<T extends {} | null>(capacity: number, options?: TopicOptions): Topic<T>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. semaphore (with optional partitions, N-C10-01)
@@ -12800,7 +12844,7 @@ export interface Permit extends Disposable {
   readonly permits: number;
 }
 
-/** A counting semaphore with a fixed capacity (⚑ D-48 / Q-C11-06: no resize). */
+/** A counting semaphore. `resize` changes its capacity (DL-172). */
 export interface Semaphore {
   /**
    * Waits until `permits` are free and no earlier waiter is still queued, then takes them.
@@ -12813,7 +12857,10 @@ export interface Semaphore {
   tryAcquire(options?: Omit<AcquireOptions, "signal">): Permit | undefined;
   /** Free permits now. Never above `capacity`, never below 0. */
   readonly available: number;
+  /** The capacity now: the one given at creation, or the one of the last `resize`. */
   readonly capacity: number;
+  /** Changes the capacity. Takes the same numbers as `semaphore`, else `RangeError` (DL-172). */
+  resize(capacity: number): void;
 }
 
 /**
@@ -12862,7 +12909,11 @@ export declare function gate(options?: GateOptions): Gate;
 // 6. taskSlot / taskMap: keyed children of a scope (N-C09-02)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `run` on a slot or a task map. */
+/**
+ * Options of `run` on a slot or a task map. Upstream's `startImmediately` and
+ * `propagateInterruption` are not adopted (DL-139): a child always starts at once, up to its
+ * first `await`, and a child aborted on its own never fails the scope.
+ */
 export interface TaskRunOptions {
   /**
    * When the slot (or key) already holds a running child:
@@ -12920,9 +12971,9 @@ export declare function taskMap<E, R>(s: Scope<E, R>): TaskMap<E, R>;
 
 ### Compile-time guarantees (fixtures in `sync-wire.typetest.ts`)
 
-- `channel` and `topic` need `capacity`; `T` cannot include `undefined`; unknown overflow modes are rejected.
+- `channel` and `topic` need a capacity as the first argument; `T` cannot include `undefined`; unknown overflow modes are rejected.
 - A `Receiver` view cannot send; a `Subscription` cannot publish.
-- No `fail`, `peek` on channels; no `resize` on semaphores; no partial `release` on permits; `tryAcquire` takes no signal.
+- No `fail`, `peek` on channels; no partial `release` on permits; `tryAcquire` takes no signal.
 - The one-shot cell export is gone (DL-34): importing it is a compile error; the fixture shows the `Promise.withResolvers()` spelling and the signal-aware wait through an inline `airlock`.
 - A child given to `taskSlot(group).run` must fit the scope's failures and deps.
 
@@ -12933,38 +12984,38 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 
 ### channel
 
-- **S-sync-01** **Creation and arguments.** `channel({ capacity })` needs a capacity that is an integer ≥ 0 or `Infinity` written by hand; NaN, negative or fractional values throw `RangeError` at once, as do bad counts given to `drain`. A new channel has `size === 0` and `closed === false`; an `Infinity` channel is never full.
-  - ⚑ D-15 / Q-P01-04; D-48 / Q-B-coreconc03-01 (recommended, not decided).
-  - Tested by: B-TxQueue-coreconc05-{02, 03, 08}; B-Queue-coreconc03-17. Of these, written as open (assumed answer, matches this rule): B-TxQueue-coreconc05-{03, 08}; B-Queue-coreconc03-17.
+- **S-sync-01** **Creation and arguments.** `channel(capacity)` needs an integer ≥ 0; NaN, negative or fractional values and `Infinity` throw `RangeError` at once, as do bad counts given to `tryReceiveAll`. An unknown overflow or handOff mode, or `handOff: 'newest'` outside zero-capacity slide, also throws `RangeError`. A new channel has `size === 0` and `closed === false`.
+  - Decided: DL-204, DL-109.
+  - Tested by: B-TxQueue-coreconc05-{02, 08}; B-Queue-coreconc03-17. Of these, written as open (assumed answer, matches this rule): B-TxQueue-coreconc05-08; B-Queue-coreconc03-17.
 - **S-sync-02** **One item, one receiver, in order.** Items leave in the order they were accepted; each is delivered to exactly one receiver, by reference, never duplicated. A value captured at `send` is what arrives, whatever the caller mutates afterwards. `Channel<T>` works the same through its `Sender<T>` and `Receiver<T>` views.
   - Tested by: B-Queue-coreconc03-{04, 15, 18, 34}; B-TxQueue-coreconc05-{01, 04, 05}.
-- **S-sync-03** **Backpressure.** Under `overflow: 'wait'` a `send` on a full channel waits. Every take (`receive`, `tryReceive`, `drain`) admits waiting senders in arrival order into exactly the room it freed, so `size` never exceeds `capacity`; a resumed sender enqueues its item once. No wake-up is lost on either side, wherever a waiter was between checking and registering.
+- **S-sync-03** **Backpressure.** Under `overflow: 'wait'` a `send` on a full channel waits. Every take (`receive`, `tryReceive`, `tryReceiveAll`) admits waiting senders in arrival order into exactly the room it freed, so `size` never exceeds `capacity`; a resumed sender enqueues its item once. No wake-up is lost on either side, wherever a waiter was between checking and registering.
   - Tested by: B-Queue-coreconc03-{01, 05, 07, 10, 12}; B-TxQueue-coreconc05-17.
-- **S-sync-04** **`drop` and `slide`.** A full `drop` channel refuses the new item (`trySend` → `false`, `send` → `false` without waiting) and keeps the oldest; a full `slide` channel evicts the oldest and accepts. A refused item is a return value, never a thrown or typed capacity error.
+- **S-sync-04** **`drop` and `slide`.** With positive capacity, a full `drop` channel refuses the new item (`trySend` → `false`, `send` → `false` without waiting) and keeps the oldest; a full `slide` channel evicts the oldest and accepts (for capacity 0 see S-sync-05). A refused item is a return value, never a thrown or typed capacity error.
   - Tested by: B-Queue-coreconc03-{19, 20}; B-TxQueue-coreconc05-19; B-Cause-coreconc01-07.
-- **S-sync-05** **Rendezvous (`capacity: 0`).** With capacity 0 nothing is buffered: an item passes when a sender and a receiver meet, in either order. The item of a waiting sender is reserved for the reader that takes it before the sender resumes. Under `slide` an item with no waiting receiver is accepted and discarded; the newest one wins when several arrive for one receiver.
-  - ⚑ D-48 / Q-B-coreconc03-03 (recommended, not decided).
-  - Tested by: B-Queue-coreconc03-{02, 08, 21, 35, 37}. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-{02, 08, 21, 35, 37}.
-- **S-sync-06** **Non-waiting reads and batch recipes.** `tryReceive` never waits; `drain(max)` takes what is buffered up to `max`, admits waiting senders and does not close the channel; `drain(0)` takes nothing. The batch recipes (first `receive`, then `drain(max - 1)`; or a loop until a minimum) return at least one item, never wait for more than is buffered once the minimum is met, and stop at the end of the channel with what they have.
+- **S-sync-05** **Direct hand-off (capacity 0).** With capacity 0 nothing is buffered: an item passes when a sender and a receiver meet, in either order. By default the first send that meets a waiting receiver hands its item over inside the call. The item of a waiting sender is reserved for the reader that takes it before the sender resumes. Under `slide`, an unmatched send is accepted and discarded. A send waits for a receiver only under `wait`. With capacity 0 and slide, `handOff: 'newest'` is for migrated Effect code only. Later synchronous sends can replace the selected item until the oldest matched receiver resumes.
+  - Decided: DL-172(4), DL-395, DL-603.
+  - Tested by: B-Queue-coreconc03-{02, 08, 35, 37}. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-{02, 08, 35, 37}.
+- **S-sync-06** **Non-waiting reads and batch recipes.** `tryReceive` and `tryReceiveAll` never wait. They take the oldest items that are ready: the buffered items or, with capacity 0, the items of waiting senders. `tryReceiveAll({ max })` takes at most `max` of them, admits waiting senders into the freed room and does not close the channel; `tryReceiveAll({ max: 0 })` takes nothing. The batch recipes (first `receive`, then `tryReceiveAll({ max: max - 1 })`; or a loop until a minimum) return at least one item, never wait for more than is ready once the minimum is met, and stop at the end of the channel with what they have.
   - Tested by: B-Queue-coreconc03-{11, 13, 27}; B-TxQueue-coreconc05-{06, 07, 09, 18}.
 - **S-sync-07** **Abort of a send or a receive.** An aborted `send` withdraws its item: what was accepted before stays, the aborted item is never delivered later, and a following send works. An aborted `receive` never loses an item: it either returned it or left it in the channel for the next reader, at whatever point the abort landed. Both reject with `signal.reason`.
   - Tested by: B-Queue-coreconc03-{06, 22, 23}. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-06.
-- **S-sync-08** **Graceful close.** `close()` refuses new sends (`false`) but keeps buffered items and items already handed in by senders waiting at the time; readers get all of them in order, then `undefined` on every later read, and `done` resolves when the last one is taken (at once if the channel was empty). A reader already waiting when the channel ends wakes with `undefined`, never with an error. `closed && size > 0` means "closing", `closed && size === 0` means "done".
-  - ⚑ D-48 / Q-B-coreconc03-04 (recommended, not decided).
-  - Tested by: B-Queue-coreconc03-{03, 24, 25, 26, 32, 37}; B-TxQueue-coreconc05-{11, 12, 14, 15}. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-{25, 37}.
-- **S-sync-09** **Immediate close and repeated close.** `close({ discard: true })` acts in the same synchronous step: buffered items are dropped (`size` 0), waiting receivers read `undefined`, waiting senders and later sends resolve `false`, a send loop stops with its remaining items unsent, and `done` resolves. `close` returns `true` the first time and `false` afterwards; the second call changes nothing.
+- **S-sync-08** **Graceful close.** `close()` refuses new sends (`false`) but keeps the buffered items and the items of senders waiting at the time. Readers get all of them in order, then `undefined` on every later read. `done` resolves once no buffered item and no waiting send is left, whether each was taken, withdrawn by an abort or discarded; when there is none at the close, it resolves at once. A reader already waiting when the channel ends wakes with `undefined`, never with an error. `size` counts buffered items only, so `closed && size === 0` does not mean done: with capacity 0, a waiting send keeps `done` pending. `closeReason` is the reason of the first close, and `undefined` when it gave none (DL-394).
+  - Decided: DL-172(4), DL-204.
+  - Tested by: B-Queue-coreconc03-{03, 06, 24, 25, 26, 32, 37}; B-TxQueue-coreconc05-{11, 12, 14, 15}. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-{06, 25, 37}.
+- **S-sync-09** **Immediate close and repeated close.** `close({ discard: true })` acts in the same synchronous step: buffered items are dropped (`size` 0), waiting receivers read `undefined`, waiting senders and later sends resolve `false`, a send loop stops with its remaining items unsent, and `done` resolves. `close` returns `true` the first time and `false` afterwards. A later `close({ discard: true })` still drops the buffer, resolves waiting sends `false` and keeps the first reason (DL-204).
   - Tested by: B-Queue-coreconc03-{09, 29, 30}; B-TxQueue-coreconc05-{13, 16}.
 - **S-sync-10** **Iteration and the stream recipes.** `for await (const x of ch)` receives until the channel is done and yields each item once; leaving the loop early leaves the channel open. The documented recipes (stream into a channel with `close()` in `finally`; partition into two channels; a consumer that stops closes its own side with `discard`) rely only on the rules above.
   - Tested by: B-Queue-coreconc03-18; B-Stream-coreconc04-{04, 55, 56}.
-- **S-sync-11** **No typed failure in a channel.** A channel only closes. A producer that meets an expected failure sends a domain message or a `Result` element; a producer that throws keeps its defect in its own scope, which fails fast and aborts its siblings (consumers included). Channels never store a defect or an abort reason.
-  - ⚑ D-06 / Q-C10-03, Q-C08-10 (recommended, not decided).
+- **S-sync-11** **No typed failure in a channel.** A channel only closes. Send expected errors as domain messages or as Result items. In the Result recipe the producer sends `failure` after `const failure = err(error)` and closes normally on acceptance. If refused, close with `{ reason: failure }`. For capacity 0 with slide skip the send and close with that same reason, since even an unmatched send succeeds. If the close loses to a prior close, preserve the first reason and report the failure from the producer with `return fail(error)`. Readers handle failure items and check the reason after end for an object with `kind === 'failure'` and an `error` field, even when its value is undefined. Reserve that shape for failures. An ordinary close has no such tag. Reads still end with undefined. A producer defect fails its own scope and aborts siblings, including consumers.
+  - Decided: DL-62, DL-103, DL-204, DL-394.
   - Tested by: B-Queue-coreconc03-36; B-TxQueue-coreconc05-22; B-Cause-coreconc01-07. Of these, written as open (assumed answer, matches this rule): B-Queue-coreconc03-36; B-TxQueue-coreconc05-22.
 
 ### topic
 
-- **S-sync-12** **Creation and arguments.** `topic({ capacity })` accepts a positive integer or `Infinity` written by hand; `replay` an integer ≥ 0 (0 = none). Anything else throws `RangeError`. A new topic reports its `capacity` and `closed === false`; an `Infinity` topic never makes `publish` wait and keeps order for any number of messages.
-  - ⚑ D-15 / Q-P01-04; D-48 / Q-B-coreconc03-01 (recommended, not decided).
-  - Tested by: B-TxPubSub-coreconc05-{01, 02}; B-PubSub-coreconc03-{01, 10}. Of these, written as open (assumed answer, matches this rule): B-TxPubSub-coreconc05-02; B-PubSub-coreconc03-{01, 10}.
+- **S-sync-12** **Creation and arguments.** `topic(capacity)` accepts an integer ≥ 1; `replay` an integer ≥ 0 (0 = none). Anything else, `Infinity` included, throws `RangeError`. A new topic reports its `capacity` and `closed === false`.
+  - Decided: DL-204, DL-109.
+  - Tested by: B-TxPubSub-coreconc05-01.
 - **S-sync-13** **Every subscription sees every message.** A subscription receives every message accepted after it subscribed, in publish order, each once; with several publishers each publisher's order is kept. `null` and symbols are ordinary messages. Capacity affects only when `publish` waits, never what is delivered.
   - ⚑ D-15 (recommended, not decided).
   - Tested by: B-PubSub-coreconc03-{04, 05, 06, 08}; B-TxPubSub-coreconc05-{04, 11}.
@@ -12973,14 +13024,14 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 - **S-sync-15** **Publishing to nobody.** With no live subscription a publish resolves `true` (accepted) and stores nothing beyond the replay window; a later subscription starts empty (or with the replay). A subscription that was disposed frees its slot at once, so a full topic with one disposed reader accepts again.
   - ⚑ Q-B-coreconc05-02 (batch assumption, not in R5) (recommended, not decided).
   - Tested by: B-PubSub-coreconc03-{09, 11}; B-TxPubSub-coreconc05-03. Of these, written as open (assumed answer, matches this rule): B-TxPubSub-coreconc05-03.
-- **S-sync-16** **Replay window.** With `replay: n` the topic keeps strong references to the last n accepted messages only (messages published with no subscriber count; messages dropped for everyone do not). A new subscription first receives that window, then live messages, in publish order and without duplicates; `sub.size` counts both. Subscribing to a closed topic delivers the window and then ends.
+- **S-sync-16** **Replay window.** With `replay: n` the topic keeps strong references to the last n accepted messages only (messages published with no subscriber count; messages dropped for everyone do not). A new subscription first receives that window, then live messages, in publish order and without duplicates; `sub.size` counts both. A subscription taken after close has already ended and gets no replay (DL-204).
   - ⚑ D-15 / Q-C01-02 (recommended, not decided).
-  - Tested by: B-PubSub-coreconc03-{07, 12, 13, 14, 15, 16, 25}; B-Stream-coreconc04-63. Of these, written as open (assumed answer, matches this rule): B-PubSub-coreconc03-{07, 13, 16, 25}; B-Stream-coreconc04-63.
-- **S-sync-17** **Subscription size and disposal.** `sub.size` counts that subscription's unread messages (`t.subscribers` counts live subscriptions). Disposing a subscription ends it: a waiting or later `receive` resolves `undefined` promptly. Disposal is safe in any order relative to closing the topic.
+  - Tested by: B-PubSub-coreconc03-{12, 13, 14, 15, 16}. Of these, written as open (assumed answer, matches this rule): B-PubSub-coreconc03-{13, 16}.
+- **S-sync-17** **Subscription size and disposal.** `sub.size` counts that subscription's unread messages (`t.subscribers` counts live subscriptions). Disposing a subscription ends it: a waiting or later `receive` resolves `undefined` promptly. Disposal is safe in any order relative to closing the topic. `sub.drain(max)` takes an integer ≥ 0; a negative, fractional or NaN count throws `RangeError` at once and takes nothing.
   - Tested by: B-PubSub-coreconc03-19; B-TxPubSub-coreconc05-{07, 10}.
 - **S-sync-18** **Abort of a publish or a receive.** An aborted waiting `publish` rejects with `signal.reason` and its message reaches nobody, wherever the abort landed. An aborted `receive` removes its waiter and loses no message.
   - Tested by: B-PubSub-coreconc03-{18, 20}.
-- **S-sync-19** **Close: the same rule as `channel`.** Graceful `close()`: later publishes resolve `false`; each subscription delivers what it holds, including a message handed in by a publish that was waiting at close, then ends (`undefined`, end of `for await`). The end is out of band, so it is never dropped by `overflow: 'drop'`. `close({ discard: true })` empties every subscription and wakes waiting readers with `undefined` at once. `done` resolves on close; a second close returns `false`.
+- **S-sync-19** **Close: the same rule as `channel`.** Graceful `close()`: later publishes resolve `false`; each subscription delivers what it holds, including a message handed in by a publish that was waiting at close, then ends (`undefined`, end of `for await`). The end is out of band, so it is never dropped by `overflow: 'drop'`. `close({ discard: true })` empties every subscription and wakes waiting readers with `undefined` at once. `done` resolves on close; a second close returns `false`. The topic and each subscription have `closeReason`. `subscribe()` after close returns a subscription that has already ended.
   - ⚑ D-48 / Q-B-coreconc03-04 (recommended, not decided).
   - Tested by: B-PubSub-coreconc03-{17, 21, 22, 23, 24}; B-TxPubSub-coreconc05-{08, 09}.
   - Re-based in the behaviour final pass (29 Nov): B-PubSub-coreconc03-26 (written for another answer; see "Statements re-based in the behaviour final pass").
@@ -12990,9 +13041,9 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 
 ### semaphore
 
-- **S-sync-21** **Creation and arguments.** `semaphore(n)` accepts an integer ≥ 0 or `Infinity` (`semaphore(0)` makes every `acquire` wait until aborted; `Infinity` never waits). `permits` must be an integer ≥ 0 and at most `capacity`: more than `capacity` throws `RangeError` at once instead of waiting forever; `permits: 0` resolves at once without changing `available`. Negative or fractional values throw `RangeError`.
+- **S-sync-21** **Creation and arguments.** `semaphore(n)` accepts an integer ≥ 0 or `Infinity` (`semaphore(0)` makes every `acquire` wait until aborted; `Infinity` never waits). `permits` must be an integer ≥ 0 and at most `capacity`: more than `capacity` throws `RangeError` at once instead of waiting forever; `permits: 0` resolves at once without changing `available`. Negative or fractional values throw `RangeError`. `resize(n)` changes the capacity and takes the same numbers as `semaphore` (DL-172(3)).
   - ⚑ Q-B-coreother04-01 (batch assumption, not in R5); D-48 / Q-B-coreconc04-02; Q-API-sync-01 (recommended, not decided).
-  - Tested by: B-TxSemaphore-coreconc05-{01, 02}; B-Semaphore-coreconc04-08; B-PartitionedSemaphore-coreother04-{04, 10}; B-PartitionedSemaphore-coreconc04-06. Of these, written as open (assumed answer, matches this rule): B-TxSemaphore-coreconc05-02; B-Semaphore-coreconc04-08; B-PartitionedSemaphore-coreother04-10.
+  - Tested by: B-TxSemaphore-coreconc05-{01, 02}; B-Semaphore-coreconc04-{08, 09}; B-PartitionedSemaphore-coreother04-{04, 10}; B-PartitionedSemaphore-coreconc04-06. Of these, written as open (assumed answer, matches this rule): B-TxSemaphore-coreconc05-02; B-Semaphore-coreconc04-{08, 09}; B-PartitionedSemaphore-coreother04-10.
   - Re-based in the behaviour final pass (29 Nov): B-TxSemaphore-coreconc05-03 (written for another answer; see "Statements re-based in the behaviour final pass").
 - **S-sync-22** **Permits.** A permit holds its permits as one unit and gives all of them back when disposed (`using`); a second dispose does nothing, so `available` never exceeds `capacity`. A permit is not tied to the task that acquired it: it can be passed down, put in a `DisposableStack` and released by another task. `tryAcquire` returns a permit or `undefined` synchronously and never queues.
   - ⚑ D-48 / Q-RB-05; Q-B-coreconc05-05 (batch assumption, not in R5) (recommended, not decided).
@@ -13029,7 +13080,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
   - Decided: Q-API-core-04 re-decided 29 Nov evening: abort (DL-28).
   - Tested by: B-Scope-coreconc02-03; B-FiberHandle-coreconc02-04; B-FiberMap-coreconc02-02.
   - Re-based in the behaviour final pass (29 Nov): B-FiberHandle-coreconc02-{01, 03}; B-FiberMap-coreconc02-{01, 04} (written for another answer; see "Statements re-based in the behaviour final pass").
-- **S-sync-31** **`run` and `ifBusy`.** `run` starts the op at once and returns its handle. With `ifBusy: 'replace'` (default) a child already running in the slot (or under the key) is aborted first; with `'skip'` it keeps running, the new op is never invoked and the returned handle's `done` resolves `aborted`. `current` / `get(key)` return the very handle `run` gave, synchronously; an ended child removes itself, so `size` counts running children only.
+- **S-sync-31** **`run` and `ifBusy`.** `run` starts the op at once and returns its handle. With `ifBusy: 'replace'` (default) a child already running in the slot (or under the key) is aborted first; with `'skip'` it keeps running, the new op is never invoked and the returned handle's `done` resolves `aborted`. `current` / `get(key)` return the very handle `run` gave, synchronously; an ended child removes itself, so `size` counts running children only. Upstream's `startImmediately` and `propagateInterruption` are not adopted (DL-139): a child starts synchronously up to its first `await`, and a child aborted through its own handle or signal does not fail the scope.
   - ⚑ N-C09-02 (recommended, not decided).
   - Tested by: B-FiberHandle-coreconc02-05; B-FiberMap-coreconc02-{03, 05, 07}.
   - Re-based in the behaviour final pass (29 Nov): B-FiberHandle-coreconc02-02 (written for another answer; see "Statements re-based in the behaviour final pass").
@@ -13042,7 +13093,7 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 
 ### Recipe: observable value (no primitive)
 
-- **S-sync-34** **Current value plus changes.** There is no observable primitive. The documented composition is a `{ current }` holder, `semaphore(1)` for updates that span an `await`, and `topic({ capacity, replay: 1 })` published inside the lock: an update returns the previous value, stores and publishes the new one; an update that returns `undefined` changes and publishes nothing; a subscription starts with the value current when it subscribed and then sees every later update in order; disposing one subscription leaves the others untouched; publishing with nobody subscribed is fine.
+- **S-sync-34** **Current value plus changes.** There is no observable primitive. The documented composition is a `{ current }` holder, `semaphore(1)` for updates that span an `await`, and `topic(capacity, { replay: 1 })` published inside the lock: an update returns the previous value, stores and publishes the new one; an update that returns `undefined` changes and publishes nothing; a subscription starts with the value current when it subscribed and then sees every later update in order; disposing one subscription leaves the others untouched; publishing with nobody subscribed is fine.
   - ⚑ D-47 / Q-C12-01 (recommended, not decided).
   - Tested by: B-SubscriptionRef-coreconc05-{01, 02, 03, 04, 05}; B-TxSubscriptionRef-coreconc05-{01, 02, 03, 04}. Of these, written as open (assumed answer, matches this rule): B-SubscriptionRef-coreconc05-{03, 04, 05}; B-TxSubscriptionRef-coreconc05-{01, 03, 04}.
 
@@ -13051,10 +13102,12 @@ Rules are numbered S-sync-nn. "Tested by" lists the behaviour statements (B-ids)
 | Statements | Why |
 |---|---|
 | B-Pool-coreconc02-{01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24} | No pool in better-effect (⚑ D-46 / Q-C10-02, Q-U-ROW-02). The 24 statements become the checklist for choosing a client pool or a generic pool library, brought in through an airlock (`airlock({ classify })`, DL-29). |
-| B-Queue-coreconc03-{14, 28, 31, 33}; B-TxQueue-coreconc05-{20, 21}; B-Stream-coreconc04-{57, 64} | Channels and topics carry no typed failure (⚑ D-06 / Q-C10-03, Q-C08-10, option c). Under D-06 option a or b these become tests of `ch.fail(error)` with the Queue rule (buffered items first, then the failure; ⚑ Q-B-coreconc05-03). Under option c the consumers of a failed producer end through the scope (S-sync-11). |
-| B-Queue-coreconc03-16; B-TxQueue-coreconc05-10 | No `peek` on `channel` (⚑ D-48 / Q-C10-04). |
+| B-Queue-coreconc03-{14, 28, 31, 33}; B-TxQueue-coreconc05-{20, 21}; B-Stream-coreconc04-{57, 64} | Channels and topics carry no typed failure (DL-103). An unhandled producer failure ends sibling consumers through the scope. For an expected error use the Result convention in S-sync-11. |
+| B-Queue-coreconc03-16; B-TxQueue-coreconc05-10 | No `peek` on `channel` (DL-172(4)). |
 | B-TxPriorityQueue-coreconc05-{01, 02} | No priority channel (⚑ D-48 / Q-C12-03): a job-queue library or the heap-plus-`gate` recipe. |
-| B-Semaphore-coreconc04-09 | No `resize`; capacity is fixed (⚑ D-48 / Q-C11-06). |
+| B-TxQueue-coreconc05-03; B-TxPubSub-coreconc05-02; B-PubSub-coreconc03-{01, 07, 10} | Channels and topics are always bounded (DL-109): `Infinity` is a `RangeError`. For B-PubSub-coreconc03-10 only its words "or `Infinity`" are refused; its other bounds hold: `capacity` and `replay` in S-sync-12, the count of `sub.drain` in S-sync-17. |
+| B-PubSub-coreconc03-25; B-Stream-coreconc04-63 | A subscription taken after close has already ended (DL-204). |
+| B-Queue-coreconc03-21 | The first send wins at capacity 0 (DL-395); the statement holds only with `handOff: 'newest'` for migrated Effect code (DL-603). |
 
 ### Statements re-based in the behaviour passes (29 Nov)
 
@@ -13079,7 +13132,7 @@ This package has **no typed failures**: nothing here adds to an op's `E`.
 
 | What | Raised by | Kind | When |
 |---|---|---|---|
-| `RangeError` | `channel`, `topic`, `semaphore`, `drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
+| `RangeError` | `channel`, `topic`, `semaphore`, `resize`, `tryReceiveAll`, `Subscription.drain`, `acquire`, `tryAcquire` | defect, thrown synchronously | Size or count NaN, negative, fractional, or out of range; `Infinity` for a channel or a topic (DL-109); an invalid `overflow` or `handOff` mode, or `handOff: 'newest'` outside zero-capacity slide; `permits` above `capacity` (⚑ D-48 / Q-B-coreconc03-01, Q-B-coreconc04-02) |
 | `signal.reason` | every wait (`send`, `receive`, `publish`, `acquire`, `gate.wait`, `whenEmpty`) | abort (rejection) | The caller's signal aborted; the waiter is removed and nothing is lost |
 | `AbortError` `DOMException` | `taskSlot` / `taskMap` | abort reason given to a replaced child | `ifBusy: 'replace'`, `abort()`, disposal of the slot or map |
 | (none) | `send`/`publish` refused, channel ended | values: `false`, `undefined` | Closed, dropped, ended (⚑ D-06) |
@@ -13097,11 +13150,11 @@ const drainJobs = (jobs: Job[]) =>
   op<{ errors: DbError; deps: { db: Db } }>("drainJobs")(async ({ use, signal }) =>
     use(
       scope(async (group) => {
-        const ch = channel<Job>({ capacity: 100 });
+        const ch = channel<Job>(100);
         group.spawn(
           op<{ errors: DbError; deps: { db: Db } }>("ch")(async () => {
             try {
-              for (const job of jobs) if (!(await ch.send(job, signal))) break;
+              for (const job of jobs) if (!(await ch.send(job, { signal }))) break;
             } finally {
               ch.close(); // graceful: workers still get what was accepted
             }
@@ -13110,7 +13163,7 @@ const drainJobs = (jobs: Job[]) =>
         for (let i = 0; i < 3; i++) {
           group.spawn(
             op<{ errors: DbError; deps: { db: Db } }>("i")(async ({ use }) => {
-              for (let job = await ch.receive(signal); job !== undefined; job = await ch.receive(signal)) {
+              for (let job = await ch.receive({ signal }); job !== undefined; job = await ch.receive({ signal })) {
                 await use(handle(job));
               }
             }),
@@ -13126,7 +13179,7 @@ const drainJobs = (jobs: Job[]) =>
 **Broadcast with replay: a late subscriber starts from the latest price.**
 
 ```ts reference
-const prices = topic<number>({ capacity: 64, overflow: "slide", replay: 1 });
+const prices = topic<number>(64, { overflow: "slide", replay: 1 });
 await prices.publish(101, signal);
 using sub = prices.subscribe(); // receives 101 first, then live prices
 prices.close();
@@ -13164,7 +13217,7 @@ go.open();
 
 ## 7. Migration map
 
-Generated from the conversion ledgers: every row with disposition `core`, `package`, `new-in-be` or `adapter` whose target names `@better-effect/sync` or one of its exports. "Replaces" = the upstream export's replacement is this package; "uses" = another package or the platform replaces it and only its snippet uses ours. The full per-module conversion is in the Migration index (`conversion/api/**`, R4).
+Snapshot of the generation run for this draft (2026-11-29): its 130 rows and their dispositions are the ledgers of that run, not the bundles of today. The current rows are in `docs/migration/exports/`. Generated from the conversion ledgers: every row with disposition `core`, `package`, `new-in-be` or `adapter` whose target names `@better-effect/sync` or one of its exports. "Replaces" = the upstream export's replacement is this package; "uses" = another package or the platform replaces it and only its snippet uses ours. The full per-module conversion is in the Migration index (`conversion/api/**`, R4).
 
 ### 7.1 By export
 
@@ -13419,9 +13472,9 @@ Counts: open 10, platform 12, not-needed 9, out-of-scope 4, platform-note 4, mer
 
 | Question | Recommended answer used here | What changes if decided otherwise |
 |---|---|---|
-| ⚑ D-15 / Q-U-ROW-01, Q-C01-02, Q-P01-04 (user-owned) | Separate `topic`; `replay: n` bounded, default 0; unbounded only as explicit `capacity: Infinity` | Option b: `topic` folds into `channel({ mode })`, 19 rows and S-sync-12…20 move; option c: `Infinity` rejected, S-sync-01/12 and 5 statements change |
-| ⚑ D-06 / Q-C10-03, Q-C08-10 (user-owned) | No typed failure on channels; `close` only | Option a/b: `ch.fail(error)` appears; the 8 statements under "Not covered" become tests with the Queue rule (Q-B-coreconc05-03) |
-| ⚑ D-48 / Q-RB-05, Q-C11-06, Q-C10-04, Q-C12-03, Q-B-coreconc03-01…04, Q-B-coreconc04-02 | Synchronous `Disposable` permit; no resize, peek or priority; `RangeError` for misuse; `capacity: 0` allowed; one close rule; `permits > capacity` throws | Option b: `await using` everywhere and `[Symbol.asyncDispose]` on `Permit`; option c: three members plus 5 statements become tests |
+| ⚑ D-15 / Q-U-ROW-01, Q-C01-02, Q-P01-04 (user-owned) | Decided: DL-109, DL-204. Separate `topic`; `replay: n` bounded, default 0; the capacity is required and positional, and `Infinity` is a `RangeError` | — (decided) |
+| ⚑ D-06 / Q-C10-03, Q-C08-10 (user-owned) | Decided: DL-103. No typed failure on channels; `close` only | — (decided) |
+| ⚑ D-48 / Q-RB-05, Q-C11-06, Q-C10-04, Q-C12-03, Q-B-coreconc03-01…04, Q-B-coreconc04-02 | Synchronous `Disposable` permit; `resize(n)`, no `peek` and no priority (DL-172); `RangeError` for misuse; `capacity: 0` allowed; one close rule; `permits > capacity` throws | Option b: `await using` everywhere and `[Symbol.asyncDispose]` on `Permit` |
 | ⚑ D-46 / Q-C10-02 | No pool | Option b: a `pool` export and 24 statements become tests (they are written for it) |
 | ⚑ D-47 / Q-C12-01 | No observable primitive; recipe S-sync-34 | Option b: `observable<T>(initial)` export; S-sync-34 becomes its rule |
 | ⚑ D-38 / Q-B-coreconc02-05, Q-B-coreconc02-01, Q-P06-01 | Slot/map child failures fail the scope; external aborts ignored; waiters keep their async context | A container that records failures instead would need a `failures` reader and changes S-sync-32 |
@@ -13432,9 +13485,9 @@ Counts: open 10, platform 12, not-needed 9, out-of-scope 4, platform-note 4, mer
 | ⚑ Q-B-coreconc05-05 (not in R5) | Permits are released whole | `permit.release(k)` member |
 | ⚑ Q-B-coreother04-01 (not in R5) | `permits: 0` resolves at once; `> capacity` throws; `semaphore(Infinity)` allowed | See Q-API-sync-01 |
 | **Q-API-sync-01** (new) | `acquire({ permits: 0 })` resolves at once with an empty permit (B-PartitionedSemaphore-coreother04-04, -coreconc04-06) although B-TxSemaphore-coreconc05-03 assumed `RangeError`. Two batches disagree; the newer assumption is used | `RangeError`: S-sync-21 flips, 2 statements re-base instead of 1 |
-| **Q-API-sync-02** (new) | D-06's text writes `close(reason?)`; this spec has `close({ discard? })` and no reason, because readers only ever see `undefined` and a reason would have nowhere to go | Add `reason` to `CloseOptions` and a `closeReason` getter; no rule changes |
+| **Q-API-sync-02** (new) | Decided: DL-204. `close({ reason, discard })`; `closeReason` on the channel, the topic and each subscription; a read still gives `undefined` at the end | — (decided) |
 | **Q-API-sync-03** (new) | `taskSlot` / `taskMap` are `Disposable`: `using` aborts their children at block exit (the scope then awaits them). Under `onExit: 'join'` this is the one-line way to stop never-ending children; under the default `'abort'` the scope stops them anyway when its body returns | Not disposable: bodies call `await slot.abort()` before returning; 4 re-base statements are written that way instead |
-| **Q-API-sync-04** (new) | `for await` over a channel or a subscription takes no signal (it ends at close); abortable consumption is a `receive(signal)` loop | An `iterate(signal)` member on `Receiver` and `Subscription` (+2 members) |
+| **Q-API-sync-04** (new) | `for await` over a channel or a subscription takes no signal (it ends at close); abortable consumption is a `receive({ signal })` loop on a channel, `receive(signal)` on a subscription until #284 | An `iterate(signal)` member on `Receiver` and `Subscription` (+2 members) |
 
 ## 9. Best practices and caveats (to discuss)
 
@@ -13442,13 +13495,15 @@ Counts: open 10, platform 12, not-needed 9, out-of-scope 4, platform-note 4, mer
 - **BP-02 The read/write recipe deadlocks on nested acquisition.** Source type: behaviour spec (B-TxReentrantLock-coreconc05-04) and the platform fact that async JS has no task identity. Pass the permit down instead of acquiring again; a nested acquire is at least abortable.
 - **BP-03 FIFO trades throughput for fairness.** Source type: our design (CONVENTIONS FIFO, S-sync-23) and RW-lock practice. A queued writer blocks later readers; this prevents starvation and is the documented default.
 - **BP-04 Close channels in `finally`.** Source type: our design (S-sync-08, S-sync-10). A producer that ends without closing leaves consumers waiting until the scope aborts them. The recipes put `ch.close()` in `finally`.
-- **BP-05 `for await` cannot be aborted from outside.** Source type: platform semantics of async iterators (a pending `next()` cannot be cancelled) and Q-API-sync-04. Use a `receive(signal)` loop where the consumer must stop on abort; `for await` is for consumers that end with the channel.
-- **BP-06 Capacity is always written down.** Source type: R5 D-15 and CC-15 Defaults. There is no default capacity, so every queue size is visible in review; `Infinity` is legal but must be typed, and a lint rule can flag it.
+- **BP-05 `for await` cannot be aborted from outside.** Source type: platform semantics of async iterators (a pending `next()` cannot be cancelled) and Q-API-sync-04. Use a `receive({ signal })` loop where the consumer must stop on abort; `for await` is for consumers that end with the channel.
+- **BP-06 Capacity is always written down.** Source type: DL-204, DL-109 and CC-15 Defaults. There is no default capacity, so every queue size is visible in review. `Infinity` is a `RangeError` for a channel and a topic (DL-109); a migration writes a large number.
 - **BP-07 Observable value: publish inside the lock.** Source type: behaviour spec (B-core-conc-05 note on SubscriptionRef). Publishing outside the `semaphore(1)` section can reorder updates for subscribers; the recipe publishes before releasing.
 - **BP-08 Slots and maps and the scope exit.** Source type: decision (Q-API-core-04 re-decided 29 Nov evening: abort (DL-28)) and Q-API-sync-03. Under the default `onExit: 'abort'` a never-ending child is stopped when the scope body returns. Under `onExit: 'join'` it keeps its scope open; declare the slot with `using` or call `abort()` before the body returns. State `onExit` on every scope (lint `explicit-scope-exit`).
 - **BP-09 Pools come from drivers.** Source type: R5 D-46 and DL-05. Bring the driver's acquire in through an airlock; the 24 pool statements in B-core-conc-02 are the checklist for judging a pool library (abortable waits, invalidation, idle TTL, no leaks on abort).
 
 ## 10. Self-check
+
+Snapshot of the generation run for this draft (2026-11-29). The counts were not made again after later edits.
 
 Generated by `phase2/scripts/syncwire/build.mjs`:
 
@@ -13994,7 +14049,7 @@ Generated from the conversion ledgers: every row whose disposition is `core`, `p
 | C16:63 | `cluster/TestRunner` | package | `@better-effect/test` `fakeDeps({ entities: fakeEntities() })` with a hand-written in-memory port; a real database in a container or in-process for integration tests |
 | C16:64 | `cluster/TestRunner#layer` | package | `const deps = fakeDeps({ entities: fakeEntities() })` where `fakeEntities` keeps a `Map<string, CartState>` and returns `Op`s; then `await run(checkout(cartId), deps)` |
 | C20:39 | `graphql/GraphQLClient#makeTest` | package | `@better-effect/test`: `await run(listIssues('acme'), fakeDeps({ gql: { execute: async () => ({ body: { data: { repository: { issues: { totalCount: 6 } } } } }) } }))` |
-| C25:91 | `persistence/PersistedQueue#layerStoreMemory` | package | In-process and not durable: `const jobs = channel<EmailJob>({ capacity: 1000 })` from `@better-effect/sync`. In tests: `fakeDeps({ emails: { enqueue: (job) => op<{}>('enqueue')(async () => … |
+| C25:91 | `persistence/PersistedQueue#layerStoreMemory` | package | In-process and not durable: `const jobs = channel<EmailJob>(1000)` from `@better-effect/sync`. In tests: `fakeDeps({ emails: { enqueue: (job) => op<{}>('enqueue')(async () => … |
 | C30:299 | `testing/index` | package | `@better-effect/test`: `fakeClock` passed as the `clock` run option, `fakeDeps` for everything else; the test runner's own `expect` and spies |
 | C30:300 | `testing/index#TestClock` | package | `const clock = fakeClock(); const p = run(op, deps, { clock }); await clock.advance(60_000); const r = await p` |
 | C30:303 | `testing/TestClock` | package | `fakeClock()` from `@better-effect/test`, passed per run: `run(op, deps, { clock })`; `clock.advance(ms)` and `clock.setTime(time)` (surface to confirm: Q-P03-05) |

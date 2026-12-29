@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api-types.ts';
 import { bytesAreUint8Array, outputRoots } from '../lint-api/bytes-are-uint8array.ts';
 import {
   createFixtureRoot,
@@ -790,6 +791,44 @@ describe('lint:api/bytes-are-uint8array, the overlap of template keys', () => {
           'split@3 gives out ArrayBuffer (return)',
         ),
       );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+});
+
+describe('lint:api/bytes-are-uint8array, a property beside the shared keys', () => {
+  afterEach(removeFixtureRoots);
+
+  it(
+    '[BA-32] [regression] a property takes only its own key in an overlap (invalid, valid)',
+    () => {
+      const root = demoRoot(
+        "export declare function taken<T extends { [name: `${string}-suffix`]: ArrayBuffer; 'prefix--suffix': never }, K extends keyof T & `prefix-${string}`>(key: K): T[K];",
+        "export declare function crowded<T extends { [name: `${string}-suffix`]: ArrayBuffer; 'prefix--suffix': never; 'prefix-x-suffix': never }, K extends keyof T & `prefix-${string}`>(key: K): T[K];",
+        "export declare function covered<T extends { [name: `${string}-suffix`]: ArrayBuffer; [name: `prefix-${string}`]: never; 'prefix--suffix': never }, K extends keyof T & `prefix-${string}`>(key: K): T[K];",
+        "export declare function sole<T extends { [name: `foo${bigint}z`]: ArrayBuffer; 'foo0z': never }, K extends keyof T & `foo0z${string}`>(key: K): T[K];",
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'taken@1 gives out ArrayBuffer (return)',
+          'crowded@2 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-33] [regression] a large object exposes the binary output with the first shared key free or taken (invalid)',
+    () => {
+      const fields = Array.from({ length: 160_000 }, (_, index) => `f${String(index)}: never;`);
+      const largeRoot = (own: string): string =>
+        demoRoot(
+          `export declare function large<T extends { [name: \`\${string}-suffix\`]: ArrayBuffer; ${own} ${fields.join(' ')} }, K extends keyof T & \`prefix-\${string}\`>(key: K): T[K];`,
+        );
+      const headlines = ['large@1 gives out ArrayBuffer (return)'];
+      expect(headlinesOf(largeRoot(''))).toStrictEqual(headlines);
+      expect(headlinesOf(largeRoot("'prefix--suffix': never;"))).toStrictEqual(headlines);
     },
     CHECK_TIMEOUT_MS,
   );
