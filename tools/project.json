@@ -291,7 +291,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/banned-words scripts/test/clean-room-airlocks scripts/test/clean-room-check scripts/test/clean-room-package scripts/test/lint-parity scripts/test/check-boundariesscripts/test/check-built-globals scripts/test/global-changes scripts/test/conformance/ scripts/test/behaviour-",
+        "command": "rstest run scripts/test/banned-words scripts/test/clean-room-airlocks scripts/test/clean-room-check scripts/test/clean-room-package scripts/test/lint-parity scripts/test/check-boundaries scripts/test/check-built-globals scripts/test/global-changes scripts/test/conformance/ scripts/test/behaviour-",
         "cwd": "tools"
       }
     },
