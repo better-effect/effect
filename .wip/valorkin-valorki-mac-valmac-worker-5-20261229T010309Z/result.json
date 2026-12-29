@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261229T010309Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 7: researched G13 (45 pairs, unknown-value, text and JSON readers), filed its lint and dedup issues and posted the new group table. G02, G04, G19 and G21 stay open for the next batches.",
+  "verification": "Read both sides of all 45 G13 pairs in the worktree at 95e2e047, plus kernel guards, no-shared-copy.ts, shared-helpers.ts, the borrowed.ts row, package dependencies and #4805. search-1-3.json is empty, so no G13 issue existed. No repository file changed; no spec or target was run.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    {
+      "kind": "file-issue",
+      "id": "lint",
+      "title": "feat(lint): forbid a hand-written JSON record check and register the G13 shared readers",
+      "bodyFile": "bodies/g13-lint.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "file-issue",
+      "id": "dedup",
+      "title": "refactor(tools): share the unknown-value, text and JSON readers of clone group G13",
+      "bodyFile": "bodies/g13-dedup.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
