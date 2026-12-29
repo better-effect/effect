@@ -41,8 +41,6 @@ const RUN = "export const a = rt.runPromise(load('a'));";
 const CORE = "from '@better-effect/core';";
 const KEPT_FINDING = ['migrate-services/fallbackLayer'];
 
-const wrapped = (operand: string, query: string, line: number): string =>
-  `run(op<{ errors: ErrorOf<${query}> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {})`;
 const captured = (operand: string, line: number): string =>
   `run(((effect) => op<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {})`;
 const loaded = (id = 'a', line = 10): string => `${captured(`load('${id}')`, line)}.then(unwrap)`;
@@ -100,7 +98,7 @@ const NAMES: readonly Shape[] = [
     source: `${HEAD}export const a = (load: Effect.Effect<number, Boom>) => rt.runPromise(load);`,
     output: [
       WIRED,
-      `export const a = (load: Op<number, Boom>) => ${wrapped('load', 'typeof load', 10)}.then(unwrap);`,
+      `export const a = (load: Op<number, Boom>) => ${captured('load', 10)}.then(unwrap);`,
     ],
     types: 'clean',
   },
@@ -212,11 +210,7 @@ const CALLS: readonly Shape[] = [
   {
     name: '[RTC-72] an operand of the type any is rewritten',
     source: `${HEAD}declare const x: any;\nexport const a = rt.runPromise(x);`,
-    output: [
-      WIRED,
-      'declare const x: any;',
-      `export const a = ${wrapped('x', 'typeof x', 11)}.then(unwrap);`,
-    ],
+    output: [WIRED, 'declare const x: any;', `export const a = ${captured('x', 11)}.then(unwrap);`],
     types: 'clean',
   },
   {

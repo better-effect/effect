@@ -18,7 +18,6 @@ import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
 const LOAD = 'const load = (id: string) => make(id);';
 const EFFECT_ERRORS = '<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>';
-const NAME_ERRORS = '<{ errors: ErrorOf<typeof q> | ErrorOf<typeof rt> }>';
 const ORDERED = { options: ', opts()', capture: 'effect' };
 
 const capturedName = (name: string, declaration: string, spec = EFFECT_ERRORS): InvalidCase =>
@@ -26,6 +25,13 @@ const capturedName = (name: string, declaration: string, spec = EFFECT_ERRORS): 
     name,
     [MAKE, declaration, ...bothCalls('q, opts()')],
     [WIRED, declaration, ...bothRuns({ operand: 'q', line: 4, spec, ...ORDERED })],
+  );
+
+const bareName = (name: string, declaration: string, spec = EFFECT_ERRORS): InvalidCase =>
+  rewritten(
+    name,
+    [MAKE, declaration, ...bothCalls('q')],
+    [WIRED, declaration, ...bothRuns({ operand: 'q', line: 4, spec })],
   );
 
 const renamedUse = (row: string, to: string): string =>
@@ -61,15 +67,7 @@ const captures: readonly InvalidCase[] = [
     '[RTC-97] a name that is assigned again is captured before the options @DL-294',
     'let q = make(); q = other();',
   ),
-  rewritten(
-    '[RTC-98][regression] a constant of the file needs no capture @DL-294',
-    [MAKE, 'const q = make();', ...bothCalls('q, opts()')],
-    [
-      WIRED,
-      'const q = make();',
-      ...bothRuns({ operand: 'q', line: 4, spec: NAME_ERRORS, options: ', opts()' }),
-    ],
-  ),
+  capturedName('[RTC-98] a constant of the file is captured @DL-294', 'const q = make();'),
   capturedName('[RTC-145] an imported name is captured @DL-294', "import { q } from './q.ts';"),
   capturedName(
     '[RTC-146] a name that is imported under another name is captured @DL-294',
@@ -82,6 +80,24 @@ const captures: readonly InvalidCase[] = [
     '',
   ),
   capturedName('[RTC-149] an ambient constant is captured @DL-294', 'declare const q: Program;'),
+  bareName(
+    '[RTC-269] a name that the file does not declare is captured without options @DL-294',
+    'start();',
+    '',
+  ),
+  bareName(
+    '[RTC-270] an ambient constant is captured without options @DL-294',
+    'declare const q: Program;',
+  ),
+  bareName(
+    '[RTC-271] an imported name is captured without options @DL-294',
+    "import { q } from './q.ts';",
+  ),
+  bareName(
+    '[RTC-272] a constant of the file is captured without options @DL-294',
+    'const q = make();',
+  ),
+  bareName('[RTC-273] a let of the file is captured without options @DL-294', 'let q = make();'),
 ];
 
 const names: readonly InvalidCase[] = [

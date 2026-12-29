@@ -25,7 +25,29 @@ async function expectKept({ rows, findings = [LAYER_FINDING] }: Kept): Promise<v
   expect(findingsOf(result)).toStrictEqual(findings);
 }
 
+const SUPPORTED = `${RUNS}
+export const stop = async () => {
+  await rt.dispose();
+};`;
+const OPTIONAL_FACTORY = FACTORY.replace('ManagedRuntime.make', 'ManagedRuntime?.make');
+
 const KEPT: readonly Kept[] = [
+  {
+    name: '[RTC-244][regression] a factory behind an assertion stays with only supported calls @DL-294',
+    rows: [FACTORY, 'const rt = build!();', SUPPORTED],
+  },
+  {
+    name: '[RTC-245][regression] a factory behind satisfies stays with only supported calls @DL-294',
+    rows: [FACTORY, 'const rt = (build satisfies unknown)();', SUPPORTED],
+  },
+  {
+    name: '[RTC-246][regression] an optional call of a factory stays with only supported calls @DL-294',
+    rows: [FACTORY, 'const rt = build?.();', SUPPORTED],
+  },
+  {
+    name: '[RTC-247] a factory with an optional make stays with only supported calls @DL-294',
+    rows: [OPTIONAL_FACTORY, HOLDER, SUPPORTED],
+  },
   {
     name: '[RTC-212] a factory that can end without a runtime stays with its optional run @DL-294',
     rows: [

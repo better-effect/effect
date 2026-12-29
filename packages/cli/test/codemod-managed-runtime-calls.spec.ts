@@ -133,7 +133,7 @@ const generic = (failure: string): string =>
 
 async function expectTypedGeneric(failure: string): Promise<void> {
   const { dir, text } = await migrate(generic(failure));
-  expect(text).toContain('provide(program, await use(rt))');
+  expect(text).toContain('provide(effect, await use(rt)))))(program)');
   expect(text).not.toContain('rt.runPromise');
   expect(await typecheck(dir)).toStrictEqual({ code: 0, output: '' });
 }
@@ -189,7 +189,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-24][regression] a generic parameter that cannot fail is run with no type error',
+    '[RTC-24] a generic parameter that cannot fail is run with no type error',
     async () => {
       await expectTypedGeneric('never');
     },
@@ -197,7 +197,7 @@ describe('codemod over the calls of a managed runtime', () => {
   );
 
   it(
-    '[RTC-25] [regression] a generic parameter that can fail is run with no type error',
+    '[RTC-25] a generic parameter that can fail is run with no type error',
     async () => {
       await expectTypedGeneric('Boom');
     },

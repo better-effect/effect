@@ -20,10 +20,10 @@ interface Wrapped {
   readonly capture?: string;
 }
 
-export const wrapped = ({ operand, line, spec = '', options = '', capture }: Wrapped): string => {
-  const inner = `op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${capture ?? operand}, await use(rt))))`;
-  const target = capture === undefined ? inner : `((${capture}) => ${inner})(${operand})`;
-  return `run(${target}, {}${options})`;
+export const wrapped = (call: Wrapped): string => {
+  const { operand, line, spec = '', options = '', capture = 'effect' } = call;
+  const inner = `op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${capture}, await use(rt))))`;
+  return `run(((${capture}) => ${inner})(${operand}), {}${options})`;
 };
 
 export const bothRuns = (call: Wrapped): readonly string[] => [
