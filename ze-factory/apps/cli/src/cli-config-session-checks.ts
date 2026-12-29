@@ -2,8 +2,7 @@ import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_SESSION_CHECKS } from '@better-effect/zf-model';
 import type { SessionChecksConfig } from '@better-effect/zf-model';
 import { namesIn } from './cli-config-names.ts';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'sessionChecks';
 

@@ -6,8 +6,7 @@ import {
   READY_PARALLEL_MIN,
 } from '@better-effect/zf-model';
 import type { ReadyBufferConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'readyBuffer';
 const KEEP_KEY = 'keepForRun';
