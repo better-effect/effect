@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T155337Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 39: G10 is complete, all 29 pairs read on both sides at the index commit; 16 are gone on main. G12, G16, G23 and G24 are reposted unchanged for retention. Open: G02, G03, G08, G11, G14, G19.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
