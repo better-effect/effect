@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-7@20261229T004229Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Round 7 requests changes for three reproduced bugs. A shadowed client loses runSync, an exception from a global operand misses both caller catches, and the cache matcher rewrites unrelated wrappers. Record the agreed wording of AC 4 and 15 and return #1906 to planning before RED.",
+  "verification": "Read #1906, available prior reviews and answers, #1905 Q208, D1, G8, PR #5183 at db8ae272, T-1398, the runtime and cache rules and their readers. Earlier issue comments are truncated. inputs/plan-base-check.txt exited 0 at d2ae64eb. inputs/changed-lint.txt exited 0 with 3 files and 0 findings. inputs/plan-proof.md reports 11/11 cache passes. inputs/test-report-r1.md on a5fc7291 with all four RED and seven GREEN diffs reports 33, 18, 100, 5, 72 and 20 passes in sections 1–6. CLI probe 5/24 failed, lint probe 24/32 failed. The verdict maps every AC to its scenario, expected result and evidence.\n1 Upgrade both runs and dispose, compile and repeat (RTC-20/21 inspected, 187 passed).\n2 Four rejection values match the guide (RTC-21/22 and unwrap inspected).\n3 Three automatic rows (RTC-30 inspected).\n4 Report unsupported calls, remove eligible cache runners (RTC-193–206, 220–230 passed).\n5 Report unsupported exit uses (175 passed).\n6 Both overload orders compile (211/216 passed).\n7 Existing caches stay stable (T-1398 passed, extra wrapper cases failed in §8).\n8 All gates must pass (RED head unit and CLI failed, GREEN pending).\n9 Reject unsafe operands (188–192, 215 passed).\n10 Keep unproved factories (231–247 passed).\n11 Evaluate operands once before options (110, 150–154 passed).\n12 Preserve shadowed clients (§7 F02–05 failed).\n13 Hidden names compile (111/112/119/217 passed).\n14 Keep late assignments and reports (160 passed).\n15 Preserve the thrown object (207/208 passed, §7 F01 failed).\n16 Qualify disposal or report hidden globals (180–184, 209/210 passed).",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": []
+  }
+}
