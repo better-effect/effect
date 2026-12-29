@@ -60,7 +60,8 @@ function sourceRules(
     if (!available.includes(name)) continue;
     const configured = options.get(name) ?? [];
     const args =
-      name === 'airlock-at-edges' && airlockFolder !== undefined
+      (name === 'airlock-at-edges' || name === 'fallible-returns-result') &&
+      airlockFolder !== undefined
         ? (() => {
             const first = configured[0];
             const prior =
