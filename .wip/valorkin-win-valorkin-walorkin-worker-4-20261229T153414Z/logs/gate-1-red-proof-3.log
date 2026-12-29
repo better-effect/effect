@@ -1,0 +1,103 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T15:43:18.875Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-307/tools"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 1,
+    "tests": 21,
+    "failedTests": 1,
+    "passedTests": 20,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 360,
+    "build": 61,
+    "tests": 299
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] scripts/test/dist-scan-gate.spec.ts :: dist scan gate wiring > [DG-15] the runner is never shipped (valid)
+
+repro:
+
+```bash
+pnpm exec rstest 'scripts/test/dist-scan-gate.spec.ts' --testNamePattern 'dist scan gate wiring > \[DG-15\] the runner is never shipped \(valid\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "scripts/test/dist-scan-gate.spec.ts",
+  "project": "rstest",
+  "fullName": "dist scan gate wiring > [DG-15] the runner is never shipped (valid)",
+  "status": "fail",
+  "duration": 6,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [ 'dist', 'README.md' ] to deeply equal [ 'dist', 'README.md', 'skills' ]",
+      "topFrame": {
+        "file": "scripts/test/dist-scan-gate.spec.ts",
+        "line": 158,
+        "column": 58,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "scripts/test/dist-scan-gate.spec.ts",
+      "line": 158
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  [
+    "dist",
+    "README.md",
+-   "skills",
+  ]
+```
+
+codeFrame (error 1):
+
+```text
+156 | 
+157 |   it('[DG-15] the runner is never shipped (valid)', () => {
+158 |     expect(jsonOf('packages/cli/package.json')['files']).toEqual(['dist', 'README.md', 'skills']);
+    |                                                          ^
+159 |     expect(textOf('packages/cli/rslib.config.ts')).toContain(CLI_ENTRY);
+160 |   });
+```
+

@@ -1,0 +1,204 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T15:43:18.314Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-307/packages/tools/repo-checks"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 1,
+    "failedFiles": 1,
+    "tests": 3,
+    "failedTests": 3,
+    "passedTests": 0,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 116,
+    "build": 52,
+    "tests": 64
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/agent-skill.spec.ts :: agent skill > [ASG-01] the committed skill matches the agent guide
+
+repro:
+
+```bash
+pnpm exec rstest 'test/agent-skill.spec.ts' --testNamePattern 'agent skill > \[ASG-01\] the committed skill matches the agent guide'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/agent-skill.spec.ts",
+  "project": "rstest",
+  "fullName": "agent skill > [ASG-01] the committed skill matches the agent guide",
+  "status": "fail",
+  "duration": 4,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "syncAgentSkill"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/agent-skill.spec.ts",
+      "line": 22
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F02] test/agent-skill.spec.ts :: agent skill > [ASG-02] the skill has front matter, one section, absolute links and no audit @DL-31
+
+repro:
+
+```bash
+pnpm exec rstest 'test/agent-skill.spec.ts' --testNamePattern 'agent skill > \[ASG-02\] the skill has front matter, one section, absolute links and no audit @DL-31'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/agent-skill.spec.ts",
+  "project": "rstest",
+  "fullName": "agent skill > [ASG-02] the skill has front matter, one section, absolute links and no audit @DL-31",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "renderAgentSkill"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/agent-skill.spec.ts",
+      "line": 27
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F03] test/agent-skill.spec.ts :: agent skill > [ASG-03] a guide with no audit heading is an error that names the file
+
+repro:
+
+```bash
+pnpm exec rstest 'test/agent-skill.spec.ts' --testNamePattern 'agent skill > \[ASG-03\] a guide with no audit heading is an error that names the file'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/agent-skill.spec.ts",
+  "project": "rstest",
+  "fullName": "agent skill > [ASG-03] a guide with no audit heading is an error that names the file",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "renderAgentSkill"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-307/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/agent-skill.spec.ts",
+      "line": 45
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+

@@ -1,0 +1,3 @@
+RED scope (DL-423): allowed by the approved red-files list of #307:
+packages/cli/project.json
+RED scope (Q42, Q43): all files changed since 0675c36 are in scope
