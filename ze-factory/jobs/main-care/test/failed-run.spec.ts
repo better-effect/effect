@@ -38,7 +38,9 @@ describe('failed keys of a log: unit tests generated from this BDD description: 
 
   it('[QFK-04] the zf-cli typecheck gives one gate key and names the source file (valid)', () => {
     const found = failedKeysOf(TYPECHECK_LOG, 'Affected projects (pnpm nx affected -t l)');
-    expect(found.map(({ key }) => key)).toStrictEqual(['gate zf-cli:typecheck']);
+    expect(found.map(({ task: name, kind }) => [kind, name])).toStrictEqual([
+      ['gate', 'zf-cli:typecheck'],
+    ]);
     expect(found[0]?.paths).toContain('ze-factory/apps/cli/src/cli-config-known-table.ts');
   });
 
@@ -80,5 +82,33 @@ describe('failed keys of a log: unit tests generated from this BDD description: 
   it('[QFK-10] the same test twice in one log gives one key (valid)', () => {
     const line = ' FAIL  test/a.spec.ts > [AB-1] reads';
     expect(keys(task([line, line]))).toStrictEqual(['test lint:test AB-1']);
+  });
+
+  it('[QFK-11] a gate names each file of its output, also the one after 900 others (valid)', () => {
+    const lines = Array.from(
+      { length: 900 },
+      (_, at) => ` - src/old-${String(at)}.ts [5:1 - 13:4]`,
+    );
+    const found = failedKeysOf(task([...lines, ' - src/own.ts [5:1 - 13:4]']), 'Gates');
+    expect(found[0]?.paths).toHaveLength(901);
+    expect(found[0]?.paths).toContain('src/own.ts');
+    expect(found[0]?.key).toBe('gate lint:test');
+  });
+
+  it('[QFK-12] a gate key holds the first error line in the order of the text, with no line number, so that the order of the output changes nothing (valid)', () => {
+    const one = (at: number) => `src/a.ts:${String(at)}:7 - error TS2741: A \`b\` is missing`;
+    const two = 'src/b.ts:1:1 - error TS2322: C';
+    const wanted = ["gate lint:test src/a.ts - error TS2741: A 'b' is missing"];
+    expect(keys(task([one(1), two]))).toStrictEqual(wanted);
+    expect(keys(task([two, one(90)]))).toStrictEqual(wanted);
+  });
+
+  it('[QFK-13] a key has no blank at its end after the cut and no backtick from a path (invalid)', () => {
+    for (const blank of [' ', '\u00A0']) {
+      const title = `${'a'.repeat(79)}${blank}and more`;
+      expect(keys(task([` FAIL  test/a\`b.spec.ts > ${title}`]))).toStrictEqual([
+        `test lint:test test/a'b.spec.ts > ${'a'.repeat(79)}`,
+      ]);
+    }
   });
 });

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { isoOf } from '@better-effect/zf-model';
 import { SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { boardIssue } from '@better-effect/zf-job-contract/testkit';
 import { mainCareJob } from '../src/job.ts';
 import {
   HOUR,
@@ -12,6 +13,7 @@ import {
   mainCareKit,
   postedIn,
   pullOf,
+  sha,
   value,
 } from './support/main-care-rig.ts';
 import type { MainCareKit } from './support/main-care-rig.ts';
@@ -148,5 +150,60 @@ describe('a pass of the main-care job: unit tests generated from this BDD descri
     );
     expect(filedIn(rig.tracker)).toStrictEqual([]);
     expect(postedIn(rig.tracker)).toStrictEqual([]);
+  });
+
+  it('[QFJ-15] three pull requests that each fail a gate on their own file, named after 900 other files, share no cause (invalid)', async () => {
+    const old = Array.from({ length: 900 }, (_, at) => ` - src/old-${String(at)}.ts [5:1 - 13:4]`);
+    const log = (own: string) =>
+      [
+        '##[group]❌ > nx run tools:jscpd',
+        ...old,
+        ` - src/${own}.ts [5:1 - 13:4]`,
+        '##[endgroup]',
+      ].join('\n');
+    const rig = mainCareKit({
+      logs: { 1: log('a'), 2: log('b'), 3: log('c') },
+      files: { 11: ['packages/src/a.ts'], 12: ['packages/src/b.ts'], 13: ['packages/src/c.ts'] },
+    });
+    expect(await pass(rig)).toBe(
+      'read 3 failed queue runs; 0 outside their pull request; no shared cause',
+    );
+  });
+
+  it('[QFJ-16] an issue that is filed from the stored notes names the open issue of the spec file (valid)', async () => {
+    const first = mainCareKit({ rights: [] });
+    await pass(first);
+    const rig = mainCareKit({ stored: first.kit.stored.value });
+    const body = 'Where: test/stop-replay.spec.ts';
+    rig.kit.board.issues = [boardIssue(4108, ['priority:P2'], { body })];
+    await pass(rig);
+    expect(rig.logReads).toStrictEqual([]);
+    expect(rig.tracker.issueOf(14)?.body).toContain('Related: #4108');
+  });
+
+  it('[QFJ-17] a run behind a parent that failed on its own file does not count, also when the parent started more than 24 hours ago (invalid)', async () => {
+    const at = (hours: number) => ({ startedAt: isoOf(SAMPLE_TIME - hours * HOUR) });
+    for (const age of [23.9, 24.1]) {
+      const child = groupRun(2, 12, { ...at(23.5), baseSha: sha(1) });
+      const rig = mainCareKit({
+        runs: [groupRun(1, 11, at(age)), child, groupRun(3, 13), groupRun(4, 14)],
+        files: { 11: ['test/stop-replay.spec.ts'] },
+      });
+      expect(await pass(rig)).toContain('no shared cause');
+    }
+  });
+
+  it('[QFJ-18] 20 runs whose logs cannot be read do not keep a newer run from being read, and they are tried again after it (exceptional)', async () => {
+    const old = Array.from({ length: 20 }, (_, at) =>
+      groupRun(at + 100, at + 200, { startedAt: isoOf(SAMPLE_TIME - 5 * HOUR + at) }),
+    );
+    const rig = mainCareKit({ runs: [...old, ...THREE] });
+    for (const { id } of old) rig.broken.add(id);
+    expect(await pass(rig)).toContain('read 0 failed queue runs');
+    expect(await pass(rig)).toContain('read 3 failed queue runs');
+    expect(filedIn(rig.tracker)).toHaveLength(1);
+    expect(rig.logReads).toStrictEqual([1, 2, 3]);
+    rig.broken.clear();
+    expect(await pass(rig)).toContain('read 23 failed queue runs');
   });
 });

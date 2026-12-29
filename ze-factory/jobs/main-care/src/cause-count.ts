@@ -5,6 +5,7 @@ import type { RunNote } from './run-notes.ts';
 
 export const CAUSE_PULLS = 3;
 export const CAUSE_WINDOW_MS = 86_400_000;
+export const CAUSE_FRESH_MS = 7_200_000;
 export const KEYS_PER_CAUSE = 100;
 
 export interface Counted {
@@ -22,6 +23,7 @@ export interface CauseInput {
   readonly counted: readonly Counted[];
   readonly known: ReadonlyMap<string, number>;
   readonly repaired: ReadonlyMap<string, number>;
+  readonly now: number;
 }
 
 export interface SharedCause {

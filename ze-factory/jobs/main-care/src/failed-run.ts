@@ -7,6 +7,7 @@ export interface NotedKey {
   readonly kind: FailedKind;
   readonly task: string;
   readonly id: string | undefined;
+  readonly spec: string | undefined;
 }
 
 export interface FailedKey extends NotedKey {

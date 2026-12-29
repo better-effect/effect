@@ -2,7 +2,12 @@ import { describe, expect, it } from '@rstest/core';
 import type { MergeGroupRun } from '@better-effect/zf-ports';
 import { SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { isoOf } from '@better-effect/zf-model';
-import { CAUSE_WINDOW_MS, countedRunsOf, sharedCausesOf } from '../src/cause-count.ts';
+import {
+  CAUSE_FRESH_MS,
+  CAUSE_WINDOW_MS,
+  countedRunsOf,
+  sharedCausesOf,
+} from '../src/cause-count.ts';
 import type { SharedCause } from '../src/cause-count.ts';
 import type { NotedKey } from '../src/failed-run.ts';
 import type { RunNote } from '../src/run-notes.ts';
@@ -13,21 +18,32 @@ const key = (name: string): NotedKey => ({
   kind: 'test',
   task: 'a:test',
   id: name,
+  spec: 'test/a.spec.ts',
+});
+
+const gate = (error: string): NotedKey => ({
+  key: `gate a:typecheck ${error}`,
+  kind: 'gate',
+  task: 'a:typecheck',
+  id: undefined,
+  spec: undefined,
 });
 
 interface Seeded {
   readonly run: MergeGroupRun;
-  readonly keys?: readonly string[];
+  readonly keys?: readonly (string | NotedKey)[];
 }
 
 const seeded = (
   id: number,
   pull: number,
-  keys: readonly string[] | null = ['AB-1'],
+  keys: readonly (string | NotedKey)[] | null = ['AB-1'],
   over: Partial<MergeGroupRun> = {},
 ): Seeded => ({ run: groupRun(id, pull, over), ...(keys === null ? {} : { keys }) });
 
 const noted = (id: number, pull: number): Seeded => ({ run: groupRun(id, pull) });
+
+const asKey = (from: string | NotedKey): NotedKey => (typeof from === 'string' ? key(from) : from);
 
 interface Marks {
   readonly known?: Readonly<Record<string, number>>;
@@ -37,13 +53,18 @@ interface Marks {
 function causes(all: readonly Seeded[], marks: Marks = {}): readonly SharedCause[] {
   const notes = new Map<number, RunNote>(
     all.flatMap(({ run, keys }) =>
-      keys === undefined ? [] : [[run.id, { id: run.id, keys: keys.map(key), outside: true }]],
+      keys === undefined ? [] : [[run.id, { id: run.id, keys: keys.map(asKey), outside: true }]],
     ),
   );
   const counted = countedRunsOf({ runs: all.map(({ run }) => run), notes, now: SAMPLE_TIME });
   const asMap = (from: Readonly<Record<string, number>> = {}) =>
     new Map(Object.entries(from).map(([name, at]) => [key(name).key, at]));
-  return sharedCausesOf({ counted, known: asMap(marks.known), repaired: asMap(marks.repaired) });
+  return sharedCausesOf({
+    counted,
+    known: asMap(marks.known),
+    repaired: asMap(marks.repaired),
+    now: SAMPLE_TIME,
+  });
 }
 
 const on = (parent: number): Partial<MergeGroupRun> => ({ baseSha: sha(parent) });
@@ -130,5 +151,52 @@ describe('the count of shared causes: unit tests generated from this BDD descrip
       seeded(id, 5179 + id, ['AB-1'], id === 1 ? {} : on(id - 1)),
     );
     expect(causes(stack)).toStrictEqual([]);
+  });
+
+  it('[QFC-14] three pull requests with three other errors of one gate give no cause, and with one error they do (invalid and valid)', () => {
+    const errors = (...texts: readonly string[]) =>
+      causes(texts.map((text, at) => seeded(at + 1, at + 11, [gate(text)])));
+    expect(errors('TS1', 'TS2', 'TS3')).toStrictEqual([]);
+    expect(pullsOf(errors('TS1', 'TS1', 'TS1'))).toStrictEqual([[11, 12, 13]]);
+  });
+
+  it('[QFC-15] a group behind a group that failed on the same gate does not count, also with another error (invalid)', () => {
+    const behind = [seeded(4, 14, [gate('TS2')]), seeded(2, 12, [gate('TS1')], on(4))];
+    const all = [...behind, seeded(1, 11, [gate('TS1')]), seeded(3, 13, [gate('TS1')])];
+    expect(causes(all)).toStrictEqual([]);
+  });
+
+  it('[QFC-16] a new cause needs a run that ended in the last two hours, and a known one does not (valid and invalid)', () => {
+    const ended = (age: number): Partial<MergeGroupRun> => ({
+      startedAt: isoOf(SAMPLE_TIME - 9 * HOUR),
+      endedAt: isoOf(SAMPLE_TIME - age),
+    });
+    const old = [1, 2].map((id) => seeded(id, id + 10, ['AB-1'], ended(8 * HOUR)));
+    const last = (age: number) => [...old, seeded(3, 13, ['AB-1'], ended(age))];
+    expect(pullsOf(causes(last(CAUSE_FRESH_MS)))).toStrictEqual([[11, 12, 13]]);
+    expect(causes(last(CAUSE_FRESH_MS + 1))).toStrictEqual([]);
+    expect(causes(last(CAUSE_FRESH_MS + 1), { known: { 'AB-1': 7 } })).toHaveLength(1);
+  });
+
+  it('[QFC-17] an old cause takes no run away from a new one, in both orders of the text (valid)', () => {
+    const ended = (age: number): Partial<MergeGroupRun> => ({
+      startedAt: isoOf(SAMPLE_TIME - 9 * HOUR),
+      endedAt: isoOf(SAMPLE_TIME - age),
+    });
+    const runs = (old: string, fresh: string) => [
+      seeded(1, 11, [old, fresh], ended(8 * HOUR)),
+      seeded(2, 12, [old, fresh], ended(8 * HOUR)),
+      seeded(3, 13, [old], ended(8 * HOUR)),
+      seeded(4, 14, [fresh], ended(HOUR)),
+    ];
+    for (const [old, fresh] of [
+      ['AB-1', 'CD-2'],
+      ['CD-2', 'AB-1'],
+    ] as const) {
+      const found = causes(runs(old, fresh));
+      expect(found.map(({ main, pulls }) => [main.id, pulls])).toStrictEqual([
+        [fresh, [11, 12, 14]],
+      ]);
+    }
   });
 });
