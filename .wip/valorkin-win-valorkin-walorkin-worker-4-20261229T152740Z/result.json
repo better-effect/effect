@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T152740Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 37 for #2812: reposts the records of G20, G26, G09, G28, G01 and G05 and a new group table. No new pair read, no file changed. G02, G03, G08, G10, G11, G14, G18 and G19 stay open.",
+  "verification": "Read the plan in inputs/issue.md, inputs/markers.txt, inputs/branch.md and in inputs/issue-comments.json the batch 36 table and the six reposted records. The copies are written from those records. The retention size is an estimate, not a sizeOf count. No spec or check was run, and no repository file changed.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g26.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g28.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g01.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g05.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
