@@ -212,7 +212,8 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
     module: 'Rational',
     disposition: 'out-of-scope',
-    target: '`fraction.js`, or a `bigint` numerator and denominator pair',
+    target:
+      'a reduced `{ num: bigint; den: bigint }` pair with a positive `den`, in `src/migrated/rational.ts`',
     anchor: 'not-yet-covered',
     source: 'C10:2074',
   }),
