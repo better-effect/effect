@@ -2,12 +2,13 @@ import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
+import { PROBE_SUFFIX } from './probe-suffix.ts';
 import { airlockPlacementOf } from '../init/placement.ts';
 import { runTsc } from '../repair.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
-export const PROBE_SUFFIX = '.be-probe.ts';
+export { PROBE_SUFFIX };
 
 export const AIRLOCK_DIR = 'airlocks';
 
