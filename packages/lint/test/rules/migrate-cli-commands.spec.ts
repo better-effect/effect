@@ -299,6 +299,103 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-cli][MC-15] a quote, a backslash and a line break in a flag and a command description stay escaped, and an alias keeps its quote',
+    code: lines(
+      FLAG_IMPORT,
+      "const note = Flag.String('note').pipe(Flag.withDescription('it\\'s a\\\\b\\nline'), Flag.withAlias('o\\'clock'));",
+      "const app = Command.make('app', { note }, ({ note }) => { show(note); }).pipe(Command.withDescription('it\\'s a\\\\b\\nline'), Command.withAlias('o\\'clock'));",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = ({ note }: { readonly note: string }) => { show(note); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app', description: 'it\\'s a\\\\b\\nline', alias: 'o\\'clock' }, args: { note: { type: 'string', required: true, description: 'it\\'s a\\\\b\\nline', alias: 'o\\'clock' } }, run: ({ args }) => runMain(appHandler({ note: args.note }), { deps }) });",
+    ),
+  },
+  {
+    name: "[migrate-cli][MC-15] a config key 'dry-run' is quoted in the type and the handler call",
+    code: lines(
+      FLAG_IMPORT,
+      "const dry = Flag.Boolean('dry');",
+      "const app = Command.make('app', { 'dry-run': dry }, ({ 'dry-run': on }) => { ship(on); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      "const appHandler = ({ 'dry-run': on }: { readonly 'dry-run': boolean }) => { ship(on); };",
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ 'dry-run': args.dry }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-15] a bare arrow parameter is parenthesized',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, config => { paint(config.color); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = (config: { readonly color: boolean }) => { paint(config.color); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { color: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ color: args.color }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-15] an untyped default parameter is typed on the left of the equals',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { v: Flag.Boolean('v') }, ({ v } = { v: false }) => { paint(v); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = ({ v }: { readonly v: boolean } = { v: false }) => { paint(v); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { v: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ v: args.v }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-15] a typed default parameter stays unchanged',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, (config: Options = NONE) => { paint(config); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const appHandler = (config: Options = NONE) => { paint(config); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { color: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ color: args.color }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-15] a rest parameter keeps the tree',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, (...config) => { paint(config); });",
+    ),
+    filename: FILENAME,
+    errors: [report('fallbackCliTree', { use: '...config' })],
+    output: null,
+  },
+  {
+    name: '[migrate-cli][MC-15] a second handler parameter keeps the tree',
+    code: lines(
+      FLAG_IMPORT,
+      "const app = Command.make('app', { color: Flag.Boolean('color') }, ({ color }, extra) => { paint(color); });",
+    ),
+    filename: FILENAME,
+    errors: [report('fallbackCliTree', { use: 'extra' })],
+    output: null,
+  },
+  {
     name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
     code: lines(
       FLAG_IMPORT,
