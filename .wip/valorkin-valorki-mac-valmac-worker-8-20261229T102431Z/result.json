@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261229T102431Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "ask-a-question",
+  "summary": "Prepared an owner action for #417 to supply verified, exact private recipe test dependencies and offline installs. Six candidates are missing from the lockfile. Four already resolve elsewhere. Q163 settles the page list, and #459 covers a separate UI page.",
+  "cause": "DL-444 and CC-16 require real pinned library tests. The recipes importer is empty and the director cannot install external libraries missing from the lockfile. The supplied searches found no existing owner request covering these pins.",
+  "verification": "Read #417, #1403, #384, the follow-up searches and #418 and #459. Compared G1 C-13, G3 CC-16 and DL-248/444 with packages/recipes/package.json, pnpm-lock.yaml, the doc-sample config and withScratch at 4563fee4f9b5bb107175b5c0a9e7b4bed7c9ad32. inputs/plan-base-check.txt exited 1 for the original missing Base line. inputs/changed-lint.txt reports no eligible files. No package verification or test pass claimed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "question",
+      "bodyFile": "bodies/question.md"
+    },
+    {
+      "kind": "add-label",
+      "issue": 417,
+      "label": "wait:owner"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/routes/in-plan-by-kind-of-issue.md",
+      "ai-sdlc/responsibilities/plan/write-a-plan.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/responsibilities/plan/list-the-files.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/steps/plan.md",
+      "ai-sdlc/repository/responsibilities/plan/plan-the-migration.md",
+      "ai-sdlc/responsibilities/plan/check-the-size.md",
+      "ai-sdlc/responsibilities/any-stage/ask-a-question.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/questions/question-format.md",
+      "ai-sdlc/common-knowledge/questions/ai-first.md",
+      "ai-sdlc/repository/knowledge/questions.md"
+    ],
+    "offPath": []
+  }
+}
