@@ -1,8 +1,10 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { cancellation } from '@better-effect/kernel/internal';
+import { cancellation, linkAbort } from '@better-effect/kernel/internal';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
+import { errorReporter } from './error-reporter.ts';
+import type { ErrorReporter } from './error-reporter.ts';
 
 declare class Bivariant<E> {
   fail(error: E): never;
@@ -125,13 +127,14 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
   : WireInputError<WireProblems<F>>;
 
 /**
- * The options of `wire`: a signal that aborts the build, what happens after a failed build, and an eager start.
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, and a reporter for errors no run receives.
  * @see https://better-effect.dev/api/wire/WireOptions
  */
 export interface WireOptions {
   readonly signal?: AbortSignal;
   readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
+  readonly onError?: ErrorReporter;
 }
 
 /**
@@ -163,7 +166,6 @@ const CLOSED_WITHOUT_ENDING = 'wire: a closed build has no ending';
 
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
 const PARK = Symbol('park');
-const CALLER_LEFT = Symbol('caller left');
 const ORDER: readonly string[] = Object.freeze(['defect', 'failure', 'aborted']);
 
 class WireCycleError extends NamedError('WireCycleError')<{
@@ -180,44 +182,140 @@ interface Ending {
 type DepsRecord = Readonly<Record<string, unknown>>;
 interface Settled {
   readonly errors: readonly unknown[];
+  readonly unreceived: readonly unknown[];
   readonly stack?: AsyncDisposableStack;
 }
 type Final = Settled & ({ readonly kind: 'ok'; readonly value: DepsRecord } | Ending);
+interface CallerLeft {
+  readonly kind: 'left';
+  readonly reason: unknown;
+}
+interface WaitingCaller {
+  readonly signal: AbortSignal;
+  observed: boolean;
+  reason?: unknown;
+}
 interface Started {
   readonly result: Promise<Final>;
   readonly settled: Promise<void>;
   readonly abort: (reason: unknown) => void;
+  readonly succeeded: () => boolean;
+  readonly departed: readonly unknown[];
+  readonly join: (waiter: object, signal: AbortSignal | undefined) => void;
+  readonly observe: (waiter: object, reason: unknown) => void;
+  readonly decide: (waiter: object, left: boolean, reason?: unknown) => void;
 }
 interface Build extends Started {
   readonly eager: boolean;
   waiters: number;
   final?: Final;
+  received: boolean;
+  reported: boolean;
 }
 type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
+
+function holds(values: readonly unknown[], value: unknown): boolean {
+  return values.some((other) => Object.is(other, value));
+}
+
+function unreceivedOf(
+  values: readonly unknown[],
+  handled: readonly unknown[],
+  endings: readonly Ending[],
+): readonly unknown[] {
+  const aborts = endings
+    .filter((ending) => ending.kind === 'aborted')
+    .map((ending) => ending.value);
+  const skipped = [...handled, ...aborts];
+  return values.filter(
+    (value, at) =>
+      !holds(skipped, value) && values.findIndex((other) => Object.is(other, value)) === at,
+  );
+}
+
+function wrappersOf(root: unknown, failures: number): readonly unknown[] {
+  const wrappers: unknown[] = [];
+  let at = root;
+  for (let link = 1; link < failures && at instanceof SuppressedError; link += 1) {
+    wrappers.push(at);
+    at = at.suppressed;
+  }
+  return wrappers;
+}
 
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
+  report: ErrorReporter,
 ): Started {
   const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
   const built = new Map<string, unknown>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
-  const state = { closed: false, finished: false };
+  const state = { closed: false, finished: false, collected: false };
   const dropped = new Set<object>();
   const registeredDisposables = new Set<object>();
-  let shut = (): void => undefined;
-  const shutSignal = new Promise<void>((resolve) => {
-    shut = resolve;
-  });
+  const shut = Promise.withResolvers<undefined>();
+  const late: unknown[] = [];
+  const known: unknown[] = [];
+  const echoes: unknown[] = [];
+  const departed: unknown[] = [];
+  const waiting = new Map<object, WaitingCaller>();
+  const undecided: unknown[] = [];
+  const cleanupErrors: unknown[] = [];
+  const isReasonOfAbortedWaiter = (error: unknown): boolean =>
+    [...waiting.values()].some((caller) =>
+      caller.observed
+        ? Object.is(caller.reason, error)
+        : caller.signal.aborted && Object.is(caller.signal.reason, error),
+    );
+  const reportLate = (error: unknown): void => {
+    if (!state.collected) {
+      late.push(error);
+      return;
+    }
+    if (holds(known, error) || holds(departed, error)) return;
+    if (isReasonOfAbortedWaiter(error)) {
+      undecided.push(error);
+      return;
+    }
+    known.push(error);
+    report(error);
+  };
+  const join = (waiter: object, caller: AbortSignal | undefined): void => {
+    if (caller !== undefined) waiting.set(waiter, { signal: caller, observed: false });
+  };
+  const observe = (waiter: object, reason: unknown): void => {
+    const caller = waiting.get(waiter);
+    if (caller === undefined) return;
+    caller.observed = true;
+    caller.reason = reason;
+  };
+  const decide = (waiter: object, left: boolean, reason?: unknown): void => {
+    const caller = waiting.get(waiter);
+    if (caller === undefined) return;
+    if (left) departed.push(reason);
+    waiting.delete(waiter);
+    for (const error of undecided.splice(0)) reportLate(error);
+  };
+  const collect = (carried: readonly unknown[]): void => {
+    state.collected = true;
+    known.push(...carried, ...echoes);
+    for (const error of late) reportLate(error);
+  };
   const close = (ending: Ending): void => {
+    if (state.collected) {
+      reportLate(ending.value);
+      return;
+    }
     endings.push(ending);
     if (!state.closed) {
       state.closed = true;
       cancel(ending.value);
-      shut();
+      if (!Object.is(signal.reason, ending.value)) echoes.push(signal.reason);
+      shut.resolve(undefined);
     }
   };
   const reportDefect = (thrown: unknown): void => {
@@ -238,7 +336,7 @@ function startBuild(
       }
     }
     waits.set(key, target);
-    await Promise.race([running.get(target), shutSignal]);
+    await Promise.race([running.get(target), shut.promise]);
     waits.delete(key);
     return undefined;
   };
@@ -259,10 +357,19 @@ function startBuild(
   const release = async (value: unknown, alone: boolean): Promise<void> => {
     const held: object = new Object(value);
     if (registeredDisposables.has(held) || !isDisposable(held)) return;
-    const owner = alone ? new AsyncDisposableStack() : stack;
+    const owner = new AsyncDisposableStack();
     owner.use(held);
     registeredDisposables.add(held);
-    if (alone) await owner.disposeAsync();
+    if (alone) {
+      await owner.disposeAsync();
+      return;
+    }
+    stack.defer(async () => {
+      const [ended] = await captured(async () => owner.disposeAsync());
+      if (ended.status === 'fulfilled') return;
+      cleanupErrors.push(ended.reason);
+      panic(ended.reason);
+    });
   };
   const keepForLater = (value: unknown): void => {
     const held: object = new Object(value);
@@ -273,13 +380,20 @@ function startBuild(
     dropped.clear();
     for (const value of values) {
       const [released] = await captured(async () => release(value, true));
-      if (released.status === 'rejected' && !state.closed) {
-        close({ kind: 'defect', value: released.reason });
-      }
+      if (released.status !== 'rejected') continue;
+      if (state.closed) reportLate(released.reason);
+      else close({ kind: 'defect', value: released.reason });
     }
   };
   const abandon = async (attempt: Captured<unknown>): Promise<void> => {
-    if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
+    if (attempt.status !== 'fulfilled') return;
+    const [released] = await captured(async () => release(attempt.value, true));
+    if (released.status === 'rejected') reportLate(released.reason);
+  };
+  const endsAtCycle = (cycle: WireCycleError | undefined, arrivedClosed: boolean): boolean => {
+    if (cycle === undefined) return false;
+    reportDefect(cycle);
+    return !arrivedClosed;
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
     for (;;) {
@@ -297,15 +411,13 @@ function startBuild(
       );
       const [attempt] = await captured(() => factory(deps, contextFor(touched)));
       if (touched.length > 0) {
+        const arrivedClosed = state.closed;
         if (attempt.status === 'fulfilled') keepForLater(attempt.value);
         const cycle = await park(
           key,
           touched.find((name) => !built.has(name)),
         );
-        if (cycle !== undefined) {
-          reportDefect(cycle);
-          return;
-        }
+        if (endsAtCycle(cycle, arrivedClosed)) return;
         if (state.closed) return abandon(attempt);
         continue;
       }
@@ -330,12 +442,18 @@ function startBuild(
     await Promise.all(running.values());
     await releaseDropped();
   })();
+  const abort = (reason: unknown): void => {
+    if (!state.finished) close({ kind: 'aborted', value: reason });
+  };
+  const unlink = linkAbort(outer, { abort });
+
   const result = (async (): Promise<Final> => {
-    await Promise.race([settled, shutSignal]);
+    await Promise.race([settled, shut.promise]);
     state.finished = true;
+    unlink();
     if (!state.closed) {
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));
-      return { kind: 'ok', value: deps, errors: [], stack };
+      return { kind: 'ok', value: deps, errors: [], unreceived: [], stack };
     }
     const [cleaned] = await captured(async () => stack.disposeAsync());
     const cleanup: unknown[] = cleaned.status === 'fulfilled' ? [] : [thrownOf(cleaned)];
@@ -344,30 +462,29 @@ function startBuild(
     );
     if (main === undefined) return unreachable(CLOSED_WITHOUT_ENDING);
     const lost = rest.map((ending) => ending.value);
-    if (cleanup.length === 0) return { ...main, errors: lost, stack };
     const defect = main.kind === 'defect';
-    return {
-      kind: 'defect',
-      value: defect ? new SuppressedError(cleanup[0], main.value) : cleanup[0],
-      errors: defect ? lost : [main.value, ...lost],
-      stack,
-    };
+    const ended =
+      cleanup.length === 0
+        ? { ...main, errors: lost }
+        : {
+            kind: 'defect' as const,
+            value: defect ? new SuppressedError(cleanup[0], main.value) : cleanup[0],
+            errors: defect ? lost : [main.value, ...lost],
+          };
+    const inside = [
+      ...wrappersOf(cleanup[0], cleanupErrors.length),
+      ...cleanup,
+      ...cleanupErrors,
+      ...(defect ? [main.value] : []),
+    ].filter((value) => !Object.is(value, ended.value));
+    const carried = [ended.value, ...ended.errors];
+    collect([...carried, ...inside]);
+    return { ...ended, unreceived: unreceivedOf(carried, [...inside, ...echoes], endings), stack };
   })();
 
-  const abort = (reason: unknown): void => {
-    if (!state.finished) close({ kind: 'aborted', value: reason });
-  };
-  if (outer?.aborted === true) abort(outer.reason);
-  else {
-    outer?.addEventListener(
-      'abort',
-      () => {
-        abort(outer.reason);
-      },
-      { once: true },
-    );
-  }
-  return { result, settled, abort };
+  const succeeded = (): boolean => state.finished && !state.closed;
+
+  return { result, settled, abort, succeeded, departed, join, observe, decide };
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -384,6 +501,10 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord,
   if (isEndingSink(sink)) sink(final);
   if (final.kind === 'failure') return err(final.value);
   return panic(final.value);
+}
+
+function abortedBy(reason: unknown): Final {
+  return { kind: 'aborted', value: reason, errors: [], unreceived: [] };
 }
 
 function keepsFailedBuild(value: unknown): boolean {
@@ -416,28 +537,46 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   const keepFailedBuild = keepsFailedBuild(options?.onBuildFailure);
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
   const buildSignal = options?.signal;
+  const report = errorReporter(options?.onError);
   const lingering: Promise<void>[] = [];
   let current: Build | undefined;
   let disposed = false;
   let disposing: Promise<void> | undefined;
 
-  const leave = async (build: Build, reason: unknown): Promise<never> => {
-    if (build.waiters === 0) {
-      build.abort(reason);
-      await build.result;
+  const reportUnreceived = (build: Build): void => {
+    const { final } = build;
+    if (final === undefined || build.received || build.reported) return;
+    if (build.waiters > 0 || current === build) return;
+    build.reported = true;
+    for (const error of final.unreceived) {
+      if (!holds(build.departed, error)) report(error);
     }
-    return panic(reason);
   };
 
   const forget = (build: Build): void => {
     if (current === build) current = undefined;
   };
 
+  const leave = async (
+    build: Build,
+    ctx: RunContext | undefined,
+    reason: unknown,
+  ): Promise<Result<DepsRecord, unknown>> => {
+    if (build.waiters === 0) {
+      if (!build.eager && !build.received && !build.succeeded()) forget(build);
+      build.abort(reason);
+      await build.result;
+      reportUnreceived(build);
+    }
+    return conclude(ctx, abortedBy(reason));
+  };
+
   const settle = (build: Build, final: Final): void => {
     build.final = final;
     if (build.eager) build.waiters -= 1;
-    const retried = final.kind !== 'ok' && !keepFailedBuild && !build.eager;
-    if (retried || final.kind === 'aborted') forget(build);
+    const discarded = final.kind !== 'ok' && !keepFailedBuild && !build.eager;
+    if (discarded || final.kind === 'aborted') forget(build);
+    reportUnreceived(build);
   };
 
   const receive = (build: Build, final: Final): void => {
@@ -445,8 +584,14 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   };
 
   const begin = (starter: RunContext | undefined, held: boolean): Build => {
-    const started = startBuild(factories, buildSignal, starter);
-    const fresh: Build = { ...started, eager: held, waiters: held ? 1 : 0 };
+    const started = startBuild(factories, buildSignal, starter, report);
+    const fresh: Build = {
+      ...started,
+      eager: held,
+      waiters: held ? 1 : 0,
+      received: false,
+      reported: false,
+    };
     current = fresh;
     lingering.push(
       fresh.settled,
@@ -459,30 +604,26 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
 
   const deps = async (_deps: object, ctx?: RunContext): Promise<Result<DepsRecord, unknown>> => {
     const signal = ctx?.signal;
-    if (signal?.aborted === true) return panic(signal.reason);
+    if (signal?.aborted === true) return conclude(ctx, abortedBy(signal.reason));
     if (disposed) {
-      return conclude(ctx, {
-        kind: 'aborted',
-        value: new WireDisposedError({ message: DISPOSED_MESSAGE }),
-        errors: [],
-      });
+      return conclude(ctx, abortedBy(new WireDisposedError({ message: DISPOSED_MESSAGE })));
     }
     const build = current ?? begin(ctx, false);
-    build.waiters += 1;
-    let stopListening = (): void => undefined;
-    const left = new Promise<typeof CALLER_LEFT>((resolve) => {
-      const onAbort = (): void => {
-        resolve(CALLER_LEFT);
-      };
-      signal?.addEventListener('abort', onAbort, { once: true });
-      stopListening = () => {
-        signal?.removeEventListener('abort', onAbort);
-      };
+    const left = Promise.withResolvers<CallerLeft>();
+    build.join(left, signal);
+    const stopListening = linkAbort(signal, {
+      abort: (reason) => {
+        build.observe(left, reason);
+        left.resolve({ kind: 'left', reason });
+      },
     });
-    const first = await Promise.race([build.result, left]);
+    build.waiters += 1;
+    const first = await Promise.race([build.result, left.promise]);
     stopListening();
     build.waiters -= 1;
-    if (first === CALLER_LEFT) return leave(build, signal?.reason);
+    build.decide(left, first.kind === 'left', first.kind === 'left' ? first.reason : undefined);
+    if (first.kind === 'left') return leave(build, ctx, first.reason);
+    build.received = true;
     receive(build, first);
     return conclude(ctx, first);
   };
@@ -495,6 +636,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     build.abort(new WireDisposedError({ message: DISPOSED_MESSAGE }));
     const final = await build.result;
     await Promise.all(lingering);
+    reportUnreceived(build);
     if (final.kind === 'ok') await final.stack?.disposeAsync();
   };
 
