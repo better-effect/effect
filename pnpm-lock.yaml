@@ -887,10 +887,16 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../../core
-    devDependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
       '@better-effect/tools-changed-files':
         specifier: workspace:*
         version: link:../changed-files
@@ -900,9 +906,6 @@ importers:
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../io
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
