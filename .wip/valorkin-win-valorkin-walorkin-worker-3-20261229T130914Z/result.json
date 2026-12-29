@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T130914Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "summary": "No change: the director confirms the files hold the text of the last commit. The offline lockfile update failed (ERR_PNPM_NO_OFFLINE_META, @astrojs/runtime). After pnpm install with network, remove the tools-lint-api entry from package.json and tools/tsconfig.lib.json, and its root entry and packages/tools/lint-api importer from pnpm-lock.yaml. That clears the conflict with main. No external dependency was added.",
+  "cause": "environment: pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime; the metadata mirror of this machine needs one pnpm install with network access",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
