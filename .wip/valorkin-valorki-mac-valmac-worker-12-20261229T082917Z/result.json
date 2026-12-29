@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-12@20261229T082917Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Reopened incomplete G02, G08, G19 and G20 research in batch 12. Read both spans for G20 pairs 777–782, recorded the partial findings and left G20 open for the remaining IDs.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g20-batch12-progress.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g20-batch12-table.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
