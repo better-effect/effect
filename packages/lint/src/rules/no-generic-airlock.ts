@@ -1,8 +1,6 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Node, Variable } from '@oxlint/plugins';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
-import { messagesOf } from '../catalogue.ts';
 import { BORDER_DOOR_OPTIONS_SCHEMA, isInBorder } from '../kit/airlock-border.ts';
 import {
   asNode,
@@ -269,28 +267,36 @@ function runtimeExports(context: Context, body: readonly NodeRecord[]): readonly
   return [...found.values()];
 }
 
-function noGenericAirlock(): YagniRule {
-  const rule = defineYagniRule({
+function isBorderFile(context: Context, airlockDirs: readonly string[]): boolean {
+  const { filename, cwd } = context;
+  const found = findBorder(filename, cwd, airlockDirs);
+  if (found.kind !== 'ok') return panic(causeOf(found));
+  return isInBorder(filename, cwd, found.value);
+}
+
+function readingOf(context: Context, program: Node, modules: readonly string[]): Reading {
+  const isAirlock = exportCallees(context, program, { name: 'airlock', modules });
+  const isAirlockSync = exportCallees(context, program, { name: 'airlockSync', modules });
+  return { context, isAirlock, isAirlockSync };
+}
+
+export const noGenericAirlockRule: YagniRule = Object.freeze(
+  defineYagniRule({
     name: RULE_NAME,
     meta: {
-      type: 'problem',
-      schema: [BORDER_DOOR_OPTIONS_SCHEMA],
       docs: {
         description:
           'Report an exported border function that runs any callback through an airlock.',
       },
-      messages: messagesOf(RULE_NAME),
+      type: 'problem',
+      schema: [BORDER_DOOR_OPTIONS_SCHEMA],
     },
     defaultOptions: [DEFAULTS],
     createOnce: (context) => ({
       Program(program: Node): void {
         const [options] = readOptions<readonly [typeof DEFAULTS]>(context, [DEFAULTS]);
-        const found = findBorder(context.filename, context.cwd, options.airlockDirs);
-        const border = found.kind === 'ok' ? found.value : panic(causeOf(found));
-        if (!isInBorder(context.filename, context.cwd, border)) return;
-        const door = (name: string): ((callee: unknown) => boolean) =>
-          exportCallees(context, program, { name, modules: options.airlockModules });
-        const reading = { context, isAirlock: door('airlock'), isAirlockSync: door('airlockSync') };
+        if (!isBorderFile(context, options.airlockDirs)) return;
+        const reading = readingOf(context, program, options.airlockModules);
         for (const { fn, at } of runtimeExports(context, nodesOf(asRecord(program)['body']))) {
           const callback = genericDoor(reading, fn);
           if (callback === undefined) continue;
@@ -299,9 +305,5 @@ function noGenericAirlock(): YagniRule {
         }
       },
     }),
-  });
-  eslintCompatPlugin({ meta: { name: RULE_NAME }, rules: { [RULE_NAME]: rule } });
-  return rule;
-}
-
-export const noGenericAirlockRule: YagniRule = Object.freeze(noGenericAirlock());
+  }),
+);
