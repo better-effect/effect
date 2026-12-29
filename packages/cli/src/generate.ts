@@ -53,6 +53,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/mssql.ts': Object.freeze(sqlTemplate('mssql')),
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
