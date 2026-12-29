@@ -42,9 +42,10 @@ function patternNames(node: unknown, into: Set<string>): void {
   }
 }
 
-const NAMED_DECLARATIONS: ReadonlySet<string> = new Set([
-  'FunctionDeclaration',
+const NAMED_BY_ID: ReadonlySet<string> = new Set([
+  'VariableDeclarator',
   'ClassDeclaration',
+  'ClassExpression',
   'TSEnumDeclaration',
   'TSModuleDeclaration',
 ]);
@@ -54,12 +55,12 @@ export function bodyLocals(body: NodeRecord): ReadonlySet<string> {
   const walk = (node: NodeRecord): void => {
     for (const child of childNodes(node)) {
       const type = String(child['type']);
-      if (NAMED_DECLARATIONS.has(type)) {
+      if (type === 'FunctionDeclaration') {
         patternNames(child['id'], names);
         continue;
       }
       if (FUNCTIONS.has(type)) continue;
-      if (type === 'VariableDeclarator') patternNames(child['id'], names);
+      if (NAMED_BY_ID.has(type)) patternNames(child['id'], names);
       if (type === 'CatchClause') patternNames(child['param'], names);
       walk(child);
     }

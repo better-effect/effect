@@ -130,19 +130,10 @@ function isParameterInitializerScope(scope: Scope, at: unknown): boolean {
   return block['params'].some((parameter: unknown) => rangeContains(parameter, at));
 }
 
-function shouldSkipVariable(
-  scope: Scope,
-  variable: Variable,
-  at: unknown,
-  ignored: ReadonlySet<Variable>,
-): boolean {
-  if (ignored.has(variable)) return true;
-  if (!variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return true;
-  return (
-    scope.type === 'function' &&
-    isParameterInitializerScope(scope, at) &&
-    !variable.defs.some((entry) => entry.type === 'Parameter')
-  );
+export function hidesValueAt(scope: Scope, variable: Variable, at: unknown): boolean {
+  if (!variable.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type))) return false;
+  if (variable.defs.some((entry) => entry.type === 'Parameter')) return true;
+  return scope.type !== 'function' || !isParameterInitializerScope(scope, at);
 }
 
 function resolvedVariable(
@@ -154,7 +145,7 @@ function resolvedVariable(
   for (let scope = scopeAt(sourceCode, at); scope !== null; scope = scope.upper) {
     const variable = scope.set.get(name);
     if (variable === undefined) continue;
-    if (!shouldSkipVariable(scope, variable, at, ignored)) return variable;
+    if (!ignored.has(variable) && hidesValueAt(scope, variable, at)) return variable;
   }
   return undefined;
 }
