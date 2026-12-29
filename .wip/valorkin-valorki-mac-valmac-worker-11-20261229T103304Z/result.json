@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-11@20261229T103304Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Posted a cumulative G11 checkpoint for nine pair IDs. The group remains open while callers, imports, and behavior behind the overlapping fragments are reviewed; pairs 491–508 are still pending.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g11-progress-batch21.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
