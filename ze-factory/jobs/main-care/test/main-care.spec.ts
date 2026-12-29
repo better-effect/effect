@@ -1,0 +1,152 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { isoOf } from '@better-effect/zf-model';
+import { SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { mainCareJob } from '../src/job.ts';
+import {
+  HOUR,
+  THREE,
+  filedIn,
+  groupRun,
+  mainCareKit,
+  postedIn,
+  pullOf,
+  value,
+} from './support/main-care-rig.ts';
+import type { MainCareKit } from './support/main-care-rig.ts';
+
+const pass = async (rig: MainCareKit, mayGoOn = rig.pass.mayGoOn): Promise<string> => {
+  const plan = await value(mainCareJob.prepare(rig.ports, { ...rig.pass, mayGoOn }));
+  return plan.kind === 'done' ? plan.summary : plan.kind;
+};
+
+const methods = (rig: MainCareKit): readonly string[] => [
+  ...new Set(rig.tracker.calls.map(({ method }) => method)),
+];
+
+describe('a pass of the main-care job: unit tests generated from this BDD description: Given the merge group runs of the last 24 hours, When the job runs, Then it reads each log once, files one issue for a shared cause and starts no model', () => {
+  it('[QFJ-01] no failed run is done with no write and no log read (valid)', async () => {
+    const rig = mainCareKit({ runs: [groupRun(1, 11, { state: 'passed' })] });
+    expect(await pass(rig)).toBe('no failed queue run');
+    expect(rig.logReads).toStrictEqual([]);
+    expect(methods(rig)).toStrictEqual(['mergeGroupRuns']);
+    expect(rig.kit.stored.value).toBeUndefined();
+  });
+
+  it('[QFJ-02] three pull requests with HVQ-206 give one issue, one comment and both counts (valid)', async () => {
+    const rig = mainCareKit();
+    expect(await pass(rig)).toBe(
+      'read 3 failed queue runs; 3 outside their pull request; filed #14',
+    );
+    expect(filedIn(rig.tracker)).toHaveLength(1);
+    expect(postedIn(rig.tracker)).toHaveLength(1);
+  });
+
+  it('[QFJ-03] the same pass again reads no log a second time and writes nothing (valid)', async () => {
+    const rig = mainCareKit();
+    await pass(rig);
+    const stored = rig.kit.stored.value;
+    expect(await pass(rig)).toContain('already on #14');
+    expect(rig.logReads).toStrictEqual([1, 2, 3]);
+    expect(rig.kit.stored.value).toBe(stored);
+    expect(postedIn(rig.tracker)).toHaveLength(1);
+  });
+
+  it('[QFJ-04] an empty, an unreadable and an unknown version of the store read the logs again (exceptional)', async () => {
+    for (const stored of [undefined, 'no list', { version: 2, notes: [] }]) {
+      const rig = mainCareKit({ stored });
+      await pass(rig);
+      expect(rig.logReads).toStrictEqual([1, 2, 3]);
+      expect(filedIn(rig.tracker)).toHaveLength(1);
+    }
+  });
+
+  it('[QFJ-05] a pass whose time ends after the first run keeps one note and files nothing (exceptional)', async () => {
+    const rig = mainCareKit();
+    let asked = 0;
+    const summary = await pass(rig, () => (asked += 1) === 1);
+    expect(summary).toContain('the time of the pass is over');
+    expect(rig.logReads).toStrictEqual([1]);
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+  });
+
+  it('[QFJ-06] one log that cannot be read is skipped with no note and read by the next pass (exceptional)', async () => {
+    const rig = mainCareKit();
+    rig.broken.add(2);
+    expect(await pass(rig)).toContain('read 2 failed queue runs');
+    rig.broken.clear();
+    expect(await pass(rig)).toContain('read 3 failed queue runs');
+    expect(rig.logReads).toStrictEqual([1, 3, 2]);
+  });
+
+  it('[QFJ-07] a failed list of the runs fails the pass with its class (exceptional)', async () => {
+    const rig = mainCareKit();
+    rig.tracker.failNext('mergeGroupRuns', 'outage');
+    const done = await mainCareJob.prepare(rig.ports, rig.pass)({});
+    expect(done.kind === 'failure' && 'class' in done.error ? done.error.class : done.kind).toBe(
+      'outage',
+    );
+  });
+
+  it('[QFJ-08] the plugin has no model and a pass never asks one (valid)', async () => {
+    expect(mainCareJob.model).toBeUndefined();
+    const plan = await value(mainCareJob.prepare(mainCareKit().ports, mainCareKit().pass));
+    expect(plan.kind).toBe('done');
+  });
+
+  it('[QFJ-09] a pass calls only the reads of the plan, the filing and the comment (valid)', async () => {
+    const rig = mainCareKit();
+    await pass(rig);
+    const allowed = [
+      'mergeGroupRuns',
+      'issuesWithLabel',
+      'comments',
+      'endedPullOf',
+      'pull',
+      'fileIssue',
+      'postComment',
+    ];
+    expect(methods(rig).filter((method) => !allowed.includes(method))).toStrictEqual([]);
+  });
+
+  it('[QFJ-10] a head that is no sha never reaches git (invalid)', async () => {
+    const pulls = THREE.map((run) => pullOf(run.pull, { headSha: '--output=x' }));
+    const rig = mainCareKit({ seed: { pulls } });
+    await pass(rig);
+    expect(rig.ranges).toStrictEqual([]);
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+  });
+
+  it('[QFJ-11] a tracker with no CI runs says so and files nothing (exceptional)', async () => {
+    const rig = mainCareKit({ noCi: true });
+    expect(await pass(rig)).toContain('no CI runs');
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+  });
+
+  it('[QFJ-12] the 21st unread run waits for the next pass, oldest first (valid)', async () => {
+    const runs = Array.from({ length: 21 }, (_, at) =>
+      groupRun(at + 1, at + 11, { startedAt: isoOf(SAMPLE_TIME - HOUR + at) }),
+    );
+    const rig = mainCareKit({ runs: runs.toReversed() });
+    await pass(rig);
+    expect(rig.logReads).toStrictEqual(runs.slice(0, 20).map(({ id }) => id));
+    await pass(rig);
+    expect(rig.logReads.at(-1)).toBe(21);
+  });
+
+  it('[QFJ-13] [regression] the registry holds the job with no model, so that only its own line starts it (valid)', () => {
+    const list = path.resolve(import.meta.dirname, '../../../apps/registry/src/jobs.ts');
+    expect(readFileSync(list, 'utf8')).toMatch(/^ {2}mainCareJob,$/mu);
+    expect([mainCareJob.name, mainCareJob.model]).toStrictEqual(['main-care', undefined]);
+  });
+
+  it('[QFJ-14] with no right to file, three pull requests give no issue and no comment, and the summary names them (invalid)', async () => {
+    const rig = mainCareKit({ rights: [] });
+    expect(await pass(rig)).toContain(
+      'no right file-p0 for `test zf-heavy-queue:test HVQ-206` (#11, #12, #13)',
+    );
+    expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(postedIn(rig.tracker)).toStrictEqual([]);
+  });
+});
