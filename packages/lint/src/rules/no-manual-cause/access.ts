@@ -114,8 +114,21 @@ function acceptsUnknown(node: NodeRecord, statement: boolean): boolean {
   return parent?.['type'] === 'ReturnStatement' && returnsUnknown(node);
 }
 
+function isArrayType(type: NodeRecord | undefined): boolean {
+  if (type?.['type'] === 'TSArrayType') return true;
+  if (type?.['type'] !== 'TSTypeOperator' || type['operator'] !== 'readonly') return false;
+  return childOf(type, 'typeAnnotation')?.['type'] === 'TSArrayType';
+}
+
+function keepsErrorsType(field: NodeRecord): boolean {
+  const key = keyTextOf(field);
+  if (key === undefined) return false;
+  return key !== 'errors' || isArrayType(annotation(field));
+}
+
 function kindOf(member: NodeRecord): string | undefined {
   const fields = nodesOf(member['members']);
+  if (!fields.every(keepsErrorsType)) return undefined;
   const tag = fields.find((field) => keyTextOf(field) === 'kind');
   const kind = stringTextOf(annotation(tag)?.['literal']);
   if (kind === undefined || tag?.['optional'] === true) return undefined;
