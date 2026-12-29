@@ -1,0 +1,5 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261229T021119Z outcome=handed-off off-path=0 tokens=6663506 tokens-in=163959 tokens-cached=6476367 tokens-out=23180 cost=4.8156 price=2026-12-24 usage=reported issue=4583 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T02:12:03Z ended=2026-12-29T03:16:26Z agent-s=584 gates-s=0 heavy-wait-s=657 class=none gate=none
+read: common-knowledge/planning/plan-sections.md common-knowledge/places/decision-log.md common-knowledge/pipeline/5w1h.md repository/knowledge/planning.md repository/knowledge/migration.md setup/tracker.md repository/knowledge/checks.md
+steps: claim-an-item:72,in-plan:3790
+self-check: no worktree
+summary: Plan #4583 extends TypeScript lint coverage to TSX, including both hosts, import resolution and hook selection. Add #4842 as a dependency to hold review until its workspace cleanup lands. The final focused patch passed 128 tests and changed-lint, but board lint still reports 52 workspace errors.

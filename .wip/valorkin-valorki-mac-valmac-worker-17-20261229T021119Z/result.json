@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T021119Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan #4583 extends TypeScript lint coverage to TSX, including both hosts, import resolution and hook selection. Add #4842 as a dependency to hold review until its workspace cleanup lands. The final focused patch passed 128 tests and changed-lint, but board lint still reports 52 workspace errors.",
+  "verification": "Read inputs/issue.md, inputs/linked-issues/4581.md, inputs/issue-4842.md and the current configs, selectors and readers. inputs/plan-base-check.txt exited 1 for the missing Base in the draft. The plan supplies the measured SHA. For a contributor staging a board TSX edit, inputs/test-report-r3.md shows 34 assertion failures in 128 RED tests. inputs/test-report-r3-8.md shows 128/128 passing on the combined patch. AC1 LT-4583-1 reports the non-null assertion. AC2 RC-4583-1/2 compare both host maps and r2-4-zf-factory-board-lint.log confirms both injected oxlint violations. AC3 CLF-1 selects ui.tsx. AC4 HK-10 selects it with the real config and SC-21 sends TSX to both tools. AC5 LT-4583-2 reports the cycle through ui.tsx. AC6 inputs/target-runs/r3-3-zf-factory-board-lint.log exited 1 with all 52 errors in workspace.tsx. Open #4842 owns them. Repeat after merge. AC7 RC-23 and RC-09 passed. Target logs r3-4 and r3-5 show 704 repo checks and 16,366 lint tests passing. r2-5, r2-8 and r2-9 show 54 hook, 217 changed-lint and 199 lint-rule tests passing. r3-6 and r3-7 typechecks exited 0. r3-2-tools-changed-lint.log shows 11 files and 0 findings after fixing all 3 from r2-2. AC8 pnpm check remains a required gate and has not run. Earlier r1 probes failed loading brace globs in the shared-copy matcher. Explicit pairs fixed that failure.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 4842
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/setup/tracker.md",
+      "ai-sdlc/repository/knowledge/checks.md"
+    ],
+    "offPath": []
+  }
+}
