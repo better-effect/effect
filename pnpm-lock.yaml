@@ -919,9 +919,6 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
-      '@better-effect/tools-generated-paths':
-        specifier: workspace:*
-        version: link:../generated-paths
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config

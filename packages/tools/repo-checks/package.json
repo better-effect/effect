@@ -22,7 +22,6 @@
     "@better-effect/lint": "workspace:*",
     "@better-effect/tools-changed-files": "workspace:*",
     "@better-effect/tools-check-boundaries": "workspace:*",
-    "@better-effect/tools-generated-paths": "workspace:*",
     "@better-effect/tools-hooks": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "@better-effect/tools-lint-config": "workspace:*",
