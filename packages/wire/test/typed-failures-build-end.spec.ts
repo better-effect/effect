@@ -174,15 +174,11 @@ describe('wire/typed-failures', () => {
       },
     };
     const app = wire({
-      failing: async (): Promise<never> => {
-        await arrival.promise;
-        return assert.fail(lateBoom);
-      },
+      failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
       consumer: async (deps: { readonly config: Url }) => {
         calls += 1;
         await tolerate(() => deps.config);
-        await arrival.promise;
-        return abandoned;
+        return arrival.promise.then(() => abandoned);
       },
       config: () => ({ url: 'https://x' }),
     });

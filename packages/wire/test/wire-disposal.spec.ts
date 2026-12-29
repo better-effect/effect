@@ -160,11 +160,13 @@ describe('wire/build', () => {
     });
     valueOf(await run(app));
     const first = early(Promise.resolve(app[Symbol.asyncDispose]()));
-    const disposeSecond = async (): Promise<void> => {
-      await app[Symbol.asyncDispose]();
-      log.push('second dispose done');
-    };
-    const second = early(disposeSecond());
+    const second = early(
+      Promise.resolve(
+        app[Symbol.asyncDispose]().then(() => {
+          log.push('second dispose done');
+        }),
+      ),
+    );
     await flushAll();
     expect(log).toEqual([]);
     release.resolve();

@@ -40,18 +40,18 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     let stop = false;
     let secondRan = false;
-    const yieldAfterSleep = async (): Promise<void> => {
-      await clock.sleep(1000);
-      while (!stop) {
-        await flush();
-      }
-    };
-    const sleepThenMark = async (): Promise<void> => {
-      await clock.sleep(2000);
-      secondRan = true;
-    };
-    const busy = early(yieldAfterSleep());
-    const second = early(sleepThenMark());
+    const busy = early(
+      clock.sleep(1000).then(async () => {
+        while (!stop) {
+          await flush();
+        }
+      }),
+    );
+    const second = early(
+      clock.sleep(2000).then(() => {
+        secondRan = true;
+      }),
+    );
     try {
       await clock.advance(5000);
       expect(secondRan).toBe(true);
@@ -64,14 +64,14 @@ describe('test/fake-clock', () => {
   it('[B-TestClock-coreconc05-16] woken code finishes its awaits before advance resolves', async () => {
     const clock = fakeClock();
     let done = false;
-    const sleepThenYield = async (): Promise<void> => {
-      await clock.sleep(1000);
-      for (let i = 0; i < 6; i += 1) {
-        await Promise.resolve();
-      }
-      done = true;
-    };
-    const work = early(sleepThenYield());
+    const work = early(
+      clock.sleep(1000).then(async () => {
+        for (let i = 0; i < 6; i += 1) {
+          await Promise.resolve();
+        }
+        done = true;
+      }),
+    );
     await clock.advance(1000);
     expect(done).toBe(true);
     await work;
@@ -210,11 +210,11 @@ describe('test/fake-clock', () => {
     const controller = abortController();
     const reason = new Error('R');
     let ran = false;
-    const sleepThenMark = async (): Promise<void> => {
-      await clock.sleep(60_000, { signal: controller.signal });
-      ran = true;
-    };
-    const sleeper = early(sleepThenMark());
+    const sleeper = early(
+      clock.sleep(60_000, { signal: controller.signal }).then(() => {
+        ran = true;
+      }),
+    );
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
     expect(clock.pending).toEqual([]);
@@ -225,12 +225,15 @@ describe('test/fake-clock', () => {
   it('[new] a timer scheduled by a fired timer inside the window is fired', async () => {
     const clock = fakeClock();
     const record: number[] = [];
-    const sleepTwice = async (): Promise<void> => {
-      await clock.sleep(1000);
-      await clock.sleep(500);
-      record.push(clock.now());
-    };
-    const chain = early(sleepTwice());
+    const chain = early(
+      clock
+        .sleep(1000)
+        // eslint-disable-next-line @typescript-eslint/promise-function-async -- the callback returns the second sleep unchanged; an async wrapper would add a microtask turn to the chain the case measures
+        .then(() => clock.sleep(500))
+        .then(() => {
+          record.push(clock.now());
+        }),
+    );
     await clock.advance(2000);
     expect(record).toEqual([1500]);
     expect(clock.now()).toBe(2000);
@@ -240,12 +243,16 @@ describe('test/fake-clock', () => {
   it('[new] advance(0) wakes no virtual timer that is not due; a 0 ms sleep resolves on the host timer', async () => {
     const clock = fakeClock();
     const woke: string[] = [];
-    const sleepThenLog = async (ms: number, name: string): Promise<void> => {
-      await clock.sleep(ms);
-      woke.push(name);
-    };
-    const zero = early(sleepThenLog(0, 'zero'));
-    const ten = early(sleepThenLog(10, 'ten'));
+    const zero = early(
+      clock.sleep(0).then(() => {
+        woke.push('zero');
+      }),
+    );
+    const ten = early(
+      clock.sleep(10).then(() => {
+        woke.push('ten');
+      }),
+    );
     await clock.advance(0);
     expect(woke).not.toContain('ten');
     expect(clock.pending).toEqual([10]);
