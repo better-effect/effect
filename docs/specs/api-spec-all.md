@@ -14709,7 +14709,6 @@ The compiler cannot infer a chain of unannotated factories (`db: ({ config }) =>
 - An unannotated input read is an error (declare it or use `satisfies Factories<…>`).
 - `background` is a reserved key. A wiring is an op: it runs with `run` or `use`, and its typed build failures must be declared by an op that uses it; the wiring is not the deps (passing it where deps are expected is an error); disposal is on the wiring, not on the built deps.
 - A factory's `fail` takes only the failure its `FactoryContext<E>` declares; a factory without a context annotation declares none.
-- An op spawned on `background` may require any wired dep (`Background<{ mailer: Mailer }>` accepts the full deps).
 - `lease.value` (removed by DL-110: a lease hands back the resource itself) (not `lease.deps`); `Lease<T>` is core's `Resource<T>`.
 - `keyed.get` is `Op<Lease<V>, KeyedAtCapacity, {}>`: the caller must declare `KeyedAtCapacity` or `recover` it. No per-call deps, no `preload`; keys built at startup are listed in `eager` (DL-67, Q-P3-40 closed 30 Nov).
 

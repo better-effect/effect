@@ -255,6 +255,7 @@ function startBuild(
   outer: AbortSignal | undefined,
   starter: RunContext | undefined,
   report: ErrorReporter,
+  register: (started: Started) => void,
 ): Started {
   const { signal, abort: cancel } = cancellation();
   const stack = new AsyncDisposableStack();
@@ -442,10 +443,9 @@ function startBuild(
   };
 
   const running = new Map<string, Promise<void>>();
-  for (const [key, factory] of Object.entries(factories)) {
-    running.set(key, entry(key, factory));
-  }
+  const starting = Promise.withResolvers<void>();
   const settled = (async (): Promise<void> => {
+    await starting.promise;
     await Promise.all(running.values());
     await releaseDropped();
   })();
@@ -496,7 +496,13 @@ function startBuild(
 
   const succeeded = (): boolean => state.finished && !state.closed;
 
-  return { result, settled, abort, succeeded, departed, join, observe, decide };
+  const started = { result, settled, abort, succeeded, departed, join, observe, decide };
+  register(started);
+  for (const [key, factory] of Object.entries(factories)) {
+    running.set(key, entry(key, factory));
+  }
+  starting.resolve();
+  return started;
 }
 
 function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
@@ -606,21 +612,24 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   };
 
   const begin = (starter: RunContext | undefined, held: boolean): Build => {
-    const started = startBuild(factories, buildSignal, starter, report);
-    const fresh: Build = {
-      ...started,
-      eager: held,
-      waiters: held ? 1 : 0,
-      received: false,
-      reported: false,
-    };
-    current = fresh;
-    lingering.push(
-      fresh.settled,
-      (async (): Promise<void> => {
-        settle(fresh, await fresh.result);
-      })(),
-    );
+    let fresh: Build | undefined;
+    startBuild(factories, buildSignal, starter, report, (started) => {
+      fresh = {
+        ...started,
+        eager: held,
+        waiters: held ? 1 : 0,
+        received: false,
+        reported: false,
+      };
+      current = fresh;
+      lingering.push(
+        fresh.settled,
+        (async (): Promise<void> => {
+          settle(fresh!, await fresh!.result);
+        })(),
+      );
+    });
+    if (fresh === undefined) return unreachable(CLOSED_WITHOUT_ENDING);
     return fresh;
   };
 
@@ -674,11 +683,15 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     if (final.kind === 'ok') await final.stack?.disposeAsync();
   };
 
-  const dispose = async (): Promise<void> => {
+  const dispose = (): Promise<void> => {
+    if (disposing !== undefined) return disposing;
     const build = current;
     disposed = true;
     current = undefined;
-    disposing ??= build === undefined ? drain() : release(build);
+    const completion = Promise.withResolvers<void>();
+    disposing = completion.promise;
+    const operation = build === undefined ? drain() : release(build);
+    void operation.then(completion.resolve, completion.reject);
     return disposing;
   };
 
