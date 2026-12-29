@@ -281,7 +281,7 @@ describe('codemod over a single-file Effect command tree', () => {
       const { first, release, errors, tsc } = await migrateTree();
       expect(errors).toStrictEqual([]);
       expect(release).toBe(RELEASE);
-      expect((childText(first).match(/run:/g) ?? []).length).toBe(2);
+      expect(childText(first).match(/run:/g) ?? []).toHaveLength(2);
       expect(parentText(first)).not.toContain('run:');
       expect(parentText(first)).toContain('deploy(deps)');
       expect(parentText(first)).toContain('ship(deps)');
