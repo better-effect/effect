@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api-types.ts';
 import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import {
   createFixtureRoot,

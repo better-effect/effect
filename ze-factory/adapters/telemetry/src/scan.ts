@@ -1,11 +1,6 @@
 import { op, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  logFilesSince,
-  readLines,
-  readMarkedLines,
-  traceFilesSince,
-} from './airlocks/otel-files.ts';
+import { logFilesSince, readLines, traceFilesSince } from './airlocks/otel-files.ts';
 
 export function scanLines(files: readonly string[], onLine: (line: string) => void): Op<void> {
   return op('scan-lines')(async ({ signal }) => {
@@ -13,20 +8,6 @@ export function scanLines(files: readonly string[], onLine: (line: string) => vo
       if (signal.aborted) return;
       await yieldNow();
       readLines(file, onLine);
-    }
-  });
-}
-
-export function scanMarkedLines(
-  files: readonly string[],
-  marks: readonly string[],
-  onLine: (line: string) => void,
-): Op<void> {
-  return op('scan-marked-lines')(async ({ signal }) => {
-    for (const file of files) {
-      if (signal.aborted) return;
-      await yieldNow();
-      readMarkedLines(file, marks, onLine);
     }
   });
 }

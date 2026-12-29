@@ -9,16 +9,18 @@ import {
   valueOp,
 } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
-import { jobMemory } from '../jobs.ts';
-import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
+import { jobIntervals, jobMemory } from '../jobs.ts';
+import type { JobMemory, JobPorts, PassView } from '../job-kit.ts';
 import type { JobConfig } from '../job-order.ts';
 import type { SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
 import { patchSlot } from '@better-effect/zf-state';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
-import { fakeExec } from '@better-effect/zf-testkit';
-import { boardKit, kitPorts } from './job-board.ts';
+import { fakeExec, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
+import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
+import { INTAKE_LIMITS_TEXT, boardKit, kitBoard } from './job-board.ts';
 import type { BoardKit } from './job-board.ts';
+import { SAMPLE_JOBS } from './job-plugins.ts';
 import type { JobNode } from './job-rig.ts';
 
 export const JOB_CONFIG: JobConfig = Object.freeze({
@@ -80,7 +82,10 @@ export function resultText(runID: string, outcome: 'completed' | 'failed' = 'com
 
 export function simRig(
   node: JobNode,
-  over: { readonly passMs?: number; readonly config?: JobConfig } = {},
+  over: {
+    readonly passMs?: number;
+    readonly config?: JobConfig;
+  } = {},
 ): SimRig {
   const core = fakeSessionHost({
     agents: [
@@ -167,6 +172,7 @@ export function simRig(
     });
   const ports: JobPorts = {
     ...node.ports,
+    tracker: node.tracker,
     exec: fakeExec([
       { match: ['node', 'worker.ts'], output: { stdout: '{}' } },
       { match: ['node', 'otel.ts'], output: { stdout: '{}' } },
@@ -174,8 +180,16 @@ export function simRig(
     files: node.files,
     config: over.config ?? JOB_CONFIG,
     core,
-    intake: kitPorts(sim.board),
-    intervals: { minutes: { sweep: 5, watch: 15, polish: 360, heal: 60, triage: 10 }, missing: [] },
+    board: kitBoard(sim.board),
+    facts: {
+      repository: SAMPLE_REPOSITORY,
+      limitsText: INTAKE_LIMITS_TEXT,
+      config: sampleConfig(),
+      flags: sampleFlags(),
+    },
+    signals: { stalledAt: () => undefined },
+    plugins: SAMPLE_JOBS,
+    intervals: { ...jobIntervals('', SAMPLE_JOBS), missing: [] },
     parkPolicy: holdPolicyOf(DEFAULT_TUNING.breakers, 'slot:sim', 'job-passes'),
     failedPasses: 3,
     send,

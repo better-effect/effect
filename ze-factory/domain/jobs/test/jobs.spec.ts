@@ -3,7 +3,9 @@ import { panic } from '@better-effect/kernel';
 import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
 import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
-import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
+import { seamRig } from './support/seam-rig.ts';
+import { dueJobs, jobIntervals, jobMemory, tickJobs } from '../src/jobs.ts';
+import { passLimitMs } from '../src/job-kit.ts';
 import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import {
@@ -16,11 +18,12 @@ import {
 import { boardIssue } from '../src/testkit/job-board.ts';
 import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
 import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
-import { JOB_CONFIG, resultText, simRig } from '../src/testkit/job-sim.ts';
+import { SAMPLE_JOBS } from '../src/testkit/job-plugins.ts';
+import { resultText, simRig } from '../src/testkit/job-sim.ts';
 import type { SimRig } from '../src/testkit/job-sim.ts';
 
 const MINUTE = 60_000;
-const TAKES = { ...JOB_CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
+const TAKES = { intake: { runnerTakes: true, skipIdlePass: true } };
 const TICK = 15_000;
 
 async function tick(rig: SimRig, retiring: readonly string[] = []): Promise<void> {
@@ -121,23 +124,25 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
   });
 
   it('[JOB-05] jobIntervals reads minutes, takes the fallback for a missing key and reads hours as hours (valid)', () => {
-    const read = jobIntervals(LIMITS_TEXT);
+    const read = jobIntervals(LIMITS_TEXT, SAMPLE_JOBS);
     expect(read.minutes).toStrictEqual({ sweep: 5, watch: 15, polish: 360, heal: 60, triage: 10 });
     expect(read.missing).toStrictEqual(['polish', 'heal', 'triage']);
-    const hours = jobIntervals('- `heal`: The heal runs every 6 hours.');
-    expect(hours.minutes.heal).toBe(360);
-    expect(jobIntervals('- `heal`: The heal runs often.').missing).toContain('heal');
-    expect(jobIntervals('- `heal`: every 0 minutes.').minutes.heal).toBe(60);
+    const hours = jobIntervals('- `heal`: The heal runs every 6 hours.', SAMPLE_JOBS);
+    expect(hours.minutes['heal']).toBe(360);
+    expect(jobIntervals('- `heal`: The heal runs often.', SAMPLE_JOBS).missing).toContain('heal');
+    expect(jobIntervals('- `heal`: every 0 minutes.', SAMPLE_JOBS).minutes['heal']).toBe(60);
   });
 
   it('[JOB-40] the triage line of the limits file gives its minutes, a line that names no number or a number of 0 falls back to 10, and a line of 2 hours reads as 120 (valid, invalid, exceptional)', () => {
     const line = '- `triage`: The triage runs every 10 minutes.';
-    expect(jobIntervals(line).minutes.triage).toBe(10);
-    expect(jobIntervals(line).missing).not.toContain('triage');
-    expect(jobIntervals('- `triage`: The triage runs often.').minutes.triage).toBe(10);
-    expect(jobIntervals('- `triage`: every 0 minutes.').minutes.triage).toBe(10);
-    expect(jobIntervals('- `triage`: every 2 hours.').minutes.triage).toBe(120);
-    expect(jobIntervals('').missing).toContain('triage');
+    expect(jobIntervals(line, SAMPLE_JOBS).minutes['triage']).toBe(10);
+    expect(jobIntervals(line, SAMPLE_JOBS).missing).not.toContain('triage');
+    expect(jobIntervals('- `triage`: The triage runs often.', SAMPLE_JOBS).minutes['triage']).toBe(
+      10,
+    );
+    expect(jobIntervals('- `triage`: every 0 minutes.', SAMPLE_JOBS).minutes['triage']).toBe(10);
+    expect(jobIntervals('- `triage`: every 2 hours.', SAMPLE_JOBS).minutes['triage']).toBe(120);
+    expect(jobIntervals('', SAMPLE_JOBS).missing).toContain('triage');
   });
 
   it('[JOB-06] passLimitMs is three intervals and at least 30 minutes (valid)', () => {
@@ -446,7 +451,9 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(slotOf(node).run).toBeNull();
     expect(world.tracker.refs()).toStrictEqual([]);
   });
+});
 
+describe('jobs: the exceptional ends of a pass, and the triage pass', () => {
   it('[JOB-17] a pass past its limit gets esc and ends as pass-too-long (exceptional)', async () => {
     const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
     await runFor(world, [rig], 31 * MINUTE);
@@ -611,7 +618,7 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
   it('[JOB-44] a triage pass whose runner take leaves no model work ends with no send, the outcome completed and the count in the summary (valid)', async () => {
     const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
     const node = jobNode(world, jobSlot('triage'));
-    const rig = simRig(node, { config: TAKES });
+    const rig = seamRig(node, { director: TAKES });
     rig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
     await tick(rig);
     expect(rig.sim.sends).toHaveLength(0);
@@ -627,15 +634,15 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
   it('[JOB-45] the same rig with one issue that has no priority sends the order, and a rig with the take off sends it for a prioritized issue (invalid)', async () => {
     const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: [] })] });
     const node = jobNode(world, jobSlot('triage'));
-    const rig = simRig(node, { config: TAKES });
+    const rig = seamRig(node, { director: TAKES });
     rig.sim.board.issues = [boardIssue(1, [])];
     await tick(rig);
     expect(rig.sim.sends).toHaveLength(1);
     expect(eventsOf(node, 'pass-ended')).toHaveLength(0);
     const off = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
     const offNode = jobNode(off, jobSlot('triage'));
-    const offRig = simRig(offNode, {
-      config: { ...TAKES, intake: { runnerTakes: false, skipIdlePass: true } },
+    const offRig = seamRig(offNode, {
+      director: { intake: { runnerTakes: false, skipIdlePass: true } },
     });
     offRig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
     await tick(offRig);

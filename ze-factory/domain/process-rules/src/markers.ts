@@ -1,5 +1,6 @@
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, oldestFirst, wordsOf } from '@better-effect/zf-model';
 import type { MarkerReleaseReason } from '@better-effect/zf-model';
+import { leaseEndOf } from '@better-effect/tools-pick/lease';
 import { traceOf } from './trace-marker.ts';
 import type { TraceMarker } from './trace-marker.ts';
 
@@ -75,8 +76,6 @@ export interface MarkerComment {
   readonly body: string;
   readonly trusted: boolean;
 }
-
-export const LEASE_CAP_FACTOR = 2;
 
 interface Chain {
   readonly claim: ClaimMarker | undefined;
@@ -175,17 +174,6 @@ export function parseMarker(comment: MarkerComment): ParsedMarker | undefined {
   }
 }
 
-function timeOf(marker: { readonly createdAt: string }): number {
-  const time = Date.parse(marker.createdAt);
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function oldestFirst(markers: readonly ParsedMarker[]): readonly ParsedMarker[] {
-  return markers.toSorted((a, b) =>
-    timeOf(a) - timeOf(b) === 0 ? a.id - b.id : timeOf(a) - timeOf(b),
-  );
-}
-
 function matches(claim: ClaimMarker, released: ReleasedMarker): boolean {
   if (claim.run !== undefined && released.run !== undefined) return claim.run === released.run;
   return claim.run === undefined && released.run === undefined && claim.worker === released.worker;
@@ -193,7 +181,7 @@ function matches(claim: ClaimMarker, released: ReleasedMarker): boolean {
 
 function chainOf(markers: readonly ParsedMarker[]): Chain {
   let chain: Chain = { claim: undefined, closed: false, newest: undefined };
-  for (const marker of oldestFirst(markers)) {
+  for (const marker of markers.toSorted(oldestFirst)) {
     if (marker.kind === 'claim') {
       chain = { claim: marker, closed: false, newest: marker };
     } else if (
@@ -208,10 +196,7 @@ function chainOf(markers: readonly ParsedMarker[]): Chain {
 }
 
 export function liveUntilOf(claim: ClaimMarker, leaseMs: number): number {
-  return Math.min(
-    Date.parse(claim.leaseUntil),
-    Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * leaseMs,
-  );
+  return leaseEndOf({ leaseUntil: claim.leaseUntil, editedAt: claim.editedAt, leaseMs });
 }
 
 function isLive(claim: ClaimMarker, now: number, leaseMs: number): boolean {

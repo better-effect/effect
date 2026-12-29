@@ -4,14 +4,21 @@ import type { Op } from '@better-effect/kernel';
 import { PRIORITY_ORDER, pickableIn } from '@better-effect/tools-pick';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import { NO_LIMIT, isoOf } from '@better-effect/zf-model';
-import type { BoardFailure, BoardIssue, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type {
+  Board,
+  BoardFailure,
+  BoardIssue,
+  DirectorState,
+  SlotRecord,
+} from '@better-effect/zf-model';
 import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { IntakeLimits } from '@better-effect/zf-process-rules';
 import type { BoardSource, Log } from '@better-effect/zf-ports';
 import type { IntakeDeferred, IntakeSkipped, IntakeTake, IntakeTaken } from './intake-types.ts';
-import { firstLineOf, oneLineOf } from './intake-text.ts';
+import { firstLineOf, oneLineOf } from '@better-effect/zf-job-contract';
 
-export const INTAKE_FILE = 'inputs/intake.json';
+export const INTAKE_NAME = 'intake.json';
+export const INTAKE_FILE = `inputs/${INTAKE_NAME}`;
 export const INTAKE_STAGE = 'plan';
 export const CANDIDATE_MAX = 40;
 export const UNPRIORITIZED_MAX = 40;
@@ -64,9 +71,14 @@ export interface IntakeBuild {
   readonly planners: number;
 }
 export type IntakeRead =
-  | { readonly kind: 'file'; readonly file: IntakeFile; readonly pool: readonly BoardIssue[] }
+  | {
+      readonly kind: 'file';
+      readonly file: IntakeFile;
+      readonly pool: readonly BoardIssue[];
+      readonly board: Board;
+      readonly build: IntakeBuild;
+    }
   | { readonly kind: 'missing'; readonly why: string };
-export type IntakeMention = 'none' | 'file' | 'missing';
 
 export function roomOf(pickableInPlan: number, limits: IntakeLimits, planners: number): number {
   const want = Math.max(limits.perPass, planners * limits.perPlanner);
@@ -178,7 +190,7 @@ function factsOf(ports: IntakePorts, now: number) {
   return op<{ errors: BoardFailure }>('intake-facts')(async (ctx) => {
     const read = await ctx.use(ports.board(now));
     const pickable = await ctx.use(pickableIn(read.board, read.details, INTAKE_STAGE));
-    return { issues: read.board.issues, pickableInPlan: pickable.length };
+    return { board: read.board, issues: read.board.issues, pickableInPlan: pickable.length };
   });
 }
 
@@ -195,8 +207,14 @@ export function readIntake(
     if (read.kind === 'ok') {
       const at = isoOf(input.now);
       const planners = plannersOf(input.state, ports.mayPlan);
-      const file = intakeFileOf({ ...read.value, at, limits, planners });
-      return { kind: 'file', file, pool: candidatePoolOf(read.value.issues) };
+      const build = { ...read.value, at, limits, planners };
+      return {
+        kind: 'file',
+        file: intakeFileOf(build),
+        pool: candidatePoolOf(build.issues),
+        board: read.value.board,
+        build,
+      };
     }
     const why =
       read.kind === 'failure'

@@ -14,7 +14,7 @@ import {
   readIntake,
   roomOf,
 } from '../src/job-intake.ts';
-import { oneLineOf } from '../src/intake-text.ts';
+import { oneLineOf } from '@better-effect/zf-job-contract';
 import { INTAKE_LIMITS, boardIssue, boardKit, kitPorts, value } from '../src/testkit/index.ts';
 import type { BoardKit } from '../src/testkit/index.ts';
 

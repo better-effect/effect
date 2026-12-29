@@ -7,6 +7,9 @@ import type { IntakePorts } from '../job-intake.ts';
 
 export const INTAKE_LIMITS: IntakeLimits = Object.freeze({ limit: 20, perPlanner: 2, perPass: 5 });
 
+export const INTAKE_LIMITS_TEXT =
+  '- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. The room of one pass is 5 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5.';
+
 export interface BoardKit {
   issues: readonly BoardIssue[];
   pulls: readonly BoardPull[];

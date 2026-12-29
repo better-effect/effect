@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
+import { ModuleKind, ModuleResolutionKind, createProgram } from 'typescript';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { RepoConfigs } from '../src/internal/index.ts';
 import { plugin } from '../src/presets.ts';
@@ -21,13 +23,10 @@ const PLUGIN_PREFIX = '@better-effect';
 const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
-  'packages/core/test/named-error.spec.ts',
+  'packages/core/test/named-error-reexport.spec.ts',
   'packages/lint/src/rules/index.ts',
   'tools/scripts/changed-lint.ts',
 ];
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readJSON = (file: string): Readonly<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, file), 'utf8'));
@@ -71,6 +70,32 @@ const frozenProblems = (value: unknown, label: string): readonly string[] => {
   ];
 };
 
+const TYPES_MOVED: readonly string[] = [
+  'BorrowedRule',
+  'CallSpec',
+  'CoreCallee',
+  'KnownName',
+  'NodeRecord',
+  'PresetRules',
+  'TextOf',
+];
+
+const exportNamesOfModule = (file: string): readonly string[] => {
+  const entry = path.join(PACKAGE_ROOT, file);
+  const program = createProgram([entry], {
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    allowImportingTsExtensions: true,
+    noEmit: true,
+  });
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  return moduleSymbol === undefined
+    ? []
+    : checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.name);
+};
+
 describe('[internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal', () => {
   it('[IE-01] the manifest maps ./internal to src/internal/index.ts with the conditions and order of exports["."], and publishConfig.exports mirrors it without the source condition', () => {
     const manifest = readJSON('package.json');
@@ -88,21 +113,42 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findConflictingDepNames and findUndeclaredUses and nothing else at run time, and no scope name of a repository', async () => {
+  it('[IE-03] ./internal exports exactly the repository helpers and CATALOGUE without repository scope names', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
     expect(Object.keys(loaded)).toStrictEqual([
+      'CATALOGUE',
+      'GENERATED_NAMES',
+      'KNOWN_NAMES',
+      'MAPPING',
+      'MAPPING_HASH',
+      'MESSAGE_KEYS',
+      'MESSAGE_KEY_WINS',
       'NAMING_OPTIONS',
+      'PLUGIN_PREFIX',
       'STRICT_BOOLEAN_OPTIONS',
+      'borrowed',
+      'callSpecOf',
       'changedHints',
+      'checkFixMessages',
       'deepFreeze',
       'defineRow',
       'findConflictingDepNames',
       'findUndeclaredUses',
       'gateBlocks',
+      'presets',
       'repoConfigsFor',
       'rootBlocks',
       'scopeRef',
     ]);
+  });
+
+  it('[IE-09] the repository-only types are exported by ./internal and not by the root entry', () => {
+    const internalNames = exportNamesOfModule('src/internal/index.ts');
+    const rootNames = exportNamesOfModule('src/lint.plugin.ts');
+    for (const name of TYPES_MOVED) {
+      expect(internalNames, `internal ${name}`).toContain(name);
+      expect(rootNames, `root ${name}`).not.toContain(name);
+    }
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {

@@ -24,7 +24,7 @@ const STOP = new Error('stop now');
 const PROJECT: ProjectInfo = {
   cwd: CWD,
   tsconfig: `${CWD}/tsconfig.json`,
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
@@ -87,6 +87,7 @@ const polishIn = (inside: Inside) => {
 function agentStep(git: SignalGit, harness: PolishHarness): Op<readonly string[]> {
   const agentRun: AgentRun = {
     project: PROJECT,
+    repository: { root: CWD, prefix: '', dependencies: [] },
     options: { strict: false, json: false },
     ports: { ...fakeWorld().ports, git },
     harness,

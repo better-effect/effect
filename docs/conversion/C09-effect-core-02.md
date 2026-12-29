@@ -286,7 +286,7 @@ Package fate: see package summary
 | `runtime` | const | `not-needed` | `(op) => slot.run(op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(op) => slot.run(op)` and `await` the returned handle | Same |
 | `join` | const | `core` | Leaving the owning `scope` returns the child's failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await slot.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await slot.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -305,7 +305,7 @@ A box for exactly one fiber. The useful part is "starting a new one cancels the 
 ## Notes and gaps
 
 - Gap: "only the latest run matters" (search-as-you-type, config reload, leader loop restart) has no home in G2. `scope` runs many children; nothing replaces a running child.
-- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.idle(signal)`. It is the single-key case of `taskMap` (see FiberMap).
+- Proposal N-C09-02: `taskSlot(group)` in `@better-effect/sync`, built on a scope: `slot.run(op, { ifBusy: 'replace' | 'skip' })` aborts or keeps the current child, `slot.abort()`, `slot.current`, `slot.whenEmpty(signal)`. It is the single-key case of `taskMap` (see FiberMap).
 - Sketch (example only): `await scope(async (group) => { const latest = taskSlot(group); input.on('change', (q) => latest.run(search(q))); await untilClosed; }, { onExit: 'abort' });`
 - Needs the answer to Q-C09-01 (per-child abort) for its implementation, not for its API.
 
@@ -335,14 +335,14 @@ Package fate: see package summary
 | `get` | const | `new-in-be` | `tasks.get(key)` | N-C09-02 |
 | `hasUnsafe` | const | `new-in-be` | `tasks.has(key)` | N-C09-02; one accessor |
 | `has` | const | `new-in-be` | `tasks.has(key)` | N-C09-02 |
-| `remove` | const | `new-in-be` | `tasks.abort(key, reason)` | N-C09-02 |
-| `clear` | const | `new-in-be` | `tasks.abortAll(reason)` | N-C09-02 |
+| `remove` | const | `new-in-be` | `tasks.delete(key, reason)` | N-C09-02 |
+| `clear` | const | `new-in-be` | `tasks.abort(reason)` | N-C09-02 |
 | `run` | const | `new-in-be` | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | N-C09-02 |
 | `runtime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
 | `size` | const | `new-in-be` | `tasks.size` | N-C09-02 |
 | `join` | const | `core` | Leaving the owning `scope` returns the first child failure | RT-02 |
-| `awaitEmpty` | const | `new-in-be` | `await tasks.idle(signal)` | N-C09-02 |
+| `awaitEmpty` | const | `new-in-be` | `await tasks.whenEmpty(signal)` | N-C09-02 |
 
 ## You already have this
 
@@ -361,8 +361,8 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `idle(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
-- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `delete(key, reason?)` that aborts one child and returns a boolean at once, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.delete(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 
 ---
@@ -1063,9 +1063,9 @@ Package fate: see package summary
 Graph theory is a fine subject. It has its own libraries, and they have maintainers who think about graphs all day.
 
 - Nothing to install: `Map<Id, Set<Id>>` plus ES2025 set methods and iterator helpers, for small graphs
-- [graphology](https://www.npmjs.com/package/graphology): graph data structure (directed, undirected, mixed, attributes). Fits because: plain synchronous objects with JSON import/export; nothing to adapt to `Op`.
-- [graphology-library](https://www.npmjs.com/package/graphology-library): algorithm collection for graphology (shortest paths, components, traversal, DAG utilities). Fits because: pure functions over the graph; call them inside an op and check `signal` in long loops.
-- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): small graph structure with topological sort, cycles, components, Dijkstra. Fits because: compact, MIT, good for dependency-graph style problems.
+- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): the default of the migration; a graph structure with topological sort, cycles, components, shortest paths and a spanning tree. Fits because: plain synchronous objects, no dependencies, MIT.
+- A helper of your own in `src/migrated/` for an algorithm that graphlib lacks, such as A-star or maximum flow. Fits because: a pure function over the graph; call it inside an op and check `signal` in long loops.
+- [ngraph.graph](https://www.npmjs.com/package/ngraph.graph): graph data structure only. Fits because: small, BSD-3-Clause; the algorithms come from other packages or your own helpers.
 
 ## Notes and gaps
 
