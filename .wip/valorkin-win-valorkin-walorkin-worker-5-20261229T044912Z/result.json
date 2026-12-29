@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T044912Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "answer-review-findings",
+  "summary": "Fixes the four findings of code review round 3 in the cache and ManagedRuntime migration rules, and hands the item back to code review.",
+  "verification": "Read: test-report-r1-4.md, 10 specs, 582 cases, 0 failed, run before two later restructurings (complexity, jscpd). Follow-up 4: required checks passed at 5752de560bdae6540a747c92a2737372a5cb11ec. Review's R, C, E, F scratch cases not run; no frozen case covers those inputs. By acceptance criterion (scenario: result; evidence): 1 upgrade both runs and dispose: new forms; runtime-calls, capture, CLI safety specs. 2 throwing form rejects: documented values; runtime-calls. 3 look up three members: auto rows; runtime-calls. 4 unsupported member, also forwarded factory: one finding, code kept; runtime-proofs, safety, kept. 5 exit passed to logger, also returned runtime: finding at use; runtime-calls, plus code read for the returned case. 6 fallible operand: typed output; runtime-calls, CLI safety. 7 cache code without proof: unchanged; provided-flatmap, cache runner specs, CLI caches. 8 full check: director's report in follow-up 4; CI runs on the pushed head. 9 unmovable operand: finding, kept; runtime-safety. 10 blocked factory: kept, all findings; proofs, kept. 11 options change a binding: operand read once first; capture spec. 12 same name or reassigned receiver: other client untouched; cache runner specs, code read. 13 use or ReturnType taken: compiles; safety specs. 14 later assignment: kept, reported; runtime-safety. 15 operand throws: same object caught; CLI safety. 16 Symbol hidden: global key or finding; CLI safety.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "reply-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qq", "bodyFile": "bodies/reply-runner.md" },
+    { "kind": "resolve-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qq" },
+    { "kind": "reply-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qs", "bodyFile": "bodies/reply-memo-reach.md" },
+    { "kind": "resolve-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qs" },
+    { "kind": "reply-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qu", "bodyFile": "bodies/reply-returned.md" },
+    { "kind": "resolve-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qu" },
+    { "kind": "reply-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qx", "bodyFile": "bodies/reply-forwarded.md" },
+    { "kind": "resolve-thread", "pr": 5183, "thread": "PRRT_kwDOV_i25c7J32Qx" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
