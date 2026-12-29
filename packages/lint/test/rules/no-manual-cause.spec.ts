@@ -48,6 +48,10 @@ function imported(name: string, before: string, after: string, call = RESULT): I
   return reported(name, `${before}\n${value(PAIR)}`, `${after}\n${value(call)}`);
 }
 
+function converted(name: string, statement: string, result: string): InvalidCase {
+  return reported(name, `${LINE}${body(statement)}`, `${LINE}${body(result)}`);
+}
+
 function parenthesized(expression: string): string {
   return `return (\n${expression}\n);`;
 }
@@ -173,6 +177,7 @@ const FOREIGN = "import type { Result } from 'other';";
 const SHADOW = 'type Result<A, E> = Foreign<A, E>;';
 const UNSAFE_SWITCH = body(`${TYPED_SWITCH}${THREE}`, 'Result<string, Error>');
 const REASON = "{ kind: 'aborted'; reason: unknown }";
+const TAIL = "=== 'defect' ? r.defect : r.reason";
 
 const invalid: readonly InvalidCase[] = [
   imported('[NMC-06] two arms', CORE, ADDED),
@@ -373,6 +378,25 @@ const invalid: readonly InvalidCase[] = [
     `function outer() { ${helper('causeOf')} }`,
   ),
   reported('[NMC-87] hidden site after the alias was called', PARTIAL),
+  reported(
+    '[NMC-88] subject right after return',
+    `${CORE}${body(`return(r).kind ${TAIL};`)}`,
+    `${ADDED}${body(RETURN)}`,
+  ),
+  converted('[NMC-89] double parentheses', `return((r)).kind ${TAIL};`, RETURN),
+  reported(
+    '[NMC-90] comparison right after return',
+    `${ALIAS}${body("return(r.kind === 'defect') ? r.defect : r.reason;")}`,
+    `${ALIAS}${body('return read(r);')}`,
+  ),
+  converted('[NMC-91] grouped conditional', `return(${PAIR});`, 'return(causeOf(r));'),
+  converted('[NMC-92] comment', `return/*keep*/(r).kind ${TAIL};`, 'return/*keep*/causeOf(r);'),
+  {
+    name: '[NMC-93] initializer and return share one import',
+    code: `${CORE}${body(`const c: unknown=(r).kind ${TAIL}; return(r).kind ${TAIL};`)}`,
+    output: `${ADDED}${body('const c: unknown=causeOf(r); return causeOf(r);')}`,
+    errors: [manual(), manual()],
+  },
 ];
 
 runRuleCases(
