@@ -20,6 +20,7 @@ const DEFAULT_FLOOR = '>=24';
 const PACKAGES: readonly string[] = [
   'cache',
   'cli',
+  'config',
   'core',
   'kernel',
   'kit',
