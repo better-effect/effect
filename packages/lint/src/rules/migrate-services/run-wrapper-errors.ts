@@ -5,30 +5,19 @@ import { declaredNames, emittedName } from '../../kit/emitted-names.ts';
 import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 
 const ERROR_OF = 'ErrorOf';
-const RETURN_TYPE = 'ReturnType';
 
 interface NamedOperand {
   readonly node: NodeRecord;
   readonly name: string;
-  readonly query: string;
 }
 
-function returnQuery(sourceCode: SourceCode, callee: NodeRecord, name: string): string {
-  const visible = visibleVariable(scopeAt(sourceCode, callee), RETURN_TYPE);
-  return visible === undefined || visible.defs.length === 0
-    ? `${RETURN_TYPE}<typeof ${name}>`
-    : `typeof ${name} extends (...args: never) => infer R ? R : never`;
-}
-
-function namedOperand(sourceCode: SourceCode, operand: NodeRecord): NamedOperand | undefined {
+function namedPart(operand: NodeRecord): NamedOperand | undefined {
   const name = identifierName(operand);
-  if (name !== undefined) return { node: operand, name, query: `typeof ${name}` };
+  if (name !== undefined) return { node: operand, name };
   const callee = operand['callee'];
   if (operand['type'] !== 'CallExpression' || !isRecord(callee)) return undefined;
   const called = identifierName(callee);
-  return called === undefined
-    ? undefined
-    : { node: callee, name: called, query: returnQuery(sourceCode, callee, called) };
+  return called === undefined ? undefined : { node: callee, name: called };
 }
 
 export function isRelativeImport(declaration: unknown): boolean {
@@ -47,10 +36,11 @@ export function runWrapperErrors(
   sourceCode: SourceCode,
   operand: NodeRecord,
   runtimeName: string,
+  effect: string,
 ): string {
-  const named = namedOperand(sourceCode, operand);
+  const named = namedPart(operand);
   if (named === undefined || !isDeclaredHere(sourceCode, named)) return '';
   const errorOf = emittedName(sourceCode, ERROR_OF);
   if (errorOf !== ERROR_OF && !declaredNames(sourceCode).has(errorOf)) return '';
-  return `<{ errors: ${errorOf}<${named.query}> | ${errorOf}<typeof ${runtimeName}> }>`;
+  return `<{ errors: ${errorOf}<typeof ${effect}> | ${errorOf}<typeof ${runtimeName}> }>`;
 }

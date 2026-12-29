@@ -76,6 +76,48 @@ function rewriteOf(
   return { fix, findings: uses.findings, blocked: leading === undefined || uses.blocked };
 }
 
+function returnedFindings(
+  sourceCode: SourceCode,
+  declaration: NodeRecord,
+  id: NodeRecord,
+  visited: Set<string>,
+): readonly RuntimeFinding[] {
+  const name = identifierName(id);
+  if (name === undefined || visited.has(name)) return [];
+  visited.add(name);
+  return referencesOf(sourceCode, declaration, id).flatMap((reference) => {
+    const returned = factoryConsumers(sourceCode, slotOf(reference));
+    return [
+      ...returned.findings,
+      ...returned.holders.flatMap((holder) => {
+        return returnedFindings(sourceCode, parentOf(holder) ?? holder, holder, visited);
+      }),
+    ];
+  });
+}
+
+function usesOf(
+  file: RuntimeFile,
+  program: NodeRecord,
+  id: NodeRecord,
+  clockOptions?: string,
+): RuntimeUses {
+  const uses = runtimeUseEdits(
+    file,
+    program,
+    identifierName(id) ?? '',
+    new Set([id]),
+    clockOptions,
+  );
+  return {
+    ...uses,
+    findings: [
+      ...uses.findings,
+      ...returnedFindings(file.sourceCode, parentOf(id) ?? id, id, new Set()),
+    ],
+  };
+}
+
 function heldRuntimeFix(
   file: RuntimeFile,
   program: NodeRecord,
@@ -83,9 +125,7 @@ function heldRuntimeFix(
   wireEdit: Edit | undefined,
 ): RuntimeRewrite {
   const { holders, findings, blocked } = factoryConsumers(file.sourceCode, slot);
-  const uses = holders.map((id) =>
-    runtimeUseEdits(file, program, identifierName(id) ?? '', new Set([id])),
-  );
+  const uses = holders.map((id) => usesOf(file, program, id));
   const leading = wireEdit === undefined ? undefined : [wireEdit];
   return rewriteOf(file.sourceCode.text, leading, {
     edits: uses.flatMap((use) => use.edits),
@@ -108,7 +148,7 @@ function declaredRuntimeFix(
   const id = heldId(slot.node);
   const name = identifierName(id);
   if (id === undefined || name === undefined) return NOT_REWRITTEN;
-  const used = runtimeUseEdits(file, program, name, new Set([id]), clock?.name);
+  const used = usesOf(file, program, id, clock?.name);
   const isJoint = isSoleDeclaration(id) && !(slot.branched && hasUses(used));
   const leading =
     wireEdit === undefined || !isJoint

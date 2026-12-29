@@ -4,6 +4,7 @@ import {
   declaratorsOf,
   identifierName,
   isRecord,
+  nodesOf,
   parentOf,
   rangeOf,
 } from '../../kit/ast.ts';
@@ -82,8 +83,12 @@ function factoryOf(fn: NodeRecord): Factory | undefined {
   return id === undefined || declaration === undefined ? undefined : { declaration, id, branched };
 }
 
-function isReturned(fn: NodeRecord, value: NodeRecord): boolean {
-  return fn['body'] === value || parentOf(value)?.['type'] === 'ReturnStatement';
+function alwaysReturns(fn: NodeRecord, value: NodeRecord): boolean {
+  if (returnedExpression(fn) !== value) return false;
+  if (fn['body'] === value) return true;
+  const body = fn['body'];
+  const statements = isRecord(body) ? nodesOf(body['body']) : [];
+  return statements.at(-1) === parentOf(value);
 }
 
 function isExported(reference: NodeRecord): boolean {
@@ -92,26 +97,27 @@ function isExported(reference: NodeRecord): boolean {
 }
 
 function consumerOf(reference: NodeRecord): FactoryConsumers {
-  const call = parentOf(reference);
-  if (call?.['type'] !== 'CallExpression' || call['callee'] !== reference) {
+  const callee = slotOf(reference);
+  const call = parentOf(callee.node);
+  if (callee.branched || call?.['type'] !== 'CallExpression' || call['callee'] !== callee.node) {
     return { ...NO_CONSUMERS, blocked: true };
   }
   const { node, branched } = slotOf(call);
   const id = heldId(node);
   return id === undefined
-    ? { holders: [], findings: directMemberFindings(call), blocked: true }
+    ? { holders: [], findings: directMemberFindings(callee.node), blocked: true }
     : { holders: [id], findings: [], blocked: branched || !isSoleDeclaration(id) };
 }
 
 export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): FactoryConsumers {
   const fn = enclosingFunction(slot.node);
-  if (fn === undefined || !isReturned(fn, slot.node)) return NO_CONSUMERS;
+  if (fn === undefined) return NO_CONSUMERS;
   const factory = factoryOf(fn);
   if (factory === undefined) return NO_CONSUMERS;
   const consumers = referencesOf(sourceCode, factory.declaration, factory.id)
     .filter((reference) => !isExported(reference))
     .map(consumerOf);
-  const isProved = !slot.branched && !factory.branched && returnedExpression(fn) === slot.node;
+  const isProved = !slot.branched && !factory.branched && alwaysReturns(fn, slot.node);
   return {
     holders: consumers.flatMap((consumer) => consumer.holders),
     findings: consumers.flatMap((consumer) => consumer.findings),

@@ -6,7 +6,7 @@ import { scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import { runtimeExitReads } from './runtime-exit.ts';
 import { directMemberFindings, memberFinding } from './runtime-member.ts';
 import type { RuntimeFinding } from './runtime-member.ts';
-import { isSettledName, movesIntoWrapper } from './runtime-operand.ts';
+import { movesIntoWrapper } from './runtime-operand.ts';
 import { runWrapperErrors } from './run-wrapper-errors.ts';
 import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
@@ -123,12 +123,11 @@ function bareRunText(
   const { call, operand } = run;
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const cacheSpec = cacheReadSpec(file, operand);
-  const spec = cacheSpec === '' ? runWrapperErrors(sourceCode, operand, name) : cacheSpec;
   const operandText = sourceCode.getText(asNode(operand));
-  const captured = run.options !== undefined && !isSettledName(sourceCode, operand);
-  const effect = captured ? emittedName(sourceCode, 'effect') : operandText;
+  const effect = emittedName(sourceCode, 'effect');
+  const spec = cacheSpec === '' ? runWrapperErrors(sourceCode, operand, name, effect) : cacheSpec;
   const wrapper = withOpName(wrapperText(sourceCode, name, spec, effect), site);
-  const target = captured ? `((${effect}) => ${wrapper})(${operandText})` : wrapper;
+  const target = `((${effect}) => ${wrapper})(${operandText})`;
   const options = runOptionsText(sourceCode, run.options, clockOptions);
   return `${emittedName(sourceCode, 'run')}(${target}, {}${options})`;
 }
@@ -190,9 +189,23 @@ function exitRunUses(
   };
 }
 
-function disposeUses(name: string, member: NodeRecord): RuntimeUses {
-  const edit = { range: rangeOf(member), text: `${name}[Symbol.asyncDispose]` };
+function disposalKey(sourceCode: SourceCode, member: NodeRecord): string | undefined {
+  const scope = scopeAt(sourceCode, member);
+  if (visibleVariable(scope, 'Symbol') === undefined) return 'Symbol.asyncDispose';
+  return visibleVariable(scope, 'globalThis') === undefined
+    ? 'globalThis.Symbol.asyncDispose'
+    : undefined;
+}
+
+function disposeUses(sourceCode: SourceCode, name: string, member: NodeRecord): RuntimeUses {
+  const key = disposalKey(sourceCode, member);
+  if (key === undefined) return unmappedUse(member, member);
+  const edit = { range: rangeOf(member), text: `${name}[${key}]` };
   return { ...NO_USES, edits: [edit] };
+}
+
+function isRunMethod(method: string | undefined): boolean {
+  return method === 'runPromise' || method === 'runPromiseExit';
 }
 
 function callUses(
@@ -204,9 +217,10 @@ function callUses(
 ): RuntimeUses {
   const args = nodesOf(call['arguments']);
   const [operand, options] = args;
-  if (operand !== undefined && isCacheConstruction(operand)) return BLOCKED_USE;
   const method = identifierName(member['property']);
-  if (method === 'dispose' && args.length === 0) return disposeUses(name, member);
+  if (method === 'dispose' && args.length === 0) return disposeUses(file.sourceCode, name, member);
+  if (operand !== undefined && isCacheConstruction(operand) && isRunMethod(method))
+    return BLOCKED_USE;
   if (operand === undefined || !isRunCall(file.sourceCode, method, args)) {
     return unmappedUse(member, call);
   }
