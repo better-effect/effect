@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261229T133624Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan for #307: the init stage of upgrade finds Claude Code, Codex, Cursor and Gemini, adds a marked section to the agent file of each one and installs a skill generated from the agent guide. With no harness it writes nothing (#4933). 369 added lines without specs and generated text. Two follow-ups hold the harness choice and the dev MCP config.",
+  "verification": "The plan has a table with a user scenario, the expected result and the evidence for each of its 10 criteria. Read: the issue and its comment, #4933, the CLI source and the generated-file rules. inputs/plan-base-check.txt: exit 1 on the old body, which had no Base line; the new body has one. Reports of the director: RED part, all 13 new cases fail as planned (test-report-r3-4: 10 of 10 on assertions; test-report-r4-6: 3 of 3 with NotImplemented). Whole patch, 50 of 50 cases in 6 specs pass (test-report-r4-8, at 202bc665). cli:test 2650 of 2650 (r3-2, at 0a3c2638). tools-repo-checks:test 809 of 809 (r4-7, at 0c66c816), after 808 of 809 in r3-3, where [LC-02] found a clone that the plan now removes. Both project runs used a placeholder skill and left out the new specs. changed-lint 0 findings (r3-1, r4-1, r4-3). Typecheck exit 0 (r4-2, r4-4, r4-5). Not run: api-report, format-check and the full pnpm check. [ASG-01] did not run at the Base sha. The skill folders of the four products have no source in the repository; the plan asks plan review to check them.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "choose-harness",
+      "title": "feat(cli): choose or turn off the harness that upgrade installs agent files for",
+      "bodyFile": "bodies/choose-harness.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 307
+    },
+    {
+      "kind": "file-issue",
+      "id": "dev-mcp",
+      "title": "feat(cli): upgrade writes the optional dev MCP config of the harness",
+      "bodyFile": "bodies/dev-mcp.md",
+      "labels": ["scope:cli", "priority:P2"],
+      "parent": 307
+    },
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-ups.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md"
+    ],
+    "offPath": []
+  }
+}
