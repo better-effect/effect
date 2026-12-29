@@ -59,8 +59,10 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
       },
     },
     createOnce: (context) => {
-      let bindings: Bindings = new Map();
-      let program: NodeRecord = {};
+      let bindings: Bindings;
+      let program: NodeRecord;
+      bindings = new Map();
+      program = {};
       const sourceCode = () => context.sourceCode;
 
       const memberOfCall = (node: unknown): string | undefined => {

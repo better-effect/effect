@@ -68,7 +68,8 @@ export const noCatchAllInOpRule: YagniRule = Object.freeze(
       docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
     },
     createOnce: (context) => {
-      let names: CoreNames = new Map();
+      const emptyCoreNames = (): CoreNames => new Map();
+      let names: CoreNames = emptyCoreNames();
 
       return {
         Program(program: Node): void {

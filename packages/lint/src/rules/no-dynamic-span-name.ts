@@ -52,8 +52,10 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
       docs: { description: 'Report a span name that is built from a run-time value.' },
     },
     createOnce: (context) => {
-      let names: ReadonlyMap<string, BeName> = new Map();
-      let namespaces: ReadonlyMap<string, string> = new Map();
+      let names: ReadonlyMap<string, BeName>;
+      let namespaces: ReadonlyMap<string, string>;
+      names = new Map();
+      namespaces = new Map();
 
       const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
         const args = call['arguments'];

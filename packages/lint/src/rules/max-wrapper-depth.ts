@@ -48,8 +48,8 @@ export const maxWrapperDepthRule: YagniRule = Object.freeze(
       docs: { description: 'Report wrappers nested deeper than the limit.' },
     },
     createOnce: (context) => {
-      let names: ReadonlyMap<string, BeName> = new Map();
       let namespaces: ReadonlyMap<string, string> = new Map();
+      let names: ReadonlyMap<string, BeName> = new Map();
       let max = DEFAULT_MAX_WRAPPER_DEPTH;
 
       const chainOf = (call: NodeRecord): readonly WrapperLink[] =>
