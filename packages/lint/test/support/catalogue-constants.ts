@@ -159,6 +159,7 @@ export const FAILURE_NAME_IDS: readonly string[] = [
 ];
 
 export const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-manual-cause': '#2705 and #2727',
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',

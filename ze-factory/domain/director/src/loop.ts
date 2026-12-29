@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
   DEFAULT_CHANGE_FEED,
@@ -70,8 +70,6 @@ import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import { runLog } from './run-log.ts';
 import type { SlotReport } from '@better-effect/zf-sessions';
-
-export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 
 function endOf(exit: ExitCode, reason: EndReason, lines: readonly string[]): DirectorEnd {
   return { exit, reason, lines };
@@ -386,6 +384,6 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const result = scoped.value;
     if (result.kind === 'ok') return result.value;
     if (result.kind === 'failure') return task.fail(result.error);
-    return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);
+    return panic(causeOf(result));
   });
 }
