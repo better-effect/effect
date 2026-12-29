@@ -67,7 +67,7 @@ export const makeUserLoader = (db: Db) => {
 // #endregion ex3
 
 // #region ex4
-// 4. An op-shaped loader uses the shared signal and the opening caller's clock and random source.
+// 4. Pass `context` to `run` with the shared `signal` and the opening caller's optional `clock` and `random`.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
   batch<string, User, NotFound | DbError>((ids, context) => run(withSpan("users.batch", loadManyOp(ids)), deps, context));
