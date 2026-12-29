@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { askModel } from '@better-effect/zf-job-contract';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
+import { panic } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -80,5 +81,24 @@ describe('the config keys jobRights and jobOptions', () => {
     expect(open.kind === 'ok' ? open.value.jobOptions : open.kind).toStrictEqual({});
     const bad = decoded({ jobRights: { broom: 'say-it' } });
     expect(bad.kind === 'failure' ? bad.error.message : bad.kind).toContain('jobRights.broom');
+  });
+
+  it('[JBC-06] a check of a package that throws, or gives anything but a list of texts, is a problem of its job, and the other blocks are read (exceptional)', () => {
+    const answers: readonly (() => unknown)[] = [
+      () => panic(new Error('boom')),
+      () => 'ab',
+      () => undefined,
+      () => 7,
+      () => [7],
+    ];
+    for (const answer of answers) {
+      const broken = { name: 'broom', fallbackMinutes: 10, prepare: askModel };
+      Object.defineProperty(broken, 'optionProblems', { value: answer });
+      const plugins: readonly JobPlugin[] = [broken, ...PLUGINS.slice(1)];
+      const problems: string[] = [];
+      const read = jobOptionsIn({ jobOptions: { broom: {}, plain: 1 } }, problems, plugins);
+      expect(problems).toStrictEqual(['jobOptions.broom']);
+      expect(read.jobOptions?.['plain']).toBe(1);
+    }
   });
 });

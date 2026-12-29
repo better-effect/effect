@@ -49,4 +49,13 @@ describe('a job says a thing once', () => {
     expect(ended.kind === 'failure' ? ended.error.class : ended.kind).toBe('outage');
     expect(posts(kit)).toStrictEqual([]);
   });
+
+  it('[JCT-10] a first line with a line break and an empty one are a mistake of the job: nothing is read and nothing is posted (invalid)', async () => {
+    for (const firstLine of ['One.\nTwo.', 'One.\r\n', '', '  ']) {
+      const kit = kitWith();
+      const ended = await run(sayOnce(kit.ports, { ...SAY, firstLine }));
+      expect(ended.kind === 'defect' ? String(ended.defect) : ended.kind).toContain('firstLine');
+      expect(kit.tracker.calls).toStrictEqual([]);
+    }
+  });
 });

@@ -272,4 +272,46 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(said).toContain('JOB');
     expect(said).not.toContain('TRACE');
   });
+
+  it('[ADE-16] a pass of a job on a real harness is cut by a crash, and the job has no model in the next build: the pass ends as resume, the slot becomes a code slot at that end, and the next pass opens no session (exceptional)', async () => {
+    const line = { job: 'broom', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 10 };
+    const planWith = (job: typeof line) => ({
+      flags: sampleFlags({ once: false, jobs: ['broom'] }),
+      answer: sampleAnswer({
+        lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 }],
+        jobs: [job],
+      }),
+    });
+    const pluginWith = (prepare: JobPlugin['prepare']) => [
+      { name: 'broom', fallbackMinutes: 10, prepare },
+    ];
+    const first = e2eWorld({
+      issues: [],
+      jobPlugins: pluginWith(() => async () => Promise.withResolvers<never>().promise),
+      plan: planWith(line),
+    });
+    const slotIn = (world: World) =>
+      world.files.written.at(-1)?.slots.find(({ role }) => role === 'broom');
+    first.start();
+    expect(await first.until(() => slotIn(first)?.phase === 'ordered')).toBe(true);
+    const done: PassPlan = { kind: 'done', summary: 'nothing to do' };
+    const next = e2eWorld({
+      issues: [],
+      reuse: first,
+      jobPlugins: pluginWith(() => async () => Promise.resolve(ok(done))),
+      plan: planWith({ ...line, harness: 'code', model: 'none' }),
+    });
+    next.start();
+    const passes = () => next.log.events.filter(({ event }) => event === 'pass-ended');
+    expect(await next.until(() => passes().length > 0)).toBe(true);
+    expect(passes()[0]?.detail).toMatchObject({ outcome: 'failed', cause: 'resume' });
+    expect(await next.until(() => slotIn(next)?.harness === 'code', 2)).toBe(true);
+    expect(slotIn(next)?.terminal).toBeNull();
+    const ends = () => next.log.events.filter(({ event }) => event === 'session-ended').length;
+    const before = ends();
+    expect(await next.until(() => passes().length > 1, 200)).toBe(true);
+    expect(passes()[1]?.detail).toMatchObject({ outcome: 'completed', usage: null });
+    expect(ends()).toBe(before);
+    expect(next.failure()).toBeUndefined();
+  });
 });
