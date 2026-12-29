@@ -939,12 +939,12 @@ export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
-    readonly ok: true;
+    readonly kind: 'ok';
     readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
         readonly polishHarness?: 'auto' | HarnessName;
     };
 } | {
-    readonly ok: false;
+    readonly kind: 'invalid';
     readonly message: string;
 };
 
@@ -1626,6 +1626,10 @@ export interface UpgradeRecord {
 
 // @public (undocumented)
 export interface UpgradeStages {
+    // Warning: (ae-forgotten-export) The symbol "generateAppLayout" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly appLayout: Promised<typeof generateAppLayout>;
     // (undocumented)
     readonly applyDependencies: Promised<typeof applyDependencies>;
     // (undocumented)
