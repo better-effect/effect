@@ -71,7 +71,7 @@ export interface JobSetup {
   readonly config: DirectorConfig;
   readonly flags: Flags;
   readonly may: (right: string) => boolean;
-  readonly options?: JSONValue | undefined;
+  readonly options: JSONValue | undefined;
 }
 
 export interface JobSignals {

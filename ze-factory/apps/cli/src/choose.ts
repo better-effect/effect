@@ -5,7 +5,7 @@ import { recordOfJSON, parseJson } from '@better-effect/tools-io';
 import { SETUP_FIX, answerFailure, ask, choiceParser, isEndedInput } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { decodeJobLines } from './choose-jobs.ts';
+import { codeLinesOf, decodeJobLines } from './choose-jobs.ts';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { ALL_STAGES, askStages } from './choose-stages.ts';
 import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
@@ -42,11 +42,10 @@ const NO: readonly string[] = Object.freeze(['n', 'no']);
 export function decodeAnswer(
   text: string,
   plugins?: readonly JobPlugin[],
-): OpResult<Answer, CheckFailed>;
-export function decodeAnswer(text: string): OpResult<Answer, CheckFailed> {
+): OpResult<Answer, CheckFailed> {
   const parsed = parseJson(text);
   if (parsed.kind !== 'ok') return err(answerFailure('answer.json is not JSON', SETUP_FIX));
-  if (isAnswer(parsed.value)) return ok(parsed.value);
+  if (isAnswer(parsed.value)) return ok(codeLinesOf(parsed.value, plugins));
   return err(
     answerFailure(
       `answer.json is not valid: ${answerProblems(parsed.value).join('; ')}`,

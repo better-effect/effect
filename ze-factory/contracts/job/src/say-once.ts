@@ -1,4 +1,4 @@
-import { notImplemented } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { JobPassPorts } from './contract.ts';
@@ -9,7 +9,19 @@ export interface OnceComment {
   readonly lines: readonly string[];
 }
 
-export const sayOnce: (
+function firstOf(body: string): string {
+  return (body.split('\n', 1)[0] ?? '').trim();
+}
+
+export function sayOnce(
   ports: Pick<JobPassPorts, 'tracker'>,
-  comment: OnceComment,
-) => Op<'said' | 'stands', TrackerError> = notImplemented;
+  { item, firstLine, lines }: OnceComment,
+): Op<'said' | 'stands', TrackerError> {
+  return op<{ errors: TrackerError }>('job-say-once')(async (ctx): Promise<'said' | 'stands'> => {
+    const first = firstOf(firstLine);
+    const comments = await ctx.use(ports.tracker.comments(item));
+    if (comments.some(({ trusted, body }) => trusted && firstOf(body) === first)) return 'stands';
+    await ctx.use(ports.tracker.postComment(item, [first, ...lines].join('\n')));
+    return 'said';
+  });
+}

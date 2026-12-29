@@ -1,9 +1,9 @@
-import { notImplemented, op, panic } from '@better-effect/kernel';
+import { op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import type { JobPassPorts, JobStore } from '@better-effect/zf-job-contract';
-import { RUN_FILES, startedAtOf } from '@better-effect/zf-model';
+import { RUN_FILES, ownValue, startedAtOf } from '@better-effect/zf-model';
 import type { JobName, StateError } from '@better-effect/zf-model';
 import { minutesOf } from './job-kit.ts';
 import type { JobPorts } from './job-kit.ts';
@@ -63,6 +63,7 @@ export function passPortsOf(
 ): JobPassPorts {
   const { job, slot, agentId } = input.self;
   const { login, machine } = ports.state.get();
+  const { jobRights = {}, jobOptions = {} } = ports.facts.config;
   return {
     tracker: ports.tracker,
     board: ports.board,
@@ -82,7 +83,8 @@ export function passPortsOf(
       login,
       machine,
       everyMinutes: minutesOf(ports.intervals, job),
-      may: notImplemented,
+      may: (right) => ownValue(jobRights, job)?.includes(right) === true,
+      options: ownValue(jobOptions, job),
     },
   };
 }

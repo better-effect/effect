@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { JobName } from '@better-effect/zf-model';
 import type { JobPlugin } from './contract.ts';
 
@@ -31,4 +30,7 @@ export function vendorLineOf({ job, other }: VendorPair): string {
   return `the ${job} runs on a model of another vendor than the ${other}`;
 }
 
-export const isCodeOnly: (plugins: readonly JobPlugin[], name: JobName) => boolean = notImplemented;
+export function isCodeOnly(plugins: readonly JobPlugin[], name: JobName): boolean {
+  const found = jobOf(plugins, name);
+  return found !== undefined && found.model === undefined;
+}

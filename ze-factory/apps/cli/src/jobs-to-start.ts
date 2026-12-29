@@ -1,8 +1,9 @@
 import type { JobsPlan, LeftOutJob } from '@better-effect/zf-director';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { partnerIn, vendorPairsOf } from '@better-effect/zf-job-contract';
+import { isCodeOnly, jobOf, partnerIn, vendorPairsOf } from '@better-effect/zf-job-contract';
 import type { JobPlugin, VendorPair } from '@better-effect/zf-job-contract';
-import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
+import { CODE_HARNESS, isCodeHarness } from '@better-effect/zf-model';
+import { JOBS } from '@better-effect/zf-registry';
 import type { Answer, JobLine, JobName } from '@better-effect/zf-model';
 import type { UsableHarness } from './checks.ts';
 
@@ -30,46 +31,59 @@ function vendorIn(usable: readonly UsableHarness[], line: JobLine): string | und
   return found === undefined ? undefined : offeredModel(found.offer, line.model)?.vendor;
 }
 
-export function vendorClash(kept: readonly Kept[]): VendorPair | undefined {
+function whyNot(line: JobLine): string {
+  return isCodeHarness(line.harness) ? JOB_NEEDS_HARNESS : JOB_NOT_OFFERED;
+}
+
+export function vendorClash(
+  kept: readonly Kept[],
+  plugins: readonly JobPlugin[] = JOBS,
+): VendorPair | undefined {
   const vendorOf = (name: JobName): string | undefined =>
     kept.find((each) => each.job === name)?.vendor;
-  return vendorPairsOf(JOBS).find(({ job, other }) => {
+  return vendorPairsOf(plugins).find(({ job, other }) => {
     const vendor = vendorOf(other);
     return vendor !== undefined && vendor === vendorOf(job);
   });
 }
 
-function clashOf(kept: readonly Kept[], flagged: readonly JobName[]): LeftOutJob | undefined {
-  const pair = vendorClash(kept);
+function clashOf(
+  kept: readonly Kept[],
+  { flagged, plugins }: Pick<JobsToStart, 'flagged' | 'plugins'>,
+): LeftOutJob | undefined {
+  const pair = vendorClash(kept, plugins);
   if (pair === undefined) return undefined;
   const onlyJob = flagged.includes(pair.job) && !flagged.includes(pair.other);
   const job = onlyJob ? pair.other : pair.job;
   return { job, reason: `it runs on the vendor of the ${partnerIn(pair, job)}` };
 }
 
-function unknownIn(lines: readonly JobLine[]): readonly LeftOutJob[] {
+function unknownIn(
+  lines: readonly JobLine[],
+  plugins: readonly JobPlugin[],
+): readonly LeftOutJob[] {
   return [...new Set(lines.map(({ job }) => job))]
-    .filter((job) => !JOB_NAMES.includes(job))
+    .filter((job) => jobOf(plugins, job) === undefined)
     .map((job) => ({ job, reason: JOB_UNKNOWN }));
 }
 
 export function jobsToStart(input: JobsToStart): JobsPlan {
-  const { flagged, answer, usable } = input;
+  const { flagged, answer, usable, plugins = JOBS } = input;
   const kept: Kept[] = [];
   const leftOut: LeftOutJob[] = [];
-  for (const job of JOB_NAMES) {
+  for (const { name: job } of plugins) {
     const line = answer.jobs.find((each) => each.job === job);
     if (line === undefined) continue;
-    const vendor = vendorIn(usable, line);
+    const vendor = isCodeOnly(plugins, job) ? CODE_HARNESS : vendorIn(usable, line);
     if (!input.fromAnswer && !flagged.includes(job)) leftOut.push({ job, reason: JOB_KEY_OFF });
     else if (vendor !== undefined || input.leftOut.includes(line.harness))
       kept.push({ job, vendor });
-    else leftOut.push({ job, reason: JOB_NOT_OFFERED });
+    else leftOut.push({ job, reason: whyNot(line) });
   }
-  const clash = clashOf(kept, flagged);
+  const clash = clashOf(kept, input);
   if (clash !== undefined) leftOut.push(clash);
   return {
     jobs: kept.map((each) => each.job).filter((job) => job !== clash?.job),
-    leftOut: [...leftOut, ...unknownIn(answer.jobs)],
+    leftOut: [...leftOut, ...unknownIn(answer.jobs, plugins)],
   };
 }

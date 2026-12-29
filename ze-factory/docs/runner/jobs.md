@@ -7,10 +7,10 @@ Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-fa
 - A job is a plugin behind a contract, as a harness is. The contract is `JobPlugin` in `ze-factory/contracts/job`: the name, the fallback interval in minutes, the job that must run on another vendor, and the phrase of its job order.
 - The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The director and the CLI read that list and name no job of it. The runtime reads it too and names no job. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
 - A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name. The slot of a job is `<prefix>-<job>`. A job named `worker-<number>` gets `<prefix>-worker_<number>`, so that it never takes the slot of a worker.
-- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. Until #5285, a job line needs a harness and a model with a price.
+- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. A job line of a job with a model needs a harness and a model with a price. A job with no model needs none (see "A job with no session").
 - The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
-- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job.
-- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>`, and add its name to the list of the factory board.
+- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job. `otherVendorThan` is for jobs with a model. Two jobs with no model in a pair have the same vendor `code`, so one of them is left out.
+- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>` when it has a `model`, and add its name to the list of the factory board.
 
 ## The pass of a job
 
@@ -38,6 +38,18 @@ A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `
 | a stop before the order was written                                                          | `resume`                 | no                        |
 
 A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
+
+The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
+
+## A job with no session
+
+A job plugin with no `model` is a code-only job. Its slot has the harness `code` and the model `none`. No terminal and no agent stand behind it.
+
+- Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
+- A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
+- A job sleeps with `ctx.sleep`, or it gives `ctx.signal` to the clock. Then a stop ends the sleep.
 
 ## The start of a job
 

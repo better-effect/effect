@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS, tried, valueOp } from '@better-effect/zf-model';
 import type { CheckFailed, CoreError, StateError, HarnessID } from '@better-effect/zf-model';
+import { codeSlot, isCodePlan } from './code-slot.ts';
 import { endHarness } from './session-harness-exit.ts';
 import { parkOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
@@ -201,8 +202,13 @@ export function ensureSlots(
     const slots = new Set(plans.value.map((plan) => plan.slot));
     await ctx.use(retire(deps, view, { slots, input }, retiring));
     const actions: Action[] = [];
+    const codeReports: SlotReport[] = [];
     for (const change of changes) {
       if (change.kind === 'gone' || leftAlone(input, change.plan.slot)) continue;
+      if (isCodePlan(change)) {
+        codeReports.push(await ctx.use(codeSlot(deps, view, change)));
+        continue;
+      }
       actions.push(await ctx.use(decide(deps, view, change)));
     }
     const reports = await ctx.use(
@@ -218,6 +224,6 @@ export function ensureSlots(
       ),
     );
     const pendingChange = pendingOf(changes);
-    return { reports, warnings, pendingChange, retiring };
+    return { reports: [...reports, ...codeReports], warnings, pendingChange, retiring };
   });
 }
