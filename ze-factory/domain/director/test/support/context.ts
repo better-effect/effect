@@ -1,7 +1,7 @@
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
-import type { LoopDeps } from '../../src/loop.ts';
+import type { LoopDeps } from '../../src/loop-context.ts';
 import type { DirectorState, StartPlan } from '@better-effect/zf-model';
 import { stateCell } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';

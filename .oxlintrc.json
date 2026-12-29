@@ -555,6 +555,7 @@
       }
     ],
     "@better-effect/no-hand-rolled-cache": "error",
+    "@better-effect/no-manual-cause": "error",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-ok-flag-union": "warn",
