@@ -9,6 +9,7 @@ import { FakeClock } from '@better-effect/kernel';
 import { fakeClock } from '@better-effect/kernel';
 import { FakeClockOptions } from '@better-effect/kernel';
 import type { IdSource } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/kernel';
 import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
@@ -29,6 +30,14 @@ export { fakeClock }
 export { FakeClockOptions }
 
 // @public
+export const fakeDeps: <D extends object>(scripted?: FakeDepsInput<NoInfer<D>>) => D;
+
+// @public
+export type FakeDepsInput<D> = {
+    readonly [K in keyof D]?: D[K] extends (...args: never) => unknown ? D[K] : D[K] extends object ? Partial<D[K]> : D[K];
+};
+
+// @public
 export function fakeIds(options: FakeIdsOptions): IdSource;
 
 // @public
@@ -44,6 +53,15 @@ export function fakeRandom(options: FakeRandomOptions): () => number;
 export interface FakeRandomOptions {
     // (undocumented)
     readonly seed: string | number;
+}
+
+// Warning: (ae-forgotten-export) The symbol "Unimplemented_base" needs to be exported by the entry point index.d.ts
+//
+// @public
+export class Unimplemented extends Unimplemented_base<{
+    readonly path: string;
+    readonly message: string;
+}> {
 }
 
 // (No @packageDocumentation comment for this package)
