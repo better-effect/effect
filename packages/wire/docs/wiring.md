@@ -54,3 +54,39 @@ const result = await run(app);
 assert.deepEqual(result, { kind: 'failure', error: missing });
 assert.equal(app.built, false);
 ```
+
+`waitUntil` takes work that outlives the op that starts it, and `shutdown` is the signal of that work. Pass both to `run`. Disposal waits for the detached work before it releases a value:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { op, run } from '@better-effect/core';
+import { wire } from '@better-effect/wire';
+
+const log: string[] = [];
+const app = wire({
+  db: () => ({
+    write: (line: string) => log.push(line),
+    [Symbol.dispose]: () => log.push('closed'),
+  }),
+});
+type Db = { readonly write: (line: string) => void };
+const handler = op<{ deps: { db: Db } }>('handler')(async ({ deps: { db }, waitUntil }) => {
+  waitUntil(
+    op('audit')(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      db.write('audit');
+    }),
+  );
+});
+
+const built = await run(app);
+assert.equal(built.kind, 'ok');
+if (built.kind === 'ok') {
+  await run(handler, built.value, { waitUntil: app.waitUntil, shutdown: app.shutdown });
+}
+await app[Symbol.asyncDispose]();
+
+assert.deepEqual(log, ['audit', 'closed']);
+```
+
+The owner of the wiring awaits the disposal. A detached task that awaits the disposal of its own wiring waits for itself, so it can keep the disposal open for ever, also with a finite `deadline`. A task that must start the disposal has two safe forms: start it and return (each deadline, and the only form for `Infinity`), or race it with the signal of the task (a finite deadline).

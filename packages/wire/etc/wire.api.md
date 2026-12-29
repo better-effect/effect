@@ -56,6 +56,7 @@ export function wire<const F extends FactoryRecord>(factories: F, options?: Wire
 export const WIRE_DEFAULTS: {
     readonly eager: false;
     readonly onBuildFailure: 'retry';
+    readonly backgroundDeadline: 30_000;
 };
 
 // @public
