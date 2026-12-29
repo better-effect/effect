@@ -205,6 +205,71 @@ const unknownReceiver: InvalidCase[] = [
   ),
 ];
 
+const MAKE_WITH = 'Cache.makeWith(fetchItem, { capacity: 10 })';
+
+const onParameter = (name: string, run: string): InvalidCase =>
+  fallback(
+    name,
+    withHeader(`export const other = async (rt: Client) => ${run};`),
+    'fallbackCacheShape',
+  );
+
+const boundReceiver: InvalidCase[] = [
+  onParameter(
+    '[RTC-260] a runSync over Cache.make on a parameter that hides the runtime @DL-294',
+    `rt.runSync(${MAKE})`,
+  ),
+  onParameter(
+    '[RTC-261] a runSync over Cache.makeWith on a parameter that hides the runtime @DL-294',
+    `rt.runSync(${MAKE_WITH})`,
+  ),
+  onParameter(
+    '[RTC-262] a runSync over a mapped Cache.make on a parameter that hides the runtime @DL-294',
+    `rt.runSync(Effect.map(${MAKE}, (cache) => cache))`,
+  ),
+  onParameter(
+    '[RTC-263] a runSync over a mapped Cache.makeWith on a parameter that hides the runtime @DL-294',
+    `rt.runSync(Effect.map(${MAKE_WITH}, (cache) => cache))`,
+  ),
+  onParameter(
+    '[RTC-264] an awaited runPromise on a parameter that hides the runtime @DL-294',
+    `await rt.runPromise(${MAKE})`,
+  ),
+  onParameter(
+    '[RTC-265] a construction that is piped to a parameter that hides the runtime @DL-294',
+    `${MAKE}.pipe(rt.runSync)`,
+  ),
+  fallback(
+    '[RTC-266] a runtime that is assigned again @DL-294',
+    lines(
+      "import { Cache, ManagedRuntime } from 'effect';",
+      'let rt = ManagedRuntime.make(layer);',
+      'rt = other;',
+      `const cache = rt.runSync(${MAKE});`,
+    ),
+    'fallbackCacheShape',
+  ),
+  rewrite(
+    '[RTC-267] a runtime of a function that hides the runtime of the module @DL-294',
+    withHeader(
+      lines(
+        'const inner = () => {',
+        '  const rt = ManagedRuntime.make(other);',
+        `  return rt.runSync(${MAKE});`,
+        '};',
+      ),
+    ),
+    withHeader(
+      lines(
+        'const inner = () => {',
+        '  const rt = ManagedRuntime.make(other);',
+        `  return ${MEMO};`,
+        '};',
+      ),
+    ),
+  ),
+];
+
 const ownFallbacks: InvalidCase[] = [
   fallback(
     'an unreadable time to live inside rt.runSync',
@@ -229,6 +294,7 @@ runRuleCases(
       ...readAfter,
       ...notTheCache,
       ...unknownReceiver,
+      ...boundReceiver,
       ...ownFallbacks,
     ],
   },
@@ -269,6 +335,23 @@ const servicesInvalid: InvalidCase[] = [
       "import { Cache, Layer, ManagedRuntime } from 'effect';",
       "const rt = wire(layer, { onBuildFailure: 'keep' });",
       "export const out = run(((effect) => op('sample_L3')(async ({ use }) => use(provide(effect, await use(rt)))))(handler(ids)), {}).then(unwrap);",
+    ),
+  },
+  {
+    name: '[RTC-268] the result of a runSync on a parameter is not a memo @DL-294',
+    filename: 'src/sample.ts',
+    code: lines(
+      "import { Cache, Layer, ManagedRuntime } from 'effect';",
+      'const rt = ManagedRuntime.make(layer);',
+      'const app = ManagedRuntime.make(layer);',
+      `export const seed = (rt: Client) => { const c = rt.runSync(${MAKE}); return app.runPromise(Cache.get(c, 'a')); };`,
+    ),
+    errors: [report('autoManagedRuntime'), report('autoManagedRuntime')],
+    output: lines(
+      "import { Cache, Layer, ManagedRuntime } from 'effect';",
+      "const rt = wire(layer, { onBuildFailure: 'keep' });",
+      "const app = wire(layer, { onBuildFailure: 'keep' });",
+      `export const seed = (rt: Client) => { const c = rt.runSync(${MAKE}); return run(((effect) => op('sample_L4')(async ({ use }) => use(provide(effect, await use(app)))))(Cache.get(c, 'a')), {}).then(unwrap); };`,
     ),
   },
 ];

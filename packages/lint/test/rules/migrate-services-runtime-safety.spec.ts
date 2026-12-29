@@ -108,7 +108,7 @@ const consumers: readonly InvalidCase[] = [
     reportAt('fallbackLayer', 3, 7),
   ]),
   rewritten(
-    '[RTC-83][regression] a factory that the module exports by a list is rewritten with its runs @DL-294',
+    '[RTC-83] a factory that the module exports by a list is rewritten with its runs @DL-294',
     [FACTORY, HOLDER, ...CALLS, 'export { build };'],
     [WIRED_FACTORY, HOLDER, ...bothRuns({ operand: 'p', line: 4 }), 'export { build };'],
     21,

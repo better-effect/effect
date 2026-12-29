@@ -304,7 +304,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-services] a site name the operand already mentions gets the Op suffix',
+    name: '[migrate-services] an operand with the name of the site is captured and the op keeps the site name',
     filename: 'src/sample.ts',
     code: withHeader(
       lines(
@@ -316,7 +316,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const rt = wire(layer, { onBuildFailure: 'keep' });",
-        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(((effect) => op('sample_L3')(async ({ use }) => use(provide(effect, await use(rt)))))(sample_L3), {}).then(unwrap);",
       ),
     ),
   },

@@ -128,7 +128,7 @@ const factories: readonly InvalidCase[] = [
     [layerIn(IN_TRY)],
   ),
   {
-    name: '[RTC-187][regression] a factory whose return is its last statement is rewritten @DL-294',
+    name: '[RTC-187] a factory whose return is its last statement is rewritten @DL-294',
     filename: FILENAME,
     code: lines(IMPORTS, LAST, HOLDER, ...CALLS),
     errors: [layerIn(LAST, 'autoManagedRuntime')],
@@ -216,12 +216,50 @@ const caches: readonly InvalidCase[] = [
   ),
 ];
 
+const RUN = 'await rt.runPromise(p);';
+const EXIT = 'await rt.runPromiseExit(p);';
+const CLOSE = 'await rt.dispose();';
+const SATISFIES = '(build satisfies unknown)()';
+
+const supported = (name: string, call: string, callee: string, factory = FACTORY): InvalidCase =>
+  kept(name, [factory, `const rt = ${callee};`, call], [layerIn(factory)]);
+
+const supportedCalls: readonly InvalidCase[] = [
+  supported('[RTC-231][regression] a run on build! stays @DL-294', RUN, 'build!()'),
+  supported('[RTC-232][regression] an exit run on build! stays @DL-294', EXIT, 'build!()'),
+  supported('[RTC-233][regression] a disposal on build! stays @DL-294', CLOSE, 'build!()'),
+  supported('[RTC-234][regression] a run behind satisfies stays @DL-294', RUN, SATISFIES),
+  supported('[RTC-235][regression] an exit run behind satisfies stays @DL-294', EXIT, SATISFIES),
+  supported('[RTC-236][regression] a disposal behind satisfies stays @DL-294', CLOSE, SATISFIES),
+  supported('[RTC-237][regression] a run on build?.() stays @DL-294', RUN, 'build?.()'),
+  supported('[RTC-238][regression] an exit run on build?.() stays @DL-294', EXIT, 'build?.()'),
+  supported('[RTC-239][regression] a disposal on build?.() stays @DL-294', CLOSE, 'build?.()'),
+  supported('[RTC-240] a run of an optional make stays @DL-294', RUN, 'build()', OPTIONAL_MAKE),
+  supported(
+    '[RTC-241] an exit run of an optional make stays @DL-294',
+    EXIT,
+    'build()',
+    OPTIONAL_MAKE,
+  ),
+  supported(
+    '[RTC-242] a disposal of an optional make stays @DL-294',
+    CLOSE,
+    'build()',
+    OPTIONAL_MAKE,
+  ),
+  supported(
+    '[RTC-243][regression] a run behind a cast stays @DL-294',
+    RUN,
+    '(build as typeof build)()',
+  ),
+];
+
 runRuleCases(
   'migrate-services proves an operand, a disposal and a factory before a rewrite',
   migrateServicesRule,
   {
     valid: [],
-    invalid: [...operands, ...disposals, ...factories, ...callees, ...caches],
+    invalid: [...operands, ...disposals, ...factories, ...callees, ...caches, ...supportedCalls],
   },
   { hosts: ['eslint', 'oxlint'] },
 );

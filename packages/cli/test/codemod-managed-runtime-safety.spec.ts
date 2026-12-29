@@ -114,31 +114,33 @@ interface Ran {
   readonly source: string;
   readonly check: string;
   readonly output: readonly string[];
+  readonly closed?: number;
 }
 
-const throwingSource = (operand: string): string => `${HEAD}const rt = ${CREATED};
+const throwingSource = (operand: string, extra = ''): string => `${HEAD}const rt = ${CREATED};
+const before = new Error('before');
 const get = (): Effect.Effect<number> => {
-  throw new Error('before');
+  throw before;
 };
 const later = async (): Promise<Effect.Effect<number>> => {
-  throw new Error('before');
+  throw before;
 };
-export const factories = [get, later];
+${extra}export const factories = [get, later];
 export const promised = async () => {
   try {
     const pending = rt.runPromise(${operand});
     await pending.catch(() => undefined);
     return 'lost';
-  } catch {
-    return 'before';
+  } catch (error) {
+    return error === before ? 'before' : 'different';
   }
 };
 export const exited = async () => {
   try {
     await rt.runPromiseExit(${operand});
     return 'lost';
-  } catch {
-    return 'before';
+  } catch (error) {
+    return error === before ? 'before' : 'different';
   }
 };
 `;
@@ -164,6 +166,13 @@ const CHECK_CLOSED = `import { first, second } from './sample.ts';
 console.log(JSON.stringify([await first(), await second('closed')]));
 `;
 
+const LIVE_TASK = `Object.defineProperty(globalThis, 'liveTask', {
+  get: () => {
+    throw before;
+  },
+});
+`;
+
 const RAN: readonly Ran[] = [
   {
     name: '[RTC-207] a throw while the operand is built reaches the catch around both runs @DL-294',
@@ -178,16 +187,36 @@ const RAN: readonly Ran[] = [
     output: ['before', 'before'],
   },
   {
+    name: '[RTC-248] a global that throws when it is read reaches the catch around both runs @DL-294',
+    source: throwingSource(
+      'liveTask',
+      `${LIVE_TASK}declare global {\n  var liveTask: Effect.Effect<number>;\n}\n`,
+    ),
+    check: CHECK_THROWING,
+    output: ['before', 'before'],
+  },
+  {
+    name: '[RTC-249] an ambient constant that throws when it is read reaches the catch around both runs @DL-294',
+    source: throwingSource(
+      'liveTask',
+      `${LIVE_TASK}declare const liveTask: Effect.Effect<number>;\n`,
+    ),
+    check: CHECK_THROWING,
+    output: ['before', 'before'],
+  },
+  {
     name: '[RTC-209] a runtime closes where the file and a parameter hide Symbol @DL-294',
     source: hiddenSymbol(`const rt = ${CREATED};`),
     check: CHECK_CLOSED,
     output: ['closed', 'closed'],
+    closed: 2,
   },
   {
     name: '[RTC-210] a handle of a local factory closes where Symbol is hidden @DL-294',
     source: hiddenSymbol(`${FACTORY}\n${HOLDER}`),
     check: CHECK_CLOSED,
     output: ['closed', 'closed'],
+    closed: 2,
   },
 ];
 
@@ -320,12 +349,13 @@ export const stop = (rt: { readonly dispose: () => void }) => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  for (const { name, source, check, output } of RAN) {
+  for (const { name, source, check, output, closed = 0 } of RAN) {
     it(
       name,
       async () => {
         const { dir, text } = await expectTyped(source);
         expect(text).not.toContain('rt.runPromise');
+        expect(text.split('await rt[globalThis.Symbol.asyncDispose]();')).toHaveLength(closed + 1);
         expect(await printed(dir, check)).toStrictEqual(output);
       },
       PIPELINE_TEST_TIMEOUT_MS,

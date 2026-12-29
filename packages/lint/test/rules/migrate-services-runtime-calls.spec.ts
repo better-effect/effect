@@ -13,12 +13,7 @@ const WIRED = "const rt = wire(layer, { onBuildFailure: 'keep' });";
 const FACTORY = "import { makeRuntime } from './runtime.ts';";
 const AT_MAKE: ExpectedReport = reportAt('autoManagedRuntime', 2, 12);
 
-const errorsOf = (query: string): string => `<{ errors: ErrorOf<${query}> | ErrorOf<typeof rt> }>`;
-
-const wrapped = (operand: string, line: number, spec = '', runOptions = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${operand}, await use(rt)))), {}${runOptions})`;
-
-const CALL_ERRORS = errorsOf('typeof effect');
+const CALL_ERRORS = '<{ errors: ErrorOf<typeof effect> | ErrorOf<typeof rt> }>';
 
 const captured = (operand: string, line: number, runOptions = '', spec = ''): string =>
   `run(((effect) => op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(effect, await use(rt)))))(${operand}), {}${runOptions})`;
@@ -65,7 +60,7 @@ const rewrites: readonly InvalidCase[] = [
     ],
     [
       'export const main = async () => {',
-      `  const exit = await ${wrapped('p', 4)};`,
+      `  const exit = await ${captured('p', 4)};`,
       "  if (exit.kind !== 'ok') throw causeOf(exit);",
       "  return exit.kind === 'ok' ? exit.value : 0;",
       '};',
@@ -74,7 +69,7 @@ const rewrites: readonly InvalidCase[] = [
   rewritten(
     '[RTC-02] a runPromiseExit whose exit nobody reads becomes a bare run',
     ['export const main = async () => {', '  await rt.runPromiseExit(p);', '};'],
-    ['export const main = async () => {', `  await ${wrapped('p', 4)};`, '};'],
+    ['export const main = async () => {', `  await ${captured('p', 4)};`, '};'],
   ),
   rewritten(
     '[RTC-03] the options of runPromise and of runPromiseExit become the third argument of run',
@@ -132,7 +127,7 @@ const rewrites: readonly InvalidCase[] = [
       FACTORY,
       'export const main = async () => {',
       '  const rt = makeRuntime();',
-      `  const exit = await ${wrapped('p', 5)};`,
+      `  const exit = await ${captured('p', 5)};`,
       '  await rt[Symbol.asyncDispose]();',
       "  return exit.kind === 'ok' ? exit.value : 0;",
       '};',
@@ -142,7 +137,7 @@ const rewrites: readonly InvalidCase[] = [
     '[RTC-17] a parameter with the name of the runtime is another value and stays',
     ['export const out = rt.runPromise(p);', 'export const other = (rt: Other) => rt.runFork(p);'],
     [
-      `export const out = ${wrapped('p', 3)}.then(unwrap);`,
+      `export const out = ${captured('p', 3)}.then(unwrap);`,
       'export const other = (rt: Other) => rt.runFork(p);',
     ],
   ),
@@ -152,10 +147,7 @@ const wrapperErrors: readonly InvalidCase[] = [
   rewritten(
     '[RTC-12] an operand that is a declared name gives the wrapper its errors and those of the runtime',
     ['const q = make();', 'export const out = rt.runPromise(q);'],
-    [
-      'const q = make();',
-      `export const out = ${wrapped('q', 4, errorsOf('typeof q'))}.then(unwrap);`,
-    ],
+    ['const q = make();', `export const out = ${captured('q', 4, '', CALL_ERRORS)}.then(unwrap);`],
   ),
   rewritten(
     '[RTC-37] a call of a declared function gives the wrapper the errors of what it returns',
@@ -184,12 +176,12 @@ const wrapperErrors: readonly InvalidCase[] = [
     ['const q = { load: make };', `export const out = ${captured("q.load('a')", 4)}.then(unwrap);`],
   ),
   rewritten(
-    '[RTC-41][regression] a file that declares its own ErrorOf keeps a wrapper without a spec',
+    '[RTC-41] a file that declares its own ErrorOf keeps a wrapper without a spec',
     ['const q = make();', 'type ErrorOf = string;', 'export const out = rt.runPromise(q);'],
     [
       'const q = make();',
       'type ErrorOf = string;',
-      `export const out = ${wrapped('q', 5)}.then(unwrap);`,
+      `export const out = ${captured('q', 5)}.then(unwrap);`,
     ],
   ),
 ];
