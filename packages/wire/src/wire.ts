@@ -443,7 +443,7 @@ function startBuild(
   };
 
   const running = new Map<string, Promise<void>>();
-  const starting = Promise.withResolvers<void>();
+  const starting = Promise.withResolvers<undefined>();
   const settled = (async (): Promise<void> => {
     await starting.promise;
     await Promise.all(running.values());
@@ -501,7 +501,7 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  starting.resolve();
+  starting.resolve(undefined);
   return started;
 }
 
@@ -614,18 +614,19 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   const begin = (starter: RunContext | undefined, held: boolean): Build => {
     let fresh: Build | undefined;
     startBuild(factories, buildSignal, starter, report, (started) => {
-      fresh = {
+      const build: Build = {
         ...started,
         eager: held,
         waiters: held ? 1 : 0,
         received: false,
         reported: false,
       };
-      current = fresh;
+      fresh = build;
+      current = build;
       lingering.push(
-        fresh.settled,
+        build.settled,
         (async (): Promise<void> => {
-          settle(fresh!, await fresh!.result);
+          settle(build, await build.result);
         })(),
       );
     });
@@ -688,10 +689,17 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const build = current;
     disposed = true;
     current = undefined;
-    const completion = Promise.withResolvers<void>();
+    const completion = Promise.withResolvers<undefined>();
     disposing = completion.promise;
-    const operation = build === undefined ? drain() : release(build);
-    void operation.then(completion.resolve, completion.reject);
+    await(async (): Promise<void> => {
+      try {
+        if (build === undefined) await drain();
+        else await release(build);
+        completion.resolve(undefined);
+      } catch (cause) {
+        completion.reject(cause);
+      }
+    })();
     return disposing;
   };
 
