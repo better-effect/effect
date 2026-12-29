@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T132955Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 30 of the #2812 research: reposts the G20, G26, G09 and G28 records unchanged for retention, records G02 pairs 238, 240, 242-243, 247-249, 255-257, 259 and 263, and posts the new group table. G02 and seven other groups stay open.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g26.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g28.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
