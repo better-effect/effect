@@ -77,6 +77,10 @@ function isEslintPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
+function isGlob(value: unknown): boolean {
+  return typeof value === 'string' && value !== '';
+}
+
 function configOf(
   plugin: ESLint.Plugin,
   glob: string,
@@ -167,10 +171,15 @@ export function moduleStateReport(
   const { plugin, glob, fix = false, files: named = [] } = options;
   const ignores = [...options.ignores];
   const root = path.resolve(options.root);
+  const listed: unknown = named;
+  if (!Array.isArray(listed)) return panic(new TypeError('files must be an array'));
   const files = named.map((file) => ({ file, target: path.resolve(root, file) }));
   return op<{ errors: ReportFailure }>('module-state-report')(async (ctx) => {
     if (files.length > 0 && !fix) {
       return ctx.fail(new ModuleStateReportError({ message: 'files are taken only with --fix' }));
+    }
+    if (!isGlob(glob)) {
+      return ctx.fail(new ModuleStateReportError({ message: 'glob must be a non-empty string' }));
     }
     const loaded = valueOf(ctx.fail, await loadPlugin(plugin));
     if (!isEslintPlugin(loaded)) {
