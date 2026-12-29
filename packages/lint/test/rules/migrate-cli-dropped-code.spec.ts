@@ -1,0 +1,137 @@
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase } from '../harness.ts';
+import { report, reportAt } from '../support/cases.ts';
+import { migrateCliRule } from '../../src/rules/migrate-cli.ts';
+
+const FILENAME = 'src/sample.ts';
+const COMMAND_IMPORT = "import { Command } from 'effect/cli';";
+const FLAG_IMPORT = "import { Command, Flag } from 'effect/cli';";
+const ARGUMENT_IMPORT = "import { Argument, Command } from 'effect/cli';";
+
+const lines = (...rows: string[]): string => rows.join('\n');
+
+const ship = (name: string, literal: string): string =>
+  `const ${name} = Command.make(${literal}, {}, () => {});`;
+
+function parent(list: string): string {
+  return `const app = Command.make('app').pipe(Command.withSubcommands(${list}));`;
+}
+
+const unsupported = (
+  name: string,
+  use: string,
+  code: string,
+  line?: number,
+  column?: number,
+): InvalidCase => ({
+  name,
+  code,
+  filename: FILENAME,
+  errors: [
+    line === undefined || column === undefined
+      ? report('fallbackCliTree', { use })
+      : reportAt('fallbackCliTree', line, column, { use }),
+  ],
+  output: null,
+});
+
+const invalid: readonly InvalidCase[] = [
+  unsupported(
+    '[migrate-cli][MCS-175] two children decoded as ship are rejected on the second reference',
+    'b',
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), ship('b', "'ship'"), parent('[a, b]')),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-176] the same child listed twice is rejected on the second reference',
+    'a',
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), parent('[a, a]')),
+    3,
+    67,
+  ),
+  unsupported(
+    '[migrate-cli][MCS-177] a hex escape that decodes to an earlier child name is rejected',
+    'b',
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), ship('b', "'sh\\x69p'"), parent('[a, b]')),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-178] a child named __proto__ is rejected before emission',
+    "'__proto__'",
+    lines(COMMAND_IMPORT, ship('bad', "'__proto__'"), parent('[bad]')),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-179] a flag named __proto__ is rejected before emission',
+    "'__proto__'",
+    lines(
+      FLAG_IMPORT,
+      "const bad = Flag.Boolean('__proto__');",
+      "const app = Command.make('app', { bad }, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-180] a positional named __proto__ is rejected before emission',
+    "'__proto__'",
+    lines(
+      ARGUMENT_IMPORT,
+      "const bad = Argument.String('__proto__');",
+      "const app = Command.make('app', { bad }, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-181] a config key __proto__ is rejected before emission',
+    "'__proto__'",
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.Boolean('color');",
+      "const app = Command.make('app', { ['__proto__']: color }, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-182] a boolean flag whose name starts with no- is rejected',
+    "'no-color'",
+    lines(
+      FLAG_IMPORT,
+      "const hidden = Flag.Boolean('no-color');",
+      "const app = Command.make('app', { hidden }, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-184] a data-first parent with its own handler and children keeps the tree',
+    'Command.withSubcommands',
+    lines(
+      COMMAND_IMPORT,
+      ship('child', "'child'"),
+      "const mid = Command.withSubcommands(Command.make('mid', {}, () => {}), [child]);",
+      parent('[mid]'),
+    ),
+    3,
+    13,
+  ),
+  unsupported(
+    '[migrate-cli][MCS-189] a data-first list that repeats a child is rejected on that reference',
+    'a',
+    lines(
+      COMMAND_IMPORT,
+      ship('a', "'ship'"),
+      "const app = Command.withSubcommands(Command.make('app'), [a, a]);",
+    ),
+    3,
+    63,
+  ),
+  unsupported(
+    '[migrate-cli][MCS-190] a sparse child list is rejected on the array',
+    '[a,,b]',
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), ship('b', "'dock'"), parent('[a,,b]')),
+  ),
+  unsupported(
+    '[migrate-cli][MCS-191] a spread child is rejected on the spread',
+    '...children',
+    lines(COMMAND_IMPORT, ship('a', "'ship'"), 'const children = [a];', parent('[...children]')),
+  ),
+];
+
+runRuleCases(
+  'migrate-cli',
+  migrateCliRule,
+  { valid: [], invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
