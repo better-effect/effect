@@ -14,7 +14,6 @@ import {
 } from './no-duplicate-error-name/reserved-names.ts';
 import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
 import { namedErrorImports, tagUses } from './no-duplicate-error-name/tag-classes.ts';
-import { messagesOf } from '../catalogue.ts';
 
 export type { DuplicateErrorNamePlatformNames };
 
@@ -70,9 +69,7 @@ export function duplicateErrorNameRule(): YagniRule {
         },
       ],
       docs: { description: 'Require every failure class to have its own name string.' },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
       const registries = createProgramRegistries<TagSite>();
       let registry = registries.forProgram(undefined);

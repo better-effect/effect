@@ -2,7 +2,6 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asRecord } from '../kit/ast.ts';
 import { coreNames } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -19,13 +18,9 @@ function noRawThrow(): YagniRule {
     },
     defaultOptions: [],
     createOnce: (context) => {
-      let names: CoreNames = new Map();
       return {
-        Program(program: Node): void {
-          names = coreNames(program);
-        },
         ThrowStatement(node: Node): void {
-          if (reportedThrow(asRecord(node), names)) return;
+          if (reportedThrow(asRecord(node), coreNames(context.sourceCode.ast))) return;
           context.report({ node, messageId: 'rawThrow' });
         },
       };
