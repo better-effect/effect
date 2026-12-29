@@ -7,7 +7,7 @@ import { execPath } from 'node:process';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { isRecord } from '@better-effect/kernel/guards';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const GATE_PACKAGE = 'typescript-7';
 const API_PACKAGE = 'typescript';
 const GATE_BIN = 'node_modules/typescript-7/bin/tsc';

@@ -12,3 +12,4 @@ export {
 } from './policies.ts';
 export type { ExponentialOptions, JitterRange } from './policies.ts';
 export type { Policy, PolicyInfo, RetryDelay, RetryOnError } from '@better-effect/kernel';
+export type { AttemptEvent, AttemptPosition } from './attempt.ts';
