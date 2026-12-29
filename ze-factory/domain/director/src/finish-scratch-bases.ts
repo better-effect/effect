@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { isString } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt, RUN_FILES } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
 import { scratchRootOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
@@ -19,9 +19,9 @@ interface OwnPlaces {
 }
 
 function recordedOf(line: string, own: OwnPlaces): readonly Recorded[] {
-  const parsed = parseJson(line);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
-  const { path, sha } = parsed.value;
+  const parsed = recordOfJSON(line);
+  if (parsed === undefined) return [];
+  const { path, sha } = parsed;
   if (!isString(path) || !isString(sha) || sha === '') return [];
   const safe = !path.split('/').includes('..') && !path.includes('//');
   return safe && (path === own.room || path.startsWith(own.root)) ? [{ path, sha }] : [];
