@@ -114,14 +114,18 @@ export function holdAirlocks(
   fixes: MechanicalFixes,
   airlocksDir: string,
   moduleFolder = AIRLOCK_DIR,
+  rootAirlocksDir?: string,
 ): {
   readonly fixes: MechanicalFixes;
   readonly lines: readonly string[];
 } {
+  const dirs = rootAirlocksDir === undefined ? [airlocksDir] : [airlocksDir, rootAirlocksDir];
   const resolvesIntoAirlocks = (target: string | undefined): boolean => {
     if (target === undefined) return false;
-    const path = relative(airlocksDir, target);
-    return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+    return dirs.some((dir) => {
+      const path = relative(dir, target);
+      return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+    });
   };
   const isHeld = (file: string): boolean => {
     const target = fixes.targets.get(file);

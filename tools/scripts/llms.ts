@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { docPagesOf, renderPageList } from './changed-lint-pages.ts';
 import type { DocPage } from './doc-pages-model.ts';
 import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api.ts';
+import type { ApiEntry } from './lint-api-types.ts';
 import { entryExports } from './lint-api-symbols.ts';
 import type { EntryExport } from './lint-api-symbols.ts';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';

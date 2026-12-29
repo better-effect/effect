@@ -7,13 +7,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
+import { ambientTypeRoot } from '@better-effect/tools-io/typescript-source';
 import { invokeExtractor } from './airlocks/api-report-io.ts';
 import { UNDOCUMENTED_MESSAGE_ID, docFailures } from './api-report-docs.ts';
 import type { UndocumentedMessage } from './api-report-docs.ts';
@@ -67,10 +67,6 @@ export const EXIT_USAGE = 2;
 const USAGE = `usage: node ${SCRIPT_PATH} <project> [${WRITE_FLAG}]`;
 const NODE_TYPES = 'node';
 const NEWLINE = /\r?\n/;
-
-const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
 
 export type ReportStatus = 'unchanged' | 'written' | 'changed' | 'missing' | 'failed';
 
@@ -179,7 +175,7 @@ function analysisOptions(subject: Subject): Readonly<Record<string, unknown>> {
   return {
     ...API_REPORT_COMPILER_OPTIONS,
     types: [NODE_TYPES],
-    typeRoots: [AMBIENT_TYPE_ROOT],
+    typeRoots: [ambientTypeRoot(import.meta.url)],
     paths: dependencyPaths(projectRoot),
   };
 }
