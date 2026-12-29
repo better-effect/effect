@@ -163,7 +163,7 @@ function consumersOf(
 }
 
 export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): FactoryConsumers {
-  const fn = enclosingFunction(slot.node);
+  const fn = isReturnedValue(slot.node) ? enclosingFunction(slot.node) : undefined;
   if (fn === undefined) return NO_CONSUMERS;
   const factory = factoryOf(fn);
   if (factory === undefined) return NO_CONSUMERS;
