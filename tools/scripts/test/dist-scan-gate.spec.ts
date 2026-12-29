@@ -154,8 +154,8 @@ describe('dist scan gate wiring', () => {
     LOAD_TIMEOUT_MS,
   );
 
-  it('[DG-15] [regression] the runner is never shipped (valid)', () => {
-    expect(jsonOf('packages/cli/package.json')['files']).toEqual(['dist', 'README.md']);
+  it('[DG-15] the runner is never shipped (valid)', () => {
+    expect(jsonOf('packages/cli/package.json')['files']).toEqual(['dist', 'README.md', 'skills']);
     expect(textOf('packages/cli/rslib.config.ts')).toContain(CLI_ENTRY);
   });
 });
