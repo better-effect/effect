@@ -96,7 +96,36 @@ function isExported(reference: NodeRecord): boolean {
   return type === 'ExportSpecifier' || type === 'ExportDefaultDeclaration';
 }
 
-function consumerOf(reference: NodeRecord): FactoryConsumers {
+export function isReturnedValue(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  return (
+    parent?.['type'] === 'ReturnStatement' ||
+    (parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === node)
+  );
+}
+
+function forwardedConsumers(
+  sourceCode: SourceCode,
+  returned: NodeRecord,
+  visited: Set<NodeRecord>,
+): FactoryConsumers {
+  const fn = isReturnedValue(returned) ? enclosingFunction(returned) : undefined;
+  const factory = fn === undefined ? undefined : factoryOf(fn);
+  if (factory === undefined || visited.has(factory.id)) return NO_CONSUMERS;
+  visited.add(factory.id);
+  const consumers = consumersOf(sourceCode, factory, visited);
+  return {
+    holders: consumers.flatMap((consumer) => consumer.holders),
+    findings: consumers.flatMap((consumer) => consumer.findings),
+    blocked: true,
+  };
+}
+
+function consumerOf(
+  sourceCode: SourceCode,
+  reference: NodeRecord,
+  visited: Set<NodeRecord>,
+): FactoryConsumers {
   const callee = slotOf(reference);
   const call = parentOf(callee.node);
   if (callee.branched || call?.['type'] !== 'CallExpression' || call['callee'] !== callee.node) {
@@ -105,9 +134,29 @@ function consumerOf(reference: NodeRecord): FactoryConsumers {
   const { node, branched } = slotOf(call);
   const id = heldId(node);
   const isWrapped = callee.node !== reference;
-  return id === undefined
-    ? { holders: [], findings: directMemberFindings(call), blocked: true }
-    : { holders: [id], findings: [], blocked: isWrapped || branched || !isSoleDeclaration(id) };
+  if (id !== undefined) {
+    return {
+      holders: [id],
+      findings: [],
+      blocked: isWrapped || branched || !isSoleDeclaration(id),
+    };
+  }
+  const forwarded = forwardedConsumers(sourceCode, node, visited);
+  return {
+    holders: forwarded.holders,
+    findings: [...directMemberFindings(call), ...forwarded.findings],
+    blocked: true,
+  };
+}
+
+function consumersOf(
+  sourceCode: SourceCode,
+  factory: Factory,
+  visited: Set<NodeRecord>,
+): readonly FactoryConsumers[] {
+  return referencesOf(sourceCode, factory.declaration, factory.id)
+    .filter((reference) => !isExported(reference))
+    .map((reference) => consumerOf(sourceCode, reference, visited));
 }
 
 export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): FactoryConsumers {
@@ -115,9 +164,7 @@ export function factoryConsumers(sourceCode: SourceCode, slot: ValueSlot): Facto
   if (fn === undefined) return NO_CONSUMERS;
   const factory = factoryOf(fn);
   if (factory === undefined) return NO_CONSUMERS;
-  const consumers = referencesOf(sourceCode, factory.declaration, factory.id)
-    .filter((reference) => !isExported(reference))
-    .map(consumerOf);
+  const consumers = consumersOf(sourceCode, factory, new Set([factory.id]));
   const isProved = !slot.branched && !factory.branched && alwaysReturns(fn, slot.node);
   return {
     holders: consumers.flatMap((consumer) => consumer.holders),
