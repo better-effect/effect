@@ -213,7 +213,7 @@ describe('cli/templates-sql-package-source', () => {
     }
   });
 
-  it('[SQF-948-2-1] [regression] package sources with LF produce the generated template text', async () => {
+  it('[SQF-948-2-1] package sources with LF produce the generated template text', async () => {
     expect(await textWithLineEnd('\n')).toBe(
       sqlTemplate('sql-failures').text({ importStyle: 'packages', extension: '.ts' }),
     );

@@ -463,26 +463,11 @@ const scenarios: readonly Scenario[] = [
     commitSent: true,
   },
   {
-    id: 'SQ-71',
-    title: '[regression] a missing commitSent leaves a lost connection classified normally',
-    thrown: { code: 'ESOCKET' },
-    wanted: { name: 'ConnectionFailed', code: 'ESOCKET' },
-    regression: true,
-  },
-  {
     id: 'SQ-72',
     title: 'a throwing commitSent getter does not change another failure',
     thrown: { code: 'ELOGIN' },
     wanted: { name: 'DatabaseError', code: 'ELOGIN' },
     commitSent: true,
-  },
-  {
-    id: 'SQ-73',
-    title: '[regression] a true commitSent value makes a lost connection unknown',
-    thrown: { code: 'ECONNCLOSED' },
-    wanted: { name: 'CommitOutcomeUnknown', code: 'ECONNCLOSED' },
-    commitSent: true,
-    regression: true,
   },
   ...(['2627', '2601'] as const).flatMap((number, index) => {
     const names = [
@@ -697,7 +682,7 @@ describe('sql-pg/classify-mssql', () => {
     });
   });
 
-  it('[SQ-71] [regression] missing and unusable commitSent values mean not sent', () => {
+  it('[SQ-71] missing and unusable commitSent values mean not sent', () => {
     const thrown = { code: 'ESOCKET' };
     const invalid = (value: string | number): ClassifyOptions =>
       new Proxy<ClassifyOptions>(
@@ -739,7 +724,7 @@ describe('sql-pg/classify-mssql', () => {
     });
   });
 
-  it('[SQ-73] [regression] a changing commitSent option is read once and its first value decides', () => {
+  it('[SQ-73] a changing commitSent option is read once and its first value decides', () => {
     let reads = 0;
     const options = Object.defineProperty({}, 'commitSent', {
       get() {
