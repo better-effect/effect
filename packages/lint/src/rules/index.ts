@@ -54,6 +54,7 @@ import { noIoOutsideOpRule } from './no-io-outside-op.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
+import { noManualCauseRule } from './no-manual-cause.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
@@ -160,6 +161,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
+  'no-manual-cause': noManualCauseRule,
   'no-manual-release': noManualReleaseRule,
   'no-mixed-breakers': noMixedBreakersRule,
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
