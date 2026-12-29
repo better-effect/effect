@@ -3,6 +3,7 @@ import { DEFAULT_ATTEMPT, DEFAULT_RANDOM, DEFAULT_SIGNAL } from '../defaults.ts'
 import { panic } from '../panic.ts';
 import { settleSync } from '../settle-sync.ts';
 import type { Clock, RunContext } from '../types.ts';
+import type { Cancellation } from './cancellation.ts';
 
 export interface ResolvedContext extends RunContext {
   readonly signal: AbortSignal;
@@ -43,7 +44,10 @@ export function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-export function linkAbort(parent: AbortSignal | undefined, child: AbortController): () => void {
+export function linkAbort(
+  parent: AbortSignal | undefined,
+  child: Pick<Cancellation, 'abort'>,
+): () => void {
   if (parent === undefined) {
     return () => undefined;
   }
