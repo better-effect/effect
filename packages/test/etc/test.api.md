@@ -30,7 +30,7 @@ export { fakeClock }
 export { FakeClockOptions }
 
 // @public
-export const fakeDeps: <D extends object>(scripted?: FakeDepsInput<NoInfer<D>>) => D;
+export function fakeDeps<D extends object>(scripted?: FakeDepsInput<NoInfer<D>>): D;
 
 // @public
 export type FakeDepsInput<D> = {

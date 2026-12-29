@@ -12,4 +12,21 @@ export declare class Unimplemented extends Unimplemented_base<{
 
 ## Examples
 
-No examples yet.
+The message names the member and the fix:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { Unimplemented, fakeDeps } from '@better-effect/test';
+
+interface ClockDeps {
+  readonly clock: { readonly today: () => string };
+}
+
+const deps = fakeDeps<ClockDeps>();
+
+assert.throws(() => deps.clock.today(), Unimplemented);
+assert.throws(() => deps.clock.today(), {
+  path: 'clock.today',
+  message: 'clock.today is not scripted. Fix: add clock.today to the object passed to fakeDeps',
+});
+```
