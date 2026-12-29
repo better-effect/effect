@@ -1,5 +1,6 @@
 export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
   'packages/cache/src/index.ts',
+  'packages/config/src/index.ts',
   'packages/core/src/index.ts',
   'packages/kernel/src/index.ts',
   'packages/kernel/src/internal/index.ts',
