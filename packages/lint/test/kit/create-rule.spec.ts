@@ -230,8 +230,17 @@ describe('rule messages and defaults', () => {
       meta: { type: 'problem', messages },
       createOnce: () => ({}),
     });
+    const empty: Record<string, string> = {};
+    const emptyRule = defineYagniRule<[], never>({
+      name: 'no-effect-import',
+      meta: { type: 'problem', messages: empty },
+      createOnce: () => ({}),
+    });
 
     expect(rule.meta?.messages).toBe(messages);
+    expect(rule.meta?.messages).toStrictEqual({ effectImport: 'custom message' });
+    expect(emptyRule.meta?.messages).toBe(empty);
+    expect(emptyRule.meta?.messages).toStrictEqual({});
   });
 
   it('[CR-4640-3] an unknown rule without messages throws a RuleNameError @DL-427', () => {
