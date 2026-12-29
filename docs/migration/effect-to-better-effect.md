@@ -246,7 +246,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Effect.runCallback` | @better-effect/core | fallback | low | il |  |
 | `Effect.runCallbackWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runFork` | @better-effect/core | exact | high | MG-01 | DV-01 |
-| `Effect.runForkWith` | @better-effect/core | fallback | low | il |  |
+| `Effect.runForkWith` | @better-effect/core | fallback | low | IL |  |
 | `Effect.runPromise` | @better-effect/core | exact | high | MG-01 | DV-01, DV-03 |
 | `Effect.runPromiseExit` | @better-effect/core | exact | high | MG-01 | DV-01, DV-02, DV-03 |
 | `Effect.runPromiseExitWith` | @better-effect/core | fallback | low | il |  |

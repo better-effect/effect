@@ -3,18 +3,17 @@
 The id of the migration group that a mapping entry belongs to.
 
 ```dts
-export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'il';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 ```
 
 ## Examples
 
 ```ts
 import { strict as assert } from 'node:assert';
-import { MAPPING } from '@better-effect/lint';
 import type { GroupID } from '@better-effect/lint';
 
-const group: GroupID = 'il';
-const entries = MAPPING.filter((entry) => entry.group === group);
+const groups: readonly GroupID[] = ['MG-5', 'TL-1', 'IL'];
+const numbered = groups.filter((group) => group !== 'IL');
 
-assert.ok(entries.length > 0);
+assert.deepEqual(numbered, ['MG-5', 'TL-1']);
 ```

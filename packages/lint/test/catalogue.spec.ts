@@ -66,7 +66,9 @@ describe('catalogue rows', () => {
       severity: 'warn',
       needs: 'syntax',
       fix: 'fix',
-      engine: 'l1',
+      engine: 'L1',
+      presets: ['recommended', 'strict', 'migrate-from-effect'],
+      host: ['oxlint'],
       docRow: 'lint-and-tooling-plan §3.2d #61',
       status: 'built',
     });
