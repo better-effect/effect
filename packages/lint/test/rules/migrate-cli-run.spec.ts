@@ -197,6 +197,39 @@ const invalid: InvalidCase[] = [
       'await runCli(app({}));',
     ),
   },
+  {
+    name: '[migrate-cli][MC-21] a local NodeServices layer is kept as deps',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      'const NodeServices = { layer: Own };',
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      RUN_IMPORT,
+      'const NodeServices = { layer: Own };',
+      ...appOut(VERSIONED),
+      'await runCli(app(NodeServices.layer));',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-21] an unbound Effect.provide keeps the tree',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      CLI_IMPORT,
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(Effect.provide(AppLayer), NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('fallbackCliTree', { use: 'Effect.provide' })],
+    output: null,
+  },
   ...importForms.map(importCase),
 ];
 

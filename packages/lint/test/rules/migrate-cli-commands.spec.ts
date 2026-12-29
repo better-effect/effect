@@ -396,6 +396,28 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[migrate-cli][MC-21] a file-level flag is used and deleted when an inner scope binds the same name',
+    code: lines(
+      FLAG_IMPORT,
+      "const verbose = Flag.Boolean('verbose');",
+      'function other() {',
+      '  const verbose = 1;',
+      '}',
+      "const app = Command.make('app', { verbose }, ({ verbose }) => { start(verbose); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'function other() {',
+      '  const verbose = 1;',
+      '}',
+      'const appHandler = ({ verbose }: { readonly verbose: boolean }) => { start(verbose); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(appHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
     name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
     code: lines(
       FLAG_IMPORT,
