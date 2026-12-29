@@ -34,9 +34,9 @@ const NESTED_TRIES = Object.freeze({
 });
 const RETRY_FIELDS = ['database.times', 'database.policy('];
 const RETRY_CONSTANTS = [
-  'AIRLOCK_RETRY_BASE_MS',
+  'AIRLOCK_RETRY_BASE',
   'AIRLOCK_RETRY_FACTOR',
-  'AIRLOCK_RETRY_MAX_DELAY_MS',
+  'AIRLOCK_RETRY_MAX_DELAY',
   'AIRLOCK_RETRY_TIMES',
 ];
 const RETRY_RULES = [

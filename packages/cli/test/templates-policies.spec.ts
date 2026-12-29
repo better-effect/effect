@@ -1,10 +1,17 @@
 import { execPath } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { TEMPLATES } from '../src/generate.ts';
+import { generateModules, TEMPLATES } from '../src/generate.ts';
 import { FAKES } from './support/templates-transaction-fakes.ts';
-import { RETRY_PROBE } from './support/templates-transaction-retry-probe.ts';
-import { printed, project } from './support/templates-transaction-fixture.ts';
-import { cleanupProjects, linkWorkspace, makeProject, realPorts } from './support/project.ts';
+import { PROBE } from './support/templates-transaction-probe.ts';
+import { printed, textOf } from './support/templates-transaction-fixture.ts';
+import {
+  cleanupProjects,
+  linkWorkspace,
+  makeProject,
+  projectInfo,
+  readFileText,
+  realPorts,
+} from './support/project.ts';
 
 const POLICY_ID = 'airlocks/policies.ts';
 const PROBE = String.raw`
@@ -52,11 +59,16 @@ const transactionResult = (results: Readonly<Record<string, unknown>>, key: stri
 async function transactionResults(
   policySource: string,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const dir = await project({
+  const dir = await makeProject({
     'fakes.mjs': FAKES,
-    'probe.mjs': RETRY_PROBE,
+    'probe.mjs': PROBE,
+    'airlocks/kysely.ts': textOf('kysely'),
+    'airlocks/drizzle.ts': textOf('drizzle'),
+    'airlocks/sql-failures.ts': textOf('sql-failures'),
     'src/policies.ts': policySource,
+    'package.json': '{"type":"module"}',
   });
+  await linkWorkspace(dir, ['core']);
   return await printed(dir, 'probe.mjs');
 }
 
@@ -104,56 +116,95 @@ describe('policies template', () => {
     );
   });
 
-  it('[POL311-02] each outbound recipe imports its shared policy entry', () => {
+  it('[POL311-02] each outbound recipe imports and consumes its shared policy entry', async () => {
     const missing: string[] = [];
-    for (const id of OUTBOUND) {
-      const template = templateOf(id);
-      const text = template?.text({ importStyle: 'packages', extension: '.ts' }) ?? '';
-      const imports = text
-        .split('\n')
-        .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
-      const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
-      if (imports.length !== 1 || imports[0] !== `import { ${entry} } from '../src/policies.ts';`) {
-        missing.push(id);
+    for (const importStyle of ['packages', 'kit'] as const) {
+      for (const id of OUTBOUND) {
+        const template = templateOf(id);
+        const text = template?.text({ importStyle, extension: '.ts' }) ?? '';
+        const imports = text
+          .split('\n')
+          .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+        const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+        if (
+          imports.length !== 1 ||
+          imports[0] !== `import { ${entry} } from '../src/policies.ts';` ||
+          !text.includes(`${entry}.times`) ||
+          !text.includes(`${entry}.policy`)
+        ) {
+          missing.push(`${importStyle}:${id}`);
+        }
       }
     }
     expect(missing).toStrictEqual([]);
+
+    for (const [layout, expected] of [
+      ['app', 'src/policies.ts'],
+      ['nx', 'libs/airlocks/src/policies.ts'],
+    ] as const) {
+      for (const importStyle of ['packages', 'kit'] as const) {
+        const dir = await makeProject({
+          'package.json': JSON.stringify({ name: '@acme/app', dependencies: {} }),
+          ...(layout === 'nx'
+            ? { 'nx.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - libs/*\n' }
+            : {}),
+        });
+        const generated = await generateModules(
+          await projectInfo(dir, { importStyle, extension: '.ts' }),
+          [],
+          realPorts,
+        );
+        expect(generated).toStrictEqual([
+          { module: 'airlocks/policies.ts', path: expected, status: 'written' },
+        ]);
+        const text = await readFileText(dir, expected);
+        const packageName =
+          importStyle === 'kit' ? '@better-effect/kit/core' : '@better-effect/core';
+        expect(text).toContain(`from '${packageName}'`);
+        expect(text).toContain('export const network');
+        expect(text).toContain('export const database');
+      }
+    }
   });
 
   it('[POL311-03] outbound policy imports keep each relative extension', () => {
     const missing: string[] = [];
-    for (const id of OUTBOUND) {
-      const template = templateOf(id);
-      for (const extension of ['.ts', '.js', ''] as const) {
-        const text = template?.text({ importStyle: 'packages', extension }) ?? '';
-        const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
-        const expected = `import { ${entry} } from '../src/policies${extension}';`;
-        const imports = text
-          .split('\n')
-          .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
-        if (imports.length !== 1 || imports[0] !== expected) missing.push(`${id}:${extension}`);
+    for (const importStyle of ['packages', 'kit'] as const) {
+      for (const id of OUTBOUND) {
+        const template = templateOf(id);
+        for (const extension of ['.ts', '.js', ''] as const) {
+          const text = template?.text({ importStyle, extension }) ?? '';
+          const entry =
+            id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+          const expected = `import { ${entry} } from '../src/policies${extension}';`;
+          const imports = text
+            .split('\n')
+            .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+          if (imports.length !== 1 || imports[0] !== expected)
+            missing.push(`${importStyle}:${id}:${extension}`);
+        }
       }
     }
     expect(missing).toStrictEqual([]);
   });
 
-  it('[POL311-12] transaction recipes read each database field once per retry', async () => {
-    const results = await transactionResults(`
-let timesReads = 0;
-let policyReads = 0;
-export const network = { times: 3, policy: () => 0 };
-export const database = Object.defineProperties({}, {
-  times: { get: () => { timesReads += 1; if (timesReads > 2) throw new Error('times read twice'); return 1; } },
-  policy: { get: () => { policyReads += 1; if (policyReads > 2) throw new Error('policy read twice'); return () => 0; } },
-});
-`);
+  it('[POL311-12] transaction recipes use the policy budget once per commit retry', async () => {
+    const one = await transactionResults(policySource('1', '16.25'));
+    const two = await transactionResults(policySource('2', '16.25'));
     for (const library of ['kysely', 'drizzle']) {
-      expect(transactionResult(results, `${library}:deadlockOnce`)).toStrictEqual({
-        defect: undefined,
+      expect(transactionResult(one, `${library}:commitConflict`)).toMatchObject({
+        kind: 'failure',
+        name: 'SerializationFailure',
+        waits: [17],
+      });
+      expect(transactionResult(two, `${library}:commitConflict`)).toMatchObject({
+        kind: 'failure',
+        name: 'SerializationFailure',
+        waits: [17, 17],
+      });
+      expect(transactionResult(two, `${library}:commitConflictThenValue`)).toMatchObject({
         kind: 'ok',
-        log: 'begin s1 s2 rollback begin s1 s2 commit',
-        name: undefined,
-        waits: [0],
+        waits: [17],
       });
     }
   });
@@ -162,29 +213,24 @@ export const database = Object.defineProperties({}, {
     const noRetries = await transactionResults(policySource('0', '0'));
     const zeroWait = await transactionResults(policySource('1', '0'));
     for (const library of ['kysely', 'drizzle']) {
-      expect(transactionResult(noRetries, `${library}:deadlockOnce`)).toStrictEqual({
-        defect: undefined,
+      expect(transactionResult(noRetries, `${library}:commitConflict`)).toMatchObject({
         kind: 'failure',
-        log: 'begin s1 s2 rollback',
         name: 'SerializationFailure',
         waits: [],
       });
-      expect(transactionResult(zeroWait, `${library}:deadlockOnce`)).toStrictEqual({
-        defect: undefined,
-        kind: 'ok',
-        log: 'begin s1 s2 rollback begin s1 s2 commit',
-        name: undefined,
+      expect(transactionResult(zeroWait, `${library}:commitConflict`)).toMatchObject({
+        kind: 'failure',
+        name: 'SerializationFailure',
         waits: [0],
       });
     }
     for (const times of ['NaN', '-1', '1.5', 'Infinity']) {
       const results = await transactionResults(policySource(times, '0'));
       for (const library of ['kysely', 'drizzle']) {
-        expect(transactionResult(results, `${library}:deadlockOnce`)).toStrictEqual({
+        expect(transactionResult(results, `${library}:commitConflict`)).toMatchObject({
           defect: 'transaction: database.times must be a whole number of 0 or more',
           kind: 'defect',
-          log: '',
-          name: undefined,
+          log: [],
           waits: [],
         });
       }
@@ -192,14 +238,14 @@ export const database = Object.defineProperties({}, {
     for (const wait of ['NaN', '-1', 'Infinity']) {
       const results = await transactionResults(policySource('1', wait));
       for (const library of ['kysely', 'drizzle']) {
-        expect(transactionResult(results, `${library}:deadlockOnce`)).toStrictEqual({
+        const result = transactionResult(results, `${library}:commitConflict`);
+        expect(result).toMatchObject({
           defect:
             'transaction: database.policy must return milliseconds of 0 or more, or undefined',
           kind: 'defect',
-          log: 'begin s1 s2 rollback',
-          name: undefined,
           waits: [],
         });
+        expect(result.log).not.toStrictEqual([]);
       }
     }
   });

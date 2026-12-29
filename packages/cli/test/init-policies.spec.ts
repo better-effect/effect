@@ -79,10 +79,12 @@ async function dependencyCase(path: string, style: Style, restart: boolean): Pro
     expect(await valueOfOp(upgrade(settings(style, true), found.ports))).not.toBe(0);
     expect(record(found).notes.join('\n')).toContain('boom in codemod');
     expect(dependenciesOf(worldJSON(found, 'package.json'))[name]).toBeUndefined();
-    found.files.set(
-      target,
-      (found.files.get(target) ?? '').replaceAll("'", '"').replaceAll(';', ''),
-    );
+    expect(found.execCalls.some((call) => call.args.includes(target))).toBe(true);
+    const changed = (found.files.get(target) ?? '')
+      .replaceAll("'", '"')
+      .replaceAll(';', '')
+      .replaceAll('\n', '\r\n');
+    found.files.set(target, changed);
     found.execCalls.length = 0;
   }
   const bytes = found.files.get(target);
@@ -103,44 +105,62 @@ async function dependencyCase(path: string, style: Style, restart: boolean): Pro
 
 describe('init policies', () => {
   it('[POL311-04] writes policies during init when no recipe imports it', async () => {
-    const world = formatterWorld([], []);
-    const stages = fakeStages(
-      [],
-      { findings: 0 },
-      {
-        codemodChanged: [],
-        generated: [],
-        install: INSTALLED,
-      },
-    );
-    await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports));
-    expect(world.writes.filter((path) => path === POLICY_PATH)).toStrictEqual([POLICY_PATH]);
-    expect(world.files.has(POLICY_PATH)).toBe(true);
+    for (const [path, expected] of [
+      [APP, 'src/policies.ts'],
+      [LIBRARY, 'libs/airlocks/src/policies.ts'],
+    ] as const) {
+      const world = cleanProject(path);
+      const stages = fakeStages(
+        [],
+        { findings: 0 },
+        { codemodChanged: [], generated: [], install: INSTALLED },
+      );
+      const result = await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports));
+      const target = `${CWD}/${path}`;
+      const report = worldJSON(world, 'be-migration/report.json');
+      expect(result).toBe(0);
+      expect(world.files.get(target)).toContain('export const network');
+      expect(world.files.get(target)).toContain('export const database');
+      expect(world.writes.filter((written) => written === target)).toStrictEqual([target]);
+      expect(record(world).notes).toContain(`init: policies = ${expected} (written)`);
+      expect(report).toMatchObject({ generated: { policies: expected } });
+      expect(report).toHaveProperty('generated.airlocks', []);
+      expect(report).toHaveProperty('generated.helpers', []);
+      expect(world.files.get(`${CWD}/be-migration/report.md`)).toContain(`Policies: ${expected}`);
+    }
   });
 
   it('[POL311-05] leaves a concurrent creator file unchanged', async () => {
-    const world = formatterWorld([], []);
-    const bytes = 'export const mine = true;\r\n';
-    const fs = {
-      ...world.ports.fs,
-      createText: async (path: string, text: string) => {
-        if (path !== POLICY_PATH) return world.ports.fs.writeText(path, text);
-        world.files.set(path, bytes);
-        return Promise.reject(Object.assign(new Error('exists'), { code: 'EEXIST' }));
-      },
-    };
-    const stages = fakeStages(
-      [],
-      { findings: 0 },
-      {
-        codemodChanged: [],
-        generated: [],
-        install: INSTALLED,
-      },
-    );
-    await valueOfOp(upgrade({ ...FAKE_BASE, stages }, { ...world.ports, fs }));
-    expect(world.files.get(POLICY_PATH)).toBe(bytes);
-    expect(record(world).notes).toContain('init: policies = src/policies.ts (present)');
+    for (const [path, expected] of [
+      [APP, 'src/policies.ts'],
+      [LIBRARY, 'libs/airlocks/src/policies.ts'],
+    ] as const) {
+      const world = cleanProject(path);
+      const target = `${CWD}/${path}`;
+      const bytes = 'export const mine = true;\r\n';
+      const fs = {
+        ...world.ports.fs,
+        createText: async (created: string, text: string) => {
+          if (created !== target) return world.ports.fs.writeText(created, text);
+          world.files.set(created, bytes);
+          return Promise.reject(Object.assign(new Error('exists'), { code: 'EEXIST' }));
+        },
+      };
+      const stages = fakeStages(
+        [],
+        { findings: 0 },
+        { codemodChanged: [], generated: [], install: INSTALLED },
+      );
+      expect(await valueOfOp(upgrade({ ...FAKE_BASE, stages }, { ...world.ports, fs }))).toBe(0);
+      expect(world.files.get(target)).toBe(bytes);
+      expect(record(world).notes).toContain(`init: policies = ${expected} (present)`);
+      const report = worldJSON(world, 'be-migration/report.json');
+      expect(report).not.toHaveProperty('generated.policies');
+      expect(report).toHaveProperty('generated.airlocks', []);
+      expect(report).toHaveProperty('generated.helpers', []);
+      expect(world.files.get(`${CWD}/be-migration/report.md`)).not.toContain('Policies:');
+      expect(world.writes.filter((written) => written === target)).toStrictEqual([]);
+    }
   });
 
   it('[POL311-06] an unreadable target stops init without creating the file', async () => {
@@ -176,7 +196,8 @@ describe('init policies', () => {
           install: INSTALLED,
         },
       ),
-      init: async () => Promise.resolve({ detections: [], lines: ['from test'] }),
+      init: async () =>
+        Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: ['from test'] }),
     };
     expect(await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports))).toBe(0);
     expect(record(world).notes).toContain('from test');
@@ -195,7 +216,14 @@ describe('init policies', () => {
           install: INSTALLED,
         },
       ),
-      init: async () => Promise.resolve({ detections: [], lines: [], policiesFile: LIBRARY }),
+      init: async () =>
+        Promise.resolve({
+          detections: [],
+          airlocks: [],
+          changedFiles: [],
+          lines: [],
+          policiesFile: LIBRARY,
+        }),
     };
     expect(await valueOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports))).not.toBe(0);
     expect(record(world).notes.join('\n')).toContain('Airlock placement changed during init');
@@ -400,7 +428,6 @@ describe('init policies', () => {
   it('[POL311-28] a failed manifest rename can resume with the original policy', async () => {
     const world = cleanProject(LIBRARY);
     const target = `${CWD}/${LIBRARY}`;
-    seedPolicy(world, LIBRARY, 'kit');
     const manifest = `${CWD}/package.json`;
     const fs = {
       ...world.ports.fs,
@@ -413,6 +440,7 @@ describe('init policies', () => {
     expect(record(world).notes.join('\n')).toContain('manifest busy');
     const bytes = world.files.get(target);
     expect(bytes).toContain('export const network');
+    expect(dependenciesOf(worldJSON(world, 'package.json'))['@better-effect/kit']).toBeUndefined();
     expect(await valueOfOp(upgrade(settings('kit'), world.ports))).toBe(0);
     expect(dependenciesOf(worldJSON(world, 'package.json'))['@better-effect/kit']).toBe(
       RELEASE_VERSIONS['@better-effect/kit'],

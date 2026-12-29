@@ -92,15 +92,11 @@ const FAKE_FILES: Readonly<Record<string, string>> = {
   [`${CWD}/src/repaired.ts`]: 'export const r = 1;\n',
   [`${CWD}/src/keep.ts`]: 'export const k = 1;\n',
   [`${CWD}/src/migrated/log.ts`]: 'export const l = 1;\n',
-  [`${CWD}/src/policies.ts`]: 'export const network = {} as const;\n',
 };
 
 const ALL_CHANGES: StageChoices = {
   codemodChanged: ['src/index.ts'],
-  generated: [
-    { module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' },
-    { module: 'airlocks/policies.ts', path: 'src/policies.ts', status: 'written' },
-  ],
+  generated: [{ module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' }],
   repairChanged: ['src/repaired.ts'],
 };
 

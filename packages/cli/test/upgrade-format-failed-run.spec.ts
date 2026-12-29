@@ -29,10 +29,7 @@ afterAll(cleanupProjects);
 
 const FAILING_CHOICES: StageChoices = {
   codemodChanged: ['src/index.ts'],
-  generated: [
-    { module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' },
-    { module: 'airlocks/policies.ts', path: 'src/policies.ts', status: 'written' },
-  ],
+  generated: [{ module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' }],
   install: INSTALL_FAILED,
 };
 
@@ -45,7 +42,6 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
   it('[upgrade-format-failrun] [regression] formats the written files, then upgrade.json after it was written', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) }, w.ports),
     );
