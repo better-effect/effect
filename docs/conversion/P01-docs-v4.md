@@ -1096,7 +1096,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 | `PubSub.bounded` | new-in-be | `topic<Event>({ capacity: 256 })` (`overflow: 'wait'` default) | N-C10-02; option names assumed; aligned to API ledger packages/effect/PubSub#bounded (R-B) |
 | `PubSub.dropping` | new-in-be | `topic<Event>({ capacity: 256, overflow: 'drop' })` | N-C10-02; aligned to API ledger packages/effect/PubSub#dropping (R-B) |
 | `PubSub.sliding` | new-in-be | `topic<Event>({ capacity: 256, overflow: 'slide' })` | N-C10-02; aligned to API ledger packages/effect/PubSub#sliding (R-B) |
-| `PubSub.unbounded` | open | same with `capacity: Infinity` | Q-P01-04 (unbounded buffers) |
+| `PubSub.unbounded` | new-in-be | `topic<Event>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
 | `PubSub.publish` | new-in-be | `const delivered = await t.publish(event, signal)` | aligned to API ledger packages/effect/PubSub#publish (R-B) |
 | `PubSub.publishAll` | new-in-be | `for (const e of events) await t.publish(e, signal)` | aligned to API ledger packages/effect/PubSub#publishAll (R-B) |
 | `PubSub.subscribe` | new-in-be | `using sub = t.subscribe()` then `for await (const e of sub) …` | N-C10-02; AsyncIterable + AsyncDisposable; aligned to API ledger packages/effect/PubSub#subscribe (R-B) |
@@ -1123,7 +1123,7 @@ for await (const msg of sub) { /* … */ }
 ```
 
 - `PubSub.bounded / dropping / sliding` → `topic({ capacity, overflow: "block" | "drop-newest" | "drop-oldest" })` (option names assumed)
-- `PubSub.unbounded` → Q-P01-04
+- `PubSub.unbounded` → `topic<Event>(capacity)`; always bounded (DL-109)
 - `PubSub.publish / publishAll` → `t.publish(v)`; loop for many
 - `PubSub.subscribe` (scoped) → `await using sub = t.subscribe()`; subscribers only see messages published after subscribing, same as upstream
 - `PubSub.take / takeAll` → `for await`, `sub.receive`, `sub.drain()`
@@ -1139,7 +1139,7 @@ If a typed emitter is all you need:
 ## Notes and gaps
 
 - Resolves the first-pass open question (channel vs broadcast): N-C10-02 `topic`.
-- OPEN (Q-P01-04): are unbounded buffers (`PubSub.unbounded`, `Queue.unbounded`) offered at all, or refused by design?
+- Decided (Q-P01-04, DL-109): unbounded buffers (`PubSub.unbounded`, `Queue.unbounded`) are refused by design.
 
 ---
 <!-- file: web/content/docs/v4/concurrency/queue.mdx.md -->
@@ -1175,7 +1175,7 @@ Target: better-effect page "Coordination primitives" (`@better-effect/sync`), se
 | `Queue.bounded` | package | `@better-effect/sync` `channel({ capacity })` |  |
 | `Queue.dropping` | package | `channel({ capacity, mode: "dropping" })` |  |
 | `Queue.sliding` | package | `channel({ capacity, mode: "sliding" })` |  |
-| `Queue.unbounded` | open | `channel({ capacity: Infinity })` | Q-P01-04 |
+| `Queue.unbounded` | package | `channel<Job>(capacity)` | Always bounded (DL-109); the migration writes a large capacity |
 | `Queue.offer` | package | `ch.send(value)` (Op; abortable wait) |  |
 | `Queue.offerAll` | package | `for (const job of jobs) await ch.send(job, signal)` | aligned to API ledger packages/effect/Queue#offerAll (R-B) |
 | `Queue.take` | package | `ch.receive` |  |
@@ -1222,8 +1222,8 @@ For a work queue with a concurrency limit in one process:
 ## Notes and gaps
 
 - Resolves the first-pass batch-receive question via N-C08-05 `batch`; no `receiveMany` method.
-- OPEN (Q-P01-04): unbounded channels, offered (`capacity: Infinity`) or refused?
-- Q-C10-03 covers typed failure on a channel.
+- Decided (Q-P01-04, DL-109): unbounded channels are refused.
+- Q-C10-03 is decided: channels only close, with no typed failure (DL-103).
 
 ---
 <!-- file: web/content/docs/v4/concurrency/semaphore.mdx.md -->
@@ -1276,7 +1276,7 @@ await use(sem.with(task, { permits: 2 }));          // released on success, fail
 - `Semaphore.make(n)` → `semaphore(n)`; `withPermits(k)(op)` → `sem.with(op, { permits: k })`; `Semaphore.take` → `await using` permit
 - A one-permit semaphore is a mutex: `semaphore(1)`
 - `Effect.withLogSpan` → `traced("loadUser", op)` (spans, not log spans); `Effect.log` → app logger dep, Q-C09-06
-- Partitioned permits → N-C10-01; resize → Q-C11-06
+- Partitioned permits → N-C10-01; resize → `sem.resize(n)` (DL-172(3))
 
 ## Use these instead
 
