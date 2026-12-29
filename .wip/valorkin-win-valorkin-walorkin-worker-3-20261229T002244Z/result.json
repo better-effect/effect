@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T002244Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "actualize-the-plan",
+  "summary": "The director's offline lockfile update failed, so the conflict with main is not cleared and no RED work was done. My edits are undone; the director reports that the files hold the text of the last commit. To clear the conflict later: remove the branch's lint-api entries from package.json, pnpm-lock.yaml and tools/tsconfig.lib.json.",
+  "cause": "environment: pnpm install --lockfile-only --offline --ignore-scripts fails with ERR_PNPM_NO_OFFLINE_META for vite in ~/.cache/pnpm/v11/metadata-full/ (an earlier run: the same for @astrojs/vite-plugin-astro). A person fills the metadata mirror on this machine, for example with one online pnpm install, then the item runs again.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/write-the-backbone.md",
+        "missing": "No step says what to do when the director's offline lockfile update fails for a package that the change does not add."
+      }
+    ]
+  }
+}
