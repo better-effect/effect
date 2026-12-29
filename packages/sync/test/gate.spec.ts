@@ -2,6 +2,8 @@ import { getEventListeners } from 'node:events';
 import { promiseHooks } from 'node:v8';
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { airlock } from '../../kernel/src/airlock.ts';
+import { run } from '../../kernel/src/run.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { flush, onAbort } from '../../kernel/test/support/ops.ts';
 import { countAbortAdds } from '../../kernel/test/support/probes.ts';
@@ -244,12 +246,10 @@ describe('sync/gate', () => {
     };
     const latch = gate();
     const reason = new Error('first signal');
-    const pending = latch.wait(options);
-    const state = settledProbe(pending);
-    const outcome = pending.then(
-      () => ({ status: 'resolved' as const }),
-      (error: unknown) => ({ status: 'rejected' as const, reason: error }),
+    const pending = run(
+      airlock<unknown>({ classify: (error) => error })(async () => latch.wait(options)),
     );
+    const state = settledProbe(pending);
     expect(reads).toBe(1);
     expect(getEventListeners(firstController.signal, 'abort')).toHaveLength(1);
     expect(getEventListeners(secondController.signal, 'abort')).toHaveLength(0);
@@ -262,7 +262,7 @@ describe('sync/gate', () => {
     ]);
 
     firstController.abort(reason);
-    expect(await outcome).toStrictEqual({ status: 'rejected', reason });
+    expect(await pending).toStrictEqual({ kind: 'failure', error: reason });
     expect([reads, getEventListeners(firstController.signal, 'abort').length]).toStrictEqual([
       1, 0,
     ]);
