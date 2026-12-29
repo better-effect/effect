@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T120221Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 28, no code: #5572 read back and G06 closed with a replacement record. G14, G15, G17, G22, G25, G08, G13 and G07 reposted unchanged for retention. New table. Open: G02, G03, G08, G10, G11, G14, G18, G19.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g25.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g07.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
