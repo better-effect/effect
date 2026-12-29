@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261229T174221Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "dispute-a-frozen-test",
+  "summary": "Main conflicts with the branch inside the frozen spec ze-factory-no-tool-scripts.spec.ts. GREEN may not resolve it, so the item goes back to RED for a re-baseline. No file changed and nothing pushed.",
+  "verification": "Read inputs/main-conflicts.md, both main-side copies and both worktree files: main added LINT_RULES_GROUP and [ZNS-11] where the branch added GENERATED_PATHS_GROUP and [ZNS-4074-1]. Read the branch hunks in inputs/diff.patch and green-never-edits-frozen-paths.md: *.spec.ts is frozen. No behavior or public interface was changed or compared by a run: no file was edited and no test or build was run.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "dispute",
+      "bodyFile": "bodies/dispute.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "green",
+      "to": "red",
+      "row": "green-dispute"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/commands/merge-main.md",
+      "ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md",
+      "ai-sdlc/common-knowledge/gates/gates.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
