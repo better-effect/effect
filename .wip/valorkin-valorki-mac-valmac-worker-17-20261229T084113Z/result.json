@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-17@20261229T084113Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "The gate would fail on current recipes. Request nine content repairs and track #376 for kit imports, #4597 for shared id-length and #2090 for the obsolete main template. Keep #385 in plan with the reproducible probe and all criteria intact.",
+  "cause": "Current CLI output and published examples fail the required checks. #385 excludes content changes, and its mandatory check cannot pass while those errors remain. The internal config also lacks the required id-length setting.",
+  "verification": "Read #385, #245, #384, #376, #4597, #511 and #524, plus G8, D1, the docs-ci targets, scanner, templates, kit exports and lint settings. inputs/plan-base-check.txt exited 1 because the original issue lacks Base. inputs/changed-lint.txt was skipped. inputs/test-report-r1.md exited 0 but omitted the inventory. R2 exited 1 with temporary path and missing dependency artifacts. On bbfb54db23c71abb5ee6ddf2de6fa713900f8044 inputs/test-report-r3.md exited 1 (1 failed assertion). inputs/test-runs/r3-1-recipe-conformance-probe.spec.ts.log records 22 non-control files with lint errors in the 39-file lint sample, including four raw throw/generic error diagnostics on duration.ts. The short parameter triggered the proposed id-length setting, the valid control was clean and assigning op to number yielded TS2322. TS2307 on kit imports reflects the missing root export. This does not measure all lint variants or run pnpm check.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "recipes",
+      "title": "docs(recipes): make telemetry, time and random samples pass internal lint",
+      "bodyFile": "bodies/recipes.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "guide",
+      "title": "docs(agent-guide): make the outbound Postgres airlock example pass internal lint",
+      "bodyFile": "bodies/guide.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "filesystem",
+      "title": "fix(cli): bring the file-system recipe and its published copy into G8 compliance",
+      "bodyFile": "bodies/filesystem.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "http",
+      "title": "fix(cli): make the generated HTTP client recipe pass internal lint",
+      "bodyFile": "bodies/http.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "lambda",
+      "title": "fix(cli): make the generated Lambda handler pass internal lint",
+      "bodyFile": "bodies/lambda.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "sql",
+      "title": "fix(cli): make the generated SQL failure classifier comply with the airlock boundary",
+      "bodyFile": "bodies/sql.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "transactions",
+      "title": "fix(cli): bring the Kysely and Drizzle transaction recipes into G8 compliance",
+      "bodyFile": "bodies/transactions.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "migrated",
+      "title": "fix(cli): make the generated src/migrated helpers pass internal lint",
+      "bodyFile": "bodies/migrated.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "file-issue",
+      "id": "layout",
+      "title": "fix(cli): remove the empty object type finding in generated app wiring",
+      "bodyFile": "bodies/layout.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ],
+      "parent": 385
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/blockers.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 376
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 4597
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 2090
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "recipes"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "guide"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "filesystem"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "http"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "lambda"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "sql"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "transactions"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "migrated"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "layout"
+      }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/migration.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}

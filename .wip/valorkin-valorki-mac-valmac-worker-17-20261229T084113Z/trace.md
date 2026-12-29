@@ -1,0 +1,6 @@
+TRACE worker=valorkin/valorki-mac/valmac-worker-17 model=gpt-6.3-astra run=valorkin/valorki-mac/valmac-worker-17@20261229T084113Z outcome=blocked off-path=0 tokens=4069755 tokens-in=134575 tokens-cached=3921443 tokens-out=13737 cost=3.1790 price=2026-12-24 usage=reported issue=385 stage=plan round=1 harness=codex stage-since=unknown claimed=2026-12-29T08:41:20Z ended=2026-12-29T08:55:50Z agent-s=343 gates-s=0 heavy-wait-s=2 class=model-reported gate=none
+read: common-knowledge/places/decision-log.md common-knowledge/planning/plan-sections.md common-knowledge/pipeline/5w1h.md repository/knowledge/planning.md repository/knowledge/migration.md common-knowledge/questions/follow-up-work.md common-knowledge/tracker/labels.md
+steps: claim-an-item:79,in-plan:792
+self-check: no worktree
+cause: Current CLI output and published examples fail the required checks. #385 excludes content changes, and its mandatory check cannot pass while those errors remain. The internal config also lacks the required id-length setting.
+summary: The gate would fail on current recipes. Request nine content repairs and track #376 for kit imports, #4597 for shared id-length and #2090 for the obsolete main template. Keep #385 in plan with the reproducible probe and all criteria intact.
