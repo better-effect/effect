@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { samplesOfPage } from '../../doc-samples/test/support/doc-sample-guide.ts';
+import type { DocSample } from '../../doc-samples/test/support/doc-sample-guide.ts';
+import { CHECK_TIMEOUT_MS, checkedSamples } from './support/checked-samples.ts';
 import { parsedText } from './support/source-scan.ts';
 
 const PAGE = path.resolve(import.meta.dirname, '../../../../docs/recipes/time-and-random.md');
@@ -26,6 +28,21 @@ const EXAMPLES: readonly (readonly [string, string, string])[] = [
 ];
 
 const REFUSED_IN_SAMPLES: readonly string[] = ['Date.now', 'Math.random', 'seeded', 'Temporal'];
+
+const UNREPAIRED: DocSample = {
+  page: 'unrepaired.md',
+  line: 1,
+  code: `import { op } from '@better-effect/core';
+
+type Delay = { readonly ms: number };
+
+export const wait = op('wait')(async ({ sleep }) => sleep(5));
+export const draw = op('draw')(async ({ random }) => [random()]);
+export const delay: Delay = { ms: 5 };
+`,
+  mode: 'run',
+  expectedExit: 0,
+};
 
 function page(): string {
   if (!readdirSync(path.dirname(PAGE)).includes(path.basename(PAGE))) return '';
@@ -104,4 +121,30 @@ describe('the time and random page', () => {
       expect(REFUSED_IN_SAMPLES.filter((name) => sample.code.includes(name))).toStrictEqual([]);
     }
   });
+
+  it(
+    '[TAR-5530-1] the three samples compile with the built packages and pass both lint hosts of the repository',
+    () => {
+      const { samples } = samplesOfPage(PAGE, page());
+      expect(samples).toHaveLength(EXAMPLES.length);
+      expect(checkedSamples(samples)).toStrictEqual({ typeErrors: '', findings: [] });
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[TAR-5530-2] [regression] a type literal alias, a dropped signal, an async body with no await and a sleep under 50 ms are reported',
+    () => {
+      expect(checkedSamples([UNREPAIRED])).toStrictEqual({
+        typeErrors: '',
+        findings: [
+          'sample-0000.ts:3 @typescript-eslint/consistent-type-definitions',
+          'sample-0000.ts:5 @better-effect/forward-signal',
+          'sample-0000.ts:6 @typescript-eslint/require-await',
+          'oxlint @better-effect(no-suspicious-duration)',
+        ],
+      });
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });
