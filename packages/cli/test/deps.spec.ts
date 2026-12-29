@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
-import type { DepSource } from '../src/deps.ts';
+import type { DepSource } from '../src/deps-types.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -23,6 +23,7 @@ const RELEASE_PACKAGE_NAMES = [
   '@better-effect/test',
   '@better-effect/kit',
   '@better-effect/schema',
+  '@better-effect/sync',
 ] as const;
 const REGISTRY: DepSource = { kind: 'registry' };
 

@@ -1,7 +1,7 @@
 import { parseConfigFileTextToJson } from 'typescript';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DependencyOutcome } from '../src/deps.ts';
+import type { DependencyOutcome } from '../src/deps-types.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckResult, ToolingChange } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
