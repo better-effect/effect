@@ -336,7 +336,7 @@ Package fate: see package summary
 | `hasUnsafe` | const | `new-in-be` | `tasks.has(key)` | N-C09-02; one accessor |
 | `has` | const | `new-in-be` | `tasks.has(key)` | N-C09-02 |
 | `remove` | const | `new-in-be` | `tasks.abort(key, reason)` | N-C09-02 |
-| `clear` | const | `new-in-be` | `tasks.abortAll(reason)` | N-C09-02 |
+| `clear` | const | `new-in-be` | `tasks.abort(reason)` | N-C09-02 |
 | `run` | const | `new-in-be` | `tasks.run(key, op, { ifBusy: 'replace' \| 'skip' })` | N-C09-02 |
 | `runtime` | const | `not-needed` | `(key, op) => tasks.run(key, op)` closure | No runtime to capture |
 | `runtimePromise` | const | `not-needed` | `(key, op) => tasks.run(key, op)` and `await` the returned handle | Same |
@@ -361,7 +361,7 @@ A `Map` of fibers with a fork attached. Proposed as `taskMap`, minus the six way
 ## Notes and gaps
 
 - Gap: per-key background work (one poller per tenant, one upload per file id, restart on reconfigure) has no home in G2.
-- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abortAll()`, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
+- Proposal N-C09-02: `taskMap<K>(s)` in `@better-effect/sync`, built on a scope: `run(key, op, { ifBusy })`, `abort(key)`, `abort(reason)` for all children, `has(key)`, `get(key)`, `size`, `whenEmpty(signal)`. Uses a platform `Map`, so keys follow `Map` identity; callers with structured keys pass a string.
 - Sketch (example only): `const pollers = taskMap<string>(s); pollers.run(tenantId, pollTenant(tenantId)); pollers.abort(tenantId);`
 - No sync/async method pairs: every accessor is a plain synchronous method because there is no effect wrapper to avoid.
 
@@ -1063,9 +1063,9 @@ Package fate: see package summary
 Graph theory is a fine subject. It has its own libraries, and they have maintainers who think about graphs all day.
 
 - Nothing to install: `Map<Id, Set<Id>>` plus ES2025 set methods and iterator helpers, for small graphs
-- [graphology](https://www.npmjs.com/package/graphology): graph data structure (directed, undirected, mixed, attributes). Fits because: plain synchronous objects with JSON import/export; nothing to adapt to `Op`.
-- [graphology-library](https://www.npmjs.com/package/graphology-library): algorithm collection for graphology (shortest paths, components, traversal, DAG utilities). Fits because: pure functions over the graph; call them inside an op and check `signal` in long loops.
-- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): small graph structure with topological sort, cycles, components, Dijkstra. Fits because: compact, MIT, good for dependency-graph style problems.
+- [@dagrejs/graphlib](https://www.npmjs.com/package/@dagrejs/graphlib): the default of the migration; a graph structure with topological sort, cycles, components, shortest paths and a spanning tree. Fits because: plain synchronous objects, no dependencies, MIT.
+- A helper of your own in `src/migrated/` for an algorithm that graphlib lacks, such as A-star or maximum flow. Fits because: a pure function over the graph; call it inside an op and check `signal` in long loops.
+- [ngraph.graph](https://www.npmjs.com/package/ngraph.graph): graph data structure only. Fits because: small, BSD-3-Clause; the algorithms come from other packages or your own helpers.
 
 ## Notes and gaps
 

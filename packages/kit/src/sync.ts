@@ -1,2 +1,29 @@
-export { GATE_DEFAULTS, gate } from '@better-effect/sync';
-export type { Gate, GateOptions, GateWaitOptions } from '@better-effect/sync';
+export {
+  CHANNEL_DEFAULTS,
+  DEFAULT_IF_BUSY,
+  GATE_DEFAULTS,
+  channel,
+  gate,
+  taskMap,
+  taskSlot,
+} from '@better-effect/sync';
+export type {
+  Channel,
+  ChannelOptions,
+  CloseOptions,
+  Gate,
+  GateOptions,
+  GateWaitOptions,
+  HandOff,
+  Item,
+  Overflow,
+  ReceiveOptions,
+  Receiver,
+  SendOptions,
+  Sender,
+  TaskMap,
+  TaskRunOptions,
+  TaskSlot,
+  TryReceiveAllOptions,
+  WhenEmptyOptions,
+} from '@better-effect/sync';

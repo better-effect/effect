@@ -5,7 +5,7 @@ This guide is for an agent or a person who has run the codemod and now has to fi
 ## workflow
 
 1. Start from a clean git tree with a lockfile and a Node that satisfies the project's engines; otherwise the run stops with exit code 6.
-2. Run `better-effect upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
+2. Run `better-effect upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It also writes `src/deps.ts`, `src/config.ts` and `src/ops/` for each app and keeps files that exist. It never asks a question.
 3. Run `better-effect check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the presets migrate-from-effect and strict run while a file still imports Effect; only the rules of strict run on code without Effect; the migrate-from-effect rules are listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
 4. Fix the findings, then repeat step 3 until it is clean. Run the tests again.
 
@@ -827,7 +827,7 @@ The run of `scenario()` gives this log: `ok:42`, `err:not-found`
 
 Promise APIs and the airlock. A call that returns a promise and may throw anything goes through an airlock: `airlock({ classify })` gives you a function that wraps a call into an op. `classify` turns whatever was thrown into one typed error. The call gets the run's own abort signal, so cancelling the run reaches the library. An airlock retries a failure whose class declares `readonly transient = true`; `retryOnError: false` turns that off, which a database client keeps (preserved behaviour SP-09, SP-12), and migrated calls carry it. When the retries run out, the airlock returns the last classified failure through the typed channel, so `recover` can handle it. When a site has no mapper at all, widen to the generated `UnknownFailure` (fallback F2).
 
-The `recommended` and `migrate-from-effect` presets accept an airlock in any file. The `strict` preset asks for a border folder: put the airlock in `airlocks/`, export the op from there and import it where it is used. For another layout, set `airlockDirs` of `airlock-at-edges`.
+The `recommended` and `migrate-from-effect` presets accept an airlock in any file. The `strict` preset asks for a border folder: put the airlock in `airlocks/`, export the op from there and import it where it is used. For another layout, set `airlockDirs` of `airlock-at-edges`. In a monorepo, `upgrade` puts generated airlocks in the workspace library named by `init: airlocks`; set `"better-effect".init.layout` to `single-app` to keep them in `airlocks/`. A project that runs `strict` in its own lint config adds that library folder to `airlockDirs`.
 
 For file reads, glob listings and paths from outside input, use the recipe in [File-system airlocks](file-system-airlocks.md).
 

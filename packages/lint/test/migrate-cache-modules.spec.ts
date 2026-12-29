@@ -16,7 +16,7 @@ const KEY_VALUE = 'k';
 const KEY_MODULE = 'migrate-cache/memo-call.ts';
 const MODULE_LINE_LIMIT = 400;
 
-const ENTRY_EXPORTS: readonly string[] = [KEY_NAME, 'migrateCacheRule'];
+const ENTRY_EXPORTS: readonly string[] = ['migrateCacheRule'];
 
 const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'migrate-cache/cache-file.ts': [
@@ -83,13 +83,12 @@ function declaredVariables(file: string, text: string): readonly string[] {
 }
 
 describe('lint/migrate-cache-modules', () => {
-  it('[MC-01] [regression] the entry keeps its two runtime exports (valid)', async () => {
+  it('[MC-01] the entry keeps only the rule runtime export (valid)', async () => {
     const entry = await load(ENTRY_NAME);
     expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
-    expect(entry[KEY_NAME]).toBe(KEY_VALUE);
   });
 
-  it('[MC-02] each module exports its own names and the entry passes the key name on (valid)', async () => {
+  it('[MC-02] each module keeps its names and the key stays private to its module (valid)', async () => {
     expect(missingModules()).toStrictEqual([]);
     const entry = await load(ENTRY_NAME);
     expect(Object.keys(entry).toSorted()).toStrictEqual([...ENTRY_EXPORTS].toSorted());
@@ -99,9 +98,9 @@ describe('lint/migrate-cache-modules', () => {
       );
     }
     const keyModule = await load(KEY_MODULE);
-    expect(entry[KEY_NAME]).toBe(keyModule[KEY_NAME]);
+    expect(keyModule[KEY_NAME]).toBe(KEY_VALUE);
     const text = readFileSync(ENTRY_PATH, 'utf8');
-    expect(relativeTargets(ENTRY_PATH, text)).toContain(rulePath(KEY_MODULE));
+    expect(relativeTargets(ENTRY_PATH, text)).not.toContain(rulePath(KEY_MODULE));
     expect(declaredVariables(ENTRY_PATH, text)).not.toContain(KEY_NAME);
   });
 

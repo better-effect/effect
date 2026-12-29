@@ -60,8 +60,8 @@ const valid: ValidCase[] = [
     code: withHead('const note = "Schema.TaggedStruct(\'A\', {})"; // Schema.TaggedUnion({})'),
   },
   {
-    name: '[TSU-32] [regression] a computed read and a destructured member are not resolved @DL-118',
-    code: withHead("const A = Schema['TaggedStruct']('A', {});", 'const { TaggedUnion } = Schema;'),
+    name: '[TSU-32] [regression] a destructured member is not resolved @DL-118',
+    code: withHead('const { TaggedUnion } = Schema;'),
   },
   {
     name: '[TSU-33] [regression] a union with no members @DL-118',
@@ -84,6 +84,11 @@ const imports: InvalidCase[] = [
     '[TSU-36] a namespace import of effect/Schema @DL-118',
     lines("import * as S from 'effect/Schema';", "const Dot = S.TaggedStruct('Dot', {});"),
     lines("import * as S from 'effect/Schema';", KIND_DOT),
+  ),
+  rewritten(
+    '[CME-29] a computed read with a literal key @DL-118',
+    withHead("const A = Schema['TaggedStruct']('A', {});"),
+    withHead("const A = z.object({ kind: z.literal('A') });"),
   ),
 ];
 

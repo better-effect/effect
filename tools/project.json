@@ -269,8 +269,6 @@
         "{projectRoot}/scripts/test/runtime-smoke.spec.ts",
         "{projectRoot}/scripts/test/dist-scan-gate*",
         "{projectRoot}/scripts/test/tested-reuse*",
-        "{projectRoot}/scripts/test/toolchain-pins*",
-        "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
         "{projectRoot}/scripts/test/support/release-versions-tree.ts",
         "{projectRoot}/scripts/test/support/runtime-smoke-fixtures.ts",
@@ -278,7 +276,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/sync-package scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/sync-package scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse",
         "cwd": "tools"
       }
     },
@@ -340,7 +338,6 @@
         "toolsBase",
         "toolsShared",
         "toolsRepo",
-        "{projectRoot}/scripts/docs-samples.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
@@ -348,22 +345,18 @@
         "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/test/package-exports*",
         "{projectRoot}/scripts/test/doc-pages*",
-        "{projectRoot}/scripts/test/docs-samples*",
         "{projectRoot}/scripts/test/migration-guide*",
         "{projectRoot}/scripts/test/render-migration-guide*",
         "{projectRoot}/scripts/test/dns-recipe*",
         "{projectRoot}/scripts/test/datagram-socket-recipe*",
         "{projectRoot}/scripts/test/geolocation-recipe*",
         "{projectRoot}/scripts/test/support/migration-guide.ts",
-        "{projectRoot}/scripts/doc-sample*.ts",
-        "{projectRoot}/scripts/test/doc-sample*",
         "{projectRoot}/scripts/test/editor-tooling*",
-        "{projectRoot}/scripts/test/support/doc-sample-fixture.ts",
         "{workspaceRoot}/.vscode/extensions.json"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
@@ -625,7 +618,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/docs-samples.ts"
+        "command": "node packages/tools/doc-samples/src/docs-samples.ts --config tools/config/doc-samples/doc-samples.json"
       }
     },
     "doc-samples": {
@@ -633,7 +626,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/doc-sample-run.ts"
+        "command": "node packages/tools/doc-samples/src/doc-sample-run.ts --config tools/config/doc-samples/doc-samples.json"
       }
     },
     "docs-ci": {

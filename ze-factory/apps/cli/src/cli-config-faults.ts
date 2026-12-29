@@ -1,8 +1,7 @@
 import { isArray, isBoolean, isNumber } from '@better-effect/kernel/guards';
 import { FAULTS_OFF } from '@better-effect/zf-model';
 import type { FaultsConfig } from '@better-effect/zf-model';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 
 const KEY = 'faults';
 const WAITS_KEY = 'retryWaitsSeconds';

@@ -1,4 +1,4 @@
-import { wholeIn } from './cli-config-tuning.ts';
+import { wholeIn } from './cli-config-section.ts';
 
 const KEEP_KEY = 'keepPlacesMinutes';
 

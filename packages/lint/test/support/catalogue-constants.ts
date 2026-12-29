@@ -159,6 +159,7 @@ export const FAILURE_NAME_IDS: readonly string[] = [
 ];
 
 export const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-manual-cause': '#2705 and #2727',
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
@@ -177,6 +178,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
+  'no-race-with-sleep': 'D1 DL-465 and #2900',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',

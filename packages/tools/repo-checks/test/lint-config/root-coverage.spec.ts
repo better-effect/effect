@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import { CATALOGUE } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
 import type { LintHost } from '@better-effect/lint/internal';
@@ -36,7 +37,9 @@ const GROUP_B: readonly string[] = Object.freeze([
   'no-dynamic-span-name',
   'no-effect-import',
   'no-magic-option-values',
+  'no-manual-cause',
   'no-ok-flag-union',
+  'no-race-with-sleep',
   'no-runtime-sniffing',
   'no-top-level-await',
   'no-unbounded-capacity',
@@ -88,9 +91,6 @@ const MIGRATE_ESLINT: readonly string[] = Object.freeze([
   'migrate-gen',
   'migrate-promise-interop',
 ]);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const ruleName = (id: string): string => `${PLUGIN_PREFIX}/${id}`;
 

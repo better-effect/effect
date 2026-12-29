@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-manual-cause': {
+    manualCause: [
+      'This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed',
+      'call `causeOf({{result}})` from `@better-effect/core`',
+    ],
+  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
@@ -216,6 +222,16 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
+    ],
+  },
+  'no-race-with-sleep': {
+    raceWithSleep: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`",
+    ],
+    raceWithUnnamedDelay: [
+      '`{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`',
+      "Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`",
     ],
   },
   'bound-hard-deadlines': {
