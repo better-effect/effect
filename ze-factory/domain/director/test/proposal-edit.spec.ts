@@ -573,6 +573,60 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(called(refusing, 'commitStaged')).toBe(false);
   });
 
+  const PATCH = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new\n';
+  const RENAMES = ['Rename-only: guideUrl -> guideURL', 'Rename-only: oldName -> newName'];
+  const PATCH_GIT = { head: base, status: [' M pnpm-lock.yaml'] };
+
+  const commitsOf = (b: FinishBench): readonly unknown[] =>
+    b.git.calls.filter((c) => c.method === 'commitStaged').map((c) => c.args[1]);
+
+  async function proposed(extra: Readonly<Record<string, unknown>>, seed = seedOf()) {
+    const b = committing(await started(seed, { ...RESULT_BASE, change: { ...change, ...extra } }));
+    await runFinish(b);
+    return b;
+  }
+
+  it('[PRE-29] rename lines over an edited tree are committed once, after the subject and a blank line, in order (valid)', async () => {
+    const b = await proposed({ trailers: RENAMES });
+    expect(commitsOf(b)).toStrictEqual([
+      'Edit the parser\n\nRename-only: guideUrl -> guideURL\nRename-only: oldName -> newName',
+    ]);
+  });
+
+  it('[PRE-30] [regression] a change with no trailers is committed with the subject alone (valid)', async () => {
+    const b = await proposed({});
+    expect(commitsOf(b)).toStrictEqual(['Edit the parser']);
+  });
+
+  it('[PRE-31] the formatter line of a patch change stands alone after a blank line (valid)', async () => {
+    const b = await proposed(
+      { patch: PATCH, trailers: ['Formatter-only: true'] },
+      seedOf({ git: PATCH_GIT }),
+    );
+    expect(called(b, 'applyPatch')).toBe(true);
+    expect(commitsOf(b)).toStrictEqual(['Edit the parser\n\nFormatter-only: true']);
+  });
+
+  it('[PRE-32] [regression] a line that injects a header is refused by its field before any removal, patch, stage or commit (invalid, exceptional)', async () => {
+    const trailers = ['Rename-only: a -> b\nCo-authored-by: someone'];
+    const edited = await proposed({ remove: ['src/old.ts'], trailers });
+    const patched = await proposed({ patch: PATCH, trailers }, seedOf({ git: PATCH_GIT }));
+    for (const b of [edited, patched]) {
+      expect(said(b)).toContain('/change/trailers');
+      expect(called(b, 'removePaths')).toBe(false);
+      expect(called(b, 'applyPatch')).toBe(false);
+      expect(called(b, 'stagePaths')).toBe(false);
+      expect(called(b, 'commitStaged')).toBe(false);
+    }
+  });
+
+  it('[PRE-33] an empty list leaves the subject of an edit and of a patch as it is (valid)', async () => {
+    const edited = await proposed({ trailers: [] });
+    const patched = await proposed({ patch: PATCH, trailers: [] }, seedOf({ git: PATCH_GIT }));
+    expect(commitsOf(edited)).toStrictEqual(['Edit the parser']);
+    expect(commitsOf(patched)).toStrictEqual(['Edit the parser']);
+  });
+
   it('[PRE-13] the path rules refuse an empty list, a long list, odd entries and unsafe names, in this order, and accept plain files (valid, invalid)', () => {
     const plain = [{ path: 'src/a.ts', regular: true }];
     expect(editProblem(plain)).toBeUndefined();
