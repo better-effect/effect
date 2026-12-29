@@ -1,6 +1,7 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunContext, Work } from '@better-effect/core';
 import { cancellation, linkAbort } from '@better-effect/kernel/internal';
+import type { BackgroundOptions } from './background.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 import { errorReporter } from './error-reporter.ts';
@@ -127,7 +128,7 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
   : WireInputError<WireProblems<F>>;
 
 /**
- * The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, and a reporter for errors no run receives.
+ * The options of `wire`: a signal that aborts the build, what happens after a failed build, an eager start, a reporter for errors no run receives, and the options for detached work.
  * @see https://better-effect.dev/api/wire/WireOptions
  */
 export interface WireOptions {
@@ -135,6 +136,7 @@ export interface WireOptions {
   readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
   readonly onError?: ErrorReporter;
+  readonly background?: BackgroundOptions;
 }
 
 /**
@@ -148,11 +150,13 @@ export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'r
   });
 
 /**
- * An op that returns the built dependencies, and a handle that disposes them.
+ * An op that returns the built dependencies, and a handle that takes detached work and disposes them.
  * @see https://better-effect.dev/api/wire/Wiring
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
   readonly built: boolean;
+  readonly waitUntil: (work: Work) => void;
+  readonly shutdown: AbortSignal;
 }
 
 export const DISPOSED_MESSAGE = 'wire: disposed';

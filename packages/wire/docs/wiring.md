@@ -1,10 +1,12 @@
 # Wiring
 
-An op that returns the built dependencies, and a handle that disposes them.
+An op that returns the built dependencies, and a handle that takes detached work and disposes them.
 
 ```dts
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
     readonly built: boolean;
+    readonly waitUntil: (work: Work) => void;
+    readonly shutdown: AbortSignal;
 }
 ```
 

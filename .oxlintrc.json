@@ -463,6 +463,7 @@
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/wire/src/background.ts": ["BackgroundOptions"],
           "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
             "BadInputs",
@@ -988,6 +989,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
@@ -1446,6 +1448,7 @@
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
                 "BadInputs",
