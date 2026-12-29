@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T164254Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 41, retention only: reposts G21, G04, G19, G27, G11, G20, G26, G09, G28, G01 and G05 unchanged and posts the table that links the copies. No new pair read, no repository change. Next: the G03 replacement comment.",
+  "verification": "Retention only, no hand-off to review. Read inputs/issue.md (plan) and inputs/issue-comments.json (the 11 records, table batch 40 and the G03 progress c8192479779). The copies were typed from those bodies; no byte comparison ran. Sizes are estimates, not counted with sizeOf.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g21.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g04.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g19.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g27.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g26.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g28.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g01.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g05.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
