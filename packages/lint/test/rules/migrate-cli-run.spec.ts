@@ -230,6 +230,48 @@ const invalid: InvalidCase[] = [
     errors: [report('fallbackCliTree', { use: 'Effect.provide' })],
     output: null,
   },
+  {
+    name: '[migrate-cli][MC-05] [regression] a renamed NodeRuntime still runs the command',
+    code: lines(
+      "import { NodeRuntime as NR } from '@effect/platform-node';",
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(NR.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      RUN_IMPORT,
+      ...appOut(VERSIONED),
+      'await runCli(app({}));',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-05] [regression] a run statement inside an if block is rewritten',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      APP_IN,
+      'if (ready) {',
+      "  Command.run(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+      '}',
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      EFFECT_IMPORT,
+      CLI_IMPORT,
+      RUN_IMPORT,
+      ...appOut(VERSIONED),
+      'if (ready) {',
+      '  await runCli(app({}));',
+      '}',
+    ),
+  },
   ...importForms.map(importCase),
 ];
 
