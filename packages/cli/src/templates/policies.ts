@@ -14,6 +14,17 @@ const CONSTANTS: readonly string[] = Object.freeze([
 export const policiesImportOf = (placement: AirlockPlacement): PoliciesImport =>
   placement.kind === 'library' ? './policies' : '../src/policies';
 
+export const networkImports = (
+  options: Parameters<Template['text']>[0],
+  types: readonly string[],
+): readonly string[] => {
+  const { importStyle, extension, policiesImport = '../src/policies' } = options;
+  return [
+    ...importLines(importStyle, [{ from: 'core', values: ['NamedError', 'airlock', 'op'], types }]),
+    `import { network } from '${policiesImport}${extension}';`,
+  ];
+};
+
 export const policiesTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/policies.ts',
   text: ({ importStyle }) =>

@@ -1,5 +1,5 @@
 import type { Template } from '../generate.ts';
-import { importLines } from './imports.ts';
+import { networkImports } from './policies.ts';
 
 function moduleBody(): string {
   return String.raw`/** What every file-system failure carries: the call, its path, the code and the native error. */
@@ -197,12 +197,9 @@ export function resolveWithin(
 
 export const fsTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/fs.ts',
-  text: ({ importStyle, extension, policiesImport = '../src/policies' }) =>
+  text: (options) =>
     [
-      ...importLines(importStyle, [
-        { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Airlock', 'Op'] },
-      ]),
-      `import { network } from '${policiesImport}${extension}';`,
+      ...networkImports(options, ['Airlock', 'Op']),
       "import { glob, opendir, readFile, readlink, realpath } from 'node:fs/promises';",
       "import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';",
       '',

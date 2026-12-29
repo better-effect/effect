@@ -1,5 +1,5 @@
 import type { Template } from '../generate.ts';
-import { importLines } from './imports.ts';
+import { networkImports } from './policies.ts';
 
 function moduleBody(): string {
   return String.raw`export const TRANSIENT_STATUSES = [408, 429, 500, 502, 503, 504] as const;
@@ -219,13 +219,5 @@ export function send(
 
 export const httpTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/http.ts',
-  text: ({ importStyle, extension, policiesImport = '../src/policies' }) =>
-    [
-      ...importLines(importStyle, [
-        { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Op'] },
-      ]),
-      `import { network } from '${policiesImport}${extension}';`,
-      '',
-      moduleBody(),
-    ].join('\n'),
+  text: (options) => [...networkImports(options, ['Op']), '', moduleBody()].join('\n'),
 });
