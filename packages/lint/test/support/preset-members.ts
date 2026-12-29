@@ -136,6 +136,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-io-outside-op',
   'no-ok-flag-union',
   'no-repo-paths',
+  'no-generic-airlock',
   'no-unchecked-path',
   'airlock-needs-library-call',
 ];
