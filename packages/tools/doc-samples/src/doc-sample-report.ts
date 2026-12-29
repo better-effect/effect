@@ -6,7 +6,9 @@ import {
 } from './doc-sample-model.ts';
 import type { DocSample, DocSampleReport, SampleProblem, SampleRun } from './doc-sample-model.ts';
 
-const TSC_LINE = /^(sample-\d+\.ts)\((\d+),(\d+)\): error (TS\d+): (.*)$/u;
+const TSC_LINE: Readonly<RegExp> = Object.freeze(
+  /^(sample-\d+\.ts)\((\d+),(\d+)\): error (TS\d+): (.*)$/u,
+);
 const MS_PER_SECOND = 1000;
 const INDEX_DIGITS = 4;
 
@@ -20,10 +22,8 @@ const setupProblem = (message: string): SampleProblem => ({
   message,
 });
 
-function compareText(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
+const compareText = (left: string, right: string): number =>
+  Number(left > right) - Number(left < right);
 
 function tscProblem(line: string, samples: readonly DocSample[]): SampleProblem | undefined {
   if (line === '' || /^\s/u.test(line)) return undefined;
