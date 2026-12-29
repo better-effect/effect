@@ -320,6 +320,69 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   ),
+  unsupported(
+    '[migrate-cli][MC-17] a computed Command make keeps the tree',
+    "Command['make']",
+    lines(CLI_IMPORT, "const app = Command['make']('app', {}, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a computed Command make beside a supported command keeps the tree',
+    "Command['make']",
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      "const other = Command['make']('other', {}, () => {});",
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a Command.make alias keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'const make = Command.make;', "const app = make('app', {}, () => {});"),
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a Command.make alias beside a supported command keeps the tree',
+    'Command.make',
+    lines(
+      CLI_IMPORT,
+      'const make = Command.make;',
+      "const other = Command.make('other', {}, () => {});",
+      "const app = make('app', {}, () => {});",
+    ),
+    2,
+    14,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] an assignment to a command keeps the tree',
+    'app',
+    lines(CLI_IMPORT, "const app = Command.make('app', {}, () => {});", 'app = other;'),
+    3,
+    1,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a void read of a command keeps the tree',
+    'app',
+    lines(CLI_IMPORT, "const app = Command.make('app', {}, () => {});", 'void app;'),
+    3,
+    6,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] a constructor read of a command keeps the tree',
+    'app',
+    lines(CLI_IMPORT, "const app = Command.make('app', {}, () => {});", 'new app();'),
+    3,
+    5,
+  ),
+  unsupported(
+    '[migrate-cli][MC-17] an exported typeof of a command keeps the tree',
+    'app',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', {}, () => {});",
+      'export type App = typeof app;',
+    ),
+    3,
+    26,
+  ),
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
