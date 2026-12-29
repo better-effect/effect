@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-2@20261229T031005Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 4: one critical finding and four notes. The round 3 finding is fixed in the plan. The new batches of 12 pairs push the group comments past the 200,000-byte input cut, so the last review cannot check criterion 5. The fix is a size budget and a repost rule.",
+  "verification": "Request against plan: #2812 asks for a cause, a lint rule and a dedup for each clone group; the plan reopens the incomplete groups and defines done per pair, but its evidence does not stay readable until the close. Read: the plan body in inputs/issue.md, the verdicts, answers and AC REWORD in inputs/issue-comments.json (169339 bytes), inputs/markers.txt. inputs/plan-base-check.txt: exit code 0, no listed file changed in a way that the plan must follow. inputs/changed-lint.txt: not run, no file to read. Code read for the finding: cutJSONList and newestThatFit in ze-factory/domain/work-order/src/input-cut.ts, INPUT_FILE_LIMIT in input-bounds.ts, gatherIssue in gather-reads.ts, endFiles in ze-factory/domain/director/src/wip-end.ts. Also read: outcome-rules.ts, the plan-verify row of transition-rows.ts, both sides of the pairs 316 and 816, and the message of no-shared-copy.ts on origin/main 0f638ac3. No test or probe was run in this round.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/routes/in-green-by-kind-of-plan.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/limits.md",
+      "ai-sdlc/common-knowledge/review/reviews.md"
+    ],
+    "offPath": []
+  }
+}
