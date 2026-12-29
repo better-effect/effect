@@ -24,6 +24,7 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { initStage } from './init-stage.ts';
+import type { InitOutcome } from './init-stage.ts';
 import { reportStage } from './report-stage.ts';
 import {
   StageFailure,
@@ -129,11 +130,13 @@ function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>
   }
 }
 
-const depsStage = (run: Run, project: ProjectInfo, ownDeps: readonly string[]): Op<DepsResult> =>
+const depsStage = (run: Run, project: ProjectInfo, init: InitOutcome): Op<DepsResult> =>
   op('depsStage')(async (ctx): Promise<DepsResult> => {
     const { cwd, ports, options } = run;
     beginStage(run, 'deps');
+    const { ownDeps, policies } = init;
     const layoutDeps = new Set(ownDeps);
+    if (policies?.status === 'written') layoutDeps.add(policies.path);
     const changed = await ctx.use(
       usedImports(
         cwd,
@@ -143,7 +146,7 @@ const depsStage = (run: Run, project: ProjectInfo, ownDeps: readonly string[]): 
     );
     const used = [
       ...changed,
-      ...(await ctx.use(undeclaredImports(project, ownDeps, changed, ports))),
+      ...(await ctx.use(undeclaredImports(project, ownDeps, changed, ports, policies?.path))),
     ];
     const sourceFiles = await ctx.use(listSourceFiles(cwd, ports));
     const residue = await ctx.use(effectStillImported(cwd, sourceFiles, ports));
@@ -318,7 +321,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     if ('stop' in preflighted) return preflighted.stop;
     const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
     const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
-    const { ownDeps, airlocks } = await initStage(run, preflighted.project);
+    const init = await ctx.use(initStage(run, preflighted.project));
     if (run.options.bench) {
       recordBefore(run, await ctx.use(addBeforeWorktree(cwd, ports, run.cleanup)));
       run.ran.push('worktree');
@@ -326,8 +329,8 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const codemod = await codemodStage(run, sourceBefore);
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
-    const firstGenerated = await generateStage(run, preflighted.project, airlocks);
-    const deps = await ctx.use(depsStage(run, preflighted.project, ownDeps));
+    const firstGenerated = await generateStage(run, preflighted.project, init.airlocks);
+    const deps = await ctx.use(depsStage(run, preflighted.project, init));
     const repaired = await repairStage(run, deps.project);
     const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
     await ctx.use(formatChanged(run));
@@ -349,7 +352,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
         used: deps.used,
         plan: deps.plan,
         outcome: deps.outcome,
-        generated,
+        generated: init.policies?.status === 'written' ? [...generated, init.policies] : generated,
         repaired,
         checked,
       }),

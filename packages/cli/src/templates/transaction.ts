@@ -10,6 +10,7 @@ export type TransactionLibrary = 'kysely' | 'drizzle';
 interface TextOptions {
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
+  readonly policiesImport?: './policies' | '../src/policies';
 }
 
 interface LibraryText {
@@ -47,7 +48,7 @@ function kyselyText(): LibraryText {
     beforeFirstTry: [
       '    refuseForeign(db);',
       MAY_RETRY,
-      '    const extraTries = mayRetry ? AIRLOCK_RETRY_TIMES : 0;',
+      '    const extraTries = mayRetry ? database.times : 0;',
     ],
     once: 'runOnce(body, run, ctx.attempt + retried)',
   };
@@ -62,7 +63,7 @@ function drizzleText(): LibraryText {
       '    const openedByApp = isTransactionHandle(db);',
       '    const place = { parent: undefined, raced: !openedByApp };',
       MAY_RETRY,
-      '    const extraTries = mayRetry && !openedByApp ? AIRLOCK_RETRY_TIMES : 0;',
+      '    const extraTries = mayRetry && !openedByApp ? database.times : 0;',
     ],
     once: 'runCall(body, run, ctx.attempt + retried, place)',
   };
@@ -89,16 +90,29 @@ function opLines(text: LibraryText): readonly string[] {
     `      return finish(await ${text.nested});`,
     '    }',
     ...text.beforeFirstTry,
+    '    if (!Number.isSafeInteger(extraTries) || extraTries < 0) {',
+    "      throw new RangeError('transaction: database.times must be a whole number of 0 or more');",
+    '    }',
+    '    const startedAt = ctx.now();',
     '    for (let retried = 0; ; retried += 1) {',
     `      const ending = await ${text.once};`,
     "      const conflict = ending.kind === 'failure' && isConflict(ending.error);",
     '      const again = conflict && cleanup.failed === undefined && retried < extraTries;',
     '      if (!again) return finish(ending);',
-    '      const ceiling = Math.min(',
-    '        AIRLOCK_RETRY_MAX_DELAY,',
-    '        AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** retried,',
-    '      );',
-    '      await ctx.sleep(Math.ceil(ctx.random() * ceiling));',
+    '      const wait = database.policy({',
+    '        attempt: retried + 1,',
+    '        elapsed: Math.max(0, ctx.now() - startedAt),',
+    '        startedAt,',
+    '        error: ending.error,',
+    '        random: ctx.random,',
+    '      });',
+    '      if (wait === undefined) return finish(ending);',
+    '      if (!Number.isFinite(wait) || wait < 0) {',
+    '        throw new RangeError(',
+    "          'transaction: database.policy must return milliseconds of 0 or more, or undefined',",
+    '        );',
+    '      }',
+    '      await ctx.sleep(Math.ceil(wait));',
     '    }',
     '  });',
     '}',
@@ -110,20 +124,10 @@ function transactionText(library: TransactionLibrary, options: TextOptions): str
   const text = library === 'kysely' ? kyselyText() : drizzleText();
   return [
     ...importLines(options.importStyle, [
-      {
-        from: 'core',
-        values: [
-          'AIRLOCK_RETRY_BASE',
-          'AIRLOCK_RETRY_FACTOR',
-          'AIRLOCK_RETRY_MAX_DELAY',
-          'AIRLOCK_RETRY_TIMES',
-          'op',
-          'resource',
-        ],
-        types: ['Idempotent', 'Op'],
-      },
+      { from: 'core', values: ['op', 'resource'], types: ['Idempotent', 'Op'] },
     ]),
     ...failureImports(options.extension),
+    `import { database } from '${options.policiesImport ?? '../src/policies'}${options.extension}';`,
     '',
     ...guardLines(library),
     ...optionLines(),

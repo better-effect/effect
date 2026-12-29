@@ -194,6 +194,8 @@ function isStatusFailure(thrown: unknown): thrown is HTTPUnavailable | HTTPStatu
 const http = airlock<HTTPFailure>({
   classify: (thrown) => (isStatusFailure(thrown) ? thrown : new HTTPNoResponse({ cause: thrown })),
   retryOnError: false,
+  times: network.times,
+  policy: network.policy,
 });
 
 export function send(
@@ -217,11 +219,12 @@ export function send(
 
 export const httpTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/http.ts',
-  text: ({ importStyle }) =>
+  text: ({ importStyle, extension, policiesImport = '../src/policies' }) =>
     [
       ...importLines(importStyle, [
         { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Op'] },
       ]),
+      `import { network } from '${policiesImport}${extension}';`,
       '',
       moduleBody(),
     ].join('\n'),

@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { op } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
 import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps.ts';
+import { assertDestination } from '../generate.ts';
 import type { Ports } from '../ports.ts';
+import { policiesTemplate } from '../templates/policies.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
 
@@ -45,6 +47,36 @@ export const usedImports = (
     }));
   });
 
+function policyTokens(text: string): string {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, undefined, text);
+  const tokens: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    if (kind === ts.SyntaxKind.SemicolonToken) continue;
+    const isClose =
+      kind === ts.SyntaxKind.CloseBraceToken || kind === ts.SyntaxKind.CloseParenToken;
+    if (isClose && tokens.at(-1) === ',') tokens.pop();
+    const isText = kind === ts.SyntaxKind.StringLiteral;
+    tokens.push(isText ? JSON.stringify(scanner.getTokenValue()) : scanner.getTokenText());
+  }
+  return JSON.stringify(tokens);
+}
+
+const policyImports = (
+  project: ProjectInfo,
+  file: string,
+  ports: Ports,
+): Op<readonly UsedImport[]> =>
+  op('policyImports')(async (ctx): Promise<readonly UsedImport[]> => {
+    await ctx.use(assertDestination(project.cwd, file, ports));
+    const text: unknown = await ports.fs.readText(join(project.cwd, file));
+    if (typeof text !== 'string') return panic(new TypeError(`Invalid policy text at ${file}`));
+    const expected = policiesTemplate.text(project);
+    if (text !== expected && policyTokens(text) !== policyTokens(expected)) return [];
+    const { importedFiles } = ts.preProcessFile(expected, true, true);
+    const names = new Set(importedFiles.map(({ fileName }) => fileName));
+    return [...names].map((specifier) => ({ specifier, production: true }));
+  });
+
 const DECLARING_FIELDS = Object.freeze(['dependencies', 'devDependencies'] as const);
 
 export const undeclaredImports = (
@@ -52,6 +84,7 @@ export const undeclaredImports = (
   files: readonly string[],
   known: readonly UsedImport[],
   ports: Ports,
+  policiesFile?: string,
 ): Op<readonly UsedImport[]> =>
   op('undeclaredImports')(async (ctx): Promise<readonly UsedImport[]> => {
     const declared = DECLARING_FIELDS.flatMap((field) => {
@@ -60,7 +93,11 @@ export const undeclaredImports = (
     });
     const names = new Set(known.map((used) => used.specifier));
     const found = await ctx.use(usedImports(project.cwd, files, ports));
-    return found.filter(
+    const policies =
+      policiesFile === undefined ? [] : await ctx.use(policyImports(project, policiesFile, ports));
+    const seen = new Set(found.map((used) => used.specifier));
+    const extra = policies.filter(({ specifier }) => !seen.has(specifier));
+    return [...found, ...extra].filter(
       ({ specifier }) =>
         !names.has(specifier) &&
         !declared.some((name) => specifier === name || specifier.startsWith(`${name}/`)),

@@ -271,6 +271,7 @@ function generatedLines({ generated }: MigrationReport): string[] {
     '## Generated',
     `Airlocks: ${listOrDash(generated.airlocks)}`,
     `Helpers: ${listOrDash(generated.helpers)}`,
+    ...(generated.policies === undefined ? [] : [`Policies: ${generated.policies}`]),
     '',
   ];
 }

@@ -82,7 +82,12 @@ export function toFsFailure(method: string, path: string): (thrown: unknown) => 
 }
 
 function fsCall(method: string, path: string): Airlock<FsFailure> {
-  return airlock({ classify: toFsFailure(method, path), retryOnError: false });
+  return airlock({
+    classify: toFsFailure(method, path),
+    retryOnError: false,
+    times: network.times,
+    policy: network.policy,
+  });
 }
 
 /** Reads a UTF-8 text file. */
@@ -192,11 +197,12 @@ export function resolveWithin(
 
 export const fsTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/fs.ts',
-  text: ({ importStyle }) =>
+  text: ({ importStyle, extension, policiesImport = '../src/policies' }) =>
     [
       ...importLines(importStyle, [
         { from: 'core', values: ['NamedError', 'airlock', 'op'], types: ['Airlock', 'Op'] },
       ]),
+      `import { network } from '${policiesImport}${extension}';`,
       "import { glob, opendir, readFile, readlink, realpath } from 'node:fs/promises';",
       "import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';",
       '',

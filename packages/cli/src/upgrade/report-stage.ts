@@ -112,9 +112,12 @@ function addedDependencies(
 }
 
 function generatedPaths(generated: Generated): ReportOf['generated'] {
+  const policies = generated.find((file) => file.module === 'airlocks/policies.ts');
+  const recipes = generated.filter((file) => file.module !== 'airlocks/policies.ts');
   return {
-    airlocks: generated.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
-    helpers: generated.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
+    airlocks: recipes.filter((file) => file.module.startsWith('airlocks/')).map((f) => f.path),
+    helpers: recipes.filter((file) => !file.module.startsWith('airlocks/')).map((f) => f.path),
+    ...(policies === undefined ? {} : { policies: policies.path }),
   };
 }
 
