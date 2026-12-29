@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/core';
 import { ConstraintViolation, toDatabaseFailure } from '../src/index.ts';
+import type { ClassifyOptions } from '../src/index.ts';
 
 interface Wanted {
   readonly name: string;
@@ -18,10 +19,15 @@ interface Scenario {
   readonly regression?: boolean;
 }
 
-function driverError(className: string, fields: Readonly<Record<string, unknown>>): object {
+function driverError(
+  className: string,
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
   function driverConstructor(): void {}
   const constructor = Object.defineProperty(driverConstructor, 'name', { value: className });
-  return Object.setPrototypeOf({ ...fields }, { constructor });
+  const error: Record<string, unknown> = { ...fields };
+  Object.setPrototypeOf(error, { constructor });
+  return error;
 }
 
 function scenario(
@@ -642,7 +648,10 @@ describe('sql-pg/classify-mssql', () => {
     });
     const failure = toDatabaseFailure(thrown);
     expect(failure.name).toBe('UniqueViolation');
-    expect(failure.constraint).toBe('UQ_first');
+    expect(failure).toBeInstanceOf(ConstraintViolation);
+    if (failure instanceof ConstraintViolation) {
+      expect(failure.constraint).toBe('UQ_first');
+    }
     expect(failure.message).toBe(first);
     expect(reads).toBe(1);
   });
@@ -663,7 +672,7 @@ describe('sql-pg/classify-mssql', () => {
   });
 
   it('[SQ-69] a self-cause wrapper uses one snapshot and keeps itself as cause', () => {
-    const thrown: Record<string, unknown> = driverError('RequestError', { code: 'ETIMEOUT' });
+    const thrown = driverError('RequestError', { code: 'ETIMEOUT' });
     thrown['cause'] = thrown;
     const failure = toDatabaseFailure(thrown);
     expect(failure.name).toBe('DatabaseTimeout');
@@ -690,13 +699,20 @@ describe('sql-pg/classify-mssql', () => {
 
   it('[SQ-71] [regression] missing and unusable commitSent values mean not sent', () => {
     const thrown = { code: 'ESOCKET' };
-    const cases = [
+    const invalid = (value: string | number): ClassifyOptions =>
+      new Proxy<ClassifyOptions>(
+        {},
+        {
+          get: (_target, key) => (key === 'commitSent' ? value : undefined),
+        },
+      );
+    const options: readonly (ClassifyOptions | undefined)[] = [
       undefined,
       {},
-      JSON.parse('{"commitSent":"yes"}'),
-      JSON.parse('{"commitSent":1}'),
+      invalid('yes'),
+      invalid(1),
     ];
-    const names = cases.map((options) => toDatabaseFailure(thrown, options).name);
+    const names = options.map((option) => toDatabaseFailure(thrown, option).name);
     expect(names).toStrictEqual([
       'ConnectionFailed',
       'ConnectionFailed',
