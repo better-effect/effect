@@ -13,7 +13,7 @@ import type {
   Log,
   TrackerPacing,
 } from '@better-effect/zf-ports';
-import { firstLineOf, oneLineOf } from './intake-text.ts';
+import { firstLineOf, oneLineOf } from '@better-effect/zf-job-contract';
 import type {
   DeferReason,
   IntakeDeferred,

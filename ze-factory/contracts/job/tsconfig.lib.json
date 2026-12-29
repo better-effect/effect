@@ -9,6 +9,12 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../ports/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
       "path": "../model/tsconfig.lib.json"
     }
   ]

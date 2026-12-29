@@ -64,7 +64,9 @@ const keptNote = (file: string): unknown =>
 const textOf = (root: string, file: string): string => readFileSync(join(root, file), 'utf8');
 
 const treeOf = (root: string): readonly string[] =>
-  readdirSync(root, { encoding: 'utf8', recursive: true }).toSorted();
+  readdirSync(root, { encoding: 'utf8', recursive: true })
+    .filter((name) => name !== '.gitignore')
+    .toSorted();
 
 async function freshSection(): Promise<string> {
   const root = folderWith({ '.claude/settings.json': '{}' });
@@ -156,6 +158,7 @@ describe('init agent files', () => {
     expect(fileLines(lines)).toStrictEqual([]);
     expect(stopped).toBeUndefined();
     expect(treeOf(root)).toStrictEqual(['package.json']);
+    expect(textOf(root, '.gitignore')).toBe('be-check.jsonl\n');
   });
 
   it('[IAF-05] file evidence wins over a harness program in PATH', async () => {
