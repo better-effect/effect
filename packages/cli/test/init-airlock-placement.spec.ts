@@ -16,6 +16,8 @@ import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
 afterAll(cleanupProjects);
 
+const STYLE = { importStyle: 'packages', extension: '.ts' } as const;
+
 const facts = (overrides: Partial<AirlockPlacementFacts> = {}): AirlockPlacementFacts => ({
   layout: 'monorepo',
   manifest: { name: '@acme/root' },
@@ -278,7 +280,7 @@ describe('airlock placement', () => {
         '/p/pnpm-workspace.yaml': "packages: ['libs/*']",
       },
     });
-    const result = await valueOfOp(runInit('/p', world.ports));
+    const result = await valueOfOp(runInit('/p', world.ports, STYLE));
     const airlocksIndex = result.lines.findIndex((line) => line.startsWith('init: airlocks = '));
     const reactIndex = result.lines.findIndex((line) => line.startsWith('init: react = '));
     const kitIndex = result.lines.findIndex((line) => line.startsWith('init: kit = '));
@@ -459,7 +461,7 @@ describe('airlock placement', () => {
         '/p/libs/airlocks/package.json': '{}',
       },
     });
-    const result = await valueOfOp(runInit('/p', world.ports));
+    const result = await valueOfOp(runInit('/p', world.ports, STYLE));
     expect(result.lines).toContain(
       'init: airlocks = libs/airlocks (evidence: an existing airlocks package; its package.json has no valid name, so files import it by relative path)',
     );
@@ -477,7 +479,7 @@ describe('airlock placement', () => {
       const world = fakeWorld({
         files: { '/p/package.json': '{}', '/p/pnpm-workspace.yaml': text },
       });
-      const result = await valueOfOp(runInit('/p', world.ports));
+      const result = await valueOfOp(runInit('/p', world.ports, STYLE));
       expect(result.lines).toContain(
         'init: pnpm-workspace.yaml:2: invalid or unsupported packages list',
       );
@@ -526,7 +528,7 @@ describe('airlock placement', () => {
     await expect(valueOfOp(readAirlockPlacement('/p', target.packageJSON, ports))).rejects.toThrow(
       /listing denied/,
     );
-    await expect(valueOfOp(runInit('/p', ports))).rejects.toThrow(/listing denied/);
+    await expect(valueOfOp(runInit('/p', ports, STYLE))).rejects.toThrow(/listing denied/);
     await expect(valueOfOp(airlockPlacementOf(target, ports))).resolves.toStrictEqual(
       ROOT_AIRLOCKS,
     );

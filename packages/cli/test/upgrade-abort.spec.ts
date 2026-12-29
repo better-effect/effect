@@ -79,7 +79,7 @@ function fakes(hooks: Hooks = {}, results: StageResults = {}): Fakes {
     },
     init: async (_cwd, ports) => {
       step('init', ports);
-      return Promise.resolve({ detections: [], lines: [] });
+      return Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: [] });
     },
     codemod: async (_options, ports) => {
       step('codemod', ports);
