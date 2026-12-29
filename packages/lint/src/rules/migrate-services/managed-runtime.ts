@@ -19,7 +19,13 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { isRelativeImport } from './run-wrapper-errors.ts';
-import { factoryConsumers, heldId, isSoleDeclaration, referencesOf } from './runtime-factory.ts';
+import {
+  factoryConsumers,
+  heldId,
+  isReturnedValue,
+  isSoleDeclaration,
+  referencesOf,
+} from './runtime-factory.ts';
 import { directMemberFindings, slotOf } from './runtime-member.ts';
 import type { RuntimeFinding, ValueSlot } from './runtime-member.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
@@ -76,14 +82,6 @@ function rewriteOf(
   return { fix, findings: uses.findings, blocked: leading === undefined || uses.blocked };
 }
 
-function isReturnedValue(node: NodeRecord): boolean {
-  const parent = parentOf(node);
-  return (
-    parent?.['type'] === 'ReturnStatement' ||
-    (parent?.['type'] === 'ArrowFunctionExpression' && parent['body'] === node)
-  );
-}
-
 function returnedFindings(
   file: RuntimeFile,
   program: NodeRecord,
@@ -102,10 +100,7 @@ function returnedFindings(
       ...returned.holders.flatMap((holder) => {
         const name = identifierName(holder) ?? '';
         const uses = runtimeUseEdits(file, program, name, new Set([holder]));
-        return [
-          ...uses.findings.filter((finding) => finding.messageId === 'fallbackRuntimeMember'),
-          ...returnedFindings(file, program, holder, visited),
-        ];
+        return [...uses.findings, ...returnedFindings(file, program, holder, visited)];
       }),
     ];
   });

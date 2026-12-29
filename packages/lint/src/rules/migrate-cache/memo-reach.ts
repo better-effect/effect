@@ -12,6 +12,7 @@ import { coreNames, enclosingFunction, localNameOf } from '../../kit/core-ops.ts
 import { childOf, listOf, scopeAt, visibleVariable } from '../../kit/node-guards.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
+import { descendantsOf } from '../migrate-services/edits.ts';
 
 export function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;
@@ -137,22 +138,38 @@ function opBodyOf(body: NodeRecord, sourceCode: SourceCode): NodeRecord | undefi
   return callback;
 }
 
-function usedValueOf(body: NodeRecord): NodeRecord | undefined {
+function isUnchangedBinding(sourceCode: SourceCode, at: NodeRecord, name: string): boolean {
+  const variable = visibleVariable(scopeAt(sourceCode, at), name);
+  return variable?.defs.length === 1 && !variable.references.some((ref) => ref.isWrite());
+}
+
+function leavesEarly(callback: NodeRecord): boolean {
+  const body = callback['body'];
+  if (!isRecord(body) || body['type'] !== 'BlockStatement') return false;
+  const last = nodesOf(body['body']).at(-1);
+  return descendantsOf(body).some(
+    (node) =>
+      (node['type'] === 'ReturnStatement' || node['type'] === 'ThrowStatement') &&
+      node !== last &&
+      enclosingFunction(node) === callback,
+  );
+}
+
+function finalValueOf(callback: NodeRecord): unknown {
+  const body = callback['body'];
+  if (!isRecord(body) || body['type'] !== 'BlockStatement') return body;
+  const last = nodesOf(body['body']).at(-1);
+  return last?.['type'] === 'ReturnStatement' ? last['argument'] : undefined;
+}
+
+function usedValueOf(sourceCode: SourceCode, body: NodeRecord): NodeRecord | undefined {
+  if (leavesEarly(body)) return undefined;
   const use = localNameOf(body, 'use', '');
-  const statements = nodesOf(isRecord(body['body']) ? body['body']['body'] : undefined);
-  const expression = body['body'];
-  const returned =
-    isRecord(expression) && expression['type'] !== 'BlockStatement'
-      ? expression
-      : (() => {
-          const last = statements.at(-1);
-          return isRecord(last) && last['type'] === 'ReturnStatement'
-            ? last['argument']
-            : undefined;
-        })();
+  const returned = finalValueOf(body);
   if (!isRecord(returned) || returned['type'] !== 'CallExpression') return undefined;
   const callee = returned['callee'];
   if (!isRecord(callee) || identifierName(callee) !== use) return undefined;
+  if (!isUnchangedBinding(sourceCode, callee, use)) return undefined;
   const value = nodesOf(returned['arguments'])[0];
   return isRecord(value) && value['type'] === 'CallExpression' ? value : undefined;
 }
@@ -181,9 +198,10 @@ function isCapturedProvidedOp(call: NodeRecord, sourceCode: SourceCode): boolean
   const body = capture['body'];
   const opBody = isRecord(body) ? opBodyOf(body, sourceCode) : undefined;
   if (opBody === undefined) return false;
-  const used = usedValueOf(opBody);
+  const used = usedValueOf(sourceCode, opBody);
   return (
     used !== undefined &&
+    isUnchangedBinding(sourceCode, parameter, String(parameter['name'])) &&
     isCoreCallee(sourceCode, used['callee'], 'provide') &&
     providesCapture(sourceCode, parameter, used)
   );

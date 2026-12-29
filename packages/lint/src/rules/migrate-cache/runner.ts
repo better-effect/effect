@@ -61,9 +61,10 @@ function isFileRuntime(receiver: NodeRecord, file: RunnerFile): boolean {
   ) {
     return false;
   }
-  const first = rangeOf(id)[0];
+  const initialised = rangeOf(id)[0];
   return !variable.references.some(
-    (reference) => reference.isWrite() && rangeOf(asRecord(reference.identifier))[0] > first,
+    (reference) =>
+      reference.isWrite() && rangeOf(asRecord(reference.identifier))[0] !== initialised,
   );
 }
 
