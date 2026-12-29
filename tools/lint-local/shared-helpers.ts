@@ -41,11 +41,19 @@ export const SHARED_HELPERS: readonly SharedHelperEntry[] = Object.freeze([
   ),
   ...entriesOf(
     {
+      home: 'packages/kernel/test/support/outcomes.ts',
+      importPath: 'packages/kernel/test/support/outcomes.ts',
+      folders: TOOLING_FOLDERS,
+    },
+    ['assertOk', 'assertFailure'],
+  ),
+  ...entriesOf(
+    {
       home: 'packages/tools/test-support/src/results.ts',
       importPath: '@better-effect/tools-test-support/results',
       folders: TOOLING_FOLDERS,
     },
-    ['valueOf', 'messageOf'],
+    ['messageOf'],
   ),
   ...entriesOf(
     {
