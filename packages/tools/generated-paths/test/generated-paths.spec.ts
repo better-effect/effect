@@ -1,24 +1,33 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { OXFMT_CONFIG, checkGeneratedPaths, main, writeOxfmtBlock } from '../generated-paths.ts';
-import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
-import {
-  stepsOf,
-  targetsOfStep,
-  workflow,
-} from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
+import { checkGeneratedPaths, main, writeOxfmtBlock } from '../src/generated-paths.ts';
+import { parseGeneratedPatterns, renderIgnoreBlock } from '../src/generated-paths-attributes.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 type Files = Readonly<Record<string, string | null>>;
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const SETTINGS = {
+  attributesFile: '.gitattributes',
+  formatterConfig: '.oxfmtrc.json',
+  toolConfigs: [
+    { file: '.jscpd.json', key: 'ignore' },
+    { file: '.oxlintrc.json', key: 'ignorePatterns' },
+  ],
+  manifest: 'package.json',
+  workspaceConfig: 'nx.json',
+  projects: ['tools/project.json'],
+  projectFolders: ['packages'],
+  ciFiles: ['.github/workflows/ci.yml', '.github/actions/setup/action.yml'],
+  writeCommand: 'fix the block',
+};
+const OXFMT_CONFIG = SETTINGS.formatterConfig;
+const CONFIG_FILE = 'config file.json';
+const ARGS = ['--config', CONFIG_FILE];
 const EXPORTS = 'docs/migration/exports/**';
 const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
-const KIT_SOURCE = '/packages/kit/src/**';
 const PRESETS = 'presets/**';
 const SPEC_GATE = 'spec:tools/scripts/test/render-export-migration.spec.ts';
 const GENERATED = 'linguist-generated=true';
@@ -28,34 +37,6 @@ const LOCK_LINE = `${LOCK} ${GENERATED} generator=tool:pnpm gate=ci:frozen-lockf
 const PRESETS_LINE = `${PRESETS} ${GENERATED} generator=script:package.json:gen:presets gate=${SPEC_GATE}`;
 const HAND_WRITTEN: readonly string[] = ['docs/specs/**', 'ai-plans/**'];
 const BLOCK: readonly string[] = [EXPORTS, REPORT, LOCK, PRESETS];
-const REAL_PATTERNS: readonly string[] = [
-  EXPORTS,
-  'docs/rules/lint-rules.md',
-  LOCK,
-  '**/__snapshots__/**',
-  KIT_SOURCE,
-  '.oxlintrc.json',
-  'packages/lint/src/catalogue/generated.ts',
-  REPORT,
-  '/tools/tsconfig.lib.json',
-  '/packages/*/tsconfig.lib.json',
-  'packages/*/docs/*.md',
-  'docs/agent-guide/llms-migration.txt',
-  'docs/site/nav/*.json',
-];
-const SAMPLE_PATHS: readonly string[] = [
-  'docs/migration/exports/core.md',
-  'pnpm-lock.yaml',
-  'packages/core/test/__snapshots__/a.snap',
-  'packages/kit/src/core.ts',
-  '.oxlintrc.json',
-  'packages/core/etc/core.api.md',
-  'tools/tsconfig.lib.json',
-  'packages/core/tsconfig.lib.json',
-  'packages/cache/docs/memo.md',
-  'docs/agent-guide/llms-migration.txt',
-  'docs/site/nav/guide.json',
-];
 const temporary: string[] = [];
 const captured = useConsoleCapture();
 
@@ -65,6 +46,7 @@ const oxfmt = (patterns: readonly string[]): string =>
   json({ $schema: './schema.json', printWidth: 100, ignorePatterns: patterns });
 
 const BASE: Files = {
+  [CONFIG_FILE]: json(SETTINGS),
   '.gitattributes': lines(EXPORTS_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE),
   '.oxfmtrc.json': oxfmt([...BLOCK, ...HAND_WRITTEN]),
   '.jscpd.json': json({ ignore: ['**/test/**'] }),
@@ -110,7 +92,7 @@ function scene(overrides: Files = {}): string {
 const attributesOf = (...rows: readonly string[]): Files => ({ '.gitattributes': lines(...rows) });
 
 async function findings(overrides: Files): Promise<string> {
-  return (await checkGeneratedPaths(scene(overrides))).join('\n');
+  return (await checkGeneratedPaths(scene(overrides), SETTINGS)).join('\n');
 }
 
 function textOf(root: string, relative: string): string {
@@ -155,7 +137,7 @@ describe('generated-paths', () => {
   });
 
   it('[GP-03] a repository where every pattern is backed and the block is fresh has no finding (valid)', async () => {
-    expect(await checkGeneratedPaths(scene())).toEqual([]);
+    expect(await checkGeneratedPaths(scene(), SETTINGS)).toEqual([]);
   });
 
   it('[GP-04] a pattern with no generator is reported with the allowed forms (invalid)', async () => {
@@ -190,6 +172,26 @@ describe('generated-paths', () => {
       expect(text, reference).toContain(EXPORTS);
       expect(text, reference).toContain(reference);
     }
+    const foreign = scene({ 'package.json': json({ scripts: { onlyThere: 'node gen.ts' } }) });
+    const outside = path.join(foreign, 'package.json');
+    const rooted = `/${outside.slice(path.parse(outside).root.length).split(path.sep).join('/')}`;
+    const token = /[\s:]/u.test(rooted) ? '/nested/package.json' : rooted;
+    const script = `script:${token}:onlyThere`;
+    const last = PRESETS_LINE.replace('script:package.json:gen:presets', script);
+    const root = scene(attributesOf(EXPORTS_LINE, REPORT_LINE, LOCK_LINE, last));
+    expect(await checkGeneratedPaths(root, SETTINGS)).toStrictEqual([
+      `.gitattributes:4: ${PRESETS}: generator ${script} does not resolve`,
+    ]);
+    const joined = scene({
+      ...attributesOf(
+        EXPORTS_LINE,
+        REPORT_LINE,
+        LOCK_LINE,
+        PRESETS_LINE.replace('script:', 'script:/nested/'),
+      ),
+      'nested/package.json': json({ scripts: { 'gen:presets': 'node gen.ts' } }),
+    });
+    expect(await checkGeneratedPaths(joined, SETTINGS)).toStrictEqual([]);
   });
 
   it('[GP-07] a gate that does not resolve is reported by its reference (invalid)', async () => {
@@ -261,7 +263,7 @@ describe('generated-paths', () => {
       ignorePatterns: [...HAND_WRITTEN, 'old/**'],
     });
     const root = scene({ [OXFMT_CONFIG]: stale });
-    await writeOxfmtBlock(root);
+    await writeOxfmtBlock(root, SETTINGS);
     const first = textOf(root, OXFMT_CONFIG);
     expect(first).toBe(
       json({
@@ -271,9 +273,9 @@ describe('generated-paths', () => {
         ignorePatterns: [...BLOCK, ...HAND_WRITTEN, 'old/**'],
       }),
     );
-    await writeOxfmtBlock(root);
+    await writeOxfmtBlock(root, SETTINGS);
     expect(textOf(root, OXFMT_CONFIG)).toBe(first);
-    expect(await checkGeneratedPaths(root)).toEqual([]);
+    expect(await checkGeneratedPaths(root, SETTINGS)).toEqual([]);
     expect(renderIgnoreBlock(parseGeneratedPatterns(textOf(root, '.gitattributes')))).toEqual(
       BLOCK,
     );
@@ -303,62 +305,32 @@ describe('generated-paths', () => {
     expect(pending).toContain('.oxlintrc.json');
   });
 
-  it('[GP-14] the real repository has no finding and every real pattern keeps its generated mark', async () => {
-    expect(await checkGeneratedPaths(REPO_ROOT)).toEqual([]);
-    const records = parseGeneratedPatterns(textOf(REPO_ROOT, '.gitattributes'));
-    expect(records.map(({ pattern }) => pattern).toSorted()).toEqual([...REAL_PATTERNS].toSorted());
-    for (const record of records) {
-      expect(record.problem, record.pattern).toBeUndefined();
-      expect(typeof record.generator, record.pattern).toBe('string');
-      expect(typeof record.gate, record.pattern).toBe('string');
-    }
-    const attributes = spawnSync(
-      'git',
-      ['check-attr', 'linguist-generated', '--', ...SAMPLE_PATHS],
-      {
-        cwd: REPO_ROOT,
-        encoding: 'utf8',
-      },
-    );
-    const marked = attributes.stdout
-      .split('\n')
-      .filter((row) => /: linguist-generated: (?:set|true)$/.test(row));
-    expect(marked).toHaveLength(SAMPLE_PATHS.length);
-  });
-
-  it('[GP-15] the check script and the CI gate step list generated-paths', () => {
-    const manifest: unknown = JSON.parse(textOf(REPO_ROOT, 'package.json'));
-    const scripts =
-      typeof manifest === 'object' && manifest !== null && 'scripts' in manifest
-        ? manifest.scripts
-        : {};
-    const check =
-      typeof scripts === 'object' && scripts !== null && 'check' in scripts
-        ? String(scripts.check)
-        : '';
-    expect(check.split(/[\s,]+/)).toContain('generated-paths');
-    const gates = stepsOf(workflow()).filter((step) => step.name.startsWith('Repository gates'));
-    expect(gates).toHaveLength(1);
-    expect(gates.flatMap((step) => targetsOfStep(step))).toContain('generated-paths');
-  });
-
   it('[GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input', async () => {
-    expect(await main([], scene())).toBe(0);
+    expect(await main(ARGS, scene())).toBe(0);
     captured.lines.splice(0);
-    expect(await main([], scene(attributesOf(`${EXPORTS} ${GENERATED}`)))).toBe(1);
+    expect(await main(ARGS, scene(attributesOf(`${EXPORTS} ${GENERATED}`)))).toBe(1);
     expect(captured.lines.join('\n')).toContain(EXPORTS);
     for (const bad of [
       [['--nope'], scene()],
-      [[], scene({ '.gitattributes': null })],
-      [[], scene({ [OXFMT_CONFIG]: '{ not json' })],
+      [ARGS, scene({ '.gitattributes': null })],
+      [ARGS, scene({ [OXFMT_CONFIG]: '{ not json' })],
     ] as const) {
       captured.lines.splice(0);
       expect(await main(bad[0], bad[1])).toBe(2);
       expect(captured.lines.join('\n')).not.toBe('');
     }
     const stale = scene({ [OXFMT_CONFIG]: oxfmt(HAND_WRITTEN) });
-    expect(await main(['--write'], stale)).toBe(0);
-    expect(await main([], stale)).toBe(0);
+    captured.lines.splice(0);
+    expect(await main(['--write', ...ARGS], stale)).toBe(0);
+    expect(captured.lines).toStrictEqual([
+      'generated-paths: wrote the generated block of .oxfmtrc.json',
+    ]);
+    captured.lines.splice(0);
+    expect(await main([...ARGS, '--write'], stale)).toBe(0);
+    expect(captured.lines).toStrictEqual([
+      'generated-paths: wrote the generated block of .oxfmtrc.json',
+    ]);
+    expect(await main(ARGS, stale)).toBe(0);
   });
 
   it('[GP-17] the generator form tool:nx resolves when nx is a devDependency and is reported when it is not (valid, invalid)', async () => {

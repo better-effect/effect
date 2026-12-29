@@ -156,7 +156,6 @@
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/test/check-red-scope*",
         "{projectRoot}/scripts/test/check-no-stubs*",
-        "{projectRoot}/scripts/test/generated-paths*",
         "{projectRoot}/scripts/test/check-test-ids*",
         "{projectRoot}/scripts/test/test-id-map*",
         "{projectRoot}/scripts/red-scope-plan*.ts",
@@ -166,7 +165,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-red-scope scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
+        "command": "rstest run scripts/test/check-red-scope scripts/test/check-no-stubs scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
