@@ -261,7 +261,8 @@ export const BOUNDARY_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-traced-single-op',
+      id: 'no-redundant-span',
+      renamedFrom: 'no-traced-single-op',
       goal: 'A named op is traced once, by its own span (DL-68, DL-232)',
       severity: 'warn',
       needs: 'syntax',
@@ -269,7 +270,7 @@ export const BOUNDARY_ROWS: readonly CatalogueRow[] = Object.freeze([
       letter: 'R',
       docRow: 'lint-and-tooling-plan §3.2d #61',
       messages: {
-        tracedSingleOp: [
+        redundantSpan: [
           '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
           'remove `withSpan`; the op name already gives you a span',
         ],

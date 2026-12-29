@@ -1,10 +1,10 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
-  beCallee,
   betterEffectNames,
   betterEffectNamespaces,
+  visibleBeCallee,
 } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -34,13 +34,14 @@ function isDynamicName(node: unknown): boolean {
 }
 
 function isExport(
+  context: Context,
   callee: unknown,
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
   pkgs: readonly string[],
   name: string,
 ): boolean {
-  const found = beCallee(callee, names, namespaces);
+  const found = visibleBeCallee(context, callee, names, namespaces);
   return found?.name === name && pkgs.includes(found.pkg);
 }
 
@@ -77,10 +78,12 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
           const call = asRecord(node);
           const callee = call['callee'];
           let judged: NodeRecord | undefined;
-          if (isExport(callee, names, namespaces, ['otel', 'core'], 'traced')) {
+          if (isExport(context, callee, names, namespaces, ['opentelemetry'], 'withSpan')) {
             judged = call;
           } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
-            if (isExport(callee['callee'], names, namespaces, ['core'], 'op')) judged = callee;
+            if (isExport(context, callee['callee'], names, namespaces, ['core'], 'op')) {
+              judged = callee;
+            }
           }
           const name = judged === undefined ? undefined : firstArgument(judged);
           if (name !== undefined && isDynamicName(name)) {

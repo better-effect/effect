@@ -3,7 +3,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
-import { noTracedSingleOpRule } from '../../src/rules/no-traced-single-op.ts';
+import { noRedundantSpanRule } from '../../src/rules/no-redundant-span.ts';
 
 const SAMPLE_FILE = 'src/checkout.ts';
 const HELPER = "import { withSpan } from '@better-effect/opentelemetry';";
@@ -41,7 +41,7 @@ function reported(title: string, code: string, anchor: string, output: string | 
     name: title,
     code,
     filename: SAMPLE_FILE,
-    errors: [reportAt('tracedSingleOp', before.length, (before.at(-1) ?? '').length + 1)],
+    errors: [reportAt('redundantSpan', before.length, (before.at(-1) ?? '').length + 1)],
     output,
   };
 }
@@ -50,7 +50,7 @@ function suggested(title: string, code: string, anchor: string, output: string):
   const base = reported(title, code, anchor, null);
   const withSuggestion = (error: ExpectedReport): ExpectedReport => ({
     ...error,
-    suggestions: [{ messageId: 'tracedSingleOp', output }],
+    suggestions: [{ messageId: 'redundantSpan', output }],
   });
   return { ...base, errors: base.errors.map(withSuggestion) };
 }
@@ -144,7 +144,7 @@ const valid: ValidCase[] = [
     source(HELPER, "export const work = withSpan('charge');"),
   ),
   accepted(
-    '[TS-26] [regression] a factory that can return a group is not reported',
+    '[TS-26] a factory that can return a group is not reported',
     source(
       HELPER,
       CORE,
@@ -157,7 +157,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-27] [regression] a factory with a path that returns a plain value is not reported',
+    '[TS-27] a factory with a path that returns a plain value is not reported',
     source(
       HELPER,
       CORE,
@@ -169,7 +169,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-28] [regression] a factory with a return that has no value is not reported',
+    '[TS-28] a factory with a return that has no value is not reported',
     source(
       HELPER,
       CORE,
@@ -181,7 +181,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-29] [regression] a factory that can end without a return is not reported',
+    '[TS-29] a factory that can end without a return is not reported',
     source(
       HELPER,
       CORE,
@@ -192,7 +192,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-30] [regression] a call of an imported factory is not reported',
+    '[TS-30] a call of an imported factory is not reported',
     source(
       HELPER,
       "import { getUser } from './user.ts';",
@@ -200,7 +200,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-31] [regression] a factory call with span options is not reported',
+    '[TS-31] a factory call with span options is not reported',
     source(
       HELPER,
       CORE,
@@ -209,7 +209,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-32] [regression] a call of an async function is not reported',
+    '[TS-32] a call of an async function is not reported',
     source(
       HELPER,
       CORE,
@@ -218,7 +218,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-33] [regression] a call of a factory held in a let is not reported',
+    '[TS-33] a call of a factory held in a let is not reported',
     source(
       HELPER,
       CORE,
@@ -227,7 +227,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-34] [regression] a call of a factory that is an object member is not reported',
+    '[TS-34] a call of a factory that is an object member is not reported',
     source(
       HELPER,
       CORE,
@@ -236,7 +236,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-38] [regression] a call of a generator function is not reported',
+    '[TS-38] a call of a generator function is not reported',
     source(
       HELPER,
       CORE,
@@ -245,7 +245,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-39] [regression] a factory that returns a parameter with the name of a const op is not reported',
+    '[TS-39] a factory that returns a parameter with the name of a const op is not reported',
     source(
       HELPER,
       CORE,
@@ -255,7 +255,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-40] [regression] a factory that ends with a try is not reported',
+    '[TS-40] a factory that ends with a try is not reported',
     source(
       HELPER,
       CORE,
@@ -271,7 +271,7 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-41] [regression] a factory that ends with a loop is not reported',
+    '[TS-41] a factory that ends with a loop is not reported',
     source(
       HELPER,
       CORE,
@@ -458,8 +458,8 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases(
-  'no-traced-single-op',
-  noTracedSingleOpRule,
+  'no-redundant-span',
+  noRedundantSpanRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );

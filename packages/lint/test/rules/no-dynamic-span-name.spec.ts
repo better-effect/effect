@@ -4,6 +4,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
+import { hiddenSpanCases } from '../support/hidden-span.ts';
 import { noDynamicSpanNameRule } from '../../src/rules/no-dynamic-span-name.ts';
 
 const NAME = 'no-dynamic-span-name';
@@ -68,41 +69,41 @@ function invalid1(
 
 const valid: ValidCase[] = [
   {
-    name: '[no-dynamic-span-name] valid, a literal name',
+    name: '[no-dynamic-span-name] [regression] valid, a literal name',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      "export const load3 = () => traced('load', work);",
+      "export const load3 = () => withSpan('load', work);",
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a constant identifier or a member access is not judged',
+    name: '[no-dynamic-span-name] [regression] valid, a constant identifier or a member access is not judged',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare const NAMES: { readonly load: string };',
       "const NAME = 'load';",
-      'export const a2 = () => traced(NAME, work);',
-      'export const b2 = () => traced(NAMES.load, work);',
+      'export const a2 = () => withSpan(NAME, work);',
+      'export const b2 = () => withSpan(NAMES.load, work);',
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a template literal without substitution and a concatenation of literals are constants',
+    name: '[no-dynamic-span-name] [regression] valid, a template literal without substitution and a concatenation of literals are constants',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      'export const a3 = () => traced(`load`, work);',
-      "export const b3 = () => traced('load' + '-all', work);",
+      'export const a3 = () => withSpan(`load`, work);',
+      "export const b3 = () => withSpan('load' + '-all', work);",
     ),
   },
   {
-    name: '[no-dynamic-span-name] valid, a `traced` of another library is not judged',
+    name: '[no-dynamic-span-name] [regression] valid, a `withSpan` of another library is not judged',
     code: lines(
-      "import { traced } from 'some-tracing-lib';",
-      'export const load4 = (id: string) => traced(`load-${id}`, () => id);',
+      "import { withSpan } from 'some-tracing-lib';",
+      'export const load4 = (id: string) => withSpan(`load-${id}`, () => id);',
     ),
   },
   {
@@ -116,65 +117,221 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[no-dynamic-span-name] exceptional, a conditional or a spread name is not reported',
+    name: '[no-dynamic-span-name] [regression] exceptional, a conditional or a spread name is not reported',
     code: lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare const flag: boolean;',
       'declare const args: [string, Op<string>];',
-      "export const a5 = () => traced(flag ? 'fast' : 'slow', work);",
-      'export const b5 = () => traced(...args);',
+      "export const a5 = () => withSpan(flag ? 'fast' : 'slow', work);",
+      'export const b5 = () => withSpan(...args);',
     ),
   },
-];
-
-const invalid: InvalidCase[] = [
-  invalid1(
-    'a template literal with a substitution in `traced` is reported',
-    lines(
+  {
+    name: '[SPW-01] valid, a dynamic name in `traced` from @better-effect/otel is not reported',
+    code: lines(
       "import { traced } from '@better-effect/otel';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'export const load = (id: string) => traced(`load-${id}`, work);',
     ),
-    [at('dynamicSpanName', 4, 44, '`load-${id}`', undefined)],
+  },
+  {
+    name: '[SPW-02] [regression] valid, a dynamic name in `withSpan` from @better-effect/otel is not reported',
+    code: lines(
+      "import { withSpan } from '@better-effect/otel';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
+    ),
+  },
+  {
+    name: '[SPW-03] [regression] valid, a dynamic name in `withSpan` from @better-effect/core is not reported',
+    code: lines(
+      "import { withSpan } from '@better-effect/core';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
+    ),
+  },
+  ...hiddenSpanCases(
+    { parameter: 'SPW-11', constant: 'SPW-12', namespace: 'SPW-13', nestedVar: 'SPW-14' },
+    ['declare const base: unknown;', 'declare const key: string;'],
+    (span) => [`return ${span}('load-' + key, base);`],
+  ),
+  {
+    name: '[SPW-15] valid, a parameter named `op` hides the import',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'type Local = (name: string) => (body: () => number) => number;',
+      "export const make = (op: Local, key: string) => op('load-' + key)(() => 1);",
+    ),
+  },
+  {
+    name: '[SPW-42] valid, an enum hides the import',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: unknown;',
+      'export function load(id: string) {',
+      '  enum withSpan { First }',
+      "  return withSpan('load-' + id, work);",
+      '}',
+    ),
+  },
+  {
+    name: '[SPW-43] valid, a local namespace hides the import',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: unknown;',
+      'export namespace Outer {',
+      '  namespace withSpan { export const first = 1; }',
+      "  export const load = (id: string) => withSpan('load-' + id, work);",
+      '}',
+    ),
+  },
+  {
+    name: '[SPW-46] valid, an earlier parameter hides the import in a later default',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const id: string, work: never;',
+      "export function go(withSpan: Function, x = withSpan('load-' + id, work)) { return x; }",
+    ),
+  },
+  {
+    name: '[SPW-47] valid, a local alias hides the import',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const id: string, work: never;',
+      'namespace N { export function fn(a: string, b: unknown) {} }',
+      "export namespace Other { import withSpan = N.fn; export const x = withSpan('load-' + id, work); }",
+    ),
+  },
+  {
+    name: '[SPW-62] valid, the name of a function expression hides the import',
+    code: lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const id: string, work: never;',
+      "export const go = function withSpan(x = withSpan('load-' + id, work)) { return x; };",
+    ),
+  },
+  {
+    name: '[SPW-63] valid, a local alias hides the kit namespace',
+    code: lines(
+      "import * as otel from '@better-effect/kit/opentelemetry';",
+      'declare const id: string, work: never;',
+      'namespace N { export function withSpan(a: string, b: unknown) {} }',
+      "export namespace Other { import otel = N; export const x = otel.withSpan('load-' + id, work); }",
+    ),
+  },
+];
+
+interface DefaultCase {
+  readonly title: string;
+  readonly importLine: string;
+  readonly source: string;
+  readonly column: number;
+}
+
+const SPAN_IMPORT = "import { withSpan } from '@better-effect/opentelemetry';";
+
+const DEFAULT_CASES: readonly DefaultCase[] = [
+  {
+    title: '[SPW-48] [regression] a default uses the import before a const of the body',
+    importLine: SPAN_IMPORT,
+    source: "function go(x = withSpan('load-' + id, work)) { const withSpan = 0; }",
+    column: 26,
+  },
+  {
+    title: '[SPW-49] [regression] a default uses the import before a nested var of the body',
+    importLine: SPAN_IMPORT,
+    source: "function go(x = withSpan('load-' + id, work)) { if (id) { var withSpan = 0; } }",
+    column: 26,
+  },
+  {
+    title: '[SPW-50] [regression] a default uses the import before a function of the body',
+    importLine: SPAN_IMPORT,
+    source: "function go(x = withSpan('load-' + id, work)) { function withSpan() {} }",
+    column: 26,
+  },
+  {
+    title: '[SPW-51] [regression] a default uses the renamed import before a const of the body',
+    importLine: "import { withSpan as span } from '@better-effect/opentelemetry';",
+    source: "function go(x = span('load-' + id, work)) { const span = 0; }",
+    column: 22,
+  },
+  {
+    title: '[SPW-52] [regression] a default uses the kit namespace before a const of the body',
+    importLine: "import * as otel from '@better-effect/kit/opentelemetry';",
+    source: "function go(x = otel.withSpan('load-' + id, work)) { const otel = {}; }",
+    column: 31,
+  },
+  {
+    title: '[SPW-53] [regression] a default uses the imported `op` before a const of the body',
+    importLine: "import { op } from '@better-effect/core';",
+    source: "function go(x = op('load-' + id)(() => 1)) { const op = 0; }",
+    column: 20,
+  },
+  {
+    title: '[SPW-54] [regression] a default of an arrow function uses the import',
+    importLine: SPAN_IMPORT,
+    source: "const go = (x = withSpan('load-' + id, work)) => { const withSpan = 0; };",
+    column: 26,
+  },
+  {
+    title: '[SPW-55] [regression] a default uses the import before a const of another name',
+    importLine: SPAN_IMPORT,
+    source: "function go(x = withSpan('load-' + id, work)) { const other = 0; }",
+    column: 26,
+  },
+];
+
+const invalid: InvalidCase[] = [
+  invalid1(
+    'a template literal with a substitution in `withSpan` is reported',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      "import type { Op } from '@better-effect/core';",
+      'declare const work: Op<string>;',
+      'export const load = (id: string) => withSpan(`load-${id}`, work);',
+    ),
+    [at('dynamicSpanName', 4, 46, '`load-${id}`', undefined)],
     null,
     {},
   ),
   invalid1(
     'a string concatenation with a run-time operand is reported',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      "export const load2 = (id: string) => traced('load-' + id, work);",
+      "export const load2 = (id: string) => withSpan('load-' + id, work);",
     ),
-    [at('dynamicSpanName', 4, 45, "'load-' + id", undefined)],
+    [at('dynamicSpanName', 4, 47, "'load-' + id", undefined)],
     null,
     {},
   ),
   invalid1(
     'a call that builds the name is reported',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'declare function nameOf(x: number): string;',
-      'export const a = (x: number) => traced(nameOf(x), work);',
-      'export const b = (x: number) => traced(String(x), work);',
+      'export const a = (x: number) => withSpan(nameOf(x), work);',
+      'export const b = (x: number) => withSpan(String(x), work);',
     ),
     [
-      at('dynamicSpanName', 5, 40, 'nameOf(x)', undefined),
-      at('dynamicSpanName', 6, 40, 'String(x)', undefined),
+      at('dynamicSpanName', 5, 42, 'nameOf(x)', undefined),
+      at('dynamicSpanName', 6, 42, 'String(x)', undefined),
     ],
     null,
     {},
   ),
   invalid1(
-    'a renamed import of `traced` is recognised',
+    'a renamed import of `withSpan` is recognised',
     lines(
-      "import { traced as span } from '@better-effect/otel';",
+      "import { withSpan as span } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
       'export const step = (n: number) => span(`step-${n}`, work);',
@@ -207,14 +364,71 @@ const invalid: InvalidCase[] = [
   invalid1(
     'same diagnostics in every host',
     lines(
-      "import { traced } from '@better-effect/otel';",
+      "import { withSpan } from '@better-effect/opentelemetry';",
       "import type { Op } from '@better-effect/core';",
       'declare const work: Op<string>;',
-      'export const profile = (user: { id: string }) => traced(`user-${user.id}`, work);',
+      'export const profile = (user: { id: string }) => withSpan(`user-${user.id}`, work);',
     ),
-    [at('dynamicSpanName', 4, 57, '`user-${user.id}`', undefined)],
+    [at('dynamicSpanName', 4, 59, '`user-${user.id}`', undefined)],
     null,
     {},
+  ),
+  invalid1(
+    '[SPW-16] the imported call is reported and the call of a parameter in the same file is not',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: unknown;',
+      "export const load = (id: string) => withSpan('load-' + id, work);",
+      "export const hidden = (withSpan: (name: string) => string, id: string) => withSpan('load-' + id);",
+    ),
+    [at('dynamicSpanName', 3, 46, "'load-' + id", undefined)],
+    null,
+    {},
+  ),
+  invalid1(
+    '[SPW-17] [regression] a member of the kit namespace is recognised',
+    lines(
+      "import * as otel from '@better-effect/kit/opentelemetry';",
+      'declare const work: unknown;',
+      "export const load = (id: string) => otel.withSpan('load-' + id, work);",
+    ),
+    [at('dynamicSpanName', 3, 51, "'load-' + id", undefined)],
+    null,
+    {},
+  ),
+  invalid1(
+    '[SPW-18] [regression] a local type of the same name does not hide the import',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: unknown;',
+      'export function load(id: string) {',
+      '  type withSpan = string;',
+      "  return withSpan('load-' + id, work);",
+      '}',
+    ),
+    [at('dynamicSpanName', 5, 19, "'load-' + id", undefined)],
+    null,
+    {},
+  ),
+  invalid1(
+    '[SPW-44] [regression] an optional call of the import is recognised',
+    lines(
+      "import { withSpan } from '@better-effect/opentelemetry';",
+      'declare const work: unknown;',
+      "export const load = (id: string) => withSpan?.('load-' + id, work);",
+    ),
+    [at('dynamicSpanName', 3, 48, "'load-' + id", undefined)],
+    null,
+    {},
+  ),
+  ...DEFAULT_CASES.map(({ title, importLine, source, column }) =>
+    invalid1(
+      title,
+      lines(importLine, 'declare const id: string, work: never;', source),
+      [at('dynamicSpanName', 3, column, "'load-' + id", undefined)],
+      null,
+      {},
+    ),
   ),
 ];
 

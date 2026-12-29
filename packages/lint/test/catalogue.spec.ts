@@ -59,10 +59,11 @@ describe('catalogue rows', () => {
     }
   });
 
-  it('[TS-25][regression] the no-traced-single-op row holds the fields, the presets, the host and the message pair of row 61', () => {
-    const row = rowOf('no-traced-single-op');
+  it('[TS-25] the no-redundant-span row holds the fields, the presets, the host and the message pair of row 61', () => {
+    const row = rowOf('no-redundant-span');
     expect(row).toMatchObject({
-      id: 'no-traced-single-op',
+      id: 'no-redundant-span',
+      renamedFrom: 'no-traced-single-op',
       severity: 'warn',
       needs: 'syntax',
       fix: 'fix',
@@ -73,7 +74,7 @@ describe('catalogue rows', () => {
       status: 'built',
     });
     expect(row).not.toHaveProperty('internal');
-    expect(row?.messages['tracedSingleOp']).toStrictEqual({
+    expect(row?.messages['redundantSpan']).toStrictEqual({
       what: '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
       fix: 'remove `withSpan`; the op name already gives you a span',
     });
@@ -136,6 +137,7 @@ describe('catalogue rows', () => {
 
 describe('catalogue and the registered rules', () => {
   it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    expect(registeredNames).not.toHaveLength(0);
     for (const name of registeredNames) {
       const found = rowsOfRegistered(name);
       expect(found.length, name).toBeGreaterThan(0);

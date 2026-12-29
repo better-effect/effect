@@ -46,6 +46,6 @@ Handlers generated for endpoints generated from definitions. Somewhere at the bo
 
 ## Notes and gaps
 
-- Fate: recipe. The handler bodies are ordinary ops over a client port, so everything from C21 applies: failures map to statuses in the `failures` record, the request's `AbortSignal` reaches the client call, spans come from `traced`.
+- Fate: recipe. The handler bodies are ordinary ops over a client port, so everything from C21 applies: failures map to statuses in the `failures` record, the request's `AbortSignal` reaches the client call, spans come from `withSpan`.
 - Aborting the HTTP request does not cancel the workflow, and should not: cancellation of a durable run is an explicit `handle.cancel()` behind its own endpoint.
 - Upstream logs defects in each handler. Here a defect is a throw that the HTTP recipe turns into a 500 and the OTel SDK records (DL-27, C24).

@@ -16,7 +16,7 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ],
   [
     'OtelTracer',
-    "`trace.getTracer('billing')` for hand-written spans; in op code `traced('charge', op)` from `@better-effect/opentelemetry`",
+    "`trace.getTracer('billing')` for hand-written spans; in op code `withSpan('charge', op)` from `@better-effect/opentelemetry`",
   ],
   [
     'Resource',
@@ -42,7 +42,7 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['OtlpSerialization', '`@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)'],
   [
     'OtlpTracer',
-    "`new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`",
+    "`new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `withSpan('charge', op)`",
   ],
   [
     'PrometheusMetrics',

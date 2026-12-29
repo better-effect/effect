@@ -1,7 +1,6 @@
-import { childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
+import { childNodes, descendantsInOrder, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import type { BeName } from '../../kit/better-effect-imports.ts';
-import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
+import { isLiteralShape } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
@@ -27,7 +26,29 @@ export interface Occurrence {
 }
 
 function normalise(text: string): string {
-  return text.replaceAll(/\s+/g, '').replaceAll(/(?<=\d)_(?=\d)/g, '');
+  return text.replaceAll(/[\s_]+/g, '');
+}
+
+function isKeptAsWritten(node: NodeRecord): boolean {
+  const value = node['value'];
+  return node['type'] === 'Literal'
+    ? typeof value !== 'number' && typeof value !== 'bigint'
+    : node['type'] === 'TemplateLiteral' || node['type'] === 'Identifier';
+}
+
+function literalText(node: NodeRecord, source: string): string {
+  const [start, end] = rangeOf(node);
+  const kept = [node, ...descendantsInOrder(node)]
+    .filter(isKeptAsWritten)
+    .map(rangeOf)
+    .toSorted(([left], [right]) => left - right);
+  let text = '';
+  let from = start;
+  for (const [keptStart, keptEnd] of kept) {
+    text += normalise(source.slice(from, keptStart)) + source.slice(keptStart, keptEnd);
+    from = keptEnd;
+  }
+  return text + normalise(source.slice(from, end));
 }
 
 export function policyText(chain: readonly WrapperLink[], source: string): string | undefined {
@@ -47,8 +68,7 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
       }
       if (!isLiteralShape(argument) || !isRecord(argument)) return undefined;
       literals += 1;
-      const [start, end] = rangeOf(argument);
-      parts.push(normalise(source.slice(start, end)));
+      parts.push(literalText(argument, source));
     }
     return `${link.name}(${parts.join(',')})`;
   };
@@ -108,15 +128,14 @@ function rawOccurrence(
 export function collectOccurrences(
   program: NodeRecord,
   source: string,
-  names: ReadonlyMap<string, BeName>,
-  namespaces: ReadonlyMap<string, string>,
+  chainOf: (call: NodeRecord) => readonly WrapperLink[],
   imports: ReadonlyMap<string, string>,
   policy: RawCallPolicy,
 ): readonly Occurrence[] {
   const found: Occurrence[] = [];
   const innerLinks = new Set<NodeRecord>();
   const occurrenceOf = (node: NodeRecord): Occurrence | undefined => {
-    const chain = wrapperChain(node, names, namespaces);
+    const chain = chainOf(node);
     for (const link of chain.slice(1)) innerLinks.add(link.call);
     if (chain.length > 0 && !innerLinks.has(node)) {
       const text = policyText(chain, source);

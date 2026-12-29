@@ -1,4 +1,4 @@
-import type { Context, Fix, Fixer, Node } from '@oxlint/plugins';
+import type { Context, Fix, Fixer, Node, Variable } from '@oxlint/plugins';
 import { asNode, asRecord, descendantsInOrder, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -10,9 +10,9 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { scopeOf, variableNamed } from '../kit/imports.ts';
-import { localBindingOf } from '../kit/local-binding.ts';
-import { listOf } from '../kit/node-guards.ts';
+import { scopeOf } from '../kit/imports.ts';
+import { unwrapped } from '../kit/local-binding.ts';
+import { listOf, referenceTo } from '../kit/node-guards.ts';
 import { returnedExpressions, someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -20,6 +20,7 @@ export const SPAN_HELPER = 'withSpan';
 
 const SPAN_PACKAGE = 'opentelemetry';
 const WORD_EDGE: RegExp = Object.freeze(/[\p{ID_Continue}$]/u);
+const VALUE_DEFINITIONS: ReadonlySet<string> = new Set(['ClassName', 'FunctionName', 'Variable']);
 
 interface Imports {
   readonly context: Context;
@@ -40,9 +41,12 @@ function isNamedOpBuild(node: unknown, imports: Imports): boolean {
   return isImportOf(imports, factory['callee'], 'core', 'op');
 }
 
+function resolvedAt(identifier: NodeRecord, context: Context): Variable | undefined {
+  return referenceTo(identifier, scopeOf(context, identifier))?.resolved ?? undefined;
+}
+
 function constInit(identifier: NodeRecord, context: Context): unknown {
-  const binding = variableNamed(scopeOf(context, identifier), String(identifier['name']));
-  const first: unknown = binding?.defs[0];
+  const first: unknown = resolvedAt(identifier, context)?.defs[0];
   if (!isRecord(first) || first['type'] !== 'Variable') return undefined;
   const declarator = first['node'];
   const isConst = isRecord(first['parent']) && first['parent']['kind'] === 'const';
@@ -88,9 +92,36 @@ function branchesOf(value: unknown): readonly unknown[] {
   return [...branchesOf(value['consequent']), ...branchesOf(value['alternate'])];
 }
 
+function isImplementation(node: unknown): node is NodeRecord {
+  if (!isRecord(node) || node['type'] === 'TSDeclareFunction') return false;
+  return node['type'] !== 'FunctionDeclaration' || isRecord(node['body']);
+}
+
+function valueOfDefinition(node: NodeRecord): NodeRecord | undefined {
+  if (node['type'] === 'FunctionDeclaration') return node;
+  const declaration = node['parent'];
+  const id = node['id'];
+  if (node['type'] !== 'VariableDeclarator' || !isRecord(id) || id['type'] !== 'Identifier') {
+    return undefined;
+  }
+  if (!isRecord(declaration) || declaration['kind'] !== 'const') return undefined;
+  return unwrapped(node['init']);
+}
+
+function factoryOf(callee: unknown, context: Context): NodeRecord | undefined {
+  const target = unwrapped(callee);
+  if (target?.['type'] !== 'Identifier') return undefined;
+  const definitions = (resolvedAt(target, context)?.defs ?? [])
+    .filter((definition) => VALUE_DEFINITIONS.has(definition.type))
+    .map((definition): unknown => definition.node)
+    .filter(isImplementation);
+  const [only] = definitions;
+  return only === undefined || definitions.length !== 1 ? undefined : valueOfDefinition(only);
+}
+
 function isOpFactoryCall(node: NodeRecord, imports: Imports): boolean {
   if (node['type'] !== 'CallExpression') return false;
-  const factory = localBindingOf(imports.context, node['callee'])?.value;
+  const factory = factoryOf(node['callee'], imports.context);
   if (factory === undefined || !isFunctionNode(factory) || !alwaysReturnsValue(factory)) {
     return false;
   }
@@ -124,7 +155,7 @@ function checkCall(call: NodeRecord, imports: Imports): void {
   if (!isOp && !isOpFactoryCall(wrapped, imports)) return;
   const { context } = imports;
   if (!isPureName(name)) {
-    context.report({ node: asNode(call), messageId: 'tracedSingleOp' });
+    context.report({ node: asNode(call), messageId: 'redundantSpan' });
     return;
   }
   const source = context.sourceCode.text;
@@ -134,14 +165,14 @@ function checkCall(call: NodeRecord, imports: Imports): void {
     fixer.replaceTextRange([start, end], spaced(text, source, start, end));
   context.report({
     node: asNode(call),
-    messageId: 'tracedSingleOp',
-    ...(isOp ? { fix: unwrap } : { suggest: [{ messageId: 'tracedSingleOp', fix: unwrap }] }),
+    messageId: 'redundantSpan',
+    ...(isOp ? { fix: unwrap } : { suggest: [{ messageId: 'redundantSpan', fix: unwrap }] }),
   });
 }
 
-export const noTracedSingleOpRule: YagniRule = Object.freeze(
+export const noRedundantSpanRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: 'no-traced-single-op',
+    name: 'no-redundant-span',
     meta: {
       type: 'suggestion',
       fixable: 'code',
@@ -150,7 +181,7 @@ export const noTracedSingleOpRule: YagniRule = Object.freeze(
       docs: {
         description: 'Report the span helper around one named op, which already has a span.',
       },
-      messages: messagesOf('no-traced-single-op'),
+      messages: messagesOf('no-redundant-span'),
     },
     defaultOptions: [],
     createOnce: (context) => ({

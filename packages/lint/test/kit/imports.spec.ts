@@ -57,7 +57,9 @@ describe('importSources', () => {
   it('agrees with importedNames on the module of every name', () => {
     const { program } = parse(`import a, { b as c } from 'm';\nimport * as d from 'n';`);
     const sources = importSources(program);
-    for (const [local, entry] of importedNames(program)) {
+    const names = importedNames(program);
+    expect(names).not.toHaveLength(0);
+    for (const [local, entry] of names) {
       expect(sources.get(local), local).toBe(entry.source);
     }
   });
@@ -105,6 +107,25 @@ describe('isImportedCallee', () => {
     const context = contextOf(parsed);
     expect(isImportedCallee(context, calleeOf(parsed, 'local'))).toBe(false);
     expect(isImportedCallee(context, calleeOf(parsed, 'f'))).toBe(false);
+  });
+
+  it('[SPW-64] is true for a call in a parameter default when the body declares the name', () => {
+    const parsed = parse(
+      `import { f } from 'lib';\nfunction inner(a = f()) { const f = 0; return [a, f]; }`,
+    );
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(true);
+  });
+
+  it('[SPW-65] is false for a local alias of the same name', () => {
+    const parsed = parse(
+      `import { f } from 'lib';\nnamespace N { export const g = () => 0; }\nnamespace M { import f = N.g; f(); }`,
+    );
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(false);
+  });
+
+  it('[SPW-66] [regression] is true beside a local type of the same name', () => {
+    const parsed = parse(`import { f } from 'lib';\nfunction inner() { type f = string; f(); }`);
+    expect(isImportedCallee(contextOf(parsed), calleeOf(parsed, 'f'))).toBe(true);
   });
 
   it('is false for callees without an identifier root (exceptional)', () => {

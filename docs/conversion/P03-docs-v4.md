@@ -26,7 +26,7 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 - Server-directed polling: `retryIf` on the pending value, `policy: ({ value }) => value.pollAfterMs`
 - Deadline for the whole loop: `timeout(retry(…), 250)`; per attempt: `retry(timeout(op, 250), …)`
 - Quick then slow: `policy: ({ attempt }) => (attempt <= 3 ? 100 : 5000)`
-- Recording retries: a line in the policy, or `traced` spans per attempt (RT-03)
+- Recording retries: a line in the policy, or `withSpan` spans per attempt (RT-03)
 - Testing each recipe with `fakeClock`: start the run, `await clock.advance(ms)`, await the result
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
@@ -74,7 +74,7 @@ await use(retry(fetchInvoice, {
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | same P02 proposal; aligned to API ledger packages/effect/Schedule#max (R-B) |
 | `Schedule.setInputType` | open | `(error as RateLimited).retryAfterMs` inside the policy today | Q-P03-06: should the policy `info` be typed by the op error and value types? |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | same P02 proposal; aligned to API ledger packages/effect/Schedule#concat (R-B) |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `withSpan` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.exponential` | package | `@better-effect/schedule` `exponential({ base, factor, max })` |  |
 | `Schedule.upTo` | package | `{ times: 4 }`; for elapsed time `maxElapsed(30_000, policy)` | G2 `@better-effect/schedule` |
 | `Schedule.recurs` | package | `@better-effect/schedule` `{ times: n }` |  |

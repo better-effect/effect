@@ -10,14 +10,14 @@ Upstream purpose: Shows the generator style for writing effectful code, a tagged
 
 Upstream file: `ai-docs/src/01_effect/01_basics/01_effect-gen.ts`
 
-Module disposition: core → recipe on page "Writing ops": `op(...)` + `traced(...)`
+Module disposition: core → recipe on page "Writing ops": `op(...)` + `withSpan(...)`
 
 Package fate: ai-docs is not a library: a private cookbook of runnable examples. Not shipped as a package; its 30 listed examples become better-effect recipe pages (cookbook), one per module. Q-C01-01 asks whether the cookbook mirrors the upstream order.
 
 ## Recipe in better-effect
 
 ```ts reference
-const processFile = traced("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
+const processFile = withSpan("fileProcessing", op<{ errors: FileProcessingError; deps: { log: Logger } }>('processFile')(async ({ deps, fail }) => {
   deps.log.info("Starting the file processing...");
   deps.log.info("Reading file...");
   return fail(new FileProcessingError({ message: "Failed to read the file" }));
@@ -46,7 +46,7 @@ Nothing to install: `async`/`await` and a class were already the generator. Ever
 
 - Q-C01-01 (open): should the better-effect cookbook mirror the upstream ai-docs set page for page (same 30 recipe modules, same order, including the HTTP server fixtures), or be regrouped by better-effect package (@better-effect/core, @better-effect/stream, @better-effect/wire, ...)? Assumption used here: one recipe per upstream module.
 - `Effect.gen` is the generator-as-do-notation trick; here the body is an `async` function and `await use(sub)` replaces `yield*` (see `Effect#gen` in C08).
-- Span attributes (`method: "Effect.gen"`): see Q-C12-02 (`traced` span options).
+- Span attributes (`method: "Effect.gen"`): see Q-C12-02 (`withSpan` span options).
 - Logging in the body goes through the logger dep: Q-C09-06 (ambient or declared).
 - Question ids referenced in this module: Q-C11-09.
 - Upstream prose and code are not reproduced (ST-46); only names and behaviour are described.
@@ -56,7 +56,7 @@ Nothing to install: `async`/`await` and a class were already the generator. Ever
 
 # ai-docs/01_effect/01_basics/02_effect-fn → better-effect
 
-Upstream purpose: Contrasts a traced named function with an untraced one, both written with generators, plus a tagged error. In better-effect both are plain functions that return an op; tracing is opt-in by wrapping in `traced`.
+Upstream purpose: Contrasts a traced named function with an untraced one, both written with generators, plus a tagged error. In better-effect both are plain functions that return an op; tracing is opt-in by wrapping in `withSpan`.
 
 Upstream file: `ai-docs/src/01_effect/01_basics/02_effect-fn.ts`
 
@@ -69,7 +69,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 ```ts reference
 // traced: the span name is the function name
 const effectFunction = (n: number) =>
-  traced("effectFunction", op<{ errors: SomeError; deps: { log: Logger } }>('effectFunction')(async ({ deps, fail }) => {
+  withSpan("effectFunction", op<{ errors: SomeError; deps: { log: Logger } }>('effectFunction')(async ({ deps, fail }) => {
     deps.log.info("Received number", n);
     return fail(new SomeError({ message: "Failed to read the file" }));
   }));
@@ -83,8 +83,8 @@ const validateBatchSize = (size: number) =>
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `effectFunction` | const | core | `const effectFunction = (n: number) => traced("effectFunction", op<{ errors: SomeError; deps: { log: Logger } }>('effectFunction')(async ({ deps, fail }) => { deps.log.info("Received number", n); return fail(new SomeError({ message: "Failed to read the file" })); }))` | Trailing catch and `annotateLogs` become `orElse(...)` outside the op and a child logger (Q-C09-06). Q-C12-02 for span options. |
-| `validateBatchSize` | const | core | `const validateBatchSize = (size: number) => op<{ errors: SomeError }>('validateBatchSize')(async ({ fail }) => Number.isInteger(size) && size > 0 ? size : fail(new SomeError({ message: "Batch size must be a positive integer" })))` | `fnUntraced` is "do not wrap in `traced`". The upstream advice to avoid functions that only wrap an `Effect.gen` is the same as: do not wrap an `op` in a function that adds nothing. |
+| `effectFunction` | const | core | `const effectFunction = (n: number) => withSpan("effectFunction", op<{ errors: SomeError; deps: { log: Logger } }>('effectFunction')(async ({ deps, fail }) => { deps.log.info("Received number", n); return fail(new SomeError({ message: "Failed to read the file" })); }))` | Trailing catch and `annotateLogs` become `orElse(...)` outside the op and a child logger (Q-C09-06). Q-C12-02 for span options. |
+| `validateBatchSize` | const | core | `const validateBatchSize = (size: number) => op<{ errors: SomeError }>('validateBatchSize')(async ({ fail }) => Number.isInteger(size) && size > 0 ? size : fail(new SomeError({ message: "Batch size must be a positive integer" })))` | `fnUntraced` is "do not wrap in `withSpan`". The upstream advice to avoid functions that only wrap an `Effect.gen` is the same as: do not wrap an `op` in a function that adds nothing. |
 | `SomeError` | class | core | `class SomeError extends NamedError("SomeError")<{ message: string }> {}` | Same shape as `FileProcessingError`. |
 
 ## You already have this
@@ -99,7 +99,7 @@ Nothing to install: a function that returns an `op` is the whole feature.
 
 ## Notes and gaps
 
-- `Effect.fn("name")` bundled three things: a generator, a span and extra pipe stages. Here they are three visible things: a function, `traced`, and `orElse` where you want a handler.
+- `Effect.fn("name")` bundled three things: a generator, a span and extra pipe stages. Here they are three visible things: a function, `withSpan`, and `orElse` where you want a handler.
 - Question ids referenced in this module: Q-C09-06, Q-C12-02.
 - Upstream prose and code are not reproduced (ST-46); only names and behaviour are described.
 
@@ -631,14 +631,14 @@ await using deps = await wire({
 | `SmtpError` | class | core | `class SmtpError extends NamedError("SmtpError")<{ cause: unknown }> {}` | Upstream extends an untagged error base here; better-effect failures are always NamedError. |
 | `Smtp` | class | not-needed | `interface Smtp { send(m: { to: string; subject: string; body: string }): Op<void, SmtpError, {}> }  // wire({ smtp: async ({ config }: { config: Config }) => ({ send, [Symbol.asyncDispose]() { transporter.close() } }) })` | `acquireRelease` is the factory plus `Symbol.asyncDispose` (same as `Effect#acquireRelease`, C08). `Config.Redacted` is `redacted`/`reveal` from `@better-effect/config` (From pages). |
 | `MailerError` | class | core | `class MailerError extends NamedError("MailerError")<{ reason: SmtpError }> {}` | Wrapping a failure in a domain failure: keep the cause field; no `reason` unwrapping needed. |
-| `Mailer` | class | not-needed | `const makeMailer = (smtp: Smtp, log: Logger) => ({ sendWelcomeEmail: (to: string) => traced("Mailer.sendWelcomeEmail", op<{ errors: MailerError }>('sendWelcomeEmail')(async ({ use }) => { await use(mapError(smtp.send({ to, subject: "Welcome to Acme Cloud!", body: "Thanks for signing up for Acme Cloud. We are glad to have you!" }), (reason) => new MailerError({ reason }))); log.info("Sent welcome email to " + to); })) })` | `Layer.provide(Smtp.layer)` is the dependency order inside `wire`; there is nothing to provide by hand. |
+| `Mailer` | class | not-needed | `const makeMailer = (smtp: Smtp, log: Logger) => ({ sendWelcomeEmail: (to: string) => withSpan("Mailer.sendWelcomeEmail", op<{ errors: MailerError }>('sendWelcomeEmail')(async ({ use }) => { await use(mapError(smtp.send({ to, subject: "Welcome to Acme Cloud!", body: "Thanks for signing up for Acme Cloud. We are glad to have you!" }), (reason) => new MailerError({ reason }))); log.info("Sent welcome email to " + to); })) })` | `Layer.provide(Smtp.layer)` is the dependency order inside `wire`; there is nothing to provide by hand. |
 
 ## You already have this
 
 ### Not needed in better-effect
 
 - `Smtp` (class): `interface Smtp { send(m: { to: string; subject: string; body: string }): Op<void, SmtpError, {}> }  // wire({ smtp: async ({ config }: { config: Config }) => ({ send, [Symbol.asyncDispose]() { transporter.close() } }) })`
-- `Mailer` (class): `const makeMailer = (smtp: Smtp, log: Logger) => ({ sendWelcomeEmail: (to: string) => traced("Mailer.sendWelcomeEmail", op<{ errors: MailerError }>('sendWelcomeEmail')(async ({ use }) => { await use(mapError(smtp.send({ to, subject: "Welcome to Acme Cloud!", body: "Thanks for signing up for Acme Cloud. We are glad to have you!" }), (reason) => new MailerError({ reason }))); log.info("Sent welcome email to " + to); })) })`
+- `Mailer` (class): `const makeMailer = (smtp: Smtp, log: Logger) => ({ sendWelcomeEmail: (to: string) => withSpan("Mailer.sendWelcomeEmail", op<{ errors: MailerError }>('sendWelcomeEmail')(async ({ use }) => { await use(mapError(smtp.send({ to, subject: "Welcome to Acme Cloud!", body: "Thanks for signing up for Acme Cloud. We are glad to have you!" }), (reason) => new MailerError({ reason }))); log.info("Sent welcome email to " + to); })) })`
 
 The remaining rows map to better-effect APIs and are covered in the table above.
 
@@ -1046,7 +1046,7 @@ process.once("SIGTERM", () => void wired[Symbol.asyncDispose]());    // dispose 
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `TodoRepo` | class | not-needed | `interface TodoRepo { getAll(): Op<readonly Todo[], never, {}>; getById(id: number): Op<Todo, TodoNotFound, {}>; create(p: CreateTodoPayload): Op<Todo, never, {}> }` | Service class becomes an interface. The `Ref` counter is `let nextId = 1` in the factory; `Ref.getAndUpdate` is `nextId++`. Spans: `traced("TodoRepo.getById", ...)`. |
+| `TodoRepo` | class | not-needed | `interface TodoRepo { getAll(): Op<readonly Todo[], never, {}>; getById(id: number): Op<Todo, TodoNotFound, {}>; create(p: CreateTodoPayload): Op<Todo, never, {}> }` | Service class becomes an interface. The `Ref` counter is `let nextId = 1` in the factory; `Ref.getAndUpdate` is `nextId++`. Spans: `withSpan("TodoRepo.getById", ...)`. |
 | `appMemoMap` | const | not-needed | `const app = wire({ ... }, { onBuildFailure: 'keep' })` | Same as `Layer#makeMemoMapUnsafe` (C09): no memo map; `lazy` is the sharing. |
 | `runtime` | const | package | `const getDeps = lazy(() => wire({ todoRepo: () => makeTodoRepo() }, { onBuildFailure: 'keep' }))` | Same as `ManagedRuntime#make` (C09): built on first call, kept while warm, and not retried after a failed build (new code retries by default). Dispose on SIGINT/SIGTERM through the lazy handle (assumed `dispose()`; C09 N-C09-05 lists `refresh`/`invalidate`/`lease`, so exact dispose spelling is part of N-C09-05). |
 | `app` | const | recipe | `app.get("/todos/:id", async (c) => { const r = await run(getTodoById(id), unwrap(await run(wired)), { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : c.json({ message: "Todo not found" }, 404); })` | Hono handler calling `run`; typed failure mapped to a status by hand (recipe helpers: Q-C21-01). `catchTag("TodoNotFound", () => null)` is the `r.kind === 'ok'` branch. Request body decode: `decode(CreateTodoPayload)` (op) or a validator hook in Hono. |
@@ -1093,7 +1093,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 const loadUsers = batch(async (ids: number[]) => ids.map((id) => usersTable.get(id)), { windowMs: 10 });
 const getUserById = memo(loadUsers, { key: (id: number) => id, capacity: 1_024 });
 const lookup = op<{ errors: UserNotFound }>('lookup')(async ({ use }) => {
-  const users = await use(all([1, 2, 1, 3, 2].map((id) => traced("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
+  const users = await use(all([1, 2, 1, 3, 2].map((id) => withSpan("Users.getUserById", getUser(id))), { concurrency: "unbounded" }));
 });
 ```
 
@@ -1206,7 +1206,7 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 const log = pino({ level: process.env.LOG_LEVEL ?? "warn" });       // JSON lines on stdout by default
 const fileLog = pino(pino.destination({ dest: "app.log", sync: false }));
 await using deps = await wire({ config: () => config(AppConfig, envSource(process.env)), log: ({ config }: { config: Config }) => (config.nodeEnv === "production" ? prodLogger : devLogger) });
-const logCheckoutFlow = traced("checkout", op<{ deps: { log: Logger } }>('logCheckoutFlow')(async ({ deps }) => {
+const logCheckoutFlow = withSpan("checkout", op<{ deps: { log: Logger } }>('logCheckoutFlow')(async ({ deps }) => {
   const log = deps.log.child({ service: "checkout-api", route: "POST /checkout" });
   log.debug("loading checkout state"); log.info("validating cart"); log.warn("inventory is low for one line item"); log.error("payment provider timeout");
 }));
@@ -1222,7 +1222,7 @@ const logCheckoutFlow = traced("checkout", op<{ deps: { log: Logger } }>('logChe
 | `appLogger` | const | standard | `new BatchLogRecordProcessor(exporter, { scheduledDelayMillis: 1_000 })` | Same as `Logger#batched`: batching is an exporter concern (OTel SDK). A custom flush function is a custom `LogRecordExporter`. |
 | `AppLoggerLayer` | const | not-needed | `wire({ log: ({ config }: { config: Config }) => pino({ level: "warn" }) })` | No `Logger.layer`/`provideMerge`: the logger is a dep entry. |
 | `LoggerLayer` | const | package | `wire({ log: ({ config }: { config: Config }) => (config.nodeEnv === "production" ? makeProdLogger(config) : makeDevLogger()) })` | Same shape as `Layer#unwrap` (package: `wire`); `NODE_ENV` read in config, default "development". |
-| `logCheckoutFlow` | const | package | `traced("checkout", op<{ deps: { log: Logger } }>('checkout')(async ({ deps }) => { const log = deps.log.child({ service: "checkout-api", route: "POST /checkout" }); log.info("validating cart"); }))` | `annotateLogs` is a child logger (`Effect#annotateLogs` platform); `withLogSpan` is `traced(...)` (`Effect#withLogSpan`). Log levels are the logger's. |
+| `logCheckoutFlow` | const | package | `withSpan("checkout", op<{ deps: { log: Logger } }>('checkout')(async ({ deps }) => { const log = deps.log.child({ service: "checkout-api", route: "POST /checkout" }); log.info("validating cart"); }))` | `annotateLogs` is a child logger (`Effect#annotateLogs` platform); `withLogSpan` is `withSpan(...)` (`Effect#withLogSpan`). Log levels are the logger's. |
 
 ## You already have this
 
@@ -1263,7 +1263,7 @@ A Logger service, a Logger layer, a Logger formatter and a log level reference. 
 
 # ai-docs/08_observability/20_otlp-tracing → better-effect
 
-Upstream purpose: Configures OTLP trace and log export with a service resource, merged into one observability layer, then traces a checkout service with spans, attributes and a launched test program. In better-effect this is stock OpenTelemetry SDK setup at the composition root plus `traced`.
+Upstream purpose: Configures OTLP trace and log export with a service resource, merged into one observability layer, then traces a checkout service with spans, attributes and a launched test program. In better-effect this is stock OpenTelemetry SDK setup at the composition root plus `withSpan`.
 
 Upstream file: `ai-docs/src/08_observability/20_otlp-tracing.ts`
 
@@ -1280,12 +1280,12 @@ const sdk = new NodeSDK({
   logRecordProcessors: [new BatchLogRecordProcessor(new OTLPLogExporter({ url: "http://localhost:4318/v1/logs" }))],
 });
 sdk.start();
-const processCheckout = (orderId: string) => traced("Checkout.processCheckout", op<{ deps: { log: Logger } }>('processCheckout')(async ({ deps, use, sleep }) => {
+const processCheckout = (orderId: string) => withSpan("Checkout.processCheckout", op<{ deps: { log: Logger } }>('processCheckout')(async ({ deps, use, sleep }) => {
   deps.log.info("starting checkout", { orderId });
-  await use(traced("checkout.charge-card", op()(async () => { trace.getActiveSpan()?.setAttributes({ "checkout.order_id": orderId, "checkout.provider": "acme-pay" }); await sleep(50); })));
-  await use(traced("checkout.persist-order", op()(async ({ sleep }) => { await sleep(20); })));
+  await use(withSpan("checkout.charge-card", op()(async () => { trace.getActiveSpan()?.setAttributes({ "checkout.order_id": orderId, "checkout.provider": "acme-pay" }); await sleep(50); })));
+  await use(withSpan("checkout.persist-order", op()(async ({ sleep }) => { await sleep(20); })));
 }));
-runMain(async () => { try { await run(traced("checkout-test-run", processCheckout("ord_123")), deps); } finally { await sdk.shutdown(); } });
+runMain(async () => { try { await run(withSpan("checkout-test-run", processCheckout("ord_123")), deps); } finally { await sdk.shutdown(); } });
 ```
 
 ## Exports (4)
@@ -1295,7 +1295,7 @@ runMain(async () => { try { await run(traced("checkout-test-run", processCheckou
 | `OtlpTracingLayer` | const | standard | `new NodeSDK({ resource, spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: "http://localhost:4318/v1/traces" }))] })` | Same as `OtlpTracer#layer` (C24). Use `spanProcessors` and `resource`, not `traceExporter`/`serviceName`. |
 | `OtlpLoggingLayer` | const | standard | `new NodeSDK({ resource, logRecordProcessors: [new BatchLogRecordProcessor(new OTLPLogExporter({ url: "http://localhost:4318/v1/logs" }))] })` | Same as `OtlpLogger#layer`. |
 | `ObservabilityLayer` | const | standard | `const sdk = new NodeSDK({ resource, spanProcessors, logRecordProcessors }); sdk.start()` | One SDK object replaces merge + two provides. `OtlpSerialization.layerJson` is the import (`-otlp-http` is JSON, `-otlp-proto` is protobuf); `FetchHttpClient.layer` is not needed (exporter has its own transport). Who flushes at exit: Q-C24-01; fetch-only runtimes: Q-C24-02. |
-| `Checkout` | class | package | `const processCheckout = (orderId: string) => traced("Checkout.processCheckout", op<{ deps: { log: Logger } }>('processCheckout')(async ({ deps, use, sleep }) => { ... }))` | `withSpan` is `traced`; `annotateSpans` is `trace.getActiveSpan()?.setAttributes(...)` (`Effect#annotateCurrentSpan` standard); `Layer.withSpan` for a build step is Q-C09-05; `Layer.launch` + `NodeRuntime.runMain` is `runMain` (see `20_layer-launch`). Instrumentation scope reported by `traced`: Q-C24-03. |
+| `Checkout` | class | package | `const processCheckout = (orderId: string) => withSpan("Checkout.processCheckout", op<{ deps: { log: Logger } }>('processCheckout')(async ({ deps, use, sleep }) => { ... }))` | `withSpan` is `withSpan` from `@better-effect/opentelemetry`; `annotateSpans` is `trace.getActiveSpan()?.setAttributes(...)` (`Effect#annotateCurrentSpan` standard); `Layer.withSpan` for a build step is Q-C09-05; `Layer.launch` + `NodeRuntime.runMain` is `runMain` (see `20_layer-launch`). Instrumentation scope reported by `withSpan`: Q-C24-03. |
 
 ## You already have this
 
@@ -1311,7 +1311,7 @@ The remaining rows map to better-effect APIs and are covered in the table above.
 
 `@effect/opentelemetry` and its in-house cousins exist to wear the same costume as everything else; `@opentelemetry/api` was already right there.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing/metrics/logs API; what `traced` calls; Apache-2.0.
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (1.10.0): tracing/metrics/logs API; what `withSpan` calls; Apache-2.0.
 - [`@opentelemetry/sdk-node`](https://www.npmjs.com/package/@opentelemetry/sdk-node) (0.301.2): Node SDK bundle; `NodeSDK` at the composition root.
 - [`@opentelemetry/exporter-trace-otlp-http`](https://www.npmjs.com/package/@opentelemetry/exporter-trace-otlp-http) (0.301.2): OTLP trace exporter; JSON over HTTP to any collector.
 - [`@opentelemetry/resources`](https://www.npmjs.com/package/@opentelemetry/resources) (3.1.1): service resource; `resourceFromAttributes` for service name/version.
@@ -1416,7 +1416,7 @@ const findById = (id: GroupId) => op<{ errors: GroupNotFound; deps: { db: Kysely
 | `GroupId` | type | standard | `type GroupId = z.output<typeof GroupId>` | Value and type share a name. Duplicate ledger id: the batch lists `GroupId` as const and as type, so ledger rows are keyed on id + kind. |
 | `Group` | class | open | Q-C28-01. Today: `const Group = z.object({ id: GroupId, name: z.string().check(z.minLength(1)), ... }); const GroupInsert = z.omit(Group, { "id": true, "createdAt": true, "updatedAt": true, "memberCount": true }); const GroupUpdate = z.omit(Group, { "slug": true, "createdAt": true })` | Which model-variant route the docs recommend (table-first, schema-first, both) is Q-C28-01. `UuidV4Insert` is `crypto.randomUUID()` in the op; `DateTimeInsert`/`DateTimeUpdate` are `new Date(now())` in the op (C28 convention). |
 | `GroupNotFound` | class | core | `class GroupNotFound extends NamedError("GroupNotFound")<{ id: GroupId }> {}` | Typed failure for the expected "no row" case. |
-| `Groups` | class | recipe | `const groups = { create, rename, findById, list }  // ops over deps.db: Kysely<DB>; SqliteDialect + better-sqlite3 (or Drizzle) in wire` | SqlClient and `SqlModel.makeRepository` are not provided (Q-C29-01, Q-C28-01): a repository is a handful of ops traced with `traced("Groups.create", ...)`. `orDie` on SqlError/SchemaError is "let the rejection propagate" (defect, DL-27) or declare `DbError`; `NoSuchElementError` → `GroupNotFound` is the `undefined` check. Migrations: Kysely `Migrator`, `drizzle-kit`, or inline DDL; embedded-DB exception Q-C36-03. `NodeRuntime.runMain` is `runMain`. |
+| `Groups` | class | recipe | `const groups = { create, rename, findById, list }  // ops over deps.db: Kysely<DB>; SqliteDialect + better-sqlite3 (or Drizzle) in wire` | SqlClient and `SqlModel.makeRepository` are not provided (Q-C29-01, Q-C28-01): a repository is a handful of ops traced with `withSpan("Groups.create", ...)`. `orDie` on SqlError/SchemaError is "let the rejection propagate" (defect, DL-27) or declare `DbError`; `NoSuchElementError` → `GroupNotFound` is the `undefined` check. Migrations: Kysely `Migrator`, `drizzle-kit`, or inline DDL; embedded-DB exception Q-C36-03. `NodeRuntime.runMain` is `runMain`. |
 
 ## You already have this
 
@@ -1465,7 +1465,7 @@ const send = (path: string, init?: RequestInit) => airlock({ classify: (cause) =
   if (!res.ok) throw new HttpStatusError({ status: res.status });          // filterStatusOk
   return res.json();
 });
-const getTodo = (id: number) => traced("JsonPlaceholder.getTodo", op<{ errors: JsonPlaceholderError | ParseError }>('getTodo')(async ({ use }) => {
+const getTodo = (id: number) => withSpan("JsonPlaceholder.getTodo", op<{ errors: JsonPlaceholderError | ParseError }>('getTodo')(async ({ use }) => {
   trace.getActiveSpan()?.setAttributes({ id });
   return use(decode(Todo)(await use(retry(send("/todos/" + id + "?format=json"), { times: 3, policy: exponential({ base: 100 }) }))));
 }));
@@ -1476,7 +1476,7 @@ const createTodo = (todo: Omit<Todo, "id">) => send("/todos?format=json", { meth
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `JsonPlaceholder` | class | package | `const getTodo = (id: number) => traced("JsonPlaceholder.getTodo", op<{ errors: JsonPlaceholderError \| ParseError }>('getTodo')(async ({ use }) => use(decode(Todo)(await use(retry(send("/todos/" + id), { times: 3, policy: exponential({ base: 100 }) }))))))` | `HttpClient.mapRequest(prependUrl, acceptJson)` is a base-URL constant and a header; `filterStatusOk` is an `if (!res.ok)` throw; `retryTransient` is `retry` (same as `HttpClient#retryTransient`, C22; policy attempt numbering assumed from 1); `schemaBodyJson` is `decode(schema)(await res.json())` (C22 row). The `send` lifter shape is Q-C22-01. `urlParams`/`bodyJsonUnsafe` are `URLSearchParams` and `JSON.stringify`. Retrying `POST` needs an idempotency key (C22 note). |
+| `JsonPlaceholder` | class | package | `const getTodo = (id: number) => withSpan("JsonPlaceholder.getTodo", op<{ errors: JsonPlaceholderError \| ParseError }>('getTodo')(async ({ use }) => use(decode(Todo)(await use(retry(send("/todos/" + id), { times: 3, policy: exponential({ base: 100 }) }))))))` | `HttpClient.mapRequest(prependUrl, acceptJson)` is a base-URL constant and a header; `filterStatusOk` is an `if (!res.ok)` throw; `retryTransient` is `retry` (same as `HttpClient#retryTransient`, C22; policy attempt numbering assumed from 1); `schemaBodyJson` is `decode(schema)(await res.json())` (C22 row). The `send` lifter shape is Q-C22-01. `urlParams`/`bodyJsonUnsafe` are `URLSearchParams` and `JSON.stringify`. Retrying `POST` needs an idempotency key (C22 note). |
 | `JsonPlaceholderError` | class | core | `class JsonPlaceholderError extends NamedError("JsonPlaceholderError")<{ cause: unknown }> {}` | Wraps transport failure; status errors are better as their own flat failure (C22 `HttpStatusError`). |
 
 ## You already have this

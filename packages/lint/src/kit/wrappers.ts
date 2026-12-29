@@ -1,7 +1,8 @@
 import { isArray } from '@better-effect/kernel/guards';
+import type { Context } from '@oxlint/plugins';
 import { isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { beCallee } from './better-effect-imports.ts';
+import { beCallee, visibleBeCallee } from './better-effect-imports.ts';
 import type { BeName } from './better-effect-imports.ts';
 
 export const DEFAULT_WRAPPERS: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -17,7 +18,7 @@ export const DEFAULT_WRAPPERS: Readonly<Record<string, readonly string[]>> = Obj
   ]),
   schedule: Object.freeze(['retry', 'repeat']),
   cache: Object.freeze(['memo']),
-  otel: Object.freeze(['traced']),
+  opentelemetry: Object.freeze(['withSpan']),
 });
 
 export interface WrapperLink {
@@ -26,17 +27,22 @@ export interface WrapperLink {
   readonly opArgIndex: number;
 }
 
-const NAME_FIRST_WRAPPERS: ReadonlySet<string> = new Set(['otel:traced']);
+const NAME_FIRST_WRAPPERS: ReadonlySet<string> = new Set(['opentelemetry:withSpan']);
 
 export function wrapperChain(
   call: NodeRecord,
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
+  context?: Context,
 ): readonly WrapperLink[] {
   const chain: WrapperLink[] = [];
+  const calleeOf = (callee: unknown): BeName | undefined =>
+    context === undefined
+      ? beCallee(callee, names, namespaces)
+      : visibleBeCallee(context, callee, names, namespaces);
   let current: unknown = call;
   while (isRecord(current) && current['type'] === 'CallExpression') {
-    const callee = beCallee(current['callee'], names, namespaces);
+    const callee = calleeOf(current['callee']);
     if (callee === undefined || !(DEFAULT_WRAPPERS[callee.pkg] ?? []).includes(callee.name)) break;
     const opArgIndex = NAME_FIRST_WRAPPERS.has(`${callee.pkg}:${callee.name}`) ? 1 : 0;
     chain.push({ name: callee.name, call: current, opArgIndex });

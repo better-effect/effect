@@ -1,11 +1,22 @@
-import type { Context, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
+import type { Context, Fixer, Node, Variable } from '@oxlint/plugins';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  enclosing,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { contextAccessOf, coreNames, opBodyAt } from '../kit/core-ops.ts';
+import { contextAccessOf, coreNames, isFunctionNode, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { declaredVariablesAt, scopeAt, visibleVariable } from '../kit/node-guards.ts';
+import { separateWords } from '../kit/separate-words.ts';
 
 export const THROWING_PARSE_NAMES: readonly string[] = Object.freeze([
   'parse',
@@ -76,6 +87,104 @@ function plainParseArgs(call: NodeRecord): readonly [NodeRecord, NodeRecord] | u
   return schema === undefined || input === undefined ? undefined : [schema, input];
 }
 
+const CLASS_FIELDS: ReadonlySet<string> = new Set(['PropertyDefinition', 'AccessorProperty']);
+
+function canAwaitAt(call: NodeRecord): boolean {
+  let child = call;
+  let parent = parentOf(child);
+  while (parent !== undefined) {
+    if (isFunctionNode(parent)) return parent['async'] === true && parent['body'] === child;
+    if (parent['type'] === 'StaticBlock') return false;
+    if (CLASS_FIELDS.has(String(parent['type'])) && parent['value'] === child) return false;
+    child = parent;
+    parent = parentOf(child);
+  }
+  return false;
+}
+
+function isImportedValue(variable: Variable): boolean {
+  return variable.defs.some(
+    ({ type, node, parent }) =>
+      type === 'ImportBinding' &&
+      isRecord(parent) &&
+      parent.type === 'ImportDeclaration' &&
+      parent.importKind !== 'type' &&
+      isRecord(node) &&
+      node.importKind !== 'type',
+  );
+}
+
+function seesBindings(
+  sourceCode: Context['sourceCode'],
+  call: NodeRecord,
+  body: NodeRecord,
+  contextName: string,
+  decodeLocal: string,
+): boolean {
+  const scope = scopeAt(sourceCode, call);
+  const contextVariable = visibleVariable(scope, contextName);
+  const decodeVariable = visibleVariable(scope, decodeLocal);
+  return (
+    contextVariable !== undefined &&
+    declaredVariablesAt(sourceCode, body).includes(contextVariable) &&
+    decodeVariable !== undefined &&
+    isImportedValue(decodeVariable)
+  );
+}
+
+const TIGHT_SLOTS: ReadonlyMap<string, string> = new Map([
+  ['MemberExpression', 'object'],
+  ['CallExpression', 'callee'],
+  ['TaggedTemplateExpression', 'tag'],
+  ['TSNonNullExpression', 'expression'],
+  ['TSInstantiationExpression', 'expression'],
+  ['Decorator', 'expression'],
+  ['ClassDeclaration', 'superClass'],
+  ['ClassExpression', 'superClass'],
+]);
+
+function bindsTighterThanAwait(parent: NodeRecord, child: NodeRecord): boolean {
+  if (parent['type'] === 'BinaryExpression') {
+    return parent['operator'] === '**' && parent['left'] === child;
+  }
+  const slot = TIGHT_SLOTS.get(String(parent['type']));
+  return slot !== undefined && parent[slot] === child;
+}
+
+function needsGrouping(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
+  const parent = parentOf(call);
+  const value = parent?.['type'] === 'ChainExpression' ? parent : call;
+  const holder = parentOf(value);
+  if (holder === undefined || !bindsTighterThanAwait(holder, value)) return false;
+  return sourceCode.getTokenAfter(asNode(call))?.value !== ')';
+}
+
+function joinsPreviousStatement(sourceCode: Context['sourceCode'], call: NodeRecord): boolean {
+  const statement = enclosing(call, (node) => node['type'] === 'ExpressionStatement');
+  if (statement === undefined || rangeOf(statement)[0] !== rangeOf(call)[0]) return false;
+  const before = sourceCode.getTokenBefore(asNode(call))?.value;
+  return before !== undefined && before !== ';' && before !== '{';
+}
+
+function spacedText(sourceCode: Context['sourceCode'], call: NodeRecord, text: string): string {
+  const [edit] = separateWords(sourceCode.text, [{ range: rangeOf(call), text }]);
+  return edit?.text ?? text;
+}
+
+function placedValue(
+  sourceCode: Context['sourceCode'],
+  call: NodeRecord,
+  value: string,
+): string | undefined {
+  if (!needsGrouping(sourceCode, call)) return spacedText(sourceCode, call, value);
+  return joinsPreviousStatement(sourceCode, call) ? undefined : `(${value})`;
+}
+
+function argumentText(sourceCode: Context['sourceCode'], argument: NodeRecord): string {
+  const text = sourceCode.getText(asNode(argument));
+  return argument['type'] === 'SequenceExpression' ? `(${text})` : text;
+}
+
 function decodeSuggestion(
   sourceCode: Context['sourceCode'],
   decodeLocal: string | undefined,
@@ -86,11 +195,13 @@ function decodeSuggestion(
   if (name !== 'parse' || decodeLocal === undefined) return undefined;
   const parts = plainParseArgs(call);
   if (parts === undefined) return undefined;
-  const use = contextAccessOf(body, 'use')?.text;
-  if (use === undefined) return undefined;
+  const use = contextAccessOf(body, 'use');
+  if (use === undefined || !canAwaitAt(call)) return undefined;
+  if (!seesBindings(sourceCode, call, body, use.name, decodeLocal)) return undefined;
   const [schema, input] = parts;
-  const text = `await ${use}(${decodeLocal}(${sourceCode.getText(asNode(schema))})(${sourceCode.getText(asNode(input))}))`;
-  return (fixer) => fixer.replaceText(asNode(call), text);
+  const value = `await ${use.text}(${decodeLocal}(${argumentText(sourceCode, schema)})(${argumentText(sourceCode, input)}))`;
+  const text = placedValue(sourceCode, call, value);
+  return text === undefined ? undefined : (fixer) => fixer.replaceText(asNode(call), text);
 }
 
 export const noThrowingParseRule: YagniRule = Object.freeze(

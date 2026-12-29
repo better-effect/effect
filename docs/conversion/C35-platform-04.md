@@ -620,7 +620,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 Upstream purpose: Three interchangeable implementations of upstream's HTTP client for Node: one on `fetch` (re-exported from core), one on Undici with a scoped or process-global dispatcher and default request options held in a fiber reference, and one on `node:http` / `node:https` with a scoped pair of agents. Each comes as constructor, service tag and several layer combinations; the non-fetch clients also handle protocol upgrades.
 
-Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `traced` (C22 `http/HttpClient`)
+Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `withSpan` (C22 `http/HttpClient`)
 
 Package fate: see package summary (`packages/platform/node/index`): not needed; only `runMain` survives, in the process-main recipe (`airlocks/main.ts`)
 
@@ -696,7 +696,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 - One HTTP client, the platform's. The choice upstream offers between three engines collapses to `fetch`, with Undici options when you need to tune the engine that is already underneath it.
 - Client-side protocol upgrades (WebSocket over the HTTP client): `new WebSocket(url, { headers })` on Node 24+ (see `NodeSocket` in this batch).
-- Retry, timeout, tracing, rate limit and circuit breaker around a call follow C22: `retry(op, { times, delay, retryIf })`, `timeout(op, ms)` (Q-C08-01), `traced('http.getUser', op)`, Q-C22-02 (circuit breaker) and Q-C22-03 (rate limiter) unchanged.
+- Retry, timeout, tracing, rate limit and circuit breaker around a call follow C22: `retry(op, { times, delay, retryIf })`, `timeout(op, ms)` (Q-C08-01), `withSpan('http.getUser', op)`, Q-C22-02 (circuit breaker) and Q-C22-03 (rate limiter) unchanged.
 - Test fakes: `fakeDeps<{ fetch: typeof fetch }>({ fetch: async () => Response.json({ id: '1' }) })`, or Undici's `MockAgent`, or `msw`.
 
 ---

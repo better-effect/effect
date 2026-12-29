@@ -586,6 +586,13 @@
       "decision": "DL-65, DL-467"
     },
     {
+      "meaning": "a lint rule that reports a span helper around one named op",
+      "name": "no-redundant-span",
+      "banned": ["no-traced-single-op"],
+      "context": "The rule was renamed from no-traced-single-op with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
+      "decision": "DL-65, DL-467"
+    },
+    {
       "meaning": "a source of UUIDs and random bytes, the type of the ids dep of an op",
       "name": "IdSource",
       "banned": ["ctx.randomUUID", "ID wrapper"],
