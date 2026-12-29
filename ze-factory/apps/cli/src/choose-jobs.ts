@@ -18,7 +18,7 @@ import {
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import { offeredModel } from '@better-effect/zf-eligibility';
-import { JOB_NOT_OFFERED, vendorClash } from './jobs-to-start.ts';
+import { vendorClash, whyNot } from './jobs-to-start.ts';
 
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
@@ -222,7 +222,10 @@ function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[
     for (const job of wantedOf(input)) {
       const found = savedChoice(input, job);
       if (found !== undefined) kept.push(found);
-      else await ctx.use(leftOutOf(input, deps, job, JOB_NOT_OFFERED));
+      else {
+        const line = input.answer.jobs.find((each) => each.job === job);
+        await ctx.use(leftOutOf(input, deps, job, whyNot(line)));
+      }
     }
     const pair = vendorClash(kept, input.plugins);
     if (pair === undefined) return kept;
