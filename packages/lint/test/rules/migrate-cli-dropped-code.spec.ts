@@ -494,6 +494,70 @@ const invalid: readonly InvalidCase[] = [
     67,
   ),
   unsupported(
+    '[migrate-cli][MC-18] an alias applied twice data-first keeps the tree',
+    'Flag.withAlias',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withAlias(Flag.withAlias(Flag.Boolean('color'), 'a'), 'b');",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] an alias applied in a pipe and then data-first keeps the tree',
+    'Flag.withAlias',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withAlias(Flag.Boolean('color').pipe(Flag.withAlias('a')), 'b');",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a default applied twice data-first keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withDefault(Flag.withDefault(Flag.Boolean('color'), false), true);",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a default applied in a pipe and then data-first keeps the tree',
+    'Flag.withDefault',
+    lines(
+      FLAG_IMPORT,
+      "const color = Flag.withDefault(Flag.Boolean('color').pipe(Flag.withDefault(false)), true);",
+      "const app = Command.make('app', { color }, ({ color }) => { paint(color); });",
+    ),
+    2,
+    15,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a command description applied twice data-first keeps the tree',
+    'Command.withDescription',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.withDescription(Command.withDescription(Command.make('app', {}, () => {}), 'a'), 'b');",
+    ),
+    2,
+    13,
+  ),
+  unsupported(
+    '[migrate-cli][MC-18] a command description applied in a pipe and then data-first keeps the tree',
+    'Command.withDescription',
+    lines(
+      COMMAND_IMPORT,
+      "const app = Command.withDescription(Command.make('app', {}, () => {}).pipe(Command.withDescription('a')), 'b');",
+    ),
+    2,
+    13,
+  ),
+  unsupported(
     '[migrate-cli][MC-18] two flags with one decoded name keep the tree',
     'Flag.Boolean',
     lines(
