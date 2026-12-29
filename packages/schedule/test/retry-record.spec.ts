@@ -8,7 +8,7 @@ import { fail, project } from './support/retry.ts';
 import type { Fail, Seen } from './support/retry.ts';
 
 describe('schedule/retry', () => {
-  it('[B-Schedule-coreconc03-02] [regression] policy and onAttempt receive a full decision record', async () => {
+  it('[B-Schedule-coreconc03-02] [regression] policy receives a full decision record', async () => {
     const F1 = fail(1);
     const F2 = fail(2);
     const F3 = fail(3);
@@ -16,16 +16,12 @@ describe('schedule/retry', () => {
     const randomSource = (): number => 0.42;
     const s = scripted<never, Fail>((attempt) => failWith([F1, F2, F3][attempt - 1] ?? F3));
     const records: Seen[] = [];
-    const seen: Seen[] = [];
     const pending = run(
       retry(s.op, {
         times: 2,
         policy: (info) => {
           records.push(info);
           return 250;
-        },
-        onAttempt: (info) => {
-          seen.push(info);
         },
       }),
       {},
@@ -40,7 +36,6 @@ describe('schedule/retry', () => {
       { attempt: 2, elapsed: 250, error: F2 },
     ]);
     for (const record of records) expect(record.random()).toBe(0.42);
-    expect(seen.map(project)).toEqual(records.map(project));
 
     const valueClock = fakeClock();
     const values = scripted(sequence([succeed('first'), succeed('second')]));
@@ -118,19 +113,19 @@ describe('schedule/retry', () => {
 
   it('[schedule-policy-info:3] [regression] a throwing policy is a defect after one run', async () => {
     const broken = new Error('policy broke');
-    const seen: Seen[] = [];
+    let asked = 0;
     const failing = scripted(sequence([failWith(fail(1))]));
     const outcome = await run(
       retry(failing.op, {
         times: 3,
-        policy: () => throwNow(broken),
-        onAttempt: (info) => {
-          seen.push(info);
+        policy: () => {
+          asked += 1;
+          return throwNow(broken);
         },
       }),
     );
     expect(failing.runs()).toBe(1);
-    expect(seen).toHaveLength(1);
+    expect(asked).toBe(1);
     expect(outcome).toEqual({ kind: 'defect', defect: broken });
   });
 

@@ -31,6 +31,12 @@
     },
     {
       "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/entry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
     }
   ]
 }

@@ -48,7 +48,7 @@ A request class, a resolver class and four constructors to say "collect the ids,
 
 ### Recipe: a batched, checked lookup
 
-```ts
+```ts reference
 import { err, ok, op } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
 

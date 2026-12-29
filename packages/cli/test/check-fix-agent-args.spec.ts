@@ -105,8 +105,8 @@ afterAll(cleanupProjects);
 
 function problemOf(args: readonly string[]): string {
   const parsed = parseCheckArgs(args);
-  expect(parsed.ok).toBe(false);
-  return parsed.ok ? '' : (parsed.message.split('Usage:')[0] ?? '');
+  expect(parsed.kind).toBe('failure');
+  return parsed.kind === 'failure' ? (parsed.error.split('Usage:')[0] ?? '') : '';
 }
 
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
@@ -141,14 +141,14 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     [['--agent=codex', '--fix', '--yes'], 'codex'],
   ] as const) {
     it(`[AG-01] the arguments ${JSON.stringify(args)} choose the agent`, () => {
-      expect(parseCheckArgs(args)).toMatchObject({ ok: true, options: { fix: true, fixAgent } });
+      expect(parseCheckArgs(args)).toMatchObject({ kind: 'ok', value: { fix: true, fixAgent } });
     });
   }
 
-  it('[AG-01] [regression] without --agent the options name no agent', () => {
+  it('[AG-01] without --agent the options name no agent', () => {
     expect(parseCheckArgs(['--fix'])).toStrictEqual({
-      ok: true,
-      options: { strict: false, json: false, fix: true },
+      kind: 'ok',
+      value: { strict: false, json: false, fix: true },
     });
   });
 
@@ -182,8 +182,8 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
 
   it('[AG-03] file arguments are kept in the given order', () => {
     expect(parseCheckArgs(['--fix', 'src/b.ts', 'src/a.ts'])).toMatchObject({
-      ok: true,
-      options: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
+      kind: 'ok',
+      value: { fix: true, files: ['src/b.ts', 'src/a.ts'] },
     });
   });
 

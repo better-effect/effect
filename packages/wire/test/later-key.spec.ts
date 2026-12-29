@@ -3,7 +3,8 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { early, flushAll } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 
 describe('wire/later-key', () => {
   it('[WLK-01] a factory that reads a later key runs its body once, after that key is built', async () => {
@@ -18,7 +19,7 @@ describe('wire/later-key', () => {
         return 'c';
       },
     });
-    expect(valueOf(await run(app))).toEqual({ router: 'r', config: 'c' });
+    expect(assertOk(await run(app))).toEqual({ router: 'r', config: 'c' });
     expect(log).toEqual(['config', 'router sees c']);
   });
 
@@ -57,7 +58,7 @@ describe('wire/later-key', () => {
     const pending = early(run(app, {}, { clock }));
     await flushAll();
     await clock.advance(50);
-    expect(valueOf(await pending).reader).toBe('AB');
+    expect(assertOk(await pending).reader).toBe('AB');
     expect(log).toEqual(['a start 0', 'b start 0', 'reader start 50']);
   });
 });

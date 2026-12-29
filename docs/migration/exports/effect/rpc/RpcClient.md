@@ -103,13 +103,13 @@ A typed client, a transport service, three transports and an ambient header bag.
 
 ### Recipe: a remote call as an op
 
-```ts
+```ts reference
 import { createORPCClient, isDefinedError } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { airlock, NamedError } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 import { contract } from './contract.ts';
 
 export class UserNotFound extends NamedError('UserNotFound')<{ id: string }> {}
@@ -124,14 +124,14 @@ const toApiFailure = (e: unknown) =>
   isDefinedError(e) && e.code === 'NOT_FOUND' ? new UserNotFound(e.data) : new RpcUnavailable({ cause: e });
 
 export const getUserRemote = (api: Api, id: string) =>
-  traced('rpc.users.get',
+  withSpan('rpc.users.get',
     retry(
       airlock({ classify: toApiFailure })((signal) => api.users.get({ id }, { signal })),
       { times: 3, delay: 200, retryOnError: (e) => e.name === 'RpcUnavailable' },
     ));
 ```
 
-The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `traced` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
+The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `withSpan` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
 
 ## Notes and gaps
 

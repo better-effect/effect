@@ -110,6 +110,7 @@ describe('release-versions: bump forms', () => {
     ['a question mark key', major("? '@better-effect/core'\n: major")],
     ['an indented map', major("  '@better-effect/core': major\n  '@better-effect/wire': major")],
     ['text before the first fence', `A note.\n${major("'@better-effect/core': major")}`],
+    ['a missing opening fence', "'@better-effect/core': major\n---\n\nLarge.\n"],
   ];
   for (const [label, content] of unjudged) {
     it(`[RV-16] [regression] stops on ${label} and names the file`, () => {

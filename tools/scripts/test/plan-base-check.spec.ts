@@ -18,7 +18,7 @@ import {
 } from '../../../packages/tools/plan-base-check/src/index.ts';
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
 import { GhRateLimitError } from '../../../ze-factory/support/pick/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const GUIDE = flagValue(nxRunArgs('packages/tools/plan-base-check'), '--guide');
@@ -96,7 +96,7 @@ function failingSource(message = 'cannot read the plan', cause?: unknown): PlanS
 }
 
 async function runCheck(args: readonly string[], source: PlanSource): Promise<Outcome> {
-  return valueOf(await runOp(planBaseCheck([...GUIDE_ARGS, ...args], source)));
+  return assertOk(await runOp(planBaseCheck([...GUIDE_ARGS, ...args], source)));
 }
 
 function plan(base: string | undefined, body: readonly string[]): string {
