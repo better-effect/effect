@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { assertFailure } from '../../kernel/test/support/outcomes.ts';
 import { op } from '../../kernel/src/op.ts';
 import { settle } from '../../kernel/src/outcome.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -12,7 +13,6 @@ import {
   defectOf,
   early,
   failing,
-  failureOf,
   flush,
   reasonOf,
   returning,
@@ -49,7 +49,7 @@ describe('core/outcome', () => {
     it(`[B-Cause-coreconc01-01] a failure is reported with the identical failure value: ${label}`, async () => {
       const outcome = await settledPlain(failing(failure));
       expect(outcome.kind).toBe('failure');
-      expect(failureOf(outcome)).toBe(failure);
+      expect(assertFailure(outcome)).toBe(failure);
       expect(Object.keys(outcome)).toStrictEqual(['kind', 'error']);
     });
   }

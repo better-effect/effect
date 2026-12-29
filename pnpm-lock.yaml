@@ -870,10 +870,6 @@ importers:
       '@better-effect/tools-plan-readers':
         specifier: workspace:*
         version: link:../plan-readers
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-readers:
     dependencies:
@@ -889,10 +885,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/plan-shape:
     dependencies:
@@ -902,10 +894,6 @@ importers:
       '@better-effect/tools-plan-base-check':
         specifier: workspace:*
         version: link:../plan-base-check
-    devDependencies:
-      '@better-effect/tools-test-support':
-        specifier: workspace:*
-        version: link:../test-support
 
   packages/tools/pr-size:
     dependencies:
@@ -1327,6 +1315,9 @@ importers:
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../../domain/heavy-queue
+      '@better-effect/zf-team-log':
+        specifier: workspace:*
+        version: link:../../domain/team-log
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
@@ -1653,6 +1644,9 @@ importers:
       '@better-effect/zf-state':
         specifier: workspace:*
         version: link:../state
+      '@better-effect/zf-team-log':
+        specifier: workspace:*
+        version: link:../team-log
       '@better-effect/zf-work-order':
         specifier: workspace:*
         version: link:../work-order
@@ -1884,6 +1878,31 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/domain/team-log:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../process-rules
+      '@better-effect/zf-sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@better-effect/zf-state':
+        specifier: workspace:*
+        version: link:../state
+    devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
