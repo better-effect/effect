@@ -196,7 +196,7 @@ describe('sync/gate', () => {
     expect(unhandled).toStrictEqual([]);
   });
 
-  it('[gate:19] a hostile options object fails only the call that reads it', async () => {
+  it('[gate:19] [regression] hostile getters fail before registration', async () => {
     const boom = new Error('getter');
     const hostile = {
       get startOpen(): boolean {
@@ -204,20 +204,53 @@ describe('sync/gate', () => {
       },
     };
     expect(await thrownBy(() => gate(hostile))).toBe(boom);
+    const first = AbortSignal.abort('first');
     let reads = 0;
     const waitOptions = {
       get signal(): AbortSignal {
         reads += 1;
-        return reads === 1 ? AbortSignal.abort('first') : panic(boom);
+        return reads === 1 ? first : panic(boom);
       },
     };
     const latch = gate();
     await expect(latch.wait(waitOptions)).rejects.toBe('first');
-    await expect(latch.wait(waitOptions)).rejects.toBe(boom);
+    let registrationStarted = false;
+    const markRegistration = (): void => {
+      registrationStarted = true;
+    };
+    const failed = waitDuring(latch, markRegistration, waitOptions);
+    await expect(failed.pending).rejects.toBe(boom);
+    expect(registrationStarted).toBe(false);
+    expect(getEventListeners(first, 'abort')).toHaveLength(0);
+    expect(reads).toBe(2);
     const plain = settledProbe(latch.wait());
     latch.pulse();
     await flush();
     expect(plain.isDone()).toBe(true);
+  });
+
+  it('[GATE-3844-1] [regression] wait reads signal once and uses the first signal', async () => {
+    const first = abortController();
+    const second = abortController();
+    let reads = 0;
+    const pending = gate().wait({
+      get signal(): AbortSignal {
+        reads += 1;
+        return reads === 1 ? first.signal : second.signal;
+      },
+    });
+    const probe = settledProbe(pending);
+    expect(reads).toBe(1);
+    expect(getEventListeners(first.signal, 'abort')).toHaveLength(1);
+    expect(getEventListeners(second.signal, 'abort')).toHaveLength(0);
+    second.abort(new Error('ignored'));
+    await flush();
+    expect(probe.isDone()).toBe(false);
+    const reason = new Error('first');
+    first.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+    expect(getEventListeners(first.signal, 'abort')).toHaveLength(0);
+    expect(reads).toBe(1);
   });
 
   it.each([
