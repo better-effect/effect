@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T145007Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention batch 34 for #2812: reposts the group records G14, G15, G17, G22, G25, G08, G13, G07 and G06 unchanged and posts the table that links the copies. No new pair read, no repository change. Eight groups stay open.",
+  "verification": "Read the plan in inputs/issue.md (retention and 'Batch ends' rules), table batch 33, the two newest G02 progress comments and the nine copied records in inputs/issue-comments.json. The copies were written by hand from those bodies; no byte comparison was run. Sizes are estimates, not counted with sizeOf. No research criterion is newly met by this batch.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g25.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g07.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
