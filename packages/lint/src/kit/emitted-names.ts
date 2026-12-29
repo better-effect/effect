@@ -1,11 +1,11 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { identifierName, isRecord } from './ast.ts';
-import { isValueDefinition, valueVariable } from './const-base.ts';
 import { declaredVariablesAt, scopeAt } from './node-guards.ts';
-import { importedNames } from './imports.ts';
+import { importedNames, variableNamed } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 const ALIAS_SUFFIX = 'Op';
+const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
 
 export function declaredNames(sourceCode: SourceCode): ReadonlySet<string> {
   const names = new Set<string>();
@@ -55,9 +55,11 @@ export function isEmitted(name: unknown, base: string): boolean {
 type ImportStatus = 'unbound' | 'value' | 'type' | 'other';
 
 function importStatus(sourceCode: SourceCode, at: unknown, name: string): ImportStatus {
-  const variable = valueVariable(scopeAt(sourceCode, at), name);
+  const variable = variableNamed(scopeAt(sourceCode, at), name, (candidate) =>
+    candidate.defs.some((entry) => !TYPE_DEFINITIONS.has(entry.type)),
+  );
   if (variable === undefined) return 'unbound';
-  const definition = variable.defs.find(isValueDefinition);
+  const definition = variable.defs.find((entry) => !TYPE_DEFINITIONS.has(entry.type));
   if (definition?.type !== 'ImportBinding') return 'other';
   const specifier: unknown = definition.node;
   const declaration: unknown = definition.parent;
