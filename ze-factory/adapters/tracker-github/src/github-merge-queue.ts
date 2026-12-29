@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { notImplemented, op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { recordOfJSON } from '@better-effect/tools-io';
 import { afterSent } from '@better-effect/zf-model';
@@ -68,6 +68,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
           ),
         );
       }),
+    mergeGroupRuns: () => notImplemented(),
     queuePull: (pr, head) =>
       op<{ errors: TrackerError }>('queue-pull')(async (ctx) => {
         const sha = head ?? (await ctx.use(headOf(pr)));
