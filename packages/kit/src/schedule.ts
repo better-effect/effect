@@ -11,8 +11,6 @@ export {
   retry,
 } from '@better-effect/schedule';
 export type {
-  AttemptEvent,
-  AttemptPosition,
   BreakerOptions,
   BreakerRecord,
   ExponentialOptions,

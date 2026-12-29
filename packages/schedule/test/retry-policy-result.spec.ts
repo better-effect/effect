@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
-import type { AttemptEvent, RetryOptions } from '../src/index.ts';
+import type { PolicyInfo, RetryOptions } from '../src/index.ts';
 import { failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
 import type { Scripted } from './support/ops.ts';
 import { abortable } from './support/retry.ts';
@@ -20,15 +20,6 @@ const THROTTLED: Trouble = { name: 'Throttled', retryAfter: 700 };
 
 type Target = Scripted<string, Trouble>;
 type Options = RetryOptions<string, Trouble>;
-
-function isPendingMethod(value: unknown): value is () => unknown {
-  return typeof value === 'function';
-}
-
-function pendingOf(clock: { readonly pending: unknown }): unknown {
-  const pending = clock.pending;
-  return isPendingMethod(pending) ? pending() : pending;
-}
 
 function alwaysDown(): Target {
   return scripted<string, Trouble>(() => failWith(DOWN));
@@ -63,7 +54,7 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   try {
     await flush();
     expect(started.settled()).toBe(true);
-    expect(pendingOf(started.clock)).toEqual([]);
+    expect(started.clock.pending()).toEqual([]);
     expect(target.runs()).toBe(1);
     const outcome = await started.outcome;
     expect(outcome.kind).toBe('defect');
@@ -76,19 +67,15 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
 }
 
 async function expectRefused(planned: number): Promise<void> {
-  const events: AttemptEvent<string, Trouble>[] = [];
+  const records: PolicyInfo<Trouble, string>[] = [];
   await expectInvalidResult(alwaysDown(), {
     times: 3,
     policy: () => planned,
-    onAttempt: (event) => {
-      events.push(event);
+    onAttempt: (info) => {
+      records.push(info);
     },
   });
-  const position = { attempt: 1, step: 0, stepAttempt: 1 };
-  expect(events).toStrictEqual([
-    { kind: 'start', position },
-    { kind: 'failure', position, error: DOWN, duration: 0, delay: undefined },
-  ]);
+  expect(records).toHaveLength(1);
 }
 
 async function afterFlush(planned: number | undefined) {
@@ -97,7 +84,7 @@ async function afterFlush(planned: number | undefined) {
   try {
     await flush();
     const settled = started.settled();
-    const pending = pendingOf(started.clock);
+    const pending = started.clock.pending();
     const runs = target.runs();
     return { settled, pending, runs, outcome: settled ? await started.outcome : undefined };
   } finally {

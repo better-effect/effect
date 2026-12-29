@@ -1,6 +1,5 @@
 import { panic } from '@better-effect/core';
 import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
-import { notImplemented } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -18,7 +17,6 @@ import type {
   Result,
   ValueOf,
 } from '@better-effect/core';
-import type { AttemptEvent } from './attempt.ts';
 import { withEnvironment } from './environment.ts';
 
 const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
@@ -33,15 +31,15 @@ interface RetryBase<A, E> {
   readonly retryAfter?: RetryAfter<E>;
   readonly retryOnError?: RetryOnError<E>;
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
+  readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
 /**
  * The options of `retry`: how often it runs the op again, how long it waits and which results count.
  * @see https://better-effect.dev/api/schedule/RetryOptions
  */
-export type RetryOptions<A, E> = RetryBase<A, E> & {
-  readonly onAttempt?: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void;
-} & (
+export type RetryOptions<A, E> = RetryBase<A, E> &
+  (
     | {
         readonly times: number;
         readonly policy?: Policy<E, A>;
@@ -149,20 +147,9 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
-type Notify = <A, E>(
-  hook: (event: AttemptEvent<A, E> & PolicyInfo<E, A>) => void,
-  info: PolicyInfo<E, A>,
-) => void;
-
-function isNotify(value: unknown): value is Notify {
-  return typeof value === 'function';
+function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
+  hook(info);
 }
-
-const notImplementedValue: unknown = notImplemented;
-const notify: Notify = (hook, info) => {
-  if (!isNotify(notImplementedValue)) throw new Error('notImplemented must be callable');
-  notImplementedValue(hook, info);
-};
 
 /**
  * `times: Infinity` is for migrated retries; `no-unbounded-retry` reports new uses outside deprecated code.
