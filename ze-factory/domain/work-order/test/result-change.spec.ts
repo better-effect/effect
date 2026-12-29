@@ -132,4 +132,67 @@ describe('result-change: unit tests generated from this BDD description: Given a
       expect(changeScopeProblems(result, ctx)).toHaveLength(1);
     }
   });
+
+  const formatter = 'Formatter-only: true';
+  const first = 'Rename-only: a -> b';
+  const second = 'Rename-only: c -> d';
+
+  const bodyProblemsOf = (trailers: readonly string[], patch = change.patch) =>
+    changeBodyProblems(
+      sampleResult({ outcome: 'needs-input', effects: [], change: { ...change, patch, trailers } }),
+    );
+
+  it('[RCH-12] a repeated old name, an unchanged name, a repeated formatter line or mixed kinds name the first bad index (valid, invalid)', () => {
+    const good = [
+      [first, second],
+      ['Rename-only: b -> c', first],
+      [first, 'Rename-only: A -> b'],
+      [formatter],
+      [],
+    ];
+    expect(good.map((trailers) => bodyProblemsOf(trailers))).toStrictEqual([[], [], [], [], []]);
+    const bad: readonly (readonly [readonly string[], number])[] = [
+      [[first, first], 1],
+      [[first, second, 'Rename-only: a -> e'], 2],
+      [[first, 'Rename-only: c -> c'], 1],
+      [[formatter, formatter], 1],
+      [[first, formatter], 1],
+      [[formatter, first], 1],
+      [['Rename-only: a -> a', formatter], 0],
+      [[first, 'Rename-only: a -> c', 'Rename-only: d -> d'], 1],
+    ];
+    for (const [trailers, index] of bad) {
+      expect(bodyProblemsOf(trailers)).toStrictEqual([
+        expect.objectContaining({ path: `/change/trailers/${String(index)}` }),
+      ]);
+    }
+    expect(bodyProblemsOf([first, first], '')[0]?.path).toBe('/change/trailers/1');
+  });
+
+  it('[RCH-13] with trailers only the same list in the same order is the settled hand-off, also on the settled base (valid, invalid)', () => {
+    const trailers = [first, second];
+    const digestOf = (parts: readonly unknown[]): string =>
+      createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+    const settledDigest = digestOf([change.base, change.message, change.patch, [], trailers]);
+    const plainDigest = digestOf([change.base, change.message, change.patch, []]);
+    const ctx = { done: [{}], state: 'green', settledBase: change.base, settledDigest } as const;
+    const problemsOf = (
+      next: NonNullable<ResultFile['change']>,
+      over: Parameters<typeof changeScopeProblems>[1] = ctx,
+    ) => changeScopeProblems({ ...whole, change: next }, over);
+    const same = { ...change, trailers };
+    expect(problemsOf(same)).toStrictEqual([]);
+    expect(problemsOf(same, { done: [{}], state: 'green', settledDigest })).toStrictEqual([]);
+    for (const other of [[second, first], [first], [first, 'Rename-only: c -> e']]) {
+      expect(problemsOf({ ...change, trailers: other })).toHaveLength(1);
+    }
+    expect(problemsOf(same, { ...ctx, settledDigest: plainDigest })).toHaveLength(1);
+    expect(problemsOf(same, { done: [{}], state: 'green', settledBase: change.base })).toHaveLength(
+      1,
+    );
+    expect(problemsOf(change, { done: [{}], state: 'green', settledDigest })).toHaveLength(1);
+    const plain = { done: [{}], state: 'green', settledDigest: plainDigest } as const;
+    expect(problemsOf({ ...change, trailers: [] }, plain)).toStrictEqual([]);
+    expect(problemsOf(change, plain)).toStrictEqual([]);
+  });
 });
