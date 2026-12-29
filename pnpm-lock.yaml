@@ -913,15 +913,15 @@ importers:
       '@better-effect/tools-check-boundaries':
         specifier: workspace:*
         version: link:../check-boundaries
-      '@better-effect/tools-generated-paths':
-        specifier: workspace:*
-        version: link:../generated-paths
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+      '@better-effect/tools-generated-paths':
+        specifier: workspace:*
+        version: link:../generated-paths
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:../lint-config
