@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T153738Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 38 of the #2812 research: G18 (pairs 577-590) is done, all read on both sides at the index commit. Files one isPattern coverage extension, reposts G03 and G10 unchanged and posts the table. Seven groups stay open, so the item stays in green.",
+  "verification": "Read the G18 spans at the index commit from inputs/test-runs/r2-1 (the throwaway spec throws them on purpose: 1 test, 1 failed), the G18 files on main at ed07ff40, the bodies and comments of #5409 and #5410, and search-1 and search-1-2. No repository file changed.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    {
+      "kind": "file-issue",
+      "id": "is-pattern",
+      "title": "feat(lint): local/no-shared-copy covers isPattern of the factory config sections (#2812 G18)",
+      "bodyFile": "bodies/issue-is-pattern.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/notice.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      ".github/ISSUE_TEMPLATE/1-issue.md"
+    ],
+    "offPath": []
+  }
+}
