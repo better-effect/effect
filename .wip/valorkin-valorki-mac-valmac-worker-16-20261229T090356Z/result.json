@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-16@20261229T090356Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Read the last 12 G20 pairs (809-815, 817-821) at the index line ranges on the worktree head. Posted a G20 progress comment and the batch 15 table. Every G20 ID now has both spans read. The row stays open until #5439 and #5440 are read. No repository file changed.",
+  "verification": "The approved plan lists no RED or GREEN file and sends green to research comments. The newest table is batch 14 (comment 8180285893), which left G20 pending on 809-815 and 817-821. I read those spans in ze-factory/domain/worktrees/src on head f528281c9818b057f38fb95902de0c475374eb6f, and the sharedCopy message, the 12-token minimum and the worktrees scope in tools/lint-local/no-shared-copy.ts, function-shape.ts, shared-helpers.ts, .oxlintrc.json and tools/config/lint/borrowed.ts. Linked-issues.json shows #5439 and #5440 open in stage:plan. Their bodies are not in the inputs, so G20 is not marked done. No gate report was read.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g20-progress.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-15.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
