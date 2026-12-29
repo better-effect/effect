@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-5@20261229T102150Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-an-implementation",
+  "summary": "Breaker duration renamed from open to cooldown as one commit after a restore commit. The rename commit lacks the Rename-only trailer: the intake refuses change.trailers.",
+  "verification": "schedule:test 173/173 and tools:test-quality-gates 320/320 on baseline 4563fee4 (r1-6, r1-7) and on f929d62b (r2-1, r2-2). tools-repo-checks:test 799/799 on f929d62b (r2-3). On 9a1ec209 (old head merged with main): kit:typecheck with consumer file exit 0 (r2-4), rename probe with title comparison 2/2 (r2-6), boundary spec 2/2 (r3-1). Read the API report: only cooldown default and option. pnpm check not run.",
+  "effects": [
+    { "kind": "push" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr.md" },
+    { "kind": "comment", "on": "issue", "marker": "implementation-ready", "bodyFile": "bodies/ready.md" },
+    { "kind": "swap-state-label", "from": "green", "to": "code-review", "row": "green-handoff" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/tracker/pr-body-lines.md"],
+    "offPath": []
+  }
+}
