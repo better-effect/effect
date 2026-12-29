@@ -9,6 +9,14 @@ import type { Scope } from '@better-effect/kernel';
 import type { Task } from '@better-effect/kernel';
 
 // @public
+export interface AcquireOptions {
+    // (undocumented)
+    readonly permits?: number;
+    // (undocumented)
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export interface Channel<T extends Item> extends Sender<T>, Receiver<T> {
     // (undocumented)
     readonly capacity: number;
@@ -38,6 +46,9 @@ export interface CloseOptions {
 
 // @public
 export const DEFAULT_IF_BUSY = "replace";
+
+// @public
+export const DEFAULT_PERMITS = 1;
 
 // @public
 export interface Gate {
@@ -81,6 +92,12 @@ export type Item = string | number | boolean | bigint | symbol | object | null;
 export type Overflow = 'wait' | 'drop' | 'slide';
 
 // @public
+export interface Permit extends Disposable {
+    // (undocumented)
+    readonly permits: number;
+}
+
+// @public
 export interface ReceiveOptions {
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -103,6 +120,19 @@ export interface Receiver<T extends Item> extends AsyncIterable<T> {
     // (undocumented)
     readonly tryReceiveAll: (options?: TryReceiveAllOptions) => T[];
 }
+
+// @public
+export interface Semaphore {
+    // (undocumented)
+    readonly acquire: (options?: AcquireOptions) => Promise<Permit>;
+    // (undocumented)
+    readonly available: number;
+    // (undocumented)
+    readonly resize: (capacity: number) => void;
+}
+
+// @public
+export function semaphore(capacity: number): Semaphore;
 
 // @public
 export interface Sender<T extends Item> {
