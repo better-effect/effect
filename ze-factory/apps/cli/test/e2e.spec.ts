@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
+import { ok } from '@better-effect/kernel';
+import type { JobPlugin, PassPlan } from '@better-effect/zf-job-contract';
+import {
+  sampleAnswer,
+  sampleFlags,
+  sampleIssue,
+  SAMPLE_SWEEP_LOG,
+} from '@better-effect/zf-testkit';
 import { JOB_NAMES } from '@better-effect/zf-registry';
-import { sampleFlags, sampleIssue, SAMPLE_SWEEP_LOG } from '@better-effect/zf-testkit';
 import { claimBody, comment } from '@better-effect/zf-claims/testkit';
 import { e2eWorld } from './support/e2e-world.ts';
 import type { World } from './support/e2e-world.ts';
@@ -232,5 +239,37 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(missing).toContainEqual({ event: 'limit-missing', detail: { key: 'prepare-step' } });
     expect(world.log.events.map((event) => event.event)).toContain('job-lease-released');
     expect(world.files.written.at(-1)?.slots[1]?.run).toBeNull();
+  });
+
+  it('[ADE-15] a job with no model gets a slot with no terminal, takes its lease, ends its passes with no session and no trace, and a drain gives the lease back', async () => {
+    const line = { job: 'broom', harness: 'code', model: 'none', everyMinutes: 10 };
+    const done: PassPlan = { kind: 'done', summary: 'nothing to do' };
+    const prepare: JobPlugin['prepare'] = () => async () => Promise.resolve(ok(done));
+    const world = e2eWorld({
+      issues: [],
+      jobPlugins: [{ name: 'broom', fallbackMinutes: 10, prepare }],
+      plan: {
+        flags: sampleFlags({ once: false, jobs: ['broom'] }),
+        answer: sampleAnswer({
+          lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 }],
+          jobs: [line],
+        }),
+      },
+    });
+    world.start();
+    const passes = () => world.log.events.filter(({ event }) => event === 'pass-ended');
+    expect(await world.until(() => passes().length > 0)).toBe(true);
+    expect(passes()[0]?.detail).toMatchObject({ outcome: 'completed', summary: 'nothing to do' });
+    const slot = world.files.written.at(-1)?.slots.find(({ role }) => role === 'broom');
+    expect(slot).toMatchObject({ harness: 'code', terminal: null, session: { state: 'cleared' } });
+    const opened = world.inner.calls.filter(({ method }) => method === 'open');
+    expect(opened).toHaveLength(1);
+    world.signals.send('SIGINT');
+    expect(await world.until(() => ended(world), 2000)).toBe(true);
+    expect(world.failure()).toBeUndefined();
+    expect(world.log.events.map(({ event }) => event)).toContain('job-lease-released');
+    const said = world.comments(SAMPLE_SWEEP_LOG).map(firstWord);
+    expect(said).toContain('JOB');
+    expect(said).not.toContain('TRACE');
   });
 });
