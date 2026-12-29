@@ -6,6 +6,8 @@ import { checkRecipePins, main } from '../src/docs-ci-pins.ts';
 
 const IMPORTER = 'box/recipes';
 const EMPTY_LOCK = 'lockfileVersion: 9.0\nimporters: {}\n';
+const STALE_SPECIFIER_LINE =
+  'zod in dependencies is "1.2.3", but pnpm-lock.yaml has specifier "^1.2.3" and version "1.2.3"; run pnpm install';
 
 const manifestText = (fields: Readonly<Record<string, unknown>>): string =>
   JSON.stringify({ name: '@better-effect/recipes', private: true, ...fields });
@@ -25,7 +27,7 @@ const importersText = (importers: Readonly<Record<string, string>>): string => {
 };
 
 describe('docs CI recipe dependency pins', () => {
-  it('[DOCI-03] acceptance DC-03: exact pins match both lockfile fields and ranges or stale lock data name the package and kind', () => {
+  it('[DOCI-03] [regression] acceptance DC-03: exact pins match both lockfile fields and ranges or stale lock data name the package and kind', () => {
     const manifest = manifestText({
       dependencies: { zod: '1.2.3' },
       devDependencies: { ai: '2.3.4' },
@@ -44,51 +46,50 @@ describe('docs CI recipe dependency pins', () => {
         lockText(`    ${kind}:\n${dependencyEntry('zod', specifier, version)}`);
 
       for (const specifier of ['^1.2.3', '~1.2.3', '>=1', 'latest', 'catalog:stable']) {
-        const rangedPin = checkRecipePins(withPin(specifier), withLock(specifier), IMPORTER).join(
-          '\n',
-        );
-        expect(rangedPin).toContain('zod');
-        expect(rangedPin).toContain(kind);
+        expect(checkRecipePins(withPin(specifier), withLock(specifier), IMPORTER)).toStrictEqual([
+          `zod is "${specifier}" in ${kind}; pin an exact version`,
+        ]);
       }
 
-      const staleSpecifier = checkRecipePins(
-        withPin('1.2.3'),
-        withLock('^1.2.3', '1.2.3'),
-        IMPORTER,
-      ).join('\n');
-      expect(staleSpecifier).toContain('zod');
-      expect(staleSpecifier).toContain(kind);
+      expect(
+        checkRecipePins(withPin('1.2.3'), withLock('^1.2.3', '1.2.3'), IMPORTER),
+      ).toStrictEqual([
+        `zod in ${kind} is "1.2.3", but pnpm-lock.yaml has specifier "^1.2.3" and version "1.2.3"; run pnpm install`,
+      ]);
 
-      const staleVersion = checkRecipePins(
-        withPin('1.2.3'),
-        withLock('1.2.3', '1.2.4'),
-        IMPORTER,
-      ).join('\n');
-      expect(staleVersion).toContain('zod');
-      expect(staleVersion).toContain(kind);
+      expect(checkRecipePins(withPin('1.2.3'), withLock('1.2.3', '1.2.4'), IMPORTER)).toStrictEqual(
+        [
+          `zod in ${kind} is "1.2.3", but pnpm-lock.yaml has specifier "1.2.3" and version "1.2.4"; run pnpm install`,
+        ],
+      );
     }
-
-    const missingEntry = checkRecipePins(
-      manifestText({ dependencies: { zod: '1.2.3' } }),
-      lockText('    dependencies: {}\n'),
-      IMPORTER,
-    );
-    expect(missingEntry.join('\n')).toContain('zod');
 
     const scoped = manifestText({ dependencies: { '@scope/name': '1.2.3' } });
     const scopedLock = (version: string) =>
       lockText(`    dependencies:\n${dependencyEntry("'@scope/name'", '1.2.3', version)}`);
     expect(checkRecipePins(scoped, scopedLock('1.2.3'), IMPORTER)).toStrictEqual([]);
-    const staleScoped = checkRecipePins(scoped, scopedLock('1.2.4'), IMPORTER).join('\n');
-    expect(staleScoped).toContain('@scope/name');
-    expect(staleScoped).toContain('dependencies');
+    expect(checkRecipePins(scoped, scopedLock('1.2.4'), IMPORTER)).toStrictEqual([
+      '@scope/name in dependencies is "1.2.3", but pnpm-lock.yaml has specifier "1.2.3" and version "1.2.4"; run pnpm install',
+    ]);
+  });
+
+  it('[DOCI-3620-1] [regression] an exact pin with no lock entry names the package and each of the three dependency kinds', () => {
+    for (const kind of ['dependencies', 'devDependencies', 'optionalDependencies'] as const) {
+      expect(
+        checkRecipePins(
+          manifestText({ [kind]: { zod: '1.2.3' } }),
+          lockText(`    ${kind}: {}\n`),
+          IMPORTER,
+        ),
+      ).toStrictEqual([`zod in ${kind} is missing in pnpm-lock.yaml; run pnpm install`]);
+    }
   });
 
   it('[DOCI-04] acceptance DC-04: an empty recipe manifest passes without a lockfile dependency entry', () => {
     expect(checkRecipePins(manifestText({}), EMPTY_LOCK, IMPORTER)).toStrictEqual([]);
   });
 
-  it('[DOCI-05] acceptance DC-05: invalid manifest text gives a problem without throwing and main returns its status', () => {
+  it('[DOCI-05] [regression] acceptance DC-05: invalid manifest text gives a problem without throwing and main returns its status', () => {
     expect(() => checkRecipePins('{', EMPTY_LOCK, IMPORTER)).not.toThrow();
     expect(checkRecipePins('{', EMPTY_LOCK, IMPORTER).length).toBeGreaterThan(0);
 
@@ -107,7 +108,7 @@ describe('docs CI recipe dependency pins', () => {
         lockText(`    dependencies:\n${dependencyEntry('zod', '^1.2.3', '1.2.3')}`),
       );
       expect(main([IMPORTER], root, log)).toBe(1);
-      expect(lines.join('\n')).toContain('zod');
+      expect(lines).toStrictEqual([`${IMPORTER}/package.json: ${STALE_SPECIFIER_LINE}`]);
 
       lines.splice(0);
       writeFileSync(manifestFile, manifestText({}));
@@ -122,7 +123,7 @@ describe('docs CI recipe dependency pins', () => {
     }
   });
 
-  it('[DOCI-14] acceptance DC-14: required and optional peer dependencies follow exact pin and lockfile rules', () => {
+  it('[DOCI-14] [regression] acceptance DC-14: required and optional peer dependencies follow exact pin and lockfile rules', () => {
     const requiredPeer = manifestText({ peerDependencies: { zod: '4.1.0' } });
     expect(
       checkRecipePins(
@@ -132,45 +133,48 @@ describe('docs CI recipe dependency pins', () => {
       ),
     ).toStrictEqual([]);
 
-    const staleRequiredPeerSpecifier = checkRecipePins(
-      requiredPeer,
-      lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0', '4.1.0')}`),
-      IMPORTER,
-    ).join('\n');
-    expect(staleRequiredPeerSpecifier).toContain('zod');
-    expect(staleRequiredPeerSpecifier).toContain('peerDependencies');
+    expect(
+      checkRecipePins(
+        requiredPeer,
+        lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0', '4.1.0')}`),
+        IMPORTER,
+      ),
+    ).toStrictEqual([
+      'zod in peerDependencies is "4.1.0", but pnpm-lock.yaml has specifier "^4.1.0" and version "4.1.0"; run pnpm install',
+    ]);
 
-    const staleRequiredPeerVersion = checkRecipePins(
-      requiredPeer,
-      lockText(`    dependencies:\n${dependencyEntry('zod', '4.1.0', '4.1.1')}`),
-      IMPORTER,
-    ).join('\n');
-    expect(staleRequiredPeerVersion).toContain('zod');
-    expect(staleRequiredPeerVersion).toContain('peerDependencies');
+    expect(
+      checkRecipePins(
+        requiredPeer,
+        lockText(`    dependencies:\n${dependencyEntry('zod', '4.1.0', '4.1.1')}`),
+        IMPORTER,
+      ),
+    ).toStrictEqual([
+      'zod in peerDependencies is "4.1.0", but pnpm-lock.yaml has specifier "4.1.0" and version "4.1.1"; run pnpm install',
+    ]);
 
-    for (const [manifest, lock] of [
-      [manifestText({ peerDependencies: { zod: '4.1.0' } }), lockText('    dependencies: {}\n')],
-      [
+    expect(
+      checkRecipePins(requiredPeer, lockText('    dependencies: {}\n'), IMPORTER),
+    ).toStrictEqual(['zod in peerDependencies is missing in pnpm-lock.yaml; run pnpm install']);
+
+    expect(
+      checkRecipePins(
+        manifestText({ peerDependencies: { zod: '^4.1.0' } }),
+        lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0')}`),
+        IMPORTER,
+      ),
+    ).toStrictEqual(['zod is "^4.1.0" in peerDependencies; pin an exact version']);
+
+    expect(
+      checkRecipePins(
         manifestText({
           peerDependencies: { zod: '^4.1.0' },
           peerDependenciesMeta: { zod: { optional: true } },
         }),
         lockText('    dependencies: {}\n'),
-      ],
-    ] as const) {
-      const problems = checkRecipePins(manifest, lock, IMPORTER).join('\n');
-      expect(problems).toContain('zod');
-      expect(problems).toContain('peerDependencies');
-    }
-
-    const rangedRequiredPeer = checkRecipePins(
-      manifestText({ peerDependencies: { zod: '^4.1.0' } }),
-      lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0', '4.1.0')}`),
-      IMPORTER,
-    ).join('\n');
-    expect(rangedRequiredPeer).toContain('zod');
-    expect(rangedRequiredPeer).toContain('peerDependencies');
-    expect(rangedRequiredPeer).not.toContain('missing');
+        IMPORTER,
+      ),
+    ).toStrictEqual(['zod is "^4.1.0" in peerDependencies; pin an exact version']);
 
     const optionalPeer = manifestText({
       peerDependencies: { zod: '4.1.0' },
@@ -181,7 +185,21 @@ describe('docs CI recipe dependency pins', () => {
     ).toStrictEqual([]);
   });
 
-  it('[DOCI-15] acceptance DC-15: internal workspace links skip lock comparison while external links and ranged internal packages fail', () => {
+  it('[DOCI-3620-2] [regression] a peer suffix on the resolved version is no part of the version that the pin must equal', () => {
+    const requiredPeer = manifestText({ peerDependencies: { zod: '4.1.0' } });
+    const suffixedLock = (version: string) =>
+      lockText(`    dependencies:\n${dependencyEntry('zod', '4.1.0', version)}`);
+    expect(checkRecipePins(requiredPeer, suffixedLock('4.1.0(zod@4.1.0)'), IMPORTER)).toStrictEqual(
+      [],
+    );
+    expect(checkRecipePins(requiredPeer, suffixedLock('4.1.1(zod@4.1.0)'), IMPORTER)).toStrictEqual(
+      [
+        'zod in peerDependencies is "4.1.0", but pnpm-lock.yaml has specifier "4.1.0" and version "4.1.1"; run pnpm install',
+      ],
+    );
+  });
+
+  it('[DOCI-15] [regression] acceptance DC-15: internal workspace links skip lock comparison while external links and ranged internal packages fail', () => {
     const internalLinks = manifestText({
       dependencies: { '@better-effect/core': 'workspace:*' },
       devDependencies: { '@better-effect/cache': 'workspace:^' },
@@ -203,17 +221,17 @@ describe('docs CI recipe dependency pins', () => {
       ['zod', 'workspace:*'],
       ['@better-effect/core', '^1.0.0'],
     ] as const) {
-      const problems = checkRecipePins(
-        manifestText({ dependencies: { [name]: version } }),
-        lockText(`    dependencies:\n${dependencyEntry(name, version)}`),
-        IMPORTER,
-      ).join('\n');
-      expect(problems).toContain(name);
-      expect(problems).toContain('dependencies');
+      expect(
+        checkRecipePins(
+          manifestText({ dependencies: { [name]: version } }),
+          lockText(`    dependencies:\n${dependencyEntry(name, version)}`),
+          IMPORTER,
+        ),
+      ).toStrictEqual([`${name} is "${version}" in dependencies; pin an exact version`]);
     }
   });
 
-  it('[DOCI-18] acceptance DC-18: the lockfile importer comes from the caller', () => {
+  it('[DOCI-18] [regression] acceptance DC-18: the lockfile importer comes from the caller', () => {
     const manifest = manifestText({ dependencies: { zod: '1.2.3' } });
     const lock = [
       lockText(`    dependencies:\n${dependencyEntry('zod', '1.2.3')}`),
@@ -221,11 +239,11 @@ describe('docs CI recipe dependency pins', () => {
     ].join('');
     expect(checkRecipePins(manifest, lock, IMPORTER)).toStrictEqual([]);
 
-    const otherImporter = checkRecipePins(manifest, lock, 'box/other').join('\n');
-    expect(otherImporter).toContain('zod');
-    expect(otherImporter).toContain('dependencies');
+    expect(checkRecipePins(manifest, lock, 'box/other')).toStrictEqual([STALE_SPECIFIER_LINE]);
 
-    expect(checkRecipePins(manifest, lock, 'box/none').join('\n')).toContain('zod');
+    expect(checkRecipePins(manifest, lock, 'box/none')).toStrictEqual([
+      'zod in dependencies is missing in pnpm-lock.yaml; run pnpm install',
+    ]);
 
     const root = mkdtempSync(path.join(tmpdir(), 'docs-ci-pins-'));
     const recipesFolder = path.join(root, IMPORTER);
@@ -247,9 +265,7 @@ describe('docs CI recipe dependency pins', () => {
 
       writeFileSync(localLockFile, importersText({ '.': stale }));
       expect(main([IMPORTER], root, log)).toBe(1);
-      expect(
-        lines.filter((line) => line.includes('zod') && line.includes('dependencies')),
-      ).not.toStrictEqual([]);
+      expect(lines).toStrictEqual([`${IMPORTER}/package.json: ${STALE_SPECIFIER_LINE}`]);
 
       lines.splice(0);
       writeFileSync(localLockFile, importersText({ '.': exact }));
