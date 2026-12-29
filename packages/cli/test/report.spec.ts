@@ -114,6 +114,39 @@ describe('report', () => {
     expect(two).toStrictEqual(one);
   });
 
+  it('[POL311-14] reports a generated policies file after helpers', () => {
+    const markdown = renderMarkdown(
+      buildReport(
+        parts({
+          generated: {
+            airlocks: [],
+            helpers: ['src/migrated/log.ts'],
+            policies: 'src/policies.ts',
+          },
+        }),
+      ),
+    );
+    const lines = markdown.split('\n');
+    const generatedStart = lines.indexOf('## Generated');
+    const generated = lines.slice(generatedStart, generatedStart + 5);
+    expect(generated).toStrictEqual([
+      '## Generated',
+      'Airlocks: -',
+      'Helpers: src/migrated/log.ts',
+      'Policies: src/policies.ts',
+      '',
+    ]);
+    const emptyLines = renderMarkdown(buildReport(parts())).split('\n');
+    const emptyStart = emptyLines.indexOf('## Generated');
+    const emptyGenerated = emptyLines.slice(emptyStart, emptyStart + 4);
+    expect(emptyGenerated).toStrictEqual([
+      '## Generated',
+      'Airlocks: airlocks/http.ts',
+      'Helpers: -',
+      '',
+    ]);
+  });
+
   it('[SLN-11] a second row at the same position gets its own id', () => {
     const report = buildReport(parts({ sites: [TIMEOUT, SLEEP, { ...SLEEP }] }));
     const ids = report.files.flatMap((file) => file.sites.map((site) => site.id));

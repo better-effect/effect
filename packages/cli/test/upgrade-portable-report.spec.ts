@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fakeClock } from '@better-effect/kernel';
@@ -209,8 +209,12 @@ describe('the same text on every machine and on every run', () => {
     expect(first).toStrictEqual(second);
   });
 
-  it('[portable-report] a second run writes the same text', async () => {
+  it('[portable-report] [regression] a second run writes the same text', async () => {
     const where = await place('nested');
+    await writeFile(
+      join(where.project, 'src/policies.ts'),
+      'export const network = {} as const;\n',
+    );
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);

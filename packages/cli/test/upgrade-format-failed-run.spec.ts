@@ -29,25 +29,33 @@ afterAll(cleanupProjects);
 
 const FAILING_CHOICES: StageChoices = {
   codemodChanged: ['src/index.ts'],
-  generated: [{ module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' }],
+  generated: [
+    { module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' },
+    { module: 'airlocks/policies.ts', path: 'src/policies.ts', status: 'written' },
+  ],
   install: INSTALL_FAILED,
 };
 
-function isPlainJson(text: string | undefined): boolean {
+function isPlainJSON(text: string | undefined): boolean {
   if (text === undefined) return false;
   return text === `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
 }
 
 describe('[upgrade-format-failrun] a failed run with fake ports', () => {
-  it('[upgrade-format-failrun] formats the written files, then upgrade.json after it was written', async () => {
+  it('[upgrade-format-failrun] [regression] formats the written files, then upgrade.json after it was written', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
+    w.files.set(inSrc('src/policies.ts'), 'export const network = {} as const;\n');
     const code = await valueOfOp(
       upgrade({ ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) }, w.ports),
     );
     expect(code).toBe(ExitCode.INTERNAL);
     const args = formattedArgs(w);
-    expect(args).toContainEqual([inSrc('src/index.ts'), inSrc('src/migrated/log.ts')]);
+    expect(args).toContainEqual([
+      inSrc('src/index.ts'),
+      inSrc('src/migrated/log.ts'),
+      inSrc('src/policies.ts'),
+    ]);
     expect(args.at(-1)).toStrictEqual([RECORD]);
     expect(w.writes.lastIndexOf(RECORD)).toBeGreaterThanOrEqual(0);
     expect(args.flat()).not.toContain(inSrc('src/keep.ts'));
@@ -75,7 +83,7 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
     );
     expect(code).toBe(ExitCode.INTERNAL);
     expect(formatterCalls(w)).toStrictEqual([]);
-    expect(isPlainJson(w.files.get(RECORD))).toBe(true);
+    expect(isPlainJSON(w.files.get(RECORD))).toBe(true);
   });
 });
 

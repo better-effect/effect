@@ -92,11 +92,15 @@ const FAKE_FILES: Readonly<Record<string, string>> = {
   [`${CWD}/src/repaired.ts`]: 'export const r = 1;\n',
   [`${CWD}/src/keep.ts`]: 'export const k = 1;\n',
   [`${CWD}/src/migrated/log.ts`]: 'export const l = 1;\n',
+  [`${CWD}/src/policies.ts`]: 'export const network = {} as const;\n',
 };
 
 const ALL_CHANGES: StageChoices = {
   codemodChanged: ['src/index.ts'],
-  generated: [{ module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' }],
+  generated: [
+    { module: 'src/migrated/log.ts', path: 'src/migrated/log.ts', status: 'written' },
+    { module: 'airlocks/policies.ts', path: 'src/policies.ts', status: 'written' },
+  ],
   repairChanged: ['src/repaired.ts'],
 };
 
@@ -155,7 +159,7 @@ function isPlainJSON(text: string | undefined): boolean {
 const sorted = (paths: readonly string[]): readonly string[] => paths.toSorted();
 
 describe('[upgrade-format] with fake ports', () => {
-  it('[upgrade-format] formats the union of changed files once before check, then the report files', async () => {
+  it('[upgrade-format] [regression] formats the union of changed files once before check, then the report files', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
     const code = await valueOfOp(
@@ -165,7 +169,12 @@ describe('[upgrade-format] with fake ports', () => {
     const calls = formatterCalls(w);
     expect(calls[0]?.command).toBe(OXFMT);
     expect(sorted(calls[0]?.args ?? [])).toStrictEqual(
-      sorted([`${CWD}/src/index.ts`, `${CWD}/src/migrated/log.ts`, `${CWD}/src/repaired.ts`]),
+      sorted([
+        `${CWD}/src/index.ts`,
+        `${CWD}/src/migrated/log.ts`,
+        `${CWD}/src/policies.ts`,
+        `${CWD}/src/repaired.ts`,
+      ]),
     );
     expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toStrictEqual([
       'repair',

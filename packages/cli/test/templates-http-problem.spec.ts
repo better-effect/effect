@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, rstest } from '@rstest/core';
 import { TEMPLATES } from '../src/generate.ts';
 import { cleanupProjects, linkWorkspace, makeProject, realPorts } from './support/project.ts';
 import { FIXTURE_TIMEOUT_MS, PACKAGES_STYLE, tscPath } from './support/templates-sql-cases.ts';
+import { policyFiles } from './support/policies.ts';
 
 const HTTP_ID = 'airlocks/http.ts';
 const PROBLEM_TYPE = 'application/problem+json';
@@ -319,6 +320,7 @@ let projectPromise: Promise<string> | undefined;
 async function project(): Promise<string> {
   projectPromise ??= (async (): Promise<string> => {
     const dir = await makeProject({
+      ...policyFiles(),
       'probe.ts': PROBE,
       'types.ts': TYPES,
       'rows.ts': `export const ROWS = ${JSON.stringify(ROWS)};\n`,
