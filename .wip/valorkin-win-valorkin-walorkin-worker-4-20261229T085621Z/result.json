@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261229T085621Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch 14: reposts the G21, G04, G02 and G19 records unchanged so they stay readable, records G20 pairs 797-805, 807-808 and 816, and posts the new table. Pairs 809-815 and 817-821 of G20 are pending; other groups stay open. No repository change.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g21.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g04.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g02.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g19.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
