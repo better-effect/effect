@@ -1,5 +1,4 @@
 import { settleSync } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
 import { recordOfJSON } from '@better-effect/tools-io';
 import type { ClaimMarker } from './cost-model.ts';
 import type { Claim } from './model.ts';

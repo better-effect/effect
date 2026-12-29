@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
+import { isArray, isNumber, isString } from '@better-effect/kernel/guards';
 import { recordOfJSON } from '@better-effect/tools-io';
 import type { ExecInput, HeavyJobOwner } from '@better-effect/zf-ports';
 
