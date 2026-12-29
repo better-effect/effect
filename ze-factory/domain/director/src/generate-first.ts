@@ -76,8 +76,8 @@ const NO_NAME_VALUES: readonly string[] = Object.freeze(['', 'set', 'unset', 'un
 const SHOWN_PATHS = 10;
 
 function plannedFor(a: ActInput, writes: GeneratorOutput): readonly string[] {
-  const planned = a.order.plannedFiles ?? [];
-  return planned.filter((file) => !file.endsWith('/') && isOutput(writes, file));
+  const planned = new Set(a.order.plannedFiles);
+  return [...planned].filter((file) => !unsafePath(file) && isOutput(writes, file));
 }
 
 function declares(attribute: string, value: string): boolean {
@@ -87,18 +87,14 @@ function declares(attribute: string, value: string): boolean {
 }
 
 function declared(settingText: string, files: readonly string[]): boolean | undefined {
-  const settings = settingsOf(settingText);
-  if (settings === undefined) return undefined;
-  return files.every((file) =>
-    FIRST_NAMES.every((attribute) =>
-      settings.some(
-        (setting) =>
-          setting.path === file &&
-          setting.attribute === attribute &&
-          declares(attribute, setting.value),
-      ),
-    ),
+  const settings = settingText.endsWith('\0') ? settingsOf(settingText) : undefined;
+  if (settings?.length !== files.length * FIRST_NAMES.length) return undefined;
+  const values = new Map(settings.map((each) => [`${each.path}\0${each.attribute}`, each.value]));
+  const answers = files.flatMap((file) =>
+    FIRST_NAMES.map((attribute) => ({ attribute, value: values.get(`${file}\0${attribute}`) })),
   );
+  if (answers.some(({ value }) => value === undefined)) return undefined;
+  return answers.every(({ attribute, value }) => declares(attribute, value ?? ''));
 }
 
 export function isFirstRun(a: ActInput, run: GeneratorRun): boolean {
