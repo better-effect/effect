@@ -97,12 +97,14 @@ export function isFirstRun(a: ActInput, run: GeneratorRun): boolean {
     run.command[1] === 'nx' &&
     run.command[2] === 'run' &&
     FIRST_TARGET.test(run.command[3] ?? '') &&
-    outputList(run.writes).every((output) =>
-      (a.order.plannedFiles ?? []).some((file) =>
-        output.endsWith('/') ? file.startsWith(output) : file === output,
-      ),
-    )
+    outputList(run.writes).every((output) => listedSafely(output, a.order.plannedFiles ?? []))
   );
+}
+
+function listedSafely(output: string, planned: readonly string[]): boolean {
+  const folder = output.endsWith('/');
+  if (unsafePath(folder ? output.slice(0, -1) : output)) return false;
+  return planned.some((file) => (folder ? file.startsWith(output) : file === output));
 }
 
 export type FirstLook =
