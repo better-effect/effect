@@ -2,7 +2,7 @@
 
 Gates, channels, topics and semaphores that wait with an AbortSignal.
 
-Status: in progress. `gate`, `channel`, `semaphore`, `taskMap` and `taskSlot` are available.
+Status: in progress. `gate`, `channel`, `semaphore`, `topic`, `taskMap` and `taskSlot` are available.
 
 ## Entry points
 
@@ -16,6 +16,8 @@ Status: in progress. `gate`, `channel`, `semaphore`, `taskMap` and `taskSlot` ar
 | `@better-effect/sync` | `TaskRunOptions`, `WhenEmptyOptions`                              |
 | `@better-effect/sync` | `semaphore`, `DEFAULT_PERMITS`, `Semaphore`                       |
 | `@better-effect/sync` | `Permit`, `AcquireOptions`                                        |
+| `@better-effect/sync` | `topic`, `TOPIC_DEFAULTS`, `Topic`, `Subscription`                |
+| `@better-effect/sync` | `TopicOptions`, `PublishOptions`                                  |
 
 ## Channel
 
@@ -49,6 +51,27 @@ await Promise.all([produce(), work(), work()]);
 - At the end, `receive` resolves `undefined` and `done` resolves. `null` is an item. `undefined` is not, and a send of it is a `TypeError`.
 - To cancel a read or a send, give its `signal`. To cancel a consumer loop, call `receive({ signal })` in the loop.
 - A waiting receiver takes the first send at once. `handOff: 'newest'` is **for migrated Effect code only** and needs capacity 0 and `slide`: later sends replace the item until the receiver resumes.
+
+## Topic
+
+`topic(capacity)` is a broadcast. Each message goes to every subscription.
+
+```ts
+import { topic } from '@better-effect/sync';
+
+const prices = topic<number>(64, { overflow: 'slide', replay: 1 });
+await prices.publish(101);
+using sub = prices.subscribe();
+prices.close();
+for await (const price of sub) console.log(price);
+```
+
+- The capacity is required. It is at least 1 and counts for each subscription.
+- With `wait` (the default), one slow or forgotten subscription holds every publish. Subscribe with `using`.
+- `drop` makes `publish` resolve `false` only when no subscription had room. `slide` removes the oldest message of a full subscription.
+- `replay: n` gives a new subscription the last `n` accepted messages, on top of the capacity.
+- A subscriber that awaits `publish` on its own full `wait` topic waits for itself. Use `tryPublish` there.
+- `close` works as on a channel. A subscription made after it has already ended.
 
 ## Semaphore
 
