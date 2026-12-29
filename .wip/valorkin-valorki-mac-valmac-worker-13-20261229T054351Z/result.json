@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-13@20261229T054351Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 2 fixes the three findings: the adapter marks the terminals that it owns, a slot that keeps its run keeps its terminal at a stop, and criterion 8 asks for what the host reports. Only the start sweeps strays, through EnsureInput.sweep. The proof patch passed 19 specs. changed-lint and the whole test targets did not run on it.",
+  "verification": "Representative run, with the proof patch on origin/main 5658ad22 (inputs/test-report-r3.md and inputs/test-report-r4.md): 19 specs, 366 tests, 0 failed in the last run of each spec. The first run of stop.spec.ts had 1 failure of 67 (ADSCLOSE-23, a wrong stub in the new case); only that stub changed, and the second run passed with 67 of 67. Nine specs ran only before that change. Existing users: the command line specs final-stop, e2e, checks, final-board, final-fence, final-routes and contribute-run (79 tests) and the registry suite session-hosts (21 tests) passed. zf-cli:typecheck with its 43 dependencies exited 0 on 606bbba9 (inputs/target-runs/r4-2-zf-cli-typecheck.log); that patch left out the guide and fake-host-kit.spec.ts. An earlier zf-director:typecheck (r3-2) exited 1, because its patch held the source without the changed specs. inputs/plan-base-check.txt: exit 0, no listed file changed since the old Base. inputs/changed-lint.txt: exit 1, 7 findings that stand on main in the listed files; the plan has a fix for each. Not run on this patch: changed-lint, the whole test targets, and the specs on the backbone alone. The round 1 results are of an earlier patch, and the plan says so. The three findings were checked against the code of origin/main.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "criterion-reworded",
+      "bodyFile": "bodies/ac-reword.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/repository/knowledge/scope.md"
+    ],
+    "offPath": [
+      {
+        "kind": "search",
+        "file": "ai-sdlc/common-knowledge/commands/test-a-project.md",
+        "missing": "that a patch is sent as text, and that inputs/plan-proof.patch is the only path that the runner resolves"
+      }
+    ]
+  }
+}
