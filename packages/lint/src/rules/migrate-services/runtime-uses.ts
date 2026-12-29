@@ -191,10 +191,10 @@ function exitRunUses(
 
 function disposalKey(sourceCode: SourceCode, member: NodeRecord): string | undefined {
   const scope = scopeAt(sourceCode, member);
-  if (visibleVariable(scope, 'Symbol') === undefined) return 'Symbol.asyncDispose';
-  return visibleVariable(scope, 'globalThis') === undefined
-    ? 'globalThis.Symbol.asyncDispose'
-    : undefined;
+  const isDeclaredInFile = (name: string): boolean =>
+    (visibleVariable(scope, name)?.defs.length ?? 0) > 0;
+  if (!isDeclaredInFile('Symbol')) return 'Symbol.asyncDispose';
+  return isDeclaredInFile('globalThis') ? undefined : 'globalThis.Symbol.asyncDispose';
 }
 
 function disposeUses(sourceCode: SourceCode, name: string, member: NodeRecord): RuntimeUses {

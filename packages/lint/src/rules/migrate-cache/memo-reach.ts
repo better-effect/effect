@@ -138,7 +138,7 @@ function opBodyOf(body: NodeRecord, sourceCode: SourceCode): NodeRecord | undefi
 }
 
 function usedValueOf(body: NodeRecord): NodeRecord | undefined {
-  const use = localNameOf(body, 'use');
+  const use = localNameOf(body, 'use', '');
   const statements = nodesOf(isRecord(body['body']) ? body['body']['body'] : undefined);
   const expression = body['body'];
   const returned =
