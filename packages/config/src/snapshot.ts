@@ -55,8 +55,9 @@ export function readInto(
   key: string,
 ): Settled<unknown> {
   const own = settleSync(() => isOwn(holder, key));
+  if (own.kind !== 'ok') return own;
   const reading = settleSync((): unknown => Reflect.get(holder, key));
-  if (own.kind === 'ok' && own.value) readings.set(key, reading);
+  if (own.value) readings.set(key, reading);
   return reading;
 }
 
@@ -95,6 +96,14 @@ function copyKeys(
 function copyArray(list: readonly unknown[], place: Place): Copy<object> {
   const length = readAt(place.path, () => list.length);
   if (length.kind !== 'ok') return length;
+  if (
+    typeof length.value !== 'number' ||
+    !Number.isInteger(length.value) ||
+    length.value < 0 ||
+    length.value > ARRAY_LENGTH_LIMIT
+  ) {
+    return stopped(UNREADABLE, place.path);
+  }
   const keys = readAt(place.path, () => Object.keys(list).filter((key) => !isIndex(key)));
   if (keys.kind !== 'ok') return keys;
   const target: unknown[] = [];

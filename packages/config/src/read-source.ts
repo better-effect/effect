@@ -1,5 +1,5 @@
-import { err, ok, op, settleSync } from '@better-effect/core';
-import type { Op, Result } from '@better-effect/core';
+import { ok, op, settleSync } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { onAborted } from '@better-effect/kernel/internal';
 import { ConfigError } from './config-error.ts';
 import { readInto } from './snapshot.ts';
@@ -19,16 +19,22 @@ function unread(value: unknown): Given {
   return { value, readings: new Map() };
 }
 
-function recognised({ value, readings }: Given): Result<ConfigError, unknown> {
-  const isConfigError = (candidate: unknown): candidate is ConfigError => {
-    if (!(candidate instanceof Error)) return false;
-    const name = readInto(readings, candidate, 'name');
-    if (name.kind !== 'ok' || name.value !== 'ConfigError') return false;
-    const issues = readInto(readings, candidate, 'issues');
-    return issues.kind === 'ok' && Array.isArray(issues.value);
-  };
-  const read = settleSync(() => (isConfigError(value) ? ok(value) : err(value)));
-  return read.kind === 'ok' ? read.value : err(value);
+function recognised({ value, readings }: Given): Settled<ConfigError | undefined> {
+  const instance = settleSync(() => value instanceof Error);
+  if (instance.kind !== 'ok') return instance;
+  if (
+    !instance.value ||
+    (typeof value !== 'object' && typeof value !== 'function') ||
+    value === null
+  ) {
+    return ok(undefined);
+  }
+  const name = readInto(readings, value, 'name');
+  if (name.kind !== 'ok') return { kind: 'defect', defect: name.defect };
+  if (name.value !== 'ConfigError') return ok(undefined);
+  const issues = readInto(readings, value, 'issues');
+  if (issues.kind !== 'ok') return { kind: 'defect', defect: issues.defect };
+  return Array.isArray(issues.value) ? ok(value as ConfigError) : ok(undefined);
 }
 
 function resolved(value: unknown): Answer {
@@ -86,7 +92,12 @@ export function readSource(source: ConfigSource): Op<Given, ConfigError> {
     ctx.signal.throwIfAborted();
     const given = answer.kind === 'ok' ? answer.value : unread(answer.defect);
     const known = recognised(given);
-    if (known.kind === 'ok') return ctx.fail(known.value);
+    if (known.kind === 'defect') {
+      return ctx.fail(
+        new ConfigError({ issues: [{ message: SOURCE_FAILED, path: [] }], cause: known.defect }),
+      );
+    }
+    if (known.value !== undefined) return ctx.fail(known.value);
     if (answer.kind === 'ok') return given;
     const issues = [{ message: SOURCE_FAILED, path: [] }];
     return ctx.fail(new ConfigError({ issues, cause: given.value }));
