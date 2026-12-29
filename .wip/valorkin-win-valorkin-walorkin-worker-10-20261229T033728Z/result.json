@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261229T033728Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests approved at 95499980 with no critical finding and two notes. 29 cases fail at RED on a stub or on a planned assertion, and [GP-15] passes as [regression]. With a throwaway GREEN patch, all 29 cases of the three generated-paths specs pass. The log of the red CI job Gates was not available, and the verdict says so.",
+  "verification": "Behaviour before and after: I compared the specs and stubs in inputs/diff.patch with tools/scripts/generated-paths.ts, generated-paths-attributes.ts and the plan. The message texts stay, except the usage line and the write command of criterion 4. The names, types and subpaths match the plan. RED proof in inputs/test-report.md at 95499980: command.spec.ts 12 of 12 failed (11 NotImplemented, [GP-4074-4] AssertionError on the missing entry), generated-paths.spec.ts 14 of 14 NotImplemented, generated-paths-wiring.spec.ts 2 of 3 failed ([GP-14] NotImplemented, [GP-4074-6] AssertionError on the old target), ze-factory-no-tool-scripts.spec.ts 1 of 11 failed ([ZNS-4074-1] AssertionError on the two old sources). The same counts on the branch merged with main. inputs/target-runs/r1-1-tools-repo-checks-test.log: 700 passed, 3 failed, the three expected cases. inputs/test-report-r1-2.md, throwaway GREEN patch on 3d38b593: 12, 14, 3, 11, 13 and 20 tests, 0 failed. Hand-off gate logs: format, changed-lint, lint, typecheck and build passed. Not seen: the log of the CI job Gates, because the run was still in progress.",
+  "effects": [
+    { "kind": "comment", "on": "pr", "marker": "verdict-approved", "bodyFile": "bodies/verdict.md" },
+    { "kind": "edit-pr-body", "bodyFile": "bodies/pr-body.md" },
+    { "kind": "swap-state-label", "from": "red-review", "to": "green", "row": "tests-approve" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/checks.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md"
+    ],
+    "offPath": []
+  }
+}
