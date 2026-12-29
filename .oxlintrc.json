@@ -323,6 +323,22 @@
             "Severity"
           ],
           "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
+          "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+          "packages/schedule/src/breaker.ts": [
+            "BREAKER_DEFAULTS",
+            "BreakerOptions",
+            "CircuitOpen",
+            "breaker"
+          ],
+          "packages/schedule/src/policies.ts": [
+            "DEFAULT_EXPONENTIAL_FACTOR",
+            "DEFAULT_EXPONENTIAL_MAX_DELAY",
+            "ExponentialOptions",
+            "JitterRange",
+            "exponential",
+            "jitter",
+            "maxElapsed"
+          ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
             "RetryOptions",
@@ -767,6 +783,22 @@
                 "Severity"
               ],
               "packages/schedule/src/attempt.ts": ["AttemptEvent", "AttemptPosition"],
+              "packages/schedule/src/breaker-record.ts": ["BreakerRecord"],
+              "packages/schedule/src/breaker.ts": [
+                "BREAKER_DEFAULTS",
+                "BreakerOptions",
+                "CircuitOpen",
+                "breaker"
+              ],
+              "packages/schedule/src/policies.ts": [
+                "DEFAULT_EXPONENTIAL_FACTOR",
+                "DEFAULT_EXPONENTIAL_MAX_DELAY",
+                "ExponentialOptions",
+                "JitterRange",
+                "exponential",
+                "jitter",
+                "maxElapsed"
+              ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
                 "RetryOptions",
