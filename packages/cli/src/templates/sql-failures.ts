@@ -6,6 +6,8 @@ import type { ImportExtension, ImportStyle } from '../types.ts';
 const PACKAGE_NAME = '@better-effect/sql-pg';
 const SOURCE_FILES: readonly string[] = Object.freeze([
   'src/airlock/failures.ts',
+  'src/airlock/verdict.ts',
+  'src/airlock/mssql.ts',
   'src/airlock/classify.ts',
 ]);
 const IMPORT_START = 'import ';
@@ -32,11 +34,12 @@ function packageVersion(): string {
 function bodyOf(source: string): string {
   const seeLink = / @see \S+/gu;
   return source
-    .split('\n')
+    .split(/\r?\n/u)
     .filter((line) => !line.startsWith(IMPORT_START))
     .join('\n')
     .replaceAll(seeLink, '')
-    .trim();
+    .trim()
+    .replaceAll(/(?<! \*\/\n)^export /gmu, '');
 }
 
 export function sqlFailuresText(options: {
