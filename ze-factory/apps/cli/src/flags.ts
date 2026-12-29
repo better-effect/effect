@@ -195,6 +195,10 @@ function modesOf(flags: Flags): number {
   ].filter(Boolean).length;
 }
 
+export function isDirect(flags: Flags): boolean {
+  return flags.dryRun || modesOf(flags) > 0;
+}
+
 function setRunFlag(flags: Flags): string | undefined {
   const flagged: readonly (readonly [string, boolean])[] = [
     ['--setup', flags.setup],

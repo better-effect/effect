@@ -10,8 +10,9 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { answerDialog, launchMemory } from '../src/launch.ts';
-import type { LaunchDeps } from '../src/launch.ts';
+import { answerDialog } from '../src/launch-dialog.ts';
+import { launchMemory } from '../src/launch-kit.ts';
+import type { LaunchDeps } from '../src/launch-kit.ts';
 import { MAX_DENIALS, STILL_MS } from '../src/launch-dialog.ts';
 import { callsOf, drive, sessionRig, valueOf } from '../src/testkit/session-kit.ts';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
