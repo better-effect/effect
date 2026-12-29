@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { err as failed, ok } from '@better-effect/core';
+import { err as failed, ok, panic } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { eslintConfigs } from '../src/airlocks/lint-rule-rows-io.ts';
 import { main } from '../src/check-lint-rule-rows.ts';
@@ -306,9 +306,7 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
   it('[LR-41] a getter of the sources that throws rejects main and prints nothing', async () => {
     const boom = new Error('from the sources getter');
     const sources = Object.defineProperty(healthySources(), 'eslint', {
-      get: () => {
-        throw boom;
-      },
+      get: () => panic(boom),
     });
     await expect(main(ARGS, FOLDER, sources)).rejects.toBe(boom);
     expect(out).toEqual([]);

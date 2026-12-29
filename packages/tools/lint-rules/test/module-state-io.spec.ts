@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { unreachable } from '@better-effect/core';
+import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
@@ -272,9 +272,7 @@ describe('module-state airlocks', () => {
     const { lintFiles } = await loadIo();
     const getterError = new Error('messageTemplate getter');
     const thrown = Object.defineProperty(new Error('rule error'), 'messageTemplate', {
-      get: () => {
-        throw getterError;
-      },
+      get: () => panic(getterError),
     });
     const config: readonly Linter.Config[] = [
       ...PARSE_ONLY,
@@ -286,9 +284,7 @@ describe('module-state airlocks', () => {
               'throws-template': {
                 meta: { type: 'problem', schema: [], messages: { found: 'found' } },
                 create: () => ({
-                  Program: () => {
-                    throw thrown;
-                  },
+                  Program: () => panic(thrown),
                 }),
               },
             },
