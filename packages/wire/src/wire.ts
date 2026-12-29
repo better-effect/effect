@@ -455,6 +455,7 @@ function startBuild(
     if (!state.closed) held = hold;
     close({ kind: 'aborted', value: reason });
   };
+  let unlink: () => void = () => {};
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shut.promise]);
     state.finished = true;
@@ -499,7 +500,7 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  const unlink = linkAbort(outer, { abort });
+  unlink = linkAbort(outer, { abort });
   starting.resolve(undefined);
   return started;
 }
