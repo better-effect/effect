@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { HARNESS_ORDER } from '../src/polish/launchers.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 
 const DEFAULTS = {
   install: true,
@@ -26,7 +26,7 @@ describe('upgrade --polish parsing', () => {
     ];
     for (const form of forms) {
       expect(parseUpgradeArgs([form]), form).toStrictEqual({
-        ok: false,
+        kind: 'invalid',
         message: UNKNOWN(form),
       });
     }
@@ -34,14 +34,14 @@ describe('upgrade --polish parsing', () => {
 
   it('[PO-01][regression] without a polish flag the options hold no polishHarness key', () => {
     const parsed = parseUpgradeArgs([]);
-    expect(parsed).toStrictEqual({ ok: true, options: DEFAULTS });
-    expect(parsed.ok && 'polishHarness' in parsed.options).toBe(false);
+    expect(parsed).toStrictEqual({ kind: 'ok', options: DEFAULTS });
+    expect(parsed.kind === 'ok' && 'polishHarness' in parsed.options).toBe(false);
   });
 
   it('[PO-02][regression] --polish-rounds and --max-rounds stay unknown options', () => {
     for (const flag of ['--polish-rounds', '--max-rounds']) {
       expect(parseUpgradeArgs([flag, '3']), flag).toStrictEqual({
-        ok: false,
+        kind: 'invalid',
         message: UNKNOWN(flag),
       });
     }

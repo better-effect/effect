@@ -6,10 +6,10 @@ import {
   UsageError,
   DEFAULT_BASE_REF,
   isHarnessID,
-  JOB_NAMES,
   WORK_STATE_NAMES,
 } from '@better-effect/zf-model';
 import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { reportFlagsOf } from './report-flags.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
@@ -193,6 +193,10 @@ function modesOf(flags: Flags): number {
     flags.login !== undefined,
     flags.dryStart === true,
   ].filter(Boolean).length;
+}
+
+export function isDirect(flags: Flags): boolean {
+  return flags.dryRun || modesOf(flags) > 0;
 }
 
 function setRunFlag(flags: Flags): string | undefined {

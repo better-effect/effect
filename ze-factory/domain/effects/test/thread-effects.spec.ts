@@ -1,7 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ReviewThread } from '@better-effect/zf-model';
-import { readLedger } from '../src/effects.ts';
+import { readLedger } from '../src/ledger-safe.ts';
 import { LOGIN, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { BenchSeed } from '../src/testkit/effects-bench.ts';
 import { samplePull } from '@better-effect/zf-testkit';
@@ -66,7 +66,7 @@ async function threadOf(bench: ReturnType<typeof seedBench>, id: string) {
   return result.kind === 'ok' ? result.value.find((found) => found.id === id) : undefined;
 }
 
-describe('thread effects: unit tests generated from this BDD description: Given a run with a PR that holds review threads, When the result asks to reply to, resolve or reopen a thread, Then the runner reads the thread first, writes only when the thread is not yet in the wanted state, refuses a thread that is not a thread of the PR of the run, and carries a GitHub error to the end of the effect', () => {
+describe('the effects on review threads', () => {
   it('[EFTH-01] a reply is posted on the thread and the effect is done (valid)', async () => {
     const bench = seedBench(seedOf({ effects: [reply()] }));
     const end = await runBench(bench, { [BODY]: REPLY });

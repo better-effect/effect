@@ -3,7 +3,8 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { flushAll, gate } from './support/async.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import type { Res } from './support/resources.ts';
 import { FLUSHES, count, label, marking, releasable, tolerate } from './support/provisional-log.ts';
@@ -36,7 +37,7 @@ describe('wire/provisional-release', () => {
       'release client 1',
       'outcome',
     ]);
-    expect(valueOf(outcome).client.name).toBe('client 2');
+    expect(assertOk(outcome).client.name).toBe('client 2');
     await app[Symbol.asyncDispose]();
     expect(log.slice(5)).toEqual(['release client 2']);
   });
@@ -75,7 +76,7 @@ describe('wire/provisional-release', () => {
       'release client 2',
       'outcome',
     ]);
-    expect(valueOf(outcome).client.name).toBe('client 3');
+    expect(assertOk(outcome).client.name).toBe('client 3');
     await app[Symbol.asyncDispose]();
     expect(log.slice(6)).toEqual(['release client 3']);
   });
@@ -98,7 +99,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    valueOf(await pending);
+    assertOk(await pending);
     expect(log).toEqual(['acquire sync 1', 'release sync 1', 'outcome']);
   });
 
@@ -121,7 +122,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    valueOf(await pending);
+    assertOk(await pending);
     expect(runs).toBe(2);
     expect(log).toEqual(['acquire client 2', 'outcome']);
   });
@@ -145,7 +146,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    valueOf(await pending);
+    assertOk(await pending);
     await flushAll();
     expect(log).toEqual(['outcome']);
   });
@@ -171,7 +172,7 @@ describe('wire/provisional-release', () => {
     const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
-    const outcome = valueOf(await pending);
+    const outcome = assertOk(await pending);
     expect(outcome.earlier.live).toBe(true);
     expect(log).toEqual(['acquire earlier', 'acquire client', 'outcome']);
     await app[Symbol.asyncDispose]();

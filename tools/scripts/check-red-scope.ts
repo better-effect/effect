@@ -41,6 +41,7 @@ const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
 const GREEN_HEADING = 'RED scope (Q42, Q43): GREEN commits on the branch: ';
+const UNTYPED_HEADING = 'RED scope (DL-611): GREEN commit with no conventional type: ';
 const JSON_EXTENSION = '.json';
 const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
 const ALLOWED_HEADING = 'RED scope (DL-423): allowed by the approved red-files list of #';
@@ -248,6 +249,9 @@ async function greenCommits(
   const greens = commits.value.filter((entry) => entry.green).length;
   if (greens === 0) return ok([]);
   console.log(`${GREEN_HEADING}${String(greens)}`);
+  for (const commit of commits.value.filter((entry) => entry.untypedGreen)) {
+    console.log(`${UNTYPED_HEADING}${commit.sha} ${JSON.stringify(commit.title)}`);
+  }
   return commits;
 }
 

@@ -30,7 +30,7 @@ A main-function runner for an environment with no exit code, no signals and no g
 
 The whole entry point:
 
-```ts
+```ts reference
 import { run } from "@better-effect/core";
 
 const leaving = new AbortController();

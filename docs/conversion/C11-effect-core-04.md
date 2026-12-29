@@ -366,7 +366,7 @@ Package fate: see package summary
 | `MaxOpsBeforeYield` | re-export | `not-needed` | Nothing to configure; in a long sync loop: `if (i % 1000 === 0) await new Promise((r) => setImmediate(r))` | No scheduler (DL-01) |
 | `MinimumTraceLevel` | re-export | `standard` | OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`) | Same as CurrentTraceLevel |
 | `PreventSchedulerYield` | re-export | `not-needed` | Nothing to write; code between two `await`s already runs without interruption | No scheduler (DL-01) |
-| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
+| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
 | `CurrentLogAnnotations` | const | `not-needed` | `const log = deps.log.child({ requestId, tenant })` and pass `log` on | Bound fields are a logger feature |
 | `CurrentLogLevel` | const | `not-needed` | `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call | No ambient "current level" |
 | `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `traced("load", op)` | Log spans are just elapsed time |
@@ -410,7 +410,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.CurrentTraceLevel` → OTel sampling: `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`; per span: `span.setAttribute("level", "debug")`
 - `References.DisablePropagation` → `context.with(suppressTracing(context.active()), () => fetch(url, { signal }))` (`@opentelemetry/core`)
 - `References.MinimumTraceLevel` → OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`)
-- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it
+- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it
 - `References.TracerEnabled` → Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true`
 - `References.TracerSpanAnnotations` → Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones
 - `References.TracerSpanLinks` → `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)`
@@ -4014,7 +4014,7 @@ Package fate: see package summary
 | `makeUnsafe` | const | `package` | `const sem = semaphore(5)` | No safe/unsafe pair: creating one is not an effect |
 | `isSemaphore` | const | `not-needed` | Nothing to check; you created it and its type says so |  |
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
-| `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
+| `resize` | const | `package` | `sem.resize(n)` | DL-172(3) |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
 | `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
@@ -4043,7 +4043,7 @@ Fourteen exports, most of them different ways to remember calling `release`. `us
 - G1 parity row "Semaphore → `semaphore`" (`@better-effect/sync`, S4). Uses the shape assumed by the parallel batch (to confirm in the `@better-effect/sync` design): `semaphore(permits)` returns `{ acquire(opts?): Promise<Disposable>, tryAcquire(opts?): Disposable | undefined, available, capacity }` with `opts = { permits?, signal?, partition? }`.
 - A permit is released by disposal (CC-05), so `release` / `releaseAll` have no free-standing equivalent, and a permit cannot be released twice or forgotten on a failure path.
 - `acquire` rejects with the abort reason when `signal` fires while waiting (CC-02), which replaces interruption of a waiting fiber.
-- Q-C11-06 (open): does `semaphore` support changing capacity at run time (`sem.resize(n)`), as upstream does? Use case: adaptive concurrency limits. Without it, the limit is fixed at construction.
+- Q-C11-06 (decided: yes, DL-172(3)): `semaphore` changes its capacity at run time with `sem.resize(n)`, as upstream does. Use case: adaptive concurrency limits.
 - For "run at most n of these ops at once" without holding a handle, `all(ops, { concurrency: n })` in `@better-effect/core` is simpler.
 - Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>('guarded')(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
 

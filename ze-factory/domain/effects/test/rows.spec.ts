@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, WorkState } from '@better-effect/zf-model';
-import { NO_EVIDENCE } from '@better-effect/zf-process-rules';
+import { NO_EVIDENCE, eventMarkersOf, rowRules, tableOf } from '@better-effect/zf-process-rules';
 import type { EvidenceFacts, MarkerKey, RowRule, Stage } from '@better-effect/zf-process-rules';
-import { checkClose, checkSwap, eventMarkersOf, rowRules, tableOf } from '../src/transitions.ts';
+import { checkClose, checkSwap } from '../src/transitions.ts';
 import type { RowCheck, SwapFacts } from '../src/transitions.ts';
 
 const TABLE = tableOf();
@@ -90,7 +90,7 @@ const ROWS = rowRules();
 const STAYING = ROWS.filter((row) => row.to.every((target) => target === 'same'));
 const MOVING = ROWS.filter((row) => !STAYING.includes(row));
 
-describe('transition rows: unit tests generated from this BDD description: Given each worker row of the transition table, When its events are posted, its evidence is the newest stage marker and the label is its from stage, Then the swap or the close of the row is accepted (ROW-01 and the next numbers, one for each row that moves the item); a row that only stays is a known event marker of its stage (one case for each such row); a row with a missing required event is refused', () => {
+describe('the rows of the transition table', () => {
   for (const [index, row] of MOVING.entries()) {
     const number = String(index + 1).padStart(2, '0');
     it(`[ROW-${number}] ${row.key} is accepted with its events, its evidence and its from label (valid)`, () => {

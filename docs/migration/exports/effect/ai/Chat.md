@@ -104,7 +104,7 @@ A service that owns an array so that it can push to it for you, with a semaphore
 
 ### Recipe: a conversation turn with saved history
 
-```ts
+```ts reference
 import { modelMessageSchema, type ModelMessage } from 'ai';
 import { z } from "zod/mini"; // the SDK's message schema is a Zod schema; Zod schemas are Standard Schemas, so `decode` takes it
 
