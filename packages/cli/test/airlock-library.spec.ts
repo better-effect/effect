@@ -9,6 +9,7 @@ import { applyDependencies } from '../src/deps.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Ports } from '../src/ports.ts';
+import { readAirlockPlacement } from '../src/init/placement.ts';
 import { fixUnknownFailure } from '../src/repair-fixes.ts';
 import { repairLoop } from '../src/repair.ts';
 import type { ProjectInfo } from '../src/types.ts';
@@ -358,8 +359,9 @@ describe('airlock library', () => {
     const world = fakeWorld({
       files: {
         '/p/pnpm-lock.yaml': 'lockfileVersion: 9.0',
-        '/p/pnpm-workspace.yaml': "packages: ['libs/*', 'packages/*']\n",
+        '/p/pnpm-workspace.yaml': "packages: ['apps/*', 'libs/*', 'packages/*']\n",
         '/p/package.json': '{"name":"@acme/root"}',
+        '/p/apps/web/package.json': '{"name":"web"}',
         '/p/main.ts': NAMED_IMPORT,
         '/p/packages/consumer/package.json': '{"name":"consumer"}',
         '/p/packages/quiet/package.json': '{"name":"quiet"}',
@@ -370,12 +372,73 @@ describe('airlock library', () => {
     await expect(
       generateLibrary(project, ['main.ts', consumer, quiet], world.ports),
     ).resolves.toStrictEqual(
-      expect.arrayContaining(['package.json', 'packages/consumer/package.json']),
+      expect.arrayContaining([
+        'package.json',
+        'packages/consumer/package.json',
+        'apps/web/package.json',
+      ]),
     );
-    for (const manifest of ['/p/package.json', '/p/packages/consumer/package.json']) {
+    for (const [manifest, name] of [
+      ['/p/package.json', '@acme/root'],
+      ['/p/packages/consumer/package.json', 'consumer'],
+      ['/p/apps/web/package.json', 'web'],
+    ] as const) {
+      expect(JSON.parse(world.files.get(manifest) ?? 'null'), manifest).toStrictEqual({
+        name,
+        dependencies: { '@acme/airlocks': 'workspace:*' },
+      });
       expect(world.files.get(manifest)).toContain('"@acme/airlocks": "workspace:*"');
     }
     expect(world.files.get('/p/packages/quiet/package.json')).toBe('{"name":"quiet"}');
+  });
+
+  it('[ALB-4477-1] [regression] a second generation keeps a custom-named library and a user edit', async () => {
+    const libraryManifest = '{"name":"@team/doors","private":true}';
+    const modulePath = '/p/tools/airlocks/src/unknown.ts';
+    const world = fakeWorld({
+      files: {
+        '/p/pnpm-lock.yaml': 'lockfileVersion: 9.0',
+        '/p/pnpm-workspace.yaml': "packages: ['apps/*', 'libs/*', 'tools/*']\n",
+        '/p/package.json': '{"name":"@acme/root"}',
+        '/p/tools/airlocks/package.json': libraryManifest,
+        '/p/apps/api/package.json': '{"name":"@acme/api"}',
+        [`/p/${APP_MAIN}`]: RELATIVE_IMPORT,
+      },
+    });
+    const unknownModule = { module: 'airlocks/unknown.ts', path: 'tools/airlocks/src/unknown.ts' };
+    const generated = await generateModules(project, [APP_MAIN], world.ports);
+    expect(generated).toStrictEqual([{ ...unknownModule, status: 'written' }]);
+    await expect(
+      valueOfOp(ensureAirlockLibrary(project, generated, [APP_MAIN], world.ports)),
+    ).resolves.toStrictEqual(['apps/api/package.json']);
+    expect(world.files.get('/p/tools/airlocks/package.json')).toBe(libraryManifest);
+    expect(world.files.get(`/p/${APP_MAIN}`)).toBe(
+      "import { UnknownFailure } from '@team/doors/unknown';",
+    );
+    expect(world.files.get(modulePath)).toContain('class UnknownFailure');
+    expect(JSON.parse(world.files.get('/p/apps/api/package.json') ?? 'null')).toStrictEqual({
+      name: '@acme/api',
+      dependencies: { '@team/doors': 'workspace:*' },
+    });
+
+    world.files.set(modulePath, `${world.files.get(modulePath) ?? ''}// kept by the user\n`);
+    const edited = new Map(world.files);
+    const writesBefore = world.writes.length;
+    await expect(
+      valueOfOp(readAirlockPlacement('/p', project.packageJSON, world.ports)),
+    ).resolves.toMatchObject({
+      kind: 'library',
+      folder: 'tools/airlocks',
+      name: '@team/doors',
+      isLinked: true,
+    });
+    const again = await generateModules(project, [APP_MAIN], world.ports);
+    expect(again).toStrictEqual([{ ...unknownModule, status: 'present' }]);
+    await expect(
+      valueOfOp(ensureAirlockLibrary(project, again, [APP_MAIN], world.ports)),
+    ).resolves.toStrictEqual([]);
+    expect(world.files).toStrictEqual(edited);
+    expect(world.writes).toHaveLength(writesBefore);
   });
 
   it(
