@@ -149,6 +149,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
+  it('[NR-26] no-race-with-sleep is in strict at error and in adopt at warn only', () => {
+    expect(Object.keys(rules)).toContain('no-race-with-sleep');
+    expect(presets.strict[fullId('no-race-with-sleep')]).toBe('error');
+    expect(presets.adopt[fullId('no-race-with-sleep')]).toBe('warn');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict' && tier !== 'adopt')) {
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-race-with-sleep'));
+    }
+  });
+
   it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
     const built = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && r.engine !== 'L3',

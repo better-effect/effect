@@ -15,7 +15,7 @@ import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { abortablePolish } from './abort.ts';
 import { generateStage, regenerateAfterRepair } from './generate-stage.ts';
-import { depSource, hashes, textsOf, usedImports } from './files.ts';
+import { depSource, hashes, textsOf, undeclaredImports, usedImports } from './files.ts';
 import {
   formatChanged,
   formatPolished,
@@ -23,6 +23,7 @@ import {
   formatReports,
   keptRounds,
 } from './format-stage.ts';
+import { initStage } from './init-stage.ts';
 import { reportStage } from './report-stage.ts';
 import {
   StageFailure,
@@ -80,12 +81,6 @@ function nodeOf(refusal: Preflighted): Run['node'] {
   };
 }
 
-async function initStage(run: Run): Promise<void> {
-  beginStage(run, 'init');
-  const { lines } = await run.stages.init(run.cwd, run.ports);
-  run.notes.push(...lines);
-}
-
 async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
   beginStage(run, 'codemod');
   const { only } = run.options;
@@ -134,11 +129,22 @@ function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>
   }
 }
 
-const depsStage = (run: Run, project: ProjectInfo): Op<DepsResult> =>
+const depsStage = (run: Run, project: ProjectInfo, ownDeps: readonly string[]): Op<DepsResult> =>
   op('depsStage')(async (ctx): Promise<DepsResult> => {
     const { cwd, ports, options } = run;
     beginStage(run, 'deps');
-    const used = await ctx.use(usedImports(cwd, [...run.changed], ports));
+    const layoutDeps = new Set(ownDeps);
+    const changed = await ctx.use(
+      usedImports(
+        cwd,
+        [...run.changed].filter((file) => !layoutDeps.has(file)),
+        ports,
+      ),
+    );
+    const used = [
+      ...changed,
+      ...(await ctx.use(undeclaredImports(project, ownDeps, changed, ports))),
+    ];
     const sourceFiles = await ctx.use(listSourceFiles(cwd, ports));
     const residue = await ctx.use(effectStillImported(cwd, sourceFiles, ports));
     const plan = run.stages.planDependencies(
@@ -310,7 +316,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const { cwd, ports } = run;
     const preflighted = await ctx.use(preflightStage(run));
     if ('stop' in preflighted) return preflighted.stop;
-    await initStage(run);
+    const ownDeps = await initStage(run);
     if (run.options.bench) {
       recordBefore(run, await ctx.use(addBeforeWorktree(cwd, ports, run.cleanup)));
       run.ran.push('worktree');
@@ -321,7 +327,7 @@ export const runPipeline = (run: Run): Op<ExitCode> =>
     const codemodTexts = await ctx.use(textsOf(cwd, siteFilesOf(codemod), ports));
     await composeStage(run, preflighted.project);
     const firstGenerated = await generateStage(run, preflighted.project);
-    const deps = await ctx.use(depsStage(run, preflighted.project));
+    const deps = await ctx.use(depsStage(run, preflighted.project, ownDeps));
     const repaired = await repairStage(run, deps.project);
     const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
     await ctx.use(formatChanged(run));

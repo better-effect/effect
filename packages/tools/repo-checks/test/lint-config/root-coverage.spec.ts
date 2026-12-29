@@ -39,6 +39,7 @@ const GROUP_B: readonly string[] = Object.freeze([
   'no-magic-option-values',
   'no-manual-cause',
   'no-ok-flag-union',
+  'no-race-with-sleep',
   'no-runtime-sniffing',
   'no-top-level-await',
   'no-unbounded-capacity',
