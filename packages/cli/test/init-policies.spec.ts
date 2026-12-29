@@ -297,7 +297,7 @@ describe('init policies', () => {
     expect(await dependencyCase(LIBRARY, 'kit', true)).toBe(RELEASE_VERSIONS['@better-effect/kit']);
   });
 
-  it('[POL311-23] a retained policy does not replace a declared package version', async () => {
+  it('[POL311-23] [regression] a retained policy does not replace a declared package version', async () => {
     for (const style of ['packages', 'kit'] as const) {
       const world = cleanProject(APP);
       const name = style === 'kit' ? '@better-effect/kit' : '@better-effect/core';
@@ -326,7 +326,7 @@ describe('init policies', () => {
     }
   });
 
-  it('[POL311-25] a policy replaced before dependency discovery contributes no stale import', async () => {
+  it('[POL311-25] [regression] a policy replaced before dependency discovery contributes no stale import', async () => {
     const world = cleanProject(APP);
     const target = `${CWD}/${APP}`;
     const original = seedPolicy(world, APP);
@@ -370,7 +370,7 @@ describe('init policies', () => {
     );
   });
 
-  it('[POL311-27] cancelling the retained policy read leaves the manifest alone', async () => {
+  it('[POL311-27] [regression] cancelling the retained policy read leaves the manifest alone', async () => {
     const world = cleanProject(APP);
     const target = `${CWD}/${APP}`;
     seedPolicy(world, APP);
