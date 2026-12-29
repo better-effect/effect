@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261229T201335Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "write-the-plan-verdict",
+  "summary": "Plan review round 6: approved, no critical finding, two notes, no follow-up issue. The record issues close the plan gap: an issue request returns a body whole, and the copy check guards each copy. The plan lists no RED files, so the item goes to green.",
+  "verification": "The result meets the request: criteria 1-5 require a cause, a lint rule and a dedup with its issues for each of the 849 pairs, as the issue text and DL-437, DL-498, DL-595, DL-409 and DL-456 in D1.md ask. Read: the plan in inputs/issue.md, the plan gap, table batch 47, the G02, G08, G11 and G19 records and the body of #5421. inputs/plan-base-check.txt: exit code 0, no listed file changed since 5e7219dd. inputs/plan-proof.md: the probe spec 5 tests, 0 failed, and the copy spec 2 tests, 0 failed, both exit code 0; the patch text equals the copy check of the plan apart from its paths. inputs/changed-lint.txt: not run, because the plan names no existing file to change. Source read: input-cut.ts, gather-reads.ts, inputs.ts, result-schema.ts, outcome-rules.ts, claim-io.ts and effect-placeholders.ts (search output) support the record issues, the limits and the waiting outcome. Counted by hand: 35 pending pairs of G08 and 76 of G19 match their records. Not read: the earlier plan-review verdicts, which the cut of the comment input left out; markers.txt shows that round 5 approved. No new test run was requested.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "green",
+      "row": "plan-approve-no-red"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/plan-review/confirm-a-verification.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/responsibilities/green/implement-a-change.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/review/round-number.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/plan-review/review-a-plan.md",
+        "missing": "what to do when the cut of inputs/issue-comments.json leaves out the earlier plan-review verdicts: I used markers.txt and named the limit in the verdict"
+      }
+    ]
+  }
+}
