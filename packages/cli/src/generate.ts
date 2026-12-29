@@ -1,6 +1,7 @@
 import { join, posix } from 'node:path';
 import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
 import { encodedSpecifier, importSites } from './airlock-imports.ts';
 import { attempt } from './airlocks/attempt.ts';
@@ -38,6 +39,9 @@ export interface Template {
   }) => string;
 }
 
+const policiesText: Template['text'] = notImplemented;
+const policiesTemplate: Template = { path: 'airlocks/policies.ts', text: policiesText };
+
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
   'airlocks/unknown.ts': unknownTemplate,
   'src/migrated/flip.ts': flipTemplate,
@@ -56,6 +60,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
+  'airlocks/policies.ts': policiesTemplate,
 });
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
