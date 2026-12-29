@@ -2,7 +2,7 @@ import { execPath } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import { FAKES } from './support/templates-transaction-fakes.ts';
-import { PROBE } from './support/templates-transaction-probe.ts';
+import { PROBE as TRANSACTION_PROBE } from './support/templates-transaction-probe.ts';
 import { printed, textOf } from './support/templates-transaction-fixture.ts';
 import {
   cleanupProjects,
@@ -43,6 +43,65 @@ function templateOf(id: string) {
   return Object.entries(TEMPLATES).find(([key]) => key === id)?.[1];
 }
 
+const policyImportProblems = (): readonly string[] =>
+  (['packages', 'kit'] as const).flatMap((importStyle) =>
+    OUTBOUND.flatMap((id) => {
+      const template = templateOf(id);
+      const text = template?.text({ importStyle, extension: '.ts' }) ?? '';
+      const imports = text
+        .split('\n')
+        .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+      const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+      return imports.length === 1 &&
+        imports[0] === `import { ${entry} } from '../src/policies.ts';` &&
+        text.includes(`${entry}.times`) &&
+        text.includes(`${entry}.policy`)
+        ? []
+        : [`${importStyle}:${id}`];
+    }),
+  );
+
+const extensionProblems = (): readonly string[] =>
+  (['packages', 'kit'] as const).flatMap((importStyle) =>
+    OUTBOUND.flatMap((id) =>
+      (['.ts', '.js', ''] as const).flatMap((extension) => {
+        const template = templateOf(id);
+        const text = template?.text({ importStyle, extension }) ?? '';
+        const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
+        const expected = `import { ${entry} } from '../src/policies${extension}';`;
+        const imports = text
+          .split('\n')
+          .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
+        return imports.length === 1 && imports[0] === expected
+          ? []
+          : [`${importStyle}:${id}:${extension}`];
+      }),
+    ),
+  );
+
+async function assertStandalonePolicy(layout: 'app' | 'nx', importStyle: 'packages' | 'kit') {
+  const expected = layout === 'app' ? 'src/policies.ts' : 'libs/airlocks/src/policies.ts';
+  const dir = await makeProject({
+    'package.json': JSON.stringify({ name: '@acme/app', dependencies: {} }),
+    ...(layout === 'nx'
+      ? { 'nx.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - libs/*\n' }
+      : {}),
+  });
+  const generated = await generateModules(
+    await projectInfo(dir, { importStyle, extension: '.ts' }),
+    [],
+    realPorts,
+  );
+  expect(generated).toStrictEqual([
+    { module: 'airlocks/policies.ts', path: expected, status: 'written' },
+  ]);
+  const text = await readFileText(dir, expected);
+  const packageName = importStyle === 'kit' ? '@better-effect/kit/core' : '@better-effect/core';
+  expect(text).toContain(`from '${packageName}'`);
+  expect(text).toContain('export const network');
+  expect(text).toContain('export const database');
+}
+
 const transactionResult = (results: Readonly<Record<string, unknown>>, key: string) => {
   const found: unknown = results[key];
   const read = (field: string): unknown =>
@@ -61,10 +120,13 @@ async function transactionResults(
 ): Promise<Readonly<Record<string, unknown>>> {
   const dir = await makeProject({
     'fakes.mjs': FAKES,
-    'probe.mjs': PROBE,
+    'probe.mjs': TRANSACTION_PROBE,
     'airlocks/kysely.ts': textOf('kysely'),
     'airlocks/drizzle.ts': textOf('drizzle'),
-    'airlocks/sql-failures.ts': textOf('sql-failures'),
+    'airlocks/sql-failures.ts': TEMPLATES['airlocks/sql-failures.ts'].text({
+      importStyle: 'packages',
+      extension: '.ts',
+    }),
     'src/policies.ts': policySource,
     'package.json': '{"type":"module"}',
   });
@@ -117,75 +179,14 @@ describe('policies template', () => {
   });
 
   it('[POL311-02] each outbound recipe imports and consumes its shared policy entry', async () => {
-    const missing: string[] = [];
-    for (const importStyle of ['packages', 'kit'] as const) {
-      for (const id of OUTBOUND) {
-        const template = templateOf(id);
-        const text = template?.text({ importStyle, extension: '.ts' }) ?? '';
-        const imports = text
-          .split('\n')
-          .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
-        const entry = id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
-        if (
-          imports.length !== 1 ||
-          imports[0] !== `import { ${entry} } from '../src/policies.ts';` ||
-          !text.includes(`${entry}.times`) ||
-          !text.includes(`${entry}.policy`)
-        ) {
-          missing.push(`${importStyle}:${id}`);
-        }
-      }
-    }
-    expect(missing).toStrictEqual([]);
-
-    for (const [layout, expected] of [
-      ['app', 'src/policies.ts'],
-      ['nx', 'libs/airlocks/src/policies.ts'],
-    ] as const) {
-      for (const importStyle of ['packages', 'kit'] as const) {
-        const dir = await makeProject({
-          'package.json': JSON.stringify({ name: '@acme/app', dependencies: {} }),
-          ...(layout === 'nx'
-            ? { 'nx.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - libs/*\n' }
-            : {}),
-        });
-        const generated = await generateModules(
-          await projectInfo(dir, { importStyle, extension: '.ts' }),
-          [],
-          realPorts,
-        );
-        expect(generated).toStrictEqual([
-          { module: 'airlocks/policies.ts', path: expected, status: 'written' },
-        ]);
-        const text = await readFileText(dir, expected);
-        const packageName =
-          importStyle === 'kit' ? '@better-effect/kit/core' : '@better-effect/core';
-        expect(text).toContain(`from '${packageName}'`);
-        expect(text).toContain('export const network');
-        expect(text).toContain('export const database');
-      }
-    }
+    expect(policyImportProblems()).toStrictEqual([]);
+    for (const layout of ['app', 'nx'] as const)
+      for (const importStyle of ['packages', 'kit'] as const)
+        await assertStandalonePolicy(layout, importStyle);
   });
 
   it('[POL311-03] outbound policy imports keep each relative extension', () => {
-    const missing: string[] = [];
-    for (const importStyle of ['packages', 'kit'] as const) {
-      for (const id of OUTBOUND) {
-        const template = templateOf(id);
-        for (const extension of ['.ts', '.js', ''] as const) {
-          const text = template?.text({ importStyle, extension }) ?? '';
-          const entry =
-            id === 'airlocks/http.ts' || id === 'airlocks/fs.ts' ? 'network' : 'database';
-          const expected = `import { ${entry} } from '../src/policies${extension}';`;
-          const imports = text
-            .split('\n')
-            .filter((line) => line.startsWith('import ') && /\b(?:network|database)\b/u.test(line));
-          if (imports.length !== 1 || imports[0] !== expected)
-            missing.push(`${importStyle}:${id}:${extension}`);
-        }
-      }
-    }
-    expect(missing).toStrictEqual([]);
+    expect(extensionProblems()).toStrictEqual([]);
   });
 
   it('[POL311-12] transaction recipes use the policy budget once per commit retry', async () => {
