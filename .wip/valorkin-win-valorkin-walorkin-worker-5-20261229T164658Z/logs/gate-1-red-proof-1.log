@@ -1,0 +1,78 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-29T16:49:12.356Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/green-4074-2/packages/tools/generated-paths"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 29,
+    "failedTests": 0,
+    "passedTests": 29,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 366,
+    "build": 70,
+    "tests": 296
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/command.spec.ts :: generated paths command > [GP-4074-1] a stale block names the configured repair command
+- test/command.spec.ts :: generated paths command > [GP-4074-2] missing, repeated and unknown arguments show usage (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-3] an unreadable or malformed config stops before the write (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-4] the entry returns 0, 1 and 2 and leaves both signal listeners alone
+- test/command.spec.ts :: generated paths command > [GP-4074-5] only the configured project folders contribute targets
+- test/command.spec.ts :: generated paths command > [GP-4074-7] absolute locations work for every reader and only the intended file changes
+- test/command.spec.ts :: generated paths command > [GP-4074-8] every list counts even on the formatter or on a repeated file
+- test/command.spec.ts :: generated paths command > [GP-4074-9] a changing getter cannot rename the file after a read
+- test/command.spec.ts :: generated paths command > [GP-4074-10] unusable settings and arguments stop before any write (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-11] changed inputs stop a pending write and a retry reads the latest contents
+- test/command.spec.ts :: generated paths command > [GP-4074-12] argument and nested settings getters supply only one value per slot
+- test/command.spec.ts :: generated paths command > [GP-4074-13] only an absent project folder counts as empty (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-14] an inherited argument or settings slot counts as missing (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-15] a line break in the config name stays on one line of the error (invalid)
+- test/command.spec.ts :: generated paths command > [GP-4074-16] only a declared script resolves, also for a name that every object has (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-01] only lines that set linguist-generated are read, with their generator and gate
+- test/generated-paths.spec.ts :: generated-paths > [GP-02] a quoted pattern, a macro line and a line with no pattern are reported (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-03] a repository where every pattern is backed and the block is fresh has no finding (valid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-04] a pattern with no generator is reported with the allowed forms (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-05] a pattern with no gate is reported with the allowed forms (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-06] a generator that does not resolve is reported by its reference (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-07] a gate that does not resolve is reported by its reference (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-08] a reference with an unknown form lists the known forms (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-09] a block that is stale, missing or out of order is reported with its entries (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-10] a hand-written entry that equals a generated pattern is reported as a second list (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-11] the writer puts the block first, keeps every other key and is idempotent (exceptional)
+- test/generated-paths.spec.ts :: generated-paths > [GP-12] an entry of another tool config that mentions generated needs a backing (invalid)
+- test/generated-paths.spec.ts :: generated-paths > [GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input
+- test/generated-paths.spec.ts :: generated-paths > [GP-17] the generator form tool:nx resolves when nx is a devDependency and is reported when it is not (valid, invalid)
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.
