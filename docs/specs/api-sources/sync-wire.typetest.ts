@@ -238,6 +238,7 @@ async function wiring() {
     return "accepted";
   });
   await run(handler, deps);
+  await run(handler, deps, { signal, waitUntil: app.waitUntil, shutdown: app.shutdown });
 
   // @ts-expect-error a factory reads a key that no factory builds
   await using e1 = wire({ users: usersRepo });
