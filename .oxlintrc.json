@@ -463,6 +463,14 @@
             "GateWaitOptions",
             "gate"
           ],
+          "packages/sync/src/task-map.ts": [
+            "DEFAULT_IF_BUSY",
+            "TaskMap",
+            "TaskRunOptions",
+            "WhenEmptyOptions",
+            "taskMap"
+          ],
+          "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -991,6 +999,14 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1452,6 +1468,14 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/task-map.ts": [
+                "DEFAULT_IF_BUSY",
+                "TaskMap",
+                "TaskRunOptions",
+                "WhenEmptyOptions",
+                "taskMap"
+              ],
+              "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
