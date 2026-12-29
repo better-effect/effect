@@ -102,15 +102,17 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
+async function jsonOf(text: Promise<string>): Promise<unknown> {
+  return JSON.parse(await text);
+}
+
 async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
+  const [parsing] = await Promise.allSettled([jsonOf(Promise.resolve(stdout))]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
   const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
@@ -319,8 +321,10 @@ describe('[presets] generated presets', () => {
     }
   });
 
-  it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
-    for (const name of PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined)) {
+  it('[presets][regression] a plain tier has the rule entry and the TypeScript-only entry', () => {
+    const plainTiers = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
+    expect(plainTiers).not.toHaveLength(0);
+    for (const name of plainTiers) {
       const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
@@ -373,7 +377,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
   });
 
-  it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
+  it('[presets][regression] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
     const result: NamedPresets = buildPresets([
       syntheticRow(
         'third-party-rule',
@@ -381,14 +385,18 @@ describe('[presets] strict, borrowed and flagged rows', () => {
         'borrowed',
       ),
     ]);
-    for (const [name, rulesOfPreset] of Object.entries(result)) {
+    const built = Object.entries(result);
+    expect(built).not.toHaveLength(0);
+    for (const [name, rulesOfPreset] of built) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
-  it('[presets] a flagged row (no presets) is in no preset', () => {
+  it('[presets][regression] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
-    for (const [name, rulesOfPreset] of Object.entries(result)) {
+    const built = Object.entries(result);
+    expect(built).not.toHaveLength(0);
+    for (const [name, rulesOfPreset] of built) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });

@@ -47,10 +47,12 @@ describe('catalogue row attributes', () => {
     }
   });
 
-  it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
-    for (const found of CATALOGUE.filter(
+  it('[catalogue][regression] a type-aware row uses ESLint and every other plugin row names one tool', () => {
+    const pluginRows = CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'l3',
-    )) {
+    );
+    expect(pluginRows).not.toHaveLength(0);
+    for (const found of pluginRows) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
       if (found.needs === 'types')

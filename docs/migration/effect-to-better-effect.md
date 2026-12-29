@@ -242,11 +242,11 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Effect.requestUnsafe` | platform | fallback | low | il |  |
 | `Effect.result` | @better-effect/core | inferred | high | MG-01 | DV-02 |
 | `Effect.retry` | @better-effect/schedule | defaulted | high | MG-13 | DV-15, DV-17, DV-38 |
-| `Effect.retryOrElse` | platform | fallback | low | IL |  |
-| `Effect.runCallback` | @better-effect/core | fallback | low | IL |  |
-| `Effect.runCallbackWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.retryOrElse` | platform | fallback | low | il |  |
+| `Effect.runCallback` | @better-effect/core | fallback | low | il |  |
+| `Effect.runCallbackWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runFork` | @better-effect/core | exact | high | MG-01 | DV-01 |
-| `Effect.runForkWith` | @better-effect/core | fallback | low | IL |  |
+| `Effect.runForkWith` | @better-effect/core | fallback | low | il |  |
 | `Effect.runPromise` | @better-effect/core | exact | high | MG-01 | DV-01, DV-03, DV-36 |
 | `Effect.runPromiseExit` | @better-effect/core | exact | high | MG-01 | DV-01, DV-02, DV-03 |
 | `Effect.runPromiseExitWith` | @better-effect/core | fallback | low | il |  |
