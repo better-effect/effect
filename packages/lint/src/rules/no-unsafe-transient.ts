@@ -350,6 +350,11 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
         reportEntries(choice, retriesStatement(call, core));
       };
 
+      const checkAirlockOrRetry = (call: NodeRecord): void => {
+        if (core.memberOf(call['callee']) === 'airlock') checkAirlock(call);
+        else checkRetry(call);
+      };
+
       return {
         Program(program: Node): void {
           core.read(program);
@@ -358,9 +363,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
           index = indexOf(context, program, { names, namespaces });
         },
         CallExpression(node: Node): void {
-          const call = asRecord(node);
-          if (core.memberOf(call['callee']) === 'airlock') checkAirlock(call);
-          else checkRetry(call);
+          checkAirlockOrRetry(asRecord(node));
         },
       };
     },
