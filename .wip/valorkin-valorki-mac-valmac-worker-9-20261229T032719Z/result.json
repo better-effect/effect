@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-9@20261229T032719Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "apply-an-agreed-decision",
+  "summary": "Both eligible workers chose require-owner-disposal. Record the agreement on #5476 and move it to approval for owner review. The decided-by:models label is already present.",
+  "verification": "inputs/issue-comments.json is complete and inputs/markers.txt confirms both trusted picks. Comment 8172791888 came from worker-1 (Opus) and 8173020218 from worker-9 (Astra), the newer pick. Neither is worker-7, the sole asker in inputs/issue.md. Both picks name require-owner-disposal with high confidence. I checked every cited file at its pinned commit, and #481 in inputs/linked-issues.json and inputs/linked-issues/481.md. No person-only rule applies. S-wire-08 is recommended and B-ManagedRuntime-coreconc02-04 is open. DL-547 remains intact. inputs/issue.md already lists decided-by:models. inputs/transitions.md gives agreed-pick for decide to approval. Owner review remains pending.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "decided-by-models", "bodyFile": "bodies/agreement.md" },
+    { "kind": "swap-state-label", "from": "decide", "to": "approval", "row": "agreed-pick" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md",
+      "ai-sdlc/common-knowledge/decisions/decision-policy.md",
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/decisions/decision-quorum.md",
+      "ai-sdlc/common-knowledge/decisions/what-models-never-decide.md"
+    ],
+    "offPath": []
+  }
+}
