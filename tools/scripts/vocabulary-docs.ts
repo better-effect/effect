@@ -1,7 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { parseSource } from '@better-effect/tools-io/typescript-source';
-import { REFERENCE_MARKER } from './doc-sample-model.ts';
 import { fencedBlocks } from './vocabulary-markdown.ts';
 import type { Block } from './vocabulary-markdown.ts';
 import { PACKAGE_PREFIX, isRecord } from './vocabulary-model.ts';
@@ -14,6 +13,8 @@ import {
   toOccurrence,
 } from './vocabulary-surface.ts';
 import type { Declared, Published } from './vocabulary-surface.ts';
+
+const REFERENCE_MARKER = 'reference';
 
 function importedNames(statement: ts.ImportDeclaration): readonly Declared[] {
   const bindings = statement.importClause?.namedBindings;

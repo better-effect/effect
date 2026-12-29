@@ -1,6 +1,8 @@
 # Coming from the Effect editor tooling
 
-Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below, one section for each group.
+Effect ships a TypeScript language-service plugin and the same service inside TypeScript-Go. This page says, for each upstream feature that decides how checks are delivered, what better-effect does instead. The check groups of the upstream tools are mapped in the sections below or on a page of their own.
+
+Three groups have a page of their own: [correctness](./editor-tooling-correctness.md), [anti-patterns](./editor-tooling-anti-patterns.md), and [completions and quick info](./editor-tooling-completions.md).
 
 ## Editor setup
 

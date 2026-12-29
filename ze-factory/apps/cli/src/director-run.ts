@@ -28,6 +28,7 @@ import {
 } from '@better-effect/zf-host-node';
 import { EXIT, gitExtrasOf, HEAVY_LANES_FOLDER } from '@better-effect/zf-model';
 import { makeLog } from '@better-effect/zf-state';
+import { JOBS } from '@better-effect/zf-registry';
 import { pickBoardSource } from '@better-effect/zf-tracker-github';
 import type { BoardInput, ghLogin, ghCounter } from '@better-effect/zf-tracker-github';
 import { noteAppOff } from './app-off.ts';
@@ -195,6 +196,7 @@ export function directorRun(
             },
             env: base,
             harnesses: end.harnesses,
+            jobPlugins: JOBS,
             reload: end.reload,
             steps: stepsOf,
             tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },

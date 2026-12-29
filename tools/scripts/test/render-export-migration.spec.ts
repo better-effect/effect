@@ -315,3 +315,43 @@ describe('this repository', () => {
     );
   });
 });
+
+const MIGRATION_DEFAULT = /\bdefault of the migration\b/i;
+const NPM_NAME = /npmjs\.com\/package\/([^)\s]+)/g;
+const DROPPED_PACKAGES: readonly string[] = ['graphology', 'big.js', 'fraction.js'];
+
+const useInstead = (module: string): readonly string[] => {
+  const file = `../../../docs/migration/exports/effect/${module}.md`;
+  const page = readFileSync(path.join(import.meta.dirname, file), 'utf8');
+  const section = page.split('\n## Use these instead\n')[1]?.split('\n## ')[0] ?? '';
+  return section.split('\n').filter((line) => line.startsWith('- '));
+};
+const defaultsIn = (list: readonly string[]): readonly string[] =>
+  list.filter((line) => MIGRATION_DEFAULT.test(line));
+const packagesIn = (list: readonly string[]): readonly string[] =>
+  list.flatMap((line) => [...line.matchAll(NPM_NAME)].flatMap((match) => match[1] ?? []));
+const droppedIn = (list: readonly string[]): readonly string[] =>
+  list.filter((line) => DROPPED_PACKAGES.some((name) => line.includes(name)));
+
+describe('the default picks of the migration', () => {
+  it('[EM-2782-1] the Graph page names its new default and no dropped package @DL-604', () => {
+    const list = useInstead('Graph');
+    expect(packagesIn(defaultsIn(list))).toStrictEqual(['@dagrejs/graphlib']);
+    expect(droppedIn(list)).toStrictEqual([]);
+  });
+
+  it('[EM-2782-2] the BigDecimal page names its new default and no dropped package @DL-605', () => {
+    const list = useInstead('BigDecimal');
+    expect(packagesIn(defaultsIn(list))).toStrictEqual(['bignumber.js']);
+    expect(droppedIn(list)).toStrictEqual([]);
+  });
+
+  it('[EM-2782-3] the Rational page names generated code and no dropped package @DL-606', () => {
+    const list = useInstead('Rational');
+    const defaults = defaultsIn(list);
+    expect(defaults).toHaveLength(1);
+    expect(defaults[0]).toContain('`src/migrated/rational.ts`');
+    expect(packagesIn(defaults)).toStrictEqual([]);
+    expect(droppedIn(list)).toStrictEqual([]);
+  });
+});

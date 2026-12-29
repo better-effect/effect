@@ -15,6 +15,7 @@ type Edge = readonly [source: string, target: string];
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const KERNEL_PACKAGE = '@better-effect/kernel';
+const SCHEMA_PACKAGE = '@better-effect/schema';
 const WORKSPACE_RANGE = 'workspace:*';
 const MANIFEST_SECTIONS: readonly string[] = [
   'dependencies',
@@ -183,11 +184,11 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
+  it('[BK-08] [regression] cache and cli, whose src imports the kernel, list it only as a runtime dependency @DL-293', async () => {
     expect({
       cache: await kernelEntries('packages/cache/package.json'),
       cli: await kernelEntries('packages/cli/package.json'),
-    }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
+    }).toStrictEqual({ cache: KERNEL_AS_LIBRARY_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
@@ -213,5 +214,23 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(await kernelEntries('packages/wire/package.json')).toStrictEqual(
       KERNEL_AS_LIBRARY_DEPENDENCY,
     );
+  });
+
+  it('[BK-12] [regression] config may depend on schema @DL-433', () => {
+    expect(refusedOf([['config', 'schema']])).toStrictEqual([]);
+  });
+
+  it('[BK-13] [regression] config is the only package project whose manifest names schema @DL-433', async () => {
+    const packages = [...PROJECTS.values()].filter(({ tags }) => tags.includes('type:package'));
+    const naming = await Promise.all(
+      packages.map(async ({ name, root }) => {
+        const manifest = await readJSON(`${root}/package.json`);
+        const named = MANIFEST_SECTIONS.some(
+          (section) => field(field(manifest, section), SCHEMA_PACKAGE) !== undefined,
+        );
+        return named ? [name] : [];
+      }),
+    );
+    expect(naming.flat()).toStrictEqual(['config']);
   });
 });

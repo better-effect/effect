@@ -10,6 +10,16 @@ export interface Attributes {
 }
 
 export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-manual-cause': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    engine: 'L1',
+    presets: ['strict'],
+    status: 'built',
+    goal: 'The one value behind a failed `Result` is read with `causeOf` (#2727 Q1)',
+  },
   'kernel-boundary': {
     severity: 'error',
     needs: 'syntax',
@@ -107,6 +117,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
+  },
+  'no-race-with-sleep': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['strict'],
+    goal: 'A race against an op that only sleeps is written as `timeout` (DL-465)',
   },
   'core-mcwa-only': {
     severity: 'error',
@@ -252,6 +271,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
+  'no-unchecked-path': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
   },
   'no-ok-flag-union': {
     kind: 'enforce',

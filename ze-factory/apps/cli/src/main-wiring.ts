@@ -20,10 +20,9 @@ import { withOwnLogin } from '@better-effect/tools-pick';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
-import type { ContributeError } from './cli-types.ts';
+import type { ContributeError, PriceSource } from './cli-types.ts';
 import { pathsOf } from '@better-effect/zf-otel-setup';
 import { dailyChecksOf } from './daily-checks-of.ts';
-import type { PriceSource } from './cli-types.ts';
 import { ContributeExit } from './exit-report.ts';
 
 export interface PhaseOneInput {

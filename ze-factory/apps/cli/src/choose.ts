@@ -16,20 +16,10 @@ import {
   WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
+  isJobName,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
 import { offeredModel } from '@better-effect/zf-eligibility';
-
-export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
-export type { AskDeps } from './ask-kit.ts';
-export {
-  JOB_VENDOR_SAY,
-  askJobs,
-  decodeJobLines,
-  jobChoiceOf,
-  mergeJobLines,
-  vendorClash,
-} from './choose-jobs.ts';
 
 export const MACHINE_LENGTH = 16;
 export const HASH_LENGTH = 4;
@@ -38,14 +28,6 @@ const FNV_PRIME = 0x01_00_01_93;
 export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
-
-export {
-  ALL_STAGES,
-  STAGES_QUESTION,
-  STAGE_OPTION_LINES,
-  askStages,
-  stagesParser,
-} from './choose-stages.ts';
 
 export interface AskInput {
   readonly setup: boolean;
@@ -270,7 +252,7 @@ function savedJobsOf(text: string | undefined, saved: Answer | undefined): reado
   if (saved !== undefined) return saved.jobs;
   const parsed = text === undefined ? undefined : parseJson(text);
   return parsed?.kind === 'ok' && isRecord(parsed.value)
-    ? decodeJobLines(parsed.value['jobs'])
+    ? decodeJobLines(parsed.value['jobs'], isJobName)
     : [];
 }
 

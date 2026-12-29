@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, op, panic, run } from '@better-effect/kernel';
+import { cancellation } from '@better-effect/kernel/internal';
 import type { Result } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
 import type { CheckFailed, CoreError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -449,6 +450,42 @@ describe('loop', () => {
     expect(driven.end()?.reason).not.toBe('error');
     expect(reasons).toHaveLength(1);
     expect(parts.steps.calls).toContain('stopNow');
+  });
+
+  it('[ADLP-63] [regression] a defect of the recovery reaches the caller of the director as the thrown object itself (exceptional)', async () => {
+    const thrown = Object.freeze({ why: 'the recovery broke' });
+    let ran = 0;
+    const parts = build({
+      recoverAll: () => {
+        ran += 1;
+        return panic(thrown);
+      },
+    });
+    const result = await run(runDirector(parts.plan, parts.deps), {}, { clock: parts.clock });
+    expect(ran).toBe(1);
+    expect(result.kind).toBe('defect');
+    expect(result.kind === 'defect' ? result.defect : undefined).toBe(thrown);
+  });
+
+  it('[ADLP-64] [regression] an abort during the recovery reaches the caller of the director with the reason itself (exceptional)', async () => {
+    const reason = Object.freeze({ why: 'the caller stopped' });
+    const caller = cancellation();
+    let ran = 0;
+    const parts = build({
+      recoverAll: () => {
+        ran += 1;
+        caller.abort(reason);
+        return panic(reason);
+      },
+    });
+    const result = await run(
+      runDirector(parts.plan, parts.deps),
+      {},
+      { clock: parts.clock, signal: caller.signal },
+    );
+    expect(ran).toBe(1);
+    expect(result.kind).toBe('aborted');
+    expect(result.kind === 'aborted' ? result.reason : undefined).toBe(reason);
   });
 
   it('[ADLP-12] a cap drains and ends with the reason cap and exit 0', async () => {

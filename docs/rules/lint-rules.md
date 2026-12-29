@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 194 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 197 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -18,17 +18,19 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule                           | Reason                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                               |
-| `kernel-boundary`              | warn for the repository; enforced on touched files                                               |
-| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                 |
-| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts` |
-| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`        |
-| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                      |
-| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                      |
-| `no-comments`                  | warn for the repository; enforced on touched files                                               |
-| `suggest-extract`              | warn for the repository; enforced on touched files                                               |
+| Rule                           | Reason                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `airlock-needs-library-call`   | warn for the repository; enforced on touched files                                                             |
+| `kernel-boundary`              | warn for the repository; enforced on touched files                                                             |
+| `local/no-constant-copy`       | warn for the repository; enforced on touched files; in `src`, `tool-package-src`                               |
+| `local/no-loop-only-expect`    | warn for the repository; enforced on touched files; in `spec-files`                                            |
+| `local/no-pass-through-module` | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`               |
+| `local/no-reflect-get`         | warn for the repository; enforced on touched files; in `tool-package-src`, `tool-scripts`                      |
+| `local/no-shared-copy`         | warn for the repository; enforced on touched files; in `src`, `tool-package-src`, `tool-scripts`, `spec-files` |
+| `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
+| `no-comments`                  | warn for the repository; enforced on touched files                                                             |
+| `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
 ## airlock-at-edges
 
@@ -1008,6 +1010,13 @@ Severity: warn. Autofix: none. Presets: none.
 - The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
   - Fix: move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline
 
+## no-manual-cause
+
+Severity: error. Autofix: applied by `--fix`. Presets: strict.
+
+- This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed
+  - Fix: call `causeOf({{result}})` from `@better-effect/core`
+
 ## no-manual-release
 
 Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -1177,6 +1186,15 @@ Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
 
 - The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
   - Fix: Call `resolve(value)` inside a block body and return nothing
+
+## no-race-with-sleep
+
+Severity: warn. Autofix: none. Presets: strict.
+
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`. Add `TimeoutLimitError` to the op's `errors`
+- `{{race}}` is a hand-written timeout, so callers never see a `TimeoutLimitError`
+  - Fix: Replace `{{race}}` with `{{replacement}}`, with the same delay in place of `…`. Add `TimeoutLimitError` to the op's `errors`
 
 ## no-raw-library-call
 
@@ -1357,6 +1375,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add `times` to the repeat options
+
+## no-unchecked-path
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{call}}` gets its path from `{{source}}`, which a user supplies, so `..` and a link can reach a file outside the intended folder
+  - Fix: Call `resolveWithin(root, input)` from `airlocks/fs.ts` on the value and pass the path it returns to `{{call}}`. Guide: https://github.com/better-effect/effect/blob/main/docs/migration/file-system-airlocks.md#resolvewithin
 
 ## no-undeclared-use
 

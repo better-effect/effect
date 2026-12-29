@@ -5,8 +5,6 @@ import {
   LEASE_MS,
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
-  VENDOR_LINE,
-  counterpartOf,
   isLive,
   jobRef,
   leaseRecord,
@@ -30,6 +28,7 @@ import {
 } from '../src/testkit/job-rig.ts';
 import type { JobNode } from '../src/testkit/job-rig.ts';
 
+const VENDOR_RULE = 'the watch runs on a model of another vendor than the sweep';
 const OTHER = 'octo/lap/lap-sweep';
 const OTHER_WATCH = 'octo/lap/lap-watch';
 
@@ -309,7 +308,7 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
     });
     const node = jobNode(world, jobSlot('watch'));
     expect(await take(node)).toStrictEqual({ kind: 'standby', why: 'vendor' });
-    expect(node.log.said.some((line) => line.includes(VENDOR_LINE))).toBe(true);
+    expect(node.log.said.some((line) => line.includes(VENDOR_RULE))).toBe(true);
     expect(methods(node, 'createRef')).toBe(0);
   });
 
@@ -489,6 +488,7 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
       agentId: 'octo/mbp/mbp-sweep',
       model: 'm',
       vendor: 'claude',
+      pair: { job: 'watch', other: 'sweep' },
     };
     const lease = (id: number, holder: string, job: 'sweep' | 'watch', minutes: number) =>
       leaseComment({ id, job, holder, leaseUntil: inMinutes(minutes) });
@@ -507,9 +507,6 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
   });
 
   it('[JLS-50] the triage has no counterpart: a live sweep lease and a live watch lease of the same vendor never make it stand by, and its own lease is taken (valid, exceptional)', async () => {
-    expect(counterpartOf('triage')).toBeUndefined();
-    expect(counterpartOf('sweep')).toBe('watch');
-    expect(counterpartOf('watch')).toBe('sweep');
     const world = jobWorld();
     seedLease(world, {
       id: 1,

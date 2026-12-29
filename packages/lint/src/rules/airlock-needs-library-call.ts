@@ -1,7 +1,6 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { causeOf, panic } from '@better-effect/kernel';
 import { findBorder } from '../airlocks/border-search.ts';
-import { messagesOf } from '../catalogue.ts';
 import { AIRLOCK_DIRS_DESCRIPTION, isInBorder } from '../kit/airlock-border.ts';
 import {
   asNode,
@@ -238,9 +237,7 @@ function createRule(): YagniRule {
       docs: {
         description: 'Report a border file with no library call, platform call or out door.',
       },
-      messages: messagesOf(RULE_NAME),
     },
-    defaultOptions: [DEFAULT_AIRLOCK_NEEDS_LIBRARY_CALL_OPTIONS],
     createOnce: (context) => {
       let belongsInBorder = false;
       let isOutDoor: (callee: unknown) => boolean = () => false;

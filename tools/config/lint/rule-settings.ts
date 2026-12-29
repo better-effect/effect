@@ -67,6 +67,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
   'no-dynamic-span-name': [ROOT_WARN, CHANGED_ON],
   'no-untyped-failure': [ROOT_ERROR],
+  'no-manual-cause': [ROOT_ERROR, CHANGED_ON],
   'no-leaky-failure-body': [ROOT_WARN, CHANGED_ON],
   'no-generic-error': [
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
@@ -110,6 +111,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   ]),
   'no-wire-deps': [ROOT_ERROR],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
+  'no-race-with-sleep': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [
     changedError({
       allowDirs: BORDER,
@@ -146,6 +148,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
 
 export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
   'no-conflicting-dep-names': [],
+  'no-unchecked-path': [ROOT_ERROR, CHANGED_ON],
   'no-io-outside-op': [
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },

@@ -18,9 +18,8 @@ import {
 import { cleanAtStartOf, healBase } from '../src/loop-heal.ts';
 import { noteBase } from '../src/loop-base.ts';
 import { newMemory } from '../src/loop-context.ts';
-import type { LoopContext, LoopMemory } from '../src/loop-context.ts';
+import type { DirectorEnd, LoopContext, LoopMemory } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
-import type { DirectorEnd } from '../src/loop-context.ts';
 import type { Steps } from '../src/steps.ts';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
@@ -70,7 +69,7 @@ async function valueOf<A>(parts: TestDeps, work: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : unreachable(`the op ended with ${result.kind}`);
 }
 
-describe('loop heal: unit tests generated from this BDD description: Given a loop that was clean at start and a base stand that lists changed paths of the main clone, When a slot prepares its run, Then the heal step runs once for the tick, a healed clone logs main-clone-healed and one line that names the strays folder and makes the slot read the base again, a failed heal logs main-clone-heal-failed with the reason and is not tried again for the same changes, a clone that was not clean at start, a clean stand and a second slot of the same tick cause no heal, and the loop was clean at start only when its first status read is empty (ADLH-01)', () => {
+describe('loop heal', () => {
   it('[ADLH-01] a healed clone logs the event and one line with the strays folder and asks for a new base read (valid)', async () => {
     const { parts, memory } = rigOf(HEALED);
     memory.dirtySaid = 'old';
@@ -340,7 +339,7 @@ function loopRig(
   return { parts: testDeps({ steps, texts: TEXTS, git, plan }), bases, reads: () => reads };
 }
 
-describe('loop heal in a run: unit tests generated from this BDD description: Given a running loop whose main clone was clean at start and whose first base read lists changed paths, When a slot is claimed, Then the clone is healed once, the base is read again and the order is prepared on the clean base with no main-clone-dirty event, and when the clone was dirty at start no heal runs and main-clone-dirty is logged as before (ADLH-11)', () => {
+describe('loop heal in a run', () => {
   it('[ADLH-11] a dirty first read is healed and the order is prepared on the fresh clean base (valid)', async () => {
     const { parts, bases, reads } = loopRig({});
     const driven = drive(parts);
@@ -366,7 +365,7 @@ describe('loop heal in a run: unit tests generated from this BDD description: Gi
   });
 });
 
-describe('loop heal off in a run: unit tests generated from this BDD description: Given a running loop whose main clone was clean at start and whose first base read lists changed paths, When healMainClone is off in the config, Then no heal runs and main-clone-dirty is logged (ADLH-14)', () => {
+describe('loop heal off in a run', () => {
   it('[ADLH-14] a dirty first read with the heal off logs main-clone-dirty and heals nothing (invalid)', async () => {
     const { parts, bases } = loopRig({}, {});
     const driven = drive(parts);
