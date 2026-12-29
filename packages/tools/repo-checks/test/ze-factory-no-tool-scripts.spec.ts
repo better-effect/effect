@@ -75,6 +75,11 @@ const PR_SIZE_GROUP: readonly string[] = Object.freeze([
   'tools/scripts/test/pr-size.spec.ts',
   'tools/scripts/test/support/pr-size.ts',
 ]);
+const GENERATED_PATHS_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/generated-paths-attributes.ts',
+  'tools/scripts/generated-paths.ts',
+  'tools/scripts/test/generated-paths.spec.ts',
+]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
 const roots: string[] = [];
@@ -226,6 +231,12 @@ describe('ze-factory and tools/scripts', () => {
   it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
     expect(
       PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-4074-1] no file of the generated-paths group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      GENERATED_PATHS_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
     ).toStrictEqual([]);
   });
 });
