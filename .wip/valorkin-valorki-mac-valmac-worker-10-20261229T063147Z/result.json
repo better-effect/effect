@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-10@20261229T063147Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "fix-a-merge-conflict",
+  "summary": "The merge conflict repair is in the worktree, but the director cannot update the lockfile because offline metadata for @astrojs/runtime is unavailable.",
+  "cause": "environment: the director's offline pnpm lockfile update failed with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime; no source or manifest change can repair the missing local metadata.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
