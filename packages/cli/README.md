@@ -71,6 +71,30 @@ Writes the report to this folder of the project. The default is `be-migration`. 
 pnpm exec better-effect upgrade --report-dir reports/migration
 ```
 
+## upgrade: agent files
+
+`upgrade` looks for the AI coding agents of the project. For each one it adds a short section to its agent file and installs a `better-effect` skill, which holds the agent guide.
+
+| Agent       | The project holds      | Agent file  | Skill folder     |
+| ----------- | ---------------------- | ----------- | ---------------- |
+| Claude Code | `CLAUDE.md`, `.claude` | `CLAUDE.md` | `.claude/skills` |
+| Codex       | `AGENTS.md`, `.codex`  | `AGENTS.md` | `.agents/skills` |
+| Cursor      | `.cursor`              | `AGENTS.md` | `.cursor/skills` |
+| Gemini      | `GEMINI.md`, `.gemini` | `GEMINI.md` | `.gemini/skills` |
+
+In a project with `.cursor`, `AGENTS.md` alone does not count as Codex. When the project holds none of these files, the first agent program in `PATH` counts: `claude`, `codex`, `cursor-agent` or `gemini`. With no program either, `upgrade` writes no agent file.
+
+The section stands between these two lines:
+
+```md
+<!-- better-effect:start -->
+<!-- better-effect:end -->
+```
+
+The next run replaces the text between them, so do not write your own text there. The rest of the file stays as it is. A file with broken markers, a file that is not UTF-8, a link that leads out of the project and a skill of your own are not changed, and a note says why.
+
+To undo it, delete the section and the `better-effect` skill folder.
+
 ## upgrade: the lines of the migration report
 
 1. The line and the column of a site row refer to the file as it is when the report is written. This holds for each codemod pass and for sites that are left in place.
