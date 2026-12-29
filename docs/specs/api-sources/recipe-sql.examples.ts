@@ -91,7 +91,7 @@ export const signUp = (email: string) =>
   );
 
 // ── K4. After-commit work is the next line; invalidation keys are returned, then published ──
-const invalidations = topic<string>({ capacity: 1_000, overflow: "drop" });
+const invalidations = topic<string>(1_000, { overflow: "drop" });
 
 export const renameUser = (id: number, email: string) =>
   op<{ errors: DbFailure; deps: { db: Db } }>("renameUser")(async ({ use }) => {
