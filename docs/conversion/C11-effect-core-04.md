@@ -4014,7 +4014,7 @@ Package fate: see package summary
 | `makeUnsafe` | const | `package` | `const sem = semaphore(5)` | No safe/unsafe pair: creating one is not an effect |
 | `isSemaphore` | const | `not-needed` | Nothing to check; you created it and its type says so |  |
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
-| `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
+| `resize` | const | `package` | `sem.resize(n)` | DL-172(3) |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
 | `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
@@ -4043,7 +4043,7 @@ Fourteen exports, most of them different ways to remember calling `release`. `us
 - G1 parity row "Semaphore → `semaphore`" (`@better-effect/sync`, S4). Uses the shape assumed by the parallel batch (to confirm in the `@better-effect/sync` design): `semaphore(permits)` returns `{ acquire(opts?): Promise<Disposable>, tryAcquire(opts?): Disposable | undefined, available, capacity }` with `opts = { permits?, signal?, partition? }`.
 - A permit is released by disposal (CC-05), so `release` / `releaseAll` have no free-standing equivalent, and a permit cannot be released twice or forgotten on a failure path.
 - `acquire` rejects with the abort reason when `signal` fires while waiting (CC-02), which replaces interruption of a waiting fiber.
-- Q-C11-06 (open): does `semaphore` support changing capacity at run time (`sem.resize(n)`), as upstream does? Use case: adaptive concurrency limits. Without it, the limit is fixed at construction.
+- Q-C11-06 (decided: yes, DL-172(3)): `semaphore` changes its capacity at run time with `sem.resize(n)`, as upstream does. Use case: adaptive concurrency limits.
 - For "run at most n of these ops at once" without holding a handle, `all(ops, { concurrency: n })` in `@better-effect/core` is simpler.
 - Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>('guarded')(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
 

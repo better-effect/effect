@@ -27,11 +27,11 @@ export const drainJobs = (jobs: Job[]) =>
   op<{ errors: DbError; deps: { db: Db } }>("drainJobs")(async ({ use, signal }) =>
     use(
       scope(async (group) => {
-        const ch = channel<Job>({ capacity: 100 });
+        const ch = channel<Job>(100);
         group.spawn(
           op<{ errors: DbError; deps: { db: Db } }>("ch")(async () => {
             try {
-              for (const job of jobs) if (!(await ch.send(job, signal))) break;
+              for (const job of jobs) if (!(await ch.send(job, { signal }))) break;
             } finally {
               ch.close(); // graceful: workers still get what was accepted
             }
@@ -40,7 +40,7 @@ export const drainJobs = (jobs: Job[]) =>
         for (let i = 0; i < 3; i++) {
           group.spawn(
             op<{ errors: DbError; deps: { db: Db } }>("i")(async ({ use }) => {
-              for (let job = await ch.receive(signal); job !== undefined; job = await ch.receive(signal)) {
+              for (let job = await ch.receive({ signal }); job !== undefined; job = await ch.receive({ signal })) {
                 await use(handle(job));
               }
             }),
@@ -54,7 +54,7 @@ export const drainJobs = (jobs: Job[]) =>
 
 // ── 2. Broadcast with replay: late subscribers start from the latest price ───────
 export async function priceFeed(signal: AbortSignal) {
-  const prices = topic<number>({ capacity: 64, overflow: "slide", replay: 1 });
+  const prices = topic<number>(64, { overflow: "slide", replay: 1 });
   await prices.publish(101, signal);
   using sub = prices.subscribe(); // receives 101 first, then live prices
   prices.close();
