@@ -88,7 +88,10 @@ describe('checks for an airlock library', () => {
         '/p/libs/airlocks/src/http.ts': 'export const classify = () => "ready";',
       },
     });
-    await expect(valueOfOp(checkAirlocks(PROJECT, world.ports))).resolves.toHaveLength(1);
+    const findings = await valueOfOp(checkAirlocks(PROJECT, world.ports));
+    expect(findings.map(({ rule, file }) => ({ rule, file }))).toStrictEqual([
+      { rule: 'CK-06', file: 'libs/airlocks/src/http.ts' },
+    ]);
   });
 
   it('[CAL-03] [regression] duplicate scanning includes the library folder', async () => {
@@ -97,10 +100,16 @@ describe('checks for an airlock library', () => {
         '/p/nx.json': '{}',
         '/p/libs/airlocks/src/http.ts': 'export const classify = () => "ready";',
         '/p/.be-jscpd/jscpd-report.json': '{"duplicates":[]}',
+        '/p/src/main.ts': 'export const main = true;',
       },
     });
     await valueOfOp(checkDuplicates(PROJECT, world.ports));
-    expect(world.execCalls[0]?.args).toContain('libs/airlocks');
+    expect(world.execCalls).toHaveLength(1);
+    const args = world.execCalls[0]?.args ?? [];
+    expect(args).toContain('libs/airlocks');
+    for (const directory of ['src', 'libs/airlocks']) {
+      expect(args.filter((word) => word === directory)).toStrictEqual([directory]);
+    }
   });
 
   it('[CAL-308-1] [regression] a single app retains the root duplicate scan arguments', async () => {
