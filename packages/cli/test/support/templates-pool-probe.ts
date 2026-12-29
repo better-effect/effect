@@ -501,6 +501,31 @@ const scenarios = {
     const { reason } = await opening;
     return { name: reason.name, own: reason === own, closed };
   },
+
+  async disposeLateItem() {
+    const gate = Promise.withResolvers();
+    const closed = [];
+    let ran = 0;
+    const items = pool({
+      size: 1,
+      open: () => gate.promise,
+      close: (item) => {
+        closed.push(item);
+      },
+    });
+    const opening = outcomeOf(
+      items.use(async () => {
+        ran += 1;
+      }),
+    );
+    await turn();
+    const disposal = items[Symbol.asyncDispose]();
+    await turn();
+    gate.resolve('late');
+    const borrower = shown(await opening);
+    await disposal;
+    return { borrower, ran, closed };
+  },
 };
 
 const stuck = async () => {

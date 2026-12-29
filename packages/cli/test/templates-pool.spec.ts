@@ -364,4 +364,16 @@ describe('cli/templates-pool', () => {
     },
     FIXTURE_TIMEOUT_MS,
   );
+
+  it(
+    '[POOL-23] an item that opens after disposal began is closed once, and its borrower gets an AbortError',
+    async () => {
+      expect(await played('disposeLateItem')).toStrictEqual({
+        borrower: { rejected: 'AbortError' },
+        ran: 0,
+        closed: ['late'],
+      });
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
 });
