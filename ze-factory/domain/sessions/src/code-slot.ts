@@ -2,11 +2,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isCodeHarness, slotParked } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
-import { holdsOf } from '@better-effect/zf-state';
+import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { recordOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { recordFor, upserted } from './session-place.ts';
 import type { Planned, View } from './session-place.ts';
-import type { SlotReport } from './session-types.ts';
+import type { EndInput, SlotReport } from './session-types.ts';
 
 export const PARKED_WHY = 'the slot rests until its hold ends';
 export const BUSY_WHY = 'the last pass of its old harness ends first';
@@ -48,5 +49,26 @@ export function codeSlot(
     }
     await ctx.use(deps.book.update((state) => upserted(state, codeRecord(change, previous))));
     return { slot, harness, model, start: 'ready', why: undefined };
+  });
+}
+
+export function becomeCodeSlot(
+  deps: SessionDeps,
+  slot: string,
+  next: NonNullable<EndInput['next']>,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('become-code-slot')(async (ctx) => {
+    const terminal = recordOf(deps, slot)?.terminal ?? null;
+    if (terminal !== null) {
+      deps.log.event({ slot, event: 'terminal-left', detail: { terminal: terminal.name } });
+    }
+    await ctx.use(
+      patchSlot(deps.book, slot, (record) => ({
+        ...record,
+        ...next,
+        terminal: null,
+        session: { ...record.session, state: 'cleared' },
+      })),
+    );
   });
 }

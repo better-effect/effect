@@ -1,3 +1,4 @@
+import { settleSync } from '@better-effect/kernel';
 import { isArray, isBoolean, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import { JOB_NAME_PATTERN, ownValue } from '@better-effect/zf-model';
@@ -28,6 +29,17 @@ export function jobRightsIn(root: unknown, problems: string[]): Pick<DirectorCon
   return { jobRights: Object.fromEntries(rights) };
 }
 
+function wrongKeysOf(
+  { name, optionProblems }: Pick<JobPlugin, 'name' | 'optionProblems'>,
+  block: JSONValue,
+): readonly string[] {
+  if (optionProblems === undefined) return [];
+  const found = settleSync((): unknown => optionProblems(block));
+  return found.kind === 'ok' && isArray(found.value) && found.value.every(isString)
+    ? found.value.map((key) => `jobOptions.${name}.${key}`)
+    : [`jobOptions.${name}`];
+}
+
 export function jobOptionsIn(
   root: unknown,
   problems: string[],
@@ -38,14 +50,15 @@ export function jobOptionsIn(
   for (const job of Object.keys(section).filter((name) => !JOB_NAME_PATTERN.test(name))) {
     problems.push(`jobOptions.${job}`);
   }
-  const options = plugins.flatMap(({ name, optionProblems }) => {
+  const options = plugins.flatMap((plugin) => {
+    const { name } = plugin;
     const block = ownValue(section, name);
     if (block === undefined) return [];
     if (!isJSONValue(block)) {
       problems.push(`jobOptions.${name}`);
       return [];
     }
-    for (const key of optionProblems?.(block) ?? []) problems.push(`jobOptions.${name}.${key}`);
+    problems.push(...wrongKeysOf(plugin, block));
     return [[name, block] as const];
   });
   return { jobOptions: Object.fromEntries(options) };
