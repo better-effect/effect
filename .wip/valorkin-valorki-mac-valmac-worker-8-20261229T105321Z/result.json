@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-8@20261229T105321Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-a-plan",
+  "summary": "Track the owner's Drive correction and sync as a dependency of #1435. MG-20 still contains the obsolete positional call. The event describes the DL-325 callback, the unresolved summary rows and the closure check. C11, C14, the split Runtime mapping and generated pages remain repository work on #1435.",
+  "cause": "AC1 requires an external Drive update and sync. At 4563fee4f9b5bb107175b5c0a9e7b4bed7c9ad32, docs/architecture/plans/migration-automatic.md MG-20 contains `runMain(op, deps, { exitCode, onShutdown })`. The recipes plan and D1 still list D-25 behaviour as open. A product PR cannot edit the mirror. The director's four searches found no open event for this sync.",
+  "verification": "Read #1435, the owner's amendment, #1383 and #2091. Compared D1 DL-240, DL-267 and DL-325, the two Drive plans, docs/conversion/C11-effect-core-04.md, docs/conversion/C14-effect-cli-01.md and packages/lint/src/mapping/module-fates/bundle-c11.ts with the core export and kernel signature. The events in inputs/search-1-2.json cover G4 vocabulary and retryOnError. inputs/search-1.json, inputs/search-1-3.json and inputs/search-1-4.json show no matching event. inputs/plan-base-check.txt exited 1 for the missing Base line on the original issue. Changed lint did not run. No tests were run.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "runmain-sync",
+      "title": "event: the architecture mirror shows the DL-325 runMain call and resolved D-25 behaviour (owner's Drive edit and sync)",
+      "bodyFile": "bodies/runmain-sync.md",
+      "labels": [
+        "scope:docs",
+        "priority:P2"
+      ]
+    },
+    {
+      "kind": "add-label",
+      "label": "wait:owner",
+      "issue": {
+        "fromEffect": "runmain-sync"
+      }
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": {
+        "fromEffect": "runmain-sync"
+      }
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/sources.md",
+      "ai-sdlc/common-knowledge/places/decision-log.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md",
+      "ai-sdlc/common-knowledge/tracker/labels.md"
+    ],
+    "offPath": []
+  }
+}
