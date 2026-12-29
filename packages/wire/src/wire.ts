@@ -455,8 +455,6 @@ function startBuild(
     if (!state.closed) held = hold;
     close({ kind: 'aborted', value: reason });
   };
-  const unlink = linkAbort(outer, { abort });
-
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shut.promise]);
     state.finished = true;
@@ -501,6 +499,7 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
+  const unlink = linkAbort(outer, { abort });
   starting.resolve(undefined);
   return started;
 }
@@ -669,7 +668,6 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   };
 
   const drainAfterCaller = async (): Promise<void> => {
-    await Promise.resolve();
     await drain();
   };
 
@@ -682,7 +680,6 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
       for (const letGo of callers) letGo({ kind: 'left', reason });
       await drained;
     });
-    await Promise.resolve();
     drained = background.drain(reason);
     draining.resolve(undefined);
     if (drained !== undefined) await drained;
