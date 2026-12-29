@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { assertOk } from '../../../kernel/test/support/outcomes.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');

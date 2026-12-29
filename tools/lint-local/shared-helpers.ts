@@ -20,6 +20,26 @@ function entriesOf(home: HomeOfHelpers, names: readonly string[]): readonly Shar
   return names.map((name) => Object.freeze({ ...home, name }));
 }
 
+type ToolingRow = readonly [home: string, importPath: string, names: readonly string[]];
+
+const TOOLING_ROWS: readonly ToolingRow[] = [
+  [
+    'packages/kernel/test/support/outcomes.ts',
+    'packages/kernel/test/support/outcomes.ts',
+    ['assertOk', 'assertFailure'],
+  ],
+  [
+    'packages/tools/test-support/src/results.ts',
+    '@better-effect/tools-test-support/results',
+    ['messageOf'],
+  ],
+  [
+    'packages/tools/test-support/src/isolated-git.ts',
+    '@better-effect/tools-test-support/isolated-git',
+    ['writeTree'],
+  ],
+];
+
 export const SHARED_HELPERS: readonly SharedHelperEntry[] = Object.freeze([
   ...entriesOf(
     {
@@ -39,29 +59,8 @@ export const SHARED_HELPERS: readonly SharedHelperEntry[] = Object.freeze([
       'outcomeMessage',
     ],
   ),
-  ...entriesOf(
-    {
-      home: 'packages/kernel/test/support/outcomes.ts',
-      importPath: 'packages/kernel/test/support/outcomes.ts',
-      folders: TOOLING_FOLDERS,
-    },
-    ['assertOk', 'assertFailure'],
-  ),
-  ...entriesOf(
-    {
-      home: 'packages/tools/test-support/src/results.ts',
-      importPath: '@better-effect/tools-test-support/results',
-      folders: TOOLING_FOLDERS,
-    },
-    ['messageOf'],
-  ),
-  ...entriesOf(
-    {
-      home: 'packages/tools/test-support/src/isolated-git.ts',
-      importPath: '@better-effect/tools-test-support/isolated-git',
-      folders: TOOLING_FOLDERS,
-    },
-    ['writeTree'],
+  ...TOOLING_ROWS.flatMap(([home, importPath, names]) =>
+    entriesOf({ home, importPath, folders: TOOLING_FOLDERS }, names),
   ),
   ...entriesOf(
     {
