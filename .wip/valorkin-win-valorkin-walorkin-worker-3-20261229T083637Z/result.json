@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261229T083637Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Retention-only batch 13: reposts 21 older group records, oldest first, and posts a new group table that links them, marks the rows reopened by the plan as open and fixes the broken G04 link. No pair was read and no repository file changed. The research stays in green.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g01.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g03.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g05.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g07.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g09.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g10.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g12.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g18.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g06.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g16.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g23.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g24.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g14.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g15.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g17.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g22.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g25.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g08.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g20.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g13.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
