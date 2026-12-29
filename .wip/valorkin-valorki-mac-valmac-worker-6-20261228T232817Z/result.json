@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-6@20261228T232817Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "red-scope refuses docs/migration/effect-to-better-effect.md. The plan gives that guide and the Command.make seed row to GREEN. The migration-guide generator rewrote the hand delete, so the tree matches 37cb3d44. Reporting a plan gap: list the guide or mark it generated, and keep the GREEN row. No push.",
+  "verification": "Scenario: RED keeps the approved Command.make mapping row, and the director writes docs/migration/effect-to-better-effect.md from packages/lint/src/ when that tree changes. Expected: red-scope accepts the guide, or the plan lists it or marks it generated, and the GREEN seed row stays. A hand delete of the generated row does not stay. Evidence: logs/gate-3-red-scope.log lists the guide since 37cb3d44 and says it is not in the approved red-files list of #352. .gitattributes marks docs/agent-guide/llms-migration.txt with generator= and gate= and does not mark the guide. The issue body assigns seed-module-entries.ts and the guide to GREEN and names pnpm nx run tools:migration-guide. ze-factory.json runs that target when packages/lint/src/ changes. After the refused hand delete, guide line 66 is the Command.make / OS-07 row again. [MC-13] in catalogue-contracts.spec.ts expects lookup('Command', 'make') with rule migrate-cli and both site keys Command.make. MC-01 through MC-24 are not re-proven here: this hand-off returns the item to plan so the generated guide can be listed or marked generated. No gate is claimed to have passed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "convert-pr-to-draft"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "plan",
+      "row": "red-to-plan"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

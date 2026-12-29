@@ -1,0 +1,2 @@
+packages/cli/test/codemod-cli-tree.spec.ts:79 be/duplicate-test-id [MC-11] also names the case at packages/cli/test/codemod-cli-tree.spec.ts:57. Give this case [MC-<issue>-<n>] with the number of your issue, or take a prefix that no spec uses
+[ELIFECYCLE] Command failed with exit code 1.
