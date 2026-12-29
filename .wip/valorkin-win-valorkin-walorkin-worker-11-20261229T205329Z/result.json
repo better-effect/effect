@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261229T205329Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Second move batch of #2812: files record issue 2 with the comments of G07, G06, G02 and G21, and posts table batch 49. No pair was read. 17 groups still wait for their move; G02, G08, G11 and G19 stay open.",
+  "verification": "inputs/test-report-r1.md: the copy check of the plan ran on origin/main 03b789db against bodies/record-2.md, exit 0, 5 tests, 0 failed (4 copies and the size limit). inputs/search-1.json lists record 1 (#5625) and no record 2. No repository file changed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record2",
+      "title": "Research record 2 of #2812: G07, G06, G02, G21",
+      "bodyFile": "bodies/record-2.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-49.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
