@@ -5,7 +5,9 @@ import { migrateCliRule } from '../../src/rules/migrate-cli.ts';
 
 const FILENAME = 'src/sample.ts';
 const CLI_IMPORT = "import { Argument, Command, Flag } from 'effect/cli';";
+const EFFECT_IMPORT = "import { Effect } from 'effect';";
 const NODE_IMPORT = "import { NodeRuntime, NodeServices } from '@effect/platform-node';";
+const CITTY_IMPORT = "import { defineCommand } from 'citty';";
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -42,6 +44,22 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-cli][MC-12] a Flag imported from a package that is not Effect is not touched',
     code: lines("import { Flag } from 'cli-kit';", "const verbose = Flag.Boolean('verbose');"),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-12] [regression] a type-only Command import builds no command',
+    code: lines("import type { Command } from 'effect/cli';", 'export type App = Command;'),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-12] [regression] a block binding hides the imported Command',
+    code: lines(
+      "import { Command } from 'effect/cli';",
+      'function hidden(name: string): string {',
+      '  const Command = { make: (label: string) => label };',
+      '  return Command.make(name);',
+      '}',
+    ),
     filename: FILENAME,
   },
 ];
@@ -139,10 +157,11 @@ const invalid: InvalidCase[] = [
     ),
   ),
   unsupported(
-    '[migrate-cli][MC-09] a second run site stays and the report sits on its run call',
+    '[migrate-cli][MC-09] [regression] a second run site stays and the report sits on its run call',
     'Command.run',
     lines(
       NODE_IMPORT,
+      EFFECT_IMPORT,
       CLI_IMPORT,
       LEAF,
       "const other = Command.make('other', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { skip(verbose); });",
@@ -156,10 +175,11 @@ const invalid: InvalidCase[] = [
     lines(CLI_IMPORT, LEAF, "Effect.runPromise(Command.run(deploy, { version: '1.0.0' }));"),
   ),
   unsupported(
-    '[migrate-cli][MC-09] two provided values that are not platform layers stay',
+    '[migrate-cli][MC-09] [regression] two provided values that are not platform layers stay',
     'Effect.provide',
     lines(
       NODE_IMPORT,
+      EFFECT_IMPORT,
       CLI_IMPORT,
       LEAF,
       "Command.run(deploy, { version: '1.0.0' }).pipe(Effect.provide(LayerA), Effect.provide(LayerB), NodeRuntime.runMain);",
@@ -184,6 +204,59 @@ const invalid: InvalidCase[] = [
       "const app = Command.make('app').pipe(Command.withSubcommands([deploy]));",
     ),
   ),
+  unsupported(
+    '[migrate-cli][MC-10] export { app } names the cross-file reference',
+    'app',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { ship(verbose); });",
+      'export { app };',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-10] export default app names the cross-file reference',
+    'app',
+    lines(
+      CLI_IMPORT,
+      "const app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { ship(verbose); });",
+      'export default app;',
+    ),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a file-level defineCommand binding keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'const defineCommand = () => {};', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a file-level runMain binding keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'const runMain = () => {};', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a file-level Deps binding keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'const Deps = {};', LEAF),
+  ),
+  unsupported(
+    '[migrate-cli][MC-16] a file-level runCli binding keeps the tree',
+    'Command.make',
+    lines(CLI_IMPORT, 'const runCli = () => {};', LEAF),
+  ),
+  {
+    name: '[migrate-cli][MC-16] [regression] an inner runCli binding still rewrites the command',
+    code: lines(CLI_IMPORT, 'function wrap(): void {', '  const runCli = () => {};', '}', LEAF),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      'function wrap(): void {',
+      '  const runCli = () => {};',
+      '}',
+      'const deployHandler = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
 ];
 
 runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
