@@ -1,12 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import type { Result } from '@better-effect/core';
-import type {
-  ApiFinding,
-  ApiRule,
-  PublicParameter,
-  PublicSignature,
-} from '@better-effect/tools-lint-api';
+import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api-types.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';
@@ -68,7 +63,7 @@ export const parameterNames: ApiRule = {
 
 export async function parameterNameReport(root: string): Promise<Result<readonly string[], never>> {
   const { causeOf, op, panic, run } = await import('@better-effect/core');
-  const { checkRepository, formatFinding } = await import('@better-effect/tools-lint-api');
+  const { checkRepository, formatFinding } = await import('./lint-api.ts');
   return run(
     op('api-parameter-names')(async () => {
       const checked = checkRepository(root, [parameterNames]);
