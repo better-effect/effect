@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "runId": "valorkin/valorki-mac/valmac-worker-4@20261229T105353Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "#2812 batch 21: reads and records G11 pairs 491-502 (503-508 pending), corrects an earlier note on pair 474, records that #5421 lacks criterion 7, and reposts the G21, G04 and G19 records for retention. G11 stays open. No repository change.",
+  "effects": [
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g21.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g04.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g19.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/g11-progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
