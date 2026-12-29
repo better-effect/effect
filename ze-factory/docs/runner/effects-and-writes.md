@@ -41,7 +41,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 ### The detached tail
 
-- The config key `finishTail.detach` turns on the detached tail. The code default is off: then the steps run in the order above, all inside the slot. The repository config `ze-factory/config/ze-factory.json` turns it on. The reader is `ze-factory/apps/cli/src/cli-config-tail.ts`.
+- The config key `finishTail.detach` turns on the detached tail. The code default is off: then the steps run in the order above, all inside the slot. The repository config `ze-factory/config/ze-factory.json` turns it on. The reader is the `finishTail` table in `ze-factory/apps/cli/src/cli-config-sections.ts`.
 - With the tail on, the slot is free after step 3. Steps 4 and the log of `run-ended` go on in a tail task. The tail is keyed by the run id (`tail:<run id>`), not by the slot. The code is `ze-factory/domain/director/src/finish-tail.ts`.
 - These steps stay in the slot, before the free. The effects decide the outcome. The claim release and the label swap must land before another slot reads the item. The transcript capture and the end of the harness need the session, and the next run of the slot needs the same terminal. The worktree removal stays too, because the next run may reuse the room or the branch. The gates stay in the slot record too: the section "The finishing pool" says when they stop to hold a seat.
 - These steps move to the tail. The usage read, the check for a TRACE on the item, the post of the TRACE or the file `trace-unposted.md`, the start of the usage fill and of the usage re-read, the event `run-ended` and the summary line.

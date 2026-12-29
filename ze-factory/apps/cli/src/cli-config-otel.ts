@@ -1,6 +1,6 @@
 import { isBoolean, isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from '@better-effect/zf-model';
-import type { GaugesConfig, OtelConfig } from '@better-effect/zf-model';
+import { DEFAULT_OTEL, tracesURLOf } from '@better-effect/zf-model';
+import type { OtelConfig } from '@better-effect/zf-model';
 import { TELEMETRY_OLD_DAYS } from '@better-effect/zf-otel-setup';
 import { sectionRecordIn } from './cli-config-section.ts';
 
@@ -46,16 +46,4 @@ export function otelIn(root: unknown, problems: string[]): { readonly otel?: Ote
       maxSpansPerSecond: count('maxSpansPerSecond', (value) => isWhole(value, 1)),
     },
   };
-}
-
-export function gaugesIn(root: unknown, problems: string[]): { readonly gauges?: GaugesConfig } {
-  const section = sectionRecordIn(root, 'gauges', problems);
-  if (section === undefined) return {};
-  if (!Object.hasOwn(section, 'everySeconds')) return { gauges: DEFAULT_GAUGES };
-  const everySeconds = propertyOf(section, 'everySeconds', isNumber);
-  if (everySeconds === undefined || !isWhole(everySeconds, 0)) {
-    problems.push('gauges.everySeconds');
-    return { gauges: DEFAULT_GAUGES };
-  }
-  return { gauges: { everySeconds } };
 }
