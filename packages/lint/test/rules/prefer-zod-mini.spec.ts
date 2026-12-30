@@ -204,7 +204,7 @@ describe('prefer-zod-mini options and overlap', () => {
     );
   });
 
-  it('[PZM-25] an empty options object is accepted', () => {
+  it('[PZM-25] [regression] an empty options object is accepted', () => {
     expect(acceptsOptions(NAME, preferZodMiniRule, [{}])).toBe(true);
   });
 
