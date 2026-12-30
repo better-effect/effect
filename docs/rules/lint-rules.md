@@ -844,6 +844,13 @@ Severity: error. Autofix: none. Presets: strict-type-checked. A configured third
 - The type `{}` accepts every value except `null` and `undefined`
   - Fix: Replace `{}` with the type you mean, as in `Record<string, never>` for an object with no keys
 
+## no-error-reporting-fields
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error
+  - Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`
+
 ## no-escaping-lease-value
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
