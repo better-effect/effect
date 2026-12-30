@@ -571,18 +571,6 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
-  packages/tools/lint-api:
-    dependencies:
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-
   packages/tools/lint-parity:
     dependencies:
       '@better-effect/kernel':
