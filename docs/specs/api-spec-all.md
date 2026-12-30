@@ -5822,6 +5822,7 @@ Semantics:
   | `fail` | context member | `OpContext` |
   | `now` | context member | `OpContext` |
   | `sleep` | context member | `OpContext` |
+  | `random` | context member | `OpContext` |
   | `run` | export | `@better-effect/core` |
   | `wire` | export | `@better-effect/wire` |
   | `UnknownFailure` | generated helper | `airlocks/unknown.ts` |

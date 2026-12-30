@@ -8,7 +8,7 @@ Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-fa
 - The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The director and the CLI read that list and name no job of it. The runtime reads it too and names no job. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
 - A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name. The slot of a job is `<prefix>-<job>`. A job named `worker-<number>` gets `<prefix>-worker_<number>`, so that it never takes the slot of a worker.
 - A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. A job line of a job with a model needs a harness and a model with a price. A job with no model needs none (see "A job with no session").
-- The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
+- The interval comes from the line of the job in the limits file, from the words `runs every <n> minutes`, or hours or days. With no such words it is the fallback of the plugin, and the event `limit-missing` names the job. So a job with the name of another line, for example `lease`, never reads that line.
 - The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job. `otherVendorThan` is for jobs with a model. Two jobs with no model in a pair have the same vendor `code`, so one of them is left out.
 - To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>` when it has a `model`, and add its name to the list of the factory board.
 
@@ -140,6 +140,17 @@ The seven rules:
 7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
 
 The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
+
+## The pr-care job
+
+- The job `pr-care` has no model. It runs every 15 minutes. It is off until `answer.json` has the line `{ "job": "pr-care", "harness": "code", "model": "none", "everyMinutes": 15 }`, or the runner starts with `--jobs pr-care`.
+- A move needs a PR of this repository to the base branch of the runner, with an open issue that has one stage label. A process PR, a sync PR, an item with `wait:owner`, `system-change` or `kind:person-built`, and a claimed item never move. The same holds for an issue with two open PRs, and for an item whose newest marker asks a person: a question, `NEEDS-HUMAN`, `MODELS DISAGREE` or `READY FOR OWNER MERGE`. A read that fails moves nothing, and the summary counts it.
+- A conflict in code review goes back to green with the marker `MERGE CONFLICT`. This move needs the word `return-code-review` in the config key `jobRights.pr-care`.
+- A conflict in plan, plan review or red review, and a failed check in plan or plan review, go back as the row `broken-pr-return` says. A plan that names each conflicting file stays. In plan the job posts only the marker, and none when the newest marker already tells the planner what to do, for example `PLAN GAP` or an answer.
+- The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
+- A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
+- A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
 
 ## The beat of the start comment
 

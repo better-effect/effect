@@ -43,6 +43,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-verdicts',
   'pick-warm',
   'pickable-in',
+  'pull-link',
   'workflows',
 ];
 const PROCESS_DOCS_SUITES: readonly string[] = [

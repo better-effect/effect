@@ -12,6 +12,7 @@ describe('the jobs of the registry', () => {
       'heal',
       'triage',
       'main-care',
+      'pr-care',
       'close-finished',
     ]);
     expect(JOB_NAMES.every((name) => /^[a-z][a-z0-9-]{0,19}$/u.test(name))).toBe(true);
