@@ -10,12 +10,12 @@ import {
   symlink,
 } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { NamedError, causeOf, panic } from '@better-effect/core';
+import { NamedError, causeOf, panic, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { errorCode } from '@better-effect/kernel/guards';
 import { insideOf } from '../check/fix-agent-scope.ts';
-import { isMissingPath } from '../node-support.ts';
 import { attempt } from './attempt.ts';
+import { entryExistsOp } from './node.ts';
 
 class CheckoutInputError extends NamedError('CheckoutInputError')<{ readonly message: string }> {}
 
@@ -52,9 +52,8 @@ export async function copyIgnored(
     }
 
     async function present(path: string): Promise<boolean> {
-      const found = await attempt(async () => lstat(path));
-      if (found.kind === 'ok') return true;
-      return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
+      const found = await run(entryExistsOp(path));
+      return found.kind === 'ok' ? found.value : panic(causeOf(found));
     }
 
     async function ensureParents(dir: string): Promise<void> {
