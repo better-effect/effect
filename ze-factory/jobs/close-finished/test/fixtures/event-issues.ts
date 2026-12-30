@@ -25,17 +25,23 @@ export const EVENT_TITLES: readonly (readonly [number, string])[] = Object.freez
   ],
 ]);
 
-export const BODY_5146: string = [
+export const NEW_EVENT_BODY: string = [
   '## The event',
-  '```sh',
-  'gh api "repos/better-effect/effect/commits/$(gh api repos/better-effect/effect/pulls/5047 --jq .head.sha)/check-runs?per_page=100" --jq \'[.check_runs[] | select(.name == "CI" and .status == "completed")] | length\'',
-  '```',
+  '',
+  'The workflow CI finishes on the current head of the PR.',
+  '',
+  '## Who closes it',
+  '',
+  'The sweep closes it when the check says "happened".',
 ].join('\n');
 
-export const BODY_5211: string = [
-  '## The check command',
+export const BODY_5146: string = [
+  '## Who closes this issue',
+  '',
+  'The person who started the run, or the sweep, when the command below gives the result "happened".',
+  '',
   '```sh',
-  'gh pr view 5191 -R better-effect/effect --json statusCheckRollup --jq \'[.statusCheckRollup[] | select(.__typename == "CheckRun" and .workflowName == "CI" and .name != "Verdict" and .name != "CI") | .status] | if length > 0 and all(.[]; . == "COMPLETED") then "finished" else "not finished" end\'',
+  'gh api "repos/better-effect/effect/commits/$(gh api repos/better-effect/effect/pulls/5047 --jq .head.sha)/check-runs?per_page=100" --jq \'[.check_runs[] | select(.name == "CI" and .status == "completed")] | length\'',
   '```',
 ].join('\n');
 
@@ -45,6 +51,24 @@ export const BODY_4088: string = [
   '```sh',
   'gh api "repos/better-effect/effect/commits/14cb5c4b4840233c79a4e087dae3ecab21564c6b/check-runs?check_name=Verdict&filter=latest" --jq \'[.check_runs[].conclusion] | any(. == "success")\'',
   '```',
+].join('\n');
+
+export const BODY_5117: string = [
+  '2. When there is no run: close PR #5050 and open it again. That sends a new `pull_request` event for the same head, so the approval of this head stays valid.',
+  '## Who closes this issue',
+  '',
+  'The person who started the run, when the command below gives the result "happened".',
+].join('\n');
+
+export const TRACE_486: string = [
+  'TRACE worker=octo/mac/worker-9 model=claude-opus-5-6 run=octo/mac/worker-9@20261229T230117Z outcome=handed-off off-path=0 tokens=5285560 tokens-in=328562 tokens-cached=4844409 tokens-out=112589 cost=4.8634 price=2026-12-24 usage=reported issue=486 stage=plan round=1 harness=claude stage-since=unknown claimed=2026-12-29T23:01:37Z ended=2026-12-29T23:17:25Z agent-s=785 gates-s=0 heavy-wait-s=0 class=none gate=none',
+  'wip: branch=wip/486 sha=714f2f823a9696aced6bf6b17f3a948aec5535ca folder=.wip/octo-mac-worker-9-20261229T230117Z',
+].join('\n');
+
+export const WHO_CLOSES_4088: string = [
+  '## Who closes it',
+  '',
+  'The sweep, when the check prints `true`, or the person who re-ran the job and saw it pass. Close it as not planned when PR #4038 gets a new head or closes.',
 ].join('\n');
 
 export const QUESTION_5102 = '## Q#5102: what starts CI on the head of PR #5032?';

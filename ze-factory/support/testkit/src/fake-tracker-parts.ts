@@ -1,5 +1,9 @@
+import { err, ok } from '@better-effect/kernel';
+import type { Op, OpResult } from '@better-effect/kernel';
 import type {
   FailureClass,
+  IssueSnapshot,
+  JSONValue,
   PullSnapshot,
   TrackerComment,
   TrackerReview,

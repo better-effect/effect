@@ -135,4 +135,19 @@ describe('event checks: unit tests generated from this BDD description: Given th
     const found = paths.map((path) => lined(`Event-check: main-holds file=${path} line=x`));
     expect(found).toStrictEqual(paths.map(() => 'unclear'));
   });
+
+  it('[CFV-14] a line in an HTML comment, and one in a code block that shows another code block, give none (invalid)', () => {
+    const line = 'Event-check: ci-finished pr=5161';
+    expect(lined('<!--', line, '-->')).toBe('none');
+    expect(lined('a note <!-- hidden', line, 'end -->')).toBe('none');
+    expect(lined('```md', '```sh', line, '```')).toBe('none');
+    expect(lined('````md', '```', line, '```', '````')).toBe('none');
+  });
+
+  it('[CFV-15] a line after a closed comment or a closed code block gives its check (valid)', () => {
+    const line = 'Event-check: ci-finished pr=5161';
+    expect(lined('<!-- a note -->', line)).toStrictEqual(finished);
+    expect(lined('<!--', 'a note', '-->', line)).toStrictEqual(finished);
+    expect(lined('```md', '```sh', '````', line)).toStrictEqual(finished);
+  });
 });

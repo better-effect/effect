@@ -1,0 +1,218 @@
+import { op } from '@better-effect/kernel';
+import type { TrackerError } from '@better-effect/zf-model';
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { closeFinishedJob } from '../src/job.ts';
+import {
+  MINUTE,
+  EVIDENCE,
+  RIGHT,
+  SETTLED,
+  asked,
+  claimed,
+  closedNumbers,
+  comment,
+  iso,
+  one,
+  rigOf,
+  settledBy,
+  value,
+  waiting,
+  writes,
+} from './fixtures/close-rig.ts';
+import type { Over } from './fixtures/close-rig.ts';
+import {
+  BODY_5117,
+  BODY_5146,
+  WHO_CLOSES_4088,
+  QUESTION_5102,
+  QUESTION_5129,
+  TRACE_486,
+} from './fixtures/event-issues.ts';
+
+describe('the close-finished job: unit tests generated from this BDD description: Given an issue that a person, a claim or a label still holds, When a pass runs, Then the job writes nothing on it and the summary shows it', () => {
+  it('[CFB-11] a reopened issue with the comment stays open, also with another head and a day later (valid)', async () => {
+    const stands = comment(
+      1,
+      EVIDENCE.replaceAll('8225d1c18', 'fffffffff'),
+      iso(SAMPLE_TIME - 10 * MINUTE),
+    );
+    const rig = rigOf(one, { reopened: [1], comments: { 1: [stands] } });
+    expect(await rig.pass()).toContain('left open again: 1');
+    await rig.kit.clock.advance(24 * 60 * MINUTE);
+    const later = { ...rig.kit.pass, mayGoOn: () => true };
+    await value(closeFinishedJob.prepare(rig.ports, later));
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-15] with no right an event with wait:owner stays open, gets no comment and is counted (invalid)', async () => {
+    const rig = rigOf([waiting]);
+    expect(await rig.pass()).toContain('left for the owner: 1');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-16] a question of the form "## Q#5102:" keeps the issue open also with the right (invalid)', async () => {
+    const rig = rigOf([{ number: 5102, labels: ['wait:owner'] }], asked(5102, QUESTION_5102));
+    expect(await rig.pass()).toContain('question: #5102');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-17] a question of the form "## Q<n>:" keeps the issue open also with the right (invalid)', async () => {
+    const rig = rigOf([{ number: 5129, labels: ['wait:owner'] }], asked(5129, QUESTION_5129));
+    expect(await rig.pass()).toContain('question: #5129');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-18] an event of an author who is not trusted stays open with and without wait:owner, and the summary lists it (invalid)', async () => {
+    const rig = rigOf([{ number: 1 }, waiting], {
+      ...RIGHT,
+      authors: { 1: 'mallory', 60: 'mallory' },
+      untrustedAuthors: ['mallory'],
+    });
+    expect(await rig.pass()).toContain('untrusted author: #1, #60');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-21] an event with a question and no wait:owner stays open, and the summary lists it (invalid)', async () => {
+    const rig = rigOf(one, asked(1, 'QUESTION why'));
+    expect(await rig.pass()).toContain('question: #1');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-22] a label that was set after the board was read stops the write, for an event and for a settled issue (exceptional)', async () => {
+    for (const label of ['wait:owner', 'stage:red']) {
+      const rig = rigOf(
+        [
+          { number: 1, labels: [label] },
+          { ...SETTLED, labels: [label] },
+        ],
+        {
+          ...settledBy(),
+          ...RIGHT,
+        },
+      );
+      rig.kit.board.issues = rig.kit.board.issues.map((issue) => ({ ...issue, labels: [] }));
+      await rig.pass();
+      expect(writes(rig)).toStrictEqual([]);
+    }
+  });
+
+  it('[CFB-23] an issue that was opened again stays open also when the job never closed it (valid)', async () => {
+    const rig = rigOf([{ number: 1 }, SETTLED], { ...settledBy(), reopened: [1, 9] });
+    expect(await rig.pass()).toContain('left open again: 1');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-24] a live claim in the comments with no claim ref stops the close, and the close comes after its end (invalid, valid)', async () => {
+    const rig = rigOf([SETTLED], settledBy(claimed(SAMPLE_TIME + 20 * MINUTE)));
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual([]);
+    await rig.kit.clock.advance(21 * MINUTE);
+    await value(closeFinishedJob.prepare(rig.ports, { ...rig.kit.pass, mayGoOn: () => true }));
+    expect(closedNumbers(rig)).toStrictEqual([[9, 'completed']]);
+  });
+
+  it('[CFB-25] a claim that ended with RELEASED does not stop the close (valid)', async () => {
+    const released = comment(4, 'RELEASED stage=plan worker=a lease-until=none reason=done');
+    const rig = rigOf([SETTLED], settledBy(claimed(SAMPLE_TIME + 20 * MINUTE), released));
+    await rig.pass();
+    expect(closedNumbers(rig)).toStrictEqual([[9, 'completed']]);
+  });
+
+  it('[CFB-26] an event with a live claim in the comments stays open, and the summary counts it (invalid)', async () => {
+    const rig = rigOf(one, { comments: { 1: [claimed(SAMPLE_TIME + 20 * MINUTE)] } });
+    expect(await rig.pass()).toContain('claimed: 1');
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-27] a label that another one replaced stops the write (exceptional)', async () => {
+    const rig = rigOf([{ number: 1, labels: ['wait:owner'] }], RIGHT);
+    rig.kit.board.issues = rig.kit.board.issues.map((issue) => ({ ...issue, labels: ['scope:a'] }));
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-28] a text of a trusted person on an event keeps it open, also an answer, and the lines of a run do not (invalid, valid)', async () => {
+    const passOf = async (...bodies: readonly string[]) => {
+      const comments = {
+        1: bodies.map((body, id) => comment(id + 1, body, iso(SAMPLE_TIME + id))),
+      };
+      const rig = rigOf(one, { ...RIGHT, comments });
+      const summary = await rig.pass();
+      return closedNumbers(rig).length === 1 ? 'closed' : summary;
+    };
+    const texts = [
+      'Please keep this open.',
+      'ANSWER (owner, 27 Dec): the label is right',
+      'CLAIM: no.',
+    ];
+    for (const text of texts) expect(await passOf(text)).toContain('text of a person: #1');
+    const asks = await passOf('QUESTION why', 'ANSWER (owner, 27 Dec, Q5 A). Q6 follows.');
+    expect(asks).toContain('question: #1');
+    expect(await passOf(TRACE_486, 'RELEASED stage=plan worker=a')).toBe('closed');
+  });
+
+  it('[CFB-29] the summary counts a settled issue that stays open in each pass, with its reason (valid)', async () => {
+    const later = (body: string) => settledBy(comment(3, body, iso(SAMPLE_TIME - MINUTE)));
+    const reasons: readonly (readonly [Over, string])[] = [
+      [later('It still fails.'), '1 with a text of a person'],
+      [later('QUESTION why'), '1 with a question'],
+      [settledBy(claimed(SAMPLE_TIME + 20 * MINUTE)), '1 claimed'],
+      [{ ...settledBy(), reopened: [9] }, '1 opened again'],
+    ];
+    for (const [over, reason] of reasons) {
+      const rig = rigOf([SETTLED], over);
+      expect(await rig.pass()).toContain(`left settled issues open: ${reason}`);
+      expect(await rig.pass()).toContain(`left settled issues open: ${reason}`);
+      expect(writes(rig)).toStrictEqual([]);
+    }
+  });
+
+  it('[CFB-30] an event whose own body says to keep it open stays open, and the summary lists it (invalid)', async () => {
+    for (const body of [
+      'Keep this open: only I close it.',
+      'Only the owner closes this issue.',
+      BODY_5117,
+    ]) {
+      const rig = rigOf([{ number: 1, body }]);
+      expect(await rig.pass()).toContain('text of a person: #1');
+      expect(writes(rig)).toStrictEqual([]);
+    }
+  });
+
+  it('[CFB-31] a text that a person writes between the two reads of a settled issue stops the close (exceptional)', async () => {
+    const rig = rigOf([SETTLED], settledBy());
+    const stop = comment(9, 'Stop. Do not close this.', iso(SAMPLE_TIME - MINUTE));
+    const { comments } = rig.tracker;
+    let reads = 0;
+    Object.assign(rig.tracker, {
+      comments: (n: number) =>
+        op<{ errors: TrackerError }>('sample-comments')(async (ctx) => {
+          reads += 1;
+          const found = await ctx.use(comments(n));
+          return reads === 1 ? found : [...found, stop];
+        }),
+    });
+    expect(await rig.pass()).toContain('1 with a text of a person');
+    expect(reads).toBe(2);
+    expect(writes(rig)).toStrictEqual([]);
+  });
+
+  it('[CFB-33] #5146 and #4088 as they stand, and a body with no word about a close, stay open also with the right (invalid)', async () => {
+    for (const body of [BODY_5146, WHO_CLOSES_4088, 'The workflow CI finishes.', '']) {
+      const rig = rigOf([{ number: 5146, body, labels: ['wait:owner'] }], RIGHT);
+      expect(await rig.pass()).toContain('text of a person: #5146');
+      expect(writes(rig)).toStrictEqual([]);
+    }
+  });
+
+  it('[CFB-34] an event and a settled issue with a claim ref stay open, and nobody reads them (invalid)', async () => {
+    const rig = rigOf([{ number: 1 }, SETTLED], settledBy());
+    rig.kit.board.claimRefs = ['claim/issue-1', 'claim/issue-9'];
+    await rig.pass();
+    expect(rig.tracker.calls).toStrictEqual([]);
+    rig.kit.board.claimRefs = ['claim/issue-11', 'claim/issue-90'];
+    await rig.pass();
+    expect(closedNumbers(rig)).toHaveLength(2);
+  });
+});

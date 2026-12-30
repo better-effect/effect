@@ -21,10 +21,10 @@
       "path": "../../jobs/triage/tsconfig.lib.json"
     },
     {
-      "path": "../../jobs/close-finished/tsconfig.lib.json"
+      "path": "../../contracts/job/tsconfig.lib.json"
     },
     {
-      "path": "../../contracts/job/tsconfig.lib.json"
+      "path": "../../jobs/close-finished/tsconfig.lib.json"
     },
     {
       "path": "../../harnesses/opencode/tsconfig.lib.json"
@@ -46,12 +46,6 @@
     },
     {
       "path": "../../support/testkit/tsconfig.lib.json"
-    },
-    {
-      "path": "../../contracts/job/tsconfig.lib.json"
-    },
-    {
-      "path": "../../jobs/triage/tsconfig.lib.json"
     }
   ]
 }
