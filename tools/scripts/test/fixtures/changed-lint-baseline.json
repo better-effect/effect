@@ -40,6 +40,7 @@
     "@better-effect/no-dynamic-span-name": "ed69d1d594309d2d",
     "@better-effect/no-effect-data-shape": "ed69d1d594309d2d",
     "@better-effect/no-effect-import": "ed69d1d594309d2d",
+    "@better-effect/no-error-reporting-fields": "ed69d1d594309d2d",
     "@better-effect/no-escaping-lease-value": "ed69d1d594309d2d",
     "@better-effect/no-fail-without-return": "ed69d1d594309d2d",
     "@better-effect/no-floating-op": "ed69d1d594309d2d",
