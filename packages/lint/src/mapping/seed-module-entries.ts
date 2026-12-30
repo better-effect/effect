@@ -1,6 +1,17 @@
 import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
+const BATCH_ROW: Pick<
+  Parameters<typeof build>[2],
+  'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
+> = Object.freeze({
+  target: '@better-effect/cache',
+  introduces: ['batch'],
+  fix: 'auto',
+  rule: 'migrate-cache',
+  anchor: 'cache-memo',
+});
+
 function moduleEntries(): readonly MappingEntry[] {
   return [
     build('Fiber', '', {
@@ -134,39 +145,23 @@ function moduleEntries(): readonly MappingEntry[] {
       source: 'C08:877',
     }),
     build('RequestResolver', 'makeBatched', {
+      ...BATCH_ROW,
       replacement: '`batch(loader, { maxBatch, window })`',
-      target: '@better-effect/cache',
-      introduces: ['batch'],
-      fix: 'auto',
-      rule: 'migrate-cache',
-      anchor: 'cache-memo',
       source: 'C11',
     }),
     ...many('RequestResolver', ['batchN', 'setDelay'], {
+      ...BATCH_ROW,
       replacement: '`batch(loader, { maxBatch, window })`',
-      target: '@better-effect/cache',
-      introduces: ['batch'],
-      fix: 'auto',
-      rule: 'migrate-cache',
-      anchor: 'cache-memo',
       source: 'C11:565-568',
     }),
     build('Request', 'completeEffect', {
+      ...BATCH_ROW,
       replacement: 'the result of that key in the loader of `batch`',
-      target: '@better-effect/cache',
-      introduces: ['batch'],
-      fix: 'auto',
-      rule: 'migrate-cache',
-      anchor: 'cache-memo',
       source: 'C11:504',
     }),
     build(E, 'request', {
+      ...BATCH_ROW,
       replacement: '`load(key)`, a call of the function that `batch` returns',
-      target: '@better-effect/cache',
-      introduces: ['batch'],
-      fix: 'auto',
-      rule: 'migrate-cache',
-      anchor: 'cache-memo',
       source: 'C08:2655',
     }),
     ...many('Exit', ['isSuccess', 'isFailure'], {
