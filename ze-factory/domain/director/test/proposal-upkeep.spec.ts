@@ -68,6 +68,7 @@ interface Script {
   readonly failStage?: (paths: readonly string[]) => boolean;
   readonly locks?: { readonly head: string; readonly main: string; readonly tree: string };
   readonly failShow?: string;
+  readonly noPrivate?: boolean;
 }
 
 function seedOf(rules: readonly ExecRule[], script: Script): FinishSeed {
@@ -81,7 +82,9 @@ function seedOf(rules: readonly ExecRule[], script: Script): FinishSeed {
             [`origin/main:${LOCKFILE}`]: locks.main,
           },
         };
+  const tree = locks === undefined ? {} : { texts: { [`${WORKTREE}/${LOCKFILE}`]: locks.tree } };
   return {
+    ...tree,
     state: 'green',
     orderPatch: { workflow: { name: 'Features', expedited: false } },
     git: { head: base, status: lines, ...files },
@@ -117,7 +120,9 @@ function scripted(b: FinishBench, script: Script): FinishBench {
     ...b,
     deps: {
       ...b.deps,
-      ...(script.locks === undefined ? {} : { privateDirOf: () => '/private' }),
+      ...(script.locks === undefined || script.noPrivate === true
+        ? {}
+        : { privateDirOf: () => '/private' }),
       git: {
         ...b.deps.git,
         showFile: (ref, file) =>
@@ -393,6 +398,10 @@ describe('workspace upkeep of an edit: unit tests generated from this BDD descri
     expect(committed(b)).toBe(0);
     expect(said(first)).toContain(NEEDS_PERSON_TEXT);
     expect(said(b)).toBe(said(first));
+    const homeless = await run({ lines: MANIFEST, locks: SAME_LOCKS, noPrivate: true }, [missing]);
+    expect(upkeepCalls(homeless)).toStrictEqual([LOCK_ONLY]);
+    expect(committed(homeless)).toBe(0);
+    expect(said(homeless)).toBe(said(first));
   });
 
   it('[PUP-16] an unlisted version makes no commit, also when the model edited only the lockfile', async () => {
@@ -409,6 +418,13 @@ describe('workspace upkeep of an edit: unit tests generated from this BDD descri
     expect(upkeepCalls(only)).toStrictEqual([]);
     expect(committed(only)).toBe(0);
     expect(said(only)).toContain('evil@1.0.0');
+    const filled = await run({ lines: MANIFEST, lock: [`MM ${LOCKFILE}`], locks }, [
+      missingThen([{ code: 1, stderr: NO_META }, { code: 0 }]),
+    ]);
+    expect(upkeepCalls(filled)).toStrictEqual([LOCK_ONLY, FILL, LOCK_ONLY]);
+    expect(committed(filled)).toBe(0);
+    expect(said(filled)).toContain('evil@1.0.0');
+    expect(said(filled)).toContain(NEEDS_PERSON_TEXT);
   });
 
   it('[PUP-17] [regression] a package that only the head or only main holds is no new package', async () => {

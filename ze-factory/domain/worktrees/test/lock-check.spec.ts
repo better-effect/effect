@@ -23,7 +23,7 @@ function lockOf(...names: readonly string[]): string {
 
 const UNFIT: readonly (readonly [string, number])[] = [
   [`${TOP}packages:\n\n  evil@1.0.0: {resolution: {integrity: a}}\n`, 6],
-  [`packages:\n  evil@1.0.0: \n`, 2],
+  [`packages:\n  evil@1.0.0: \n  other@1.0.0: \n`, 2],
   [`packages:\n\n  evil@1.0.0: # note\n`, 3],
   [`${TOP}packages:\n  "evil@1.0.0":\n`, 5],
   [`${lockOf('a@1.0.0')}  ? evil@1.0.0\n`, 9],
