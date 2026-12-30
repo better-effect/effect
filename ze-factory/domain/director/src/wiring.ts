@@ -15,7 +15,7 @@ import {
   warmStart,
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
-import type { SweepDeps } from '@better-effect/zf-jobs';
+import type { SweepDeps } from '@better-effect/zf-team-log';
 import { jobMemory } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
@@ -56,8 +56,6 @@ import { roomPoolStepOf } from './wiring-pool.ts';
 import { readyStepOf } from './wiring-ready.ts';
 import { orderWithRedChecks } from './wiring-red-checks.ts';
 import { sessionChecksOf } from './session-checks.ts';
-
-export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
 const jobMemoryFor = Object.freeze(keptFor(jobMemory));
 const noticesFor = Object.freeze(keptFor(() => new Set<string>()));

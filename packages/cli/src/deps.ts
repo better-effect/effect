@@ -11,9 +11,6 @@ import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
-export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
-export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
   '@better-effect/wire': '0.1.0-alpha.0',
@@ -22,6 +19,7 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
   '@better-effect/test': '0.1.0-alpha.0',
   '@better-effect/kit': '0.1.0-alpha.0',
   '@better-effect/schema': '0.1.0-alpha.0',
+  '@better-effect/sync': '0.1.0-alpha.0',
 });
 
 const SCOPE_PREFIX = '@better-effect/';

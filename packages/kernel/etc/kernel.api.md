@@ -182,6 +182,16 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const isTransient: (failure: unknown) => boolean;
 
 // @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
+
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
@@ -204,7 +214,9 @@ export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly report?: false | ((result: Result<A, E>) => void);
     // (undocumented)
-    readonly signals?: readonly MainSignal[];
+    readonly signals?: readonly MainSignal[] | {
+        readonly once: readonly MainSignal[];
+    };
 }
 
 // @public

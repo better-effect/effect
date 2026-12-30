@@ -325,4 +325,12 @@ describe('typed error rules', () => {
       }
     }
   });
+
+  it('[TE-771-1] [regression] unknownInEffectCatch: use-unknown-in-catch-callback-variable reports an untyped .catch parameter', () => {
+    const source = VIOLATIONS['catch-unknown.ts'] ?? '';
+    expect(source).toBe('export const handled = Promise.resolve(1).catch((error) => error);\n');
+    expect(sevenOnly(eslintFound({ 'catch-unknown.ts': source }))).toStrictEqual([
+      ['use-unknown-in-catch-callback-variable', 'catch-unknown.ts', 1, 50],
+    ]);
+  });
 });

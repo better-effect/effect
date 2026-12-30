@@ -102,7 +102,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
-  /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
+  /** The clock that dates entries and that every expiry check reads, inside or outside a run. Default: the platform clock (DL-230). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
   readonly persist?: MemoPersistOptions<A, E>;
@@ -119,11 +119,9 @@ export interface Memoised<Args extends readonly unknown[], A, E, R, K extends Me
   (...args: Args): Op<A, E, R>;
   /** Removes the entry (memory and store). A load in flight keeps serving its own callers only. No-op for an unknown key. */
   invalidate(...key: KeyArg<K>): void;
-  /** Removes every in-memory entry; store entries are left to expire (⚑ Q-B-misc01-04). */
-  clear(): void;
   /** An op that always runs a fresh load for these arguments, replaces the entry and returns the new outcome. Never shared. */
   refresh(...args: Args): Op<A, E, R>;
-  /** The live stored `Result`, or `undefined` (missing, expired, cleared or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
+  /** The live stored `Result`, or `undefined` (missing, expired, invalidated or still loading). Synchronous; starts nothing (⚑ D-49 / Q-B-coreconc01-02). */
   peek(...key: KeyArg<K>): Result<A, E> | undefined;
   /** Stores `ok(value)` with the memo's TTL, without running the loader; latest write wins. */
   set(key: K, value: A): void;

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
   DEFAULT_CHANGE_FEED,
@@ -53,6 +53,7 @@ import {
   launchWork,
   refreshSummaries,
 } from './loop-work.ts';
+import { noteStartTiming } from './start-timing.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
 import { afterTask, wakeSlot } from './loop-wake.ts';
@@ -70,8 +71,6 @@ import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import { runLog } from './run-log.ts';
 import type { SlotReport } from '@better-effect/zf-sessions';
-
-export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 
 function endOf(exit: ExitCode, reason: EndReason, lines: readonly string[]): DirectorEnd {
   return { exit, reason, lines };
@@ -153,6 +152,7 @@ function begin(
     };
     await task.use(adoptAtStart(wiring));
     const context = liveContext({ deps, core, tracker, share, git, cell }, wiring);
+    noteStartTiming(context, memory, 'adoption-checked');
     return { context, previous };
   });
 }
@@ -263,6 +263,9 @@ function tick(
     const stopped = await task.use(meter.timed('tick:control', controlStep(context, memory)));
     if (stopped !== undefined) return stopped;
     await task.use(meter.timed('tick:recovered', noteRecovered(context, memory)));
+    if (memory.signal.kind === 'none' && !memory.ending) {
+      noteStartTiming(context, memory, 'director-ready', { tick: memory.tick });
+    }
     const launchAt = clock.now();
     launchAll(context, memory);
     meter.add('tick:launch', clock.now() - launchAt);
@@ -386,6 +389,6 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const result = scoped.value;
     if (result.kind === 'ok') return result.value;
     if (result.kind === 'failure') return task.fail(result.error);
-    return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);
+    return panic(causeOf(result));
   });
 }

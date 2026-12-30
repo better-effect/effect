@@ -36,7 +36,9 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'rethrowDefect',
   'sinkOf',
   'startAbandonable',
+  'waitOrAbort',
   'withSink',
+  'writeConsoleError',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [

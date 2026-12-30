@@ -1,11 +1,13 @@
+import { panic } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { ExitCode } from '../src/exit-codes.ts';
-import { exitCodeOf, parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
+import { exitCodeOf } from '../src/upgrade/run.ts';
 
 describe('[upgrade args]', () => {
   it('[upgrade args] no flags give the defaults', () => {
     expect(parseUpgradeArgs([])).toStrictEqual({
-      ok: true,
+      kind: 'ok',
       options: {
         install: true,
         bench: true,
@@ -21,7 +23,7 @@ describe('[upgrade args]', () => {
   it('[upgrade args] only the three public flags are read', () => {
     const parsed = parseUpgradeArgs(['--only', 'src/**', '--no-bench', '--report-dir', 'out']);
     expect(parsed).toStrictEqual({
-      ok: true,
+      kind: 'ok',
       options: {
         only: 'src/**',
         install: true,
@@ -49,26 +51,46 @@ describe('[upgrade args]', () => {
   for (const [args, flag] of REMOVED_FLAGS) {
     it(`[AC3] the removed flags ${JSON.stringify(args)} are an unknown option that lists the valid ones`, () => {
       expect(parseUpgradeArgs(args)).toStrictEqual({
-        ok: false,
+        kind: 'invalid',
         message: `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`,
       });
     });
   }
 
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
-    const parsed = parseUpgradeArgs(['--frobnicate']);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) {
-      expect(parsed.message).toBe(
+    expect(parseUpgradeArgs(['--frobnicate'])).toStrictEqual({
+      kind: 'invalid',
+      message:
         'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
-      );
-    }
+    });
   });
 
   it('[upgrade args] a missing value is a usage error', () => {
-    const parsed = parseUpgradeArgs(['--only']);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toBe('Option --only needs a value.');
+    expect(parseUpgradeArgs(['--only'])).toStrictEqual({
+      kind: 'invalid',
+      message: 'Option --only needs a value.',
+    });
+  });
+
+  it('[upgrade args] each argument is read once by its index, and none after the first error', () => {
+    const reads: string[] = [];
+    const args = new Proxy(['--no-bench', '--only', 'src/**'], {
+      get: (target, key, receiver): unknown => {
+        reads.push(String(key));
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(parseUpgradeArgs(args)).toMatchObject({ options: { bench: false, only: 'src/**' } });
+    expect(reads).toStrictEqual(['length', '0', '1', '2']);
+    const unread = ['--unknown', 'ignored', 'unread'];
+    Object.defineProperty(unread, 2, { get: () => panic(new RangeError('read')) });
+    expect(parseUpgradeArgs(unread)).toMatchObject({ kind: 'invalid' });
+    const iterated = Object.assign(['--unknown'], {
+      [Symbol.iterator]: () => ['--no-bench'].values(),
+    });
+    expect(parseUpgradeArgs(iterated)).toMatchObject({ kind: 'invalid' });
+    Object.defineProperty(unread, 0, { get: () => panic(new RangeError('unreadable')) });
+    expect(() => parseUpgradeArgs(unread)).toThrow('unreadable');
   });
 });
 

@@ -8,6 +8,9 @@
   "cache": {
     "entry": "packages/cache/dist/index.js"
   },
+  "config": {
+    "entry": "packages/config/dist/index.js"
+  },
   "wire": {
     "entry": "packages/wire/dist/index.js"
   },
@@ -28,6 +31,10 @@
   },
   "kit/cache": {
     "entry": "packages/kit/dist/cache.js",
+    "standalone": true
+  },
+  "kit/config": {
+    "entry": "packages/kit/dist/config.js",
     "standalone": true
   },
   "kit/core": {

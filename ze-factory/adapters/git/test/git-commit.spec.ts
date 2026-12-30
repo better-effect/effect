@@ -194,4 +194,20 @@ describe('git apply and commit calls: unit tests generated from this BDD descrip
     },
     LAB_TEST_MS,
   );
+
+  it(
+    '[ZGQ-10] [regression] a message with two trailer lines keeps its bytes and git reads both values in order (valid)',
+    async () => {
+      const { tree, port } = build(lab);
+      const message =
+        'Edit the parser\n\nRename-only: guideUrl -> guideURL\nRename-only: oldName -> newName';
+      await run(port.applyPatch(tree, EDIT_PATCH));
+      expect((await run(port.commitStaged(tree, message))).kind).toBe('ok');
+      expect(sh(lab, tree, 'log', '-1', '--format=%B')).toBe(message);
+      expect(
+        sh(lab, tree, 'log', '-1', '--format=%(trailers:key=Rename-only,valueonly,unfold)'),
+      ).toBe('guideUrl -> guideURL\noldName -> newName');
+    },
+    LAB_TEST_MS,
+  );
 });

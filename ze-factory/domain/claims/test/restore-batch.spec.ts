@@ -53,6 +53,11 @@ async function restored(m: Metered): Promise<Board> {
   return done.value;
 }
 
+async function valueOf<T>(work: Op<T, unknown>): Promise<T> {
+  const done = await work({});
+  return done.kind === 'ok' ? done.value : panic(new Error(done.kind));
+}
+
 function labelsOf(board: Board, n: number): readonly string[] {
   return board.issues.find((issue) => issue.number === n)?.labels ?? [];
 }
@@ -120,6 +125,17 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     expect(hasStageHistory([of('SETTLED by the quorum')])).toBe(true);
     expect(hasStageHistory([of('hello there'), of('see #9')])).toBe(false);
     expect(hasStageHistory([])).toBe(false);
+  });
+
+  it('[ADRQ-21] the claim ref of a job whose name ends in the number of the issue is no claim of the issue, and a claim ref of the issue is one (invalid, valid)', async () => {
+    const m = metered([7], { 7: PLAN_READY });
+    await valueOf(m.r.tracker.createRef('claim/job-x-7', 'a'.repeat(40)));
+    expect(labelsOf(await restored(m), 7)).toContain('stage:plan-review');
+    for (const ref of ['claim/plan-7', 'claim/sync-7']) {
+      const held = metered([7], { 7: PLAN_READY });
+      await valueOf(held.r.tracker.createRef(ref, 'a'.repeat(40)));
+      expect(labelsOf(await restored(held), 7)).toStrictEqual([]);
+    }
   });
 
   it('[ADRQ-20] a restore that was never sent is not remembered as checked, for a refused read and a refused label, and an outage is (valid, invalid, exceptional)', async () => {
