@@ -88,6 +88,11 @@ function boundaryDefect(
   return defect;
 }
 
+/**
+ * Defines a named op from an async body that gets its deps, its abort signal and a typed `fail` through its context.
+ *
+ * @see https://better-effect.dev/api/core/op
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
@@ -140,7 +145,7 @@ export function op<Spec extends OpSpec = {}>(
           start(
             // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
             invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
-              (r): Settled => (r.kind === 'ok' ? r.value : r.error),
+              (result): Settled => (result.kind === 'ok' ? result.value : result.error),
             ),
           );
         },
