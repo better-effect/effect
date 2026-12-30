@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T130356Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "report-a-plan-gap",
+  "summary": "Plan gap: [NBR-12] refuses the node:diagnostics_channel import in the root entry of the new runtime:node package, and the rule is in the unlisted tools/scripts/lint-api-model.ts. The GREEN work is committed at cc2e4a0465 and not pushed.",
+  "verification": "Not ready for code review. Report r1-9 (tools-repo-checks:test, run on the worktree with the config edits before their commit): 952 cases, 951 passed, 1 failed, [NBR-12], naming packages/tracing-channel/src/tracing-channel.ts lines 1 and 2. I read lint-api-model.ts: isLibrary checks scope:lib only. Other reports: tracing-channel test 22/22, kernel test 882/882, config-generators 11/11, runtime-entries 17/17, changed-lint 21 files with 0 findings, tracing-channel typecheck, lint and build exit 0, kernel typecheck and lint exit 0. Criteria: 1-7 and 11 (a subscriber of a named op sees the events and unchanged results) by the tracing, observer and kernel reader cases; 8 (only the Node library leaves the browser list) by runtime-entries; 9 by the kernel suite; 10 (every gate passes) is not met because of [NBR-12].",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    { "kind": "convert-pr-to-draft" },
+    { "kind": "swap-state-label", "from": "green", "to": "plan", "row": "green-plan-gap" }
+  ],
+  "trace": {
+    "read": ["ai-sdlc/common-knowledge/pipeline/one-line-additions.md"],
+    "offPath": []
+  }
+}
