@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261230T001627Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, 2 critical findings, both from the round 8 change. CFB-04 closes #5146 as it stands, but the new rule keeps it open, and no case proves the exact sentence for new events. The file blocks still use saysKeepOpen for an event body and lack the stubs speaksOfClose, EVENT_CLOSES and touchedAt. The finding of round 6 is fixed in the rule. 4 notes.",
+  "verification": "Read: the plan body, all issue comments, and on origin/main 60917428e the trace writers (trace-marker.ts, finish-trace.ts, finish-post.ts, wip-end.ts, finish-act.ts, effect-retry.ts), stage-history.ts, the tracker port, the job contract with sayOnce and jobPortsKit, the registry spec and jobs.md. inputs/plan-base-check.txt: exit code 1, one listed file changed on main since the base (ze-factory/docs/runner/jobs.md, #5627), and the planned edit still fits. inputs/changed-lint.txt: exit code 0, 21 files, 0 findings. inputs/dependencies.json: #5285 and #5262 are closed. Representative run: none by me. inputs/plan-proof.md holds no patch and the patch folder of the planner could not be read, so the planner's case counts are not confirmed. Compatibility with existing users: checked by reading only. Both findings come from comparing sections of the plan with each other.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan-review",
+      "to": "plan",
+      "row": "plan-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/tracker/outside-events.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/common-knowledge/review/round-number.md",
+      "ai-sdlc/responsibilities/backlog/close-a-happened-event.md"
+    ],
+    "offPath": []
+  }
+}
