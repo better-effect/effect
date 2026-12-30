@@ -143,6 +143,15 @@ const valid: ValidCase[] = [
     filename: 'src/sample.ts',
     options: [{ fieldNames: [] }],
   },
+  {
+    name: '[RF-3206-1] [regression] a named type reference in the data type argument is not followed: the rule reads syntax only',
+    code: lines(
+      IMPORT,
+      'interface PaymentData { severity: string }',
+      "export class P extends NamedError('P')<PaymentData> {}",
+    ),
+    filename: 'src/sample.ts',
+  },
 ];
 
 const invalid: InvalidCase[] = [
