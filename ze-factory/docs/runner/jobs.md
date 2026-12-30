@@ -125,6 +125,22 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+## The polish job
+
+Code reads the trace notes and counts them for each process page. The model gets only the pages with the most trouble, in `pages.json`. The code part writes nothing on GitHub and nothing in the repository. With no page no model session starts.
+
+The entries are the lines `guess in`, `search in` and `stop in` of a trusted `TRACE` note of the last `windowHours`. The job reads the open issues of the board that changed in that time, so an issue that closed in it is not read. An item that cannot be read is counted in the summary. A board, the comments of the polish issue, a commit list or a file that cannot be read fails the pass.
+
+The rule for a page:
+
+- A page that `issuesOfPage` issues name is taken. The page with the most issues is first. A pass takes at most `pagesInPass` pages.
+- An entry does not count when its page changed on main since the start of its day (24 hours back, 48 or 72).
+- A line `fix`, `watch`, `ask`, `not-process` or `dropped` of a trusted `POLISH` marker holds its page. So does a pass that completed. A hold ends when the page changes on main, or after `holdDays`.
+- With `waitingFixes` held pages whose newest line is `fix` no session starts: the fixes wait for a person.
+- A page that is a file of the base has `process: true`. A page that is no file and that a commit of the last 96 hours changed is gone: it is counted and not given to the model. Each other page has `process: false`, and its cause is in code.
+
+The store holds the pages of the pass that was asked and the pages that were read. The pages of a pass that did not complete go to the model again.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.
