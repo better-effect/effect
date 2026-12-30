@@ -37,6 +37,21 @@ describe('the closing line of a PR: unit tests generated from this BDD descripti
     });
     await passOf(cased);
     expect(edits(cased)).toStrictEqual([[70, moved]]);
+    const spelled = rig({ pulls: [{ number: 70, body }], issues: [{ number: 7 }] });
+    const repository = SAMPLE_REPOSITORY.toUpperCase();
+    const setup = { ...spelled.ports.setup, repository };
+    await passOf({ ...spelled, ports: { ...spelled.ports, setup } });
+    expect(edits(spelled)).toStrictEqual([[70, moved]]);
+    const spaced = rig({
+      pulls: [
+        { number: 70, body: 'Text\nCloses #7 \t' },
+        { number: 80, body: 'Closes #8\r\nText\nMore' },
+      ],
+      issues: [{ number: 7 }, { number: 8 }],
+    });
+    const plan = await passOf(spaced);
+    expect(edits(spaced)).toStrictEqual([[70, 'Closes #7 \t\nText']]);
+    expect(summaryText(plan)).toContain(', 1 linked');
     const fenced = rig({
       pulls: [{ number: 70, body: '```\nCloses #7\n```\nCloses #7' }],
       issues: [{ number: 7 }],
@@ -116,6 +131,13 @@ describe('the closing line of a PR: unit tests generated from this BDD descripti
       [70, 'Closes #5\nresolved: #5; the rest later'],
       [90, 'Closes #9\nText\nFix #9, and more'],
     ]);
+    const words = ['close', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved'];
+    for (const word of words) {
+      const body = `${word} #5.`;
+      const r = rig({ pulls: [{ number: 70, body }], issues: [{ number: 5 }] });
+      await passOf(r);
+      expect(edits(r)).toStrictEqual([[70, `Closes #5\n${body}`]]);
+    }
   });
 
   it('[PCL-21] a sentence that only names the issue gives no write (invalid)', async () => {
@@ -130,6 +152,8 @@ describe('the closing line of a PR: unit tests generated from this BDD descripti
       'Part of https://github.com/better-effect/effect/issues/12',
       'Part of GH-12',
       'Step 2 of issue 12',
+      'Part of gh-12',
+      'Issue 12, step 3',
     ];
     for (const body of said) {
       const r = rig({
