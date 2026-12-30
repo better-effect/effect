@@ -283,6 +283,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:packages/tools/io
+      '@better-effect/tools-lint-api':
+        specifier: workspace:*
+        version: link:packages/tools/lint-api
       '@better-effect/tools-lint-config':
         specifier: workspace:*
         version: link:packages/tools/lint-config
@@ -781,6 +784,21 @@ importers:
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:../test-support
+
+  packages/tools/lint-api:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/tools/lint-config:
     dependencies:
