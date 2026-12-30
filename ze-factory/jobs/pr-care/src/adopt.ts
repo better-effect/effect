@@ -4,9 +4,9 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import { sayOnce } from '@better-effect/zf-job-contract';
 import type { JobFault, JobPassPorts } from '@better-effect/zf-job-contract';
-import { HOUR_MS, firstLineOf } from '@better-effect/zf-model';
+import { HOUR_MS, firstLineOf, tried } from '@better-effect/zf-model';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
-import { freshPullStands, mayWriteOn } from './link.ts';
+import { freshPullStands, mayWriteOn, showsClosing } from './link.ts';
 import { stageOf } from './pull-facts.ts';
 import type { PullFacts } from './pull-facts.ts';
 import { WRITTEN_BY } from './return-item.ts';
@@ -37,7 +37,7 @@ function dueIssue(facts: PullFacts): number | undefined {
   if (!mayWriteOn(facts) || morePulls || issue === undefined || hasStage(issue.labels)) {
     return undefined;
   }
-  return issue.number;
+  return showsClosing(facts.input.pull.body, issue.number) ? issue.number : undefined;
 }
 
 interface Asked {
@@ -81,12 +81,12 @@ export function adoptIssue(ports: JobPassPorts, facts: PullFacts): Op<Adopted, J
     await ctx.use(ports.tracker.addLabel(number, 'stage:plan'));
     const noted = [...labelled, pull].slice(-LABELLED_MAX);
     await ctx.use(ports.store.write({ version: 1, labelled: noted }));
-    const after = await ctx.use(ports.tracker.issue(number));
-    if (stageOf(after.labels) === undefined) {
+    const after = await ctx.use(tried(ports.tracker.issue(number)));
+    if (after.ok && stageOf(after.value.labels) === undefined) {
       ports.log.event({
         event: 'pr-care-conflict',
         issue: number,
-        detail: { labels: [...after.labels] },
+        detail: { labels: [...after.value.labels] },
       });
     }
     return 'adopted';

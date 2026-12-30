@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import type { JobFault, JobPass, JobPassPorts } from '@better-effect/zf-job-contract';
 import { DAY_MS, tried } from '@better-effect/zf-model';
-import { freshPullStands, mayWriteOn } from './link.ts';
+import { freshPullStands, mayWriteOn, showsClosing } from './link.ts';
 import { pullFactsOf } from './pull-facts.ts';
 import type { PullFacts } from './pull-facts.ts';
 
@@ -11,7 +11,7 @@ export const BEHIND_COMMITS = 50;
 export const UPDATE_EVERY_MS: number = DAY_MS;
 export const UPDATES_PER_PASS = 2;
 
-type Tried = 'updated' | 'lost' | 'held';
+type Tried = 'updated' | 'lost' | 'unknown' | 'held';
 
 export interface Updates {
   readonly updated: number;
@@ -20,9 +20,9 @@ export interface Updates {
 
 export function updateDue(facts: PullFacts): boolean {
   const { merge, comments, issue } = facts.input;
-  const isKept = issue?.labels.some((label) => UNSTAGED_EXCLUDED_LABELS.includes(label));
+  if (issue === undefined || !showsClosing(facts.input.pull.body, issue.number)) return false;
   return (
-    isKept === false &&
+    !issue.labels.some((label) => UNSTAGED_EXCLUDED_LABELS.includes(label)) &&
     mayWriteOn(facts) &&
     facts.stage === 'green' &&
     !facts.held &&
@@ -81,8 +81,9 @@ function updateOne(ports: JobPassPorts, facts: PullFacts): Op<Tried, JobFault> {
     if (!(await ctx.use(stillDue(ports, facts)))) return 'held';
     const done = await ctx.use(tried(ports.tracker.updateBranch(facts.number)));
     if (done.ok) return 'updated';
-    const after = await ctx.use(ports.git.remoteHead(facts.input.pull.branch));
-    return after === facts.headSha ? 'lost' : 'updated';
+    const after = await ctx.use(tried(ports.git.remoteHead(facts.input.pull.branch)));
+    if (!after.ok) return 'unknown';
+    return after.value === facts.headSha ? 'lost' : 'updated';
   });
 }
 
@@ -98,7 +99,7 @@ export function updateBranches(
     for (const facts of pulls.filter(updateDue)) {
       if (calls >= UPDATES_PER_PASS || !pass.mayGoOn()) break;
       const done = await ctx.use(tried(updateOne(ports, facts)));
-      if (!done.ok) notRead.push(facts.number);
+      if (!done.ok || done.value === 'unknown') notRead.push(facts.number);
       if (!done.ok || done.value === 'held') continue;
       calls += 1;
       updated += done.value === 'updated' ? 1 : 0;

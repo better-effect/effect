@@ -40,10 +40,11 @@ function isExact(line: string, issue: number): boolean {
   return new RegExp(`^closes #${String(issue)}[ \\t]*$`, 'iu').test(line);
 }
 
-function exactAt(lines: readonly string[], issue: number): number {
+function exactAt(lines: readonly string[], issue: number, raw = lines): number {
   return lines.findIndex(
     (line, at) =>
       isExact(line, issue) &&
+      isExact(raw[at] ?? '', issue) &&
       linesOutsideCode(lines.slice(0, at + 1)).length > linesOutsideCode(lines.slice(0, at)).length,
   );
 }
@@ -51,13 +52,22 @@ function exactAt(lines: readonly string[], issue: number): number {
 const withoutComments = (body: string): string =>
   body.replaceAll(/<!--[^]*?(?:-->|$)/gu, (found) => found.replaceAll(/[^\r\n]/gu, ''));
 
+const seenLines = (body: string): readonly string[] => withoutComments(body).split(/\r?\n/u);
+
+export function showsClosing(body: string, issue: number): boolean {
+  return exactAt(seenLines(body), issue) !== -1;
+}
+
+const movesWith = (line: string | undefined): boolean =>
+  line !== undefined && line.startsWith(RED_SHA_LINE) && !/<!--(?![^]*?-->)/u.test(line);
+
 export function linkedBodyOf(body: string, issue: number): string {
   const eol = body.includes('\r\n') ? '\r\n' : '\n';
   const lines = body === '' ? [] : body.split(/\r?\n/u);
-  const at = exactAt(withoutComments(body).split(/\r?\n/u), issue);
+  const at = exactAt(seenLines(body), issue, lines);
   if (at === 0) return body;
   if (at === -1) return [`Closes #${String(issue)}`, ...lines].join(eol);
-  const count = lines[at + 1]?.startsWith(RED_SHA_LINE) === true ? 2 : 1;
+  const count = movesWith(lines[at + 1]) ? 2 : 1;
   const rest = [...lines];
   const moved = rest.splice(at, count);
   return [...moved, ...rest].join(eol);
@@ -88,7 +98,7 @@ function namedIssue(facts: PullFacts): number | undefined {
   const seen = withoutComments(input.pull.body);
   switch (link.kind) {
     case 'linked':
-      return exactAt(seen.split(/\r?\n/u), link.issue) === -1 ? undefined : link.issue;
+      return showsClosing(input.pull.body, link.issue) ? link.issue : undefined;
     case 'other-form': {
       const [issue, ...others] = link.issues;
       if (issue === undefined || others.length > 0) return undefined;
