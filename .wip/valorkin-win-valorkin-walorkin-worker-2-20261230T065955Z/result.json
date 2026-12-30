@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261230T065955Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Tests of round 1 approved at 100029dee with no critical finding. Two weak cases, the title half of [CFB-12] and the order of the checks in [CFV-10], go into one follow-up issue. One note for GREEN: it writes the bodies of [ADTK-5265-1] and [ADTK-5265-2].",
+  "verification": "I read the plan of round 10, the whole diff and each changed spec. Representative run: inputs/test-report.md, 13 specs at 100029dee18e01a4465ae76ef8b78ae2d5145354. close-finished 20 of 20, event-checks 15 of 15, person-text 12 of 12, settled-issues 16 of 16, stays-open 21 of 21, run-line 6 of 6, issue-standing 5 of 5 and [TRB-04] fail with NotImplemented. [FBM-17], [FBM-20], [FBM-21] and [FBM-41] fail on an assertion, because LISTED_JOBS lacks the new job. not-needed 3 of 3, the registry jobs 3 of 3 and tracker-concerns 7 of 7 pass. Compatibility with existing users: the same specs on the branch merged with origin/main give the same counts, and in inputs/failed-logs/52697339343.log only the six projects with planned failures fail. The move out of stage-history.ts keeps both expressions, and zf-claims is not among the failed projects. inputs/test-report-r1.md shows the two weak cases: TMP-1 and TMP-4 fail as expected. The finished code did not run against these tests in this order.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "weak-cases",
+      "title": "test(ze-factory): two cases of close-finished also pass with wrong code",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 5265
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/follow-up-link.md"
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/code.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/responsibilities/red/write-failing-tests.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
