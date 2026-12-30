@@ -57,6 +57,32 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'return the failure with `fail` in an op',
     ],
   },
+  'no-settled-as-catch': {
+    settledAsCatch: [
+      '`Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result',
+    ],
+    settledCallInOp: [
+      '`Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result',
+    ],
+    settledInAirlock: [
+      '`Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts',
+      'await the call itself in the callback of the `airlock`, and map its error in the `classify` option',
+    ],
+    settledUse: [
+      '`Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result',
+    ],
+    settledRun: [
+      '`Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect',
+      'await the `run` call itself and read the `kind` of its result',
+    ],
+    settledSyncCall: [
+      '`Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`',
+      'call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result',
+    ],
+  },
   'no-weakmap-side-table': {
     sideTable: [
       'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
