@@ -9,14 +9,15 @@ import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import {
   PLUGIN_PREFIX,
-  borrowed,
   buildPresets,
   configs,
   plugin,
   presets,
   renderOxlintPreset,
 } from '../src/presets.ts';
-import type { BorrowedRule, FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
+import { borrowed } from '../src/presets/borrowed.ts';
+import type { BorrowedRule } from '../src/presets/borrowed.ts';
 import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON, row } from './support/preset-rows.ts';
 import { sorted } from './support/preset-members.ts';
 
