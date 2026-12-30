@@ -5,6 +5,7 @@ import { FRESH_RECORD, admit, afterEnding, recordOf, waitLeft } from './breaker-
 import type { Admission, BreakerRecord, Ending, Limits, Ticket } from './breaker-record.ts';
 
 const STORE_ANSWER_LIMIT = 1000;
+const SILENT_STORE_PAUSE = 5000;
 
 export interface Caller {
   readonly ctx: RunContext | undefined;
@@ -29,7 +30,14 @@ interface Place {
   readonly key: string;
 }
 
-type Answer<T> = { readonly answered: true; readonly value: T } | { readonly answered: false };
+type Answer<T> =
+  | { readonly answered: true; readonly value: T }
+  | { readonly answered: false; readonly silent: boolean };
+
+interface Silence {
+  readonly heard: <T>(caller: Caller, ask: () => Promise<Answer<T>>) => Promise<Answer<T>>;
+  readonly resting: (now: number) => boolean;
+}
 
 function entryOf(
   admission: Admission,
@@ -74,7 +82,9 @@ async function answerOf<T>(
   const asked = await settle(timeout(call, STORE_ANSWER_LIMIT))({}, ctx);
   if (ctx?.signal?.aborted === true) return panic(ctx.signal.reason);
   const done = asked.kind === 'ok' ? asked.value : asked;
-  return done.kind === 'ok' ? { answered: true, value: done.value } : { answered: false };
+  return done.kind === 'ok'
+    ? { answered: true, value: done.value }
+    : { answered: false, silent: done.kind === 'failure' };
 }
 
 async function load(
@@ -88,10 +98,9 @@ async function save(
   { store, key }: Place,
   record: BreakerRecord,
   ctx: RunContext | undefined,
-): Promise<boolean> {
+): Promise<Answer<unknown>> {
   const given = { ...record, trials: [...record.trials] };
-  const written = await answerOf(async () => await store.set(key, given), ctx);
-  return written.answered;
+  return await answerOf(async () => await store.set(key, given), ctx);
 }
 
 function withoutSignal(ctx: RunContext | undefined): RunContext {
@@ -115,8 +124,29 @@ function lineUp(): <T>(step: () => Promise<T>) => Promise<T> {
   };
 }
 
+function silence(): Silence {
+  let silentFrom: number | undefined;
+  return {
+    heard: async <T>(caller: Caller, ask: () => Promise<Answer<T>>): Promise<Answer<T>> => {
+      let silent = true;
+      try {
+        const answer = await ask();
+        silent = !answer.answered && answer.silent;
+        return answer;
+      } finally {
+        silentFrom = silent ? caller.now() : undefined;
+      }
+    },
+    resting: (now): boolean => {
+      const elapsed = silentFrom === undefined ? -1 : now - silentFrom;
+      return elapsed >= 0 && elapsed < SILENT_STORE_PAUSE;
+    },
+  };
+}
+
 export function storeGate(place: Place, limits: Limits): Gate {
   const inLine = lineUp();
+  const pause = silence();
   let seen = FRESH_RECORD;
   let outage: Memory | undefined;
   let asking = false;
@@ -126,16 +156,22 @@ export function storeGate(place: Place, limits: Limits): Gate {
     return outage;
   };
 
+  const loadFor = async (caller: Caller): Promise<Answer<BreakerRecord>> =>
+    await pause.heard(caller, async () => await load(place, caller.ctx));
+
+  const saveFor = async (record: BreakerRecord, caller: Caller): Promise<Answer<unknown>> =>
+    await pause.heard(caller, async () => await save(place, record, caller.ctx));
+
   const written = async (ticket: Ticket, ending: Ending, caller: Caller): Promise<boolean> => {
-    const ctx = withoutSignal(caller.ctx);
-    const read = await load(place, ctx);
+    const unlinked: Caller = { ctx: withoutSignal(caller.ctx), now: caller.now };
+    const read = await loadFor(unlinked);
     if (!read.answered) return false;
     seen = read.value;
     const next = afterEnding(read.value, ticket, ending, limits, caller.now());
     if (next === read.value) return true;
-    const saved = await save(place, next, ctx);
-    if (saved) seen = next;
-    return saved;
+    const saved = await saveFor(next, unlinked);
+    if (saved.answered) seen = next;
+    return saved.answered;
   };
 
   const stored = (admission: Admission, caller: Caller): Entry =>
@@ -147,29 +183,31 @@ export function storeGate(place: Place, limits: Limits): Gate {
     });
 
   const fromStore = async (caller: Caller): Promise<Entry> => {
-    const read = await load(place, caller.ctx);
+    const read = await loadFor(caller);
     if (!read.answered) return fallBack().admit(caller);
     seen = read.value;
     const admission = admit(read.value, limits, caller.now());
     if (admission.record !== read.value) {
-      if (!(await save(place, admission.record, caller.ctx))) return fallBack().admit(caller);
+      const saved = await saveFor(admission.record, caller);
+      if (!saved.answered) return fallBack().admit(caller);
       seen = admission.record;
     }
     return stored(admission, caller);
   };
 
   const askAgain = async (memory: Memory, caller: Caller): Promise<Entry> => {
-    const read = await load(place, caller.ctx);
+    const read = await loadFor(caller);
     if (!read.answered) return memory.admit(caller);
     const admission = admit(read.value, limits, caller.now());
-    if (!(await save(place, admission.record, caller.ctx))) return memory.admit(caller);
+    const saved = await saveFor(admission.record, caller);
+    if (!saved.answered) return memory.admit(caller);
     seen = admission.record;
     outage = undefined;
     return stored(timedNow(admission, limits, caller.now()), caller);
   };
 
   const inOutage = async (memory: Memory, caller: Caller): Promise<Entry> => {
-    if (asking) return memory.admit(caller);
+    if (asking || pause.resting(caller.now())) return memory.admit(caller);
     asking = true;
     try {
       return await askAgain(memory, caller);
