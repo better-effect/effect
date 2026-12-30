@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { isoOf } from '@better-effect/zf-model';
+import type { PullSnapshot } from '@better-effect/zf-model';
 import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
-import { requeueProblem } from '../src/requeue-problem.ts';
-import type { RequeueFacts } from '../src/requeue-problem.ts';
+import { pathsOf, pullFactsOf, requeueProblem } from '../src/requeue-problem.ts';
+import type { RequeueFacts, RequeueSetting, RequeueValues } from '../src/requeue-problem.ts';
 import {
   CAUSE,
   MERGED_AT,
@@ -38,32 +39,60 @@ const NOT_GREEN = 'the checks of the head are not green';
 const CONFLICT = 'the pull request conflicts with main';
 const THREAD = 'a thread is open or a change is requested';
 const PERSON = 'a path that only a person merges';
-const NO_DIFF = 'the diff cannot be read';
+const NOT_KNOWN = 'a fact is not known';
+const OPEN_CAUSE = 'a cause of the ejection is open';
 
-function facts(over: Partial<RequeueFacts> = {}): RequeueFacts {
+type Values = Omit<RequeueValues, 'checks' | 'mergeState' | 'paths' | 'pull'>;
+
+interface Over extends Partial<Values>, Partial<RequeueSetting> {
+  readonly pull?: PullSnapshot;
+  readonly diff?: string;
+}
+
+const known = <A>(value: A) => ({ kind: 'known', value }) as const;
+
+const usual = (): Values & RequeueSetting & { pull: PullSnapshot; diff: string } => ({
+  pull: approvedPull(70),
+  diff: patchOf(['src/other.ts']),
+  repairedAt: MERGED,
+  openCauses: [],
+  issue: { number: 7, state: 'open', labels: ['stage:merge', 'priority:P2'] },
+  blockers: [],
+  claimRefs: [],
+  queue: ejected(70),
+  pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT))],
+  issueComments: [commentOf(2, verdictText(sha(70)))],
+  threads: 0,
+  decision: '',
+  causes: [CAUSE],
+  now: NOW,
+  repository: SAMPLE_REPOSITORY,
+  personMerges: ['^ai-sdlc/'],
+});
+
+function facts(over: Over = {}): RequeueFacts {
+  const all = { ...usual(), ...over };
   return {
-    causes: [CAUSE],
-    repairedAt: MERGED,
-    now: NOW,
-    repository: SAMPLE_REPOSITORY,
-    pull: approvedPull(70),
-    issue: { number: 7, state: 'open', labels: ['stage:merge', 'priority:P2'] },
-    blockers: [],
-    claimRefs: [],
-    queue: ejected(70),
-    pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT))],
-    issueComments: [commentOf(2, verdictText(sha(70)))],
-    threads: 0,
-    decision: '',
-    diff: patchOf(['src/other.ts']),
-    personMerges: ['^ai-sdlc/'],
-    ...over,
+    ...pullFactsOf(known(all.pull)),
+    paths: pathsOf(all.diff),
+    repairedAt: known(all.repairedAt),
+    openCauses: known(all.openCauses),
+    issue: known(all.issue),
+    blockers: known(all.blockers),
+    claimRefs: known(all.claimRefs),
+    queue: known(all.queue),
+    pullComments: known(all.pullComments),
+    issueComments: known(all.issueComments),
+    threads: known(all.threads),
+    decision: known(all.decision),
   };
 }
 
-const problem = (over: Partial<RequeueFacts>): string | undefined => requeueProblem(facts(over));
+const setting = (over: Over = {}): RequeueSetting => ({ ...usual(), ...over });
 
-const pull = (over: Partial<RequeueFacts['pull']>) => ({ pull: approvedPull(70, over) });
+const problem = (over: Over): string | undefined => requeueProblem(facts(over), setting(over));
+
+const pull = (over: Partial<PullSnapshot>) => ({ pull: approvedPull(70, over) });
 
 const labels = (...names: readonly string[]) => ({
   issue: { number: 7, state: 'open' as const, labels: [...names] },
@@ -276,16 +305,22 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     expect(problem({ issueComments: [], pullComments: onPull })).toBeUndefined();
   });
 
-  it('[RQP-09] a missing, pending or failed review/verdict, a failed check and a pending check stop it, and a skipped one does not (invalid, valid)', () => {
+  it('[RQP-09] a missing or failed review/verdict and a failed check stop it, a pending check is not known, and a skipped one is fine (invalid, valid)', () => {
     for (const over of [
       checks(undefined),
-      checks('pending'),
       checks('failure'),
       checks('skipped'),
       checks('success', 'failure'),
-      checks('success', 'pending'),
     ]) {
       expect(problem(over)).toBe(NOT_GREEN);
+    }
+    for (const over of [
+      checks('pending'),
+      checks('success', 'pending'),
+      checks('success', 'a new word'),
+      checks('failure', 'pending'),
+    ]) {
+      expect(problem(over)).toBe(NOT_KNOWN);
     }
     expect(problem(checks('success', 'skipped'))).toBeUndefined();
     for (const name of ['review/verdict-old', 'verdict', 'Review/Verdict']) {
@@ -293,10 +328,13 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     }
   });
 
-  it('[RQP-10] DIRTY, one open thread and CHANGES_REQUESTED stop it (invalid, valid)', () => {
+  it('[RQP-10] DIRTY, one open thread and CHANGES_REQUESTED stop it, and a merge state that the tracker still computes is not known (invalid, valid)', () => {
     expect(problem(pull({ mergeState: 'dirty' }))).toBe(CONFLICT);
     expect(problem(pull({ mergeState: 'DIRTY' }))).toBe(CONFLICT);
     expect(problem(pull({ mergeState: 'behind' }))).toBeUndefined();
+    for (const mergeState of ['unknown', 'UNKNOWN', '']) {
+      expect(problem(pull({ mergeState }))).toBe(NOT_KNOWN);
+    }
     expect(problem({ threads: 1 })).toBe(THREAD);
     expect(problem({ decision: 'CHANGES_REQUESTED' })).toBe(THREAD);
     expect(problem({ decision: 'APPROVED' })).toBeUndefined();
@@ -333,10 +371,56 @@ describe('the conditions to queue a pull request again: unit tests generated fro
     }
   });
 
-  it('[RQP-12] a diff that cannot be read, an empty one and one with no file are a problem (exceptional)', () => {
-    expect(problem({ diff: undefined })).toBe(NO_DIFF);
-    expect(problem({ diff: '' })).toBe(NO_DIFF);
-    expect(problem({ diff: 'src/a.ts' })).toBe(NO_DIFF);
+  it('[RQP-12] an empty diff and one with no file are not known, never an empty list of paths (exceptional)', () => {
+    expect(problem({ diff: '' })).toBe(NOT_KNOWN);
+    expect(problem({ diff: 'src/a.ts' })).toBe(NOT_KNOWN);
+  });
+
+  it('[RQP-19] each fact alone that is not known stops the pull request, also beside another problem (exceptional)', () => {
+    const all = facts();
+    const names = Object.keys(all);
+    expect(requeueProblem(all, setting())).toBeUndefined();
+    expect(names).toHaveLength(14);
+    for (const name of names) {
+      const one = { ...all, [name]: { kind: 'unknown' } };
+      expect([name, requeueProblem(one, setting())]).toStrictEqual([name, NOT_KNOWN]);
+      const closed = { ...facts({ claimRefs: ['claim/merge-7'] }), [name]: { kind: 'unknown' } };
+      expect(requeueProblem(closed, setting())).toBe(NOT_KNOWN);
+    }
+    const lost = pullFactsOf({ kind: 'unknown' });
+    expect(Object.values(lost).map(({ kind }) => kind)).toStrictEqual([
+      'unknown',
+      'unknown',
+      'unknown',
+    ]);
+  });
+
+  it('[RQP-20] a cause of the ejection with an open issue stops it, also when no link names it (invalid)', () => {
+    expect(problem({ openCauses: [6] })).toBe(OPEN_CAUSE);
+  });
+
+  it('[RQP-18] a marker that takes the item out of merge ends the approval before it, also when the label did not move (invalid, valid)', () => {
+    const approved = commentOf(2, verdictText(sha(70)));
+    const at = (body: string, ms: number) =>
+      commentOf(3, body, true, isoOf(Date.parse(approved.createdAt) + ms));
+    const link = commentOf(1, linkText(CAUSE, REMOVED_AT));
+    for (const body of [
+      'MERGE WITHDRAWN: a comment has no answer',
+      'MERGE CHECK FAILED unit',
+      'MERGE CONFLICT',
+      'QUEUE EJECTED failed_checks',
+      `FROZEN LINE MISSING sha=${sha(1)} verdict=none`,
+    ]) {
+      expect(problem({ issueComments: [approved, at(body, 1000)] })).toBe(NO_APPROVAL);
+      expect(problem({ issueComments: [approved, at(body, 0)] })).toBe(NO_APPROVAL);
+      expect(problem({ pullComments: [link, at(body, 1000)] })).toBe(NO_APPROVAL);
+      expect(problem({ issueComments: [at(body, -1000), approved] })).toBeUndefined();
+      const stranger = { ...at(body, 1000), trusted: false };
+      expect(problem({ issueComments: [approved, stranger] })).toBeUndefined();
+    }
+    for (const body of ['QUEUE RETRY the group ahead failed', `QUEUED sha=${sha(70)}`]) {
+      expect(problem({ issueComments: [approved, at(body, 1000)] })).toBeUndefined();
+    }
   });
 
   it('[RQP-13] a marker that asks a person stops it when it is the newest one of the issue or of the pull request (invalid, valid)', () => {

@@ -17,6 +17,8 @@ import type {
 import type { MergeGroupRun } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, SAMPLE_TIME, fakeTracker } from '@better-effect/zf-testkit';
 import type { FakeTracker, TrackerSeed } from '@better-effect/zf-testkit';
+import { storedNotes } from '../../src/run-notes.ts';
+import type { RunNote } from '../../src/run-notes.ts';
 import { HVQ_206_LOG } from '../fixtures/queue-logs.ts';
 
 export const HOUR = 3_600_000;
@@ -345,9 +347,25 @@ export function waitingSeed(items: readonly Waiting[]): World {
   };
 }
 
+const waitingRun = ({ number }: BoardPull): MergeGroupRun =>
+  groupRun(1000 + number, number, { startedAt: isoOf(Date.parse(REMOVED_AT) - 1000) });
+
+const waitingNote = ({ number }: BoardPull): RunNote => {
+  const id = `RUN-${String(number)}`;
+  const key = `test zf-demo:test ${id}`;
+  const spec = 'test/demo.spec.ts';
+  return {
+    id: 1000 + number,
+    outside: true,
+    keys: [{ key, kind: 'test', task: 'zf-demo:test', id, spec }],
+  };
+};
+
 export function waitingKit(world: World, over: RigOver = {}): MainCareKit {
+  const { pulls } = world.board;
   const rig = mainCareKit({
-    runs: [],
+    runs: pulls.map(waitingRun),
+    stored: storedNotes(new Map(pulls.map(waitingNote).map((note) => [note.id, note])), new Set()),
     rights: ['queue-again'],
     options: { personMerges: ['^ai-sdlc/'] },
     ...over,
