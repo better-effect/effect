@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261230T033807Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch 64: files record 8 with the G19 comment and posts the group table. G02 and G11 stay open; G02 is next.",
+  "verification": "inputs/test-report-r1.md: the copy check of bodies/record-8.md against comment 8208722941 had exit 0, 2 tests, 0 failed. inputs/search-1.json: records 1-7 exist and no record 8. No repository file changed.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record8",
+      "title": "Research record 8 of #2812: G19",
+      "bodyFile": "bodies/record-8.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-64.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
