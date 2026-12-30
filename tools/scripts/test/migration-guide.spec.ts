@@ -6,7 +6,8 @@ import { describe, expect, it } from '@rstest/core';
 import { GENERATED_BLOCKS, checkDrift, runCli, slugify } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
 import { loadInput } from '../render-guide-input.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
@@ -26,7 +27,7 @@ async function loadLint(): Promise<{
     return unreachable('lint export GUIDE_URL_BASE is not readable');
   }
   return {
-    input: valueOf(await loadInput(root)),
+    input: assertOk(await loadInput(root)),
     guideURLBase: base,
   };
 }
@@ -141,6 +142,11 @@ function deviationsSection(guide: string): string {
   return guide.split('\n## deviations-touched\n')[1]?.split('\n## retired\n')[0] ?? '';
 }
 
+function defectTextLines(guide: string): readonly string[] {
+  const section = guide.split('\n## error-handling\n')[1]?.split('\n## ')[0] ?? '';
+  return section.split('\n').filter((line) => line.includes('`Cause.pretty(Cause.die(x))`'));
+}
+
 function ruleSection(guide: string, id: string): string {
   return guide.split(`\n### rule-${id}\n`)[1]?.split('\n### ')[0] ?? '';
 }
@@ -172,7 +178,7 @@ describe('migration guide', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
     const { input } = await loadLint();
-    const findings = valueOf(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
+    const findings = assertOk(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
     expect(findings).toStrictEqual([]);
     const previous = process.cwd();
     process.chdir(root);
@@ -247,7 +253,7 @@ describe('migration guide', () => {
     const { input } = await loadLint();
     const edited = guide.replace(/(<!-- generated:naming -->\n(?:.*\n){2})\| /, '$1| hand-edited ');
     expect(edited).not.toBe(guide);
-    const findings = valueOf(checkDrift({ markdown: edited, llms: '', input }));
+    const findings = assertOk(checkDrift({ markdown: edited, llms: '', input }));
     expect(findings.some((f) => f.kind === 'drift' && f.block === 'naming')).toBe(true);
   });
 
@@ -261,7 +267,7 @@ describe('migration guide', () => {
       .split('\n')
       .filter((line) => !(/^#{1,6}\s/.test(line) && slugify(line.replace(/^#+\s+/, '')) === anchor))
       .join('\n');
-    const findings = valueOf(checkDrift({ markdown: stripped, llms: '', input }));
+    const findings = assertOk(checkDrift({ markdown: stripped, llms: '', input }));
     expect(findings.some((f) => f.kind === 'missing-anchor' && f.message.includes(anchor))).toBe(
       true,
     );
@@ -347,7 +353,7 @@ describe('migration guide', () => {
     const section = bestPracticesSection(guide);
     const without = section === '' ? guide : guide.replace(section, '');
     for (const markdown of [guide, without]) {
-      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toStrictEqual(
+      expect(assertOk(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toStrictEqual(
         [],
       );
     }
@@ -401,5 +407,22 @@ describe('migration guide', () => {
     const rows = deviationsSection(guide).split('\n');
     const ids = rows.flatMap((row) => /^\| (DV-47) \|/.exec(row)?.[1] ?? []);
     expect(ids).toStrictEqual(['DV-47']);
+  });
+
+  it('[MG-531-1] the error-handling section gives the text of a defect as the lint rule writes it', async () => {
+    const { input } = await loadLint();
+    const rule = input.catalogue.find((row) => row.id === 'migrate-error-handling');
+    const expression = /`[^`]+`/.exec(rule?.messages['autoDefectText']?.fix ?? '')?.[0] ?? '';
+    expect(expression).toContain('instanceof Error');
+    const lines = defectTextLines(readOrEmpty(guidePath));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(expression);
+    expect(lines[0]).toContain('its stack, or its message when it has no stack');
+  });
+
+  it('[MG-531-2] the line says what to do when the thrown value is a call', () => {
+    const line = defectTextLines(readOrEmpty(guidePath))[0] ?? '';
+    expect(line).toContain('When `x` is a call');
+    expect(line).toContain('store the value in a `const` first');
   });
 });

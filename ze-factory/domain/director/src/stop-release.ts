@@ -1,7 +1,8 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { STOP_CAUSE } from '@better-effect/zf-model';
 import type { SlotRecord, StopKind } from '@better-effect/zf-model';
-import { RELEASE_BUDGET_MS, RELEASE_REPEAT_MS, STOP_CAUSE } from './stop-policy.ts';
+import { RELEASE_BUDGET_MS, RELEASE_REPEAT_MS } from './stop-policy.ts';
 import type { StopPorts } from './stop-ports.ts';
 import type { LiveClaim } from './steps.ts';
 

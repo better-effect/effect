@@ -89,6 +89,7 @@ export interface PullSignals {
   readonly conflict: boolean | undefined;
 }
 export interface PullRequest {
+  readonly baseBranch?: string;
   readonly signals?: PullSignals;
   readonly number: number;
   readonly draft: boolean;
@@ -210,7 +211,7 @@ function closedOn(line: string): number | undefined {
   return found?.[1] === undefined ? undefined : Number(found[1]);
 }
 
-function linesOutsideCode(lines: readonly string[]): readonly string[] {
+export function linesOutsideCode(lines: readonly string[]): readonly string[] {
   let fence: string | undefined;
   return lines.filter((line) => {
     const mark = CODE_FENCE.exec(line)?.[1];

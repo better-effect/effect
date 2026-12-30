@@ -485,13 +485,18 @@ describe('sync/channel close', () => {
     await expect(queue.receive()).resolves.toBeUndefined();
   });
 
-  it('[channel:29] the entry lists channel, gate and both defaults', async () => {
+  it('[channel:29] [regression] the entry lists exactly its public values', async () => {
     const entry = await import('../src/index.ts');
     expect(Object.keys(entry).toSorted()).toStrictEqual([
       'CHANNEL_DEFAULTS',
+      'DEFAULT_IF_BUSY',
+      'DEFAULT_PERMITS',
       'GATE_DEFAULTS',
       'channel',
       'gate',
+      'semaphore',
+      'taskMap',
+      'taskSlot',
     ]);
     const queue = entry.channel<number>(1);
     expect(Reflect.has(queue, 'fail')).toBe(false);

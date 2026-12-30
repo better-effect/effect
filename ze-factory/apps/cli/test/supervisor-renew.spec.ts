@@ -6,6 +6,7 @@ import { DEFAULT_START, StateError } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { sampleConfig } from '@better-effect/zf-testkit';
+import { processTargets } from '../src/process-targets.ts';
 import { newHealState } from '../src/supervisor-heal.ts';
 import {
   handoverOf,
@@ -22,7 +23,7 @@ import type { SupervisorPorts } from '../src/supervisor.ts';
 
 const VARIABLE = 'AGENT_DIRECTOR_HANDOVER';
 const PLACE = Object.freeze({ restart: 4, last: { code: 76, signal: null, livedMs: 900_000 } });
-const ENTRY = Object.freeze(['node', 'main.ts']);
+
 const heal = () => ({ ...newHealState(), startHead: 'a1', lastGood: 'b2', fails: 1 });
 
 interface Case {
@@ -56,8 +57,8 @@ async function renewed(given: Case): Promise<Tried> {
     });
   const settings = { ...DEFAULT_START, renewSupervisor: given.on ?? true };
   const renew = renewer({
-    env: { PATH: '/bin', AGENT_DIRECTOR_CHILD: '1' },
-    entry: ENTRY,
+    env: { PATH: '/bin', NX_WORKSPACE_ROOT_PATH: '/main' },
+    targets: processTargets(),
     exec,
     settings: () => op('fake-settings')(async () => Promise.resolve(settings)),
     heal: heal(),
@@ -94,7 +95,7 @@ function renewInput(launched: boolean): Omit<RenewInput, 'event'> {
   const kept: { text: string | undefined } = { text: undefined };
   return {
     env: {},
-    entry: ENTRY,
+    targets: processTargets(),
     exec: () => op('loads')(async () => Promise.resolve({ code: 0, stdout: '', stderr: '' })),
     settings: () =>
       op('settings')(async () => Promise.resolve({ ...DEFAULT_START, renewSupervisor: true })),
@@ -114,7 +115,9 @@ function renewInput(launched: boolean): Omit<RenewInput, 'event'> {
 describe('renewal of the supervisor: unit tests generated from this BDD description: Given a supervisor whose child ended for newer code, When start.renewSupervisor is on and the new code loads, Then the first supervisor starts a new one with the restart number, the last end and the state of the heal, waits for it and ends with its code, and a later one hands over with a file and code 78; When the code does not load, the new supervisor cannot be started, the setting is off or the file cannot be written, Then the old supervisor goes on; When a child has lost its supervisor and ends for a restart, Then it may become one', () => {
   it('[RNW-01] the new code is loaded first, then a new supervisor gets the handover and no mark of the old one, and its code is the end (valid)', async () => {
     const tried = await renewed({ ends: [130] });
-    expect(tried.loads).toStrictEqual(['main.ts --help']);
+    expect(tried.loads).toHaveLength(1);
+    expect(tried.loads[0]).toContain('/main.ts');
+    expect(tried.loads[0]).toContain('await import(');
     expect(tried.envs.map((env) => Object.keys(env).toSorted())).toStrictEqual([
       [VARIABLE, 'PATH'],
     ]);
@@ -141,6 +144,30 @@ describe('renewal of the supervisor: unit tests generated from this BDD descript
     const bad = await renewed({ launched: true, writes: false });
     expect(bad.code).toBeUndefined();
     expect(bad.events.map((each) => each.name)).toStrictEqual(['supervisor-renew-refused']);
+  });
+
+  it('[RNW-STOP] a stop during the handover write prevents the waiting ancestor from restarting', async () => {
+    const input = renewInput(true);
+    let stopped = false;
+    const renew = renewer({
+      ...input,
+      event: () => undefined,
+      file: {
+        ...input.file,
+        write: (text) =>
+          op<{ errors: StateError }>('write-and-stop')(async (ctx) => {
+            await ctx.use(input.file.write(text));
+            stopped = true;
+          }),
+      },
+    });
+    const result = await run(
+      renew(PLACE, {
+        personStopped: () => stopped,
+        start: () => unreachable('a waiting ancestor owns the next launch'),
+      }),
+    );
+    expect(result).toStrictEqual({ kind: 'ok', value: 130 });
   });
 
   it('[RNW-14] the first supervisor starts the next one after each 78 with the file, so there are never more than two (valid)', async () => {
@@ -251,19 +278,22 @@ describe('renewal of the supervisor: unit tests generated from this BDD descript
   });
 
   it('[RNW-08] the settings come from the file of --config, and a missing or a broken file gives the old behaviour (valid, exceptional)', async () => {
-    const settingsFor = async (text: string | undefined, args = ['--config', 'c.json']) => {
+    const settingsFor = async (text: string | undefined, config?: string) => {
       const settings = settingsOf({
-        args,
+        config,
         read: () => op('fake-read')(async () => Promise.resolve(text)),
       });
       const found = await run(settings());
       return found.kind === 'ok' ? found.value : undefined;
     };
     const text = JSON.stringify({ ...sampleConfig(), start: { renewSupervisor: true } });
-    expect(await settingsFor(text)).toStrictEqual({ ...DEFAULT_START, renewSupervisor: true });
-    expect(await settingsFor(undefined)).toStrictEqual(DEFAULT_START);
-    expect(await settingsFor('{')).toStrictEqual(DEFAULT_START);
-    expect(await settingsFor(text, [])).toStrictEqual(DEFAULT_START);
+    expect(await settingsFor(text, 'c.json')).toStrictEqual({
+      ...DEFAULT_START,
+      renewSupervisor: true,
+    });
+    expect(await settingsFor(undefined, 'c.json')).toStrictEqual(DEFAULT_START);
+    expect(await settingsFor('{', 'c.json')).toStrictEqual(DEFAULT_START);
+    expect(await settingsFor(text)).toStrictEqual(DEFAULT_START);
   });
 
   it('[RNW-09] only a child whose parent changed, with the setting on and an end that starts again, becomes the supervisor (valid, invalid, exceptional)', () => {

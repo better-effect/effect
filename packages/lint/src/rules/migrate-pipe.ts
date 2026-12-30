@@ -9,13 +9,13 @@ import {
   rangeOf,
 } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { isMember } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { effectBindingsOf, isEffectBinding, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { scopeAt } from '../kit/node-guards.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -39,7 +39,8 @@ type Shape =
 function isNamespaceMember(node: NodeRecord, bindings: Bindings): boolean {
   if (node['type'] !== 'MemberExpression') return false;
   const resolved = resolveEffectMember(asNode(node), bindings);
-  return resolved !== undefined && PIPE_NAMESPACES.has(resolved.module);
+  if (resolved === undefined) return false;
+  return PIPE_NAMESPACES.has(resolved.module) || isMember(resolved, 'Random', 'withSeed');
 }
 
 function isOperator(node: NodeRecord, bindings: Bindings): boolean {
@@ -253,9 +254,7 @@ function migratePipe(): YagniRule {
         description: 'Replace Effect pipelines with nested data-first calls.',
         url: guideURL('pipe'),
       },
-      messages: messagesOf('migrate-pipe'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       return {

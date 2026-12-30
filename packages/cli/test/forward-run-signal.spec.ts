@@ -88,6 +88,7 @@ const polishIn = (inside: Inside) => {
 function agentStep(git: SignalGit, harness: PolishHarness): Op<readonly string[]> {
   const agentRun: AgentRun = {
     project: PROJECT,
+    repository: { root: CWD, prefix: '', dependencies: [] },
     options: { strict: false, json: false },
     ports: { ...fakeWorld({ exec: () => ({ code: 0, stdout: REPORT, stderr: '' }) }).ports, git },
     harness,

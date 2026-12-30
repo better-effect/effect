@@ -16,6 +16,7 @@ import { overridePath, readInitOverrides } from './overrides.ts';
 import { snapshotOf } from './snapshot.ts';
 import { airlocksLine, readAirlockPlacement } from './placement.ts';
 import { writeRecipes } from './recipes.ts';
+import { IGNORE_UNCHANGED, ignoreCheckReport } from './git-ignore.ts';
 
 export type TemplateStyle = Pick<ProjectInfo, 'importStyle' | 'extension'>;
 
@@ -71,16 +72,21 @@ export const runInit = (cwd: string, ports: Ports, style: TemplateStyle): Op<Ini
       return { used, line };
     });
     const recipes = await ctx.use(writeRecipes(project, placement, ports));
+    const ignored =
+      recipes.stopped === undefined
+        ? await ctx.use(ignoreCheckReport(cwd, ports))
+        : IGNORE_UNCHANGED;
     return {
       detections: results.map((result) => result.used),
       airlocks: recipes.airlocks,
-      changedFiles: recipes.changedFiles,
+      changedFiles: [...recipes.changedFiles, ...ignored.changedFiles],
       ...(recipes.stopped === undefined ? {} : { stopped: recipes.stopped }),
       lines: [
         ...results.map((result) => result.line),
         airlocksLine(placement),
         kitLine(snapshot.manifest),
         ...recipes.lines,
+        ...ignored.lines,
         ...problems.map((problem) => `init: ${problem}`),
         ...workspaceProblems.map((problem) => `init: ${problem}`),
       ],

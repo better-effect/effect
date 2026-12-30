@@ -18,7 +18,7 @@ import type { Sight } from './launch-box.ts';
 import { matchDialog, showsDialog } from './dialogs.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { agentNow, resultThere, started, waitTurn } from './launch-turn.ts';
-import { dialogsOf, recordOf } from './session-kit.ts';
+import { dialogsOf, recordOf, startedHere } from './session-kit.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import type { SendOutcome } from './launch-types.ts';
 
@@ -141,18 +141,6 @@ function retyped(
   return resent(deps, target);
 }
 
-function unknownSight(
-  deps: LaunchDeps,
-  target: Target,
-  at: Attempt,
-  seen: Extract<Look, { kind: 'sight' }>,
-): Op<Proved, StateError> {
-  if (at.again && at.round === 1 && !seen.screen.includes(target.proof)) {
-    return resent(deps, target);
-  }
-  return valueOp<Proved>(unverified(deps, target, seen.sight.why, at.line));
-}
-
 function sighted(
   deps: LaunchDeps,
   target: Target,
@@ -165,11 +153,14 @@ function sighted(
         ? resubmit(deps, target, at)
         : valueOp<Proved>(unverified(deps, target, `status ${seen.status}`, at.line));
     case 'lost':
+      if (!IDLE.includes(seen.status) || (at.again && seen.screen.includes(target.proof))) {
+        return valueOp<Proved>(unverified(deps, target, 'delivery uncertain', at.line));
+      }
       return at.round === 1
         ? retyped(deps, target, at, seen.sight.why)
         : valueOp<Proved>(unverified(deps, target, `${seen.sight.why} after submit`, at.line));
     case 'unknown':
-      return unknownSight(deps, target, at, seen);
+      return valueOp<Proved>(unverified(deps, target, seen.sight.why, at.line));
     default:
       return seen.sight.verdict satisfies never;
   }
@@ -191,10 +182,23 @@ function afterLook(
     case 'unread':
       return valueOp<Proved>(unverified(deps, target, seen.why, at.line));
     case 'sight':
+      if (at.again && seen.status === 'done' && !deps.memory.turnAtSend.has(target.key)) {
+        return valueOp<Proved>(unverified(deps, target, 'no turn baseline', at.line));
+      }
       return sighted(deps, target, at, seen);
     default:
       return seen satisfies never;
   }
+}
+
+function hostCheck(deps: LaunchDeps, target: Target): Op<Proved | undefined> {
+  return op('launch-host-check')(async (ctx): Promise<Proved | undefined> => {
+    const instance = await ctx.use(tried(deps.core.instanceID()));
+    if (!instance.ok) return unverified(deps, target, 'host id unread', lineFor(deps, target));
+    const record = recordOf(deps, target.slot);
+    if (record === undefined || !startedHere(record, instance.value)) return failed('session-lost');
+    return undefined;
+  });
 }
 
 function resubmit(deps: LaunchDeps, target: Target, at: Attempt): Op<Proved, StateError> {
@@ -203,6 +207,8 @@ function resubmit(deps: LaunchDeps, target: Target, at: Attempt): Op<Proved, Sta
     const left = deps.times.submitTries - at.round;
     say(deps, target, 'send-unsubmitted', { try: at.round, left: Math.max(0, left), ...mark });
     if (left < 0) return failed('prompt-not-accepted');
+    const host = await ctx.use(hostCheck(deps, target));
+    if (host !== undefined) return host;
     const pressed = await ctx.use(tried(deps.core.keys(target.slot, [SUBMIT_KEY])));
     if (!pressed.ok) return unverified(deps, target, `keys ${pressed.error.code}`, at.line);
     say(deps, target, 'send-resubmitted', { try: at.round, ...mark });
@@ -237,6 +243,9 @@ export function proveTurn(
   return op<{ errors: StateError }>('launch-prove')(async (ctx): Promise<Proved> => {
     const turn = await ctx.use(waitTurn(deps, target, PROOF_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
+    if (turn === 'turn' && !again) return ctx.use(started(deps, target));
+    const host = await ctx.use(hostCheck(deps, target));
+    if (host !== undefined) return host;
     if (turn === 'turn') return ctx.use(started(deps, target));
     return ctx.use(verifySend(deps, target, again));
   });

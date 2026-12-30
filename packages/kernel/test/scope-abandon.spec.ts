@@ -40,7 +40,10 @@ describe('core/scope', () => {
     const target = scope(
       async (s) => {
         s.spawn(watcher('tidy', []));
-        s.spawn(async () => gate.promise.then(() => ok(1)));
+        s.spawn(async () => {
+          await gate.promise;
+          return ok(1);
+        });
         return Promise.resolve(1);
       },
       { abandonAfter: 100 },
@@ -166,8 +169,8 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const seen: AbortSignal[] = [];
-    const target = scope(async (s) => {
-      s.spawn(
+    const target = scope(async (group) => {
+      group.spawn(
         op('stuck')(async ({ signal }) => {
           seen.push(signal);
           await gate.promise;

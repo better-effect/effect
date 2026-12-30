@@ -1,11 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { assert, describe, expect, it } from '@rstest/core';
-import {
-  lintRule,
-  reportsOfRule,
-} from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
-import type { Report } from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { lintRule, reportsOfRule } from '../lint-rules/support/local-rule-lint.ts';
+import type { Report } from '../lint-rules/support/local-rule-lint.ts';
 
 const RULE_NAME = 'no-constant-restatement';
 const SPEC = 'packages/sample/test/sample.spec.ts';

@@ -171,6 +171,7 @@ const RULE_META: Readonly<Partial<Record<RuleID, Meta>>> = Object.freeze(
 );
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
+  const random: Partial<Meta> = { deviations: [], semantics: ['SP-26'] };
   return {
     'Effect.forEach': {
       outcome: 'defaulted',
@@ -227,6 +228,11 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Effect.sleep': { deviations: ['DV-20'], semantics: [] },
     'Clock.currentTimeMillis': { deviations: ['DV-20'], semantics: [] },
     'Clock.Clock': { deviations: ['DV-20'], semantics: [] },
+    'Random.next': random,
+    'Random.nextBoolean': random,
+    'Random.nextInt': random,
+    'Random.nextBetween': random,
+    'Random.nextIntBetween': random,
     'Effect.retry': { deviations: ['DV-15', 'DV-17', 'DV-38'], decisions: ['D-12', 'D-52'] },
     'Effect.repeat': { outcome: 'inferred', confidence: 'medium' },
     'Schedule.fixed': { outcome: 'inferred', confidence: 'medium' },

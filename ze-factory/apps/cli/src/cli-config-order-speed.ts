@@ -2,8 +2,7 @@ import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
 import { prepareStepsOf, requestStepsOf } from './cli-config-prepare-steps.ts';
-import { sectionRecordIn } from './cli-config-section.ts';
-import { wholeIn } from './cli-config-tuning.ts';
+import { sectionRecordIn, wholeIn } from './cli-config-section.ts';
 import { harnessListOf } from './cli-config-warm.ts';
 
 const KEY = 'orderSpeed';

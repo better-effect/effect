@@ -65,8 +65,9 @@ function restore(
       )
         return undefined;
       const claimed = () =>
-        s.claimRefs.some((ref) => ref.endsWith(`-${String(issue)}`) && ref.includes('claim/')) ||
-        holderOf(markersOf(s.issueComments), s.readAt, ports.leaseMs) !== undefined;
+        s.claimRefs.some(
+          (ref) => ref.endsWith(`-${String(issue)}`) && /(?:^|\/)claim\/(?!job-)/u.test(ref),
+        ) || holderOf(markersOf(s.issueComments), s.readAt, ports.leaseMs) !== undefined;
       if (claimed()) return undefined;
       const stage = historyStage(s);
       if (stage === undefined || PERSON_BUILT.test(s.issue.body)) return undefined;
