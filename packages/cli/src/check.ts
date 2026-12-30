@@ -153,8 +153,9 @@ export const checkWithLookup = (
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
     const placement = await ctx.use(airlockPlacementOf(project, ports));
+    const lanes = lanesOf(options);
     const laneResults = await ctx.use(
-      runLanes(lanesOf(options), {
+      runLanes(lanes, {
         project,
         ports,
         presets,
@@ -168,7 +169,7 @@ export const checkWithLookup = (
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
-    const airlocks = await ctx.use(checkAirlocks(project, ports));
+    const airlocks = await ctx.use(checkAirlocks(project, ports, lanes.includes(tscLane)));
     const templates = await ctx.use(checkAirlockTemplates(project, ports));
     const fixMessages = await fixMessageFindings(plugin);
     const depNames = await checkDepNames(project, ports);

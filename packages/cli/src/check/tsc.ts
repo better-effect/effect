@@ -1,10 +1,9 @@
 import { causeOf, op, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { errorMessage, isArray, isRecord, isString } from '@better-effect/kernel/guards';
-import { devNull } from 'node:os';
 import { dirname, join, resolve, win32 } from 'node:path';
 import { parseConfigFileTextToJson } from 'typescript';
-import { parseTscOutput, relativeFile, tscCommand } from '../repair.ts';
+import { checkCompilerFlags, parseTscOutput, relativeFile, tscCommand } from '../repair.ts';
 import type { ExecResult, Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 import { DEFAULT_LANE_TIMEOUT, EMPTY_LANE } from './lanes.ts';
@@ -13,15 +12,6 @@ import type { CheckLane, LaneContext, LaneOutcome } from './lanes.ts';
 export const TSC_RULE_PREFIX = 'tsc/';
 
 export const TSC_FAILED_RULE = 'tsc/failed';
-
-export const TSC_FLAGS: readonly string[] = Object.freeze([
-  '--noEmit',
-  '--pretty',
-  'false',
-  '--incremental',
-  '--tsBuildInfoFile',
-  devNull,
-]);
 
 export const TSC_OUTPUT_LIMIT = 64 * 1024 * 1024;
 
@@ -52,9 +42,10 @@ export const tscLane: CheckLane = Object.freeze({
       const runs: TscRun[] = [];
       const stopped: CheckFinding[] = [];
       const command = await tscCommand(cwd);
+      const flags = await checkCompilerFlags(command.args[0]);
       for (const config of configs.configs) {
         const result = await attempt(async () =>
-          exec.run(command.command, [...command.args, ...TSC_FLAGS, '-p', config], cwd, {
+          exec.run(command.command, [...command.args, ...flags, '-p', config], cwd, {
             signal: ctx.signal,
             timeout: DEFAULT_LANE_TIMEOUT,
             maxBuffer: TSC_OUTPUT_LIMIT,
