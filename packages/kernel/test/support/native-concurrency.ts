@@ -1,4 +1,5 @@
 import { deferred } from './deferred.ts';
+import { settledProbe } from './unhandled.ts';
 import { panic } from '../../src/panic.ts';
 
 export interface AbortableSlot<Value> {
@@ -24,7 +25,7 @@ export function abortableSlot<Value>(): AbortableSlot<Value> {
     },
     async take(signal: AbortSignal): Promise<Value> {
       const taken = deferred<Value>();
-      void taken.promise.catch(() => undefined);
+      settledProbe(taken.promise);
       if (signal.aborted) {
         taken.reject(signal.reason);
         return taken.promise;
@@ -69,20 +70,21 @@ export async function afterSettled<Value>(
   pending: Promise<Value>,
   record: () => void,
 ): Promise<Value> {
-  const noted = pending.then(
-    (value) => {
+  const note = async (): Promise<Value> => {
+    try {
+      return await pending;
+    } finally {
       record();
-      return value;
-    },
-    (error: unknown) => {
-      record();
-      return panic(error);
-    },
-  );
-  void noted.catch(() => undefined);
+    }
+  };
+  const noted = note();
+  settledProbe(noted);
   return noted;
 }
 
 export function onResolved<Value>(pending: Promise<Value>, record: (value: Value) => void): void {
-  void pending.then(record).catch(() => undefined);
+  const recordValue = async (): Promise<void> => {
+    record(await pending);
+  };
+  settledProbe(recordValue());
 }

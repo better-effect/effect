@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { planDependencies } from '../src/deps.ts';
-import type { DepSource, UsedImport } from '../src/deps.ts';
+import type { DepSource, UsedImport } from '../src/deps-types.ts';
 import { cleanupProjects, makeProject, projectInfo } from './support/project.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 197 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 197 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1810,7 +1810,7 @@ Severity: error. Autofix: none. Presets: none.
 
 Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
 
-- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+- A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed
   - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
 
 ## suggest-extract

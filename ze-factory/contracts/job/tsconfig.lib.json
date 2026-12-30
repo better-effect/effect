@@ -9,7 +9,19 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../ports/tsconfig.lib.json"
+    },
+    {
       "path": "../model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pick/tsconfig.lib.json"
     }
   ]
 }

@@ -465,6 +465,13 @@
             "GateWaitOptions",
             "gate"
           ],
+          "packages/sync/src/semaphore.ts": [
+            "AcquireOptions",
+            "DEFAULT_PERMITS",
+            "Permit",
+            "Semaphore",
+            "semaphore"
+          ],
           "packages/sync/src/task-map.ts": [
             "DEFAULT_IF_BUSY",
             "TaskMap",
@@ -474,6 +481,7 @@
           ],
           "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
           "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+          "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
           "packages/wire/src/background.ts": ["BackgroundOptions"],
@@ -1005,6 +1013,13 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
+              ],
               "packages/sync/src/task-map.ts": [
                 "DEFAULT_IF_BUSY",
                 "TaskMap",
@@ -1014,6 +1029,7 @@
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+              "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
@@ -1477,6 +1493,13 @@
                 "GateWaitOptions",
                 "gate"
               ],
+              "packages/sync/src/semaphore.ts": [
+                "AcquireOptions",
+                "DEFAULT_PERMITS",
+                "Permit",
+                "Semaphore",
+                "semaphore"
+              ],
               "packages/sync/src/task-map.ts": [
                 "DEFAULT_IF_BUSY",
                 "TaskMap",
@@ -1486,6 +1509,7 @@
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
               "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+              "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
@@ -1542,6 +1566,7 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/lint-rules/src/**/*.ts",
         "packages/tools/new-package/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
@@ -1582,12 +1607,14 @@
         "ze-factory/domain/run-report/src/**/*.ts",
         "ze-factory/domain/sessions/src/**/*.ts",
         "ze-factory/domain/state/src/**/*.ts",
+        "ze-factory/domain/team-log/src/**/*.ts",
         "ze-factory/domain/work-order/src/**/*.ts",
         "ze-factory/domain/worktrees/src/**/*.ts",
         "ze-factory/harnesses/claude/src/**/*.ts",
         "ze-factory/harnesses/codex/src/**/*.ts",
         "ze-factory/harnesses/grok/src/**/*.ts",
         "ze-factory/harnesses/opencode/src/**/*.ts",
+        "ze-factory/jobs/triage/src/**/*.ts",
         "ze-factory/support/pick/src/**/*.ts",
         "ze-factory/support/pricing/src/**/*.ts",
         "ze-factory/support/process-docs/src/**/*.ts",
