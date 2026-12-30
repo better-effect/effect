@@ -12,7 +12,6 @@ export const SCOPE_NAMES = Object.freeze([
   'tooling-packages',
   'lib',
   'kernel',
-  'throw-fixtures',
   'tools',
   'test',
   'spec-files',
@@ -48,7 +47,6 @@ export const CONSOLE_SCOPE: Scope = Object.freeze(['src', 'console-call-fixture'
 export const TOOLING_PACKAGES: Scope = Object.freeze(['tooling-packages'] as const);
 export const LIB: Scope = Object.freeze(['lib'] as const);
 export const KERNEL: Scope = Object.freeze(['kernel'] as const);
-export const THROW_FIXTURES: Scope = Object.freeze(['throw-fixtures'] as const);
 export const TOOLS: Scope = Object.freeze(['tools'] as const);
 export const TEST: Scope = Object.freeze(['test'] as const);
 export const SPEC_FILES: Scope = Object.freeze(['spec-files'] as const);

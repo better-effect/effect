@@ -398,7 +398,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 60 shared plugin rules, none with different levels, eight strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 60 shared plugin rules, none with different levels, eleven strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -423,16 +423,19 @@ describe('check: presets by Effect in scope', () => {
       'race-semantics',
     ]);
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
+      'airlock-at-edges',
       'explicit-return-type',
       'no-dynamic-span-name',
       'no-leaky-failure-body',
+      'no-manual-cause',
+      'no-race-with-sleep',
       'no-tag-on-data',
       'no-unbounded-capacity',
       'no-unlisted-secret',
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(71);
+    expect(asRuns(both)).toHaveLength(74);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
@@ -586,7 +589,8 @@ describe('check: presets by Effect in scope', () => {
     const seen: CheckOptions[] = [];
     const stages = {
       ...fakeStages([], { findings: 0 }, { codemodChanged: [], generated: [], install: INSTALLED }),
-      init: async () => Promise.resolve({ detections: [], lines: [] }),
+      init: async () =>
+        Promise.resolve({ detections: [], airlocks: [], changedFiles: [], lines: [] }),
       check: async (_project: unknown, options: CheckOptions) => {
         seen.push(options);
         return Promise.resolve(withFindings(0));
@@ -658,6 +662,36 @@ describe('check: presets by Effect in scope', () => {
       });
       expect(result.presets).toStrictEqual(BOTH);
       expect(result.progress.filesWithEffect).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CP-2653-1] a registry import alone selects both presets and gets one finding',
+    async () => {
+      const result = await inProject({
+        'src/late.ts': EFFECT_SOURCE.replace('effect/Schedule', 'npm:effect@4/Schedule'),
+      });
+      expect(result.presets).toStrictEqual(BOTH);
+      expect(result.progress.filesWithEffect).toBe(1);
+      expect(rulesIn(result, 'src/late.ts')).toStrictEqual(['@better-effect/no-effect-import']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CP-2653-2] probe and out-tsc imports alone leave the project on strict',
+    async () => {
+      const result = await inProject({
+        'src/race.ts': RACE_SOURCE,
+        'src/a.be-probe.ts': EFFECT_SOURCE,
+        'out-tsc/lib/a.ts': EFFECT_SOURCE,
+        'packages/x/out-tsc/a.ts': EFFECT_SOURCE,
+      });
+      expect(result.presets).toStrictEqual(STRICT_ONLY);
+      expect(result.progress.filesWithEffect).toBe(0);
+      expect(ruleNames(result)).not.toContain('@better-effect/no-effect-import');
+      expect(ruleNames(result)).not.toContain('@better-effect/race-semantics');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

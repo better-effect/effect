@@ -20,6 +20,7 @@ export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
 export const START_SETTLE_TURNS = 8;
+export const DEFAULT_START_LAZILY = false;
 
 type Mode = 'race' | 'any';
 type Racers = Scope<never, unknown>;
@@ -49,6 +50,7 @@ function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEndi
 
 function newRace(
   mode: Mode,
+  lazy: boolean,
   input: Iterable<RunnableOp>,
   ctx: RunContext | undefined,
   caller: AbortSignal | undefined,
@@ -142,7 +144,7 @@ function newRace(
   };
   const driveList = async (racers: Racers, targets: readonly RunnableOp[]): Promise<void> => {
     for (const target of targets) {
-      if (started > 0 && mode === 'race') {
+      if (started > 0 && lazy) {
         await settleTurns();
       }
       if (!launch(racers, target)) {
@@ -152,7 +154,7 @@ function newRace(
   };
   const driveIterator = async (racers: Racers, iterator: Iterator<RunnableOp>): Promise<void> => {
     for (let step = await pull(iterator); step !== undefined; step = await pull(iterator)) {
-      if (started > 0 && mode === 'race') {
+      if (started > 0 && lazy) {
         await settleTurns();
       }
       if (!launch(racers, step.value)) {
@@ -189,6 +191,7 @@ function newRace(
 
 async function runRace(
   mode: Mode,
+  lazy: boolean,
   input: Iterable<RunnableOp>,
   deps: unknown,
   ctx: RunContext | undefined,
@@ -196,25 +199,55 @@ async function runRace(
   const { signal: caller, ...inner } = ctx ?? {};
   caller?.throwIfAborted();
   const outcome = await invoke(
-    scope<Verdict, never, unknown>(newRace(mode, input, ctx, caller), { onExit: 'join' }),
+    scope<Verdict, never, unknown>(newRace(mode, lazy, input, ctx, caller), { onExit: 'join' }),
     deps,
     inner,
   );
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
-export function race<const T extends readonly AnyOp[]>(
-  ops: T,
-): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
-export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function race(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
+/**
+ * Options of `race`.
+ * @see https://better-effect.dev/api/core/RaceOptions
+ */
+export interface RaceOptions {
+  readonly startLazily?: boolean;
 }
 
+/**
+ * Runs a list of ops, ends with the first one that succeeds or fails, and aborts the others.
+ * @see https://better-effect.dev/api/core/race
+ */
+export function race<const T extends readonly AnyOp[]>(
+  ops: T,
+  options?: RaceOptions,
+): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and ends with the first one that succeeds or fails.
+ * @see https://better-effect.dev/api/core/race
+ */
+export function race<A, E, R>(
+  ops: Iterable<Op<A, E, R>>,
+  options?: RaceOptions,
+): NoInfer<Op<A, E, R>>;
+export function race(ops: Iterable<RunnableOp>, options?: RaceOptions): AnyOp {
+  const lazy = options?.startLazily === true;
+  return async (deps: unknown, ctx?: RunContext) => runRace('race', lazy, ops, deps, ctx);
+}
+
+/**
+ * Runs a list of ops and returns the first success, or the last failure if all fail.
+ * @see https://better-effect.dev/api/core/any
+ */
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and returns the first success, or the last failure if all fail.
+ * @see https://better-effect.dev/api/core/any
+ */
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
+  return async (deps: unknown, ctx?: RunContext) =>
+    runRace('any', DEFAULT_START_LAZILY, ops, deps, ctx);
 }

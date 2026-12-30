@@ -11,7 +11,7 @@ import {
 } from '@better-effect/tools-process-docs';
 import { nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
 
-const PROCESS_DOCS = 'packages/ai-sdlc/tools/process-docs';
+const PROCESS_DOCS = 'ze-factory/support/process-docs';
 const OLD_TESTS = 'tools/scripts/test';
 const MOVED_SUITES: readonly string[] = [
   'pick',
@@ -24,7 +24,14 @@ const RUN_ARGS = nxRunArgs(PROCESS_DOCS);
 
 describe('[repo-tool-targets] the process tools on the files of this repository', () => {
   it('[PDR-01] the Nx targets name the process folder and the entry of this repository', () => {
-    expect(RUN_ARGS).toStrictEqual(['--folder', 'ai-sdlc', '--entry', 'AGENTS.md']);
+    expect(RUN_ARGS).toStrictEqual([
+      '--folder',
+      'ai-sdlc',
+      '--entry',
+      'AGENTS.md',
+      '--jobs',
+      'ze-factory/jobs',
+    ]);
     expect(nxRunArgs(PROCESS_DOCS, 'trace')).toStrictEqual(RUN_ARGS);
   });
 
@@ -50,7 +57,7 @@ describe('[repo-tool-targets] the process tools on the files of this repository'
     });
   });
 
-  it('[PDR-04] no suite that moved to packages/ai-sdlc/tools stays at its old path under tools', () => {
+  it('[PDR-04] no suite that moved to ze-factory/support stays at its old path under tools', () => {
     const left = MOVED_SUITES.filter((suite) =>
       existsSync(path.join(REPOSITORY_ROOT, OLD_TESTS, `${suite}.spec.ts`)),
     );

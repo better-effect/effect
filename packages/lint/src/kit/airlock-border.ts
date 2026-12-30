@@ -13,6 +13,22 @@ export const PACKAGE_MANIFEST = 'package.json';
 export const AIRLOCK_DIRS_DESCRIPTION =
   'folders that are a border besides airlocks/ under the source root, relative to the lint working folder';
 
+export const BORDER_DOOR_OPTIONS_SCHEMA = Object.freeze({
+  type: 'object',
+  properties: Object.freeze({
+    airlockDirs: Object.freeze({
+      type: 'array',
+      items: Object.freeze({ type: 'string', minLength: 1 } as const),
+      description: AIRLOCK_DIRS_DESCRIPTION,
+    } as const),
+    airlockModules: Object.freeze({
+      type: 'array',
+      items: Object.freeze({ type: 'string', minLength: 1 } as const),
+    } as const),
+  }),
+  additionalProperties: false,
+} as const);
+
 const WILDCARD = Object.freeze(/[*?[{]/);
 
 export interface Border {
@@ -60,7 +76,7 @@ export function borderReport(
   outsideId: string,
 ): { readonly messageId: string; readonly data: Record<string, string> } {
   return border.unreadable === undefined
-    ? { messageId: outsideId, data: { borders: border.borders.join(', ') } }
+    ? { messageId: outsideId, data: { borders: [...new Set(border.borders)].join(', ') } }
     : { messageId: 'borderConfigUnreadable', data: { ...border.unreadable } };
 }
 

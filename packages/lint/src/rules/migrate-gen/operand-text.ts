@@ -1,12 +1,13 @@
-import { asNode, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { commentFreeText } from '../../kit/comment-free-text.ts';
 import type { SourceCode } from '@oxlint/plugins';
 
 function memberTypeText(source: SourceCode, node: unknown): string | undefined {
   if (!isRecord(node)) return undefined;
   const annotation = node['typeAnnotation'];
   const inner = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
-  return isRecord(inner) ? source.getText(asNode(inner)) : undefined;
+  return isRecord(inner) ? commentFreeText(source, rangeOf(inner)) : undefined;
 }
 
 function typeLiteralArgument(inner: unknown): NodeRecord | undefined {

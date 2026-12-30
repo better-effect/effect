@@ -13,6 +13,7 @@ import {
   expectBytes,
   failing,
   failureLine,
+  changeDetail,
   head,
   idle,
   lateFiles,
@@ -56,14 +57,14 @@ describe('check --fix: progress is counted alike on both sides', () => {
       act: idle,
       hooks: () => ({ check: fewerInCheckout }),
     });
-    expect(outcome.lines).toContain(noProgressLine(1));
+    expect(outcome.lines).toContain(noProgressLine(1, [2, 2]));
     expect([requests.length, head(dir), status(dir)]).toStrictEqual([1, base, '']);
   });
 
   it('[AG-34] a batch that does not lower the live count is rolled back', async () => {
     const hooks = (root: string) => ({ check: staleLiveCheck(root) });
     const { dir, base, requests, outcome } = await drive({ files: FILES, hooks });
-    expect(outcome.lines).toContain(noProgressLine(1));
+    expect(outcome.lines).toContain(noProgressLine(1, [1, 1], [lateName(1)]));
     expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toStrictEqual([
       1,
       1,
@@ -80,7 +81,10 @@ describe('check --fix: progress is counted alike on both sides', () => {
       ports: atGit('update-ref', passing, failing),
     });
     expect(outcome.lines).toContain(
-      failureLine('batch 1 made no progress and is still committed', 'see git log'),
+      failureLine(
+        'batch 1 made no progress and is still committed',
+        `see git log; ${changeDetail([1, 1], [lateName(1)])}`,
+      ),
     );
     expect(subjects(dir)).toStrictEqual(['base', SUBJECT]);
     await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });

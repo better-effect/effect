@@ -1,8 +1,9 @@
 import { ok } from 'node:assert/strict';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicApi } from '../lint-api-types.ts';
 import {
   NO_DUPLICATE_CONCEPT_RULE,
   isShapeCandidate,
@@ -10,8 +11,11 @@ import {
   publicExports,
 } from '../lint-api/no-duplicate-concept.ts';
 import type { PublicExport } from '../lint-api/no-duplicate-concept.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import type { FixturePackage } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 import { CHECK_TIMEOUT_MS, check, lines } from './support/lint-api-mirrors-tag.ts';
@@ -643,4 +647,10 @@ describe('lint:api/no-duplicate-concept', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it('[NDC-14] a constant set to notImplemented, the RED form of a function, is no second name for it', () => {
+    const stub = 'export function notImplemented(): never { throw new Error(); }';
+    const load = 'export const load: () => string = notImplemented;';
+    expect(check(createFixtureRoot({ alpha: pkg([stub, load]) }), noDuplicateConcept)).toEqual([]);
+  });
 });

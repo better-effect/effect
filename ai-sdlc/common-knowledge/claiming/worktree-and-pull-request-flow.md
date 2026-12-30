@@ -1,12 +1,10 @@
 # Worktree and pull request flow
 
-1. <action>vcs:add-worktree</action> (RED creates the branch through the claim first, and later stages check it out).
-2. In the worktree: first read what this repository needs there (`ai-sdlc/repository/knowledge/checks.md`). Then <action>build:install</action>, then <action>build:build-lint-plugin</action> (lint hosts load the built plugin), then <action>build:sync-website</action> (the website lint in the pre-push hook needs the generated `.astro` folder).
-3. Commit with explicit paths. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
-4. Preflight, then <action>vcs:push-branch</action>. Another session can push to `issue-<n>` during your claim, for example a merge of main. Before the push, fetch the branch. When it holds commits that you do not have, stop your push, merge the remote branch into your commits, run the gates again on the merged tree, and push without force.
-5. RED opens the PR as a draft ("open the draft pr"). GREEN marks it ready ("mark the pr ready"). A plan with no RED files: GREEN opens it ready ("open the pr without tests").
-6. After `VERDICT: APPROVED`: "approve code" or a removed step, then "queue a merge" or a removed step. The merge queue merges, or ejects ("return a pr that failed to merge").
-7. The agent removes its worktree after the merge (<action>vcs:remove-worktree</action>).
+The worker does the steps below. The runner does each other step of the flow: it makes, sets up and removes the worktree, runs the gates and pushes.
+
+1. The worker commits with explicit paths and with the hooks. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
+2. RED opens the PR as a draft ("open the draft pr"). GREEN marks it ready ("mark the pr ready"). A plan with no RED files: GREEN opens it ready ("open the pr without tests"). The worker asks for each one with an effect. The runner does it.
+3. After `VERDICT: APPROVED`: "approve code" or a removed step, then "queue a merge" or a removed step. The merge queue merges, or ejects ("return a pr that failed to merge").
 
 Gate inputs under `ai-plans/`:
 
@@ -17,5 +15,6 @@ Gate inputs under `ai-plans/`:
 
 - `ai-sdlc/setup/vcs.md`
 - `ai-sdlc/repository/setup/build.md`
+- `ai-sdlc/setup/tracker.md`
 
 </setup>

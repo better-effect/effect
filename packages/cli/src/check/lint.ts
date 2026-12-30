@@ -1,17 +1,19 @@
-import { relative, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { toRelative } from '../codemod-rules.ts';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { detectPresets, mergedLevels } from './presets.ts';
+import { detectPresets, mergedLevels, mergedOptions } from './presets.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
-const NAMESPACE = 'be';
+const NAMESPACE = '@better-effect';
 
-export const FINDING_PREFIX = '@better-effect/';
+export const FINDING_PREFIX = `${NAMESPACE}/`;
 
 export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
   'no-effect-import',
@@ -40,11 +42,11 @@ export interface LintOutcome {
   readonly filesWithEffect: number;
 }
 
-function toRelative(cwd: string, absolute: string): string {
-  return relative(cwd, absolute).split(sep).join('/');
-}
-
-function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
+function sourceRules(
+  plugin: ESLint.Plugin,
+  presets: readonly CheckPreset[],
+  airlockFolder?: string,
+): Linter.RulesRecord {
   const available = Object.keys(plugin.rules ?? {});
   const fromPreset = [...mergedLevels({ ...plugin }, presets)]
     .filter(([, level]) => level !== 'off')
@@ -52,20 +54,34 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
   const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
     (name) => !name.startsWith(CODEMOD_PREFIX),
   );
+  const options = mergedOptions({ ...plugin }, presets);
   const rules: Linter.RulesRecord = {};
   for (const name of wanted) {
-    if (available.includes(name)) rules[`${NAMESPACE}/${name}`] = 'error';
+    if (!available.includes(name)) continue;
+    const configured = options.get(name) ?? [];
+    const args =
+      (name === 'airlock-at-edges' || name === 'fallible-returns-result') &&
+      airlockFolder !== undefined
+        ? (() => {
+            const first = configured[0];
+            const prior =
+              isRecord(first) && isArray(first['airlockDirs'])
+                ? first['airlockDirs'].filter((item): item is string => typeof item === 'string')
+                : [];
+            return [
+              { ...(isRecord(first) ? first : {}), airlockDirs: [...prior, airlockFolder] },
+              ...configured.slice(1),
+            ];
+          })()
+        : configured;
+    rules[`${NAMESPACE}/${name}`] = ['error', ...args];
   }
   return rules;
 }
 
 export async function lintedRules(presets: readonly CheckPreset[]): Promise<ReadonlySet<string>> {
   const plugin = await loadDefaultPlugin();
-  return new Set(
-    Object.keys(sourceRules(plugin, presets)).map(
-      (id) => `${FINDING_PREFIX}${id.slice(NAMESPACE.length + 1)}`,
-    ),
-  );
+  return new Set(Object.keys(sourceRules(plugin, presets)));
 }
 
 function fatalEntry(
@@ -87,8 +103,7 @@ function fatalEntry(
 }
 
 function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string): CheckFinding {
-  const name = ruleId.startsWith(`${NAMESPACE}/`) ? ruleId.slice(NAMESPACE.length + 1) : ruleId;
-  return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
+  return { rule: ruleId, file, line: message.line, message: message.message };
 }
 
 async function sourceLinter(
@@ -96,9 +111,10 @@ async function sourceLinter(
   fix: boolean,
   scoped: boolean,
   presets: readonly CheckPreset[],
+  airlockFolder?: string,
 ): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
-  const rules = sourceRules(plugin, presets);
+  const rules = sourceRules(plugin, presets, airlockFolder);
   return new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -106,6 +122,7 @@ async function sourceLinter(
     errorOnUnmatchedPattern: !scoped,
     overrideConfig: [
       { ignores: [...IGNORED] },
+      { linterOptions: { reportUnusedDisableDirectives: 'off' } },
       {
         files: [SOURCE_GLOB],
         plugins: { [NAMESPACE]: plugin },
@@ -170,8 +187,10 @@ export const lintFixes = (
 export async function lintSources(
   cwd: string,
   presets: readonly CheckPreset[],
+  airlockFolder?: string,
 ): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false, false, presets);
+  const eslint = await sourceLinter(cwd, false, false, presets, airlockFolder);
+  const linted = await lintedRules(presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -184,7 +203,7 @@ export async function lintSources(
         (warning ? warnings : findings).push(entry);
         continue;
       }
-      if (message.ruleId === null) continue;
+      if (message.ruleId === null || !linted.has(message.ruleId)) continue;
       withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }

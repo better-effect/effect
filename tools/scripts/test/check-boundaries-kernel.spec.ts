@@ -8,13 +8,14 @@ import type {
   WorkspaceGraph,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const KERNEL_PACKAGE = '@better-effect/kernel';
+const SCHEMA_PACKAGE = '@better-effect/schema';
 const WORKSPACE_RANGE = 'workspace:*';
 const MANIFEST_SECTIONS: readonly string[] = [
   'dependencies',
@@ -28,8 +29,8 @@ function field(value: unknown, key: string): unknown {
 }
 
 async function readJSON(file: string): Promise<unknown> {
-  const text = valueOf(await readText(path.join(ROOT, file), file));
-  return valueOf(await parseJson(text, file));
+  const text = assertOk(await readText(path.join(ROOT, file), file));
+  return assertOk(await parseJson(text, file));
 }
 
 function tagsOf(value: unknown): readonly string[] {
@@ -67,7 +68,7 @@ async function loadProjects(): Promise<void> {
 
 beforeAll(async () => {
   await loadProjects();
-  RULES.push(...valueOf(parseRules(await readJSON('tools/scripts/boundaries.json'))));
+  RULES.push(...assertOk(parseRules(await readJSON('tools/scripts/boundaries.json'))));
 });
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
@@ -106,6 +107,13 @@ const KERNEL_AS_DEV_DEPENDENCY = {
 
 const KERNEL_AS_RUNTIME_DEPENDENCY = {
   dependencies: WORKSPACE_RANGE,
+  devDependencies: undefined,
+  peerDependencies: undefined,
+  optionalDependencies: undefined,
+};
+
+const KERNEL_AS_LIBRARY_DEPENDENCY = {
+  dependencies: 'workspace:^',
   devDependencies: undefined,
   peerDependencies: undefined,
   optionalDependencies: undefined,
@@ -166,8 +174,8 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(acceptedOf(edges)).toStrictEqual([]);
   });
 
-  it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', async () => {
-    const files = ['package.json', 'packages/wire/package.json', 'packages/schema/package.json'];
+  it('[BK-07] [regression] schema and the root manifest list the kernel only as a workspace development dependency', async () => {
+    const files = ['package.json', 'packages/schema/package.json'];
     const entries = await Promise.all(
       files.map(async (file) => [file, await kernelEntries(file)] as const),
     );
@@ -176,11 +184,11 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
+  it('[BK-08] [regression] cache and cli, whose src imports the kernel, list it only as a runtime dependency @DL-293', async () => {
     expect({
       cache: await kernelEntries('packages/cache/package.json'),
       cli: await kernelEntries('packages/cli/package.json'),
-    }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
+    }).toStrictEqual({ cache: KERNEL_AS_LIBRARY_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
@@ -200,5 +208,29 @@ describe('check-boundaries with the shipped rules and every project of the repos
       }),
     );
     expect(Object.fromEntries(referenced)).toStrictEqual({ cache: true, cli: true, lint: true });
+  });
+
+  it('[BK-11] wire, whose src imports the kernel, lists it only as a runtime dependency @DL-293', async () => {
+    expect(await kernelEntries('packages/wire/package.json')).toStrictEqual(
+      KERNEL_AS_LIBRARY_DEPENDENCY,
+    );
+  });
+
+  it('[BK-12] [regression] config may depend on schema @DL-433', () => {
+    expect(refusedOf([['config', 'schema']])).toStrictEqual([]);
+  });
+
+  it('[BK-13] [regression] config is the only package project whose manifest names schema @DL-433', async () => {
+    const packages = [...PROJECTS.values()].filter(({ tags }) => tags.includes('type:package'));
+    const naming = await Promise.all(
+      packages.map(async ({ name, root }) => {
+        const manifest = await readJSON(`${root}/package.json`);
+        const named = MANIFEST_SECTIONS.some(
+          (section) => field(field(manifest, section), SCHEMA_PACKAGE) !== undefined,
+        );
+        return named ? [name] : [];
+      }),
+    );
+    expect(naming.flat()).toStrictEqual(['config']);
   });
 });
