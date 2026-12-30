@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ResultFile, WorkState } from '@better-effect/zf-model';
-import { checkSequence, tableOf } from '../src/transitions.ts';
+import { tableOf } from '@better-effect/zf-process-rules';
+import { checkSequence } from '../src/transitions.ts';
 
 type Outcome = Pick<ResultFile, 'outcome' | 'releaseReason'>;
 
@@ -22,12 +23,13 @@ function messages(
   );
 }
 
-describe('the label wait:owner needs a question: unit tests generated from this BDD description: Given the result of a model, When it adds wait:owner to its own issue, Then a comment that asks the person stands before the label (WAO-01 and WAO-02), a label of another issue and a label that an earlier round added are left alone (WAO-03), a comment after the label does not count, because the label could land alone (WAO-04), a question that is open already is named in a needs-a-person comment (WAO-05), and a system change goes to a person with the owner merge comment (WAO-06)', () => {
-  it('[WAO-01] the label alone, as in the run of #2861, is a problem that says what to do when the number cannot be read (invalid)', () => {
+describe('the label wait:owner needs a question: unit tests generated from this BDD description: Given the result of a model, When it adds wait:owner to its own issue, Then a comment that asks the person stands before the label (WAO-01 and WAO-02), a label of another issue and a label that an earlier round added are left alone (WAO-03), a comment after the label does not count, because the label could land alone (WAO-04), a question that is open already is named in a needs-a-person comment (WAO-05), a system change goes to a person with the owner merge comment (WAO-06), and the own issue named by its number is checked too (WAO-07)', () => {
+  it('[WAO-01] the label alone, as in the run of #2861, is a problem that says how to ask and how to end for a fault of the machine (invalid)', () => {
     const [first = '', ...rest] = messages([wait]);
     expect(rest).toStrictEqual([]);
     expect(first).toContain('/effects/0 add-label wait:owner needs a comment before it');
-    expect(first).toContain('next-question.json');
+    expect(first).toContain('write the id as Q<n>');
+    expect(first).toContain('a cause that starts with environment:');
     expect(messages([comment('none'), wait])).toHaveLength(1);
   });
 
@@ -63,5 +65,19 @@ describe('the label wait:owner needs a question: unit tests generated from this 
     const waiting: Outcome = { outcome: 'handed-off', releaseReason: 'waiting' };
     expect(messages([comment('ready-for-owner-merge'), wait], 'merge', waiting)).toStrictEqual([]);
     expect(messages([wait], 'merge')).toHaveLength(1);
+  });
+
+  it('[WAO-07] the own issue named by its number is checked too, and a question on an issue that the result files does not count (valid, invalid)', () => {
+    const numbered: ResultEffect = { kind: 'add-label', label: 'wait:owner', issue: 3905 };
+    const elsewhere: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'question',
+      bodyFile: 'bodies/0.md',
+      issue: { fromEffect: 'f1' },
+    };
+    expect(messages([numbered])).toHaveLength(1);
+    expect(messages([comment('question'), numbered])).toStrictEqual([]);
+    expect(messages([elsewhere, wait])).toHaveLength(1);
   });
 });
