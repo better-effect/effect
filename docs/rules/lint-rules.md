@@ -491,6 +491,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Rewrite the check into `retryIf` on the value
 - This schedule has no `retry` counterpart yet
   - Fix: Write `times` and `delay` in the retry options by hand; see `#retry`
+- The predicate `{{predicate}}` cannot be read as a choice between error classes, and a wrong guess could stop a retry that is needed
+  - Fix: Give the failures that are safe to retry a class of their own by hand, and name it, as in `retryOnError: ['Unavailable']`; see `#retry`
 - This duration is not a constant
   - Fix: Pass the number of milliseconds as `delay`, computed by hand; see `#retry`
 

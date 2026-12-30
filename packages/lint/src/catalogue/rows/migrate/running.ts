@@ -149,6 +149,10 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This schedule has no `retry` counterpart yet',
           'Write `times` and `delay` in the retry options by hand; see `#retry`',
         ],
+        fallbackPredicate: [
+          'The predicate `{{predicate}}` cannot be read as a choice between error classes, and a wrong guess could stop a retry that is needed',
+          "Give the failures that are safe to retry a class of their own by hand, and name it, as in `retryOnError: ['Unavailable']`; see `#retry`",
+        ],
         fallbackDuration: [
           'This duration is not a constant',
           'Pass the number of milliseconds as `delay`, computed by hand; see `#retry`',

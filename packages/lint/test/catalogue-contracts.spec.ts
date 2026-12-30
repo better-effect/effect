@@ -113,6 +113,7 @@ describe('catalogue H7 texts', () => {
       'autoRetry',
       'autoRetryIdempotent',
       'fallbackDuration',
+      'fallbackPredicate',
       'fallbackSchedule',
       'retryOnValue',
       'suggestRetryOnValue',
