@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-5@20261230T040231Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "implement-a-change",
+  "summary": "Files record 9 of #2812 with the G02 comment and posts group table batch 66. G11 is the only open row, so #2812 now depends on #5421.",
+  "cause": "G11 is the only open group: the body of #5421 does not name the full pnpm check (criterion 7). The plan says to wait for the closure of #5421 through a dependency.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record9",
+      "title": "Research record 9 of #2812: G02",
+      "bodyFile": "bodies/record-9.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-66.md"
+    },
+    {
+      "kind": "add-dependency",
+      "blocker": 5421
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
