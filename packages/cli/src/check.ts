@@ -36,13 +36,14 @@ import {
   agentNameOf,
   dogfoodLine,
   runFixSteps,
-  scopeFixes,
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
+import { airlockPlacementOf } from './init/placement.ts';
+import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
@@ -145,7 +146,8 @@ export const checkWithLookup = (
     const effectFiles = await ctx.use(filesImportingEffect(project.cwd, lintable, ports));
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
-    const source = await lintSources(project.cwd, presets);
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
+    const source = await lintSources(project.cwd, presets, lintAirlockFolder(placement));
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
@@ -464,8 +466,12 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
-async function realAirlocksDir(cwd: string, ports: Ports): Promise<string> {
-  const path = join(cwd, AIRLOCK_DIR);
+function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
+  return placement.kind === 'library' ? placement.folder : undefined;
+}
+
+async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
+  const path = join(cwd, folder);
   if (!(await ports.fs.exists(path))) return path;
   return (await ports.fs.realpath?.(path)) ?? path;
 }
@@ -478,10 +484,18 @@ const applyFixes = (
   scope: readonly string[],
 ) =>
   op('applyFixes')(async (ctx): Promise<StepOne> => {
+    const placement = await ctx.use(airlockPlacementOf(project, ports));
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const held = holdAirlocks(collected, await realAirlocksDir(project.cwd, ports));
+    const held = holdAirlocks(
+      collected,
+      await realAirlocksDir(project.cwd, placement.folder, ports),
+      placement.moduleFolder,
+      placement.folder === AIRLOCK_DIR
+        ? undefined
+        : await realAirlocksDir(project.cwd, AIRLOCK_DIR, ports),
+    );
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
     const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];

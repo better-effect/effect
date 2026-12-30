@@ -3,7 +3,7 @@ import {
   createFixtureRoot,
   removeFixtureRoots,
 } from '@better-effect/tools-test-support/lint-api-root';
-import { API_RULES } from '../../../../tools/scripts/lint-api.ts';
+import { API_RULES } from '../../../../tools/scripts/lint-api-model.ts';
 import { reportOk } from '../../../../tools/scripts/test/support/lint-api-entries.ts';
 import { SOURCES } from '../../../../tools/scripts/test/support/lint-api-sources.ts';
 

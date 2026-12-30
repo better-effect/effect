@@ -1,7 +1,7 @@
 import type { ImportStyle } from '../types.ts';
 
 export interface PackageImport {
-  readonly from: 'core' | 'wire';
+  readonly from: 'core' | 'wire' | 'sync';
   readonly values?: readonly string[];
   readonly types?: readonly string[];
 }

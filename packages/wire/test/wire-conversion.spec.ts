@@ -2,7 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { deferred, flushAll } from './support/async.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf } from './support/outcomes.ts';
+import { assertOk } from '../../kernel/test/support/outcomes.ts';
 import { tolerate } from './support/provisional-log.ts';
 import { acquire } from './support/resources.ts';
 
@@ -94,7 +95,7 @@ describe('wire/conversion', () => {
         return acquire(log, 'a');
       },
     });
-    valueOf(await run(app));
+    assertOk(await run(app));
     expect(seen[0]?.aborted).toBe(false);
     await app[Symbol.asyncDispose]();
     expect(log).toEqual(['acquire a', 'release a']);

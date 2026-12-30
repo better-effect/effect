@@ -607,7 +607,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'src/migrated/event-log.ts' | 'src/migrated/bun-sqlite.ts' | 'src/migrated/entity-registry.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/mssql.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {
@@ -939,12 +939,12 @@ export type ParsedCheckArgs = Result<CheckOptions, string>;
 
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
-    readonly ok: true;
+    readonly kind: 'ok';
     readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
         readonly polishHarness?: 'auto' | HarnessName;
     };
 } | {
-    readonly ok: false;
+    readonly kind: 'invalid';
     readonly message: string;
 };
 
@@ -1626,6 +1626,10 @@ export interface UpgradeRecord {
 
 // @public (undocumented)
 export interface UpgradeStages {
+    // Warning: (ae-forgotten-export) The symbol "generateAppLayout" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly appLayout: Promised<typeof generateAppLayout>;
     // (undocumented)
     readonly applyDependencies: Promised<typeof applyDependencies>;
     // (undocumented)

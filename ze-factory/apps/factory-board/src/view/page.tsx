@@ -1,3 +1,4 @@
+import { Architecture } from './architecture.tsx';
 import type { ReactNode } from 'react';
 import { itemPage } from './item.tsx';
 import { journey } from './journey.tsx';
@@ -124,6 +125,7 @@ const groups: readonly (readonly [string, readonly TabName[]])[] = Object.freeze
     'Activity',
     Object.freeze(['runs', 'events', 'analytics', 'diagnostics'] as const),
   ] as const),
+  Object.freeze(['Architecture', Object.freeze(['architecture'] as const)] as const),
   Object.freeze(['How it works', Object.freeze(['how-it-works', 'concepts'] as const)] as const),
 ]);
 const TABS: readonly TabSpec[] = Object.freeze([
@@ -145,6 +147,7 @@ const TABS: readonly TabSpec[] = Object.freeze([
   Object.freeze({ tab: 'analytics', href: '#/analytics', label: 'Analytics' }),
   Object.freeze({ tab: 'diagnostics', href: '#/diagnostics', label: 'Diagnostics' }),
   Object.freeze({ tab: 'concepts', href: '#/concepts', label: 'Glossary' }),
+  Object.freeze({ tab: 'architecture', href: '#/architecture', label: 'Factory startup' }),
   Object.freeze({ tab: 'director', href: '#/director', label: 'Director' }),
 ]);
 const BADGE_TITLES: Readonly<Partial<Record<TabName, string>>> = Object.freeze({
@@ -394,6 +397,7 @@ const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
     </>
   ),
   journey: (_state, now, view, ws): ReactNode => itemPage(view, ws, now),
+  architecture: () => <Architecture />,
   concepts: glossary,
   'how-it-works': (state, _now, view, ws): ReactNode => learn(state, view, ws),
   director: (state, now, _view, ws): ReactNode => directorPage(state, ws, now),

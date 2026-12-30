@@ -30,13 +30,6 @@ const SPAWN_TIMEOUT_MS = 30_000;
 const REPOSITORY_TIMEOUT_MS = 120_000;
 const USAGE = 'usage: pnpm release:check (no arguments)';
 const SETUP_FAILURE = /^tested-reuse: .+; nothing was checked$/;
-const UNTESTED_RECIPES: readonly string[] = [
-  'airlocks/lambda.ts',
-  'airlocks/unknown.ts',
-  'src/migrated/duration.ts',
-  'src/migrated/flip.ts',
-  'src/migrated/log.ts',
-];
 
 const FORMS_SPEC = [
   "import { describe, it } from '@rstest/core';",
@@ -343,7 +336,7 @@ describe('tested-reuse runner', () => {
   });
 
   it(
-    '[TR-13] [regression] the repository state of the cli and sync packages is reported as it is',
+    '[TR-13] the repository state of the cli and sync packages is reported as it is',
     { timeout: REPOSITORY_TIMEOUT_MS },
     async () => {
       const disk = diskReader(REPO_ROOT);
@@ -355,8 +348,8 @@ describe('tested-reuse runner', () => {
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(16);
-      expect([...report.problems].toSorted()).toEqual(UNTESTED_RECIPES.map(noTitleFor).toSorted());
+      expect(report.recipes).toBe(19);
+      expect(report.problems).toEqual([]);
     },
   );
 });

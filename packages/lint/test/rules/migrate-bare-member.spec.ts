@@ -13,6 +13,9 @@ const FALLBACK = 'migrate-imports/fallbackMember';
 const CALLABLE = 'migrate-imports/fallbackBareMember';
 const READ_WITHOUT_CALL: ReadonlySet<string> = new Set([
   'Clock.currentTimeMillis',
+  'Random.next',
+  'Random.nextBoolean',
+  'Random.nextInt',
   'Duration.zero',
   'Schema.String',
   'Option.some',
@@ -123,7 +126,7 @@ it(
 );
 
 it(
-  '[BMU-02] [regression] a bare member that its owner rewrites keeps its one owner report',
+  '[BMU-02] a bare member that its owner rewrites keeps its one owner report',
   () => {
     expect(ownerRows).toHaveLength(READ_WITHOUT_CALL.size);
     expect(unexpected(ownerRows, BARE_FORMS, asMember, onlyOwner)).toStrictEqual({});
@@ -402,6 +405,8 @@ const TWO_ARGUMENTS: ReadonlySet<string> = new Set([
   'Layer.provide',
   'Layer.provideMerge',
   'Layer.merge',
+  'Random.nextBetween',
+  'Random.nextIntBetween',
   'Function.pipe',
 ]);
 const THREE_ARGUMENTS: ReadonlySet<string> = new Set([

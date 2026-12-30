@@ -1,6 +1,7 @@
 import type { ReleaseReason, ResultEffect, ResultFile, WorkState } from '@better-effect/zf-model';
 import { ALWAYS_MARKERS } from '@better-effect/zf-process-rules';
 import type { RowRule, TransitionTable } from '@better-effect/zf-process-rules';
+import { WAIT_LABEL } from '@better-effect/zf-work-order';
 import type { ResultProblem } from '@better-effect/zf-work-order';
 import { planGapHandoff } from './plan-gap-handoff.ts';
 
@@ -180,6 +181,29 @@ function stayProblems(
   });
 }
 
+const ASKING: readonly string[] = Object.freeze([
+  'question',
+  'needs-a-person',
+  'models-disagree',
+  'ready-for-owner-merge',
+]);
+const WAIT_WHY =
+  'add-label wait:owner needs a comment before it that asks the person, with the marker question, needs-a-person, models-disagree or ready-for-owner-merge. With no such comment nobody knows what to answer. When the question is open already, name it and its issue in a needs-a-person comment and do not ask it again. In a new question, write the id as Q<n>: the runner puts in the number. When the machine or its network is the cause, end as blocked with a cause that starts with environment: and add no label';
+
+function waitProblems(effects: readonly ResultEffect[], done: number): readonly ResultProblem[] {
+  return effects.flatMap((effect, index) => {
+    const waits =
+      index >= done &&
+      effect.kind === 'add-label' &&
+      effect.label === WAIT_LABEL &&
+      typeof effect.issue !== 'object';
+    const asked = comments(effects.slice(0, index)).some(
+      (each) => typeof each.effect.issue !== 'object' && ASKING.includes(each.effect.marker),
+    );
+    return waits && !asked ? [problem(`/effects/${String(index)}`, WAIT_WHY)] : [];
+  });
+}
+
 export function outcomeProblems(
   effects: readonly ResultEffect[],
   t: TransitionTable,
@@ -194,5 +218,6 @@ export function outcomeProblems(
     ...movesOf(effects, state, t),
     ...handsOnProblems(effects, r, state, t),
     ...stayProblems(effects, r, state, t),
+    ...waitProblems(effects, done),
   ];
 }

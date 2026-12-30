@@ -9,6 +9,10 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": [
+        { "projects": ["core"], "target": "build" },
+        { "projects": ["packages/*"], "target": "build" }
+      ],
       "inputs": [
         "default",
         "^production",
@@ -24,6 +28,15 @@
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"
+      }
+    },
+    "catalogue-tables": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/repo-checks/src/catalogue-tables.ts",
+        "cwd": "{workspaceRoot}"
       }
     },
     "lint": {

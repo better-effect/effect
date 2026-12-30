@@ -10,6 +10,16 @@ export interface Attributes {
 }
 
 export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'no-manual-cause': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    engine: 'L1',
+    presets: ['strict'],
+    status: 'built',
+    goal: 'The one value behind a failed `Result` is read with `causeOf` (#2727 Q1)',
+  },
   'kernel-boundary': {
     severity: 'error',
     needs: 'syntax',
@@ -27,6 +37,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
+  },
+  'no-settled-as-catch': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: '`Promise.allSettled` collects several results; it never stands in for a `catch` around one call (#2703)',
   },
   'no-unwrap-as-throw': {
     severity: 'error',
@@ -107,6 +126,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
+  },
+  'no-race-with-sleep': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['strict'],
+    goal: 'A race against an op that only sleeps is written as `timeout` (DL-465)',
   },
   'core-mcwa-only': {
     severity: 'error',
@@ -252,6 +280,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
+  'no-generic-airlock': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'An airlock wraps one named library call, not any callback of its caller',
   },
   'no-unchecked-path': {
     kind: 'enforce',

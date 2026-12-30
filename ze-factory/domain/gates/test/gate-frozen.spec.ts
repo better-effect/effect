@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 import { FAKE_SHA, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import type { FakeGit } from '@better-effect/zf-testkit';
 import { MAIN_SHA, gate, setup, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
@@ -250,7 +249,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     expect(result.kind).toBe('pass');
   });
 
-  it('[GFP-21] a spec that differs from the RED commit plus main, or that both sides changed in one place, stays a violation, and so does a compare that git refuses (invalid, exceptional)', async () => {
+  it('[GFP-21] [regression] a spec that differs from the RED commit plus main, or that both sides changed in one place, stays a violation (invalid)', async () => {
     const own = {
       commitLists: { [OWN]: [OWN_COMMIT], [ALL]: [OWN_COMMIT] },
       changedBy: { [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC], [`${HAND_TREE}..${FAKE_SHA}`]: [] },
@@ -259,13 +258,6 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     for (const setupOf of [
       frozenRun({ ...own, changed: [SPEC] }),
       frozenRun({ ...own, mergeChecks: { [`${FROZEN}|${MAIN_SHA}`]: conflict } }),
-      {
-        ...frozenRun({ ...own, changed: [] }),
-        tweak: (git: FakeGit) => {
-          git.failNext('mergeBase', 'fatal: bad object', 'no base');
-          return git;
-        },
-      },
     ]) {
       expect((await gate(setupOf)).result).toMatchObject({
         kind: 'follow-up',

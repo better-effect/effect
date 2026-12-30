@@ -7,6 +7,7 @@ One subpath per package.
 | Import path                          | Contents                         |
 | ------------------------------------ | -------------------------------- |
 | `@better-effect/kit/cache`           | `@better-effect/cache`           |
+| `@better-effect/kit/config`          | `@better-effect/config`          |
 | `@better-effect/kit/core`            | `@better-effect/core`            |
 | `@better-effect/kit/schedule`        | `@better-effect/schedule`        |
 | `@better-effect/kit/schema`          | `@better-effect/schema`          |

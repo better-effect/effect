@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import { hostRunProblems } from '../../scripts/lint-host-run.ts';
+import { hostRunProblems } from '@better-effect/tools-lint-rules/lint-host-run';
 import {
   CLEAN_RUN,
   FOLDERS,

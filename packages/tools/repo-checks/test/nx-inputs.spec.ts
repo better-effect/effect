@@ -123,6 +123,7 @@ describe('[nx-inputs] tools test group cache inputs', () => {
   });
 
   it('[nx-inputs] every group inputs list is well formed', () => {
+    expect(groupNames).not.toHaveLength(0);
     for (const name of groupNames) {
       const inputs = inputsOf(targets[name]) ?? [];
       expect(field(targets[name], 'cache')).not.toBe(false);
@@ -225,5 +226,20 @@ describe('[nx-inputs] tools test group cache inputs', () => {
   it('[nx-inputs] [regression] a named input that refers to itself does not loop', () => {
     expect(expandInputs(['a'], { a: ['x', 'a'] })).toStrictEqual(['x']);
     expect(expandInputs(['a'], { a: ['b'], b: ['a', 'y'] })).toStrictEqual(['y']);
+  });
+
+  it('[TCC941-01] tracing-channel build and test watch the shared config files', () => {
+    const tracing = readJSON('packages/tracing-channel/project.json');
+    const defaults = recordOf(readJSON('nx.json')['targetDefaults']);
+    const local = recordOf(tracing['targets']);
+    const names = { ...workspaceNamed, ...recordOf(tracing['namedInputs']) };
+    for (const target of ['build', 'test']) {
+      const raw = inputsOf(local[target]) ?? inputsOf(defaults[target]) ?? [];
+      const inputs = expandInputs(raw, names);
+      expect(inputs).toContain('{projectRoot}/**/*');
+      expect(watches(inputs, 'tools/rslib/lowered-using.json')).toBe(true);
+      expect(watches(inputs, 'tools/rslib/library.ts')).toBe(true);
+      expect(watches(inputs, 'tools/rstest/library.ts')).toBe(true);
+    }
   });
 });

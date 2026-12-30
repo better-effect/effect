@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { onAborted } from '../src/internal/context.ts';
+import { panic } from '../src/panic.ts';
+import { settleSync } from '../src/settle-sync.ts';
 import { abortController } from './support/abort-controller.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { spy } from './support/ops.ts';
@@ -60,6 +62,27 @@ describe('kernel/on-aborted', () => {
     const callback = spy(() => undefined);
     const stop = onAborted(undefined, callback.fn);
     stop();
+    expect(callback.calls).toHaveLength(0);
+  });
+
+  it('[KOA-06] a registration that throws removes its listener and passes the same error on @DL-191', () => {
+    const controller = abortController();
+    const { signal } = controller;
+    const error = new Error('no registration');
+    const original = signal.addEventListener.bind(signal);
+    Reflect.set(
+      signal,
+      'addEventListener',
+      (...args: Parameters<AbortSignal['addEventListener']>) => {
+        original(...args);
+        panic(error);
+      },
+    );
+    const callback = spy(() => undefined);
+    const settled = settleSync(() => onAborted(signal, callback.fn));
+    expect(settled.kind === 'defect' ? settled.defect : undefined).toBe(error);
+    expect(abortListenerCount(signal)).toBe(0);
+    controller.abort();
     expect(callback.calls).toHaveLength(0);
   });
 });
