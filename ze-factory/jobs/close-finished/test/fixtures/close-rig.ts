@@ -13,7 +13,7 @@ import { closeFinishedJob } from '../../src/job.ts';
 import { NEW_EVENT_BODY } from './event-issues.ts';
 
 export const MINUTE = 60_000;
-const HEAD = `8225d1c18${'0'.repeat(31)}`;
+export const HEAD = `8225d1c18${'0'.repeat(31)}`;
 export const iso = (ms: number) => new Date(ms).toISOString();
 export const title = (pr: number) =>
   `event: the workflow CI finishes on the current head of PR #${String(pr)}`;
@@ -130,7 +130,7 @@ export function rigOf(items: readonly Item[], over: Over = {}) {
   kit.board.issues = issues.map((issue) =>
     listedOf(issue, seed.comments?.[issue.number]?.length ?? 0),
   );
-  const ports = { ...kit.ports, tracker, git: fakeGit({ files }) };
+  const ports = { ...kit.ports, tracker, git: fakeGit({ files, remote: { 'origin/main': HEAD } }) };
   const pass = async () => {
     const plan = await value(closeFinishedJob.prepare(ports, kit.pass));
     return plan.kind === 'done' ? plan.summary : plan.kind;

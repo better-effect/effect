@@ -5,6 +5,7 @@ import {
   MINUTE,
   EVIDENCE,
   HAPPENED,
+  HEAD,
   RIGHT,
   SETTLED,
   closedNumbers,
@@ -153,5 +154,77 @@ describe('the close-finished job: unit tests generated from this BDD description
     const rig = rigOf([SETTLED], settledBy(comment(3, TRACE_486, iso(SAMPLE_TIME - 59 * MINUTE))));
     await rig.pass();
     expect(closedNumbers(rig)).toStrictEqual([[9, 'completed']]);
+  });
+
+  it('[CFB-35] the PR of the title is read and named, not the number of the issue (valid)', async () => {
+    const run = { name: 'CI', status: 'success', link: 'https://checks/70', runId: 70 };
+    const rig = rigOf([{ number: 12, title: title(70), body: NEW_EVENT_BODY }], {
+      pulls: [pullOf(12, { headSha: 'f'.repeat(40) }), pullOf(70, { checks: [run] })],
+    });
+    await rig.pass();
+    expect(
+      rig.tracker.calls.filter(({ method }) => method === 'pull').map(({ args }) => args),
+    ).toStrictEqual([[70]]);
+    expect(rig.tracker.commentsOf(12)[0]?.body).toContain(
+      `Happened: the workflow CI finished on head 8225d1c18 of PR #70 with \`success\`.\nHead: ${HEAD}\nCheck: https://checks/70`,
+    );
+    expect(closedNumbers(rig)).toStrictEqual([[12, 'completed']]);
+  });
+
+  it('[CFB-36] an event of a job and an event of a line on main close once, each with its own evidence (valid)', async () => {
+    const run = { name: 'Verdict', status: 'success', link: 'https://checks/71', runId: 71 };
+    const eventOf = (number: number, line: string) => ({
+      number,
+      title: `event: ${String(number)}`,
+      body: `${NEW_EVENT_BODY}\n\nEvent-check: ${line}`,
+    });
+    const rig = rigOf(
+      [
+        eventOf(13, 'ci-job-passed pr=70 head=8225d1c job=Verdict'),
+        eventOf(14, 'main-holds file=docs/a.md line=### Table'),
+      ],
+      {
+        pulls: [pullOf(70, { checks: [run] })],
+        files: { 'origin/main:docs/a.md': 'a\n### Table\n' },
+      },
+    );
+    await rig.pass();
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual(['postComment', 'closeIssue', 'postComment', 'closeIssue']);
+    expect(rig.tracker.commentsOf(13)[0]?.body).toContain('https://checks/71');
+    expect(rig.tracker.commentsOf(14)[0]?.body).toContain(
+      `Commit: ${HEAD}\nLine 2 of \`docs/a.md\``,
+    );
+  });
+
+  it('[CFB-37] each settled close says its own word, the link of the verdict and its reason, once (valid)', async () => {
+    const at = (minutes: number) => iso(SAMPLE_TIME - minutes * MINUTE);
+    const verdict = comment(5, 'VERDICT: APPROVED\nstage=plan-review', at(60));
+    const plan = comment(4, 'PLAN READY round=1 planner=a model=b', at(90));
+    const cases = [
+      [{ ...SETTLED }, settledBy(), 'Verified', 'completed'],
+      [
+        { ...SETTLED, body: 'Not needed: main has it.' },
+        { comments: { 9: [plan, verdict] } },
+        'Not needed',
+        'not planned',
+      ],
+    ] as const;
+    for (const [issue, over, word, reason] of cases) {
+      const rig = rigOf([issue], over);
+      const url = over.comments?.[9]?.find(({ body }) => body.startsWith('VERDICT'))?.url;
+      await rig.pass();
+      await rig.pass();
+      expect(writes(rig)).toStrictEqual(['postComment', 'closeIssue']);
+      expect(closedNumbers(rig)).toStrictEqual([[9, reason]]);
+      expect(rig.tracker.commentsOf(9).at(-1)?.body.split('\n')[0]).toBe(`${word}: ${String(url)}`);
+    }
+  });
+
+  it('[CFB-38] an issue that a person closed between the board and the write gets no comment (exceptional)', async () => {
+    const rig = rigOf(one);
+    await value(rig.tracker.closeIssue(1, 'not planned'));
+    await rig.pass();
+    expect(writes(rig)).toStrictEqual(['closeIssue']);
   });
 });
