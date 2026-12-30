@@ -13,6 +13,7 @@ import {
   cleanupProjects,
   makeProject,
   projectInfo,
+  quietTscPorts,
   realPorts,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
@@ -129,7 +130,7 @@ async function printed(
   args: readonly string[],
 ): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
-  return valueOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), quietTscPorts));
 }
 
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
@@ -343,11 +344,11 @@ describe('check notes', () => {
       const project = await projectInfo(dir);
       const result = await valueOfOp(check(project, OPTIONS, realPorts));
       expect(result.notes).toHaveLength(2);
-      const json = await valueOfOp(runCheckCommand(['--format=json'], project, realPorts));
+      const json = await valueOfOp(runCheckCommand(['--format=json'], project, quietTscPorts));
       expect(json.lines).toStrictEqual([
         JSON.stringify({ presets: result.presets, findings: result.findings }),
       ]);
-      const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, realPorts));
+      const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, quietTscPorts));
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
       expect(agent.lines).toStrictEqual(plain.lines);
       expect(agent.exitCode).toBe(plain.exitCode);

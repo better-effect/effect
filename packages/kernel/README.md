@@ -66,6 +66,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/fake-clock.ts`            | `abortableWait`    | `new Promise`           | 1     | c      | a virtual sleep is a promise woken by the fake timer queue or by the next settle turn                     |
 | `src/fake-clock.ts`            | `onNextSettle`     | `.addEventListener`     | 1     | c      | starts the settle turn on a message channel when the runtime has no setImmediate                          |
 | `src/fake-clock.ts`            | `settle`           | `new Promise`           | 1     | c      | waits for one host turn so woken sleepers can run before advance returns                                  |
+| `src/internal/context.ts`      | `linkAbort`        | `AbortSignal.any`       | 1     | b      | follows the parent even if a listener stops its abort event and ignores events sent by hand               |
 | `src/internal/context.ts`      | `linkAbort`        | `.addEventListener`     | 1     | b      | forwards the parent abort to the child controller of the cancellation graph                               |
 | `src/internal/context.ts`      | `linkAbort`        | `.removeEventListener`  | 1     | b      | unlinks the child from its parent once the child is done                                                  |
 | `src/internal/context.ts`      | `onAborted`        | `.addEventListener`     | 1     | b      | keeps listening until the signal is really aborted, then runs the callback of another package             |

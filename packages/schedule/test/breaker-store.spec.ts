@@ -30,6 +30,7 @@ import {
 import { flush, scripted, succeed, throwNow } from './support/ops.ts';
 
 const STORE_LIMIT = 1000;
+const STORE_PAUSE = 5000;
 
 function seedRaw(map: Map<string, BreakerRecord>, raw: unknown): void {
   const wide: Map<string, unknown> = map;
@@ -163,7 +164,7 @@ describe('schedule/breaker over a store', () => {
     });
   });
 
-  it('[BRK-14] in an outage one call asks the store and the others do not wait', async () => {
+  it('[BRK-14] [regression] in an outage one call asks the store and the others do not wait', async () => {
     const clock = fakeClock();
     const shared = switchable();
     shared.turn('silent');
@@ -172,12 +173,13 @@ describe('schedule/breaker over a store', () => {
     await flush();
     await clock.advance(STORE_LIMIT);
     expect(await first).toBe('ok');
+    await clock.advance(STORE_PAUSE);
     const asking = call(target, clock);
     const seen = observe(asking);
     await flush();
     expect(await call(target, clock)).toBe('ok');
     expect(await call(target, clock)).toBe('ok');
-    expect(clock.now()).toBe(STORE_LIMIT);
+    expect(clock.now()).toBe(STORE_LIMIT + STORE_PAUSE);
     expect(seen()).toStrictEqual({ state: 'pending' });
     expect(shared.calls).toStrictEqual([
       { method: 'get', key: KEY },
