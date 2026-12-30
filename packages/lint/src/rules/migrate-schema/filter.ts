@@ -18,6 +18,8 @@ function literalText(text: string, node: unknown): string | undefined {
   return text.slice(start, end);
 }
 
+const SHORT_CIRCUIT = '||';
+
 interface Condition {
   readonly test: NodeRecord;
   readonly message: string;
@@ -41,7 +43,7 @@ function ternaryCondition(text: string, body: NodeRecord): Condition | undefined
 }
 
 function conditionAndMessage(text: string, body: NodeRecord): Condition | undefined {
-  if (body['type'] === 'LogicalExpression' && body['operator'] === '||') {
+  if (body['type'] === 'LogicalExpression' && body['operator'] === SHORT_CIRCUIT) {
     return orCondition(text, body);
   }
   return body['type'] === 'ConditionalExpression' ? ternaryCondition(text, body) : undefined;
@@ -80,7 +82,6 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'FunctionExpression',
   'FunctionDeclaration',
 ]);
-const SHORT_CIRCUIT = '||';
 
 function isMessage(node: unknown): boolean {
   if (!isRecord(node)) return false;
