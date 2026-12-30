@@ -55,6 +55,18 @@ export interface FakeRandomOptions {
     readonly seed: string | number;
 }
 
+// @public
+export interface TestAssertionError extends Error {
+    // (undocumented)
+    readonly actual: unknown;
+    // (undocumented)
+    readonly expected: unknown;
+    // (undocumented)
+    readonly name: 'AssertionError';
+    // (undocumented)
+    readonly operator: 'assertOk' | 'assertFailure';
+}
+
 // Warning: (ae-forgotten-export) The symbol "Unimplemented_base" needs to be exported by the entry point index.d.ts
 //
 // @public
