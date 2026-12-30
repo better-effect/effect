@@ -24,17 +24,17 @@ import { valueOfOp } from './support/op-value.ts';
 const FLAT: Script = { after: 10 };
 
 async function afterTwoFlat(third: Script) {
-  const f = fake({ initial: 10, scripts: [FLAT, FLAT, third] });
-  const outcome = await outcomeOf(ON, f);
-  expect(f.requests).toHaveLength(3);
+  const fixture = fake({ initial: 10, scripts: [FLAT, FLAT, third] });
+  const outcome = await outcomeOf(ON, fixture);
+  expect(fixture.requests).toHaveLength(3);
   expect(
-    outcome.result.rounds.slice(0, 2).map((r) => [r.findingsBefore, r.findingsAfter]),
+    outcome.result.rounds.slice(0, 2).map((round) => [round.findingsBefore, round.findingsAfter]),
   ).toStrictEqual([
     [10, 10],
     [10, 10],
   ]);
-  expect(f.discards).toHaveLength(3);
-  expect(f.commits).toStrictEqual([]);
+  expect(fixture.discards).toHaveLength(3);
+  expect(fixture.commits).toStrictEqual([]);
   return outcome;
 }
 
@@ -93,26 +93,26 @@ describe('[polish]', () => {
   });
 
   it('[PL-01] [DL-96] the loop has no round cap and runs until the findings reach zero', async () => {
-    const f = fake({ initial: 60, scripts: [], step: 5 });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 60, scripts: [], step: 5 });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     expect(result.rounds).toHaveLength(12);
-    expect(f.commits).toHaveLength(12);
+    expect(fixture.commits).toHaveLength(12);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-07] [DL-96] a round limit left in the options has no effect', async () => {
     const options = { ...ON, maxRounds: 2 };
-    const f = fake({ initial: 40, scripts: [], step: 5 });
-    const { result } = await outcomeOf(options, f);
+    const fixture = fake({ initial: 40, scripts: [], step: 5 });
+    const { result } = await outcomeOf(options, fixture);
     expect(result.rounds).toHaveLength(8);
-    expect(f.commits).toHaveLength(8);
+    expect(fixture.commits).toHaveLength(8);
     expect(result.stoppedBecause).toBe('zero-findings');
   });
 
   it('[PL-02] [DL-96] three rounds without progress end the loop, and each got the same batch', async () => {
-    const f = fake({ initial: 10, scripts: [FLAT, FLAT, FLAT] });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 10, scripts: [FLAT, FLAT, FLAT] });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     const flat = (round: number) => ({
       round,
       findingsBefore: 10,
@@ -120,57 +120,61 @@ describe('[polish]', () => {
       filesChanged: ['src/a.ts'],
     });
     expect(result.rounds).toStrictEqual([flat(1), flat(2), flat(3)]);
-    expect(f.requests.map((r) => r.batch)).toStrictEqual([
+    expect(fixture.requests.map((request) => request.batch)).toStrictEqual([
       'batch of 10',
       'batch of 10',
       'batch of 10',
     ]);
-    expect(f.discards).toHaveLength(3);
-    expect(f.commits).toStrictEqual([]);
+    expect(fixture.discards).toHaveLength(3);
+    expect(fixture.commits).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
   });
 
   it('[PL-03] [DL-96] a flat round is discarded and the loop goes on to a round that is committed', async () => {
-    const f = fake({ initial: 10, scripts: [FLAT, { after: 4 }], step: 4 });
-    const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toStrictEqual([
-      [10, 10],
-      [10, 4],
-      [4, 0],
-    ]);
-    expect(f.requests.map((r) => r.batch)).toStrictEqual([
+    const fixture = fake({ initial: 10, scripts: [FLAT, { after: 4 }], step: 4 });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
+    expect(result.rounds.map((round) => [round.findingsBefore, round.findingsAfter])).toStrictEqual(
+      [
+        [10, 10],
+        [10, 4],
+        [4, 0],
+      ],
+    );
+    expect(fixture.requests.map((request) => request.batch)).toStrictEqual([
       'batch of 10',
       'batch of 10',
       'batch of 4',
     ]);
-    expect(f.discards).toHaveLength(1);
-    expect(f.commits).toHaveLength(2);
+    expect(fixture.discards).toHaveLength(1);
+    expect(fixture.commits).toHaveLength(2);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-04] [DL-96] the count of rounds without progress starts again after progress', async () => {
     const scripts = [10, 10, 6, 6, 6, 0].map((after) => ({ after }));
-    const f = fake({ initial: 10, scripts });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 10, scripts });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     expect(result.rounds).toHaveLength(6);
-    expect(f.discards).toHaveLength(4);
-    expect(f.commits).toHaveLength(2);
+    expect(fixture.discards).toHaveLength(4);
+    expect(fixture.commits).toHaveLength(2);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-06] [DL-96] a round that raises the findings counts like a flat round', async () => {
-    const f = fake({ initial: 10, scripts: [{ after: 12 }, FLAT, { after: 12 }] });
-    const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toStrictEqual([
-      [10, 12],
-      [10, 10],
-      [10, 12],
-    ]);
-    expect(f.discards).toHaveLength(3);
-    expect(f.commits).toStrictEqual([]);
+    const fixture = fake({ initial: 10, scripts: [{ after: 12 }, FLAT, { after: 12 }] });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
+    expect(result.rounds.map((round) => [round.findingsBefore, round.findingsAfter])).toStrictEqual(
+      [
+        [10, 12],
+        [10, 10],
+        [10, 12],
+      ],
+    );
+    expect(fixture.discards).toHaveLength(3);
+    expect(fixture.commits).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
   });

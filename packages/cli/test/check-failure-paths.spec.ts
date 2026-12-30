@@ -240,21 +240,28 @@ describe('cli/check-failure-paths', () => {
   );
 
   it(
-    '[regression] a file whose first read failed is read again on the next request',
+    '[CF-1210-4] [regression] a file whose first read failed is read again on the next request',
     async () => {
+      let activeTarget: string | undefined;
+      let firstStatus: string | undefined;
+      let retryText: string | undefined;
       let reads = 0;
       const ports = withFs({
         readText: async (path) => {
-          if (!path.endsWith('b.ts')) return nodeFs.readText(path);
+          if (path !== activeTarget) return nodeFs.readText(path);
           reads += 1;
           return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
         },
       });
       const generator: FixGenerator = {
         id: 'again',
-        generate: async ({ read }) => {
-          await Promise.allSettled([read('src/b.ts')]);
-          return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
+        generate: async ({ cwd, read }) => {
+          activeTarget = join(cwd, 'src', 'b.ts');
+          const [first] = await Promise.allSettled([read('src/b.ts')]);
+          firstStatus = first.status;
+          retryText = await read('src/b.ts');
+          activeTarget = undefined;
+          return [{ file: 'src/b.ts', text: `${retryText ?? ''}// again\n` }];
         },
       };
 
@@ -263,6 +270,9 @@ describe('cli/check-failure-paths', () => {
         'src/b.ts': SOURCE,
       });
 
+      expect(firstStatus).toBe('rejected');
+      expect(reads).toBe(2);
+      expect(retryText).toBe(SOURCE);
       expect(outcome.lines).toContain('fixed: src/b.ts (again)');
     },
     PIPELINE_TEST_TIMEOUT_MS,

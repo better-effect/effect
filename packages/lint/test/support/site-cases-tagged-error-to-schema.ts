@@ -74,6 +74,18 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-time',
+    messageId: 'autoRandom',
+    code: "import { Random } from 'effect';\nrun(Random.nextIntBetween(1, 6));",
+    filename: 'src/sample.ts',
+  },
+  {
+    rule: 'migrate-time',
+    messageId: 'autoFakeRandom',
+    code: "import { Random } from 'effect';\nrun(Random.withSeed(program, 42), {});",
+    filename: 'src/sample.spec.ts',
+  },
+  {
+    rule: 'migrate-time',
     messageId: 'autoParseDuration',
     code: "import { Clock, Duration, Effect, Layer, TestClock } from 'effect';\nconst nap = Effect.sleep(`${n} seconds`);",
   },

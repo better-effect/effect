@@ -4,8 +4,10 @@ import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
+import { docPagesOf, renderPageList } from './changed-lint-pages.ts';
+import type { DocPage } from './doc-pages-model.ts';
 import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api.ts';
+import type { ApiEntry } from './lint-api-types.ts';
 import { entryExports } from './lint-api-symbols.ts';
 import type { EntryExport } from './lint-api-symbols.ts';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
@@ -390,12 +392,13 @@ function packageBlock(found: ManifestPackage): string {
   return lines.length === 0 ? head : `${head}\n\n${lines.join('\n')}`;
 }
 
-export function renderLlms(manifest: ApiManifest): string {
+export function renderLlms(manifest: ApiManifest, pages: readonly DocPage[] = []): string {
   const blocks = [
     `# ${LLMS_TITLE}`,
     `> ${LLMS_SUMMARY} Release ${manifest.release}.`,
     `Every package is published under \`@better-effect/*\` and shares one version. \`${MANIFEST_FILE}\` next to this file lists every export as JSON, with the value of each constant.`,
     ...manifest.packages.map((found) => packageBlock(found)),
+    ...(pages.length === 0 ? [] : [renderPageList(pages)]),
     `## Optional\n\n- [Migrating from Effect](${path.basename(MIGRATION_GUIDE)}): the upgrade and check commands, their exit codes and the migrate-from-effect rules`,
   ];
   return `${blocks.join('\n\n')}\n`;
@@ -460,10 +463,16 @@ function readGuide(root: string): Buffer {
     : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
+function listedPages(root: string, manifest: ApiManifest): readonly DocPage[] {
+  const folders = new Set(manifest.packages.map((found) => path.basename(found.name)));
+  return docPagesOf(root).filter((page) => folders.has(page.folder));
+}
+
 function generate(args: readonly string[], root: string): void {
   const out = parseOut(args);
   const manifest = buildManifest(root);
   const guide = readGuide(root);
+  const pages = listedPages(root, manifest);
   const folder = path.join(
     out === undefined ? path.join(root, DEFAULT_OUT_DIR) : path.resolve(out),
     manifest.release,
@@ -471,7 +480,7 @@ function generate(args: readonly string[], root: string): void {
   mkdirSync(folder, { recursive: true });
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
-    [LLMS_FILE, renderLlms(manifest)],
+    [LLMS_FILE, renderLlms(manifest, pages)],
     [NAME_TABLE_FILE, renderNameTable(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];

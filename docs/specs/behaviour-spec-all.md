@@ -1710,6 +1710,17 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 **B-FiberMap-coreconc02-08** (spec) Given four children under keys a..d that each sleep 1000 ms under `fakeClock`, when `tasks.whenEmpty(signal)` is awaited, then it is pending after 500 ms and resolves once all four finished at 1000 ms (map empty). — upstream: FiberMap#awaitEmpty; tests: FiberMap.test.ts:291
 
 
+#### @better-effect/sync taskMap.delete(key, reason?) (Q67)
+
+**B-FiberMap-coreconc02-09** (spec) Given uploads under a and b, when the caller deletes a with a reason, then the call returns true and only a receives that reason. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-10** (spec) Given an upload under a, when the caller deletes missing b, then the call returns false and leaves a running. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-11** (spec) Given an upload under a, when the caller deletes a without a reason, then the child receives the default AbortError. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+**B-FiberMap-coreconc02-12** (spec) Given a child with pending cleanup, when the caller deletes its key, then the call returns a boolean in the same turn before cleanup ends. — upstream: FiberMap#remove; tests: packages/sync/test/task-map-delete.spec.ts
+
+
 #### @better-effect/sync gate().pulse() (N-C09-03)
 
 **B-Latch-coreconc02-01** (spec) Given `g = gate({ open: false })` and a pending `g.wait(signal)`, when `g.pulse()` is called, then that wait resolves (after microtasks drain) and `g.isOpen` is still false; a wait started after the pulse stays pending. — upstream: Latch#release, Latch#await; tests: Latch.test.ts:11, Latch.test.ts:100
@@ -1925,7 +1936,7 @@ Totals: 62 spec, 42 open, 20 n/a (before pass 4: 61 / 43 / 20) rows; case covera
 
 #### @better-effect/wire deps / lazy handle dispose (re-entrant)
 
-**B-ManagedRuntime-coreconc02-04** (open) Assumed answer: given deps disposal triggered from an awkward place (inside an op that uses the deps, after or before its first await, or from a child it spawned; from a disposer of the same deps; from a factory still building, which also makes that build reject; from two handles whose disposers dispose each other; from a value shared by two handles), when it runs, then every call settles promptly (well under 500 ms in the test harness), each disposer runs exactly once, and an op that triggered disposal of its own deps still finishes with its value ('finished'): disposal never waits on the code that called it. — upstream: ManagedRuntime#ManagedRuntime; tests: ManagedRuntime.test.ts:74, ManagedRuntime.test.ts:90, ManagedRuntime.test.ts:110, ManagedRuntime.test.ts:128, ManagedRuntime.test.ts:262, ManagedRuntime.test.ts:286, ManagedRuntime.test.ts:312; differs: Upstream excludes the disposing fiber from the set it waits for; we have no fiber identity, so the rule is stated as 'no deadlock, exactly-once disposers'.; Q: Q-B-coreconc02-09
+**B-ManagedRuntime-coreconc02-04** (open) Assumed answer: given deps disposal triggered from an awkward place (inside an op that uses the deps, after or before its first await, or from a child it spawned; from a disposer of the same deps; from a factory still building, which also makes that build reject; from two handles whose disposers dispose each other; from a value shared by two handles), when it runs, then every call settles promptly (well under 500 ms in the test harness), each disposer runs exactly once, and an op that triggered disposal of its own deps still finishes with its value ('finished'): disposal never waits on the code that called it. One exception (#5476): a detached task that awaits the disposal of its own wiring waits for itself, so it starts the disposal and returns. — upstream: ManagedRuntime#ManagedRuntime; tests: ManagedRuntime.test.ts:74, ManagedRuntime.test.ts:90, ManagedRuntime.test.ts:110, ManagedRuntime.test.ts:128, ManagedRuntime.test.ts:262, ManagedRuntime.test.ts:286, ManagedRuntime.test.ts:312; differs: Upstream excludes the disposing fiber from the set it waits for; we have no fiber identity, so the rule is stated as 'no deadlock, exactly-once disposers'.; Q: Q-B-coreconc02-09
 
 
 #### @better-effect/wire deps [Symbol.asyncDispose] (idempotent)
@@ -2135,7 +2146,7 @@ Model used throughout: an `Op` is `(deps, ctx) => Promise<Result>`; `settle(op)`
 
 ### retry
 
-**B-Schedule-coreconc03-02** (spec) The policy function and the `onAttempt` hook receive `info` per decision: `attempt` is 1 for the first decision and 2 for the second (assumed 1-based, Q-C08-13), `elapsed` is milliseconds since the first run started on the run's clock (0, then 250 when the second decision comes 250 ms later under `fakeClock`), and `error` / `value` carry what the op produced; a policy that derives its delay from `info` (e.g. base 250 plus time since the previous decision) is called exactly once per decision with these values. — upstream: Schedule#tap, Schedule#Metadata, Schedule#InputMetadata, Schedule#modifyDelay, Schedule#addDelay; tests: Schedule.test.ts:106, Schedule.test.ts:146, Schedule.test.ts:187; differs: Upstream metadata also has `start`, `now`, `elapsedSincePrevious` and a schedule output; we keep `{ attempt, elapsed, error?, value? }` (a policy can keep its own previous-call state in a closure).; Q: Q-C08-13
+**B-Schedule-coreconc03-02** (spec) The policy function receives `info` per decision, and the `onAttempt` hook receives events in its place (S-schedule-16). In `info`, `attempt` is 1 for the first decision and 2 for the second (assumed 1-based, Q-C08-13), `elapsed` is milliseconds since the first run started on the run's clock (0, then 250 when the second decision comes 250 ms later under `fakeClock`), and `error` / `value` carry what the op produced; a policy that derives its delay from `info` (e.g. base 250 plus time since the previous decision) is called exactly once per decision with these values. — upstream: Schedule#tap, Schedule#Metadata, Schedule#InputMetadata, Schedule#modifyDelay, Schedule#addDelay; tests: Schedule.test.ts:106, Schedule.test.ts:146, Schedule.test.ts:187; differs: Upstream metadata also has `start`, `now`, `elapsedSincePrevious` and a schedule output; we keep `{ attempt, elapsed, error?, value? }` (a policy can keep its own previous-call state in a closure).; Q: Q-C08-13
 
 **B-Schedule-coreconc03-04** (spec) `retry(op, { times: 1, delay: 1000 })` on an always-failing op waits exactly 1000 ms (under `fakeClock`) before its single retry and then stops with the last failure; no further delay is requested. — upstream: Schedule#duration; tests: Schedule.test.ts:423
 

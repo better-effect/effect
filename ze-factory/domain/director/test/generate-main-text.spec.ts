@@ -33,11 +33,15 @@ function gitFault(): GitError {
   return new GitError({ message: 'boom', args: [], stderr: '' });
 }
 
+function childOf(writes: string): { readonly entries?: string } {
+  return writes.endsWith('/') ? { entries: `100644 ${BASE} 0\t${writes}a.md\0` } : {};
+}
+
 async function made(input: Case): Promise<{ done: Regenerated; bench: FinishBench; ran: boolean }> {
   const { keep = true, onMain = 'main', own = 'main', writes = CONFIG, file = CONFIG } = input;
   const bench = finishBench({
     state: 'green',
-    git: { files: { [`origin/main:${file}`]: onMain } },
+    git: { files: { [`origin/main:${file}`]: onMain }, ...childOf(writes) },
     rules: [{ match: COMMAND }],
     texts: { [`${WORKTREE}/${file}`]: own },
   });
@@ -156,7 +160,7 @@ describe('a generated file that holds the text of main', () => {
     expect(note).not.toContain('the next run merges main');
   });
 
-  it('[GMT-10] a folder with one file that holds the text of main is kept, and the note and the event name that file (valid)', async () => {
+  it('[GMT-10] [regression] a folder with one file that holds the text of main is kept, and the note and the event name that file (valid)', async () => {
     const file = 'packages/lint/docs/a.md';
     const mainChanged = ['packages/lint/docs/b.md', file];
     const { done, bench, ran } = await made({ writes: 'packages/lint/docs/', file, mainChanged });

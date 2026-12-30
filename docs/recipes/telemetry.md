@@ -14,7 +14,7 @@ import { DEFAULT_CLOCK, op, run, settle } from '@better-effect/core';
 import type { Clock, Op, Result } from '@better-effect/core';
 
 type Outcome = Result<unknown, unknown>['kind'];
-type OutcomeAttributes = { readonly outcome: Outcome };
+type OutcomeAttributes = Readonly<Record<'outcome', Outcome>>;
 
 interface OutcomeCounter {
   readonly add: (value: number, attributes: OutcomeAttributes) => void;
@@ -69,8 +69,8 @@ const inMemory: CallInstruments = {
   duration: { record: (elapsed) => void durations.push(elapsed) },
 };
 
-const loadUser = op('loadUser')(async ({ sleep }) => {
-  await sleep(5);
+const loadUser = op('loadUser')(async ({ signal, sleep }) => {
+  await sleep(50, { signal });
   return { id: 'u1' };
 });
 

@@ -1,18 +1,13 @@
 import { allSettled } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES, runnerHeld } from '@better-effect/zf-model';
+import { MINUTE_MS, runnerHeld } from '@better-effect/zf-model';
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
+import { vendorPairOf } from '@better-effect/zf-job-contract';
+import type { BetweenPasses, JobPlugin } from '@better-effect/zf-job-contract';
 import { beatLease, releaseLease } from './job-beat.ts';
-import {
-  DRAIN_PASS_MS,
-  MAX_INTERVAL_MINUTES,
-  MINUTE_MS,
-  holdsLease,
-  isJobSlot,
-  recordOf,
-} from './job-kit.ts';
+import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, holdsLease, isJobSlot, recordOf } from './job-kit.ts';
 import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
@@ -28,21 +23,8 @@ import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
-import { noteNoLease, unblockStage } from './unblock-tick.ts';
-import { limitOf } from '@better-effect/zf-process-rules';
-
-export { isJobSlot, nextPickAfter, passLimitMs, passStartOf } from './job-kit.ts';
-export type { JobIntervals, JobMemory, JobPorts, PassCause, PassView } from './job-kit.ts';
-export { abandonPass } from './job-pass.ts';
-export { runJob } from './job-run.ts';
-
-export const JOB_FALLBACK_MINUTES: Readonly<Record<JobName, number>> = Object.freeze({
-  sweep: 5,
-  watch: 15,
-  heal: HEAL_EVERY_MS / MINUTE_MS,
-  polish: POLISH_EVERY_MS / MINUTE_MS,
-  triage: 10,
-});
+import { betweenStage, noteUnheld } from './between-stage.ts';
+import { intervalOf } from '@better-effect/zf-process-rules';
 
 type Mode = 'normal' | 'pass-only';
 interface TickInput {
@@ -63,12 +45,12 @@ export function jobMemory(): JobMemory {
     traces: new Map<string, JobTraceState>(),
     owed: new Map<string, OwedTrace>(),
     blocked: new Map<string, number>(),
-    unblock: { doneAt: undefined, saidAt: undefined, retryAt: 0 },
+    between: new Map<JobName, BetweenPasses>(),
   };
 }
 
 export function jobIntervalOf(limitsText: string, job: JobName): number | undefined {
-  const read = limitOf(limitsText, job);
+  const read = intervalOf(limitsText, job);
   if (read.kind !== 'valid') return undefined;
   const minutes = read.value / MINUTE_MS;
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_INTERVAL_MINUTES
@@ -76,18 +58,17 @@ export function jobIntervalOf(limitsText: string, job: JobName): number | undefi
     : undefined;
 }
 
-export function jobIntervals(limitsText: string): JobIntervals {
-  const read = (job: JobName): number =>
-    jobIntervalOf(limitsText, job) ?? JOB_FALLBACK_MINUTES[job];
+export function jobIntervals(limitsText: string, plugins: readonly JobPlugin[]): JobIntervals {
+  const read = plugins.map(({ name, fallbackMinutes }) => ({
+    name,
+    fallbackMinutes,
+    minutes: jobIntervalOf(limitsText, name),
+  }));
   return {
-    minutes: {
-      sweep: read('sweep'),
-      watch: read('watch'),
-      polish: read('polish'),
-      heal: read('heal'),
-      triage: read('triage'),
-    },
-    missing: JOB_NAMES.filter((job) => jobIntervalOf(limitsText, job) === undefined),
+    minutes: Object.fromEntries(
+      read.map(({ name, minutes, fallbackMinutes }) => [name, minutes ?? fallbackMinutes]),
+    ),
+    missing: read.filter(({ minutes }) => minutes === undefined).map(({ name }) => name),
   };
 }
 
@@ -260,7 +241,7 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
     if (record.session.state === 'used') {
       await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
     }
-    if (input.mode === 'normal') await ctx.use(unblockStage(ports, input));
+    if (input.mode === 'normal') await ctx.use(betweenStage(ports, input));
     const due = dueJobs(ports.state.get(), ports.clock.now(), unsureOf(input.memory));
     if (input.mode === 'normal' && due.includes(slot)) {
       await ctx.use(runJob(ports, { slot, memory: input.memory }));
@@ -271,7 +252,10 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
 export function tickJob(ports: JobPorts, input: TickInput): Op<void, StateError> {
   return op<{ errors: StateError }>('job-tick')(async (ctx) => {
     const record = recordOf(ports, input.slot);
-    const self = record === undefined ? undefined : leaseSelfOf(record);
+    const self =
+      record === undefined
+        ? undefined
+        : leaseSelfOf(record, vendorPairOf(ports.plugins, record.role));
     if (record === undefined || self === undefined) return;
     const mode = await ctx.use(
       guardOf(ports, { self, memory: input.memory, retiring: input.retiring, record }),
@@ -298,7 +282,7 @@ export function tickJobs(
   input: { readonly memory: JobMemory; readonly retiring: ReadonlySet<string> },
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('jobs-tick')(async (ctx) => {
-    noteNoLease(ports, input.memory.unblock);
+    noteUnheld(ports, input.memory);
     const names = ports.state
       .get()
       .slots.filter((slot) => isJobSlot(slot) && !input.memory.running.has(slot.slot))

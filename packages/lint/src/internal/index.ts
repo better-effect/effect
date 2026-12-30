@@ -24,6 +24,11 @@ export type {
 
 export { PLUGIN_PREFIX, borrowed, presets } from '../presets.ts';
 export type { BorrowedRule, PresetRules } from '../presets.ts';
-export { checkFixMessages } from '../catalogue.ts';
-export { GENERATED_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
+export { CATALOGUE, checkFixMessages } from '../catalogue.ts';
+export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from '../mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../mapping/site-keys.ts';
+export type { KnownName } from '../mapping/entry-types.ts';
+export { callSpecOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CallSpec, TextOf } from '../rules/migrate-combinators/suggest.ts';
+export type { CoreCallee } from '../kit/core-callee.ts';
+export type { NodeRecord } from '../kit/ast.ts';

@@ -170,5 +170,5 @@ QUEUED sha=cccccccccccccccccccccccccccccccccccccccc
 The other outcomes:
 
 - To return the PR: the marker of the cause, then the swap to `green` with the row `merge-return` and the release reason `handoff`.
-- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
+- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.
 - `needs-input`: no `releaseReason`, `"effects": []`, and `requests`, for example `[{"kind":"issue","number":12}]`.

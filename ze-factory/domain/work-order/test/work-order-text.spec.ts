@@ -749,6 +749,24 @@ describe('work-order-text, the answer part: unit tests generated from this BDD d
     expect(renderOrder(codeOrder('plan'))).not.toContain(CHANGE_HANDOFF_LINE);
   });
 
+  it('[ADWX-90] a red or green order explains the optional trailers and both forms just before the hand-off line, a plan order and an order with no change lines do not (valid, invalid)', () => {
+    const line =
+      '- Optional `change.trailers` is a list of up to 100 lines of at most 1000 characters each. Use one `Rename-only: oldName -> newName` per distinct old name, or just `Formatter-only: true`. Keep the subject in `message`. Omit the list for an ordinary commit.';
+    for (const state of ['red', 'green'] as const) {
+      const lines = renderOrder(codeOrder(state)).split('\n');
+      expect(lines.filter((each) => each.includes('change.trailers'))).toStrictEqual([line]);
+      expect(lines[lines.indexOf(line) + 1]).toBe(CHANGE_HANDOFF_LINE);
+    }
+    const { workflow, ...unflowed } = codeOrder('green');
+    expect(workflow).toBeDefined();
+    const others = [
+      codeOrder('plan'),
+      unflowed,
+      codeOrder('green', { worktree: null, rules: READ_ONLY_RULES }),
+    ];
+    for (const order of others) expect(renderOrder(order)).not.toContain('change.trailers');
+  });
+
   it('[ADWX-73] the change line of a red or green order says that the director does the lockfile and the sync of a new package and refuses a new external dependency, and an order of a plan stage or with no workflow does not say it (valid, invalid, exceptional)', () => {
     const sentence =
       'A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.';

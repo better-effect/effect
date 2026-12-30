@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { SHARED_CONSTANTS } from '../../../../../tools/lint-local/shared-constants.ts';
-import { lintRule } from '../../../../../tools/scripts/test/support/local-rule-lint.ts';
+import { lintRule } from '../lint-rules/support/local-rule-lint.ts';
 import { expectedTagOf, projectFolders } from '../support/ze-factory-tags.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');

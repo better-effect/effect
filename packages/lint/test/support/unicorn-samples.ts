@@ -48,7 +48,7 @@ export const UNICORN_SAMPLES: readonly UnicornSample[] = [
   {
     name: 'no-process-exit',
     code: 'process.exit(1);\n',
-    note: '`process.exit()` skips cleanup: set `process.exitCode` and let the program end.',
+    note: '`process.exit()` skips cleanup. Fix: Replace `process.exit(code)` with `process.exitCode = code`. For shutdown, use `runMain` from `@better-effect/core`, which replaces the process-main recipe (`airlocks/main.ts`).',
   },
   {
     name: 'no-single-promise-in-promise-methods',

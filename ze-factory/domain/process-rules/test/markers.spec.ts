@@ -32,9 +32,8 @@ import {
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
-import { sampleSnapshot } from '@better-effect/zf-testkit';
+import { sampleSnapshot, valueOf } from '@better-effect/zf-testkit';
 import { itemMarkersOf } from '../src/marker-keys.ts';
-import { valueOf } from '../src/testkit/route-fixtures.ts';
 import { SAMPLE_RECORD, SAMPLE_STEPS } from '../src/testkit/trace-fixtures.ts';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
@@ -580,8 +579,17 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       ),
     ).toBeUndefined();
     expect(
-      parseJobLease('JOB LEASE job=nap holder=a model=b vendor=c lease-until=d run=none'),
+      parseJobLease('JOB LEASE job=Nap holder=a model=b vendor=c lease-until=d run=none'),
     ).toBeUndefined();
+  });
+
+  it('[ADMK-5262-1] a lease line of a well-formed job that this build does not know is parsed, and a line of the job worker or of a malformed name is not (valid, invalid)', () => {
+    const line = (job: string) =>
+      `JOB LEASE job=${job} holder=a/b/c model=m vendor=v lease-until=${AT} run=none`;
+    expect(parseJobLease(line('main-care'))?.job).toBe('main-care');
+    for (const job of ['worker', 'Main', 'a_b', '']) {
+      expect(parseJobLease(line(job))).toBeUndefined();
+    }
   });
 
   it('[ADMK-16] a start line whose slot holds a harness id that this build does not know is parsed with that id (valid)', () => {

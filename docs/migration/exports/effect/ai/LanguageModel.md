@@ -104,7 +104,7 @@ A service with three methods and nine exported types whose job is to work out wh
 
 Type-checked against `ai@7.0.184` with `--strict --erasableSyntaxOnly`. This is also the recipe if Q-C07-01 lands on "no package".
 
-```ts
+```ts reference
 import { APICallError, NoObjectGeneratedError, generateText, streamText } from 'ai';
 import type { LanguageModel, TextStreamPart, ToolSet } from 'ai';
 import { NamedError, op } from '@better-effect/core';
@@ -157,7 +157,7 @@ export const stream = (options: GenerateOptions) =>
 
 Usage, with the pieces better-effect already has:
 
-```ts
+```ts reference
 const Answer = toStandardJsonSchema(z.object({ total: z.number(), currency: z.string() }));
 
 export const answer = (question: string) =>

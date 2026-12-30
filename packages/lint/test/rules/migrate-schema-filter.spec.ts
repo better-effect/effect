@@ -169,22 +169,22 @@ const SHADOWING_BODY_TYPED = SHADOWING_BODY.replace('(value) =>', '(value: strin
 const reviewCases: InvalidCase[] = [
   leftInPlace(
     '[migrate-schema] [FG-01] F1: an async filter with a condition or message is left in place',
-    'fallbackFilterThrows',
+    'fallbackFilterAsyncOrGenerator',
     "const check = Schema.makeFilter<string>(async (value) => value.length > 0 || 'empty');",
   ),
   leftInPlace(
     '[migrate-schema] [FG-02] F1: an async filter with a conditional body is left in place',
-    'fallbackFilterThrows',
+    'fallbackFilterAsyncOrGenerator',
     "const check = Schema.makeFilter<string>(async (value) => (value.length > 0 ? true : 'empty'));",
   ),
   leftInPlace(
-    '[migrate-schema] [FG-03] [regression] F1: an async filter with a block body is left in place',
-    'fallbackFilterThrows',
+    '[migrate-schema] [FG-03] F1: an async filter with a block body is left in place',
+    'fallbackFilterAsyncOrGenerator',
     "const check = Schema.makeFilter<string>(async (value) => { return value.length > 0 || 'empty'; });",
   ),
   leftInPlace(
-    '[migrate-schema] [FG-04] [regression] F1: a generator filter is left in place',
-    'fallbackFilterThrows',
+    '[migrate-schema] [FG-04] F1: a generator filter is left in place',
+    'fallbackFilterAsyncOrGenerator',
     "const check = Schema.makeFilter<string>(function* (value) { return value.length > 0 || 'empty'; });",
   ),
   leftInPlace(
@@ -209,6 +209,26 @@ const reviewCases: InvalidCase[] = [
     '[migrate-schema] [FG-07] [regression] F4: an annotated parameter without a type argument is left in place',
     'fallbackFilter',
     "const check = Schema.makeFilter((value: string) => { return value.length > 0 || 'empty'; });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-09] an async function expression is left in place',
+    'fallbackFilterAsyncOrGenerator',
+    "const check = Schema.makeFilter<string>(async function (value) { return value.length > 0 || 'empty'; });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-10] an async generator filter is left in place',
+    'fallbackFilterAsyncOrGenerator',
+    "const check = Schema.makeFilter<string>(async function* (value) { return value.length > 0 || 'empty'; });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-11] an async filter with a second argument is left in place',
+    'fallbackFilterAsyncOrGenerator',
+    "const check = Schema.makeFilter<string>(async (value) => value.length > 0, { title: 'filled' });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-12] [regression] a synchronous filter that holds an async function keeps its message',
+    'fallbackFilterThrows',
+    'const check = Schema.makeFilter<string>((value) => { const load = async () => value; return describe(load); });',
   ),
 ];
 

@@ -6,12 +6,11 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideURL } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
 import { withLineBreak } from './migrate-imports/support.ts';
 import { canThrow } from './migrate-schema/can-throw.ts';
 import { annotatedRange, chainOf, errorOption, planChain } from './migrate-schema/chain.ts';
 import type { Annotation, Chain } from './migrate-schema/chain.ts';
-import { filterCheck, filterParts } from './migrate-schema/filter.ts';
+import { fallbackFilterMessage, filterCheck, filterParts } from './migrate-schema/filter.ts';
 import { collectFormatters, isIssueRead } from './migrate-schema/formatter.ts';
 import type { Formatter } from './migrate-schema/formatter.ts';
 import { isInsideModelClass, isModelClass } from './migrate-schema/model-class.ts';
@@ -46,9 +45,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
           'Replace Effect Schema with zod/mini values and @better-effect/schema decoding.',
         url: guideURL('rule-migrate-schema'),
       },
-      messages: messagesOf('migrate-schema'),
     },
-    defaultOptions: [],
     createOnce: (context) => {
       let bindings: Bindings = new Map();
       let consts: ReadonlySet<string> = new Set();
@@ -143,7 +140,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
       const reportUnparsedFilter = (call: NodeRecord, throws: boolean): void => {
         const check = filterCheck(source(), call);
         const rewritten = throws ? 'autoFilterCheckThrows' : 'autoFilterCheck';
-        if (check === undefined) note(call, throws ? 'fallbackFilterThrows' : 'fallbackFilter');
+        if (check === undefined) note(call, fallbackFilterMessage(call, throws));
         else fixRange(call, rewritten, rangeOf(call), check);
       };
       const visitFilter = (call: NodeRecord): void => {
@@ -157,7 +154,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         }
         const callee = childOf(call, 'callee');
         if (callee === undefined) {
-          note(call, throws ? 'fallbackFilterThrows' : 'fallbackFilter');
+          note(call, fallbackFilterMessage(call, throws));
           return;
         }
         const calleeEnd = rangeOf(callee)[1];

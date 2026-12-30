@@ -28,13 +28,16 @@ const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
 const REFLECT_SCOPE: Scope = Object.freeze([...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS]);
 const PASS_THROUGH_SCOPE: Scope = Object.freeze([...CHANGED_SOURCES, ...TOOL_SCRIPTS]);
+const SHARED_COPY_SCOPE: Scope = Object.freeze([
+  ...CHANGED_SOURCES,
+  ...TOOL_SCRIPTS,
+  ...SPEC_FILES,
+]);
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
 const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
-const THEN_IN_TESTS_REASON =
-  'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -156,6 +159,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     {
+      id: 'local/no-shared-copy',
+      host: OXLINT,
+      internal: [
+        { ...ROOT_WARN, files: SHARED_COPY_SCOPE, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SHARED_COPY_SCOPE },
+      ],
+    },
+    {
       id: 'local/no-constant-copy',
       host: OXLINT,
       internal: [
@@ -207,11 +218,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('promise/no-return-wrap', ESLINT),
     { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
     { id: 'unicorn/filename-case', host: ESLINT, internal: [on(TS, [FILENAME_OPTIONS])] },
-    {
-      id: 'promise/prefer-await-to-then',
-      host: ESLINT,
-      internal: [on(TS), testOff(THEN_IN_TESTS_REASON)],
-    },
+    { id: 'promise/prefer-await-to-then', host: ESLINT, internal: [on(TS)] },
     {
       id: 'promise/param-names',
       host: ESLINT,
@@ -272,6 +279,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/exact-message-assertion',
       host: OXLINT,
       internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
+    {
+      id: 'local/no-loop-only-expect',
+      host: ESLINT,
+      internal: [
+        { ...ROOT_WARN, files: SPEC_FILES, reason: WARN_REASON },
+        { ...CHANGED_ON, files: SPEC_FILES },
+      ],
     },
     {
       id: 'local/no-constant-restatement',

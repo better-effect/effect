@@ -16,11 +16,21 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
+export { redFilesOf } from './swap-evidence.ts';
 export type { KnowledgeFiles } from './knowledge.ts';
-export { DEFAULT_RETRY, flowLimitOf, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
+export {
+  DEFAULT_RETRY,
+  flowLimitOf,
+  intakeOf,
+  intervalOf,
+  limitCountOf,
+  limitOf,
+  limitsOf,
+} from './limits.ts';
 export type { IntakeLimits, LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,
+  ANSWER_START,
   MARKER_LINES,
   NEVER_POSTED,
   approvedVerdict,

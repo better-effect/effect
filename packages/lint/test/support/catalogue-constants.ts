@@ -159,6 +159,7 @@ export const FAILURE_NAME_IDS: readonly string[] = [
 ];
 
 export const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-manual-cause': '#2705 and #2727',
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
@@ -177,6 +178,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
+  'no-race-with-sleep': 'D1 DL-465 and #2900',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
@@ -187,6 +189,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'no-raw-throw': '#2593',
+  'no-settled-as-catch': '#2703',
   'no-unwrap-as-throw': '#2701',
   'airlock-at-edges': 'D1 DL-196',
   'airlock-needs-library-call': 'D1 DL-196 and #2698',
@@ -199,6 +202,8 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-hand-rolled-cache': 'D1 DL-34',
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
+  'no-generic-airlock': '#2700',
+  'no-unchecked-path': 'D1 DL-247 and #1402',
   'no-ok-flag-union': 'D1 DL-62 and #2702',
 };
 
@@ -220,11 +225,14 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
+  'no-settled-as-catch',
   'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'airlock-needs-library-call',
   'no-io-outside-op',
+  'no-generic-airlock',
+  'no-unchecked-path',
   'no-ok-flag-union',
 ];
 
