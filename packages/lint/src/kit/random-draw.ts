@@ -19,6 +19,11 @@ interface Bound {
   readonly value: number | undefined;
 }
 
+interface RandomUse {
+  readonly called: boolean;
+  readonly member: string;
+}
+
 const WRITTEN_GLOBALS: readonly string[] = Object.freeze(['Math', 'Number']);
 
 const VALUE_DRAWS: ReadonlyMap<string, DrawText> = new Map<string, DrawText>([
@@ -74,11 +79,16 @@ function boundOf(node: NodeRecord, draw: string): Bound | undefined {
   return Number.isSafeInteger(value) ? { text: String(value), value } : undefined;
 }
 
-function drawText(node: NodeRecord, bindings: Bindings, draw: string): string | undefined {
+function randomUseOf(node: NodeRecord, bindings: Bindings): RandomUse | undefined {
   const called = node['type'] === 'CallExpression';
   const used = effectMemberOf(called ? node['callee'] : node, bindings);
-  if (used?.module !== 'Random') return undefined;
-  if (!called) return VALUE_DRAWS.get(used.member)?.(draw);
+  return used?.module === 'Random' ? { called, member: used.member } : undefined;
+}
+
+function drawText(node: NodeRecord, bindings: Bindings, draw: string): string | undefined {
+  const used = randomUseOf(node, bindings);
+  if (used === undefined) return undefined;
+  if (!used.called) return VALUE_DRAWS.get(used.member)?.(draw);
   const args = nodesOf(node['arguments']);
   const [min, max] = args.map((arg) => boundOf(arg, draw));
   if (args.length !== 2 || min === undefined || max === undefined) return undefined;
@@ -99,8 +109,7 @@ export function randomDrawText(node: NodeRecord, file: DrawFile, draw: string): 
 }
 
 export function isRandomDraw(node: NodeRecord, bindings: Bindings): boolean {
-  const called = node['type'] === 'CallExpression';
-  const used = effectMemberOf(called ? node['callee'] : node, bindings);
-  if (used?.module !== 'Random') return false;
-  return VALUE_DRAWS.has(used.member) || (called && RANGE_DRAWS.has(used.member));
+  const used = randomUseOf(node, bindings);
+  if (used === undefined) return false;
+  return VALUE_DRAWS.has(used.member) || (used.called && RANGE_DRAWS.has(used.member));
 }
