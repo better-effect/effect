@@ -40,7 +40,10 @@ describe('core/scope', () => {
     const target = scope(
       async (s) => {
         s.spawn(watcher('tidy', []));
-        s.spawn(async () => gate.promise.then(() => ok(1)));
+        s.spawn(async () => {
+          await gate.promise;
+          return ok(1);
+        });
         return Promise.resolve(1);
       },
       { abandonAfter: 100 },

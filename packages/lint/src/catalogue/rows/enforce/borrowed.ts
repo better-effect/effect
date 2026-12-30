@@ -33,6 +33,16 @@ const DROPPED_VALUE_BAN = Object.freeze({
   docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
 } as const);
 
+const TYPE_AWARE_CHECK = Object.freeze({
+  severity: 'error',
+  needs: 'types',
+  fix: 'none',
+  engine: 'L2',
+  letter: 'TS',
+  kind: 'borrowed',
+  status: 'built',
+} as const);
+
 export const BORROWED_ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
@@ -181,16 +191,10 @@ export const BORROWED_ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'strict-boolean-expressions',
-      goal: 'Borrowed: a condition is a boolean, so an empty string, a zero or a nullable value cannot pick the branch',
-      severity: 'error',
-      needs: 'types',
-      fix: 'none',
-      engine: 'L2',
-      letter: 'TS',
-      kind: 'borrowed',
-      status: 'built',
+      goal: 'Borrowed: allow nullable booleans and objects in conditions and require explicit checks for strings and numbers',
+      ...TYPE_AWARE_CHECK,
       docRow: 'D1 DL-464',
-      what: 'A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness',
+      what: 'A condition relies on truthiness and can mistake an empty string or zero for a missing value, while nullable booleans and objects are allowed',
       how: 'Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`',
     }),
   ),
@@ -260,13 +264,7 @@ export const BORROWED_ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
     plan({
       id: 'no-unsafe-type-assertion',
       goal: 'Borrowed: a narrowing as can drop failures from the error type',
-      severity: 'error',
-      needs: 'types',
-      fix: 'none',
-      engine: 'L2',
-      letter: 'TS',
-      kind: 'borrowed',
-      status: 'built',
+      ...TYPE_AWARE_CHECK,
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'An `as` assertion narrows a type, so a failure can be dropped from the error type and the compiler does not notice',
       how: 'Use `await use(decode(schema)(input))` to check the value at run time',
