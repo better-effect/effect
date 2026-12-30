@@ -39,7 +39,7 @@ export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './quest
 export { EVIDENCE_EFFECTS, exampleBodiesOf, exampleResultOf } from './result-example.ts';
 export { newQuestionRows } from './question-rows.ts';
 export type { QuestionRows } from './question-rows.ts';
-export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
+export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK, WAIT_LABEL } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';
 export { orderKindOf, orderRulesOf } from './order-rules.ts';
