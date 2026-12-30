@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T051446Z",
+  "outcome": "failed",
+  "releaseReason": "stopped",
+  "step": "write-the-backbone",
+  "cause": "environment: the conflict with main is cleared, the next run merges main",
+  "summary": "Main is not merged at a2bce7680; no tests or hand-off yet. The branch's lint-api entries are out of the 3 conflict files (not verified by a merge). If main still conflicts, compare those files with the merge base. 4 lint-api manifests are removed only until the merge: restore them after it (saved/lint-api-manifests.md in this run folder, or e03a6328c3). red-repository fails on the unmerged tree.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/main-conflicts.md",
+        "missing": "Two changes were committed and no follow-up reported a merge of main. red-repository runs on the unmerged tree and fails on files that need main, so no further change can pass before the merge."
+      }
+    ]
+  }
+}
