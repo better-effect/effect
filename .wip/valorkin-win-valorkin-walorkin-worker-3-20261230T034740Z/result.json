@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261230T034740Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "cause": "environment: the director's offline lockfile step fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime, so the change that clears the main conflict cannot be committed. It adds no dependency. This machine needs the pnpm registry metadata fetched with network access, or a session with a shell must merge main into issue-2170.",
+  "summary": "Nothing committed; the director reports the files equal the last commit, so the main conflict remains. A retry may also fail if the lockfile update re-adds the packages/tools/lint-api importer (untested), so a shell merge of main, which the plan calls the safer way, is preferable.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "inputs/main-conflicts.md",
+        "missing": "A way to commit a conflict-clearing manifest change when the director's offline lockfile update fails."
+      }
+    ]
+  }
+}
