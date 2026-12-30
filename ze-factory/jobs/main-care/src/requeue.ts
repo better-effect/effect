@@ -14,4 +14,5 @@ export const repairedAt: (ports: JobPassPorts, cause: number) => Op<Repair, Trac
 export const requeueRepaired: (
   ports: JobPassPorts,
   pass: JobPass,
+  unlinked: ReadonlySet<number>,
 ) => Op<readonly string[], JobFault> = notImplemented;

@@ -11,6 +11,7 @@ import {
   callsOf,
   commentOf,
   ejected,
+  groupRun,
   issueOf,
   linkText,
   postedIn,
@@ -21,8 +22,14 @@ import {
   waitingKit,
   waitingSeed,
 } from './support/main-care-rig.ts';
+import { HVQ_206_LOG } from './fixtures/queue-logs.ts';
 import type { MainCareKit, RigOver, World } from './support/main-care-rig.ts';
 
+const GATE_LOG = [
+  '##[group]❌ > nx run tools:jscpd',
+  ' - src/own.ts [5:1 - 13:4]',
+  '##[endgroup]',
+].join('\n');
 const QUIET = 'no failed queue run';
 const ONE = { pr: 70, issue: 7 };
 const TWO = { pr: 90, issue: 9 };
@@ -269,6 +276,19 @@ describe('the queue of a repaired pull request: unit tests generated from this B
         seed: { pulls: [...world.seed.pulls, pushed] },
       }),
     ).toStrictEqual([skipped, 0]);
+    const now = Date.parse(MERGED_AT) + 2 * 3_600_000;
+    const claim = `CLAIM worker=cloud/w-1 stage=green lease-until=${isoOf(now + 60_000)} run=r1`;
+    const claimed = commentOf(8, claim, true, isoOf(now - 60_000));
+    expect(
+      await ran(world, {
+        seed: {
+          comments: { ...world.seed.comments, 7: [commentOf(7, verdictText(sha(70))), claimed] },
+        },
+      }),
+    ).toStrictEqual([skipped, 0]);
+    expect(await ran(held('stage:merge', 'epic'))).toStrictEqual([skipped, 0]);
+    const blockers = { 7: [{ number: 8, open: true, labels: ['priority:P0'] }] };
+    expect(await ran(world, { seed: { blockers } })).toStrictEqual([skipped, 0]);
     expect(await ran(world, { seed: { threads: { 70: 1 } } })).toStrictEqual([skipped, 0]);
     expect(
       await ran(world, {
@@ -432,6 +452,64 @@ describe('the queue of a repaired pull request: unit tests generated from this B
       expect(await pass({ ...rig, ports })).toBe(said);
       expect(writesIn(rig)).toBe(0);
     }
+  });
+
+  it('[RQS-19] a pull request whose link step failed is not queued in this pass, and the next pass links the second open cause (exceptional)', async () => {
+    for (const call of ['queueState', 'postComment'] as const) {
+      const world = waitingSeed([ONE]);
+      const ejecting = groupRun(1, 70, { startedAt: isoOf(Date.parse(REMOVED_AT) - 1000) });
+      const rig = waitingKit(world, {
+        runs: [ejecting],
+        logs: { 1: `${GATE_LOG}\n${HVQ_206_LOG}` },
+        seed: {
+          issues: [...world.seed.issues, issueOf(6, { title: 'tools:jscpd fails often' })],
+        },
+      });
+      rig.tracker.failNext(call, 'outage');
+      expect(await pass(rig)).toContain('no shared cause; 1 not read for a link');
+      expect(queuedIn(rig)).toStrictEqual([]);
+      expect(await pass(rig)).toContain('no shared cause; linked 1 to a cause');
+      expect(rig.tracker.commentsOf(70).at(-1)?.body).toContain('causes on main: #5, #6.');
+      expect(queuedIn(rig)).toStrictEqual([]);
+    }
+  });
+
+  it('[RQS-20] a pull request whose newest failed run has no readable log waits for the next pass, and an older run or one of another pull request holds nothing (exceptional)', async () => {
+    const at = (before: number) => ({ startedAt: isoOf(Date.parse(REMOVED_AT) - before) });
+    const world = waitingSeed([ONE]);
+    const rig = waitingKit(world, {
+      runs: [groupRun(4, 99, at(2000)), groupRun(1, 70, at(1000))],
+      logs: { 1: `${GATE_LOG}\n${HVQ_206_LOG}`, 4: 'no known failure' },
+      seed: {
+        issues: [...world.seed.issues, issueOf(6, { title: 'tools:jscpd fails often' })],
+        pulls: [...world.seed.pulls, approvedPull(99)],
+      },
+    });
+    rig.broken.add(1);
+    expect(await pass(rig)).toContain('read 1 failed queue runs');
+    expect(writesIn(rig)).toBe(0);
+    rig.broken.delete(1);
+    expect(await pass(rig)).toContain('no shared cause; linked 1 to a cause');
+    expect(queuedIn(rig)).toStrictEqual([]);
+
+    const free = waitingKit(world, {
+      runs: [groupRun(2, 70, at(2000)), groupRun(1, 70, at(1000)), groupRun(3, 99, at(500))],
+      logs: { 1: 'no known failure' },
+    });
+    for (const id of [2, 3]) free.broken.add(id);
+    expect(await pass(free)).toContain('queued 1 again after #5');
+  });
+
+  it('[RQS-21] a claim whose lease ended an hour ago does not stop the job (valid)', async () => {
+    const world = waitingSeed([ONE]);
+    const start = Date.parse(MERGED_AT);
+    const claim = `CLAIM worker=cloud/w-1 stage=merge lease-until=${isoOf(start + 3_600_000)} run=r1`;
+    const comments = [
+      commentOf(7, verdictText(sha(70))),
+      commentOf(8, claim, true, isoOf(start + 1_800_000)),
+    ];
+    const seed = { comments: { ...world.seed.comments, 7: comments } };
+    expect(await ran(world, { seed })).toStrictEqual([ONCE, 2]);
   });
 
   it('[RQS-15] two repaired causes are both named, and a pass with a failed run still queues (valid)', async () => {

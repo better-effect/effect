@@ -15,10 +15,15 @@ export interface LinkRuns {
   readonly counted: readonly Counted[];
 }
 
+export interface Linked {
+  readonly said: readonly string[];
+  readonly unread: ReadonlySet<number>;
+}
+
 export const linkOf: (comments: readonly TrackerComment[]) => Link | undefined = notImplemented;
 
 export const linkEjected: (
   ports: JobPassPorts,
   causes: ReadonlyMap<string, number>,
   runs: LinkRuns,
-) => Op<readonly string[], JobFault> = notImplemented;
+) => Op<Linked, JobFault> = notImplemented;

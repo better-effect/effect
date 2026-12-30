@@ -1,5 +1,6 @@
 import { notImplemented } from '@better-effect/kernel';
 import type {
+  Blocker,
   IssueSnapshot,
   PullSnapshot,
   QueueState,
@@ -9,9 +10,11 @@ import type {
 export interface RequeueFacts {
   readonly causes: readonly number[];
   readonly repairedAt: number;
+  readonly now: number;
   readonly repository: string;
   readonly pull: PullSnapshot;
   readonly issue: Pick<IssueSnapshot, 'number' | 'labels' | 'state'>;
+  readonly blockers: readonly Blocker[];
   readonly claimRefs: readonly string[];
   readonly queue: QueueState;
   readonly pullComments: readonly TrackerComment[];

@@ -18,11 +18,17 @@ import {
 } from './support/main-care-rig.ts';
 
 const MERGED = Date.parse(MERGED_AT);
+const NOW = MERGED + 7_200_000;
+const MINUTE = 60_000;
 const NOT_OPEN = 'the pull request is not open, trusted, of this repository and ready';
 const NO_STAGE = 'the issue is not in the merge stage';
 const WAITS = 'a person builds the issue, or it waits on a person or changes the system';
 const CLOSED = 'the issue is closed';
 const ASKS = 'the newest marker asks a person';
+const NO_WORK = 'the issue is a decision, an epic, a tracking issue or process polish';
+const HELD = 'a run holds the issue';
+const HANDED = 'a run hands the issue off';
+const BLOCKED = 'an open issue blocks the issue';
 const CLAIMED = 'a worker holds a merge claim';
 const NO_LINK = 'the newest ejection has no link to these causes';
 const NOT_OLDER = 'the ejection is not older than the repair';
@@ -38,9 +44,11 @@ function facts(over: Partial<RequeueFacts> = {}): RequeueFacts {
   return {
     causes: [CAUSE],
     repairedAt: MERGED,
+    now: NOW,
     repository: SAMPLE_REPOSITORY,
     pull: approvedPull(70),
     issue: { number: 7, state: 'open', labels: ['stage:merge', 'priority:P2'] },
+    blockers: [],
     claimRefs: [],
     queue: ejected(70),
     pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT))],
@@ -59,6 +67,19 @@ const pull = (over: Partial<RequeueFacts['pull']>) => ({ pull: approvedPull(70, 
 
 const labels = (...names: readonly string[]) => ({
   issue: { number: 7, state: 'open' as const, labels: [...names] },
+});
+
+const claimText = (stage: string, until: number, id = 'r1'): string =>
+  `CLAIM worker=cloud/w-1 stage=${stage} lease-until=${isoOf(until)} run=${id}`;
+
+const releasedText = (stage: string, reason: string, id = 'r1'): string =>
+  `RELEASED worker=cloud/w-1 stage=${stage} lease-until=${isoOf(NOW)} reason=${reason} run=${id}`;
+
+const said = (...bodies: readonly (readonly [body: string, at: number, trusted?: boolean])[]) => ({
+  issueComments: [
+    commentOf(2, verdictText(sha(70))),
+    ...bodies.map(([body, at, trusted], index) => commentOf(10 + index, body, trusted, isoOf(at))),
+  ],
 });
 
 const reviews = (...bodies: readonly string[]) => ({
@@ -118,6 +139,65 @@ describe('the conditions to queue a pull request again: unit tests generated fro
         claimRefs: ['refs/heads/claim/merge-7'],
       }),
     ).toBe(NO_STAGE);
+  });
+
+  it('[RQP-14] an open issue that blocks the issue stops it, also a decision, and a closed one or a decision by models does not (invalid, valid)', () => {
+    const blocker = (open: boolean, ...names: readonly string[]) => ({
+      blockers: [{ number: 8, open, labels: [...names] }],
+    });
+    expect(problem(blocker(true, 'priority:P0'))).toBe(BLOCKED);
+    expect(problem(blocker(true, 'kind:decision'))).toBe(BLOCKED);
+    expect(problem(blocker(false, 'priority:P0'))).toBeUndefined();
+    const byModels = ['kind:decision', 'stage:approval', 'decided-by:models'];
+    expect(problem(blocker(true, ...byModels))).toBeUndefined();
+    const mixed = [...blocker(false).blockers, ...blocker(true).blockers];
+    expect(problem({ blockers: mixed })).toBe(BLOCKED);
+  });
+
+  it('[RQP-15] a decision, an epic, a tracking issue and process polish are no candidate (invalid)', () => {
+    for (const kind of [
+      'kind:decision',
+      'epic',
+      'kind:tracking',
+      'kind:sweep-log',
+      'kind:question-queue',
+      'kind:process-polish',
+    ]) {
+      expect(problem(labels('stage:merge', kind))).toBe(NO_WORK);
+    }
+    expect(problem(labels('stage:merge', 'kind:bug', 'epic:ze-factory'))).toBeUndefined();
+  });
+
+  it('[RQP-16] a live claim of a run in any stage stops it, and an ended one, a released one and one of a stranger do not (invalid, valid)', () => {
+    const start = NOW - 10 * MINUTE;
+    for (const stage of ['merge', 'code-review', 'green']) {
+      expect(problem(said([claimText(stage, NOW + MINUTE), start]))).toBe(HELD);
+      expect(problem(said([claimText(stage, NOW), start]))).toBeUndefined();
+      expect(problem(said([claimText(stage, NOW + MINUTE), start, false]))).toBeUndefined();
+    }
+    const claimed = [claimText('green', NOW + MINUTE), start] as const;
+    const ended = [releasedText('green', 'blocked'), start + MINUTE] as const;
+    const stray = [releasedText('green', 'blocked', 'r9'), start + MINUTE] as const;
+    expect(problem(said(claimed, ended))).toBeUndefined();
+    expect(problem(said(claimed, stray))).toBe(HELD);
+    expect(
+      problem(said([claimText('merge', NOW + 90 * MINUTE), NOW - 61 * MINUTE])),
+    ).toBeUndefined();
+  });
+
+  it('[RQP-17] a hand-off of the merge stage less than a minute ago stops it, because its label can still move (invalid, valid)', () => {
+    const after = (ms: number, stage = 'merge', reason = 'handoff') =>
+      problem(
+        said(
+          [claimText(stage, NOW + MINUTE), NOW - 10 * MINUTE],
+          [releasedText(stage, reason), NOW - ms],
+        ),
+      );
+    expect(after(1000)).toBe(HANDED);
+    expect(after(MINUTE - 1000)).toBe(HANDED);
+    expect(after(MINUTE)).toBeUndefined();
+    expect(after(1000, 'code-review')).toBeUndefined();
+    expect(after(1000, 'merge', 'blocked')).toBeUndefined();
   });
 
   it('[RQP-04] a claim ref of the merge stage stops it, and a claim of another issue or stage does not (invalid, valid)', () => {
