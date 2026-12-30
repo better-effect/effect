@@ -125,6 +125,37 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+## The close-finished job
+
+The job has no model. It runs every 30 minutes. It is off. A runner starts it only with the line `{ "job": "close-finished", "harness": "code", "model": "none", "everyMinutes": 30 }` in `answer.json`, or with `--jobs close-finished`. It never runs a command from the text of an issue.
+
+It closes an event issue when its event happened. An event issue names its check by its title or by one line of its body:
+
+| Check           | Title                                                            | Line in the body                                         | Happened when                                                                           |
+| --------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `ci-finished`   | `event: the workflow CI finishes on the current head of PR #<n>` | `Event-check: ci-finished pr=<n>`                        | each `CI` check of the head ended, and one ended as `success`, `failure` or `timed_out` |
+| `ci-job-passed` | `event: the CI job <job> passes on head <sha> of PR #<n>`        | `Event-check: ci-job-passed pr=<n> head=<sha> job=<job>` | the head starts with `<sha>`, and the newest check `<job>` is `success`                 |
+| `main-holds`    | none                                                             | `Event-check: main-holds file=<path> line=<text>`        | `<path>` on `main` has a line that equals `<text>`                                      |
+
+The line stands alone, outside a code block, a quote and an HTML comment. An issue with no check stays open. So does an issue with two lines, or with a line that does not parse.
+
+The author of the issue must be trusted, and nothing on the issue may be left to read. So a question keeps it open, also one with an answer. Each other text of a trusted person does too, and so does a sentence in the body that speaks of a close, for example "The person who started the run closes it." Only these sentences leave the close to the job: ``The sweep closes it when the check prints `happened`.`` (also with `command`, `says` and `gives the result`), `This issue closes by itself when the check says "happened".`, and "A person can close it too." A sentence inside an HTML comment does not count. With one of these sentences the writer of the issue says that nothing else is asked of anyone. So write one of them into each new event issue. An issue with `wait:owner` also needs the right `close-owner-wait` in `jobRights["close-finished"]`.
+
+It also finishes a close that the plan review asked for and that did not land:
+
+| Case       | Newest stage marker     | The marker of the author before it                     | Stage label                               | Close       |
+| ---------- | ----------------------- | ------------------------------------------------------ | ----------------------------------------- | ----------- |
+| Verified   | an approved plan review | `VERIFIED`                                             | none                                      | completed   |
+| Not needed | an approved plan review | a plan that concludes `Not needed`, with no file block | none, `stage:plan` or `stage:plan-review` | not planned |
+
+A plan concludes it with a line that starts with `Not needed:`, or with a line or a heading `Conclusion: not needed`. A plan with a line `- What:` has work and stays open.
+
+An issue with `wait:owner`, `epic`, a claim ref or a question stays open. So does a verdict of less than 30 minutes, one that was edited, and one with a sentence that says to keep an issue open or that a person closes it. The same sentence in the body of the issue holds it too. An issue with a trusted text that is as new as the verdict, or that was edited after it, stays open too.
+
+The job does not read what a text says. Only these exact forms are no text: a line `CLAIM stage=…` or `RELEASED stage=…` that holds only `key=value` pairs, a `TRACE` with only the lines that the runner writes below its first line, `Verified: <link>`, `Not needed: <link>`, `Follow-up filed: #<n>`, and the evidence of the job itself. The summary counts the settled issues that stay open for one of these reasons. A person closes them.
+
+Each close has one comment with its evidence. Right before it the job reads the issue again. Another title, body or label, or a live claim in the comments, leaves the issue for a later pass. An issue that a person opened again stays open, also when another one closed it.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.

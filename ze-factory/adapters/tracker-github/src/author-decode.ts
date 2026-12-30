@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust } from '@better-effect/tools-pick';
@@ -34,10 +33,18 @@ export function toComment(row: unknown, trust: AuthorTrust): TrackerComment | un
   };
 }
 
-export const toIssueStanding: (
-  row: unknown,
-  trust: AuthorTrust,
-) => IssueStanding | undefined = () => notImplemented();
+export function toIssueStanding(row: unknown, trust: AuthorTrust): IssueStanding | undefined {
+  if (!isRecord(row)) return undefined;
+  const state = textField(row, 'state');
+  const author = authorOf(row);
+  if (state === undefined || author === '') return undefined;
+  return {
+    open: state === 'open',
+    reopened: textField(row, 'state_reason') === 'reopened',
+    author: actingLogin(author, trust),
+    trusted: trustedOf(row, trust),
+  };
+}
 
 export function toReview(row: unknown, trust: AuthorTrust): TrackerReview | undefined {
   if (!isRecord(row)) return undefined;
