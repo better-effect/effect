@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261230T111421Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved, with no critical finding. The pinned job lists of round 2 are fixed for eight jobs, and both notes of round 1 are repaired. At 717504a0e each planned case fails on a stub or on the job missing in LISTED_JOBS. The tests are frozen at that commit.",
+  "verification": "Representative run at the tests commit 717504a0e (inputs/test-report-r1.md, inputs/test-report-r1-2.md): 84 of 84 cases of zf-job-close-finished, 5 ADTG, 6 RLN, 3 PNN and TRB-04 fail with NotImplemented. FBM-17, FBM-20, FBM-21 and FBM-41 fail with an AssertionError, seven jobs where eight are expected. jobs.spec.ts (3) and tracker-concerns.spec.ts (7) pass. Compatibility with existing users: inputs/test-report.md shows the 13 changed specs with 0 failed at the head a050b1319 and on the branch merged with origin/main 4982bca0f, and in CI the unit, CLI, e2e and tools tests pass. Gates fails only in red-scope, which reads the RED-SHA of round 1. I read the whole diff, the plan, the body history and the earlier verdicts.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/commands/test-a-project.md"
+    ],
+    "offPath": []
+  }
+}
