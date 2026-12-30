@@ -14,15 +14,15 @@ const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1;
 
 export function optionProblems(value: JSONValue): readonly string[] {
-  if (!isRecord(value)) return ['jobOptions.heal is no object'];
+  if (!isRecord(value)) return ['the block is no object'];
   const { runsInStage, weeklyPart } = value;
   return [
     ...(runsInStage === undefined || isCount(runsInStage)
       ? []
-      : ['jobOptions.heal.runsInStage is no whole number from 1 up']),
+      : ['runsInStage is no whole number from 1 up']),
     ...(weeklyPart === undefined || typeof weeklyPart === 'boolean'
       ? []
-      : ['jobOptions.heal.weeklyPart is no boolean']),
+      : ['weeklyPart is no boolean']),
   ];
 }
 

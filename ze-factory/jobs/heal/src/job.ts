@@ -23,6 +23,7 @@ import {
   marksOf,
   mergedRead,
   newOf,
+  oldAbout,
 } from './hits.ts';
 import type { Found } from './hits.ts';
 import { optionProblems, optionsOf } from './options.ts';
@@ -97,6 +98,12 @@ function withoutCause(run: object): Readonly<Record<string, unknown>> {
   return Object.fromEntries(Object.entries(run).filter(([key]) => key !== 'cause'));
 }
 
+function aboutOf({ hits, weekly }: Sending): string {
+  const old = hits.flatMap((hit) => (hit.old ? [hit.issue] : []));
+  const olds = old.length === 0 ? [] : [oldAbout(old)];
+  return [ABOUT, ...olds, ...(weekly ? [WEEKLY_ABOUT] : [])].join('\n');
+}
+
 function inputOf(found: Sending, issues: readonly BoardIssue[], now: number): PassPlan {
   const { gates, claims, weekly, notRead } = found;
   const titles = new Map(issues.map((issue) => [issue.number, issue.title]));
@@ -115,8 +122,16 @@ function inputOf(found: Sending, issues: readonly BoardIssue[], now: number): Pa
       {
         kind: 'file',
         name: 'hits.json',
-        about: weekly ? `${ABOUT}\n${WEEKLY_ABOUT}` : ABOUT,
-        value: { version: 1, at: isoOf(now), hits, gates, claims, weekly, notRead },
+        about: aboutOf(found),
+        value: {
+          version: 1,
+          at: isoOf(now),
+          hits,
+          gates,
+          claims,
+          weekly,
+          notRead,
+        },
       },
     ],
   };
@@ -204,8 +219,15 @@ function healPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
     };
     await ctx.use(ports.store.write(next));
     if (starts) return inputOf(found, board.issues, now);
-    const quiet = { walked, seen, waiting: waits ? countOf(fresh) : undefined };
-    return { kind: 'done', summary: summaryOf(quiet, closedOf(board.pulls, board.issues)) };
+    const quiet = {
+      walked,
+      seen,
+      waiting: waits ? countOf(fresh) : undefined,
+    };
+    return {
+      kind: 'done',
+      summary: summaryOf(quiet, closedOf(board.pulls, board.issues)),
+    };
   });
 }
 

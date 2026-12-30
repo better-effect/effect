@@ -174,7 +174,7 @@ One gate that stops failed or blocked runs of 3 issues is a hit of its own.
 
 A long claim is a live claim of more than 2 hours with the same commit for 1 hour and no newer comment. A slow run that ends well looks the same, so one or two of them are no hit. Three or more that no session had yet are one hit together, in the list `claims`. A claim with `head=none` never counts. A closed issue with an open PR stands only in the summary of a pass with no session.
 
-A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters.
+A hit that a completed pass had comes again when it has a new sign, a loop or failures in another stage, or a new escalation. It also comes again at the next step: 6, 11, 21 and 41 runs, or 3, 6, 12 and 24 issues of a gate. The summary counts the hits that wait for the next session and the issues that a cut pass did not read. A hit of an issue that was not read has no `comment`: the pass cannot know if the comment stands already, so the model writes none. The store of the job holds the counted runs and what was sent. It holds no text of an issue except the first line of a comment of the job and the `cause:` line of a run, cut to 200 characters.
 
 With `jobOptions.heal.weeklyPart` true, the model also gets the weekly part once in 7 days. The option is off by default.
 
