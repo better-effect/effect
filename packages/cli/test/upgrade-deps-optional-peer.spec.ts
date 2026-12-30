@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
-import type { DepSource, UsedImport } from '../src/deps.ts';
+import type { DepSource, UsedImport } from '../src/deps-types.ts';
 import { usedImports } from '../src/upgrade/files.ts';
 import { isManifest, readJson } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';
