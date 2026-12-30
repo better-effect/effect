@@ -10,6 +10,8 @@ const OFF_MEMBER_MESSAGES: readonly string[] = [
 ];
 
 const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
+  ['migrate-cache/autoBatch', 'RequestResolver.makeBatched'],
+  ['migrate-cache/autoBatchCall', 'Effect.request'],
   ['migrate-cache/autoCacheGet', 'Cache.get'],
   ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
   ['migrate-cache/autoMemo', 'Cache.makeWith'],
