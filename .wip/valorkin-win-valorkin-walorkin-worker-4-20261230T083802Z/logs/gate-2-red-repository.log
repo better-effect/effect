@@ -1,0 +1,45 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 135ms on 6855 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+file://<clone>/.worktrees/red-941/packages/kernel/src/internal/index.ts:24
+export { writeConsoleError } from '../run-main.ts';
+         ^^^^^^^^^^^^^^^^^
+SyntaxError: The requested module '../run-main.ts' does not provide an export named 'writeConsoleError'
+    at ModuleJobSync.instantiateSync (node:internal/modules/esm/module_job:635:19)
+    at node:internal/modules/esm/loader:375:11
+    at TracingChannel.traceSync (node:diagnostics_channel:557:14)
+    at ModuleLoader.importForEntryPoint (node:internal/modules/esm/loader:372:21)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:184:34)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v26.15.1
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      588ms
+  Cache:             0/1 hit (0%)
+  Critical path:     578ms (1 task)
+  Recoverable time:  <1ms

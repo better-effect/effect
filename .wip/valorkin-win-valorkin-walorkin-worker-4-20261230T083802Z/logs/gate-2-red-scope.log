@@ -1,0 +1,18 @@
+RED scope (Q42, Q43): GREEN commits on the branch: 7
+RED scope (DL-611): GREEN commit with no conventional type: 3b15397b288d695b9084b73f8c859f5b3e824173 "Merge current main changes into tracing-channel red scope"
+RED scope (DL-611): GREEN commit with no conventional type: 431db421e4bf18f16b8034ea7af80ee508b5f81e "Repair tracing channel red review findings"
+RED scope (DL-611): GREEN commit with no conventional type: eaec8c508354a4212d1c9817f93ab59eff614ab3 "Keep tracing channel review additions clear of main changes"
+RED scope (DL-611): GREEN commit with no conventional type: ce899467d1578d4edc23a18bf8dcaac39ce643af "Clear remaining conflicts before reapplying test entries"
+RED scope (DL-423): allowed by the approved red-files list of #941:
+packages/kit/package.json
+packages/tracing-channel/README.md
+packages/tracing-channel/package.json
+packages/tracing-channel/project.json
+packages/tracing-channel/rslib.config.ts
+packages/tracing-channel/rstest.config.ts
+packages/tracing-channel/tsconfig.dts.json
+packages/tracing-channel/tsconfig.json
+packages/tracing-channel/tsconfig.spec.json
+tools/scripts/size-budgets.json
+RED scope (Q42, Q43): all files changed since ea4f066 are in scope
+red-scope: the stub shape is not checked: the branch has GREEN commits before ea4f066d.
