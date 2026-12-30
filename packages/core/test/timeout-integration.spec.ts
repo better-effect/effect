@@ -16,10 +16,10 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   timeoutMs,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 class NetFailed extends NamedError('NetFailed')<{ cause: unknown }> {}
 

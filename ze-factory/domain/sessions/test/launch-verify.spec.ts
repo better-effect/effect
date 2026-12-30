@@ -14,11 +14,21 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { followUpLine, launchMemory, orderLine, sendFollowUp, sendOrder } from '../src/launch.ts';
-import type { LaunchDeps } from '../src/launch.ts';
+import { followUpLine, orderLine } from '../src/launch-lines.ts';
+import { launchMemory } from '../src/launch-kit.ts';
+import { sendFollowUp, sendOrder } from '../src/launch.ts';
+import type { LaunchDeps } from '../src/launch-kit.ts';
+import type { FollowSend, Ownership } from '../src/launch-types.ts';
 import { lineMark } from '../src/launch-box.ts';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
-import { callsOf, drive, SERVER, sessionRig, valueOf } from '../src/testkit/session-kit.ts';
+import {
+  callsOf,
+  drive,
+  failure,
+  SERVER,
+  sessionRig,
+  valueOf,
+} from '../src/testkit/session-kit.ts';
 
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.md`;
 const ROUND_FILE = `${SAMPLE_RUN_DIR}/work-order-2.md`;
@@ -51,12 +61,15 @@ interface Bed {
   readonly deps: LaunchDeps;
 }
 interface Setup {
+  readonly result?: boolean;
   readonly slot?: Partial<SlotRecord>;
   readonly before?: string;
   readonly afterSends?: readonly Look[];
   readonly afterKeys?: readonly Look[];
   readonly submitTries?: number;
+  readonly loseAck?: boolean;
   readonly failKeys?: boolean;
+  readonly replaceAfterKey?: boolean;
 }
 
 function lineText(made: ReturnType<typeof followUpLine>): string {
@@ -93,12 +106,14 @@ function scripted(setup: Setup): WrapCore {
         const result = await inner.send(name, text)(ctx);
         show(base, name, setup.afterSends?.[sends]);
         sends += 1;
+        if (setup.loseAck === true && result.kind === 'ok') return failure(CORE_CODES.noAnswer);
         return result;
       },
       keys: (name, pressed) => async (ctx) => {
         if (setup.failKeys === true) base.failNext('keys', CORE_CODES.noAnswer);
         const result = await inner.keys(name, pressed)(ctx);
         show(base, name, setup.afterKeys?.[keys]);
+        if (setup.replaceAfterKey === true) base.setInstanceID('replacement');
         keys += 1;
         return result;
       },
@@ -123,7 +138,11 @@ function bed(setup: Setup = {}): Bed {
     wrap: scripted(setup),
   });
   rig.core.setScreen(SAMPLE_SLOT, setup.before ?? boxed(''));
-  const files = new Set<string>([ORDER_FILE, ROUND_FILE]);
+  const files = new Set<string>([
+    ORDER_FILE,
+    ROUND_FILE,
+    ...(setup.result === true ? [`${SAMPLE_RUN_DIR}/result.json`] : []),
+  ]);
   const deps: LaunchDeps = {
     ...rig.deps,
     exists: (path) => valueOp(files.has(path)),
@@ -134,13 +153,14 @@ function bed(setup: Setup = {}): Bed {
   return { rig, deps };
 }
 
-async function follow(held: Bed) {
+async function follow(held: Bed, over: FollowSend & { readonly ownership?: Ownership } = {}) {
   return drive(
     sendFollowUp(held.deps, {
       slot: SAMPLE_SLOT,
       ownership: 'own',
       coreId: SERVER,
       followUp: INPUTS,
+      ...over,
     })({}),
     held.rig.clock,
   );
@@ -165,7 +185,176 @@ function idleWith(screen: string): Look {
   return { status: 'idle', screen };
 }
 
-describe('verified send: unit tests generated from this BDD description: Given a session of a run and a line that the director types with herdr-core, When no turn starts in the proof window, Then the director reads the agent and the screen and decides: a turn that started at once gets no key (SVF-01), the exact line in the input box of the idle input screen gets one more Enter and then runs, with send-unsubmitted and send-resubmitted events that hold the length and a short hash and never the text (SVF-02), an empty box or a box that still holds the text it held before the send is typed again once (SVF-03), and a second empty box ends the send as prompt-not-delivered (SVF-04), a dialog with the text gets no key and goes to the dialog path, and a screen with no input box or a busy footer gets no key and waits as send-unverified (SVF-05), the tries of the config are used up with the text still in the box and the send ends as prompt-not-accepted, with any number of tries (SVF-06), a status that is not idle or a box with another text gets no key (SVF-07), a follow-up that waits unverified is read again at the next call with no second typing, and its line in the box then gets the Enter (SVF-08), the send-unverified wait ends as a failed send-unverified after the not-ready time, so a turn that never started is never a run with no result (SVF-09), and a key that herdr-core refuses ends the step unverified (SVF-10)', () => {
+describe('verified send: unit tests generated from this BDD description: Given a session of a run and a line that the director types with herdr-core, When no turn starts in the proof window, Then the director reads the agent and the screen and decides: a turn that started at once gets no key (SVF-01), the exact line in the input box of the idle input screen gets one more Enter and then runs, with send-unsubmitted and send-resubmitted events that hold the length and a short hash and never the text (SVF-02), an empty box or a box that still holds the text it held before the send is typed again once (SVF-03), and a second empty box ends the send as prompt-not-delivered (SVF-04), a dialog with the text gets no key and goes to the dialog path, and a screen with no input box or a busy footer gets no key and waits as send-unverified (SVF-05), the tries of the config are used up with the text still in the box and the send ends as prompt-not-accepted, with any number of tries (SVF-06), a status that is not idle or a box with another text gets no key (SVF-07), a follow-up that waits unverified is read again at the next call with no second typing, and its line in the box then gets the Enter (SVF-08), the send-unverified wait ends as a failed send-unverified after the not-ready time, so a turn that never started is never a run with no result (SVF-09), and a key that herdr-core refuses ends the step unverified (SVF-10); Given a follow-up whose send began before a restart, Then the session is asked first and the line is typed again only when the session did not get it (RSM-67, RSM-68), and the mark of the send is written before the line is typed (RSM-69)', () => {
+  it('[RSM-67] a follow-up whose send began before a restart is not typed again when the session took the turn or wrote its result, and the send time is stored (valid)', async () => {
+    const old = bed().rig.cell.get().slots.at(0)?.run?.promptSentAt;
+    const beds = [
+      { held: bed(), turn: -1 },
+      { held: bed({ result: true }), turn: undefined },
+    ];
+    for (const { held, turn } of beds) {
+      expect(valueOf(await follow(held, { begun: { turn } }))?.kind).toBe('started');
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+      const sentAt = held.rig.cell.get().slots.at(0)?.run?.promptSentAt;
+      expect(sentAt).not.toBe(old);
+    }
+  });
+
+  it('[RSM-68] a begun send that the session did not get is typed one time, and a session of unknown ownership gets nothing (valid, invalid)', async () => {
+    const held = bed({ afterSends: ['works'] });
+    expect(valueOf(await follow(held, { begun: { turn: 0 } }))?.kind).toBe('started');
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
+    const unknown = bed();
+    const waited = await follow(unknown, { begun: { turn: 0 }, ownership: 'unknown' });
+    expect(valueOf(waited)).toStrictEqual({ kind: 'waiting', why: 'ownership unknown' });
+    expect(callsOf(unknown.rig.core, 'send')).toStrictEqual([]);
+  });
+
+  it('[RSM-69] the mark is written before the line is typed and holds the turn of that moment, and a gate that refuses writes no mark (valid, invalid)', async () => {
+    const held = bed({ afterSends: ['works'] });
+    const seen: { readonly turn: number | undefined; readonly sends: number }[] = [];
+    const onSend: NonNullable<FollowSend['onSend']> = (turn) => {
+      seen.push({ turn, sends: callsOf(held.rig.core, 'send').length });
+      return valueOp(undefined);
+    };
+    await follow(held, { onSend });
+    expect(seen).toStrictEqual([{ turn: 0, sends: 0 }]);
+    await follow(bed(), { onSend, ownership: 'unknown' });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('[SVF-11] a lost acknowledgement after acceptance survives a restart without another send (exceptional)', async () => {
+    const held = bed({ loseAck: true, afterSends: ['works'] });
+    const begun: { turn: number | undefined } = { turn: undefined };
+    const accepted = await follow(held, {
+      onSend: (turn) => {
+        begun.turn = turn;
+        return valueOp(undefined);
+      },
+    });
+    expect(valueOf(accepted)?.kind).toBe('started');
+    expect(begun.turn).toBe(0);
+    const restart = { ...held, deps: { ...held.deps, memory: launchMemory() } };
+    expect(valueOf(await follow(restart, { begun }))?.kind).toBe('started');
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, FOLLOW_LINE]]);
+    expect(keysOf(held)).toStrictEqual([]);
+  });
+
+  it('[SVF-15] a completed turn after a lost acknowledgement cannot authorize replay without the old turn counter (exceptional)', async () => {
+    for (const mode of ['order', 'follow']) {
+      const held = bed({
+        loseAck: true,
+        afterSends: [idleWith('loading')],
+        slot: mode === 'order' ? { phase: 'ordered', session: { ...USED, state: 'cleared' } } : {},
+      });
+      const first = mode === 'order' ? await order(held) : await follow(held);
+      expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      held.rig.core.setStatus(SAMPLE_SLOT, 'done');
+      held.rig.core.setScreen(SAMPLE_SLOT, boxed(''));
+      const restart = { ...held, deps: { ...held.deps, memory: launchMemory() } };
+      const recovered =
+        mode === 'order'
+          ? await order(restart)
+          : await follow(restart, { begun: { turn: undefined } });
+      expect(valueOf(recovered)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([
+        [SAMPLE_SLOT, mode === 'order' ? ORDER_LINE : FOLLOW_LINE],
+      ]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-16] a host replacement during submit wait gets no more Enter keys (invalid)', async () => {
+    const held = bed({
+      before: boxed(FOLLOW_LINE),
+      afterKeys: [idleWith(boxed(FOLLOW_LINE))],
+      replaceAfterKey: true,
+    });
+    expect(valueOf(await follow(held, { begun: { turn: 0 } }))?.kind).toBe('failed');
+    expect(keysOf(held)).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+  });
+
+  it('[SVF-17] a same-name agent at another address cannot receive the order (invalid)', async () => {
+    const held = bed({
+      slot: { terminal: { name: SAMPLE_SLOT, address: 'another' } },
+    });
+    expect(valueOf(await follow(held))?.kind).toBe('waiting');
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(keysOf(held)).toStrictEqual([]);
+  });
+
+  it('[SVF-18] an occupant replaced between the gate and the turn counter read gets neither mark nor send (invalid)', async () => {
+    const held = bed();
+    const inner = held.deps.core;
+    let reads = 0;
+    let marks = 0;
+    const core: SessionHost = {
+      ...inner,
+      agent: (name) => async (ctx) => {
+        const result = await inner.agent(name)(ctx);
+        reads += 1;
+        if (reads === 1 || result.kind !== 'ok' || result.value === undefined) return result;
+        return { ...result, value: { ...result.value, address: 'replacement' } };
+      },
+    };
+    const outcome = await follow(
+      { ...held, deps: { ...held.deps, core } },
+      {
+        onSend: () => {
+          marks += 1;
+          return valueOp(undefined);
+        },
+      },
+    );
+    expect(valueOf(outcome)).toStrictEqual({ kind: 'failed', cause: 'session-lost' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(marks).toBe(0);
+  });
+
+  it('[SVF-12] neither a different run, a reused terminal nor another host instance can prove or resubmit a follow-up (invalid)', async () => {
+    const changed = bed({ before: boxed(FOLLOW_LINE) });
+    changed.rig.core.setInstanceID('replacement');
+    const moved = bed({
+      slot: { terminal: { name: SAMPLE_SLOT, address: 'another' } },
+      before: boxed(FOLLOW_LINE),
+    });
+    const stale = bed({ slot: { run: sampleRun({ runId: 'replacement' }) }, result: true });
+    for (const held of [changed, moved, stale]) {
+      expect(valueOf(await follow(held, { begun: { turn: 0 } }))?.kind).toBe('failed');
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-13] a restart with an ambiguous screen or a different round in the box never blindly replays a send (exceptional)', async () => {
+    for (const before of [
+      'loading',
+      boxed(FOLLOW_LINE.replace('round 2', 'round 1')),
+      [FOLLOW_LINE, boxed('')].join('\n'),
+    ]) {
+      const held = bed({ before });
+      const outcome = await follow(held, { begun: { turn: 0 } });
+      expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+      expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+      expect(keysOf(held)).toStrictEqual([]);
+    }
+  });
+
+  it('[SVF-14] an unconfirmed order with unknown ownership cannot send Enter or retype (invalid)', async () => {
+    const held = bed({
+      slot: { phase: 'launched', run: sampleRun({ promptAttempts: 1 }) },
+      before: boxed(ORDER_LINE),
+    });
+    const result = await drive(
+      sendOrder(held.deps, { slot: SAMPLE_SLOT, ownership: 'unknown', coreId: SERVER })({}),
+      held.rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'ownership unknown' });
+    expect(keysOf(held)).toStrictEqual([]);
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+  });
+
   it('[SVF-01] a follow-up whose turn starts at once gets no key and no send event (valid)', async () => {
     const held = bed({ afterSends: ['works'] });
     expect(valueOf(await follow(held))).toStrictEqual({ kind: 'started', beat: true });

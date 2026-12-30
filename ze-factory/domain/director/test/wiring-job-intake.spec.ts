@@ -3,6 +3,8 @@ import { panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
 import type { StartPlan } from '@better-effect/zf-model';
+import type { JobSignals } from '@better-effect/zf-job-contract';
+import type { BoardSource } from '@better-effect/zf-ports';
 import { unsafeOf } from '@better-effect/zf-sessions';
 import {
   sampleConfig,
@@ -21,7 +23,7 @@ import { testDeps, testHeavy } from './support/context.ts';
 const LIMITS_TEXT =
   '- `intake`: At most 60 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5.';
 
-function portsOf(limitsText: string, plan: Partial<StartPlan> = {}) {
+function portsOf(limitsText: string, plan: Partial<StartPlan> = {}, memory = newMemory()) {
   const base = testDeps({
     state: sampleState({ slots: [sampleSlot({ role: 'triage' })] }),
     plan,
@@ -36,7 +38,7 @@ function portsOf(limitsText: string, plan: Partial<StartPlan> = {}) {
     knowledge: sampleKnowledge({ limitsText }),
     lock: serialLock(),
     heavy: testHeavy(base),
-    memory: newMemory(),
+    memory,
     commonDir: '/work/effect/.git',
   };
   const steps = stepsOf(c);
@@ -49,55 +51,41 @@ function portsOf(limitsText: string, plan: Partial<StartPlan> = {}) {
   });
 }
 
+function boardOf(board: BoardSource['board'] | undefined): ReturnType<BoardSource['board']> {
+  return board === undefined ? panic(new Error('the ports have no board')) : board(0);
+}
+
+const toldAt = (signals: JobSignals | undefined): number | undefined => signals?.stalledAt();
+
 async function valueOf<A, E>(operation: Op<A, E>): Promise<Result<A, E>> {
   return run(operation);
 }
 
-describe('wiring jobs intake: unit tests generated from this BDD description: Given the limits file of the knowledge and the board source of the loop, When the job ports are built, Then the intake port holds the numbers of the intake line, an intake line that is not valid gives no limits, the board of the port is the board source of the loop, a worker slot may plan unless the run-wide stage flag leaves plan out, the intake config of the plan reaches the job config, and a result repair follow-up names the problems file (ADJI-01 to ADJI-06)', () => {
-  it('[ADJI-01] the intake line gives the limit, the pass count and the count for each planner (valid)', () => {
-    expect(portsOf(LIMITS_TEXT).intake.limits).toStrictEqual({
-      limit: 60,
-      perPlanner: 2,
-      perPass: 20,
-    });
+describe('wiring jobs intake: unit tests generated from this BDD description: Given the plan of a runner and the board source of the loop, When the job ports are built, Then they hold the facts that each job reads and no port of one job, the board of the ports is the board source of the loop, the stall signal has no time while no stall is told, and a result repair follow-up names the problems file (ADJI-01, ADJI-03, ADJI-06 to ADJI-08)', () => {
+  it('[ADJI-01] the ports hand a job the limits text, the config, the flags and the repository of the plan, and name no job (valid)', () => {
+    const config = { ...sampleConfig(), intake: { runnerTakes: true, skipIdlePass: true } };
+    const ports = portsOf(LIMITS_TEXT, { config });
+    const { repository, flags } = samplePlan();
+    expect(ports.facts).toStrictEqual({ repository, limitsText: LIMITS_TEXT, config, flags });
+    expect(ports).not.toHaveProperty('intake');
+    expect(ports).not.toHaveProperty('unblock');
   });
 
-  it('[ADJI-02] a limits text with no intake line or a line with a word in place of a number gives no limits (invalid, exceptional)', () => {
-    expect(portsOf('').intake.limits).toBeUndefined();
-    expect(
-      portsOf('- `intake`: At most many pickable issues in plan.').intake.limits,
-    ).toBeUndefined();
+  it('[ADJI-08] the stall signal gives no time while no stall is told, and then the time of the told stall (valid, exceptional)', () => {
+    const memory = newMemory();
+    const { signals } = portsOf(LIMITS_TEXT, {}, memory);
+    expect(signals).toHaveProperty('stalledAt');
+    expect(toldAt(signals)).toBeUndefined();
+    memory.candidates.stall.said = { at: 7, picture: '', roots: [] };
+    expect(toldAt(signals)).toBe(7);
   });
 
   it('[ADJI-03] the board of the port reads the board source of the loop and a failed read ends as a failure that the pass can read (valid, exceptional)', async () => {
-    const found = await valueOf(portsOf(LIMITS_TEXT).intake.board(0));
+    const found = await valueOf(boardOf(portsOf(LIMITS_TEXT).board));
     expect(found.kind).toBe('failure');
     if (found.kind !== 'failure') return panic(new Error('expected a failure'));
     expect(found.error.message).toBe('this world has no board');
     return undefined;
-  });
-
-  it('[ADJI-04] a worker slot may plan when the stage flag is absent or names plan, a job slot never may, and a flag without plan stops every worker (valid, invalid)', () => {
-    const worker = sampleSlot({ role: 'worker' });
-    const job = sampleSlot({ role: 'triage' });
-    const open = portsOf(LIMITS_TEXT).intake.mayPlan;
-    expect(open?.(worker)).toBe(true);
-    expect(open?.(job)).toBe(false);
-    const withPlan = portsOf(LIMITS_TEXT, { flags: { ...samplePlan().flags, states: ['plan'] } });
-    expect(withPlan.intake.mayPlan?.(worker)).toBe(true);
-    const without = portsOf(LIMITS_TEXT, { flags: { ...samplePlan().flags, states: ['red'] } });
-    expect(without.intake.mayPlan?.(worker)).toBe(false);
-  });
-
-  it('[ADJI-05] the intake config of the plan reaches the job config, and a plan with no intake config leaves it out (valid, exceptional)', () => {
-    const config = { ...sampleConfig(), intake: { runnerTakes: true, skipIdlePass: true } };
-    expect(portsOf(LIMITS_TEXT, { config }).config.intake).toStrictEqual({
-      runnerTakes: true,
-      skipIdlePass: true,
-    });
-    const { intake, ...bare } = sampleConfig();
-    expect(intake).toStrictEqual({ runnerTakes: false, skipIdlePass: false });
-    expect(portsOf(LIMITS_TEXT, { config: bare }).config.intake).toBeUndefined();
   });
 
   it('[ADJI-06] a nudge with no problems file is the nudge follow-up, one with a problems file is the refused follow-up, and its line is safe (valid, invalid, exceptional)', () => {

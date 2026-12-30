@@ -1,6 +1,6 @@
 import { isArray, isBoolean, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { OffPath, ReleaseReason, RunRecord } from '@better-effect/zf-model';
 import { endingOf } from './finish-common.ts';
 import type { Ending } from './finish-types.ts';
@@ -22,10 +22,11 @@ function cut(text: string | undefined): string | undefined {
   return text?.slice(0, TEXT_MAX);
 }
 
-export function endingText(runID: string, ending: Ending): string {
+export function endingText(runID: string, ending: Ending, at?: string): string {
   return JSON.stringify({
     version: ENDING_VERSION,
     runId: runID,
+    at,
     ending: {
       ...ending,
       reason: cut(ending.reason),
@@ -34,6 +35,14 @@ export function endingText(runID: string, ending: Ending): string {
       stop: cut(ending.stop),
     },
   });
+}
+
+export function endingTimeOf(text: string | undefined, runID: string): number | undefined {
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return undefined;
+  const { at, runId: owner } = parsed;
+  const time = isString(at) && owner === runID ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? undefined : time;
 }
 
 function textOf(row: UnknownRecord, key: string): string | undefined {
@@ -80,9 +89,8 @@ export function storedEndingOf(
   run: Pick<RunRecord, 'runId' | 'outcome'>,
 ): Ending | undefined {
   if (text === undefined) return undefined;
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const file = parsed.value;
+  const file = recordOfJSON(text);
+  if (file === undefined) return undefined;
   const row = file['ending'];
   if (file['version'] !== ENDING_VERSION || file['runId'] !== run.runId || !isRecord(row)) {
     return undefined;

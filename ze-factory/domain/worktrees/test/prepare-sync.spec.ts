@@ -20,8 +20,8 @@ const ALL = {
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
 const LOCK_ONLY = 'pnpm install --lockfile-only --offline --ignore-scripts';
-const BUILD_LINT = 'pnpm nx run-many -t build -p lint';
-const BUILD_CORE = 'pnpm nx run-many -t build -p core';
+const BUILD_LINT = 'pnpm nx run-many -t build -p lint,core';
+const WEBSITE = 'pnpm nx run website:sync';
 const SYNC = 'pnpm nx sync';
 const NO_IMPORTER = 'Error: ERR_PNPM_PACKAGE_MANAGER_NO_IMPORTER';
 const OUT_OF_SYNC =
@@ -47,7 +47,7 @@ describe('prepare repair of the workspace sync: unit tests generated from this B
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
     );
     expect(words(exec).slice(0, 4)).toStrictEqual([INSTALL, BUILD_LINT, SYNC, BUILD_LINT]);
-    expect(exec.calls).toHaveLength(7);
+    expect(exec.calls).toHaveLength(6);
     expect(out.kind).toBe('ready');
     const log = files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '';
     expect(log).toContain('=== build-lint attempt 1 exit 1');
@@ -111,14 +111,14 @@ describe('prepare repair of the workspace sync: unit tests generated from this B
 
   it('[PSR-06] a second out-of-sync step of the same prepare gets no second sync and, with no transient text, no second attempt (exceptional)', async () => {
     const exec = scriptedExec(
-      { [BUILD_LINT]: [1, 0], [BUILD_CORE]: [1, 1, 1] },
-      { stdout: { [BUILD_LINT]: OUT_OF_SYNC, [BUILD_CORE]: OUT_OF_SYNC } },
+      { [BUILD_LINT]: [1, 0], [WEBSITE]: [1, 1, 1] },
+      { stdout: { [BUILD_LINT]: OUT_OF_SYNC, [WEBSITE]: OUT_OF_SYNC } },
     );
     const out = valueOf(
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
-    expect(out).toMatchObject({ kind: 'failed', cause: `prepare-failed: ${BUILD_CORE}` });
-    expect(words(exec)).toStrictEqual([INSTALL, BUILD_LINT, SYNC, BUILD_LINT, BUILD_CORE]);
+    expect(out).toMatchObject({ kind: 'failed', cause: `prepare-failed: ${WEBSITE}` });
+    expect(words(exec)).toStrictEqual([INSTALL, BUILD_LINT, SYNC, BUILD_LINT, WEBSITE]);
   });
 
   it('[PSR-07] after a sync another changed tracked file still fails the dirty check, and tsconfig files that changed with no sync fail it too (invalid)', async () => {

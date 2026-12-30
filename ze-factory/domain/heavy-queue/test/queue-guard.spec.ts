@@ -57,31 +57,36 @@ interface RigInput {
   readonly loadLimit?: number;
   readonly staggerMs?: number;
   readonly load?: () => number;
+  readonly width?: number;
+  readonly maxPassed?: number;
+  readonly lanes?: HeavyLanes;
 }
 
 function rigOf(input: RigInput = {}) {
   const clock = fakeClock();
   const log = fakeLog();
   const shown = { value: 0 };
+  const width = input.width ?? 4;
   const load = input.load ?? ((): number => shown.value);
   const queue = heavyQueue(
     {
       clock,
       log,
-      lanes: fakeLanes(4),
+      lanes: input.lanes ?? fakeLanes(width),
       shortLanes: fakeLanes(4),
       pid: 10,
       home: '/h',
       load,
     },
     {
-      width: 4,
+      width,
       shortWidth: 4,
       slowWaitMs: 600_000,
       pollMs: POLL,
       beatMs: 1_000_000,
       ...(input.loadLimit === undefined ? {} : { loadLimit: input.loadLimit }),
       ...(input.staggerMs === undefined ? {} : { staggerMs: input.staggerMs }),
+      ...(input.maxPassed === undefined ? {} : { maxPassed: input.maxPassed }),
     },
   );
   const sleeping = (ms: number, value: string): Op<string> =>
@@ -99,6 +104,34 @@ function rigOf(input: RigInput = {}) {
   return { clock, log, queue, shown, sleeping, events, held, polls };
 }
 
+async function heldOverdue(rig: ReturnType<typeof rigOf>): Promise<readonly Promise<unknown>[]> {
+  rig.shown.value = 0.9;
+  const jobs = [
+    run(rig.queue.run(preflight('one'), NEVER, rig.sleeping(LONG_RUN, 'a'))),
+    run(rig.queue.run(preflight('two'), NEVER, rig.sleeping(1, 'b'))),
+    run(rig.queue.run(preflight('three', true), NEVER, rig.sleeping(1, 'c'))),
+  ];
+  await rig.polls(4);
+  expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
+  expect(rig.events('three')).toContain('heavy-ended');
+  return jobs;
+}
+
+function refusingLanes(width: number) {
+  const inner = fakeLanes(width);
+  const asked: string[] = [];
+  const other = { refuses: false };
+  const lanes: HeavyLanes = {
+    take: (holder) => {
+      asked.push(holder.slot);
+      return other.refuses && holder.follows !== true
+        ? async () => Promise.resolve(ok(undefined))
+        : inner.take(holder);
+    },
+  };
+  return { asked, other, lanes };
+}
+
 function jobOf(request: HeavyRequest): HeavyJob {
   return enqueue(emptyQueue(), request, 0, request.gate === 'preflight' ? 'long' : 'short').job;
 }
@@ -107,7 +140,7 @@ const RULE: GuardRule = { loadLimit: 0.75, staggerMs: 90_000, load: () => 0.5 };
 const VIEW: GuardView = { running: 1, lastStart: 0, now: 1000 };
 const NONE = Number.NEGATIVE_INFINITY;
 
-describe('long lane guard: unit tests generated from this BDD description: Given a heavy queue with a fake clock, fake lanes and a fake load, When a second preflight meets a running preflight under a load limit or a stagger time, or a job meets no guard, Then the second preflight waits while the load is at the limit or above it or the last start is too near, starts when the load drops or the time has passed, always starts when no preflight runs, is held and logged once, and a short job, a follow-up job and a queue with the guard off are never held', () => {
+describe('long lane guard: unit tests generated from this BDD description: Given a heavy queue with a fake clock, fake lanes and a fake load, When a second preflight meets a running preflight under a load limit or a stagger time, or a job meets no guard, Then the second preflight waits while the load is at the limit or above it or the last start is too near, starts when the load drops or the time has passed, always starts when no preflight runs, is held and logged once, an overdue preflight that the guard or the host holds keeps no follow-up job from a free lane but keeps a later preflight from asking, and a short job, a follow-up job and a queue with the guard off are never held', () => {
   it('[HVQ-51] with no load limit and no stagger, a second preflight starts at once at any load and logs no heavy-held (valid)', async () => {
     const rig = rigOf();
     rig.shown.value = 9;
@@ -133,7 +166,11 @@ describe('long lane guard: unit tests generated from this BDD description: Given
     expect(rig.events('one')).toStrictEqual(['heavy-queued', 'heavy-started']);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
     expect(rig.held('two')).toStrictEqual([
-      { slot: 'two', event: 'heavy-held', detail: { label: 'two-cmd', why: 'load', load: 0.9 } },
+      {
+        slot: 'two',
+        event: 'heavy-held',
+        detail: { job: '0-10-2', label: 'two-cmd', why: 'load', load: 0.9 },
+      },
     ]);
     await rig.polls(3);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
@@ -170,7 +207,7 @@ describe('long lane guard: unit tests generated from this BDD description: Given
     ];
     await rig.clock.advance(0);
     expect(rig.held('two').map((event) => event.detail)).toStrictEqual([
-      { label: 'two-cmd', why: 'stagger', load: 0 },
+      { job: '0-10-2', label: 'two-cmd', why: 'stagger', load: 0 },
     ]);
     await rig.polls(3);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
@@ -339,6 +376,40 @@ describe('long lane guard: unit tests generated from this BDD description: Given
 });
 
 describe('queue guard rule: unit tests generated from this BDD description: Given a guard rule with a load limit, a stagger time and a load reader, When holdOf looks at a job with a count of running long jobs and the time of the last long start, Then it names the reason stagger or load for a long job that must wait, returns nothing for a short job, a follow-up job, a lone long job or a rule that is off, and heldDetail rounds the load to two digits', () => {
+  it('[HVQ-126] a follow-up job takes the free lane beside an overdue preflight that the load holds, and the preflight starts when the load drops (valid)', async () => {
+    const rig = rigOf({ loadLimit: 0.75, width: 2, maxPassed: 1 });
+    const jobs = await heldOverdue(rig);
+    const rerun = run(rig.queue.run(preflight('four', true), NEVER, rig.sleeping(1, 'd')));
+    await rig.polls(2);
+    expect(rig.events('four')).toStrictEqual(['heavy-queued', 'heavy-started', 'heavy-ended']);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
+    rig.shown.value = 0.2;
+    await rig.polls(2);
+    expect(rig.events('two')).toContain('heavy-started');
+    await rig.clock.advance(LONG_RUN);
+    await Promise.all([...jobs, rerun]);
+  });
+
+  it('[HVQ-127] while the host refuses an overdue preflight because another runner holds a lane at a high load, a follow-up job takes the free lane and a later preflight does not ask (exceptional)', async () => {
+    const host = refusingLanes(2);
+    const rig = rigOf({ loadLimit: 0.75, width: 2, maxPassed: 1, lanes: host.lanes });
+    const jobs = await heldOverdue(rig);
+    host.other.refuses = true;
+    await rig.clock.advance(LONG_RUN);
+    await rig.polls(2);
+    const rerun = run(rig.queue.run(preflight('four', true), NEVER, rig.sleeping(1, 'd')));
+    const later = run(rig.queue.run(preflight('five'), NEVER, rig.sleeping(1, 'e')));
+    await rig.polls(3);
+    expect(rig.events('four')).toStrictEqual(['heavy-queued', 'heavy-started', 'heavy-ended']);
+    expect(rig.events('two')).not.toContain('heavy-started');
+    expect(host.asked.filter((slot) => slot === 'two').length).toBeGreaterThan(1);
+    expect(host.asked).not.toContain('five');
+    host.other.refuses = false;
+    await rig.polls(6);
+    expect(host.asked.slice(-2)).toStrictEqual(['two', 'five']);
+    await Promise.all([...jobs, later, rerun]);
+  });
+
   it('[HVQ-63] holdOf names stagger before load, load when the stagger has passed, and nothing when both are fine (valid)', () => {
     const job = jobOf(preflight('one'));
     expect(holdOf(job, RULE, VIEW)).toStrictEqual({ why: 'stagger', load: 0.5 });
@@ -377,6 +448,7 @@ describe('queue guard rule: unit tests generated from this BDD description: Give
     expect(calls).toBe(0);
     const job = jobOf(preflight('one'));
     expect(heldDetail(job, { why: 'load', load: 0.123_456 })).toStrictEqual({
+      job: '0-1',
       label: 'one-cmd',
       why: 'load',
       load: 0.12,

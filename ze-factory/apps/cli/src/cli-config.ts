@@ -9,13 +9,17 @@ import {
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { JOBS } from '@better-effect/zf-registry';
 import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DECIDE_QUORUM_NAMES,
+  DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_INTAKE,
   DEFAULT_PLAN_BASE,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_ROOM_PREPARE_STAGES,
@@ -33,31 +37,52 @@ import type {
   PermissionPromptsConfig,
   WorkState,
 } from '@better-effect/zf-model';
+import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
-import { followWindowIn } from './cli-config-follow.ts';
-import { intakeConfigOf } from './cli-config-intake.ts';
+import { machineLoadIn } from './cli-config-machine-load.ts';
+import { shortByCoresIn } from './cli-config-short-cores.ts';
+import { cpuTargetIn } from './cli-config-cpu-target.ts';
+import { stepsApartIn } from './cli-config-steps-apart.ts';
+import { keepPlacesIn } from './cli-config-keep-places.ts';
+import { cloneCareIn } from './cli-config-clone-care.ts';
+import { closedFoldersIn } from './cli-config-closed-folders.ts';
+import { publicEntriesIn } from './cli-config-public-entries.ts';
+import { codeReviewIn } from './cli-config-code-review.ts';
+import { redCaseJudgeIn } from './cli-config-red-case-judge.ts';
+import { gateLanesIn } from './cli-config-gate-lanes.ts';
+import { lintPartsIn } from './cli-config-lint-parts.ts';
+import { commitAllowIn } from './cli-config-commit-allow.ts';
 import { warmStartIn } from './cli-config-warm.ts';
-import { finishTailIn } from './cli-config-tail.ts';
-import { prepareAheadIn } from './cli-config-ahead.ts';
-import { startChecksIn } from './cli-config-start-checks.ts';
+import { profilesIn } from './cli-config-profiles.ts';
+import { claimsIn } from './cli-config-claims.ts';
+import { finishPoolIn } from './cli-config-finish.ts';
+import { toolStartsIn } from './cli-config-tool-starts.ts';
+import { gateExecutorIn } from './cli-config-gate-executor.ts';
+import { requestExecutorIn } from './cli-config-request-executor.ts';
+import { queueLookIn } from './cli-config-queue-look.ts';
+import { stateFileIn } from './cli-config-state-file.ts';
+import { wipPushIn } from './cli-config-wip.ts';
+import { gateReuseIn } from './cli-config-gate-reuse.ts';
+import { generatorsIn } from './cli-config-generators.ts';
+import { startsIn } from './cli-config-starts.ts';
+import { roomPoolIn } from './cli-config-pool.ts';
+import { otelIn } from './cli-config-otel.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
-import { ghBudgetIn } from './cli-config-gh-budget.ts';
-import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
+import { githubIn } from './cli-config-github.ts';
+import { tuningIn } from './cli-config-tuning.ts';
+import { jobBlocksIn } from './cli-config-job-blocks.ts';
+import { fractionIn, wholeIn } from './cli-config-section.ts';
+import { flowIn, QUEUE_AGE, QUEUE_LIMITS, readSection, stallIn } from './cli-config-sections.ts';
+import { shownList, unknownKeysIn } from './cli-config-known-keys.ts';
 
-function namesIn(
-  source: unknown,
-  key: string,
-  fallback: readonly string[],
-): readonly string[] | undefined {
-  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  const found = source[key];
-  if (!isArray(found)) return undefined;
-  const names: string[] = [];
-  for (const item of found) {
-    if (!isString(item) || item === '') return undefined;
-    names.push(item);
-  }
-  return names;
+const FOLDER = Object.freeze(/^(?!-)[\w-]+(?:\/[\w-]+)*$/u);
+
+function jobsFolderIn(root: unknown, problems: string[]): { readonly jobsFolder?: string } {
+  if (!isRecord(root) || !Object.hasOwn(root, 'jobsFolder')) return {};
+  const { jobsFolder } = root;
+  if (isString(jobsFolder) && FOLDER.test(jobsFolder)) return { jobsFolder };
+  problems.push('jobsFolder');
+  return {};
 }
 
 function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
@@ -117,7 +142,14 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     slowWaitMinutes: slow ?? fallback.slowWaitMinutes,
     loadLimit: loadLimit ?? fallback.loadLimit,
     staggerSeconds: stagger ?? fallback.staggerSeconds,
-    ...followWindowIn(found, problems),
+    ...QUEUE_LIMITS.read(found, 'heavyQueue', problems),
+    ...shortByCoresIn(found, problems),
+    ...machineLoadIn(found, problems),
+    ...cpuTargetIn(found, problems),
+    ...QUEUE_AGE.read(found, 'heavyQueue', problems),
+    ...queueLookIn(found, problems),
+    ...stepsApartIn(found, problems),
+    ...keepPlacesIn(found, problems),
   };
 }
 
@@ -157,6 +189,38 @@ function quorumFlagOf(section: Record<string, unknown>, problems: string[]): boo
   return found ?? DEFAULT_QUESTIONS_TO_QUORUM;
 }
 
+function quorumNameOf(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, 'quorum'> {
+  if (!Object.hasOwn(section, 'quorum')) return {};
+  const found = DECIDE_QUORUM_NAMES.find((name) => name === section['quorum']);
+  if (found !== undefined) return { quorum: found };
+  problems.push('decide.quorum');
+  return {};
+}
+
+type DecideFlag = 'checkAsker' | 'checkQuestions' | 'numberQuestions';
+const DECIDE_FLAGS: readonly DecideFlag[] = Object.freeze([
+  'checkAsker',
+  'checkQuestions',
+  'numberQuestions',
+]);
+
+function decideFlagsIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, DecideFlag> {
+  const on: Partial<Record<DecideFlag, true>> = {};
+  for (const key of DECIDE_FLAGS) {
+    if (!Object.hasOwn(section, key)) continue;
+    const found = section[key];
+    if (!isBoolean(found)) problems.push(`decide.${key}`);
+    if (found === true) on[key] = true;
+  }
+  return on;
+}
+
 function decideOf(root: unknown, problems: string[]): DecideConfig {
   if (!isRecord(root) || !Object.hasOwn(root, 'decide')) return DEFAULT_DECIDE;
   const section = root['decide'];
@@ -167,9 +231,19 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
   const valid = names?.every((name) => DECIDE_MODEL_PATTERN.test(name)) === true;
   if (!valid) problems.push('decide.excludedModels');
+  const questionsToQuorum = quorumFlagOf(section, problems);
+  const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
+  if (every === undefined) problems.push('decide.unstaffedMinutes');
+  const quorum = quorumNameOf(section, problems);
+  const flags = decideFlagsIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
-    questionsToQuorum: quorumFlagOf(section, problems),
+    questionsToQuorum,
+    ...(every === undefined || every === DEFAULT_UNSTAFFED_MINUTES
+      ? {}
+      : { unstaffedMinutes: every }),
+    ...quorum,
+    ...flags,
   };
 }
 
@@ -240,27 +314,66 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     cleanRoom: list(root, 'cleanRoom'),
     attemptsFolder: text1(root, 'attemptsFolder', 'attemptsFolder'),
     questionQueue: count(root, 'questionQueue'),
-    jobTasks: {
-      sweep: text1(jobs, 'sweep', 'jobTasks.sweep'),
-      watch: text1(jobs, 'watch', 'jobTasks.watch'),
-      polish: text1(jobs, 'polish', 'jobTasks.polish'),
-      heal: text1(jobs, 'heal', 'jobTasks.heal'),
-      triage: text1(jobs, 'triage', 'jobTasks.triage'),
-    },
+    jobTasks: Object.fromEntries(
+      JOBS.filter((job) => job.model !== undefined).map(({ name }) => [
+        name,
+        text1(jobs, name, `jobTasks.${name}`),
+      ]),
+    ),
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...gateExecutorIn(root, problems),
+    ...toolStartsIn(root, problems),
+    ...requestExecutorIn(root, problems),
+    ...generatorsIn(root, problems),
+    ...gateReuseIn(root, problems),
+    ...readSection(root, 'gateJudge', problems),
+    ...codeReviewIn(root, problems),
+    ...redCaseJudgeIn(root, problems),
+    ...closedFoldersIn(root, problems),
+    ...publicEntriesIn(root, problems),
+    ...gateLanesIn(root, problems),
+    ...readSection(root, 'earlyGates', problems),
+    ...lintPartsIn(root, problems),
+    ...commitAllowIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
+    ...profilesIn(root, problems),
     decide: decideOf(root, problems),
-    ...finishTailIn(root, problems),
-    intake: intakeConfigOf(root, problems),
-    ...prepareAheadIn(root, problems),
-    ...startChecksIn(root, problems),
+    ...readSection(root, 'claimWalk', problems),
+    ...readSection(root, 'stageViews', problems),
+    ...claimsIn(root, problems),
+    ...readSection(root, 'finishTail', problems),
+    ...wipPushIn(root, problems),
+    ...finishPoolIn(root, problems),
+    ...readSection(root, 'faults', problems),
+    ...readSection(root, 'cleanup', problems),
+    ...stateFileIn(root, problems),
+    ...readSection(root, 'detachedJobs', problems),
+    intake: readSection(root, 'intake', problems).intake ?? DEFAULT_INTAKE,
+    ...readSection(root, 'jobs', problems),
+    ...jobsFolderIn(root, problems),
+    ...jobBlocksIn(root, problems),
+    ...cloneCareIn(root, problems),
+    ...readSection(root, 'prepareAhead', problems),
+    ...roomPoolIn(root, problems),
+    ...startsIn(root, problems),
+    ...readSection(root, 'readyBuffer', problems),
+    ...readSection(root, 'startChecks', problems),
+    ...readSection(root, 'start', problems),
     ...orderSpeedIn(root, problems),
-    ...ghBudgetIn(root, problems),
+    ...flowIn(root, problems),
+    ...readSection(root, 'changeFeed', problems),
+    ...otelIn(root, problems),
+    ...readSection(root, 'gauges', problems),
+    ...stallIn(root, problems),
+    ...readSection(root, 'prLines', problems),
+    ...readSection(root, 'sessionChecks', problems),
+    ...readSection(root, 'ghBudget', problems),
+    ...githubIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
@@ -274,7 +387,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ),
   };
   const harnesses = slugs(root, 'harnesses');
+  for (const problem of unknownKeysIn(root)) problems.push(problem);
   return problems.length === 0
     ? ok(harnesses === undefined ? config : { ...config, harnesses })
-    : err(new UsageError({ message: `the config file has no valid ${problems.join(', ')}` }));
+    : err(new UsageError({ message: `the config file has no valid ${shownList(problems, root)}` }));
 }

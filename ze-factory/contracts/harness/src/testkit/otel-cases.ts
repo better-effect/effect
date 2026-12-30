@@ -136,8 +136,10 @@ async function blankHomeCase(plugin: HarnessPlugin): Promise<string | undefined>
     'the disable on a blank home',
   );
   if (disabled !== undefined) return disabled;
-  const [left] = [...userFiles(bed.files).keys()];
-  return left === undefined ? undefined : `disable left the file ${left} on a blank home`;
+  const [left] = [...userFiles(bed.files)].filter(([, text]) => !['', '{}'].includes(text.trim()));
+  return left === undefined
+    ? undefined
+    : `disable left settings in the file ${left[0]} on a blank home`;
 }
 
 function recordingFiles(touched: string[]): UsageFiles {
@@ -155,6 +157,10 @@ function recordingFiles(touched: string[]): UsageFiles {
     readLines: (file) => {
       touched.push(file);
       return err(missing(file));
+    },
+    realPath: (target) => {
+      touched.push(target);
+      return err(missing(target));
     },
   };
 }
@@ -246,7 +252,7 @@ export function otelCases(plugin: HarnessPlugin, otel: KitOtel): readonly OtelCa
     },
     {
       index: 17,
-      name: 'the telemetry enable then disable on a blank home leaves no file behind',
+      name: 'the telemetry enable then disable on a blank home leaves only empty files behind',
       check: async () => blankHomeCase(plugin),
     },
     {

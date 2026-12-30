@@ -1,4 +1,10 @@
-import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
+import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
+import {
+  HARNESS_ID_PATTERN,
+  JOB_NAME_PATTERN,
+  STATE_VERSION,
+  WORK_STATE_NAMES,
+} from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
 import type { HoldBy } from './cooldown.ts';
@@ -72,8 +78,12 @@ const HOLD_RECORD = Object.freeze(
     escalatedAt: orNull('string'),
   }),
 );
-const ENVIRONMENT_END = Object.freeze(record({ at: text(), cause: text() }));
+const ENVIRONMENT_END = Object.freeze(
+  record({ at: text(), cause: text(), issue: whole() }, ['issue']),
+);
 const HARNESS_ID = HARNESS_ID_PATTERN.source;
+const JOB_NAME = JOB_NAME_PATTERN.source;
+const ROLE = `^worker$|${JOB_NAME}`;
 
 const WORKTREE = Object.freeze(
   orNullRecord({
@@ -95,19 +105,40 @@ const FINISH = Object.freeze(
   }),
 );
 
+const GENERATE_FAILURE = Object.freeze(
+  record(
+    {
+      command: text(),
+      tree: text(),
+      base: text(),
+      output: text(),
+      why: text(),
+      count: whole(),
+      settled: flag(),
+    },
+    ['settled'],
+  ),
+);
+
 const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
 
+const WAIT_SPAN = Object.freeze(record({ from: whole(), to: whole() }));
+
 const TIMING = Object.freeze(
-  record({
-    stageSince: orNull('string'),
-    round: orNull('integer'),
-    roundSentAt: orNull('string'),
-    agentMs: whole(),
-    gatesMs: whole(),
-    heavyWaitMs: whole(),
-    refusedGate: orNull('string'),
-    steps: listOf(STEP_MARK),
-  }),
+  record(
+    {
+      stageSince: orNull('string'),
+      round: orNull('integer'),
+      roundSentAt: orNull('string'),
+      agentMs: whole(),
+      gatesMs: whole(),
+      heavyWaitMs: whole(),
+      waits: listOf(WAIT_SPAN),
+      refusedGate: orNull('string'),
+      steps: listOf(STEP_MARK),
+    },
+    ['waits'],
+  ),
 );
 
 const RUN = Object.freeze(
@@ -131,13 +162,25 @@ const RUN = Object.freeze(
       nudges: whole(),
       gateRounds: whole(),
       intakeRounds: whole(),
+      infraWaits: whole(),
+      infraSeen: listOf(text()),
+      progressMarks: listOf(text()),
+      inputRepeated: { type: 'boolean' },
+      generateFailures: listOf(GENERATE_FAILURE),
+      mainMerge: text(),
       orderDigest: text(),
-      proposal: record({
-        head: text(),
-        base: text(),
-        digest: text(),
-        verified: { type: 'boolean' },
-      }),
+      plainOrderDigest: text(),
+      proposal: record(
+        {
+          head: text(),
+          base: text(),
+          digest: text(),
+          verified: { type: 'boolean' },
+          commits: whole(),
+          handoff: text(),
+        },
+        ['commits', 'handoff'],
+      ),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),
@@ -153,8 +196,23 @@ const RUN = Object.freeze(
       unknownSince: orNull('string'),
       timing: TIMING,
       targetBranch: text(),
+      pooledAt: orNull('string'),
     },
-    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest'],
+    [
+      'timing',
+      'targetBranch',
+      'intakeRounds',
+      'infraWaits',
+      'infraSeen',
+      'progressMarks',
+      'inputRepeated',
+      'generateFailures',
+      'mainMerge',
+      'proposal',
+      'orderDigest',
+      'plainOrderDigest',
+      'pooledAt',
+    ],
     true,
   ),
 );
@@ -169,22 +227,27 @@ const SESSION = Object.freeze(
 );
 
 const SLOT = Object.freeze(
-  record({
-    slot: { type: 'string', pattern: SLOT_NAME },
-    agentId: text(),
-    role: choice(['worker', ...JOB_NAMES]),
-    harness: { type: 'string', pattern: HARNESS_ID },
-    model: text(),
-    vendor: text(),
-    terminal: orNullRecord({ name: text(), address: text() }),
-    session: SESSION,
-    phase: choice(SLOT_PHASES),
-    run: RUN,
-    nextPickAt: orNull('string'),
-    runsDone: whole(),
-    failedInRow: whole(),
-    stuckInRow: whole(),
-  }),
+  record(
+    {
+      slot: { type: 'string', pattern: SLOT_NAME },
+      agentId: text(),
+      role: { type: 'string', pattern: ROLE },
+      harness: { type: 'string', pattern: HARNESS_ID },
+      model: text(),
+      vendor: text(),
+      terminal: orNullRecord({ name: text(), address: text() }),
+      session: SESSION,
+      phase: choice(SLOT_PHASES),
+      run: RUN,
+      nextPickAt: orNull('string'),
+      runsDone: whole(),
+      failedInRow: whole(),
+      failedCauses: listOf(text()),
+      repeatedCause: orNull('string'),
+      stuckInRow: whole(),
+    },
+    ['failedCauses', 'repeatedCause'],
+  ),
 );
 
 const CAPS = Object.freeze(
@@ -277,7 +340,7 @@ export const ANSWER_SCHEMA = Object.freeze(
       ),
       jobs: listOf(
         record({
-          job: choice(JOB_NAMES),
+          job: { type: 'string', pattern: JOB_NAME },
           harness: { type: 'string', pattern: HARNESS_ID },
           model: text(),
           everyMinutes: whole(),
@@ -300,9 +363,7 @@ export interface HoldRepair {
 }
 
 function holdListOf(value: unknown): readonly unknown[] | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const holds: unknown = Reflect.get(value, 'holds');
-  return Array.isArray(holds) ? holds : undefined;
+  return isRecord(value) ? propertyOf(value, 'holds', isArray) : undefined;
 }
 
 export function withoutBadHolds(value: unknown): HoldRepair {

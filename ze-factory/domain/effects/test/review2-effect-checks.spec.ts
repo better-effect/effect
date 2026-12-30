@@ -11,8 +11,7 @@ import type { CheckEnv, CheckExtras, Refusal } from '../src/effect-check.ts';
 import { itemMarkersOf } from '../src/effect-checks.ts';
 import type { CheckFacts } from '../src/effect-checks.ts';
 import type { Gathered } from '../src/effect-gather.ts';
-import { grantLinkOf } from '@better-effect/zf-process-rules';
-import { tableOf } from '../src/transitions.ts';
+import { grantLinkOf, tableOf } from '@better-effect/zf-process-rules';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,
@@ -156,7 +155,7 @@ const verdictComment: ResultEffect = {
   bodyFile: 'bodies/0.md',
 };
 
-describe('review-2 effect checks: unit tests generated from this BDD description: Given a dismiss-review, a queue-pr, a RED-SHA edit or a granted review, When the effect is checked on the facts of the item, Then only an old request-changes review of the shared login after an approving verdict is dismissed, a PR that waits on a person is not queued, the RED-SHA line needs an approving red-review verdict, and a granted review finds its grant link', () => {
+describe('the checks of review, queue and RED-SHA effects', () => {
   it('[RCK-01] M4: a request-changes review of an older commit of the shared login is dismissed after an approving verdict', () => {
     const setup: Setup = {
       state: 'code-review',
@@ -260,6 +259,18 @@ describe('review-2 effect checks: unit tests generated from this BDD description
     expect(verdictOf({ ...base, review: undefined }, { kind: 'queue-pr' })?.why).toBe(
       'the review state of the PR was not read: the item has no pull request',
     );
+  });
+
+  it('[RCK-14] [regression] queue-pr is refused until a code review approves the head itself', () => {
+    const approveOld = approve.replace(HEAD, OLD);
+    const approveRedHead = approveRed.replace(READY, HEAD);
+    const whyOf = (pull: readonly TrackerComment[]): string | undefined =>
+      verdictOf({ state: 'merge', pull }, { kind: 'queue-pr' })?.why;
+    const refused = 'the head is not the approved sha';
+    expect(whyOf([comment(1, approveOld)])).toBe(refused);
+    expect(whyOf([comment(1, approveRedHead)])).toBe(refused);
+    expect(whyOf([])).toBe(refused);
+    expect(whyOf([comment(1, approveOld), comment(2, approve)])).toBeUndefined();
   });
 
   it('[RCK-06] m6: a RED-SHA edit in red review with no approving verdict is refused', () => {

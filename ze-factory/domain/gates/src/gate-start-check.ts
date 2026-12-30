@@ -1,10 +1,22 @@
-import { op, settleSync } from '@better-effect/kernel';
+import {
+  API_REPORT_COMMAND,
+  GREEN_REPOSITORY_COMMAND,
+  RED_COVERAGE_COMMAND,
+  RED_REPOSITORY_COMMAND,
+  REPO_CHECKS_COMMAND,
+} from './gate-ci-names.ts';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { GateName } from './gate-parse.ts';
-import { RED_LINT_TYPES_COMMAND, VOCABULARY_COMMAND } from './gate-parse.ts';
+import {
+  LINT_TYPES_AFFECTED_COMMAND,
+  RED_LINT_TYPES_COMMAND,
+  VOCABULARY_COMMAND,
+} from './gate-parse.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import type { GateCommands } from './gate-types.ts';
 
@@ -41,6 +53,12 @@ function entriesOf(commands: GateCommands): readonly Entry[] {
     { gate: 'plan-base', words: commands.planBase },
     { gate: 'vocabulary', words: VOCABULARY_COMMAND },
     { gate: 'red-lint-types', words: RED_LINT_TYPES_COMMAND },
+    { gate: 'lint-types', words: LINT_TYPES_AFFECTED_COMMAND },
+    { gate: 'api-report', words: API_REPORT_COMMAND },
+    { gate: 'red-repository', words: RED_REPOSITORY_COMMAND },
+    { gate: 'red-coverage', words: RED_COVERAGE_COMMAND },
+    { gate: 'green-repository', words: GREEN_REPOSITORY_COMMAND },
+    { gate: 'repo-checks', words: REPO_CHECKS_COMMAND },
   ];
 }
 
@@ -52,9 +70,9 @@ function scriptOf(words: readonly string[]): string | undefined {
 
 function scriptsOf(text: string | undefined): ReadonlySet<string> | undefined {
   if (text === undefined) return undefined;
-  const parsed = settleSync((): unknown => JSON.parse(text));
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { scripts } = parsed.value;
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return undefined;
+  const { scripts } = parsed;
   return isRecord(scripts) ? new Set(Object.keys(scripts)) : new Set();
 }
 

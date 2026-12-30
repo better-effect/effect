@@ -1,5 +1,6 @@
 import type { Blocker } from './board.ts';
-import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
+import type { Independence } from './independence.ts';
+import type { ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
 export interface TrackerComment {
   readonly id: number;
@@ -36,6 +37,8 @@ export interface PullCheck {
   readonly status: string;
   readonly link: string;
   readonly runId: number | null;
+  readonly at?: string;
+  readonly source?: 'job' | 'status';
 }
 export interface PullSnapshot {
   readonly number: number;
@@ -133,10 +136,26 @@ export interface OrderFacts {
   readonly blockers: readonly OrderBlocker[];
   readonly continues: Continuation | null;
 }
+export interface OrderMarkerRow {
+  readonly key: string;
+  readonly text: string;
+}
+export interface OrderPointer {
+  readonly path: string;
+  readonly from: 'diff' | 'issue';
+  readonly ranges: readonly string[];
+  readonly spec?: string;
+  readonly note?: string;
+}
+export interface OrderPackSource {
+  readonly path: string;
+  readonly digest: string;
+}
 export interface OrderInput {
   readonly name: string;
   readonly path: string;
   readonly what: string;
+  readonly bytes?: number;
 }
 export interface GateFinding {
   readonly what: string;
@@ -172,6 +191,8 @@ export interface OrderWorktree {
   readonly detached: boolean;
   readonly baseSha: string;
   readonly behindMain?: number;
+  readonly mergedMain?: string;
+  readonly mainConflicts?: readonly string[];
 }
 export interface OrderEntry {
   readonly kind: EntryKind;
@@ -188,6 +209,13 @@ export interface WorkOrder {
   readonly repository: string;
   readonly mainClone: string;
   readonly mainSha: string;
+  readonly originMain?: string;
+  readonly markerRows?: readonly OrderMarkerRow[];
+  readonly pack?: readonly OrderPackSource[];
+  readonly pointers?: readonly OrderPointer[];
+  readonly attributesPlanned?: boolean;
+  readonly plannedFiles?: readonly string[];
+  readonly redFiles?: readonly string[];
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;
@@ -270,6 +298,13 @@ export type ResultEffect =
       readonly thread: string;
     };
 export type EffectKind = ResultEffect['kind'];
+export type RunTargetName =
+  | 'test'
+  | 'typecheck'
+  | 'lint'
+  | 'build'
+  | 'changed-lint'
+  | `test-${string}`;
 export type ResultRequest =
   | { readonly kind: 'issue' | 'pr'; readonly number: number }
   | { readonly kind: 'search'; readonly query: string }
@@ -287,8 +322,10 @@ export type ResultRequest =
     }
   | {
       readonly kind: 'run-target';
-      readonly target: 'test' | 'typecheck' | 'lint' | 'build';
+      readonly target: RunTargetName;
       readonly project: string;
+      readonly base?: 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
+      readonly patch?: string;
     };
 export interface OffPath {
   readonly kind: 'guess' | 'search' | 'stop';
@@ -301,6 +338,7 @@ export interface ResultFile {
     readonly patch?: string;
     readonly message: string;
     readonly remove?: readonly string[];
+    readonly trailers?: readonly string[];
   };
   readonly verification?: string;
   readonly version: 1;

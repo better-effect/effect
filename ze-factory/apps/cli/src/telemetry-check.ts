@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { constant, lineOf, SHORT_LIMIT, within } from './check-line.ts';
 import type { CheckLimit, CheckLine } from './check-line.ts';
 import type { Command, DirectorConfig } from '@better-effect/zf-model';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 
 export const SETUP_LIMIT_MS = 300_000;
@@ -14,12 +15,25 @@ const CHECK_ID = '13';
 const FAIL_LINE: Readonly<RegExp> = Object.freeze(/^FAIL(\s|$)/u);
 const NOT_A_HARNESS: readonly string[] = Object.freeze(['T3 Code']);
 
+export function telemetryRoster(plugins: readonly HarnessPlugin[]): readonly string[] {
+  return plugins
+    .filter((plugin) => plugin.session.profileHome === undefined)
+    .map((plugin) => plugin.displayName);
+}
+
+export function telemetrySkips(plugins: readonly HarnessPlugin[]): readonly string[] {
+  return plugins
+    .filter((plugin) => plugin.session.profileHome !== undefined)
+    .map((plugin) => `--skip=${plugin.telemetry.id}`);
+}
+
 export interface TelemetryInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly dryRun: boolean;
   readonly roster: readonly string[];
   readonly known: readonly string[];
+  readonly skips: readonly string[];
   readonly limit?: CheckLimit;
 }
 export interface TelemetryStep {
@@ -102,9 +116,8 @@ export function telemetryStep(input: TelemetryInput, exec: Exec): Op<TelemetrySt
       const detail = `not configured; a run without --dry-run would enable it (${what})`;
       return { line: lineOf(CHECK_ID, NAME, 'WARN', detail), ok: false, enabled: undefined };
     }
-    await ctx.use(
-      probe(input, exec, input.config.telemetrySetup, { ms: SETUP_LIMIT_MS, retries: 0 }),
-    );
+    const setup = [...input.config.telemetrySetup, ...input.skips];
+    await ctx.use(probe(input, exec, setup, { ms: SETUP_LIMIT_MS, retries: 0 }));
     const after = await ctx.use(probe(input, exec, input.config.telemetryCheck, limit));
     if (after.length > 0) return { line: stopLine(input, after), ok: false, enabled: undefined };
     return {

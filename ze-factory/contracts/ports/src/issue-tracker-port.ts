@@ -13,6 +13,16 @@ export interface NewIssue {
   readonly title: string;
   readonly body: string;
   readonly labels: readonly string[];
+  readonly linkFollows?: boolean;
+}
+export interface LabelledIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+  readonly open: boolean;
+  readonly closedAt?: string;
+  readonly trusted: boolean;
 }
 export interface IssueTrackerPort {
   login: () => Op<string, TrackerError>;
@@ -33,18 +43,16 @@ export interface IssueTrackerPort {
   addLabel: (n: number, label: string) => Op<void, TrackerError>;
   removeLabel: (n: number, label: string) => Op<void, TrackerError>;
   editIssueBody: (n: number, body: string) => Op<void, TrackerError>;
-  fileIssue: (
-    input: NewIssue,
-  ) => Op<{ readonly number: number; readonly restId: number }, TrackerError>;
+  fileIssue: (input: NewIssue) => Op<{ readonly number: number }, TrackerError>;
   addSubIssue: (parent: number, childRestId: number) => Op<void, TrackerError>;
   addDependency: (n: number, blocker: number) => Op<'added' | 'exists' | 'cycle', TrackerError>;
   removeDependency: (n: number, blocker: number) => Op<void, TrackerError>;
-  closeIssue: (
-    n: number,
-    reason: 'completed' | 'not planned',
-    comment: string,
-  ) => Op<void, TrackerError>;
+  closeIssue: (n: number, reason: 'completed' | 'not planned') => Op<void, TrackerError>;
   sweepLog: () => Op<{ readonly number: number } | undefined, TrackerError>;
   search: (query: string) => Op<readonly IssueRef[], TrackerError>;
+  issuesWithLabel: (
+    label: string,
+    closedSince: string,
+  ) => Op<readonly LabelledIssue[], TrackerError>;
   issuesCreatedBy: (login: string, since: string) => Op<readonly CreatedIssue[], TrackerError>;
 }

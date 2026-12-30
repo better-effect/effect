@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import { directorFiles } from '../src/director-files.ts';
+import { RUNS_PER_TURN } from '../src/airlocks/run-list.ts';
 import { failedEnding } from '../src/run-ending.ts';
 
 const DAY_S = 86_400;
@@ -45,7 +46,7 @@ function runFolder(name: string, ageDays: number, ending?: string): string {
 const endingOf = (outcome: string): string =>
   JSON.stringify({ version: 1, runId: 'x', ending: { outcome } });
 
-describe('run folder listing: unit tests generated from this BDD description: Given run folders on a disk with a run-id file, an age and an ending file, When the runner lists the runs under the scratch root, Then each folder with a run-id file is listed once with its newest change time and failed mark (ADRL-01), the failed mark follows the outcome failed or blocked (ADRL-02), a missing root, a garbled ending file and a folder deeper than four levels give no fault and no row (ADRL-03, ADRL-04), and a legacy scratch folder does not move the time of the run (ADRL-05)', () => {
+describe('run folder listing: unit tests generated from this BDD description: Given run folders on a disk with a run-id file, an age and an ending file, When the runner lists the runs under the scratch root, Then each folder with a run-id file is listed once with its newest change time and failed mark (ADRL-01), the failed mark follows the outcome failed or blocked (ADRL-02), a missing root, a garbled ending file and a folder deeper than four levels give no fault and no row (ADRL-03, ADRL-04), a legacy scratch folder does not move the time of the run (ADRL-05), the names of the run folders come alone with no time and no ending (ADRL-06), and a long listing lets other work run in between (ADRL-07)', () => {
   it('[ADRL-01] each run folder is listed once with the newest change time of its files (valid)', async () => {
     const old = runFolder('mbp-worker-1@20261001T000000Z', 40);
     const fresh = runFolder('mbp-worker-2@20261201T000000Z', 1);
@@ -105,5 +106,32 @@ describe('run folder listing: unit tests generated from this BDD description: Gi
     expect(
       listed.kind === 'ok' ? listed.value.map((row) => Math.round(row.changedAt / 1000)) : [],
     ).toStrictEqual([NOW_S - 40 * DAY_S]);
+  });
+
+  it('[ADRL-06] the run folders are named with no read of the files in them, and a missing root gives none (valid, invalid)', async () => {
+    const one = runFolder('mbp-worker-1@20261001T000000Z', 40, '{"ending": ');
+    const two = runFolder('mbp-worker-2@20261001T000001Z', 1);
+    const named = await run(filesOf().runs.runDirs(path.join(base, 'common', 'scratch')));
+    expect(named.kind === 'ok' ? [...named.value].toSorted() : undefined).toStrictEqual([one, two]);
+    const missing = await run(filesOf().runs.runDirs(path.join(base, 'nowhere')));
+    expect(missing.kind === 'ok' ? missing.value : undefined).toStrictEqual([]);
+  });
+
+  it('[ADRL-07] a timer fires while the times of many run folders are read (exceptional)', async () => {
+    for (let index = 0; index <= RUNS_PER_TURN * 2; index += 1) {
+      runFolder(`mbp-worker-${String(index)}@20261001T000000Z`, 40);
+    }
+    const order: string[] = [];
+    const timer = run(
+      op('timer')(async (ctx) => {
+        await ctx.sleep(0);
+        order.push('timer');
+      }),
+    );
+    const listed = await run(filesOf().runs.listRuns(path.join(base, 'common', 'scratch')));
+    order.push('listed');
+    await timer;
+    expect(listed.kind === 'ok' ? listed.value.length : 0).toBe(RUNS_PER_TURN * 2 + 1);
+    expect(order).toStrictEqual(['timer', 'listed']);
   });
 });

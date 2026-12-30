@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Op } from '@better-effect/kernel';
 import type { GitError, JSONValue } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
@@ -26,6 +27,7 @@ export interface GitContractCase {
 
 export const FAILED = 'failed';
 const UNKNOWN_SHA = 'dddddddddddddddddddddddddddddddddddddddd';
+export const OWN_BLOB = '4414025192f28e1f710bf02cf3c55a0cf05b3f2a';
 const OWN_FILE = 'own.txt';
 const MAIN_FILE = 'main.txt';
 
@@ -74,6 +76,40 @@ function revCases(): readonly GitContractCase[] {
           [await settled(git.revParse('no-such-branch')), await settled(git.revParse(UNKNOWN_SHA))],
           [{ ok: null }, { ok: null }],
         ),
+    },
+    {
+      id: 'GCT-17',
+      title: 'revParse gives the object of a path at a commit, which is no commit itself',
+      kind: 'valid',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.revParse(`${world.merge}:${OWN_FILE}`)), { ok: OWN_BLOB }),
+    },
+    {
+      id: 'GCT-18',
+      title: 'revParse gives nothing for a path that the commit does not hold',
+      kind: 'invalid',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.revParse(`${world.merge}:no-such-folder`)), { ok: null }),
+    },
+    {
+      id: 'GCT-19',
+      title: 'mergeBase gives the commit where the branch left main, not the later tip of main',
+      kind: 'valid',
+      run: async ({ git, world }) =>
+        outcome(
+          [
+            await settled(git.mergeBase(world.cwd, 'main')),
+            isDeepStrictEqual(await settled(git.revParse('main')), { ok: world.mainTip }),
+          ],
+          [{ ok: world.mainTip }, false],
+        ),
+    },
+    {
+      id: 'GCT-20',
+      title: 'mergeBase fails for an unknown name',
+      kind: 'exceptional',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.mergeBase(world.cwd, 'no-such-branch')), FAILED),
     },
   ];
 }
@@ -258,6 +294,47 @@ function remoteCases(): readonly GitContractCase[] {
             await settled(git.remoteRefs('--upload-pack=x')),
             await settled(git.remoteRefs('')),
             await settled(git.remoteRefs('main')),
+          ],
+          [FAILED, FAILED, FAILED],
+        ),
+    },
+    {
+      id: 'GCT-21',
+      title:
+        'createRemoteRef makes a claim ref once and answers exists the second time, and deleteRemoteRef drops it only at the expected sha',
+      kind: 'valid',
+      run: async ({ git, world }) => {
+        const ref = 'refs/heads/claim/green-9';
+        return outcome(
+          [
+            await settled(git.createRemoteRef({ ref, sha: world.base })),
+            await settled(git.createRemoteRef({ ref, sha: world.base })),
+            await settled(git.createRemoteRef({ ref, sha: world.own })),
+            await settled(git.deleteRemoteRef({ ref, sha: world.own })),
+            await settled(git.deleteRemoteRef({ ref, sha: world.base })),
+            await settled(git.deleteRemoteRef({ ref, sha: undefined })),
+          ],
+          [
+            { ok: 'created' },
+            { ok: 'exists' },
+            { ok: 'exists' },
+            { ok: 'moved' },
+            { ok: 'deleted' },
+            { ok: 'gone' },
+          ],
+        );
+      },
+    },
+    {
+      id: 'GCT-22',
+      title: 'createRemoteRef and deleteRemoteRef refuse a ref that is no claim ref and a bad sha',
+      kind: 'invalid',
+      run: async ({ git, world }) =>
+        outcome(
+          [
+            await settled(git.createRemoteRef({ ref: 'refs/heads/main', sha: world.base })),
+            await settled(git.createRemoteRef({ ref: 'refs/heads/claim/red-9', sha: 'abc' })),
+            await settled(git.deleteRemoteRef({ ref: 'refs/heads/issue-1', sha: undefined })),
           ],
           [FAILED, FAILED, FAILED],
         ),

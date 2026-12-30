@@ -10,23 +10,37 @@ import type {
   Environment,
   FailureClass,
   Independence,
+  PullSnapshot,
   RetryBudget,
   RunRecord,
   WorkState,
   ItemSnapshot,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
   GitPort,
   Log,
+  OwnerProof,
+  OwnerStanding,
   RunFolderPort,
   TrackerPort,
 } from '@better-effect/zf-ports';
-import type { ReleasePlan, TransitionTable } from './transitions.ts';
+import type { TransitionTable } from '@better-effect/zf-process-rules';
+import type { ReleasePlan } from './transitions.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import type { StateCell } from '@better-effect/zf-state';
 
-export type ReleaseOutcome = 'released' | 'already' | 'lost' | 'not-clean' | 'unknown';
+export interface ReleaseLimited {
+  readonly retryAfterMs: number | undefined;
+}
+export type ReleaseOutcome =
+  | 'released'
+  | 'already'
+  | 'lost'
+  | 'not-clean'
+  | 'unknown'
+  | ReleaseLimited;
 export type WriteFailure = TrackerError | GitError | ExecError;
 export interface Eligibility {
   readonly answer: 'yes' | 'no' | 'unknown';
@@ -50,7 +64,13 @@ export interface EffectDeps {
   readonly eligibility: (snapshot: ItemSnapshot, order: WorkOrder) => Eligibility;
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
+  readonly meter?: OpMeter | undefined;
+  readonly carryFacts?: boolean;
+  readonly proof?: (() => OwnerProof | undefined) | undefined;
+  readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
+  readonly sawPull?: ((pull: PullSnapshot) => void) | undefined;
+  readonly checkAsker?: boolean;
 }
 export type PushPlan =
   | { readonly kind: 'gated'; readonly sha: string }
@@ -78,9 +98,16 @@ export type EffectEnd =
       readonly retry: string | undefined;
       readonly stop: string | undefined;
       readonly detail?: string;
+      readonly retryAfterMs?: number | undefined;
     };
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };
+
+export interface Backed {
+  done: boolean;
+  proof?: OwnerProof | undefined;
+  verifiedAt?: number | undefined;
+}
 
 export interface WriteJob {
   readonly d: EffectDeps;
@@ -91,6 +118,9 @@ export interface WriteJob {
   readonly refs: LedgerRefs;
   readonly pull: number | undefined;
   readonly prHead: string | undefined;
+  readonly rerunHead?: string | undefined;
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
+  readonly backed?: Backed | undefined;
+  readonly swept?: boolean;
 }

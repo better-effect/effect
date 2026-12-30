@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeClock, op } from '@better-effect/kernel';
-import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
+import { fakeClock, ok, op } from '@better-effect/kernel';
+import { TrackerError } from '@better-effect/zf-model';
+import type { PullSnapshot } from '@better-effect/zf-model';
 import type { StageCopyTracker } from '../src/stage-copy.ts';
 import {
   SAMPLE_ISSUE,
@@ -120,14 +121,7 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
   it('[PRSV-20] closedIssueOf gives the same answers as the pick parser for line 1, CRLF, line 2 and trailing text (valid, invalid)', () => {
     const bodies = ['Closes #5', 'Closes #5\r\nx', 'x\nCloses #5', 'Closes #5 x', 'Fixes #5', ''];
     for (const body of bodies) expect(closedIssueOf(body)).toBe(closesLineOf(body));
-    expect(bodies.map(closedIssueOf)).toStrictEqual([
-      5,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(bodies.map(closedIssueOf)).toStrictEqual([5, 5, 5, undefined, undefined, undefined]);
   });
 
   it('[PRSV-06] closedIssueOf reads Closes #42 on line 1, also with CRLF (valid)', () => {
@@ -136,11 +130,23 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     expect(closedIssueOf('Closes #42')).toBe(42);
   });
 
-  it('[PRSV-07] closedIssueOf reads nothing for Fixes #42, a Closes line that is not line 1, trailing text and an empty body (invalid)', () => {
+  it('[PRSV-07] closedIssueOf reads a Closes line that is not line 1, and nothing for Fixes #42, trailing text and an empty body (valid, invalid)', () => {
     expect(closedIssueOf('Fixes #42')).toBeUndefined();
-    expect(closedIssueOf('text\nCloses #42')).toBeUndefined();
+    expect(closedIssueOf('text\nCloses #42')).toBe(42);
     expect(closedIssueOf('Closes #42 and more')).toBeUndefined();
     expect(closedIssueOf('')).toBeUndefined();
+  });
+
+  it('[PRSV-21] the copy after a swap takes the issue from the shared view, and a rebuild reads the issue itself (valid, invalid)', async () => {
+    for (const source of ['swap', 'rebuild'] as const) {
+      const { tracker } = world({ issueLabels: ['stage:red'], pullLabels: ['stage:red'] });
+      const fresh = sampleIssue({ labels: ['stage:green'] });
+      const shared = { ...tracker, issue: () => async () => Promise.resolve(ok(fresh)) };
+      await copyStageToPull(Object.assign(tracker, { shared }), { ...INPUT, source })({});
+      expect(tracker.pullLabelsOf(PULL)).toStrictEqual(
+        source === 'swap' ? ['stage:green'] : ['stage:red'],
+      );
+    }
   });
 
   it('[PRSV-08] copyStageToPull on the fake tracker calls issue, pullLabels and labelPull once each, and the PR ends with scope:tools and stage:green (valid)', async () => {
@@ -332,6 +338,23 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     tracker.failNext('pullLabels', 'outage');
     expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
     expect(names(tracker)).not.toContain('labelPull');
+    expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
+  });
+
+  it('[PRSV-74] a copy that was never sent answers unsent and is logged (exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    const error = new TrackerError({
+      message: 'low',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'budget-low',
+    });
+    const held = {
+      ...tracker,
+      labelPull: () => async () => Promise.resolve({ kind: 'failure', error } as const),
+    };
+    expect(valueOf(await copyStageLogged({ tracker: held, log }, INPUT)({}))).toBe('unsent');
     expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
   });
 });

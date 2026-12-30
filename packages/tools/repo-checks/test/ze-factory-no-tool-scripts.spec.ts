@@ -29,8 +29,12 @@ import {
 import { removeWorkspaces, workspaceWith } from './support/ze-factory-workspace.ts';
 
 const MOVED_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/new-package-templates.ts',
+  'tools/scripts/new-package.ts',
   'tools/scripts/setup-otel.sh',
   'tools/scripts/test/check-boundaries-zf.spec.ts',
+  'tools/scripts/test/lowered-using.spec.ts',
+  'tools/scripts/test/new-package.spec.ts',
   'tools/scripts/test/otel-report-compare.spec.ts',
   'tools/scripts/test/otel-report-entries.spec.ts',
   'tools/scripts/test/otel-report-harness.spec.ts',
@@ -44,6 +48,78 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'tools/scripts/test/support/otel-report-ops.ts',
   'tools/scripts/test/worker-report-t3.spec.ts',
   'tools/scripts/test/worker-report.spec.ts',
+]);
+const DOC_SAMPLES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/doc-sample-io.ts',
+  'tools/scripts/doc-sample-blocks.ts',
+  'tools/scripts/doc-sample-guard.ts',
+  'tools/scripts/doc-sample-model.ts',
+  'tools/scripts/doc-sample-report.ts',
+  'tools/scripts/doc-sample-run.ts',
+  'tools/scripts/docs-samples.ts',
+  'tools/scripts/test/doc-sample-blocks.spec.ts',
+  'tools/scripts/test/doc-sample-gate.spec.ts',
+  'tools/scripts/test/doc-sample-guard.spec.ts',
+  'tools/scripts/test/doc-sample-report.spec.ts',
+  'tools/scripts/test/doc-sample-run.spec.ts',
+  'tools/scripts/test/docs-samples.spec.ts',
+  'tools/scripts/test/support/doc-sample-fixture.ts',
+]);
+const DELETED_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/frozen-rename.ts',
+  'tools/scripts/test/support/rename-repair.ts',
+]);
+const CHANGED_FILES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/changed-lint-files.ts',
+  'tools/scripts/touched-gate.ts',
+  'tools/scripts/test/changed-lint-files.spec.ts',
+  'tools/scripts/test/touched-gate.spec.ts',
+  'tools/scripts/test/support/lint-api-root.ts',
+  'tools/scripts/test/support/no-stubs-fixtures.ts',
+  'tools/scripts/test/support/pr-frozen.ts',
+]);
+const PR_SIZE_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/pr-size-claims.ts',
+  'tools/scripts/pr-size-rename.ts',
+  'tools/scripts/pr-size.ts',
+  'tools/scripts/rename-text.ts',
+  'tools/scripts/test/frozen-rename.spec.ts',
+  'tools/scripts/test/pr-size-formatter.spec.ts',
+  'tools/scripts/test/pr-size-rename.spec.ts',
+  'tools/scripts/test/pr-size-spec-lines.spec.ts',
+  'tools/scripts/test/pr-size-wiring.spec.ts',
+  'tools/scripts/test/pr-size.spec.ts',
+  'tools/scripts/test/support/pr-size.ts',
+]);
+const LINT_RULES_GROUP: readonly string[] = Object.freeze([
+  'tools/scripts/airlocks/lint-rule-rows-io.ts',
+  'tools/scripts/airlocks/module-state-io.ts',
+  'tools/scripts/check-lint-rule-rows.ts',
+  'tools/scripts/lint-host-run.ts',
+  'tools/scripts/lint-rule-rows-error.ts',
+  'tools/scripts/lint-rule-rows.ts',
+  'tools/scripts/module-state-report.ts',
+  'tools/scripts/render-rules-page.ts',
+  'tools/scripts/test/check-lint-rule-rows.spec.ts',
+  'tools/scripts/test/exact-message-assertion.spec.ts',
+  'tools/scripts/test/lint-host-run.spec.ts',
+  'tools/scripts/test/lint-module-state-kit.spec.ts',
+  'tools/scripts/test/lint-module-state-rules.spec.ts',
+  'tools/scripts/test/module-state-cli.spec.ts',
+  'tools/scripts/test/module-state-io.spec.ts',
+  'tools/scripts/test/module-state-report.spec.ts',
+  'tools/scripts/test/module-state-root.spec.ts',
+  'tools/scripts/test/module-state-sweep.spec.ts',
+  'tools/scripts/test/no-file-wide-disable.spec.ts',
+  'tools/scripts/test/no-guard-copy.spec.ts',
+  'tools/scripts/test/no-module-state-fix.spec.ts',
+  'tools/scripts/test/no-module-state.spec.ts',
+  'tools/scripts/test/render-rules-page.spec.ts',
+  'tools/scripts/test/rethrow-sites.spec.ts',
+  'tools/scripts/test/side-table-disables.spec.ts',
+  'tools/scripts/test/support/guard-copy-lint.ts',
+  'tools/scripts/test/support/local-rule-lint.ts',
+  'tools/scripts/test/support/module-state-lint.ts',
 ]);
 const CONFIG_FILE = 'ze-factory/config/ze-factory.json';
 const MIN_FILES = 300;
@@ -85,7 +161,7 @@ function repositoryWith(
   return { root, environment };
 }
 
-describe('ze-factory and tools/scripts: unit tests generated from this BDD description: Given the files of ze-factory and the folder tools/scripts of this repository, When they are scanned and compared with origin/main, Then no source, config or doc of ze-factory names a path under tools/scripts and its tests name one only in the listed sample files (ZNS-01), no file was added under tools/scripts and no moved spec or script stays at its old path (ZNS-02), a synthetic workspace with a source, a config, a doc, an unlisted test and a listed sample is reported file by file (ZNS-03), a synthetic repository reports each committed and each untracked new file under tools/scripts and nothing else (ZNS-04), a missing origin/main ref and an unreadable file are reported and never skipped (ZNS-05), and the runner config names only entries and root scripts that exist (ZNS-06)', () => {
+describe('ze-factory and tools/scripts', () => {
   it('[ZNS-01] no file of ze-factory names a path under tools/scripts, except the listed sample files of the tests (valid)', () => {
     expect(filesOf().length).toBeGreaterThan(MIN_FILES);
     expect(toolScriptProblems()).toStrictEqual([]);
@@ -169,5 +245,45 @@ describe('ze-factory and tools/scripts: unit tests generated from this BDD descr
     const scope = commandOf('redScope');
     expect(scope).toStrictEqual(['pnpm', '--silent', 'red-scope']);
     expect(rootScripts()).toContain(scope.at(-1));
+  });
+
+  it('[ZNS-08] the config names a list of closed folders that holds tools/scripts with the place to use (valid)', () => {
+    const config = readJSON(CONFIG_FILE);
+    const file = isRecord(config) ? config['closedFolders'] : undefined;
+    const listed = readJSON(String(file));
+    const folders = isRecord(listed) ? listed['folders'] : undefined;
+    const entries = Array.isArray(folders) ? folders.filter(isRecord) : [];
+    expect(entries.map((entry) => entry['folder'])).toStrictEqual(['tools/scripts/']);
+    expect(entries.map((entry) => entry['instead']).join(' ')).toContain('packages/tools/');
+  });
+
+  it('[ZNS-10] [regression] no file of the doc sample group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DOC_SAMPLES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-07] no deleted file is back under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      DELETED_FILES.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-08] no file of the changed-files group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      CHANGED_FILES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-09] no file of the pr-size group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      PR_SIZE_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
+  });
+
+  it('[ZNS-11] no file of the lint-rules group is at its old path under tools/scripts (invalid) @DL-580', () => {
+    expect(
+      LINT_RULES_GROUP.filter((file) => existsSync(path.join(REPOSITORY_ROOT, file))),
+    ).toStrictEqual([]);
   });
 });

@@ -7,8 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { guideUrl } from '../mapping.ts';
-import { messagesOf } from '../catalogue.ts';
+import { guideURL } from '../mapping.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { isComparedRead, isTagKey, renameTagRead } from '../kit/failure-provenance.ts';
 import { plainClassRewrite } from './migrate-tagged-error/data-class.ts';
@@ -59,7 +58,7 @@ function tagName(klass: NodeRecord): string | undefined {
     : undefined;
 }
 
-function isJsonStringify(callee: unknown): boolean {
+function isNativeStringifyCall(callee: unknown): boolean {
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
     return false;
   }
@@ -99,11 +98,9 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect tagged error and data classes with NamedError and plain classes.',
-        url: guideUrl('tagged-errors'),
+        url: guideURL('tagged-errors'),
       },
-      messages: messagesOf('migrate-tagged-error'),
     },
-    defaultOptions: [DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS],
     createOnce: (context) => {
       let closeTagSwitch = false;
       let universe: TagUniverse = EMPTY_UNIVERSE;
@@ -218,7 +215,8 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
           const member = asRecord(node);
           const property = member['property'];
           if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
-          if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
+          if (!isComparedRead(member)) return;
+          if (!isProvenFailure(member['object'], scope, context.sourceCode)) return;
           const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
           const close = closeTagSwitch
             ? closingInsertion(member, universe, context.sourceCode.text)
@@ -239,8 +237,10 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
         CallExpression(node: Node): void {
           const call = asRecord(node);
           const args = call['arguments'];
-          if (!isJsonStringify(call['callee']) || !Array.isArray(args)) return;
-          if (isProvenFailure(args[0], scope)) context.report({ node, messageId: 'noteErrorWire' });
+          if (!isNativeStringifyCall(call['callee']) || !Array.isArray(args)) return;
+          if (isProvenFailure(args[0], scope, context.sourceCode)) {
+            context.report({ node, messageId: 'noteErrorWire' });
+          }
         },
         ClassDeclaration: visitClass,
         ClassExpression: visitClass,

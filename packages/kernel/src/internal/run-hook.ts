@@ -28,14 +28,24 @@ const CALLER_KEYS: ReadonlySet<PropertyKey> = new Set([
   ADOPT_RUN,
 ]);
 
-function allowedFields(fields: HookFields): Record<PropertyKey, unknown> {
+export const MAIN_OWN_KEYS: ReadonlySet<PropertyKey> = new Set(
+  [...CALLER_KEYS].filter((key) => key !== 'runHook'),
+);
+
+export function fieldsWithout(
+  fields: object,
+  blocked: ReadonlySet<PropertyKey>,
+): Record<PropertyKey, unknown> {
   const keys = Reflect.ownKeys(fields).filter(
-    (key) =>
-      !CALLER_KEYS.has(key) && Object.getOwnPropertyDescriptor(fields, key)?.enumerable === true,
+    (key) => !blocked.has(key) && Object.getOwnPropertyDescriptor(fields, key)?.enumerable === true,
   );
   return Object.fromEntries(
     keys.map((key): [PropertyKey, unknown] => [key, Reflect.get(fields, key)]),
   );
+}
+
+function allowedFields(fields: HookFields): Record<PropertyKey, unknown> {
+  return fieldsWithout(fields, CALLER_KEYS);
 }
 
 export function throughHook<A, E, R>(

@@ -3,8 +3,10 @@ import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import type { RunStanding } from '@better-effect/zf-worktrees';
+import { LINT_ASK } from '../src/measure-kit.ts';
 import { scratchOf } from '../src/scratch-request.ts';
 import { serialLock } from '@better-effect/zf-model';
+import { newKit } from '../src/order-kit.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
 import type { ExecError, WorkState } from '@better-effect/zf-model';
@@ -49,8 +51,7 @@ function restores(b: Bed): readonly (readonly unknown[])[] {
 }
 const PREPARE = [
   'pnpm install --frozen-lockfile --prefer-offline',
-  'pnpm nx run-many -t build -p lint',
-  'pnpm nx run-many -t build -p core',
+  'pnpm nx run-many -t build -p lint,core',
   'pnpm nx run website:sync',
   'pnpm run prepare',
 ];
@@ -162,11 +163,11 @@ const text = (b: Bed, name: string): string => b.files.texts.get(`${INPUTS}/${na
 const added = (b: Bed): number => b.git.calls.filter((c) => c.method === 'addWorktree').length;
 
 describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main (and installs and builds it only when the config list roomPrepareStages is absent or names the state; otherwise the plan-base check runs from the main clone, changed-lint is not run, and the files say the room is not installed and not built), runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
-  it('[ADPM-01] plan: five prepare commands, the base check, the append, changed-lint and the restore, all in the scratch worktree', async () => {
+  it('[ADPM-01] plan: four prepare commands, the base check, the append, changed-lint and the restore, all in the scratch worktree', async () => {
     const { b } = await prepare();
     expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY]);
     expect(restores(b).map((args) => args[1])).toStrictEqual([RESTORED]);
-    expect(b.exec.calls.slice(5).every((call) => call.cwd === SCRATCH)).toBe(true);
+    expect(b.exec.calls.slice(4).every((call) => call.cwd === SCRATCH)).toBe(true);
     expect(added(b)).toBe(1);
   });
 
@@ -217,7 +218,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
 
   it('[ADPM-07] plan-review runs the same measurements', async () => {
     const { b } = await prepare({ state: 'plan-review' });
-    expect(keys(b).slice(5)).toStrictEqual([BASE_KEY, APPEND_KEY, LINT_KEY]);
+    expect(keys(b).slice(4)).toStrictEqual([BASE_KEY, APPEND_KEY, LINT_KEY]);
   });
 
   it('[ADPM-08] a state that is neither plan nor plan-review makes no scratch worktree and writes no measurement', async () => {
@@ -231,7 +232,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
       stdout: { [BASE_KEY]: 'duplicate project names' },
       codes: { [BASE_KEY]: [1] },
     });
-    expect(keys(b).slice(5, 7)).toStrictEqual([BASE_KEY, APPEND_KEY]);
+    expect(keys(b).slice(4, 6)).toStrictEqual([BASE_KEY, APPEND_KEY]);
     expect(text(b, 'plan-base-check.txt')).toBe(
       `$ NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${ISSUE_FILE}"\ncwd: ${SCRATCH}\nexit code: 1\n\nduplicate project names\n`,
     );
@@ -382,7 +383,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
       `$ ${SOURCE_KEY}\ncwd: ${SCRATCH}\nexit code: 0\n`,
     );
     expect(text(b, 'changed-lint.txt')).toBe(
-      '$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the scratch room is not installed and not built\n',
+      `$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the scratch room is not installed and not built\n${LINT_ASK}`,
     );
     expect(text(b, 'measurements.md')).toBe(
       `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, not installed and not built (a \`run-tests\` or \`run-target\` request installs and builds it before its run). The commit of \`origin/main\` is \`${'c'.repeat(40)}\`: write this sha in the \`Base:\` line of a plan.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: not run: the scratch room is not installed and not built\n`,
@@ -426,5 +427,31 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     const planBase = ['node', '{mainClone}/tool.ts', '--cwd', '{mainClone}', '--file'];
     valueOf(await run(prepareOrder({ ...b.context, planBase }, claimed)));
     expect(keys(b)).toStrictEqual([`node /main/tool.ts --cwd ${SCRATCH} --file ${ISSUE_FILE}`]);
+  });
+
+  it('[ADPM-27] a plan review order lists the file of the plan proof, and a plan order does not (valid, invalid)', async () => {
+    const review = await prepare({ state: 'plan-review' });
+    expect(text(review.b, 'plan-proof.md')).toContain('none: no hand-off run of the plan');
+    const { out } = review;
+    const names = out.kind === 'ordered' ? out.order.inputs.map((item) => item.name) : [];
+    expect(names).toContain('plan-proof.md');
+    expect(text((await prepare()).b, 'plan-proof.md')).toBe('');
+  });
+
+  it('[ADPM-30] a base check that the ready buffer made ahead is not run again, and its file names the worktree and the issue file of the claim', async () => {
+    const first = bed({ roomPrepareStages: [], stdout: { [SOURCE_KEY]: 'made ahead' } });
+    const ahead = newKit(() => SAMPLE_TIME, 60_000);
+    const claimed = sampleClaimed({ state: 'plan', issue: ISSUE });
+    valueOf(await run(prepareOrder({ ...first.context, kit: ahead }, claimed)));
+    const b = bed({ roomPrepareStages: [] });
+    const kit = newKit(() => SAMPLE_TIME, 60_000, ahead.cells);
+    const slot = 'mbp-worker-2';
+    const runDir = `${SAMPLE_RUN_DIR}-2`;
+    valueOf(await run(prepareOrder({ ...b.context, kit }, { ...claimed, slot, runDir })));
+    expect(keys(b).filter((key) => key.includes('plan-base-check'))).toStrictEqual([]);
+    const report = b.files.texts.get(`${runDir}/inputs/plan-base-check.txt`);
+    expect(report).toContain('made ahead');
+    expect(report).toContain(`${runDir}/inputs/issue.md`);
+    expect(report).toContain(`cwd: ${slotRoomPathOf('/main', '.worktrees', slot)}`);
   });
 });

@@ -1,8 +1,9 @@
-import type { CallPriority, TrackerBudget } from '@better-effect/zf-ports';
+import type { BudgetLevel, CallPriority, TrackerBudget } from '@better-effect/zf-ports';
 import type { GhRate } from './gh-answer.ts';
 import { apiCallOf } from './gh-kind.ts';
 
 export const PACE_MIN_SPAN_MS = 60_000;
+export const FIRST_PERCENT = 2;
 const PERCENT = 100;
 const CORE = 'core';
 const GRAPHQL = 'graphql';
@@ -18,6 +19,11 @@ interface Sample {
 export interface GhPace {
   readonly observe: (rate: GhRate, now: number, args: readonly string[]) => void;
   readonly budget: (now: number) => TrackerBudget | undefined;
+  readonly keptFor: (
+    priority: CallPriority,
+    args: readonly string[],
+    now: number,
+  ) => number | undefined;
   readonly refuses: (priority: CallPriority, args: readonly string[], now: number) => boolean;
 }
 
@@ -35,47 +41,110 @@ function spendShort(first: Sample, last: Sample, now: number, reserve: number): 
   return last.remaining - reserve < need;
 }
 
-function bucketOf(rate: GhRate, args: readonly string[]): string {
-  return rate.resource ?? (restCall(args) ? CORE : GRAPHQL);
+export function callBucketOf(args: readonly string[]): string {
+  return restCall(args) ? CORE : GRAPHQL;
 }
 
-function remainingOf(sample: Sample, now: number): number {
-  return now >= sample.resetAt ? sample.limit : sample.remaining;
+export function bucketOf(rate: GhRate | undefined, args: readonly string[]): string {
+  return rate?.resource ?? callBucketOf(args);
 }
 
-function graphFact(graph: Sample | undefined, now: number): { readonly graphqlRemaining?: number } {
-  return graph === undefined ? {} : { graphqlRemaining: remainingOf(graph, now) };
+interface Window {
+  readonly first: Sample;
+  readonly last: Sample;
 }
 
-export function ghPace(reservePercent: number): GhPace {
-  let first: Sample | undefined;
-  let last: Sample | undefined;
-  let graph: Sample | undefined;
+type Windows = Map<number, Window>;
+
+function keepSample(windows: Windows, sample: Sample): void {
+  for (const resetAt of windows.keys()) {
+    if (sample.at >= resetAt) windows.delete(resetAt);
+  }
+  const first = windows.get(sample.resetAt)?.first ?? sample;
+  windows.set(sample.resetAt, { first, last: sample });
+}
+
+function lowest(windows: Windows, now: number): Sample | undefined {
+  const open = [...windows.values()].map(({ last }) => last).filter((s) => now < s.resetAt);
+  return open.toSorted((a, b) => a.remaining - b.remaining)[0];
+}
+
+function newest(windows: Windows): Sample | undefined {
+  return [...windows.values()].map(({ last }) => last).toSorted((a, b) => b.at - a.at)[0];
+}
+
+function part(sample: Sample, percent: number): number {
+  return (sample.limit * percent) / PERCENT;
+}
+
+function anyShort(windows: Windows, now: number, percent: number): boolean {
+  return [...windows.values()].some(
+    ({ first, last }) => now < last.resetAt && spendShort(first, last, now, part(last, percent)),
+  );
+}
+
+function graphFact(
+  windows: Windows,
+  now: number,
+): Pick<TrackerBudget, 'graphqlRemaining' | 'graphqlResetAt'> {
+  const open = lowest(windows, now);
+  if (open !== undefined) return { graphqlRemaining: open.remaining, graphqlResetAt: open.resetAt };
+  const past = newest(windows);
+  return past === undefined ? {} : { graphqlRemaining: past.limit, graphqlResetAt: past.resetAt };
+}
+
+export interface PaceSteps {
+  readonly claimPercent?: number;
+  readonly firstPercent?: number;
+}
+
+export function ghPace(reservePercent: number, steps: PaceSteps = {}): GhPace {
+  const { claimPercent = 0, firstPercent = FIRST_PERCENT } = steps;
+  const core: Windows = new Map();
+  const graph: Windows = new Map();
+  const under = (windows: Windows, now: number, percent: number): Sample | undefined => {
+    const open = lowest(windows, now);
+    return open !== undefined && open.remaining < part(open, percent) ? open : undefined;
+  };
+  const levelOf = (now: number): BudgetLevel => {
+    const is = (percent: number): boolean =>
+      under(core, now, percent) !== undefined || under(graph, now, percent) !== undefined;
+    if (is(firstPercent)) return 'first-only';
+    if (is(claimPercent)) return 'no-claims';
+    return is(reservePercent) || anyShort(core, now, reservePercent) ? 'slow' : 'ok';
+  };
+  const coreLow = (now: number): boolean =>
+    under(core, now, reservePercent) !== undefined || anyShort(core, now, reservePercent);
   const budget = (now: number): TrackerBudget | undefined => {
-    if (first === undefined || last === undefined) return undefined;
-    const { limit, resetAt } = last;
-    const extra = graphFact(graph, now);
-    if (now >= resetAt) return { limit, remaining: limit, resetAt, low: false, ...extra };
-    const reserve = (limit * reservePercent) / PERCENT;
-    const low = last.remaining < reserve || spendShort(first, last, now, reserve);
-    return { limit, remaining: last.remaining, resetAt, low, ...extra };
+    const open = lowest(core, now);
+    const found = open ?? newest(core);
+    if (found === undefined) return undefined;
+    const { limit, resetAt } = found;
+    return {
+      limit,
+      remaining: open?.remaining ?? limit,
+      resetAt,
+      low: coreLow(now),
+      level: levelOf(now),
+      ...graphFact(graph, now),
+    };
   };
   return {
     observe: (rate, now, args) => {
       const bucket = bucketOf(rate, args);
-      const sample = {
-        limit: rate.limit,
-        remaining: rate.remaining,
-        resetAt: rate.resetAt,
-        at: now,
-      };
-      if (bucket === GRAPHQL) graph = sample;
-      if (bucket !== CORE) return;
-      if (first?.resetAt !== rate.resetAt) first = sample;
-      last = sample;
+      const { limit, remaining, resetAt } = rate;
+      const sample = { limit, remaining, resetAt, at: now };
+      if (bucket === GRAPHQL) keepSample(graph, sample);
+      if (bucket === CORE) keepSample(core, sample);
     },
     budget,
+    keptFor: (priority, args, now) => {
+      if (priority === 'first') return undefined;
+      const found = under(restCall(args) ? core : graph, now, firstPercent);
+      return found === undefined ? undefined : found.resetAt - now;
+    },
     refuses: (priority, args, now) =>
-      priority === 'may' && restCall(args) && budget(now)?.low === true,
+      priority === 'may' &&
+      (restCall(args) ? coreLow(now) : under(graph, now, reservePercent) !== undefined),
   };
 }

@@ -1,11 +1,12 @@
 import { op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
+import { afterSent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
 import { ghTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { toGroupRun, toQueueState } from './queue-decode.ts';
+import { isGroupBranch, toGroupRun, toMergeGroupRun, toQueueState } from './queue-decode.ts';
 import { decodeAll, textField, unreadable } from './tracker-decode.ts';
 
 const QUEUE_QUERY =
@@ -13,6 +14,8 @@ const QUEUE_QUERY =
 const GROUP_RUN_LIMIT = 50;
 const PAGE_LIMIT = 100;
 const TIME_TEXT: Readonly<RegExp> = Object.freeze(/^[0-9TZ:.+-]+$/u);
+const GROUP_RUN_FILTER =
+  '.workflow_runs[] | select((.head_branch // "") | test("^gh-readonly-queue/.+/pr-[0-9]+-[0-9a-f]{40}$")) | {id, head_branch, head_sha, status, conclusion, created_at, updated_at}';
 const ENQUEUE_MUTATION =
   'mutation($id:ID!,$sha:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){mergeQueueEntry{state}}}';
 
@@ -25,7 +28,7 @@ function groupJq(pr: number, removedAt: string): string {
 
 export function githubMergeQueue(context: GhContext): MergeQueuePort {
   const { repository } = context;
-  const { api, owner, name, read, call, decoded, rows, headOf } = ghTools(context);
+  const { api, owner, name, read, call, decoded, rows, pagedRows, headOf } = ghTools(context);
   return {
     queueState: (pr) =>
       decoded(
@@ -67,6 +70,19 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
           ),
         );
       }),
+    mergeGroupRuns: (since) =>
+      op<{ errors: TrackerError }>('merge-group-runs')(async (ctx) => {
+        if (!TIME_TEXT.test(since)) return ctx.fail(unreadable('the start of the runs', false));
+        const created = encodeURIComponent(`>=${since}`);
+        return await ctx.use(
+          pagedRows(
+            'runs of the merge groups',
+            `${api}/actions/runs?event=merge_group&per_page=100&created=${created}`,
+            (lines) => decodeAll(lines.filter(isGroupBranch), toMergeGroupRun),
+            GROUP_RUN_FILTER,
+          ),
+        );
+      }),
     queuePull: (pr, head) =>
       op<{ errors: TrackerError }>('queue-pull')(async (ctx) => {
         const sha = head ?? (await ctx.use(headOf(pr)));
@@ -78,25 +94,26 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
       op<{ errors: TrackerError }>('enqueue-pull')(async (ctx) => {
         await ctx.use(call(['pr', 'merge', String(pr), '-R', repository, '--disable-auto']));
         const view = await ctx.use(
-          read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid']),
+          afterSent(read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid'])),
         );
-        const parsed = parseJson(view);
-        const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
+        const row = recordOfJSON(view);
         const id = row === undefined ? undefined : textField(row, 'id');
         const sha = head ?? (row === undefined ? undefined : textField(row, 'headRefOid'));
         if (id === undefined || sha === undefined)
           return ctx.fail(unreadable('pull request id', true));
         await ctx.use(
-          call([
-            'api',
-            'graphql',
-            '-f',
-            `query=${ENQUEUE_MUTATION}`,
-            '-f',
-            `id=${id}`,
-            '-f',
-            `sha=${sha}`,
-          ]),
+          afterSent(
+            call([
+              'api',
+              'graphql',
+              '-f',
+              `query=${ENQUEUE_MUTATION}`,
+              '-f',
+              `id=${id}`,
+              '-f',
+              `sha=${sha}`,
+            ]),
+          ),
         );
       }),
   };

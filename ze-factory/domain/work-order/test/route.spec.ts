@@ -360,6 +360,21 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     expect(entryPath(route(MERGING, requeued))).toBe('responsibilities/merge/queue-a-merge.md');
   });
 
+  it('[ADRT-68] a removal that is older than the newest approval of the code review does not eject the PR again, and a removal with no readable time does (valid, exceptional)', () => {
+    const queueAt = (at: string): QueueState => ({
+      state: 'OPEN',
+      headSha: HEAD,
+      entry: null,
+      events: [{ kind: 'removed', at, reason: 'merge_conflict', beforeSha: HEAD }],
+    });
+    expect(entryPath(route(MERGING, queueAt('2020-01-01T00:00:00Z')))).toBe(
+      'responsibilities/merge/queue-a-merge.md',
+    );
+    for (const at of ['2099-01-01T00:00:00Z', 'no time']) {
+      expect(entryPath(route(MERGING, queueAt(at)))).toBe('routes/in-merge-after-an-ejection.md');
+    }
+  });
+
   it('[ADRT-44] merge of a PR that is not merge-ready any more (a failed check or a conflict): the withdraw responsibility; a failed Verdict job is not a reason', () => {
     const open: QueueState = { state: 'OPEN', headSha: HEAD, entry: null, events: [] };
     const withdraw = 'responsibilities/merge/withdraw-a-merge-that-is-not-ready.md';
@@ -581,6 +596,28 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     ]);
     expect(syntheticResult('waiting', line, undefined).summary).toBe(
       'no model turn: by-state: When the issue waits on a person',
+    );
+  });
+
+  it('[ADRT-69] each form of an answer ends the question before it, a newer question stops the issue again, and an answer to a review ends no question (valid, invalid)', () => {
+    const planned = (...bodies: readonly string[]): string => {
+      const issueComments = bodies.map((body, at) => comment(at + 1, body));
+      return entryPath(route({ labels: ['stage:plan'], issueComments }));
+    };
+    const question = '## Q12: Which form does the runner read?';
+    for (const answer of [
+      'ANSWER Q432 (owner, 29 Dec 2026): A',
+      'ANSWER (Q366, owner, 27 Dec 2026): C',
+      'ANSWER (by decision, DL-600): yes',
+      'ANSWER (owner desk, 28 Dec 2026): B',
+    ]) {
+      expect([
+        planned(question, answer),
+        planned(question, answer, '## Q13: And the next one?'),
+      ]).toStrictEqual(['routes/in-plan.md', 'no-model:blocked']);
+    }
+    expect(planned(question, 'ANSWER to the round-5 plan-review findings (worker-9)')).toBe(
+      'no-model:blocked',
     );
   });
 });

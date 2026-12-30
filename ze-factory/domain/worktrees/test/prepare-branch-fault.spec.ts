@@ -15,7 +15,7 @@ const ALL = {
   times: { stepMs: {}, attempts: 3 },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
-const BUILD_LINT = 'pnpm nx run-many -t build -p lint';
+const BUILD_LINT = 'pnpm nx run-many -t build -p lint,core';
 const SPEC = 'packages/kernel/test/guards.spec.ts';
 const TYPE_ERROR = `test/guards.spec.ts(12,7): error TS2353: Object literal may only specify known properties`;
 
@@ -45,7 +45,7 @@ describe('a prepare that fails on the branch: unit tests generated from this BDD
     const out = valueOf(await done);
     expect(out).toMatchObject({ kind: 'failed', cause: `prepare-failed: ${BUILD_LINT}` });
     const builds = exec.calls.filter(
-      (call) => call.args.join(' ') === 'nx run-many -t build -p lint',
+      (call) => call.args.join(' ') === 'nx run-many -t build -p lint,core',
     );
     expect(builds).toHaveLength(1);
   });

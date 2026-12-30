@@ -1,5 +1,10 @@
-import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GATE_TIMES, DEFAULT_TUNING } from '@better-effect/zf-model';
+import { isRecord } from '@better-effect/kernel/guards';
+import {
+  DEFAULT_GATE_TIMES,
+  DEFAULT_HOT_RELOAD_WAIT_MINUTES,
+  DEFAULT_MAX_WAIT_MINUTES,
+  DEFAULT_TUNING,
+} from '@better-effect/zf-model';
 import type {
   BaseFollowConfig,
   BreakerConfig,
@@ -9,61 +14,20 @@ import type {
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
+  SelfUpdateStop,
   TrackerTimes,
 } from '@better-effect/zf-model';
+import { sectionOf } from './cli-config-section.ts';
+import type { Section } from './cli-config-section.ts';
 
-export function wholeIn(
-  source: unknown,
-  key: string,
-  fallback: number,
-  min = 1,
-): number | undefined {
-  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  const found = propertyOf(source, key, isNumber);
-  const valid = found !== undefined && Number.isInteger(found) && found >= min;
-  return valid ? found : undefined;
-}
-
-export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {
-  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  const found = propertyOf(source, key, isNumber);
-  return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
-}
-
-interface Section {
-  readonly whole: (key: string, fallback: number) => number;
-  readonly flag: (key: string, fallback: boolean) => boolean;
-  readonly part: (key: string) => Section;
-}
-
-function sectionOf(source: unknown, path: string, problems: string[]): Section {
-  const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
-  return {
-    whole: (key, fallback) => {
-      const found = wholeIn(source, key, fallback);
-      if (found === undefined) problems.push(named(key));
-      return found ?? fallback;
-    },
-    flag: (key, fallback) => {
-      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-      const found = propertyOf(source, key, isBoolean);
-      if (found === undefined) problems.push(named(key));
-      return found ?? fallback;
-    },
-    part: (key) => {
-      const found = isRecord(source) && Object.hasOwn(source, key) ? source[key] : {};
-      if (!isRecord(found)) problems.push(named(key));
-      return sectionOf(isRecord(found) ? found : {}, named(key), problems);
-    },
-  };
-}
+const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
 
 function breakersOf(at: Section): BreakerConfig {
   const was = DEFAULT_TUNING.breakers;
   const failures = at.part('environmentFailures');
   return {
     environmentFailures: {
-      count: failures.whole('count', was.environmentFailures.count),
+      count: failures.whole('count', was.environmentFailures.count, 0),
       windowMinutes: failures.whole('windowMinutes', was.environmentFailures.windowMinutes),
       scaleWithWorkers: failures.flag(
         'scaleWithWorkers',
@@ -76,6 +40,11 @@ function breakersOf(at: Section): BreakerConfig {
     holdMaxMinutes: at.whole('holdMaxMinutes', was.holdMaxMinutes),
     vendorBaseMinutes: at.whole('vendorBaseMinutes', was.vendorBaseMinutes),
     vendorMaxMinutes: at.whole('vendorMaxMinutes', was.vendorMaxMinutes),
+    vendorAgentErrorSlots: at.whole('vendorAgentErrorSlots', was.vendorAgentErrorSlots),
+    vendorAgentErrorWindowMinutes: at.whole(
+      'vendorAgentErrorWindowMinutes',
+      was.vendorAgentErrorWindowMinutes,
+    ),
     slotParkBaseMinutes: at.whole('slotParkBaseMinutes', was.slotParkBaseMinutes),
     slotParkMaxHours: at.whole('slotParkMaxHours', was.slotParkMaxHours),
     jobParkBaseMinutes: at.whole('jobParkBaseMinutes', was.jobParkBaseMinutes),
@@ -101,6 +70,7 @@ function gitOf(at: Section): GitTimes {
     callSeconds: at.whole('callSeconds', was.callSeconds),
     fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds),
     pushMinutes: at.whole('pushMinutes', was.pushMinutes),
+    ...(at.flag('direct', false) ? { direct: true } : {}),
   };
 }
 
@@ -121,17 +91,32 @@ function diskOf(at: Section): DiskConfig {
 }
 
 function trackerOf(at: Section): TrackerTimes {
-  return { callSeconds: at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds) };
+  const callSeconds = at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds);
+  return {
+    callSeconds,
+    ...(at.flag('rereadLeftBlockers', false) ? { rereadLeftBlockers: true } : {}),
+  };
 }
 
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   const drain = at.whole('selfUpdateDrainMinutes', 0);
+  const quiet = at.whole('selfUpdateQuietMinutes', 0, 0);
+  const longest = at.whole('selfUpdateMaxWaitMinutes', DEFAULT_MAX_WAIT_MINUTES);
+  const hot = at.flag('hotReload', false);
+  const team = at.flag('hotReloadTeam', hot);
+  const wait = at.whole('hotReloadWaitMinutes', DEFAULT_HOT_RELOAD_WAIT_MINUTES);
   return {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
     installOnMove: at.flag('installOnMove', was.installOnMove),
+    selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
+    selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
+    ...(quiet > 0 ? { selfUpdateQuietMinutes: quiet, selfUpdateMaxWaitMinutes: longest } : {}),
+    ...(at.flag('hotReloadConfig', false) ? { hotReloadConfig: true } : {}),
+    ...(hot ? { hotReload: hot, hotReloadWaitMinutes: wait } : {}),
+    ...(team === hot ? {} : { hotReloadTeam: team }),
   };
 }
 

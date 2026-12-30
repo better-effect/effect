@@ -20,7 +20,7 @@ import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
 
 export type Upkeep =
-  | { readonly kind: 'done' }
+  | { readonly kind: 'done'; readonly files: readonly string[] }
   | { readonly kind: 'refused'; readonly text: string }
   | { readonly kind: 'failed' };
 
@@ -31,7 +31,7 @@ export interface UpkeepInput {
 
 export const NEEDS_PERSON_TEXT =
   'A new external dependency needs a person: remove it from the manifest, or end with outcome blocked.';
-const DONE: Upkeep = Object.freeze({ kind: 'done' });
+const DONE: Upkeep = Object.freeze({ kind: 'done', files: Object.freeze([]) });
 const FAILED: Upkeep = Object.freeze({ kind: 'failed' });
 const NOTE_LINES = 8;
 const NOTE_CHARS = 600;
@@ -87,7 +87,7 @@ function runnerOf(a: ActInput, held: Held, input: UpkeepInput): Run {
   const slot = held.slot.slot;
   const exec = queuedExec(
     d.gating.queue,
-    { kind: 'prepare', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
+    { kind: 'upkeep', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
     d.exec,
   );
   return (args, limitMs) =>
@@ -123,7 +123,7 @@ function lockfileStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, Sta
     const staged = await inner.use(attempt(git.stagePaths(input.path, changed)));
     if (staged.kind !== 'ok') return FAILED;
     const linked = await inner.use(run(LINK_ARGS, LOCKFILE_STEP_MS));
-    if (passed(linked)) return DONE;
+    if (passed(linked)) return { kind: 'done', files: changed };
     const what = `The director could not link the workspace packages of your change with pnpm ${LINK_ARGS.join(' ')}`;
     return refusal(what, linked, NEEDS_PERSON_TEXT);
   });
@@ -146,7 +146,7 @@ function syncStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, StateEr
     const changed = changedBy(before.value, after.value, tsconfigPath);
     if (changed.length === 0) return DONE;
     const staged = await inner.use(attempt(git.stagePaths(input.path, changed)));
-    return staged.kind === 'ok' ? DONE : FAILED;
+    return staged.kind === 'ok' ? { kind: 'done', files: changed } : FAILED;
   });
 }
 
@@ -158,10 +158,13 @@ export function workspaceUpkeep(
   return op<{ errors: StateError }>('workspace-upkeep')(async (inner) => {
     if (!input.files.some(graphPath)) return DONE;
     const run = runnerOf(a, held, input);
-    if (input.files.some(manifestPath)) {
-      const locked = await inner.use(lockfileStep(a, input, run));
-      if (locked.kind !== 'done') return locked;
-    }
-    return inner.use(syncStep(a, input, run));
+    const locked = input.files.some(manifestPath)
+      ? await inner.use(lockfileStep(a, input, run))
+      : DONE;
+    if (locked.kind !== 'done') return locked;
+    const synced = await inner.use(syncStep(a, input, run));
+    return synced.kind === 'done'
+      ? { kind: 'done', files: [...locked.files, ...synced.files] }
+      : synced;
   });
 }

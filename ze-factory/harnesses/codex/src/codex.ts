@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { isArray, isString, propertyOf } from '@better-effect/kernel/guards';
+import { recordOfJSON } from '@better-effect/tools-io';
 import type { LoginKind } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
@@ -17,6 +17,7 @@ import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
 import { codexSandboxWords } from './codex-sandbox.ts';
 import { codexBareOf } from './bare.ts';
+import { codexProfile } from './profile.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
 import { CODEX_INPUT_BOX } from './input-box.ts';
 
@@ -41,9 +42,9 @@ export function codexLoginKind(text: string): LoginKind {
 }
 
 export function codexModels(stdout: string): readonly string[] | undefined {
-  const parsed = parseJson(stdout);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const entries = parsed.value['models'];
+  const parsed = recordOfJSON(stdout);
+  if (parsed === undefined) return undefined;
+  const entries = parsed['models'];
   if (!isArray(entries)) return undefined;
   return entries.flatMap((item) => {
     const slug = propertyOf(item, 'slug', isString);
@@ -93,6 +94,8 @@ export const codexHarness: HarnessFactory = (host) =>
     ],
     startEnv: noEnv,
     bare: codexBareOf(host),
+    profile: codexProfile(host),
+    profileHome: host.profileHome,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     inputBox: CODEX_INPUT_BOX,

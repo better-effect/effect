@@ -1,6 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { isTrustedAuthor } from '@better-effect/tools-pick';
+import { actingLogin } from '@better-effect/tools-pick';
 import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
@@ -109,10 +109,14 @@ function byText(text: string, write: boolean): FailureClass {
   return write ? 'ambiguous-write' : 'unrecognized';
 }
 
-export function classOf(failure: ExecOutput | ExecError, write: boolean): FailureClass {
+export function classOf(
+  failure: ExecOutput | ExecError,
+  write: boolean,
+  headed?: number,
+): FailureClass {
   if (failure instanceof ExecError && failure.reason === 'timeout') return lostAnswer(write);
   const text = textOf(failure);
-  const status = statusOf(text);
+  const status = headed ?? statusOf(text);
   if (status === undefined) return byText(text, write);
   const known = byStatus(status, text, write);
   return known === 'unrecognized' ? byText(text, write) : known;
@@ -225,38 +229,9 @@ function mergedAtOf(row: Row): { readonly mergedAt?: string; readonly closedAt?:
   };
 }
 
-export interface ListedPull {
-  readonly number: number;
-  readonly state: 'open' | 'closed' | 'merged';
-  readonly closedAt: string;
-  readonly mergedAt?: string;
-  readonly headRepository: string;
-  readonly trusted: boolean;
-}
-
-function listedState(text: string | undefined): ListedPull['state'] | undefined {
-  if (text === 'OPEN') return 'open';
-  if (text === 'CLOSED') return 'closed';
-  return text === 'MERGED' ? 'merged' : undefined;
-}
-
-export function toListedPull(row: unknown, trust: AuthorTrust): ListedPull | undefined {
-  if (!isRecord(row)) return undefined;
-  const number = numberField(row, 'number');
-  const state = listedState(textField(row, 'state'));
-  if (number === undefined || state === undefined) return undefined;
-  const merged = textField(row, 'mergedAt');
-  return {
-    number,
-    state,
-    closedAt: textOrEmpty(row, 'closedAt'),
-    headRepository: textOrEmpty(row, 'headRepository'),
-    trusted: isTrustedAuthor(
-      { login: textOrEmpty(row, 'author'), association: textOrEmpty(row, 'association') },
-      trust,
-    ),
-    ...(merged === undefined ? {} : { mergedAt: merged }),
-  };
+function timeOf(row: Row, key: string): { readonly at?: string } {
+  const at = textField(row, key);
+  return at === undefined ? {} : { at };
 }
 
 function toCheck(row: unknown): PullCheck | undefined {
@@ -270,6 +245,8 @@ function toCheck(row: unknown): PullCheck | undefined {
     status: textField(row, 'conclusion') ?? textOrEmpty(row, 'status'),
     link,
     runId: run === undefined ? null : Number(run),
+    ...timeOf(row, 'started_at'),
+    source: 'job',
   };
 }
 
@@ -280,7 +257,14 @@ function toStatus(row: unknown): PullCheck | undefined {
   if (name === undefined || state === undefined) return undefined;
   const link = textOrEmpty(row, 'target_url');
   const run = RUN_LINK.exec(link)?.[1];
-  return { name, status: state, link, runId: run === undefined ? null : Number(run) };
+  return {
+    name,
+    status: state,
+    link,
+    runId: run === undefined ? null : Number(run),
+    ...timeOf(row, 'created_at'),
+    source: 'status',
+  };
 }
 
 export function toStatuses(rows: readonly unknown[]): readonly PullCheck[] | undefined {
@@ -309,23 +293,23 @@ export function toThreadID(row: unknown): string | undefined {
   return isRecord(row) ? textField(row, 'id') : undefined;
 }
 
-function toThreadComment(row: unknown): ThreadComment | undefined {
+function toThreadComment(row: unknown, trust: AuthorTrust): ThreadComment | undefined {
   return isRecord(row)
     ? {
-        author: textOrEmpty(row, 'author'),
+        author: actingLogin(textOrEmpty(row, 'author'), trust),
         body: textOrEmpty(row, 'body'),
         createdAt: textOrEmpty(row, 'createdAt'),
       }
     : undefined;
 }
 
-export function toThread(row: unknown): ReviewThread | undefined {
+export function toThread(row: unknown, trust: AuthorTrust): ReviewThread | undefined {
   if (!isRecord(row)) return undefined;
   const id = textField(row, 'id');
   const recent = row['recent'];
-  const first = toThreadComment(row['first']);
+  const first = toThreadComment(row['first'], trust);
   if (id === undefined || first === undefined || !isArray(recent)) return undefined;
-  const comments = decodeAll(recent, toThreadComment);
+  const comments = decodeAll(recent, (each) => toThreadComment(each, trust));
   if (comments === undefined) return undefined;
   return {
     id,

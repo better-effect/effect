@@ -13,6 +13,12 @@ export const MANIFEST_PATHS: readonly string[] = Object.freeze([
   '*package.json',
 ]);
 
+export function isManifest(path: string): boolean {
+  return MANIFEST_PATHS.some((form) =>
+    form.startsWith('*') ? path.endsWith(form.slice(1)) : path === form,
+  );
+}
+
 const AHEAD_MARK: Readonly<RegExp> = Object.freeze(/\/ahead@\d{8}T\d{6}Z$/u);
 const NOTE_LINES = 5;
 

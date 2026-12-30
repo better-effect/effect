@@ -1,12 +1,15 @@
 import type { ResultFile } from '@better-effect/zf-model';
 import { checkSchema, frozenSchema } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
+import { RUN_TARGET_WORDS } from './run-rules.ts';
 
 const FILE_MAX = 512;
 const LABEL_MAX = 50;
 const DESCRIPTION_MAX = 140;
 const TITLE_MAX = 256;
 const MESSAGE_MAX = 1000;
+const NAME = '[A-Za-z_$][A-Za-z0-9_$]*';
+const TRAILER_LINE = `^(?:Rename-only: ${NAME} -> ${NAME}|Formatter-only: true)$`;
 
 function text(maxLength: number): { readonly type: 'string'; readonly maxLength: number } {
   return { type: 'string', maxLength };
@@ -37,7 +40,12 @@ export const RESULT_SCHEMA = Object.freeze(
       summary: { type: 'string', maxLength: 500 },
       cause: { type: 'string', maxLength: 500 },
       expectedRedFailures: { type: 'boolean' },
-      verification: { type: 'string', maxLength: 2000 },
+      verification: {
+        type: 'string',
+        maxLength: 2000,
+        description:
+          'Required, and not empty, when effects holds swap-state-label, push, queue-pr, enqueue-pr or close-issue: the evidence that you checked.',
+      },
       change: {
         type: 'object',
         additionalProperties: false,
@@ -50,6 +58,11 @@ export const RESULT_SCHEMA = Object.freeze(
             type: 'array',
             maxItems: 100,
             items: { type: 'string', maxLength: 400 },
+          },
+          trailers: {
+            type: 'array',
+            maxItems: 100,
+            items: { type: 'string', maxLength: MESSAGE_MAX, pattern: TRAILER_LINE },
           },
         },
       },
@@ -224,8 +237,10 @@ export const RESULT_SCHEMA = Object.freeze(
           variant(
             {
               kind: { const: 'run-target' },
-              target: { enum: ['test', 'typecheck', 'lint', 'build'] },
+              target: { type: 'string', maxLength: 100, pattern: RUN_TARGET_WORDS },
               project: text(100),
+              base: { enum: ['origin/main', 'issue-branch', 'issue-branch-merged-with-main'] },
+              patch: text(262144),
             },
             ['target', 'project'],
           ),
@@ -254,6 +269,22 @@ function withCommentTarget(effect: unknown): unknown {
     !('on' in effect)
     ? { ...effect, on: 'issue' }
     : effect;
+}
+
+function stepNameOf(step: string): string {
+  return step
+    .trim()
+    .replace(/^.*[\\/]/u, '')
+    .replace(/\.md$/u, '');
+}
+
+export function withStepName(value: unknown): unknown {
+  return typeof value === 'object' &&
+    value !== null &&
+    'step' in value &&
+    typeof value.step === 'string'
+    ? { ...value, step: stepNameOf(value.step) }
+    : value;
 }
 
 function withDefaultComments(value: object): unknown {

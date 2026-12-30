@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { LEASE_CAP_FACTOR } from '@better-effect/tools-pick/lease';
 import { LEASE_MS, isoOf, tried } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
-import { LEASE_CAP_FACTOR } from '@better-effect/zf-process-rules';
 import { leasesOf } from './job-lease.ts';
 import type { JobLease, LeaseMemory, LeasePorts } from './job-lease.ts';
 
@@ -46,11 +46,12 @@ export function openLog(
   ports: LeasePorts,
   memory: LeaseMemory,
   now: number,
-): Op<number | undefined> {
-  return op('lease-open-log')(async (ctx) => {
+): Op<number | undefined, TrackerError> {
+  return op<{ errors: TrackerError }>('lease-open-log')(async (ctx) => {
     if (memory.log !== undefined && fresh(memory.log.at, now)) return memory.log.issue;
     const open = await ctx.use(tried(ports.tracker.sweepLog()));
-    if (!open.ok || open.value === undefined) return undefined;
+    if (!open.ok) return ctx.fail(open.error);
+    if (open.value === undefined) return undefined;
     memory.log = { at: now, issue: open.value.number };
     return open.value.number;
   });

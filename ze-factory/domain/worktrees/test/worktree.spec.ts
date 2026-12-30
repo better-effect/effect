@@ -755,6 +755,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'NO_WORKTREE_STATES',
       'SCRATCH_SUBFOLDER',
       'nameOf',
+      'reviewTreePathOf',
       'scratchPlan',
       'scratchRootOf',
       'worktreePlan',

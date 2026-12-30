@@ -6,7 +6,7 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { recordOfJSON } from '@better-effect/tools-io';
 import { CORE_LABELS, CORE_CODES } from '@better-effect/zf-model';
 import { isShellName, ownedBy } from '@better-effect/zf-session-host-contract';
 import type { ProgramLookup, Agent, HostTerminal } from '@better-effect/zf-session-host-contract';
@@ -85,9 +85,8 @@ function failureOf(error: Readonly<Record<string, unknown>>): ReplyFailure {
 }
 
 export function decodeReply(text: string): Reply {
-  const parsed = parseJson(text.trim());
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'bad-json';
-  const body = parsed.value;
+  const body = recordOfJSON(text.trim());
+  if (body === undefined) return 'bad-json';
   if (body['jsonrpc'] !== JSONRPC_VERSION) return 'bad-json';
   const error = body['error'];
   if (isRecord(error)) return failureOf(error);
@@ -95,9 +94,9 @@ export function decodeReply(text: string): Reply {
 }
 
 export function decodeFailure(text: string): ReplyFailure | undefined {
-  const parsed = parseJson(text.trim());
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const error = parsed.value['error'];
+  const parsed = recordOfJSON(text.trim());
+  if (parsed === undefined) return undefined;
+  const error = parsed['error'];
   return isRecord(error) ? failureOf(error) : undefined;
 }
 
@@ -170,13 +169,16 @@ export function toTerminalRow(
   if (name === undefined || address === undefined) return undefined;
   const labels = labelsOf(terminal);
   const ended = endedOf(terminal);
+  const foreground = ended === undefined ? toForeground(terminal) : undefined;
   return {
     ...(ended === undefined ? {} : { ended }),
+    ...(foreground === undefined ? {} : { foreground }),
     name,
     address,
     ours: ownedBy(labels),
     slot: labels[CORE_LABELS.slot],
     placement: labels[HERDR_LABELS.space],
+    labels,
     agent: toAgent(terminal, harnessOf),
   };
 }

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isNumber, isRecord, isString } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { parseJson, recordOfJSON } from '@better-effect/tools-io';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 
@@ -20,6 +20,9 @@ export interface FolderFacts {
   readonly state: string | undefined;
   readonly model: string | undefined;
   readonly issue: number | undefined;
+  readonly swapTo?: string | undefined;
+  readonly swapRow?: string | undefined;
+  readonly summary?: string | undefined;
   readonly causes: readonly string[];
   readonly unreadable: number;
 }
@@ -71,6 +74,29 @@ function orderFactsOf(text: string | undefined): Pick<FolderFacts, 'state' | 'mo
   };
 }
 
+function swapOf(effects: unknown): Readonly<Record<string, unknown>> {
+  const list: readonly unknown[] = Array.isArray(effects) ? effects : [];
+  return list.filter(isRecord).find((effect) => effect['kind'] === 'swap-state-label') ?? {};
+}
+
+type AcceptedFacts = Pick<FolderFacts, 'swapTo' | 'swapRow' | 'summary'>;
+
+export function acceptedFactsOf(text: string | undefined): AcceptedFacts {
+  const parsed = recordOfJSON(text ?? '');
+  if (parsed === undefined) return {};
+  const { effects, summary } = parsed;
+  const { to, row } = swapOf(effects);
+  return {
+    ...(isString(to) ? { swapTo: to } : {}),
+    ...(isString(row) ? { swapRow: row } : {}),
+    ...(isString(summary) ? { summary } : {}),
+  };
+}
+
+export function swapTargetOf(text: string | undefined): string | undefined {
+  return acceptedFactsOf(text).swapTo;
+}
+
 function causesOf(
   files: ReportFiles,
   dir: string,
@@ -100,7 +126,8 @@ export function folderFacts(files: ReportFiles, dir: string): Op<FolderFacts> {
     const ended = await ctx.use(timeOf(files, `${dir}/${RUN_FILES.ended}`));
     const json = await ctx.use(textOf(files, `${dir}/${RUN_FILES.order}`));
     const causes = await ctx.use(causesOf(files, dir, names.value));
-    const parts = [names, order, result, accepted, ended, json, causes];
+    const verdict = await ctx.use(textOf(files, `${dir}/${ACCEPTED_FILE}`));
+    const parts = [names, order, result, accepted, ended, json, causes, verdict];
     const missing = names.value.length === 0 ? 1 : 0;
     return {
       orderAt: order.value,
@@ -108,6 +135,7 @@ export function folderFacts(files: ReportFiles, dir: string): Op<FolderFacts> {
       acceptedAt: accepted.value,
       endedAt: ended.value,
       ...orderFactsOf(json.value),
+      ...acceptedFactsOf(verdict.value),
       causes: causes.value,
       unreadable: parts.reduce((total, part) => total + part.unreadable, missing),
     };

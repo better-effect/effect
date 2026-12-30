@@ -1,10 +1,20 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS, holdLifted, isoOf } from '@better-effect/zf-model';
+import {
+  CORE_LABELS,
+  MINUTE_MS,
+  NO_LIMIT,
+  causeNoted,
+  causesCleared,
+  holdLifted,
+  isCodeHarness,
+  isoOf,
+  traceClassOf,
+} from '@better-effect/zf-model';
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
-import { MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
+import { passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { postJobTrace } from './job-trace.ts';
@@ -17,6 +27,25 @@ function failedInRowAfter(record: SlotRecord, input: EndInput): number {
   return isUncountedCause(input.cause) ? record.failedInRow : record.failedInRow + 1;
 }
 
+function causesAfter(record: SlotRecord, input: EndInput): SlotRecord {
+  if (input.outcome === 'completed') return causesCleared(record);
+  return isUncountedCause(input.cause)
+    ? record
+    : causeNoted(record, traceClassOf('failed', input.cause));
+}
+
+function passesTripped(record: SlotRecord, limit: number): boolean {
+  return limit === NO_LIMIT
+    ? typeof record.repeatedCause === 'string'
+    : record.failedInRow >= limit;
+}
+
+function tripText(record: SlotRecord, limit: number): string {
+  return limit === NO_LIMIT
+    ? `The failure ${record.repeatedCause ?? 'unrecognized'} of ${record.role} came back with no good pass between.`
+    : `${String(limit)} failed passes of ${record.role} in a row.`;
+}
+
 function nextAfter(record: SlotRecord, now: number): string {
   const due = record.nextPickAt === null ? 0 : Date.parse(record.nextPickAt);
   return record.nextPickAt !== null && due >= now ? record.nextPickAt : isoOf(now);
@@ -26,7 +55,7 @@ function closeRecord(ports: JobPorts, input: EndInput, now: number): Op<void, St
   return op<{ errors: StateError }>('job-close-record')(async (ctx) => {
     await ctx.use(
       patchSlot(ports.state, input.slot, (record) => ({
-        ...record,
+        ...causesAfter(record, input),
         phase: 'free',
         run:
           record.run === null
@@ -64,10 +93,22 @@ function lifted(ports: JobPorts, slot: string): Op<void, StateError> {
   });
 }
 
+function endSession(ports: JobPorts, slot: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-end-session')(async (ctx) => {
+    const record = recordOf(ports, slot);
+    if (record === undefined || isCodeHarness(record.harness)) return;
+    await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
+  });
+}
+
+function hasUsage(record: SlotRecord, start: number | undefined): boolean {
+  return start !== undefined && !isCodeHarness(record.harness);
+}
+
 function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-trip')(async (ctx) => {
-    await ctx.use(ports.clear(input.slot, `Job order ${record.run?.runId ?? ''}`));
-    const failed = `${String(ports.failedPasses)} failed passes of ${record.role} in a row.`;
+    await ctx.use(endSession(ports, input.slot));
+    const failed = tripText(record, ports.failedPasses);
     await ctx.use(
       parkSlot(ports.state, {
         slot: input.slot,
@@ -142,10 +183,9 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     const now = ports.clock.now();
     input.memory.blocked.delete(run.runId);
     const start = passStartOf(run.runId);
-    const usage =
-      start === undefined
-        ? undefined
-        : await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }));
+    const usage = hasUsage(before, start)
+      ? await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }))
+      : undefined;
     ports.log.event({
       slot: input.slot,
       runId: run.runId,
@@ -160,11 +200,11 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     await ctx.use(closeRecord(ports, input, now));
     if (input.outcome === 'completed') await ctx.use(lifted(ports, input.slot));
     const after = recordOf(ports, input.slot);
-    if (after !== undefined && after.failedInRow >= ports.failedPasses) {
+    if (after !== undefined && passesTripped(after, ports.failedPasses)) {
       await ctx.use(trip(ports, input, after));
       return;
     }
-    await ctx.use(ports.clear(input.slot, `Job order ${run.runId}`));
+    await ctx.use(endSession(ports, input.slot));
   });
 }
 

@@ -1,9 +1,10 @@
 import path from 'node:path';
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { parseJson } from '@better-effect/tools-io';
-import { isRecord, isString } from '@better-effect/kernel/guards';
-import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
+import { recordOfJSON } from '@better-effect/tools-io';
+import { isString } from '@better-effect/kernel/guards';
+import { CORE_LABELS, MINUTE_MS, RUN_FILES } from '@better-effect/zf-model';
 import {
   TRANSCRIPT_CAP,
   TRANSCRIPT_TAIL,
@@ -34,7 +35,6 @@ export const STOP_KEYS: readonly (readonly string[])[] = Object.freeze([
   Object.freeze(['ctrl+c']),
 ]);
 export const TAIL_LINES = 40;
-const MINUTE_MS = 60_000;
 const DIRECTOR_OWN_FILES: readonly string[] = Object.freeze([
   RUN_FILES.transcript,
   RUN_FILES.startScreen,
@@ -55,6 +55,7 @@ export interface SlotView {
   readonly worktree: string | undefined;
   readonly runDir: string;
   readonly telemetry: TelemetryCell;
+  readonly finishWaits?: boolean;
 }
 export type WatchOutcome =
   | { readonly kind: 'keep'; readonly memory: WatchMemory; readonly lastActivityAt: number }
@@ -69,9 +70,9 @@ export type WatchOutcome =
 
 export function resultStateOf(text: string | undefined, runID: string): ResultState {
   if (text === undefined) return 'none';
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'unreadable';
-  const found = parsed.value['runId'];
+  const parsed = recordOfJSON(text);
+  if (parsed === undefined) return 'unreadable';
+  const found = parsed['runId'];
   if (!isString(found)) return 'unreadable';
   return found === runID ? 'this-run' : 'other-run';
 }
@@ -111,13 +112,15 @@ export function readWatchFacts(
   now: number,
 ): Op<WatchInput, StateError> {
   return op<{ errors: StateError }>('read-watch-facts')(async (ctx) => {
-    const agent = await ctx.use(agentViewOf(context, slot.agentName));
-    const screen = await ctx.use(screenOf(context, slot.agentName));
-    const read = await ctx.use(
-      context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
+    const { agent, screen, read, head, changed } = await ctx.use(
+      all({
+        agent: agentViewOf(context, slot.agentName),
+        screen: screenOf(context, slot.agentName),
+        read: context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
+        head: headOf(context, slot.worktree),
+        changed: context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES),
+      }),
     );
-    const head = await ctx.use(headOf(context, slot.worktree));
-    const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,
@@ -127,6 +130,7 @@ export function readWatchFacts(
       head,
       runFolderChangedAt: changed,
       ...(context.mono === undefined ? {} : { mono: context.mono() }),
+      ...(slot.finishWaits === undefined ? {} : { finishWaits: slot.finishWaits }),
     };
   });
 }

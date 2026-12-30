@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { copyStageLogged } from '@better-effect/zf-process-rules';
 import type { Receipt } from '@better-effect/zf-state';
+import { linkChild } from './effect-link.ts';
 import type { WriteJob } from './effect-types.ts';
 
 function pullOf(job: WriteJob, receipt: Receipt): number | undefined {
@@ -12,6 +13,11 @@ function pullOf(job: WriteJob, receipt: Receipt): number | undefined {
 
 export function followOn(job: WriteJob, receipt: Receipt): Op<void> {
   return op('effect-follow-on')(async (ctx) => {
+    const { effect } = job;
+    if (effect.kind === 'file-issue') {
+      await ctx.use(linkChild(job.d, job.i, { index: job.index, receipt }));
+      return;
+    }
     const pull = pullOf(job, receipt);
     if (pull === undefined) return;
     await ctx.use(

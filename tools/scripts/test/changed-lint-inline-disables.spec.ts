@@ -1,12 +1,15 @@
 import { fail } from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
+import { isArray, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import local from '../../lint-local/local.plugin.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
@@ -25,6 +28,10 @@ const OTHER_DISABLE = `// ${DISABLE}-next-line no-eval${REASON}`;
 const FILE_DISABLE = `/* ${DISABLE} ${TAG_RULE}${REASON} */`;
 const TRIGGER = "export const t = { _tag: 'X' };";
 const SECOND_TRIGGER = "export const u = { _tag: 'Y' };";
+const HELPER = path.join(import.meta.dirname, 'support/full-set-findings.ts');
+const QUOTED_DIRECTIVE = '// eslint-disable-next-line no-eval';
+const STRING_FILE = 'tools/scripts/test/changed-lint-inline-disables.spec.ts';
+const COMMENT_FILE = 'tools/lint-fixtures/clean/next-line-disable.ts';
 const ROOT_OFF_RULES: readonly string[] = [
   'forward-signal',
   'name-your-ops',
@@ -87,8 +94,8 @@ function fileOf(kind: string, name: string): string {
 
 async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
-  const ours: unknown = Reflect.get(Object(lintEntry), 'default');
-  if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
+  const ours = propertyOf(lintEntry, 'default', isPlugin);
+  if (ours === undefined || !isPlugin(local)) return fail('the rule plugins did not load');
   const set = changedSet({ ours, local, blocks: await changedBlocks([]) });
   return new ESLint({
     cwd: FOLDER,
@@ -113,6 +120,11 @@ async function reportsOn(
 
 function linesOf(reports: readonly Report[], rule: string): readonly number[] {
   return reports.filter((report) => report.rule === rule).map((report) => report.line);
+}
+
+function findingsOf(file: string): unknown {
+  const stdout = execFileSync(process.execPath, [HELPER, file], { cwd: ROOT, encoding: 'utf8' });
+  return JSON.parse(stdout);
 }
 
 beforeAll(() => {
@@ -205,10 +217,10 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
       expect(linesOf(await reportsOn(file), TAG_RULE)).toStrictEqual([2, 3]);
       const eslint = await linter([]);
       const config: unknown = await eslint.calculateConfigForFile(path.join(FOLDER, file));
-      const rules: unknown = Reflect.get(Object(config), 'rules');
+      const rules = propertyOf(config, 'rules', isRecord) ?? {};
       const levels = ROOT_OFF_RULES.map((name) => {
-        const entry: unknown = Reflect.get(Object(rules), `@better-effect/${name}`);
-        const level: unknown = Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+        const entry: unknown = rules[`@better-effect/${name}`];
+        const level: unknown = isArray(entry) ? entry[0] : entry;
         return [name, level];
       });
       expect(levels).toStrictEqual(ROOT_OFF_RULES.map((name) => [name, 2]));
@@ -223,6 +235,25 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
       const reports = await reportsOn('packages/a/src/line.ts', [forbidding]);
       expect(linesOf(reports, TAG_RULE)).toStrictEqual([3]);
       expect(linesOf(reports, UNUSED)).toStrictEqual([]);
+    },
+    CASE_TIMEOUT_MS,
+  );
+});
+
+describe('full-set-findings inline disable check', () => {
+  it(
+    '[FSF-01] a directive spelled only in a string literal is not reported',
+    () => {
+      expect(readFileSync(path.join(ROOT, STRING_FILE), 'utf8')).toContain(QUOTED_DIRECTIVE);
+      expect(findingsOf(STRING_FILE)).toStrictEqual([]);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[FSF-02] [regression] a real disable directive comment is reported',
+    () => {
+      expect(findingsOf(COMMENT_FILE)).toContain(`${COMMENT_FILE} inline disable`);
     },
     CASE_TIMEOUT_MS,
   );

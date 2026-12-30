@@ -15,10 +15,10 @@ import {
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
+import { classRetryText, predicateLabel } from './migrate-schedule/retry-classes.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
 import { DEFAULT_MIN_MS } from './no-suspicious-duration.ts';
-import { messagesOf } from '../catalogue.ts';
 import { listOf, isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -29,6 +29,7 @@ type RetriedMember = 'retry' | 'repeat';
 interface Part {
   readonly slot: 'times' | 'delay' | 'policy' | 'filter';
   readonly text: string;
+  readonly predicate?: NodeRecord;
 }
 interface Problem {
   readonly problem: 'schedule' | 'duration';
@@ -70,6 +71,7 @@ function retriedMember(use: EffectMember | undefined): RetriedMember | undefined
 }
 
 interface ScheduleFile {
+  readonly context: Context;
   readonly sourceCode: SourceCode;
   readonly bindings: Bindings;
   readonly beNames: ReadonlyMap<string, BeName>;
@@ -211,7 +213,7 @@ function entryPart(property: NodeRecord, file: ScheduleFile): Part | Problem {
   if (entry.name === 'times') return timesPart(entry.value, file);
   if (entry.name === 'schedule') return partOf(entry.value, file);
   return entry.name === 'while'
-    ? { slot: 'filter', text: sourceText(file, entry.value) }
+    ? { slot: 'filter', text: sourceText(file, entry.value), predicate: entry.value }
     : SCHEDULE_PROBLEM;
 }
 
@@ -258,7 +260,26 @@ interface Convertible {
   readonly parts: readonly Part[];
 }
 
-type Fallback = 'fallbackDuration' | 'fallbackSchedule';
+interface Fallback {
+  readonly messageId: 'fallbackDuration' | 'fallbackPredicate' | 'fallbackSchedule';
+  readonly data?: Readonly<Record<string, string>>;
+}
+
+const SCHEDULE_FALLBACK: Fallback = Object.freeze({ messageId: 'fallbackSchedule' });
+const DURATION_FALLBACK: Fallback = Object.freeze({ messageId: 'fallbackDuration' });
+
+function classFiltered(parts: readonly Part[], file: ScheduleFile): readonly Part[] | Fallback {
+  const decided: Part[] = [];
+  for (const part of parts) {
+    const { predicate } = part;
+    const text = predicate === undefined ? part.text : classRetryText(file, predicate);
+    if (text === undefined) {
+      return { messageId: 'fallbackPredicate', data: { predicate: predicateLabel(part.text) } };
+    }
+    decided.push({ ...part, text });
+  }
+  return decided;
+}
 
 function convertible(
   args: readonly NodeRecord[],
@@ -268,12 +289,13 @@ function convertible(
   const [operand, options] = args;
   const parts = options === undefined ? SCHEDULE_PROBLEM : optionParts(options, file);
   if ('problem' in parts) {
-    return parts.problem === 'duration' ? 'fallbackDuration' : 'fallbackSchedule';
+    return parts.problem === 'duration' ? DURATION_FALLBACK : SCHEDULE_FALLBACK;
   }
   if (args.length !== 2 || operand === undefined || !slotsFit(parts, member)) {
-    return 'fallbackSchedule';
+    return SCHEDULE_FALLBACK;
   }
-  return { operand, parts };
+  const decided = classFiltered(parts, file);
+  return 'messageId' in decided ? decided : { operand, parts: decided };
 }
 
 function migratedCallText(
@@ -296,8 +318,8 @@ function migrateCall(
 ): void {
   const target = asNode(node);
   const call = convertible(nodesOf(node['arguments']), member, file);
-  if (typeof call === 'string') {
-    context.report({ node: target, messageId: call });
+  if ('messageId' in call) {
+    context.report({ node: target, ...call });
     return;
   }
   const idempotent = member === 'retry' && couldTimeOut(call.operand, file);
@@ -372,11 +394,9 @@ export const migrateScheduleRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
-        url: guideUrl('retry'),
+        url: guideURL('retry'),
       },
-      messages: messagesOf('migrate-schedule'),
     },
-    defaultOptions: [{ modernize: DEFAULT_MODERNIZE }],
     createOnce: (context) => {
       let modernize = DEFAULT_MODERNIZE;
       let file: ScheduleFile | undefined;
@@ -390,6 +410,7 @@ export const migrateScheduleRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           if (!isProgramNode(program)) return;
           file = {
+            context,
             sourceCode: context.sourceCode,
             bindings: collectBindingsWithGlobals(context.sourceCode, program),
             beNames: betterEffectNames(program),

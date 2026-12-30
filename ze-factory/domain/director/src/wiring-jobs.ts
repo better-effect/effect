@@ -1,15 +1,14 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, isCodeHarness, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
-import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
-import { intakeOf } from '@better-effect/zf-process-rules';
-import { removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
+import { becomeCodeSlot, endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
+import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { Steps } from './steps.ts';
@@ -39,11 +38,44 @@ function keepRoom(
   });
 }
 
+function clearRoom(
+  c: WiringContext,
+  input: { readonly slot: string; readonly path: string; readonly runID: string },
+): Op<void, StateError> {
+  const { slot, runID } = input;
+  const place = input.path;
+  return op<{ errors: StateError }>('wiring-job-room')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(c.git.worktrees()));
+    if (trees.ok && !trees.value.some((tree) => isSamePath(tree.path, place))) return;
+    const room = await ctx.use(
+      removeRoom(c.git, c.lock, place, { runID, instance: instanceOf(c) }),
+    );
+    if (room.kind === 'kept') keepRoom(c, { slot, path: place, reason: room.reason });
+  });
+}
+
+function endWithChange(
+  c: WiringContext,
+  session: SessionDeps,
+  slot: string,
+): Op<EndOutcome, StateError> {
+  return op<{ errors: StateError }>('wiring-job-end-session')(async (ctx) => {
+    const next = c.memory.pending.get(slot);
+    const ended = await ctx.use(
+      endSession(session, { slot, next, deadline: undefined, coreId: c.memory.coreID }),
+    );
+    if (next === undefined || !isCodeHarness(next.harness)) return ended;
+    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    if (ended === 'ended' || record?.terminal === null) {
+      await ctx.use(becomeCodeSlot(session, slot, next));
+    }
+    return ended;
+  });
+}
+
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
-    const ended = await ctx.use(
-      endSession(session, { slot, next: undefined, deadline: undefined, coreId: c.memory.coreID }),
-    );
+    const ended = await ctx.use(endWithChange(c, session, slot));
     const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
     if (runID === '') return ended;
     c.memory.watch.delete(runID);
@@ -52,8 +84,7 @@ function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOut
       keepRoom(c, { slot, path, reason: `the harness did not end: ${ended}` });
       return ended;
     }
-    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
-    if (room.kind === 'kept') keepRoom(c, { slot, path, reason: room.reason });
+    await ctx.use(clearRoom(c, { slot, path, runID }));
     return ended;
   });
 }
@@ -130,7 +161,7 @@ export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp
 }
 
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
-  const intervals = jobIntervals(c.knowledge.limitsText);
+  const intervals = jobIntervals(c.knowledge.limitsText, c.deps.jobPlugins);
   return {
     state: c.cell,
     tracker: c.tracker,
@@ -146,14 +177,17 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       workerReport: ['node', SOURCE_CONDITION, c.deps.tools.worker],
       otelReport: ['node', SOURCE_CONDITION, c.deps.tools.otel],
       hostRules: c.core.workerRules,
-      ...(c.plan.config.intake === undefined ? {} : { intake: c.plan.config.intake }),
     },
     core: c.core,
-    intake: {
-      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins).board,
-      limits: intakeOf(c.knowledge.limitsText),
-      mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
+    board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins, c.tracker).board,
+    facts: {
+      repository: c.plan.repository,
+      limitsText: c.knowledge.limitsText,
+      config: c.plan.config,
+      flags: c.plan.flags,
     },
+    signals: { stalledAt: () => c.memory.candidates.stall.said?.at },
+    plugins: c.deps.jobPlugins,
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

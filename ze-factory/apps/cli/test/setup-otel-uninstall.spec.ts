@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
@@ -209,6 +217,48 @@ describe('[setup-otel-uninstall] uninstall removes key by key and gives back the
       expect(markerLines(grok)).toStrictEqual([]);
       expect(readFileSync(codex, 'utf8').trim()).toBe(CODEX_PLAIN.trim());
       expect(readFileSync(grok, 'utf8').trim()).toBe(GROK_PLAIN.trim());
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '[SOU-05] a Codex config that is no valid TOML stays as it is, the uninstall says so and keeps the record, and the next one after the correction ends it',
+    () => {
+      setup([]);
+      const { codex } = files();
+      const good = readFileSync(codex, 'utf8');
+      const broken = good.replace('model = "a"', 'model = "a');
+      write(codex, broken);
+      const refused = setup(['--uninstall']);
+      expect(refused).toContain('is left as it is: it is no valid TOML (line 1)');
+      expect(refused).toContain('Not each setting was removed');
+      expect(readFileSync(codex, 'utf8')).toBe(broken);
+      expect(readFileSync(path.join(base, 'prior.json'), 'utf8')).toContain('[otel]');
+      write(codex, good);
+      expect(setup(['--uninstall'])).toContain('The settings were removed key by key');
+      expect(readFileSync(codex, 'utf8').trim()).toBe(CODEX.trim());
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '[SOU-06] a record of the saved values that does not parse stops the install and the uninstall before the collector or a config changes, and the check says that a Codex block with no closing marker is damaged',
+    () => {
+      setup([]);
+      const { codex } = files();
+      const record = path.join(base, 'prior.json');
+      const installed = readFileSync(codex, 'utf8');
+      const collector = path.join(base, 'bin/otelcol-contrib');
+      write(record, '{');
+      for (const mode of [['--uninstall'], []]) {
+        setup(mode);
+        expect(readFileSync(codex, 'utf8')).toBe(installed);
+        expect(readFileSync(record, 'utf8')).toBe('{');
+        expect(existsSync(collector)).toBe(true);
+      }
+      const closing = markerLines(codex).at(-1) ?? '';
+      write(codex, installed.replace(`${closing}\n`, ''));
+      expect(setup(['--check'])).toContain('our block is missing or damaged');
     },
     TIMEOUT,
   );

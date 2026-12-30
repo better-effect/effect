@@ -18,6 +18,7 @@
   "dependencies": {
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-entry": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "@better-effect/tools-otel-report": "workspace:*",
     "@better-effect/tools-pick": "workspace:*",
@@ -34,6 +35,7 @@
     "@better-effect/zf-harness-grok": "workspace:*",
     "@better-effect/zf-harness-opencode": "workspace:*",
     "@better-effect/zf-host-node": "workspace:*",
+    "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-jobs": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-otel-setup": "workspace:*",
@@ -46,6 +48,7 @@
     "@better-effect/zf-session-host-herdr": "workspace:*",
     "@better-effect/zf-sessions": "workspace:*",
     "@better-effect/zf-state": "workspace:*",
+    "@better-effect/zf-tracing": "workspace:*",
     "@better-effect/zf-tracker-github": "workspace:*",
     "@better-effect/zf-work-order": "workspace:*",
     "@better-effect/zf-worktrees": "workspace:*"
@@ -53,6 +56,7 @@
   "devDependencies": {
     "@better-effect/tools-process-docs": "workspace:*",
     "@better-effect/zf-heavy-queue": "workspace:*",
+    "@better-effect/zf-team-log": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"
   },
   "engines": {

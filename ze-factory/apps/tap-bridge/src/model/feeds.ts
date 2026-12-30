@@ -1,4 +1,6 @@
 import { isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import { actingLogin, NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import { byText, isClaim, makerOf, markerText, runOf } from './markers.ts';
 import type { Maker } from './markers.ts';
 
@@ -239,13 +241,14 @@ interface Said {
   readonly first: string;
 }
 
-function saidOf(comment: unknown): readonly Said[] {
+function saidOf(comment: unknown, trust: AuthorTrust): readonly Said[] {
   const place = propertyOf(comment, 'issue_url', isString) ?? '';
   const number = Number(place.slice(place.lastIndexOf('/') + 1));
   if (!Number.isInteger(number) || number < 1) return [];
   const login = propertyOf(propertyOf(comment, 'user', isRecord), 'login', isString) ?? '';
   const first = (propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '';
-  return [{ id: propertyOf(comment, 'id', isNumber) ?? 0, number, login, first: first.trim() }];
+  const id = propertyOf(comment, 'id', isNumber) ?? 0;
+  return [{ id, number, login: actingLogin(login, trust), first: first.trim() }];
 }
 
 function siblingsOf(events: readonly RepoEvent[], number: number): readonly number[] {
@@ -274,8 +277,12 @@ function cut(text: string): string {
   return line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX)}…` : line;
 }
 
-export function notesOf(comments: readonly unknown[], events: readonly RepoEvent[] = []): Notes {
-  const said = comments.flatMap((comment) => saidOf(comment));
+export function notesOf(
+  comments: readonly unknown[],
+  events: readonly RepoEvent[] = [],
+  trust: AuthorTrust = NO_TRUSTED_LOGINS,
+): Notes {
+  const said = comments.flatMap((comment) => saidOf(comment, trust));
   const notes: Record<number, Note> = {};
   for (const [index, entry] of said.entries()) {
     const told = markerText(entry.first);
@@ -416,8 +423,12 @@ export function runnerText(
   return names.flatMap((name) => changeLine(name, before[name], now[name], repository)).join('\n');
 }
 
-export function runsOf(comments: readonly unknown[], after: number | undefined): Runs {
-  const said = comments.flatMap((comment) => saidOf(comment));
+export function runsOf(
+  comments: readonly unknown[],
+  after: number | undefined,
+  trust: AuthorTrust = NO_TRUSTED_LOGINS,
+): Runs {
+  const said = comments.flatMap((comment) => saidOf(comment, trust));
   const newest = Math.max(after ?? 0, ...said.map((entry) => entry.id));
   if (after === undefined) return { runs: [], after: said.length === 0 ? undefined : newest };
   const runs = said

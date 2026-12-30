@@ -1,8 +1,9 @@
-import { op } from '@better-effect/kernel';
+import { map } from '@better-effect/core';
+import { op, settle } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
-import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
-import { StateError, RUN_FILES, homeOf, valueOp } from '@better-effect/zf-model';
+import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
+import { StateError, homeOf, valueOp } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
   answerDialog,
@@ -14,21 +15,20 @@ import {
   warmStart,
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
-import type { SweepDeps } from '@better-effect/zf-jobs';
-import { postEndLine } from '@better-effect/zf-jobs';
+import type { SweepDeps } from '@better-effect/zf-team-log';
+import { jobMemory } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
-import {
-  prepareOrder,
-  answerRequests,
-  parseWorkOrder,
-  RUNNER_FILE_MAX,
-} from '@better-effect/zf-work-order';
+import { answerRequests } from '@better-effect/zf-work-order';
 import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
+import { codeCheckOf } from './self-update-check.ts';
+import { keptFor } from './kept.ts';
+import { rulesStepsOf } from './wiring-reload.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
+import { jobsOfPlan } from './pool-plan.ts';
 import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
 import { reportMissingKeys } from './wiring-tuning.ts';
@@ -46,26 +46,31 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { housekeepingOf } from './wiring-housekeeping.ts';
-import { finishDepsOf } from './wiring-finish.ts';
+import { finishDepsOf, orderOfRun } from './wiring-finish.ts';
 import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
-import { endAllRetiringRooms } from './wiring-leftovers.ts';
+import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
+import { roomPoolStepOf } from './wiring-pool.ts';
+import { readyStepOf } from './wiring-ready.ts';
+import { orderWithRedChecks } from './wiring-red-checks.ts';
+import { sessionChecksOf } from './session-checks.ts';
 
-export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
+const jobMemoryFor = Object.freeze(keptFor(jobMemory));
+const noticesFor = Object.freeze(keptFor(() => new Set<string>()));
 
 function refused(slot: string, why: string): StateError {
   return new StateError({ message: `${slot}: ${why}`, file: slot, problems: [why] });
 }
 
 function clearIfUsed(
-  c: WiringContext,
+  context: WiringContext,
   session: ReturnType<typeof sessionDepsOf>,
   input: Parameters<Steps['clearIfUsed']>[0],
 ): ReturnType<Steps['clearIfUsed']> {
   return op<{ errors: StateError }>('wiring-clear-if-used')(async (ctx) => {
-    const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+    const record = context.cell.get().slots.find((each) => each.slot === input.slot);
     if (record?.session.state !== 'used') return 'kept';
     if ((record.run?.promptAttempts ?? 0) > 0) return 'kept';
     const ended = await ctx.use(
@@ -81,25 +86,25 @@ function clearIfUsed(
 }
 
 function warmStartOf(
-  c: WiringContext,
+  context: WiringContext,
   launch: ReturnType<typeof launchDepsOf>,
   input: Parameters<Steps['warmStart']>[0],
 ): ReturnType<Steps['warmStart']> {
   return op<{ errors: StateError }>('wiring-warm-start')(async (ctx) => {
-    const config = c.plan.config.warmStart;
-    const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+    const config = context.plan.config.warmStart;
+    const record = context.cell.get().slots.find((each) => each.slot === input.slot);
     if (!config.enabled || record === undefined) return 'skipped';
     if (!config.harnesses.includes(record.harness)) return 'skipped';
-    const place = await ctx.use(plannedPlaceFor(c)(input.slot));
+    const place = await ctx.use(plannedPlaceFor(context)(input.slot));
     if (place === undefined) return 'skipped';
     return ctx.use(warmStart(launch, { slot: input.slot, coreId: input.coreId, place }));
   });
 }
 
-function watchStepOf(c: WiringContext): Steps['watchSlot'] {
+function watchStepOf(context: WiringContext): Steps['watchSlot'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
-      const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+      const record = context.cell.get().slots.find((each) => each.slot === input.slot);
       const run = record?.run;
       if (record === undefined || run === null || run === undefined || record.terminal === null) {
         return ctx.fail(refused(input.slot, 'no running run'));
@@ -111,10 +116,11 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
         worktree: run.worktree?.path,
         runDir: run.runDir,
         telemetry: input.telemetry,
+        ...(input.finishWaits === undefined ? {} : { finishWaits: input.finishWaits }),
       };
       return ctx.use(
         watchSlot(
-          watchContextOf(c, record.vendor),
+          watchContextOf(context, record.vendor),
           slot,
           input.memory ?? memoryOf(view, input.now),
           input.now,
@@ -123,48 +129,50 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
     });
 }
 
-export function stepsOf(c: WiringContext): Steps {
-  const session = sessionDepsOf(c, new Set<string>());
-  const launch = launchDepsOf(c, session);
+export function stepsOf(context: WiringContext): Steps {
+  const session = sessionDepsOf(context, noticesFor(context.memory));
+  const launch = launchDepsOf(context, session);
   const sweep: SweepDeps = {
-    tracker: c.tracker,
-    book: c.cell,
-    clock: c.deps.clock,
-    log: c.deps.log,
+    tracker: context.tracker,
+    book: context.cell,
+    clock: context.deps.clock,
+    log: context.deps.log,
   };
-  const candidates = candidatePortsOf(c);
-  const recover = recoverPortsOf(c, session);
-  const finish = finishDepsOf(c, { commonDir: c.commonDir, session });
-  const stop = stopPortsOf(c, { session, finish });
-  const beat = startBeatOf(c);
-  const files = runFilesFor(c);
-  const stand = standStepOf(c);
+  const candidates = candidatePortsOf(context);
+  const recover = recoverPortsOf(context, session);
+  const finish = finishDepsOf(context, { commonDir: context.commonDir, session });
+  const stop = stopPortsOf(context, { session, finish });
+  const beat = startBeatOf(context);
+  const files = runFilesFor(context);
+  const stand = standStepOf(context);
   const heal: Steps['healMainClone'] = (input) =>
-    c.lock.run(
+    context.lock.run(
       healMainClone({
-        git: c.git,
-        files: c.deps.files,
-        mainClone: c.plan.mainClone,
-        home: homeOf(c.deps.env, c.deps.host.userHome),
+        git: context.git,
+        files: context.deps.files,
+        mainClone: context.plan.mainClone,
+        home: homeOf(context.deps.env, context.deps.host.userHome),
         now: input.now,
       }),
     );
-  reportMissingKeys(c);
-  const prepareAhead = prepareAheadStepOf(c, candidates);
-  const watch = watchStepOf(c);
-  const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
-  if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
+  reportMissingKeys(context);
+  const prepareAhead = prepareAheadStepOf(context, candidates);
+  const watch = watchStepOf(context);
+  const jobPorts = jobPortsOf(context, { session, launch, watch, stand });
+  if (jobsOfPlan(context.plan).length > 0) reportMissingLimits(context, jobPorts);
   return {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),
     endSession: (input) => endSession(session, input),
-    ...startBeatStepsOf(c, sweep),
-    postEndLine: (input) => postEndLine(sweep, input),
+    ...startBeatStepsOf(context, sweep),
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
+    holdAll: (input) => holdAll(recover, input),
+    refreshBoard: () =>
+      map(settle(candidates.source.board(context.deps.clock.now())), () => undefined),
     recoverAll: (input) => recoverAll(recover, input),
-    recoverTails: recoverTailsOf(c, finish),
+    recoverTails: recoverTailsOf(context, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
     startBeat: (input) => beat(input.claimed, input.onEnd),
     readTeamStop: (input) => readTeamStop(stop, input),
@@ -175,29 +183,31 @@ export function stepsOf(c: WiringContext): Steps {
     mayLiftHold,
     drain: (input) => drain(stop, input),
     stopNow: (input) => stopNow(stop, input),
-    endAll: (input) => endAllRetiringRooms(c, endAll(stop, input)),
+    endAll: (input) => endAllRetiringRooms(context, endAll(stop, input)),
     standOnBase: stand,
     healMainClone: heal,
-    prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),
+    prepareOrder: (input) => {
+      context.memory.heldRuns.add(input.claimed.runId);
+      return orderWithRedChecks(context, prepareContextOf(context, input), input.claimed);
+    },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
-        const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+        const record = context.cell.get().slots.find((each) => each.slot === input.slot);
         const run = record?.run;
         if (record === undefined || run === null || run === undefined) {
           return ctx.fail(refused(input.slot, 'no run'));
         }
-        const read = await ctx.use(
-          runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
-        );
-        const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+        const order = await ctx.use(orderOfRun(context, run));
         if (order === undefined) return ctx.fail(refused(input.slot, 'no work order'));
         const signal = { aborted: false };
         return ctx.use(
           answerRequests(
-            requestContextOf(c, input.slot, signal),
+            requestContextOf(context, input.slot, signal),
             {
               order,
               rounds: run.rounds,
+              marks: run.progressMarks ?? [],
+              repeated: run.inputRepeated === true,
               pickPosted: input.pickPosted,
               claimed: recoveredClaimed(record, run),
             },
@@ -206,15 +216,20 @@ export function stepsOf(c: WiringContext): Steps {
         );
       }),
     watchSlot: watch,
-    readTelemetry: (input) => telemetryOf(c).read(input.runs),
+    readTelemetry: (input) => telemetryOf(context).read(input.runs),
     finishRun: (input) => finishRun(finish, input),
-    tickJobs: tickJobsOf(jobPorts),
-    selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
-    probeHold: probeHoldOf(c),
-    postHoldEscalation: postHoldEscalationOf(c),
-    housekeeping: housekeepingOf(c, files),
-    clearIfUsed: (input) => clearIfUsed(c, session, input),
-    warmStart: (input) => warmStartOf(c, launch, input),
+    tickJobs: tickJobsOf(jobPorts, jobMemoryFor(context.memory)),
+    selfUpdateDue: () => valueOp(selfUpdateSignal(context.plan, context.cell.get())),
+    checkNewCode: codeCheckOf(context),
+    ...rulesStepsOf(context),
+    probeHold: probeHoldOf(context),
+    postHoldEscalation: postHoldEscalationOf(context),
+    housekeeping: housekeepingOf(context, files),
+    clearIfUsed: (input) => clearIfUsed(context, session, input),
+    warmStart: (input) => warmStartOf(context, launch, input),
     ...(prepareAhead === undefined ? {} : { prepareAhead }),
+    ...roomPoolStepOf(context),
+    ...readyStepOf(context, candidates),
+    ...sessionChecksOf(context),
   };
 }

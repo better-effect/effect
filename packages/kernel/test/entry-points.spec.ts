@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isRecord } from '../src/guards.ts';
 import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
@@ -15,6 +16,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
   'NO_ENDINGS_MESSAGE',
+  'cancellation',
   'checkMs',
   'combineEndings',
   'detachedSignalOf',
@@ -25,6 +27,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'joinable',
   'linkAbort',
   'monotonicNow',
+  'onAborted',
   'reportEnding',
   'resolveContext',
   'restOfWait',
@@ -32,11 +35,14 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'rethrowDefect',
   'sinkOf',
   'startAbandonable',
+  'waitOrAbort',
   'withSink',
+  'writeConsoleError',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
   'Abandonable',
+  'Cancellation',
   'CombinedEnding',
   'EndingContext',
   'EndingKind',
@@ -209,10 +215,6 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .toSorted();
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function child(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
@@ -245,7 +247,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 30 plumbing names', async () => {
+  it('[regression] the root entry exports none of the plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -264,14 +266,14 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 24 runtime and 9 type names', async () => {
+  it('[KEX-01] the internal entry exports exactly the 28 runtime and 10 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(24);
-    expect(PLUMBING_TYPES).toHaveLength(9);
+    expect(PLUMBING_RUNTIME).toHaveLength(28);
+    expect(PLUMBING_TYPES).toHaveLength(10);
   });
 
   it('[DF-09] the root entry exports the five kernel defaults', async () => {

@@ -9,10 +9,12 @@ import {
   checkReviewFile,
   checkVerdictStatus,
 } from './effect-checks.ts';
+import type { AskerCheck } from './effect-checks.ts';
 import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
+import { approvedHeadOf, reviewOnlyFailure, verdictRerunProblem } from './effect-failed-check.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -44,6 +46,7 @@ export interface CheckExtras {
   readonly login: string;
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
+  readonly checkAsker?: boolean;
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -102,7 +105,9 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
   const line = checkMarkerLine(key, env.body);
   if (line !== undefined) return refuse(line);
   return refuse(
-    unpushedWhy(key, env) ?? (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
+    unpushedWhy(key, env) ??
+      reviewOnlyFailure(key, env.state, env.g) ??
+      (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
   );
 }
 
@@ -234,6 +239,15 @@ function checkPull(
   return pull === undefined ? refuse('the item has no pull request') : refuse(test(pull));
 }
 
+function checkRerun(env: CheckEnv): Verdict {
+  if (!lastIs(env, 'verdict-status', 'success')) return refuse(verdictRerunProblem(env.g));
+  const approved = approvedHeadOf(env.g.markers);
+  const bound = approved !== undefined && approved === env.g.snapshot.pull?.headSha;
+  return bound || env.planned?.approved === true
+    ? undefined
+    : refuse('the head is not the approved sha', false, 'stale');
+}
+
 export const NO_PULL_WHY =
   'a hand-off to red-review needs the draft PR, and the item has none: add the effect `open-pr` with `draft` true after the effect `push` and before this swap (`ai-sdlc/responsibilities/red/open-the-draft-pr.md`)';
 
@@ -249,6 +263,12 @@ export const UPDATE_SETTLED: readonly string[] = Object.freeze([
   'UNSTABLE',
   'HAS_HOOKS',
 ]);
+
+function askerCheckOf(env: CheckEnv): AskerCheck | undefined {
+  return env.extras.checkAsker === true
+    ? { vendor: env.g.facts.vendor, body: env.body }
+    : undefined;
+}
 
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   comment: (e, env) => (e.kind === 'comment' ? checkComment(e, env) : undefined),
@@ -290,10 +310,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
             : `run ${String(e.run)} is no check run of the PR head`,
         )
       : undefined,
-  'rerun-verdict': (_e, env) =>
-    lastIs(env, 'verdict-status', 'success')
-      ? undefined
-      : refuse('rerun-verdict follows a success status'),
+  'rerun-verdict': (_e, env) => checkRerun(env),
   'dismiss-review': (e, env) => (e.kind === 'dismiss-review' ? checkDismiss(e, env) : undefined),
   'update-branch': (_e, env) =>
     checkPull(env, (pull) =>
@@ -305,7 +322,9 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'enqueue-pr': (_e, env) =>
     lastIs(env, 'queue-pr') ? undefined : refuse('enqueue-pr follows queue-pr'),
   'file-issue': (e, env) =>
-    e.kind === 'file-issue' ? refuse(checkNewIssue(e, env.extras.openTitles)) : undefined,
+    e.kind === 'file-issue'
+      ? refuse(checkNewIssue(e, env.extras.openTitles, askerCheckOf(env)))
+      : undefined,
   'close-issue': (e, env) => (e.kind === 'close-issue' ? checkCloseIssue(e, env) : undefined),
 });
 

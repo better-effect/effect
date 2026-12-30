@@ -10,7 +10,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import type { RunStanding } from '@better-effect/zf-worktrees';
+import type { AsidePrune, RunStanding } from '@better-effect/zf-worktrees';
 import { pruneAtStart } from '../src/wiring-leftovers.ts';
 
 const ROOT = '/main/.worktrees';
@@ -60,6 +60,7 @@ async function start(
   standing: Readonly<Record<string, RunStanding>> = {},
   saved: { runID: string; name: string }[] = [],
   patchAt: string | null = '/runs/a.patch',
+  aside?: AsidePrune,
 ): Promise<ReturnType<typeof fakeLog>> {
   const log = fakeLog();
   const worktree =
@@ -83,6 +84,7 @@ async function start(
       state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),
       root: ROOT,
       legacyRoot: '/main/.git/ai-sdlc-scratchpad',
+      ...(aside === undefined ? {} : { aside }),
       sinkOf: (runID) => ({
         fileOf: (name) =>
           op('file-of')(async () => {
@@ -262,6 +264,35 @@ describe('start prune: unit tests generated from this BDD description: Given the
     const log = await start(git, undefined, { [live]: 'live' });
     expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
     expect(log.events).toStrictEqual([]);
+  });
+
+  it('[ADLS-10] a leftover that was set aside is removed and logged with its patch only when the prune gets the rule for it (valid, invalid)', async () => {
+    const path = `${ROOT}/red-3441`;
+    const sinkOf: AsidePrune['sinkOf'] = () => ({
+      fileOf: () => op('file-of')(async () => Promise.resolve('/runs/c.patch')),
+      seal: () => op('seal')(async () => Promise.resolve(true)),
+      discard: () => op('discard')(async () => Promise.resolve()),
+    });
+    const write: AsidePrune['write'] = () => op('write')(async () => Promise.resolve(true));
+    const events = async (aside?: AsidePrune): Promise<readonly unknown[]> => {
+      const git = worldOf([{ name: 'red-3441', mark: MINE, commits: 2 }], {
+        gitFiles: { [`${path}::set-aside`]: '2026-12-17T09:00:00.000Z\nit diverged\n' },
+        remote: { 'origin/main': FAKE_SHA },
+        diff: '+own\n',
+      });
+      return (await start(git, undefined, {}, [], null, aside)).events;
+    };
+    expect(await events()).toStrictEqual([]);
+    expect(await events({ before: Number.MAX_SAFE_INTEGER, sinkOf, write })).toStrictEqual([
+      {
+        event: 'leftover-worktree-removed',
+        detail: {
+          path,
+          name: 'red-3441',
+          why: 'it was set aside, and its work is saved in /runs/c.patch',
+        },
+      },
+    ]);
   });
 
   it('[ADLS-09] a scratch with changes whose patch cannot be saved stays and one event tells why, and nothing is forced (exceptional)', async () => {

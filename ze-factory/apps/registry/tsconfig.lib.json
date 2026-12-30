@@ -18,6 +18,15 @@
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {
+      "path": "../../jobs/triage/tsconfig.lib.json"
+    },
+    {
+      "path": "../../jobs/main-care/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/job/tsconfig.lib.json"
+    },
+    {
       "path": "../../harnesses/opencode/tsconfig.lib.json"
     },
     {

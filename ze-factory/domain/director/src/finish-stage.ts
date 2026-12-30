@@ -10,6 +10,7 @@ export interface ActInput {
   readonly order: WorkOrder;
   readonly result: ResultFile;
   readonly push?: PushPlan;
+  readonly notes?: readonly string[];
 }
 export type Stage = (a: ActInput, held: Held) => Op<Step, StateError>;
 export const GO: Step = Object.freeze({ kind: 'go' });

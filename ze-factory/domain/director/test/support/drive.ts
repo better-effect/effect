@@ -7,10 +7,11 @@ import {
   sampleConfig,
   sampleSlot,
   sampleState,
+  SAMPLE_LIMITS_TEXT,
   SAMPLE_MAIN_CLONE,
   realTables,
 } from '@better-effect/zf-testkit';
-import type { DirectorEnd } from '../../src/loop.ts';
+import type { DirectorEnd } from '../../src/loop-context.ts';
 import { runDirector } from '../../src/loop.ts';
 import type { Steps, WatchMemory, WatchOutcome } from '../../src/steps.ts';
 import { testDeps } from './context.ts';
@@ -19,7 +20,7 @@ import { done, quietSteps } from './quiet-steps.ts';
 
 const CONFIG = sampleConfig();
 export const TEXTS: Readonly<Record<string, string>> = Object.freeze({
-  [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]: '- `lease`: A claim lease is 30 minutes.',
+  [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]: `- \`lease\`: A claim lease is 30 minutes.\n${SAMPLE_LIMITS_TEXT}`,
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.markersFile}`]: '- `claim`: `CLAIM stage=<state>`.',
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[0] ?? ''}`]: realTables()[0] ?? '',
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[1] ?? ''}`]: realTables()[1] ?? '',

@@ -1,7 +1,6 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
-import type { ExpectedReport } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { explicitReturnTypeRule } from '../../src/rules/explicit-return-type.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -338,44 +337,39 @@ const METHOD_ANNOTATED = lines(
   '}',
 );
 
-function addReturnType(output: string, line: number, column: number): ExpectedReport {
-  return {
-    ...reportWithSuggestions('missingReturnType', [{ messageId: 'addReturnType', output }]),
-    line,
-    column,
-  };
-}
-
 const typedValid: ValidCase[] = [
   {
     name: '[explicit-return-type] idempotent: the annotated load is accepted',
     code: LOAD_ANNOTATED,
   },
   {
-    name: '[explicit-return-type] idempotent: the annotated count is accepted',
+    name: '[explicit-return-type][regression] idempotent: the annotated count is accepted',
     code: COUNT_ANNOTATED,
   },
   {
-    name: '[explicit-return-type] idempotent: the annotated method is accepted',
+    name: '[explicit-return-type][regression] idempotent: the annotated method is accepted',
     code: METHOD_ANNOTATED,
   },
 ];
 
 const typedInvalid: InvalidCase[] = [
   {
-    name: '[explicit-return-type] typed mode suggests the inferred return type',
+    name: '[explicit-return-type] typed mode writes the inferred return type',
     code: LOAD_SOURCE,
-    errors: [addReturnType(LOAD_ANNOTATED, 3, 14)],
+    output: LOAD_ANNOTATED,
+    errors: [reportAt('missingReturnType', 3, 14)],
   },
   {
-    name: '[explicit-return-type] typed suggestion on a function declaration with a block body',
+    name: '[explicit-return-type] typed mode writes the return type of a function declaration with a block body',
     code: COUNT_SOURCE,
-    errors: [addReturnType(COUNT_ANNOTATED, 1, 17)],
+    output: COUNT_ANNOTATED,
+    errors: [reportAt('missingReturnType', 1, 17)],
   },
   {
-    name: '[explicit-return-type] typed mode suggests the inferred return type of a public method',
+    name: '[explicit-return-type] typed mode writes the inferred return type of a public method',
     code: METHOD_SOURCE,
-    errors: [addReturnType(METHOD_ANNOTATED, 2, 3)],
+    output: METHOD_ANNOTATED,
+    errors: [reportAt('missingReturnType', 2, 3)],
   },
 ];
 

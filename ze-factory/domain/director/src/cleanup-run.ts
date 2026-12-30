@@ -6,7 +6,7 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { isTidyCandidate } from '@better-effect/zf-worktrees';
 import type { TidyNote } from '@better-effect/zf-worktrees';
 import type { StartPruneInput } from './wiring-leftovers.ts';
-import { tidyPass } from './worktree-tidy.ts';
+import { noteOrUnjudged, tidyPass } from './worktree-tidy.ts';
 import type { RecentRule } from './worktree-tidy.ts';
 
 export const DRY_RUN_REASON =
@@ -34,23 +34,15 @@ export function cleanupRun(input: CleanupRunInput): Op<readonly TidyNote[], Stat
   return op<{ errors: StateError | GitError }>('cleanup-run')(async (task) => {
     const found = new Map<string, TidyNote>();
     const git = input.apply ? input.base.git : dryGitOf(input.base.git);
-    const entries = await task.use(git.worktrees());
+    const listed = await task.use(git.worktrees());
     const shape = { root: input.base.root, legacyRoot: input.base.legacyRoot };
-    const slice = entries.filter((entry) => isTidyCandidate(shape, entry)).map((each) => each.path);
+    const entries = listed.filter((entry) => isTidyCandidate(shape, entry));
     await task.use(
       tidyPass(
         { ...input.base, git, note: (note) => found.set(note.path, note) },
-        { slice, skip: new Set(), recent: input.recent },
+        { entries, skip: new Set(), recent: input.recent },
       ),
     );
-    return slice.map(
-      (path): TidyNote =>
-        found.get(path) ?? {
-          path,
-          name: path.slice(path.lastIndexOf('/') + 1),
-          outcome: 'kept-in-use',
-          why: 'a live run or a recent worktree',
-        },
-    );
+    return entries.map((entry) => noteOrUnjudged(found, entry.path));
   });
 }

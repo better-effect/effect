@@ -1,5 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
-import { sampleFlags, sampleIssue, SAMPLE_SWEEP_LOG } from '@better-effect/zf-testkit';
+import { ok } from '@better-effect/kernel';
+import type { JobPlugin, PassPlan } from '@better-effect/zf-job-contract';
+import {
+  sampleAnswer,
+  sampleFlags,
+  sampleIssue,
+  SAMPLE_SWEEP_LOG,
+} from '@better-effect/zf-testkit';
+import { JOB_NAMES } from '@better-effect/zf-registry';
 import { claimBody, comment } from '@better-effect/zf-claims/testkit';
 import { e2eWorld } from './support/e2e-world.ts';
 import type { World } from './support/e2e-world.ts';
@@ -145,16 +153,21 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.tracker.refs()).toStrictEqual([]);
   });
 
-  it('[ADE-11] the second signal stops now: the pane stops, the run is closed as failed and the claim is gone', async () => {
+  it('[ADE-11] the second signal stops for a resume: the claim and the run stay, and the next start takes the run back with no second claim', async () => {
     const world = e2eWorld({ issues: [issue(7)], script: () => 'silent' });
     world.start();
     expect(await world.until(() => words(world, 7).includes('CLAIM'))).toBe(true);
     world.signals.send('SIGINT');
     world.signals.send('SIGINT');
     expect(await world.until(() => ended(world))).toBe(true);
-    expect(world.end()?.reason).toBe('now');
-    expect(world.tracker.refs()).toStrictEqual([]);
+    expect(world.end()).toMatchObject({ reason: 'resume', exit: 76 });
+    expect(world.tracker.refs()).toHaveLength(1);
+    expect(words(world, 7)).not.toContain('RELEASED');
     expect(world.failure()).toBeUndefined();
+    const next = e2eWorld({ issues: [issue(7)], reuse: world });
+    next.start();
+    expect(await next.until(() => released(next, 7))).toBe(true);
+    expect(words(next, 7).filter((word) => word === 'CLAIM')).toHaveLength(1);
   });
 
   it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the slot is parked and only the exit keys of the harness go to its screen, the run fails once with start-needs-person and the claim is released (invalid)', async () => {
@@ -222,9 +235,83 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(await world.until(() => ended(world), 2000)).toBe(true);
     expect(world.failure()).toBeUndefined();
     const missing = world.log.events.filter((event) => event.event === 'limit-missing');
-    expect(missing.filter((event) => event.slot !== undefined)).toHaveLength(5);
+    expect(missing.filter((event) => event.slot !== undefined)).toHaveLength(JOB_NAMES.length);
     expect(missing).toContainEqual({ event: 'limit-missing', detail: { key: 'prepare-step' } });
     expect(world.log.events.map((event) => event.event)).toContain('job-lease-released');
     expect(world.files.written.at(-1)?.slots[1]?.run).toBeNull();
+  });
+
+  it('[ADE-15] a job with no model gets a slot with no terminal, takes its lease, ends its passes with no session and no trace, and a drain gives the lease back', async () => {
+    const line = { job: 'broom', harness: 'code', model: 'none', everyMinutes: 10 };
+    const done: PassPlan = { kind: 'done', summary: 'nothing to do' };
+    const prepare: JobPlugin['prepare'] = () => async () => Promise.resolve(ok(done));
+    const world = e2eWorld({
+      issues: [],
+      jobPlugins: [{ name: 'broom', fallbackMinutes: 10, prepare }],
+      plan: {
+        flags: sampleFlags({ once: false, jobs: ['broom'] }),
+        answer: sampleAnswer({
+          lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 }],
+          jobs: [line],
+        }),
+      },
+    });
+    world.start();
+    const passes = () => world.log.events.filter(({ event }) => event === 'pass-ended');
+    expect(await world.until(() => passes().length > 0)).toBe(true);
+    expect(passes()[0]?.detail).toMatchObject({ outcome: 'completed', summary: 'nothing to do' });
+    const slot = world.files.written.at(-1)?.slots.find(({ role }) => role === 'broom');
+    expect(slot).toMatchObject({ harness: 'code', terminal: null, session: { state: 'cleared' } });
+    const opened = world.inner.calls.filter(({ method }) => method === 'open');
+    expect(opened).toHaveLength(1);
+    world.signals.send('SIGINT');
+    expect(await world.until(() => ended(world), 2000)).toBe(true);
+    expect(world.failure()).toBeUndefined();
+    expect(world.log.events.map(({ event }) => event)).toContain('job-lease-released');
+    const said = world.comments(SAMPLE_SWEEP_LOG).map(firstWord);
+    expect(said).toContain('JOB');
+    expect(said).not.toContain('TRACE');
+  });
+
+  it('[ADE-16] a pass of a job on a real harness is cut by a crash, and the job has no model in the next build: the pass ends as resume, the slot becomes a code slot at that end, and the next pass opens no session (exceptional)', async () => {
+    const line = { job: 'broom', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 10 };
+    const planWith = (job: typeof line) => ({
+      flags: sampleFlags({ once: false, jobs: ['broom'] }),
+      answer: sampleAnswer({
+        lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 }],
+        jobs: [job],
+      }),
+    });
+    const pluginWith = (prepare: JobPlugin['prepare']) => [
+      { name: 'broom', fallbackMinutes: 10, prepare },
+    ];
+    const first = e2eWorld({
+      issues: [],
+      jobPlugins: pluginWith(() => async () => Promise.withResolvers<never>().promise),
+      plan: planWith(line),
+    });
+    const slotIn = (world: World) =>
+      world.files.written.at(-1)?.slots.find(({ role }) => role === 'broom');
+    first.start();
+    expect(await first.until(() => slotIn(first)?.phase === 'ordered')).toBe(true);
+    const done: PassPlan = { kind: 'done', summary: 'nothing to do' };
+    const next = e2eWorld({
+      issues: [],
+      reuse: first,
+      jobPlugins: pluginWith(() => async () => Promise.resolve(ok(done))),
+      plan: planWith({ ...line, harness: 'code', model: 'none' }),
+    });
+    next.start();
+    const passes = () => next.log.events.filter(({ event }) => event === 'pass-ended');
+    expect(await next.until(() => passes().length > 0)).toBe(true);
+    expect(passes()[0]?.detail).toMatchObject({ outcome: 'failed', cause: 'resume' });
+    expect(await next.until(() => slotIn(next)?.harness === 'code', 2)).toBe(true);
+    expect(slotIn(next)?.terminal).toBeNull();
+    const ends = () => next.log.events.filter(({ event }) => event === 'session-ended').length;
+    const before = ends();
+    expect(await next.until(() => passes().length > 1, 200)).toBe(true);
+    expect(passes()[1]?.detail).toMatchObject({ outcome: 'completed', usage: null });
+    expect(ends()).toBe(before);
+    expect(next.failure()).toBeUndefined();
   });
 });

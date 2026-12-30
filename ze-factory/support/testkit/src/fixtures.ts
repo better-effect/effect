@@ -173,7 +173,6 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     prepareStepMs: {
       install: 1_200_000,
       'build-lint': 1_800_000,
-      'build-core': 1_800_000,
       'sync-website': 600_000,
       hooks: 300_000,
     },
@@ -182,10 +181,14 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
   };
 }
 
+export const SAMPLE_LIMITS_TEXT = `- \`failed-runs\`: 3 failed runs in a row stop a slot. 6 failed runs in 30 minutes, over all slots of a runner, stop the runner.
+- \`failed-passes\`: 3. A job slot rests.
+- \`paused-rounds\`: 3. A slot continues one item.`;
+
 export function sampleKnowledge(patch: Partial<Knowledge> = {}): Knowledge {
   return {
     limits: sampleLimits(),
-    limitsText: '',
+    limitsText: SAMPLE_LIMITS_TEXT,
     transitions: [],
     markerTexts: new Map<string, string>(),
     missing: [],
@@ -260,7 +263,7 @@ export function sampleSlot(patch: Partial<SlotRecord> = {}): SlotRecord {
 
 export function sampleState(patch: Partial<DirectorState> = {}): DirectorState {
   return {
-    version: 3,
+    version: 4,
     repository: SAMPLE_REPOSITORY,
     mainClone: SAMPLE_MAIN_CLONE,
     baseRef: DEFAULT_BASE_REF,
