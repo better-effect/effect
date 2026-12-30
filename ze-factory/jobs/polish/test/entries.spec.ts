@@ -75,4 +75,19 @@ describe('the entries of a trace note: unit tests generated from the cases of #5
       entriesOf(comment(body), 9, FOLDER).map(({ page, missing }) => [page, missing]),
     ).toStrictEqual([['tasks/x.md', 'one']]);
   });
+
+  it('[PTN-07] the order of a later round is the page work-order.md, and a page whose name only starts like it is not (valid, invalid)', () => {
+    const body = traceBody([
+      'guess in work-order-24.md: one',
+      'search in work-order.md: two',
+      'stop in work-order-text.md: three',
+      'stop in common-knowledge/team-tools/work-order-5.md: four',
+    ]);
+    expect(pagesIn(body)).toStrictEqual([
+      'work-order.md',
+      'work-order.md',
+      'work-order-text.md',
+      'common-knowledge/team-tools/work-order-5.md',
+    ]);
+  });
 });

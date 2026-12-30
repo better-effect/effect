@@ -9,7 +9,7 @@ import type { HeldItem, TrackerPort } from '@better-effect/zf-ports';
 import { SAMPLE_TIME, fakeGit, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeGit } from '@better-effect/zf-testkit';
 import { polishJob } from '../../src/job.ts';
-import { comment, traceBody } from './notes.ts';
+import { HEAD, comment, traceBody } from './notes.ts';
 
 export const BASE = 'b'.repeat(40);
 export const POLISH_ISSUE = 3070;
@@ -28,6 +28,7 @@ export interface Note {
   readonly pages: readonly string[];
   readonly hours?: number;
   readonly updated?: number;
+  readonly wip?: 'kept' | 'gone' | 'empty';
 }
 
 export interface Seed {
@@ -40,6 +41,8 @@ export interface Seed {
   readonly extra?: readonly BoardIssue[];
   readonly options?: KitOver['options'];
   readonly stored?: unknown;
+  readonly mainGone?: boolean;
+  readonly noParent?: boolean;
 }
 
 export const threeNotes = (page: string, first = 1, hours = 1): readonly Note[] =>
@@ -59,14 +62,26 @@ function onBoard(number: number, updated: number, over: Partial<BoardIssue> = {}
   };
 }
 
+const linesOf = (note: Note): readonly string[] =>
+  note.pages.map((page) => `guess in ${page}: which one`);
+
+const shaOf = (note: Note): string => String(note.issue).padStart(40, 'a');
+
+const folderOf = (note: Note): string => `.wip/a-b-c-${String(note.issue)}`;
+
+function noteText(note: Note): string {
+  if (note.wip === undefined) return traceBody(linesOf(note));
+  const branch = `wip/${String(note.issue)}`;
+  return `${HEAD}\nwip: branch=${branch} sha=${shaOf(note)} folder=${folderOf(note)}`;
+}
+
 function commentsOf(seed: Seed): Record<number, TrackerComment[]> {
   const all: Record<number, TrackerComment[]> = {};
   for (const note of seed.notes ?? []) {
     const at = ago(note.hours ?? 1);
-    const lines = note.pages.map((page) => `guess in ${page}: which one`);
     all[note.issue] = [
       ...(all[note.issue] ?? []),
-      comment(traceBody(lines), { createdAt: at, updatedAt: at }),
+      comment(noteText(note), { createdAt: at, updatedAt: at }),
     ];
   }
   const at = ago(seed.markerHours ?? 2);
@@ -96,9 +111,19 @@ function boardOf(seed: Seed): readonly BoardIssue[] {
 function gitOf(seed: Seed): FakeGit {
   const commits = (seed.commits ?? []).toSorted((a, b) => a.hours - b.hours);
   const shas = commits.map((_, at) => String(at + 1).padStart(40, '0'));
-  const parents = Object.fromEntries(shas.map((sha, at) => [sha, [shas[at + 1] ?? ROOT]]));
-  const files = Object.fromEntries((seed.files ?? []).map((path) => [`${BASE}:${path}`, 'x']));
-  const real = fakeGit({ remote: { 'origin/main': BASE }, files, parents });
+  const parents = Object.fromEntries(
+    shas.map((sha, at) => [sha, seed.noParent === true ? [] : [shas[at + 1] ?? ROOT]]),
+  );
+  const kept = (seed.notes ?? []).filter((note) => note.wip === 'kept' || note.wip === 'empty');
+  const files = Object.fromEntries([
+    ...(seed.files ?? []).map((path) => [`${BASE}:${path}`, 'x'] as const),
+    ...kept.map((note) => {
+      const text = note.wip === 'empty' ? '' : traceBody(linesOf(note));
+      return [`${shaOf(note)}:${folderOf(note)}/trace.md`, text] as const;
+    }),
+  ]);
+  const remote = seed.mainGone === true ? {} : { 'origin/main': BASE };
+  const real = fakeGit({ remote, files, parents });
   return {
     ...real,
     listCommits: (cwd, range) => async (ctx) => {
@@ -125,6 +150,7 @@ export interface World {
   readonly unreadable: Set<number>;
   readonly bare: Set<number>;
   readonly batches: (readonly number[])[];
+  lostBatches: boolean;
 }
 
 export function world(seed: Seed = {}): World {
@@ -147,13 +173,12 @@ export function world(seed: Seed = {}): World {
   const bare = new Set<number>();
   const batches: (readonly number[])[] = [];
   const real = kit.tracker;
-  const comments: TrackerPort['comments'] = (n, since) => async (ctx) => {
-    if (!unreadable.has(n)) return real.comments(n, since)(ctx);
-    const lost = { message: 'cut', class: 'outage', status: undefined, write: false } as const;
-    return err(new TrackerError(lost));
-  };
+  const lost = { message: 'cut', class: 'outage', status: undefined, write: false } as const;
+  const comments: TrackerPort['comments'] = (n, since) => async (ctx) =>
+    unreadable.has(n) ? err(new TrackerError(lost)) : real.comments(n, since)(ctx);
   const heldItems: NonNullable<TrackerPort['heldItems']> = (wanted) => async () => {
     batches.push(wanted);
+    if (made.lostBatches) return Promise.resolve(err(new TrackerError(lost)));
     const items = new Map<number, HeldItem>();
     for (const n of wanted) {
       const issue = real.issueOf(n);
@@ -164,7 +189,15 @@ export function world(seed: Seed = {}): World {
   };
   const git = gitOf(seed);
   const ports = { ...kit.ports, tracker: { ...real, comments, heldItems }, git };
-  return { kit: { ...kit, ports }, git, unreadable, bare, batches };
+  const made: World = {
+    kit: { ...kit, ports },
+    git,
+    unreadable,
+    bare,
+    batches,
+    lostBatches: false,
+  };
+  return made;
 }
 
 export const run = async (
