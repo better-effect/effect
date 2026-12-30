@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261230T085938Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, one critical finding: main has the new job pr-care, so the merge conflicts in two frozen specs and the pins of ZFR-24, FBM-17, FBM-20, FBM-21 and FBM-41 are stale. model-board.spec.ts merges with no conflict but with one entry too few. The stubs of round 2 and all planned failures are right. Two notes repeat the points of #5705.",
+  "verification": "Representative run: inputs/test-report-r1.md and inputs/test-report-r1-2.md, run by the director at 8fb5a21f4. 84 of 84 cases of zf-job-close-finished, 5 ADTG, 6 RLN, 3 PNN and TRB-04 fail with NotImplemented; FBM-17, FBM-20, FBM-21 and FBM-41 fail on assertions because one job is missing in LISTED_JOBS. Compatibility with existing users: jobs.spec, tracker-concerns, tracker-contract and stage-rebuild pass at that sha, and inputs/test-report.md shows the 13 changed specs pass at the head 334e4fff2. The same report names the merge conflicts with origin/main. I read the job lists and the pins of both sides in the scratch worktree of origin/main and in the review worktree. The specs did not run on a merge with main.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "red",
+      "row": "tests-changes"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/repository/knowledge/stubs.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
