@@ -5,6 +5,14 @@
   "sourceRoot": "packages/tracing-channel/src",
   "tags": ["scope:lib", "type:package", "runtime:node"],
   "implicitDependencies": ["!tools"],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/tools/rslib/library.ts",
+      "{workspaceRoot}/tools/rstest/library.ts"
+    ]
+  },
   "targets": {
     "build": {
       "executor": "nx:run-commands",
