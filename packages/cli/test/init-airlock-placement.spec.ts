@@ -627,3 +627,42 @@ describe('airlock placement', () => {
     }
   });
 });
+
+describe('airlock placement with dot patterns and two airlocks packages', () => {
+  it('[APL-31] [regression] patterns that start with ./ skip the app folder and link the library', async () => {
+    const world = fakeWorld({
+      files: { '/p/package.json': '{}', '/p/apps/api/package.json': '{"name":"@acme/api"}' },
+    });
+    const manifest = { name: '@acme/root', workspaces: ['./apps/*', './packages/*'] };
+    const placement = await valueOfOp(readAirlockPlacement('/p', manifest, world.ports));
+    expect(
+      placement.kind === 'library'
+        ? { folder: placement.folder, isLinked: placement.isLinked }
+        : placement,
+    ).toStrictEqual({ folder: 'packages/airlocks', isLinked: true });
+  });
+
+  it('[APL-32] [regression] the first of two airlocks packages in path order wins in each run', async () => {
+    const world = fakeWorld({
+      files: {
+        '/p/package.json': '{}',
+        '/p/tools/airlocks/package.json': '{"name":"@team/tools-doors"}',
+        '/p/libs/airlocks/package.json': '{"name":"@team/libs-doors"}',
+      },
+    });
+    for (const workspaces of [
+      ['libs/*', 'tools/*'],
+      ['tools/*', 'libs/*'],
+    ]) {
+      for (const run of [1, 2]) {
+        const placement = await valueOfOp(readAirlockPlacement('/p', { workspaces }, world.ports));
+        expect(
+          placement.kind === 'library'
+            ? { folder: placement.folder, name: placement.name }
+            : placement,
+          `${workspaces.join()} run ${run}`,
+        ).toStrictEqual({ folder: 'libs/airlocks', name: '@team/libs-doors' });
+      }
+    }
+  });
+});
