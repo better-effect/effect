@@ -412,6 +412,16 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
     }
     const older = said(`MERGE CONFLICT\nHead: ${'4'.repeat(40)}\nMain: ${MAIN}`, -3 * HOUR);
     expect(moved({ comments: [older] })).toStrictEqual(TO_GREEN);
+    expect(moved({ comments: [red] })).toStrictEqual(TO_GREEN);
+    const conflicted = said(HEAD_FORMS[0] ?? '', -3 * HOUR);
+    const broken = { labels: ['stage:plan-review'], merge: CLEAN, checks: [failing('Unit tests')] };
+    expect(moved({ ...broken, comments: [conflicted] })).toStrictEqual(
+      back('plan-review', 'plan', 'failed-check'),
+    );
+    const cut = (length: number): TrackerComment =>
+      said(`MERGE CONFLICT PR #70 head ${HEAD.slice(0, length)} conflicts with main`, -3 * HOUR);
+    expect(moved({ comments: [cut(7)] })).toBeUndefined();
+    expect(moved({ comments: [cut(6)] })).toStrictEqual(TO_GREEN);
     const facts = pullFactsOf(inputOf({ comments: [said(HEAD_FORMS[0] ?? '', -HOUR)] }));
     expect(facts.facts).toContain('returned-before');
   });

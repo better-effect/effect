@@ -144,7 +144,7 @@ export const borrowed: Borrowed = Object.freeze({
       id: '@typescript-eslint/naming-convention',
       level: 'error',
       options: NAMING_OPTIONS,
-      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
+      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `baseURL`).',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-unsafe-type-assertion',
