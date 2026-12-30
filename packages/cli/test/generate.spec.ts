@@ -306,14 +306,17 @@ describe('generate', () => {
   }, 60_000);
 
   it('[generate][regression] importStyle kit changes the import specifiers inside templates', () => {
+    expect(IDS).not.toHaveLength(0);
     for (const id of IDS) {
       const kit = TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' });
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test|sync)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      const source =
-        id === 'airlocks/sql-failures.ts' ? '@better-effect/kit/core' : '@better-effect/kit';
-      if (packages.includes("from '@better-effect/")) expect(kit).toContain(`from '${source}'`);
+      const expected = packages.replaceAll(
+        /from '@better-effect\/(core|wire|cache|schedule|test|sync)'/gu,
+        (_match, name: string) => `from '@better-effect/kit/${name}'`,
+      );
+      expect(kit).toBe(expected);
     }
   });
 

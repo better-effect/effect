@@ -2,6 +2,7 @@ import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { execPath } from 'node:process';
+import { panic } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { checkAirlockTemplates } from '../src/check/airlock-templates.ts';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
@@ -43,6 +44,7 @@ const OUTBOUND = [
   'airlocks/pg.ts',
   'airlocks/mysql.ts',
   'airlocks/sqlite.ts',
+  'airlocks/mssql.ts',
   'airlocks/kysely.ts',
   'airlocks/drizzle.ts',
 ] as const;
@@ -89,6 +91,47 @@ const extensionProblems = (): readonly string[] =>
       }),
     ),
   );
+
+type TextOptions = Parameters<(typeof TEMPLATES)[(typeof OUTBOUND)[number]]['text']>[0];
+
+const FIRST_READ = {
+  importStyle: 'packages',
+  extension: '.ts',
+  policiesImport: './policies',
+} as const;
+const LATER_READ = {
+  importStyle: 'kit',
+  extension: '.js',
+  policiesImport: '../src/policies',
+} as const;
+
+function countedOptions(later: () => typeof LATER_READ) {
+  const reads: string[] = [];
+  const next = <Name extends keyof typeof FIRST_READ>(name: Name) => {
+    const again = reads.includes(name);
+    reads.push(name);
+    return again ? later()[name] : FIRST_READ[name];
+  };
+  const options: TextOptions = {
+    get importStyle() {
+      return next('importStyle');
+    },
+    get extension() {
+      return next('extension');
+    },
+    get policiesImport() {
+      return next('policiesImport');
+    },
+  };
+  return { options, reads };
+}
+
+const repeatedReadProblems = (): readonly string[] =>
+  OUTBOUND.filter((id) => {
+    const { options, reads } = countedOptions(() => LATER_READ);
+    const isFirst = TEMPLATES[id].text(options) === TEMPLATES[id].text(FIRST_READ);
+    return !isFirst || reads.toSorted().join() !== 'extension,importStyle,policiesImport';
+  });
 
 const USE_EVERY_RECIPE = OUTBOUND.map((id) => `import '../${id}';\n`).join('');
 const NODE_TYPES = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
@@ -226,6 +269,21 @@ describe('policies template', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
+
+  it('[POL311-32] each outbound recipe reads each rendering option once', () => {
+    expect(repeatedReadProblems()).toStrictEqual([]);
+    for (const id of OUTBOUND) {
+      const failing = countedOptions(() => panic(new Error('second read')));
+      expect(TEMPLATES[id].text(failing.options), id).toBe(TEMPLATES[id].text(FIRST_READ));
+      const broken: TextOptions = {
+        importStyle: 'packages',
+        get extension(): '.ts' {
+          return panic(new Error('first read'));
+        },
+      };
+      expect(() => TEMPLATES[id].text(broken), id).toThrow('first read');
+    }
+  });
 
   it(
     '[POL311-12] transaction recipes use the policy budget once per commit retry',

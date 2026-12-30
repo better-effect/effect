@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { buildReport, renderMarkdown, validateReport, writeReport } from '../src/report.ts';
 import { REPORT_DIR, UNKNOWN_GROUP } from '../src/report-model.ts';
@@ -145,6 +146,30 @@ describe('report', () => {
       'Helpers: -',
       '',
     ]);
+  });
+
+  it('[POL311-33] the Markdown reads the policies path once', () => {
+    const markdownOf = (read: (count: number) => string): { markdown: string; reads: number } => {
+      const report = buildReport(parts());
+      let reads = 0;
+      const generated = {
+        ...report.generated,
+        get policies(): string {
+          reads += 1;
+          return read(reads);
+        },
+      };
+      return { markdown: renderMarkdown({ ...report, generated }), reads };
+    };
+    const changing = markdownOf((count) => (count === 1 ? 'src/policies.ts' : 'other.ts'));
+    const printed = changing.markdown.split('\n').filter((line) => line.startsWith('Policies:'));
+    expect(printed).toStrictEqual(['Policies: src/policies.ts']);
+    expect(changing.reads).toBe(1);
+    const failing = markdownOf((count) =>
+      count === 1 ? 'src/policies.ts' : panic(new Error('second read')),
+    );
+    expect(failing).toStrictEqual(changing);
+    expect(() => markdownOf(() => panic(new Error('first read')))).toThrow('first read');
   });
 
   it('[SLN-11] a second row at the same position gets its own id', () => {
