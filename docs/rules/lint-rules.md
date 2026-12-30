@@ -527,6 +527,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
 - This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue
   - Fix: Write a `z.check` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
+- This filter is an async or generator function: it returns a promise or an iterator, never `true` or a message
+  - Fix: Write a synchronous test, as in `z.refine<T>(test, { error: 'message' })`, and move async work out of the schema into the op that calls `decode(schema)(input)`; an exception the test throws still propagates as a defect; see `#rule-migrate-schema`
 - The decoded and encoded types come from the zod types
   - Fix: Write `z.infer<typeof S>` and `z.input<typeof S>`; see `#rule-migrate-schema`
 - Decoding unknown input is an op that fails with `ParseError`
@@ -624,8 +626,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the millisecond value, e.g. `5_000`; see `#time`
 - The ambient clock is `now()` in the op context
   - Fix: Use `now()` instead of `Clock.currentTimeMillis`; see `#time`
+- Random numbers come from `random()` in the op context
+  - Fix: Use `random()` instead of `Random.next`, with plain arithmetic for a range; see `#time`
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
+- A seed is a fake random passed to the run, and it draws other values than Effect did
+  - Fix: Use `run(op, deps, { random: fakeRandom({ seed }) })` and update the expected values; see `#time`
 - TestClock moves with async mover calls
   - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
@@ -634,6 +640,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write the number of milliseconds by hand, e.g. `5_000`; see `#time`
 - This clock use has no automatic rewrite
   - Fix: Create `const clock = fakeClock({ now, sleep })` and pass `{ clock }` as the third argument of `run`; see `#time`
+- This random use has no automatic rewrite
+  - Fix: Write it by hand over `random()` from the op context; see `#time`
 - The clock is provided to a runner that is not migrated yet
   - Fix: Keep this call as it is, because `migrate-run` converts the runner first, then run this rule again
 

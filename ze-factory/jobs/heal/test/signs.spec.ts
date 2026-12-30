@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import {
   HOUR,
   at,
+  fileOf,
   gatesFor,
   hoursAgo,
   ladder,
@@ -124,32 +125,43 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await signsFor({ labels, comments: ladder(bounces(4), 80) })).toStrictEqual([]);
   });
 
-  it('[HSG-09] a live claim of 2 hours whose head did not move for an hour is a hit, and a new comment, a new head, a young or a dead claim give none (valid, invalid)', async () => {
+  it('[HSG-09] three live claims of 2 hours whose heads did not move for an hour are one hit, and two, a new comment, a new head, no head, a young or a dead claim give none (valid, invalid)', async () => {
     const twoPasses = async (
-      claim: ReturnType<typeof claimed>,
+      seed: ReturnType<typeof claimed>,
       change: (r: ReturnType<typeof rig>) => Promise<void> = async () => Promise.resolve(),
     ) => {
-      const r = rig({ items: [{ number: 7, comments: [claim] }] });
-      const first = await r.completedPass();
+      const r = rig({
+        items: [
+          { number: 7, comments: [seed] },
+          { number: 8, comments: [claimed()] },
+          { number: 9, comments: [claimed()] },
+        ],
+      });
+      expect((await r.completedPass()).kind).toBe('done');
       await r.clock.advance(1.25 * HOUR);
       await change(r);
       const { plan: second } = await r.pass();
-      return [signNames(first, 7), signNames(second, 7)];
+      return second;
     };
-    expect(await twoPasses(claimed())).toStrictEqual([[], ['long-claim']]);
+    const file = fileOf(await twoPasses(claimed()));
+    expect(file.hits).toStrictEqual([]);
+    expect(file.claims).toStrictEqual(
+      [7, 8, 9].map((issue) => ({ issue, stage: 'green', since: hoursAgo(3), head: HEAD })),
+    );
     const commented = await twoPasses(claimed(), async (r) => {
       r.add(7, [said('Still at it.', -1)]);
       await Promise.resolve();
     });
-    expect(commented).toStrictEqual([[], []]);
     const claim = claimed();
     const moved = await twoPasses(claim, async (r) => {
       await r.tracker.editComment(claim.id, claimText(at(1.6 * HOUR), '2'.repeat(40)))({});
       r.touch(7);
     });
-    expect(moved).toStrictEqual([[], []]);
-    expect(await twoPasses(claimed({ hours: 0.5 }))).toStrictEqual([[], []]);
-    expect(await twoPasses(claimed({ lease: 0.5 * HOUR }))).toStrictEqual([[], []]);
+    const headless = { ...claimed(), body: claimText(at(1.6 * HOUR), 'none') };
+    const others = [headless, claimed({ hours: 0.5 }), claimed({ lease: 0.5 * HOUR })];
+    const plans = [commented, moved];
+    for (const other of others) plans.push(await twoPasses(other));
+    expect(plans.map((each) => each.kind)).toStrictEqual(plans.map(() => 'done'));
   });
 
   it('[HSG-10] plan review, red review, code review and merge without their marker are a hit, and each marker of the plan clears it (valid, invalid)', async () => {
@@ -239,5 +251,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await signsFor({ comments: [other] })).toStrictEqual([]);
     const untrusted = { ...ask, trusted: false, createdAt: hoursAgo(5) };
     expect(await signsFor({ comments: [untrusted] })).toStrictEqual([]);
+    const asked = [ask, said('QUESTION why', 1)];
+    expect(await signsFor({ comments: asked })).toStrictEqual([]);
   });
 });

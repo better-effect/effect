@@ -36,20 +36,24 @@ export interface RunSeed {
   readonly run?: string;
   readonly gate?: string;
   readonly cause?: string;
+  readonly note?: string;
   readonly trusted?: boolean;
 }
 
+export const SESSION_GAP = 4 * HOUR;
+
 let runIds = 0;
+
+const placeOf = (stage: string): string => (stage === '' ? '' : `stage=${stage} round=1 `);
 
 export function trace(seed: RunSeed = {}): TrackerComment {
   runIds += 1;
-  const { stage = 'green', outcome = 'completed', hours = 1, gate = 'none' } = seed;
+  const { stage = 'green', outcome = 'completed', hours = 1, gate = 'none', trusted = true } = seed;
   const id = seed.run ?? `w@20261221T${String(runIds).padStart(6, '0')}Z`;
-  const place = stage === '' ? '' : `stage=${stage} round=1 `;
   return said(
-    `TRACE worker=w model=m run=${id} outcome=${outcome} off-path=0 tokens=1 cost=1.5000 ${place}ended=${hoursAgo(hours)} class=${seed.cause ?? 'none'} gate=${gate}`,
+    `TRACE worker=w model=m run=${id} outcome=${outcome} off-path=0 tokens=1 cost=1.5000 ${placeOf(stage)}ended=${hoursAgo(hours)} class=${seed.cause ?? 'none'} gate=${gate}${seed.note ?? ''}`,
     hours,
-    seed.trusted ?? true,
+    trusted,
   );
 }
 
@@ -133,6 +137,7 @@ export function rig(seed: Seed = {}): Rig {
   const completedPass = async (): Promise<PassPlan> => {
     const { plan, runId } = await pass();
     kit.completed.add(runId);
+    if (plan.kind === 'ask-model') await kit.clock.advance(SESSION_GAP);
     return plan;
   };
   const set = (changed: readonly Item[]): void => {
@@ -171,14 +176,24 @@ export interface HitRow {
   readonly title: string;
   readonly stage?: string;
   readonly signs: readonly SignRow[];
+  readonly cause: string;
   readonly comment?: { readonly firstLine: string; readonly stands: boolean };
   readonly runs: readonly RunRow[];
+}
+
+export interface ClaimRow {
+  readonly issue: number;
+  readonly stage: string;
+  readonly since: string;
+  readonly head: string;
 }
 
 export interface HitsFile {
   readonly version: number;
   readonly hits: readonly HitRow[];
   readonly gates: readonly { readonly gate: string; readonly step: number }[];
+  readonly claims: readonly ClaimRow[];
+  readonly notRead: number;
   readonly weekly: boolean;
 }
 

@@ -7,7 +7,6 @@ export type HealSign =
   | 'repeated-failure'
   | 'expired-claims'
   | 'two-states'
-  | 'long-claim'
   | 'two-stage-labels'
   | 'marker-missing'
   | 'closed-issue-open-pr'
@@ -20,6 +19,8 @@ export interface IssueFacts {
 
 export interface SignHit {
   readonly sign: HealSign;
+  readonly stage?: string;
+  readonly step: number;
   readonly facts: string;
 }
 
@@ -29,7 +30,16 @@ export interface GateHit {
   readonly step: number;
 }
 
+export interface ClaimHit {
+  readonly issue: number;
+  readonly stage: string;
+  readonly since: string;
+  readonly head: string;
+}
+
 export const signsOf: (facts: IssueFacts, options: HealOptions) => readonly SignHit[] =
   notImplemented;
 
 export const gatesOf: (all: readonly IssueFacts[]) => readonly GateHit[] = notImplemented;
+
+export const longClaimOf: (facts: IssueFacts) => ClaimHit | undefined = notImplemented;

@@ -9,6 +9,7 @@ export interface CountedRun {
   readonly gate: string;
   readonly cost: number | 'unknown' | 'unpriced';
   readonly run: string;
+  readonly cause: string;
 }
 
 export const runsOf: (comments: readonly TrackerComment[], since: number) => readonly CountedRun[] =

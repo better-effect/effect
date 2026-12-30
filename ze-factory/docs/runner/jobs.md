@@ -8,7 +8,7 @@ Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-fa
 - The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The director and the CLI read that list and name no job of it. The runtime reads it too and names no job. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
 - A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name. The slot of a job is `<prefix>-<job>`. A job named `worker-<number>` gets `<prefix>-worker_<number>`, so that it never takes the slot of a worker.
 - A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. A job line of a job with a model needs a harness and a model with a price. A job with no model needs none (see "A job with no session").
-- The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
+- The interval comes from the line of the job in the limits file, from the words `runs every <n> minutes`, or hours or days. With no such words it is the fallback of the plugin, and the event `limit-missing` names the job. So a job with the name of another line, for example `lease`, never reads that line.
 - The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job. `otherVendorThan` is for jobs with a model. Two jobs with no model in a pair have the same vendor `code`, so one of them is left out.
 - To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>` when it has a `model`, and add its name to the list of the factory board.
 
@@ -115,15 +115,31 @@ The runner reads the team state before it writes a job order, and it writes it t
 - With no triage lease on this runner, the event `unblock-pass` has the reason `no-lease`, once for each told stall. The runner takes no lease for this pass: a triage job slot must run.
 - The pass reads the board and the blockers of each issue with an open PR, link by link (`ze-factory/jobs/triage/src/unblock-roots.ts`). An issue with no stage that has an open blocker itself is a link and no root. Each root holds back at least one other issue with an open PR.
 - The root that holds back the most issues with an open PR is first, over all links. Two equal roots go by number.
-- The pass takes at most `perPass` issues and tries at most twice that number. A `perPass` of 0 is no limit, and the repo file sets it. Each take uses the checks of the runner take: it reads the issue, the dependencies and the comments again, adds only `stage:plan` and reads the label back. Only the check for an event title is not in this pass. It never removes a label and never gives a priority.
+- The pass takes at most `perPass` issues and tries at most twice that number. A `perPass` of 0 is no limit, and the repo file sets it. Each take uses the checks of the runner take: it reads the issue, the dependencies and the comments again, adds only `stage:plan` and reads the label back. An issue with the title of an event is never taken: its reason is `excluded-kind`, or `changed` when only the fresh title is one. It never removes a label and never gives a priority.
 - The event `unblock-take` holds the `issue` and `holds`. The event `unblock-pass` holds `roots`, `taken`, `reasons` (a count for each reason), `left` (the first 10 roots that it did not take, with `why`) and, when the pass did not run, `why`: `no-lease` or `board-unread`. After `board-unread` it tries again in 5 minutes.
 - The reasons for a root that stays:
-  - `wait-owner`, `open-decision`, `no-priority`, `body-says-person`, `body-says-kind` and `excluded-kind` (for example an epic or release work): a model or a person must act.
+  - `wait-owner`, `open-decision`, `no-priority`, `body-says-person`, `body-says-kind` and `excluded-kind` (for example an epic, an event or release work): a model or a person must act.
   - `claim-ref` (a claim ref of the issue exists), `open-pr` (the issue has a PR and no stage) and `not-on-board`.
   - `in-stage`: the root has a stage already, so a slot must take it.
   - `changed`, `open-dependency`, `stage-history`, `read-back`, `read-failed` and `write-failed`: a check of the take stopped it.
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
+
+## The main-care job
+
+The main-care job counts the failed runs of the merge queue of the last 24 hours. It has no model (see "A job with no session"). It turns no test off. It runs every 10 minutes and only with its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`, or with `--jobs main-care`. The code is in `ze-factory/jobs/main-care`.
+
+The seven rules:
+
+1. **The key of a cause.** A failed test with an id gives `test <project>:<target> <id>`. A test with no id gives the spec path and its title, cut to 80 characters. A failed task with no `FAIL` line gives `gate <project>:<target> <error>`. The error is the first error line in the order of the text, with its file and without its line number. A task that prints no such line gives only its name. A failed job with no failed task gives `step <name>`. The step `Every job succeeded` gives no key.
+2. **A cause outside the pull request.** Each key of the run names a file, no named file is in the diff of the pull request, and each check of its head passed. Else the whole run counts for nothing. A `step` key never counts.
+3. **The chain.** A group stands on the group before it. A key that a failed parent group holds does not count. For a gate the task is enough, also with another error. A parent that still runs, or whose log is not read, holds the run back. The job reads the runs of 48 hours for this rule, so that a parent does not leave before its child.
+4. **The count.** Three different pull requests in 24 hours. A run that holds the key of a cause with an open issue counts only for that cause. A new cause also needs a run that ended in the last two hours, so that a repaired cause gives no late issue. An older cause takes no run away from a newer one.
+5. **After a repair.** Only runs that started after the merge of the repair count. An issue that closed with no merged pull request stops its cause until it leaves the window.
+6. **The issue of a cause.** An open P0 issue of a trusted author that names the test or the task in its title, or holds the line `queue-cause: <key>` in its body or in a trusted comment. An issue that a person lowered to another priority stays the issue of its cause: the line, or the title that the job gave it, is enough. The job reads the issues with `priority:P0` and with `scope:test` before the count and again before a filing.
+7. **The P0 issue.** Title `fix(<project>): <id or task> fails the merge queue`, labels `priority:P0`, `scope:tools` and `scope:test`, no stage label. The job posts the keys, the runs and the pull requests once. On an issue that stood before, a key that the issue does not hold gets the line `Also failed:`, and it still counts for a cause of its own. `Related:` names up to five open issues that hold the test or its spec file, so that a person can raise one of them.
+
+The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. With no right it names the cause in its summary. It reads at most 20 new runs in one pass and keeps one note for each in its store. A run whose log cannot be read goes behind the runs that it did not try yet. The port calls are `mergeGroupRuns`, `issuesWithLabel`, `comments`, `endedPullOf`, `pull`, `fileIssue` and `postComment`, and `jobsOf` and `jobLog` of the CI runs.
 
 ## The beat of the start comment
 

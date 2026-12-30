@@ -33,6 +33,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
+  'migrate-time/autoRandom': 'Random.next',
+  'migrate-time/autoFakeRandom': 'Random.next',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
   'migrate-combinators/autoShield': 'Effect.uninterruptible',
@@ -54,6 +56,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-schema/autoFilterThrows': 'Checks.canThrow',
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
+  'migrate-schema/fallbackFilterAsyncOrGenerator': 'Checks.canThrow',
 });
 
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
@@ -62,4 +65,5 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-schema/autoFilterThrows',
   'migrate-schema/autoFilterCheckThrows',
   'migrate-schema/fallbackFilterThrows',
+  'migrate-schema/fallbackFilterAsyncOrGenerator',
 ]);

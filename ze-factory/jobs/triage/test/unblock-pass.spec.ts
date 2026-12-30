@@ -16,6 +16,7 @@ interface Seed {
   readonly by?: readonly number[];
   readonly pull?: boolean;
   readonly body?: string;
+  readonly title?: string;
 }
 type Seeds = Readonly<Record<number, Seed>>;
 
@@ -34,8 +35,12 @@ function world(
   const rows = Object.entries(seeds).map(([key, seed]) => ({ number: Number(key), ...seed }));
   const blockersOf = (by: readonly number[]): readonly Blocker[] =>
     by.map((number) => ({ number, open: true, labels: seeds[number]?.labels ?? [] }));
-  const issues: readonly BoardIssue[] = rows.map(({ number, labels, by, body }) =>
-    boardIssue(number, labels, { blockedBy: by?.length ?? 0, body: body ?? '' }),
+  const issues: readonly BoardIssue[] = rows.map(({ number, labels, by, body, title }) =>
+    boardIssue(number, labels, {
+      blockedBy: by?.length ?? 0,
+      body: body ?? '',
+      ...(title === undefined ? {} : { title }),
+    }),
   );
   const kit = boardKit(issues);
   kit.pulls = rows.flatMap(({ number, pull }) =>
@@ -48,8 +53,13 @@ function world(
     {
       repository: SAMPLE_REPOSITORY,
       login: 'octo',
-      issues: fresh.map(([key, { labels, body }]) =>
-        sampleIssue({ number: Number(key), labels, body: body ?? '', title: `Issue ${key}` }),
+      issues: fresh.map(([key, { labels, body, title }]) =>
+        sampleIssue({
+          number: Number(key),
+          labels,
+          body: body ?? '',
+          title: title ?? `Issue ${key}`,
+        }),
       ),
       blockers: Object.fromEntries(fresh.map(([key, { by }]) => [key, blockersOf(by ?? [])])),
       ...(over.comments === undefined ? {} : { comments: over.comments }),
@@ -236,6 +246,34 @@ describe('unblock pass: unit tests generated from this BDD description: Given a 
     expect(w.writes()).toStrictEqual([]);
     expect(w.told('unblock-pass')).toMatchObject([
       { reasons: { changed: 1, 'open-dependency': 1, 'stage-history': 1 } },
+    ]);
+  });
+
+  it('[UBP-21] an event issue with no kind label stays out by its title on the board, and by a new title in the fresh read (invalid)', async () => {
+    const event = 'event: the workflow CI finishes on the current head of PR #4952';
+    const w = world(
+      {
+        ...waitingFor(20, 1, 1),
+        ...waitingFor(21, 2, 1),
+        ...waitingFor(22, 3, 1),
+        20: { labels: P1, title: event },
+        21: { labels: P1 },
+        22: { labels: P1, title: 'fix: the event: prefix' },
+      },
+      { fresh: { 21: { labels: P1, title: event } } },
+    );
+    await w.pass();
+    expect(w.writes()).toStrictEqual([[22, PLAN]]);
+    expect(w.told('unblock-pass')).toStrictEqual([
+      {
+        roots: 3,
+        taken: 1,
+        reasons: { changed: 1, 'excluded-kind': 1 },
+        left: [
+          { issue: 21, why: 'changed' },
+          { issue: 20, why: 'excluded-kind' },
+        ],
+      },
     ]);
   });
 
