@@ -18,6 +18,7 @@ interface Member {
 
 export type Aliases = ReadonlyMap<string, Alias>;
 export type Constants = ReadonlyMap<string, readonly ts.Expression[]>;
+export type Trail = ReadonlySet<ts.Node>;
 
 export interface Scan {
   readonly source: ts.SourceFile;
@@ -200,7 +201,7 @@ export function scanOf({ file, text }: RecipeSource): Scan {
 function branchesOf(
   node: ts.Expression,
   constants: Constants,
-  trail: ReadonlySet<ts.Node>,
+  trail: Trail,
 ): readonly ts.Expression[] | undefined {
   if (ts.isConditionalExpression(node)) return [node.whenTrue, node.whenFalse];
   if (ts.isBinaryExpression(node) && CHOICES.has(node.operatorToken.kind)) {
@@ -218,7 +219,7 @@ function branchesOf(
 export function valuesOf(
   expression: ts.Expression,
   constants: Constants,
-  trail: ReadonlySet<ts.Node> = new Set(),
+  trail: Trail = new Set(),
 ): readonly ts.Expression[] {
   const node = peeled(expression);
   if (trail.has(node)) return [];
@@ -232,7 +233,7 @@ function propertyValues(
   property: ts.ObjectLiteralElementLike,
   key: string,
   constants: Constants,
-  trail: ReadonlySet<ts.Node>,
+  trail: Trail,
 ): readonly ts.Expression[] {
   if (ts.isSpreadAssignment(property)) {
     return valuesOf(property.expression, constants, trail).flatMap((value) =>
@@ -248,7 +249,7 @@ export function optionOf(
   node: ts.Expression,
   key: string,
   constants: Constants,
-  trail: ReadonlySet<ts.Node> = new Set(),
+  trail: Trail = new Set(),
 ): readonly ts.Expression[] {
   if (!ts.isObjectLiteralExpression(node)) return [];
   const below = new Set([...trail, node]);

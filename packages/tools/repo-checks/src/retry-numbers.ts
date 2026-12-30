@@ -10,7 +10,7 @@ import {
   scanOf,
   valuesOf,
 } from './recipe-source.ts';
-import type { Aliases, Constants, RecipeSource, Scan } from './recipe-source.ts';
+import type { Aliases, Constants, RecipeSource, Scan, Trail } from './recipe-source.ts';
 
 const RETRY_CALLS: ReadonlySet<string> = new Set(
   ['airlock', 'retry', 'exponential', 'jitter', 'maxElapsed'].map((name) => `${LIBRARY}.${name}`),
@@ -123,18 +123,14 @@ function partsOf(value: ts.Expression, constants: Constants): readonly ts.Expres
 function numbersIn(
   expression: ts.Expression,
   constants: Constants,
-  trail: ReadonlySet<ts.Node> = new Set(),
+  trail: Trail = new Set(),
 ): readonly ts.Node[] {
   return valuesOf(expression, constants).flatMap((value) =>
     trail.has(value) ? [] : numbersOf(value, constants, new Set([...trail, value])),
   );
 }
 
-function numbersOf(
-  value: ts.Expression,
-  constants: Constants,
-  trail: ReadonlySet<ts.Node>,
-): readonly ts.Node[] {
+function numbersOf(value: ts.Expression, constants: Constants, trail: Trail): readonly ts.Node[] {
   if (isNumber(value)) return [value];
   if (isFunction(value)) {
     const named = returnedBy(value).filter((returned) => !isNumber(peeled(returned)));
