@@ -8,6 +8,7 @@ import { run } from '../../kernel/src/run.ts';
 import { scope } from '../../kernel/src/scope.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
+import { collectGarbage } from '../../kernel/test/support/garbage.ts';
 import { afterTask } from '../../kernel/test/support/host-timers.ts';
 import { stopAbortEvent } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -24,6 +25,7 @@ import {
 } from '../../kernel/test/support/ops.ts';
 import { reasonRecorder } from '../../kernel/test/support/scope.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { all, allSettled } from '../src/all.ts';
 import { any, race } from '../src/race-any.ts';
 
@@ -389,6 +391,27 @@ describe('caller abort events', () => {
         }
       });
     }
+  }
+});
+
+function droppedRun(target: Op<unknown>): WeakRef<AbortSignal> {
+  const caller = cancellation();
+  settledProbe(run(target, {}, { signal: caller.signal }));
+  return new WeakRef(caller.signal);
+}
+
+describe('caller signal retention', () => {
+  const hung = op('hung')(async () => deferred<string>().promise);
+  for (const [id, name, start] of [
+    ['SCF-93', 'scope', (child: Op<string>): Op<unknown> => spawnAll([child])],
+    ['SCF-94', 'all', (child: Op<string>): Op<unknown> => all([child])],
+    ['SCF-95', 'allSettled', (child: Op<string>): Op<unknown> => allSettled([child])],
+  ] as const) {
+    it(`[${id}] ${name} that never ends does not keep the signal of its caller in memory @D-38`, async () => {
+      const caller = droppedRun(start(hung));
+      await collectGarbage();
+      expect(caller.deref() === undefined).toBe(true);
+    });
   }
 });
 

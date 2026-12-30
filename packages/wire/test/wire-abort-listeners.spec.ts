@@ -3,24 +3,10 @@ import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { abortListenerCount, observeLinks } from '../../kernel/test/support/listeners.ts';
 import { early, flushAll, gate, watch } from './support/async.ts';
 import { reasonOf } from './support/outcomes.ts';
 import { assertOk } from '../../kernel/test/support/outcomes.ts';
-
-function observeLinks() {
-  const links = rs.spyOn(AbortSignal, 'any');
-  return (parent: AbortSignal): number => {
-    let count = abortListenerCount(parent);
-    for (const [index, [signals]] of links.mock.calls.entries()) {
-      const result = links.mock.results[index];
-      if (signals.length === 1 && signals[0] === parent && result?.type === 'return') {
-        count += abortListenerCount(result.value);
-      }
-    }
-    return count;
-  };
-}
 
 afterEach(() => {
   rs.restoreAllMocks();
