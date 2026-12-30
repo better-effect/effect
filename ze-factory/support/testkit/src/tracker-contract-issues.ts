@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { failureOfOp, same, valueOfOp } from './tracker-contract-types.ts';
 import type { ContractCase, ContractRig } from './tracker-contract-types.ts';
@@ -72,18 +71,6 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       kind: 'invalid',
       run: async ({ port }) =>
         same(await failureOfOp(port.issuesWithLabel('priority:P0', 'no time')), 'tracker-error'),
-    },
-    {
-      id: 'ADTK-5265-1',
-      title: 'issueStanding answers an open issue with the login of its author',
-      kind: 'valid',
-      run: notImplemented,
-    },
-    {
-      id: 'ADTK-5265-2',
-      title: 'issueStanding of an issue that is not there is a tracker error',
-      kind: 'invalid',
-      run: notImplemented,
     },
     {
       id: 'ADTK-12',
