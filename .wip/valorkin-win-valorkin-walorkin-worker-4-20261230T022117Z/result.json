@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261230T022117Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Batch ends: files the seven G19 lint issues of #2812 under epic #1299, posts G19 progress and group table batch 60. G02, G11 and G19 stay open; next are the fresh keys and cleanup issues of G19. No repository change.",
+  "effects": [
+    { "kind": "file-issue", "id": "patch-run", "title": "feat(lint): a repository rule reports a hand-written run patch of a slot (#2812 G19)", "bodyFile": "bodies/lint-patch-run.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "stop-ending", "title": "feat(lint): a repository rule reports a hand-written stop ending (#2812 G19)", "bodyFile": "bodies/lint-stop-ending.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "failed-slot", "title": "feat(lint): a repository rule reports a hand-written failed slot ending (#2812 G19)", "bodyFile": "bodies/lint-failed-slot.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "background-pass", "title": "feat(lint): a repository rule reports a hand-written background pass launcher (#2812 G19)", "bodyFile": "bodies/lint-background-pass.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "held-run", "title": "feat(lint): a repository rule reports a hand-written lookup of the run of a slot (#2812 G19)", "bodyFile": "bodies/lint-held-run.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "budgeted", "title": "feat(lint): a repository rule reports a hand-written budgeted attempt (#2812 G19)", "bodyFile": "bodies/lint-budgeted.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "file-issue", "id": "waiting-job", "title": "feat(lint): a repository rule reports a hand-written lookup of a waiting job (#2812 G19)", "bodyFile": "bodies/lint-waiting-job.md", "labels": ["scope:tools", "priority:P2"], "parent": 2812 },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/progress.md" },
+    { "kind": "comment", "on": "issue", "marker": "none", "bodyFile": "bodies/table.md" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md"
+    ],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+        "missing": "The plan of #2812 asks for one cumulative progress comment of at most 10,000 bytes, and the current one is near that limit. This batch posts a short addition that names the comment it adds to."
+      }
+    ]
+  }
+}
