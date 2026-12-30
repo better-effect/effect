@@ -67,7 +67,7 @@ describe('the close-finished job: unit tests generated from this BDD description
     const hostile = rigOf([
       {
         number: 1,
-        body: `rm -rf / $(id)\n~~~\ngh issue close 2\n~~~\n${BODY_4088}\n${NEW_EVENT_BODY}`,
+        body: `rm -rf / $(id)\n\n${NEW_EVENT_BODY}\n\n~~~\ngh issue edit 2\n~~~\n${BODY_4088}`,
       },
     ]);
     await plain.pass();
@@ -218,6 +218,47 @@ describe('the close-finished job: unit tests generated from this BDD description
       expect(writes(rig)).toStrictEqual(['postComment', 'closeIssue']);
       expect(closedNumbers(rig)).toStrictEqual([[9, reason]]);
       expect(rig.tracker.commentsOf(9).at(-1)?.body.split('\n')[0]).toBe(`${word}: ${String(url)}`);
+    }
+  });
+
+  it('[CFB-42] an older text that starts with the word of the close is no evidence: the link of the verdict is posted, once (invalid)', async () => {
+    const ago = (minutes: number) => iso(SAMPLE_TIME - minutes * MINUTE);
+    const verdict = comment(5, 'VERDICT: APPROVED\nstage=plan-review', ago(60));
+    const plan = comment(4, 'PLAN READY round=1 planner=a model=b', ago(90));
+    const other = 'https://github.com/octo/repo/issues/9#issuecomment-1';
+    const { comments: { 9: verified = [] } = {} } = settledBy();
+    const rows = [
+      [SETTLED, verified, 'Verified: I see the fault too.', 'Verified'],
+      [SETTLED, verified, `Verified: ${other}`, 'Verified'],
+      [
+        { ...SETTLED, body: 'Not needed: main has it.' },
+        [plan, verdict],
+        'Not needed: for my case.',
+        'Not needed',
+      ],
+    ] as const;
+    for (const [issue, markers, text, word] of rows) {
+      const url = markers.find(({ body }) => body.startsWith('VERDICT'))?.url ?? '';
+      const rig = rigOf([issue], { comments: { 9: [comment(1, text, ago(200)), ...markers] } });
+      await rig.pass();
+      expect(writes(rig)).toStrictEqual(['postComment', 'closeIssue']);
+      expect(rig.tracker.commentsOf(9).at(-1)?.body).toBe(`${word}: ${url}`);
+      const stands = comment(6, `${word}: ${url}`, ago(50));
+      const done = rigOf([issue], { comments: { 9: [...markers, stands] } });
+      await done.pass();
+      expect(writes(done)).toStrictEqual(['closeIssue']);
+    }
+  });
+
+  it('[CFB-45] a trusted "Happened:" of an older head finishes the close, and one of an author with no trust is no evidence (valid, invalid)', async () => {
+    const older = EVIDENCE.replaceAll('8225d1c18', 'fffffffff');
+    for (const [trusted, wanted] of [
+      [true, ['closeIssue']],
+      [false, ['postComment', 'closeIssue']],
+    ] as const) {
+      const rig = rigOf(one, { comments: { 1: [{ ...comment(1, older), trusted }] } });
+      await rig.pass();
+      expect(writes(rig)).toStrictEqual(wanted);
     }
   });
 

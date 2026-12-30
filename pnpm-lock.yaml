@@ -2093,9 +2093,6 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../support/pick
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../../domain/claims
@@ -2105,9 +2102,6 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
-      '@better-effect/zf-ports':
-        specifier: workspace:*
-        version: link:../../contracts/ports
       '@better-effect/zf-process-rules':
         specifier: workspace:*
         version: link:../../domain/process-rules

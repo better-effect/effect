@@ -201,7 +201,7 @@ describe('settled issues: unit tests generated from this BDD description: Given 
     expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
   });
 
-  it('[CFX-14] a body that says who closes the issue or that it stays open holds it, outside a code block (invalid, valid)', () => {
+  it('[CFX-14] a body that says who closes the issue or that it stays open holds it, also in a code block (invalid)', () => {
     for (const text of [
       'Only the owner closes this issue.',
       'Keep it open until the release.',
@@ -211,8 +211,24 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       expect(settledCloseOf(unneeded({ body: `Not needed: main has it.\n\n${text}` }))).toBe(
         'sentence',
       );
-      expect(settledCloseOf(item({ body: `~~~\n${text}\n~~~` }))).toMatchObject({
-        word: 'Verified',
+      expect(settledCloseOf(item({ body: `~~~\n${text}\n~~~` }))).toBe('sentence');
+    }
+  });
+
+  it('[CFX-17] a conclusion after a sign that can hide it is no conclusion, in the body and in the plan marker, and one before it is (invalid, valid)', () => {
+    const conclusion = 'Conclusion: not needed.';
+    for (const sign of [
+      '```\ncode\n```',
+      '<!-- a note -->',
+      '    code',
+      '> a quote',
+      '<details>',
+    ]) {
+      expect(settledCloseOf(unneeded({ body: `${sign}\n\n${conclusion}` }))).toBeUndefined();
+      const marker = { ...planned, body: `${planned.body}\n\n${sign}\n\n${conclusion}` };
+      expect(settledCloseOf(unneeded({ body: '', comments: [marker, verdict()] }))).toBeUndefined();
+      expect(settledCloseOf(unneeded({ body: `${conclusion}\n\n${sign}` }))).toMatchObject({
+        word: 'Not needed',
       });
     }
   });
