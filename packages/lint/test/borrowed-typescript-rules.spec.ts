@@ -65,8 +65,8 @@ const STRICT_RULES = Object.fromEntries(
   ]),
 );
 const OXLINT_PRESETS = [
-  ['recommended', 66],
-  ['migrate-from-effect', 78],
+  ['recommended', 68],
+  ['migrate-from-effect', 79],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
@@ -105,8 +105,11 @@ const CORE_BORROWED: Readonly<
 };
 
 const PRESET_OPTIONS: typeof CORE_BORROWED = {
-  recommended: {},
-  strict: { '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }] },
+  recommended: { '@better-effect/prefer-zod-mini': ['warn', { validator: 'zod/mini' }] },
+  strict: {
+    '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }],
+    '@better-effect/prefer-zod-mini': ['error', { validator: 'zod/mini' }],
+  },
   'migrate-from-effect': {},
 };
 

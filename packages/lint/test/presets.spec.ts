@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { causeOf } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { parseJsonText } from '../src/airlocks/project-files.ts';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
@@ -102,18 +104,14 @@ function ruleIDsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
-async function parsedJSON(text: string): Promise<unknown> {
-  return JSON.parse(await Promise.resolve(text));
-}
-
 async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([parsedJSON(stdout)]);
-  if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
+  const parsing = await Promise.resolve(parseJsonText(stdout, OXLINT_RULES_COMMAND));
+  if (parsing.kind !== 'ok') return failed('did not print JSON', causeOf(parsing));
   const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
   return { kind: 'ids', ids };
@@ -257,7 +255,7 @@ describe('[presets] generated presets', () => {
     expect(await reading('| no-empty | eslint |')).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json did not print JSON',
-      cause: { name: 'SyntaxError' },
+      cause: { name: 'BorderConfigError', file: OXLINT_RULES_COMMAND },
     });
     for (const stdout of ['[]', '[{"scope":1}]']) {
       expect(await reading(stdout), stdout).toMatchObject({
@@ -328,7 +326,9 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
-    for (const name of PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined)) {
+    const plain = PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined);
+    expect(plain).not.toHaveLength(0);
+    for (const name of plain) {
       const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
@@ -389,14 +389,18 @@ describe('[presets] strict, borrowed and flagged rows', () => {
         'borrowed',
       ),
     ]);
-    for (const [name, rulesOfPreset] of Object.entries(result)) {
+    const built = Object.entries(result);
+    expect(built).not.toHaveLength(0);
+    for (const [name, rulesOfPreset] of built) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
-    for (const [name, rulesOfPreset] of Object.entries(result)) {
+    const built = Object.entries(result);
+    expect(built).not.toHaveLength(0);
+    for (const [name, rulesOfPreset] of built) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
@@ -437,7 +441,9 @@ describe('[presets] borrowed lists', () => {
 
 describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
   it('[presets] rule ids use the @better-effect prefix', () => {
-    expect(PLUGIN_PREFIX).toBe('@better-effect');
+    const ids = PRESET_NAMES.flatMap((name) => Object.keys(presetOf(name)));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) expect(id).toMatch(/^@better-effect\/[a-z0-9-]+$/u);
   });
 });
 

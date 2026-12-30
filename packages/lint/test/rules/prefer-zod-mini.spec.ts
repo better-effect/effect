@@ -59,6 +59,16 @@ const valid: readonly ValidCase[] = [
     "import { readFile } from 'node:fs';",
     [...MINI],
   ),
+  allowed(
+    '27',
+    'an import inside a string or a comment is not an import',
+    "export const a = \"import { z } from 'zod'\"; // import { z } from 'zod'",
+    [...MINI],
+  ),
+  allowed('28', 'a classic re-export is out of scope', "export { z } from 'zod';", [...MINI]),
+  allowed('29', 'a classic dynamic import is out of scope', "export const a = import('zod');", [
+    ...MINI,
+  ]),
 ];
 
 const invalid: readonly InvalidCase[] = [
@@ -111,6 +121,10 @@ const invalid: readonly InvalidCase[] = [
     lines("import { type z as mini } from 'zod/mini';", "import { z } from 'zod';"),
     [classic('zod')],
   ),
+  reported('30', 'a namespace classic import is reported', "import * as z from 'zod';", [
+    classic('zod'),
+  ]),
+  reported('31', 'a default classic import is reported', "import z from 'zod';", [classic('zod')]),
 ];
 
 runRuleCases(
@@ -188,5 +202,14 @@ describe('prefer-zod-mini options and overlap', () => {
     expect(acceptsOptions(NAME, preferZodMiniRule, [{ validator: 'zod/mini', extra: true }])).toBe(
       false,
     );
+  });
+
+  it('[PZM-25] an empty options object is accepted', () => {
+    expect(acceptsOptions(NAME, preferZodMiniRule, [{}])).toBe(true);
+  });
+
+  it('[PZM-26] [regression] a null option and a null validator are rejected', () => {
+    expect(acceptsOptions(NAME, preferZodMiniRule, [null])).toBe(false);
+    expect(acceptsOptions(NAME, preferZodMiniRule, [{ validator: null }])).toBe(false);
   });
 });

@@ -38,6 +38,9 @@ const reported = (
   errors,
 });
 
+const afterZ = (...rows: readonly string[]): string =>
+  lines("import { z } from 'zod/mini';", ...rows);
+
 const beside = (source: string) => report('classicImportBesideMini', { source });
 const method = (name: string, form: string) =>
   report('classicMethodOnMini', { method: name, form });
@@ -154,6 +157,88 @@ const valid: readonly ValidCase[] = [
     '48',
     'a type-only mini specifier beside a classic value import is silent',
     lines("import { type z } from 'zod/mini';", "import { string } from 'zod';"),
+  ),
+  allowed(
+    '49',
+    'a parameter that shadows z is not a mini schema',
+    afterZ(
+      'export const f = (z: { string: () => { min: (n: number) => number } }): number => z.string().min(1);',
+    ),
+  ),
+  allowed(
+    '50',
+    'a var of a nested block shadows z in the whole function',
+    afterZ(
+      'function f(make: () => Local): number { { var z = make(); } return z.string().min(1); }',
+    ),
+  ),
+  allowed(
+    '51',
+    'a call inside a string or a comment is not a call',
+    afterZ("export const text = 'z.string().min(1)'; // z.string().min(1)"),
+  ),
+  allowed(
+    '52',
+    'a schema kept in a variable is not followed',
+    afterZ('const schema = z.string(); export const name = schema.min(1);'),
+  ),
+  allowed(
+    '61',
+    'a z from another module is not a mini binding',
+    lines(
+      "import { string } from 'zod/mini';",
+      "import { z } from './local.ts';",
+      'export const name = z.string().min(1);',
+    ),
+  ),
+  allowed(
+    '62',
+    'a constructor taken out by destructuring is not followed',
+    afterZ('const { string } = z;', 'export const name = string().min(1);'),
+  ),
+  allowed(
+    '63',
+    'a type query of a schema is not a call',
+    afterZ('const schema = z.string();', 'export type A = z.infer<typeof schema>;'),
+  ),
+  allowed('64', 'a classic re-export is out of scope', afterZ("export { string } from 'zod';")),
+  allowed(
+    '65',
+    'a classic dynamic import is out of scope',
+    afterZ("export const a = import('zod');"),
+  ),
+  allowed(
+    '66',
+    'a method that is passed as a value is not a call',
+    afterZ('export const a = z.string().min;'),
+  ),
+  allowed(
+    '67',
+    'an enum that shadows z is not a mini schema',
+    afterZ('export function f(): unknown { enum z { string } return z.string().min(1); }'),
+  ),
+  allowed(
+    '68',
+    'a constructor read by a string key is not a schema',
+    afterZ("export const name = z['string']().min(1);"),
+  ),
+  allowed(
+    '69',
+    'a method read by a variable key is silent',
+    afterZ("const key = 'min';", 'export const name = z.string()[key](1);'),
+  ),
+  allowed(
+    '70',
+    'a nested z member of a mini namespace is not a constructor',
+    lines("import * as zod from 'zod/mini';", 'export const name = zod.z.string().min(1);'),
+  ),
+  allowed(
+    '71',
+    'the forms that the messages name are silent',
+    afterZ(
+      'export const a = z.optional(z.string().check(z.minLength(1)));',
+      'export const b = z.pipe(z.string(), z.transform((text) => text));',
+    ),
   ),
 ];
 
@@ -342,6 +427,78 @@ const invalid: readonly InvalidCase[] = [
     '45',
     'an aliased mini constructor still reports min',
     lines("import { string as text } from 'zod/mini';", 'export const name = text().min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '53',
+    'a non-null assertion on the schema still reports min',
+    afterZ('export const name = z.string()!.min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '54',
+    'satisfies on the schema still reports min',
+    afterZ('export const name = (z.string() satisfies Named).min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '55',
+    'a type assertion on the schema still reports min',
+    afterZ('export const name = (z.string() as Named).min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '56',
+    'parentheses around the schema still report min',
+    afterZ('export const name = (z.string()).min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '57',
+    'an optional chain still reports min',
+    afterZ('export const name = (z.string()?.check())?.min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '58',
+    'a method read by a string key is reported',
+    afterZ("export const name = z.string()['min'](1);"),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '59',
+    'nested calls are each reported once',
+    afterZ('export const name = z.object({ id: z.string().min(1) }).optional();'),
+    [method('min', MIN_LENGTH), method('optional', OPTIONAL)],
+  ),
+  reported(
+    '60',
+    'a default mini import still reports min',
+    lines("import zod from 'zod/mini';", 'export const name = zod.string().min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '72',
+    'a namespace mini import still reports min',
+    lines("import * as z from 'zod/mini';", 'export const name = z.string().min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '73',
+    'a namespace classic import next to mini is reported',
+    afterZ("import * as classic from 'zod';"),
+    [beside('zod')],
+  ),
+  reported(
+    '74',
+    'a comment between the two calls changes nothing',
+    afterZ('export const name = z.string()/* note */.min(1);'),
+    [method('min', MIN_LENGTH)],
+  ),
+  reported(
+    '75',
+    'a chain converted in part still reports the rest',
+    afterZ('export const name = z.string().check(z.maxLength(9)).min(1);'),
     [method('min', MIN_LENGTH)],
   ),
 ];

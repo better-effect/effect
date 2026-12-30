@@ -229,6 +229,16 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
   });
 
+  it('[PZM-24] prefer-zod-mini runs with the mini option on every file, as a warning at the root and an error on the changed files', () => {
+    const settings = settingsOfID('prefer-zod-mini');
+    const rule = '@better-effect/prefer-zod-mini';
+    const option = { validator: 'zod/mini' };
+    expect(settings.filter((setting) => setting.level === 'off')).toStrictEqual([]);
+    expect(settings.filter((setting) => setting.files !== undefined)).toStrictEqual([]);
+    expect(entryOf(gateBlocks('oxlint', 'root', []), rule)).toEqual(['warn', option]);
+    expect(entryOf(gateBlocks('eslint', 'changed', []), rule)).toEqual(['error', option]);
+  });
+
   it('[NUAT-20] no-unwrap-as-throw is an error at both gates and has no off setting', () => {
     expect(settingsOfID('no-unwrap-as-throw')).toStrictEqual([
       { gate: 'changed', level: 'error' },
