@@ -175,7 +175,7 @@ type Rig = ReturnType<typeof rig>;
 
 async function passOf(r: Rig, pass = r.pass): Promise<PassPlan> {
   const done = await run(prCareJob.prepare(r.ports, pass), {});
-  if (done.kind !== 'ok') return panic(done);
+  if (done.kind !== 'ok') return panic(new Error(`the pass ended ${done.kind}`));
   return done.value;
 }
 
@@ -467,7 +467,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
       expect(writesOf(r.tracker)).toStrictEqual([]);
     }
     const late = rig(conflicted);
-    late.tracker.before('pull', () => {
+    late.tracker.before('issue', () => {
       late.tracker.addComment(7, claim);
     });
     await passOf(late);
@@ -509,7 +509,7 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     const r = rig(conflicted);
     r.git.failNext('fetch', 'no network');
     const done = await run(prCareJob.prepare(r.ports, r.pass), {});
-    expect(done.kind).toBe('err');
+    expect(done.kind).toBe('failure');
     expect(writesOf(r.tracker)).toStrictEqual([]);
   });
 
