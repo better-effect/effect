@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261230T000954Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch of #2812: read both sides of 12 pending G19 pairs (109, 573, 643, 651-652, 658-659, 661-662, 671-673) and posted the G19 progress. 64 G19 pairs stay pending; DL-409 is open for 671. No repository change.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g19-progress.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
