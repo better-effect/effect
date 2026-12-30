@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261230T020836Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Research batch of #2812: decided DL-409 for the eight open G19 shapes (rule for seven, none for 723), posted as cumulative G19 progress with group table batch 59. No repository change. G19 issues and group comment, G02 and G11 are left.",
+  "verification": "Read the plan in inputs/issue.md, the G19 group record c8205353388, progress c8206822377 and table batch 58 in inputs/issue-comments.json, and inputs/linked-issues/5421.md (no full pnpm check, so G11 stays open). Site counts come from text searches and file reads in the worktree at ec58ea476e87f1167ff0f43413d92b17624c9380. No spec or check was run; this batch changes no repository file.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g19-progress.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
