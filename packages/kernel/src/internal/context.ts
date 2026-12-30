@@ -56,8 +56,9 @@ export function linkAbort(
     return () => undefined;
   }
   const followed = AbortSignal.any([parent]);
+  const source = new WeakRef(parent);
   const onAbort = (): void => {
-    child.abort(parent.reason);
+    child.abort((source.deref() ?? followed).reason);
   };
   followed.addEventListener('abort', onAbort, { once: true });
   return () => {
