@@ -125,6 +125,17 @@ The runner reads the team state before it writes a job order, and it writes it t
   - `pass-full` and `pass-stopped`: the pass was at its limit, or a tracker error ended it.
 - A taken root is not stopped by `flow.maxOpenPrs`, because it blocks another issue.
 
+## The pr-care job
+
+- The job `pr-care` has no model. It runs every 15 minutes. It is off until `answer.json` has the line `{ "job": "pr-care", "harness": "code", "model": "none", "everyMinutes": 15 }`, or the runner starts with `--jobs pr-care`.
+- A move needs a PR of this repository to the base branch of the runner, with an open issue that has one stage label. A process PR, a sync PR, an item with `wait:owner`, `system-change` or `kind:person-built`, and a claimed item never move. The same holds for an issue with two open PRs, and for an item whose newest marker asks a person: a question, `NEEDS-HUMAN`, `MODELS DISAGREE` or `READY FOR OWNER MERGE`. A read that fails moves nothing, and the summary counts it.
+- A conflict in code review goes back to green with the marker `MERGE CONFLICT`. This move needs the word `return-code-review` in the config key `jobRights.pr-care`.
+- A conflict in plan, plan review or red review, and a failed check in plan or plan review, go back as the row `broken-pr-return` says. A plan that names each conflicting file stays. In plan the job posts only the marker, and none when the newest marker already tells the planner what to do, for example `PLAN GAP` or an answer.
+- The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
+- A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
+- A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
+
 ## The beat of the start comment
 
 - The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.

@@ -1394,6 +1394,9 @@ importers:
       '@better-effect/zf-job-contract':
         specifier: workspace:*
         version: link:../../contracts/job
+      '@better-effect/zf-job-pr-care':
+        specifier: workspace:*
+        version: link:../../jobs/pr-care
       '@better-effect/zf-job-triage':
         specifier: workspace:*
         version: link:../../jobs/triage

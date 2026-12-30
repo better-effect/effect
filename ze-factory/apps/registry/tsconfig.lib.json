@@ -43,6 +43,9 @@
     },
     {
       "path": "../../jobs/triage/tsconfig.lib.json"
+    },
+    {
+      "path": "../../jobs/pr-care/tsconfig.lib.json"
     }
   ]
 }

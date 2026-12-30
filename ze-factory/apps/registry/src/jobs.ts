@@ -1,5 +1,6 @@
 import type { JobPlugin } from '@better-effect/zf-job-contract';
 import type { JobName } from '@better-effect/zf-model';
+import { prCareJob } from '@better-effect/zf-job-pr-care';
 import { triageJob } from '@better-effect/zf-job-triage';
 import { healJob, polishJob, sweepJob, watchJob } from './model-only-jobs.ts';
 
@@ -9,6 +10,7 @@ export const JOBS: readonly JobPlugin[] = Object.freeze([
   polishJob,
   healJob,
   triageJob,
+  prCareJob,
 ]);
 
 export const JOB_NAMES: readonly JobName[] = Object.freeze(JOBS.map(({ name }) => name));
