@@ -55,6 +55,8 @@ const SLEEPS =
 
 const TEMPLATE_RULE = 'be/airlock-differs-from-template';
 
+const TEMPLATE_MESSAGE = `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template.`;
+
 const FIXED_SLEEPS = SLEEPS.replace("'5 seconds'", '5_000');
 
 const RESULT_RULE = '@better-effect/fallible-returns-result';
@@ -176,7 +178,7 @@ describe('checks for an airlock library', () => {
   );
 
   it(
-    '[CAL-05] [regression] an edited airlock of the library is one warning with the library path',
+    '[CAL-05] an edited airlock of the library is one warning with the library path',
     async () => {
       const template = TEMPLATES['airlocks/unknown.ts'].text({
         importStyle: 'packages',
@@ -191,9 +193,7 @@ describe('checks for an airlock library', () => {
       );
       const warnings = result.warnings.filter(({ rule }) => rule === TEMPLATE_RULE);
       expect(warnings.map(({ file }) => file)).toStrictEqual([LIBRARY_UNKNOWN]);
-      expect(warnings[0]?.message).toBe(
-        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['airlocks/unknown.ts'].text({ importStyle: 'packages', extension: '.ts' })))" | git diff --no-index ${LIBRARY_UNKNOWN} -`,
-      );
+      expect(warnings[0]?.message).toBe(TEMPLATE_MESSAGE);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -241,21 +241,14 @@ describe('checks for an airlock library', () => {
     ]);
   });
 
-  it('[CAL-08] diff receives the entire workspace path as one argument', async () => {
-    for (const [parent, argument] of [
-      ['shared libs', "'shared libs/airlocks/src/unknown.ts'"],
-      ['a # b', "'a # b/airlocks/src/unknown.ts'"],
-      ["team's", "'team'\\''s/airlocks/src/unknown.ts'"],
-      ['-team', './-team/airlocks/src/unknown.ts'],
-    ] as const) {
+  it('[CAL-1538-1] the warning for a workspace path with special characters names the file and holds no command', async () => {
+    for (const parent of ['shared libs', 'a # b', "team's", '-team'] as const) {
       const file = `${parent}/airlocks/src/unknown.ts`;
       const world = fakeWorld({ files: { [`/p/${file}`]: OLD_VERSION_LINE + SLEEPS } });
       const target = { ...PROJECT, packageJSON: { workspaces: [`${parent}/*`] } };
       const warnings = await valueOfOp(checkAirlockTemplates(target, world.ports));
       expect(warnings.map((item) => item.file)).toStrictEqual([file]);
-      expect(warnings[0]?.message).toBe(
-        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template. To see the difference run: node -e "import('@better-effect/cli').then(({ TEMPLATES }) => process.stdout.write(TEMPLATES['airlocks/unknown.ts'].text({ importStyle: 'packages', extension: '.ts' })))" | git diff --no-index ${argument} -`,
-      );
+      expect(warnings[0]?.message).toBe(TEMPLATE_MESSAGE);
     }
   });
 

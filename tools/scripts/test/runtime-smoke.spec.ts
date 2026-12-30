@@ -236,7 +236,7 @@ describe('tools/runtime-smoke', () => {
     }
   });
 
-  it('[RS-13] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
+  it('[RS-1538-1] [regression] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
     const binOnly = packageOf(
       'binonly',
       logged('binonly'),
@@ -314,7 +314,7 @@ describe('tools/runtime-smoke', () => {
   });
 
   it(
-    '[RS-09] an import that never settles is ended at the time limit and reported as failed',
+    '[RS-09] [regression] an import that never settles is ended at the time limit and reported as failed',
     () => {
       const hanging = packageOf(
         'hang',
@@ -325,6 +325,9 @@ describe('tools/runtime-smoke', () => {
       });
       expect(report.exitCode).toBe(1);
       expect(lineNaming(report, '@fixture/hang')).toHaveLength(1);
+      expect(lineNaming(report, '@fixture/hang')[0]).toContain(
+        `did not finish within ${String(HANG_LIMIT_MS)} ms`,
+      );
       expect(readLog().map((line) => line.label)).toContain('good');
     },
     SPEC_TIMEOUT_MS,

@@ -141,23 +141,23 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(messageOf(result)).toContain('packages/nope/package.json');
   });
 
-  it('[AR-20] check passes for a manifest with a bin and only ./package.json exported (valid)', async () => {
+  it('[AR-1538-1] [regression] check passes for a manifest with a bin and only ./package.json exported (valid)', async () => {
     const root = rootlessCli();
     expect((await reportOf(root, 'cli', 'check')).status).toBe('unchanged');
     expect(command(root, ['cli']).status).toBe(0);
     expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
   });
 
-  it('[AR-21] write mode deletes a stale report of a manifest without a root export (valid)', () => {
+  it('[AR-1538-2] [regression] write mode deletes a stale report of a manifest without a root export (valid)', () => {
     const root = rootlessCli();
-    write(root, { [CLI_REPORT]: CLI_STALE_REPORT });
+    writeTree(root, { [CLI_REPORT]: CLI_STALE_REPORT });
     expect(command(root, ['cli', '--write']).status).toBe(0);
     expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
   });
 
-  it('[AR-22] check fails on a stale report of a manifest without a root export (invalid)', () => {
+  it('[AR-1538-3] [regression] check fails on a stale report of a manifest without a root export (invalid)', () => {
     const root = rootlessCli();
-    write(root, { [CLI_REPORT]: CLI_STALE_REPORT });
+    writeTree(root, { [CLI_REPORT]: CLI_STALE_REPORT });
     expect(command(root, ['cli']).status).toBe(1);
     expect(existsSync(path.join(root, CLI_REPORT))).toBe(true);
   });

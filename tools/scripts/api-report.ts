@@ -331,7 +331,7 @@ async function rootlessCliReport(
   const manifestPath = posix('packages', project, MANIFEST_FILE);
   const manifestFile = path.join(root, manifestPath);
   if (!existsSync(manifestFile)) return undefined;
-  const manifest = await readJsonFile(manifestFile, manifestPath);
+  const manifest = await readJSONFile(manifestFile, manifestPath);
   if (manifest.kind !== 'ok') return manifest;
   if (hasRootExport(manifest.value)) return undefined;
   const name = field(manifest.value, 'name');

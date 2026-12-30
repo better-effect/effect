@@ -11,7 +11,6 @@ import {
   PACKAGES_DIR,
   PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
-  linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
@@ -171,19 +170,14 @@ describe('check: generated airlocks against the latest template', () => {
   });
 
   it(
-    '[ATD-07] the command of the message prints the difference',
+    '[ATD-1538-1] the message names both versions and holds no command',
     async () => {
       const dir = await makeProject({ ...BASE, [FILE]: EDITED });
-      await linkWorkspace(dir, ['cli']);
-      const [found] = await valueOfOp(checkAirlockTemplates(await projectInfo(dir), realPorts));
-      const command = found?.message.split('run: ')[1] ?? '';
-      const ran = await realPorts.exec.run(
-        'sh',
-        ['-c', `export NODE_OPTIONS=--conditions=@better-effect/source; ${command}`],
-        dir,
+      const found = await valueOfOp(checkAirlockTemplates(await projectInfo(dir), realPorts));
+      expect(found.map(({ file }) => file)).toStrictEqual([FILE]);
+      expect(found[0]?.message).toBe(
+        `This file differs from the latest template (written from 0.0.1, latest ${CLI_VERSION}). The file is yours: check never overwrites it with the template.`,
       );
-      expect([ran.code, ran.stderr]).toStrictEqual([1, '']);
-      expect(ran.stdout).toContain('\n-export const mine = 1;\n');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
