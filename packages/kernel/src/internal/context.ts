@@ -55,12 +55,13 @@ export function linkAbort(
     child.abort(parent.reason);
     return () => undefined;
   }
+  const followed = AbortSignal.any([parent]);
   const onAbort = (): void => {
     child.abort(parent.reason);
   };
-  parent.addEventListener('abort', onAbort, { once: true });
+  followed.addEventListener('abort', onAbort, { once: true });
   return () => {
-    parent.removeEventListener('abort', onAbort);
+    followed.removeEventListener('abort', onAbort);
   };
 }
 
