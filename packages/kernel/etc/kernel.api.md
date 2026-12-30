@@ -182,16 +182,6 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const isTransient: (failure: unknown) => boolean;
 
 // @public
-export interface KeyValueStore<V = unknown> {
-    // (undocumented)
-    readonly delete: (key: string) => unknown;
-    // (undocumented)
-    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
-    // (undocumented)
-    readonly set: (key: string, value: V, ttl?: number) => unknown;
-}
-
-// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
@@ -262,7 +252,7 @@ export function ok<A>(value: A): Ok<A>;
 // @public (undocumented)
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
-// @public
+// @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)

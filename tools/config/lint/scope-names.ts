@@ -10,7 +10,6 @@ export const SCOPE_NAMES = Object.freeze([
   'published-package-fixture',
   'console-call-fixture',
   'tooling-packages',
-  'node-library-src',
   'lib',
   'kernel',
   'tools',
@@ -46,7 +45,6 @@ export const CHANGED_SOURCES: Scope = Object.freeze(['src', 'tool-package-src'] 
 export const DEPENDENCY_SCOPE: Scope = Object.freeze(['src', 'published-package-fixture'] as const);
 export const CONSOLE_SCOPE: Scope = Object.freeze(['src', 'console-call-fixture'] as const);
 export const TOOLING_PACKAGES: Scope = Object.freeze(['tooling-packages'] as const);
-export const NODE_LIBRARY_SRC: Scope = Object.freeze(['node-library-src'] as const);
 export const LIB: Scope = Object.freeze(['lib'] as const);
 export const KERNEL: Scope = Object.freeze(['kernel'] as const);
 export const TOOLS: Scope = Object.freeze(['tools'] as const);

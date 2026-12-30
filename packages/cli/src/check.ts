@@ -1,5 +1,5 @@
-import { causeOf, err, ok, op, panic } from '@better-effect/core';
-import type { Op, Result } from '@better-effect/core';
+import { causeOf, op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -50,7 +50,6 @@ import { checkPackageJson } from './check/package-json.ts';
 import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
-import { unlistedMarkFindings } from './check/unlisted-marks.ts';
 import {
   effectStillImported,
   filesImportingEffect,
@@ -79,7 +78,9 @@ export interface CheckOptions {
   readonly presets?: readonly CheckPreset[];
 }
 
-export type ParsedCheckArgs = Result<CheckOptions, string>;
+export type ParsedCheckArgs =
+  | { readonly ok: true; readonly options: CheckOptions }
+  | { readonly ok: false; readonly message: string };
 
 export interface CheckCommandOutcome {
   readonly exitCode: 0 | 1 | 2 | 7;
@@ -113,12 +114,11 @@ const migrationChecks = (project: ProjectInfo, files: readonly string[], ports: 
       readonly findings: readonly CheckFinding[];
       readonly notes: readonly CheckFinding[];
     }> => {
-      const removed = await removedExportFindings(project.cwd, files, ports);
-      const report = await ctx.use(readReport(project.cwd, ports));
-      const unlisted = await ctx.use(unlistedMarkFindings(project.cwd, files, report, ports));
+      const findings = await removedExportFindings(project.cwd, files, ports);
+      const fallbacks = fallbackNotes(await ctx.use(readReport(project.cwd, ports)));
       return {
-        findings: [...removed, ...unlisted],
-        notes: [...fallbackNotes(report), ...(await ctx.use(docMentions(project.cwd, ports)))],
+        findings,
+        notes: [...fallbacks, ...(await ctx.use(docMentions(project.cwd, ports)))],
       };
     },
   );
@@ -390,21 +390,24 @@ function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefin
 
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
-  if (typeof scanned === 'string') return err(scanned);
+  if (typeof scanned === 'string') return { ok: false, message: scanned };
   const { strict, batchSize, fix, yes, fixAgent, files } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
   const conflict = conflictOf(scanned, format);
-  if (conflict !== undefined) return err(conflict);
-  return ok({
-    strict,
-    json: format === 'json',
-    ...(format === 'agent' ? { agent: true } : {}),
-    ...(batchSize === undefined ? {} : { batchSize }),
-    ...(fix ? { fix: true } : {}),
-    ...(yes ? { yes: true } : {}),
-    ...(fixAgent === undefined ? {} : { fixAgent }),
-    ...(files.length === 0 ? {} : { files }),
-  });
+  if (conflict !== undefined) return { ok: false, message: conflict };
+  return {
+    ok: true,
+    options: {
+      strict,
+      json: format === 'json',
+      ...(format === 'agent' ? { agent: true } : {}),
+      ...(batchSize === undefined ? {} : { batchSize }),
+      ...(fix ? { fix: true } : {}),
+      ...(yes ? { yes: true } : {}),
+      ...(fixAgent === undefined ? {} : { fixAgent }),
+      ...(files.length === 0 ? {} : { files }),
+    },
+  };
 }
 
 function rerunCommand(options: CheckOptions): string {
@@ -590,10 +593,9 @@ export const runCheckCommand = (
 ): Op<CheckCommandOutcome> =>
   op('runCheckCommand')(async (ctx): Promise<CheckCommandOutcome> => {
     const parsed = parseCheckArgs(args);
-    if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
-    if (parsed.kind !== 'ok') return panic(causeOf(parsed));
+    if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
     const outcome = await attempt(async () =>
-      ctx.use(runParsed(parsed.value, project, ports, hooks)),
+      ctx.use(runParsed(parsed.options, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));

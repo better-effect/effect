@@ -1,7 +1,7 @@
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { isRecord } from './codemod-rules.ts';
-import type { MappingRow } from './report-model.ts';
+import type { MappingRow } from './report.ts';
 import type { GeneratedNameRow } from './report-sites.ts';
 import { isArray } from '@better-effect/kernel/guards';
 import { attempt } from './airlocks/attempt.ts';

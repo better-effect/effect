@@ -2,10 +2,8 @@ export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
 export { nodeExec, nodeFs, nodeGit, nodeIo } from './node-host.ts';
 export type { Exec, ExecOptions, ExecResult, Fs, Git, Io } from './ports.ts';
-export { DEFAULT_MAX_PASSES } from './codemod-rules.ts';
-export type { CodemodWriteError } from './codemod-rules.ts';
-export { runCodemod } from './codemod.ts';
-export type { CodemodOptions, CodemodResult } from './codemod.ts';
+export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
+export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
 export type { Template } from './generate.ts';
 export { buildGraph, compose, findEntries } from './compose.ts';
@@ -37,8 +35,14 @@ export type {
 } from './types.ts';
 export { PROBE_SUFFIX, check, formatFinding, parseCheckArgs, runCheckCommand } from './check.ts';
 export type { CheckCommandOutcome, CheckOptions, ParsedCheckArgs } from './check.ts';
-export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
-export { buildReport, renderMarkdown, validateReport, writeReport } from './report.ts';
+export {
+  REPORT_DIR,
+  UNKNOWN_GROUP,
+  buildReport,
+  renderMarkdown,
+  validateReport,
+  writeReport,
+} from './report.ts';
 export type {
   Confidence,
   DependencyRecord,
@@ -50,7 +54,7 @@ export type {
   SiteOutcome,
   SiteRecord,
   TargetKind,
-} from './report-model.ts';
+} from './report.ts';
 export { BenchError } from './bench/types.ts';
 export type { Worktree } from './bench/types.ts';
 export { assertionsUnchanged, compareTests, runTests } from './bench/tests.ts';

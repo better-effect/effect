@@ -1,7 +1,7 @@
 import type { LintDiscovery } from '@better-effect/tools-lint-config';
 import type { ScopeName } from './scope-names.ts';
 
-type DiscoveredScope = 'node-library-src' | 'package-src' | 'top-level-folders' | 'root-files';
+type DiscoveredScope = 'package-src' | 'top-level-folders' | 'root-files';
 
 const ROOT_LOCATION_FILES: readonly string[] = Object.freeze([
   'AGENTS.md',
@@ -18,7 +18,6 @@ export const DISCOVERY: LintDiscovery = Object.freeze({
   rootLocationFiles: ROOT_LOCATION_FILES,
   layoutReaders: Object.freeze(['packages/tools/repo-checks']),
   names: Object.freeze({
-    nodeLibrarySources: 'node-library-src',
     packageSources: 'package-src',
     topLevelFolders: 'top-level-folders',
     rootFiles: 'root-files',

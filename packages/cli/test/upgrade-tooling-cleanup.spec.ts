@@ -4,7 +4,7 @@ import { applyDependencies, planDependencies } from '../src/deps.ts';
 import type { DependencyOutcome } from '../src/deps.ts';
 import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
-import type { ReportParts } from '../src/report-model.ts';
+import type { ReportParts } from '../src/report.ts';
 import type { ToolingChange } from '../src/types.ts';
 import { isManifest, readJson } from './support/json-read.ts';
 import { containing } from './support/matchers.ts';

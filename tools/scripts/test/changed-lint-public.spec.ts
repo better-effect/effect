@@ -493,7 +493,7 @@ describe('[repo-public-exports] the public exports of the package entries', () =
 });
 
 describe('[changed-lint-public] the public exports of this repository', () => {
-  it('[CLP-5] [regression] the default entries are the package entries of cache, core, kernel, kernel internal, lint, schedule, schema, sql-pg, sync, test, tracing-channel and wire, and a root without them lists nothing', () => {
+  it('[CLP-5] [regression] the default entries match the repository and an unrelated root has no public exports', () => {
     expect(PUBLIC_ENTRIES).toEqual([
       CACHE_ENTRY,
       CORE_ENTRY,

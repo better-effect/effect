@@ -21,7 +21,6 @@ export interface LibraryPackage {
 }
 
 export const LIBRARY_TAG = 'scope:lib';
-export const NODE_RUNTIME_TAG = 'runtime:node';
 export const SOURCE_CONDITION = '@better-effect/source';
 export const RUNTIME_SYNTAX_TARGET = 'es2022';
 export const RUNTIME_MAIN_FIELDS: readonly string[] = ['browser', 'module', 'main'];
@@ -47,7 +46,7 @@ function stringsOf(value: unknown): readonly string[] {
     : [];
 }
 
-async function readJSON(file: string): Promise<unknown> {
+async function readJson(file: string): Promise<unknown> {
   const loaded: unknown = await import(pathToFileURL(file).href, { with: { type: 'json' } });
   return isRecordOrArray(loaded) ? loaded['default'] : undefined;
 }
@@ -56,10 +55,10 @@ async function libraryOf(packages: string, name: string): Promise<LibraryPackage
   const folder = path.join(packages, name);
   const projectFile = path.join(folder, 'project.json');
   if (!existsSync(projectFile)) return undefined;
-  const project = await readJSON(projectFile);
-  const tags = isRecordOrArray(project) ? stringsOf(project['tags']) : [];
-  if (!tags.includes(LIBRARY_TAG) || tags.includes(NODE_RUNTIME_TAG)) return undefined;
-  const manifest = await readJSON(path.join(folder, 'package.json'));
+  const project = await readJson(projectFile);
+  if (!isRecordOrArray(project) || !stringsOf(project['tags']).includes(LIBRARY_TAG))
+    return undefined;
+  const manifest = await readJson(path.join(folder, 'package.json'));
   const manifestName = isRecordOrArray(manifest) ? manifest['name'] : undefined;
   const peerField = isRecordOrArray(manifest) ? manifest['peerDependencies'] : undefined;
   return {

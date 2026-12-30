@@ -383,24 +383,24 @@ describe('check', () => {
 
   it('[check] arguments are read', () => {
     expect(parseCheckArgs(['--format=json'])).toStrictEqual({
-      kind: 'ok',
-      value: { strict: false, json: true },
+      ok: true,
+      options: { strict: false, json: true },
     });
-    expect(parseCheckArgs([])).toStrictEqual({ kind: 'ok', value: { strict: false, json: false } });
+    expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
   });
 
   it('[AC4] --strict is an unknown option that lists the valid ones', () => {
     const parsed = parseCheckArgs(['--strict', '--format=json']);
 
-    expect(parsed.kind).toBe('failure');
-    expect(parsed.kind === 'failure' ? parsed.error : '').toContain(
+    expect(parsed.ok).toBe(false);
+    expect(parsed.ok ? '' : parsed.message).toContain(
       'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
     );
   });
 
   it('[FA-07] --json names --format=json', async () => {
     const dir = await makeProject({ 'src/late.ts': LATE_SOURCE, 'package.json': CLEAN_PACKAGE });
-    expect(parseCheckArgs(['--json']).kind).toBe('failure');
+    expect(parseCheckArgs(['--json']).ok).toBe(false);
     const tsc = fixedTsc('');
     const outcome = await valueOfOp(runCheckCommand(['--json'], await projectInfo(dir), tsc.ports));
     expect(outcome.exitCode).toBe(2);
@@ -446,7 +446,7 @@ describe('check', () => {
   it('[check] a bad flag is a usage error with exit 2', async () => {
     const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
     const parsed = parseCheckArgs(['--bogus']);
-    expect(parsed.kind).toBe('failure');
+    expect(parsed.ok).toBe(false);
     const tsc = fixedTsc('');
     const outcome = await valueOfOp(
       runCheckCommand(['--bogus'], await projectInfo(dir), tsc.ports),

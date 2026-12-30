@@ -1,8 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { fail } from 'node:assert/strict';
-import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { git, readJsonFile } from '@better-effect/tools-io';
+import { git } from '@better-effect/tools-io';
 
 const MANIFEST = 'package.json';
 const ANY_FOLDER = '*';
@@ -10,7 +8,6 @@ const WORKSPACE_ENTRY = Object.freeze(/^\s*-\s*['"]?([^'"\s]+)['"]?\s*$/u);
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules']);
 
 export interface DiscoveredNames {
-  readonly nodeLibrarySources?: string;
   readonly packageSources: string;
   readonly topLevelFolders: string;
   readonly rootFiles: string;
@@ -111,36 +108,12 @@ export function pathFreePackages(root: string, discovery: LintDiscovery): readon
   );
 }
 
-function isNodeLibrary(root: string, folder: string): boolean {
-  const file = path.join(root, folder, 'project.json');
-  if (!readdirSync(path.join(root, folder)).includes('project.json')) return false;
-  const read = readJsonFile(file);
-  if (read.kind === 'defect') fail(`${file}: ${errorMessage(read.defect)}`);
-  if (read.kind === 'failure') fail(`${file}: ${read.error.message}`);
-  const tags = isRecord(read.value) ? read.value['tags'] : undefined;
-  return Array.isArray(tags) && tags.includes('scope:lib') && tags.includes('runtime:node');
-}
-
-function nodeSources(
-  root: string,
-  discovery: LintDiscovery,
-): Readonly<Record<string, readonly string[]>> {
-  const { names, workspaceFile, packagesFolders, sourceGlob } = discovery;
-  if (names.nodeLibrarySources === undefined) return {};
-  const packages = workspacePackages(root, workspaceFile, packagesFolders);
-  const sources = packages
-    .filter((folder) => isNodeLibrary(root, folder))
-    .map((folder) => `${folder}/${sourceGlob}`);
-  return { [names.nodeLibrarySources]: sources };
-}
-
 export function discoveredScopes(
   root: string,
   discovery: LintDiscovery,
 ): Readonly<Record<string, readonly string[]>> {
   const { names, sourceGlob } = discovery;
   return Object.freeze({
-    ...nodeSources(root, discovery),
     [names.packageSources]: pathFreePackages(root, discovery).map(
       (folder) => `${folder}/${sourceGlob}`,
     ),

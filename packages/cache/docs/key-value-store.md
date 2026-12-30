@@ -1,6 +1,6 @@
 # KeyValueStore
 
-The key-value port for state in a local or shared store, such as a `Map` or a Keyv instance.
+The key-value port that a `memo` store fits, such as a `Map` or a Keyv instance.
 
 ```dts
 export interface KeyValueStore<V = unknown> {
