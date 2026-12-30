@@ -28,3 +28,4 @@ export { firstLineOf, oneLineOf } from './one-line.ts';
 export { ASK_MODEL, askModel } from './ask-model.ts';
 export { sayOnce } from './say-once.ts';
 export type { OnceComment } from './say-once.ts';
+export { traceText } from './trace-text.ts';

@@ -3,10 +3,12 @@ import { NamedError, op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { importSites } from './airlock-imports.ts';
 import { attempt } from './airlocks/attempt.ts';
+import { writeAtomic } from './atomic-write.ts';
 import { packageManager, writeManifest } from './deps-manifest.ts';
 import type { Manager } from './deps-manifest.ts';
 import type { DependencyPlan } from './deps-types.ts';
 import { assertDestination, createGenerated } from './generate.ts';
+import { pathsEntry } from './init/paths-entry.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import type { Ports } from './ports.ts';
@@ -176,6 +178,29 @@ const consumerDependencies = (
     }
   });
 
+const linkPathsConfig = (
+  project: ProjectInfo,
+  placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
+  ports: Ports,
+  into: string[],
+): Op<void> =>
+  op('linkPathsConfig')(async (ctx): Promise<void> => {
+    const { name, moduleFolder, pathsConfig } = placement;
+    if (name === undefined || pathsConfig === undefined) return;
+    await ctx.use(assertDestination(project.cwd, pathsConfig, ports));
+    const path = join(project.cwd, pathsConfig);
+    const text = await ports.fs.readText(path);
+    const entry = pathsEntry(pathsConfig, text, { name, moduleFolder });
+    if (entry.kind === 'present') return;
+    if (entry.kind === 'refused') {
+      return panic(
+        new LibraryChangedError({ message: `Config changed during generation: ${path}` }),
+      );
+    }
+    await ctx.use(writeAtomic(ports, path, entry.text));
+    into.push(pathsConfig);
+  });
+
 interface AirlockFiles {
   readonly generated: readonly GeneratedFile[];
   readonly changedFiles: readonly string[];
@@ -192,6 +217,7 @@ export const linkAirlockLibrary = (
     if (placement.kind !== 'library') return;
     const manifest = await ctx.use(libraryManifestPath(project, placement, ports));
     if (manifest !== undefined) into.push(manifest);
+    await ctx.use(linkPathsConfig(project, placement, ports, into));
     if (!placement.isLinked || placement.name === undefined) return;
     const rootManifest = await ctx.use(rootManifestOf(project, ports));
     const spec = managerSpec(await packageManager(project, rootManifest, ports));
