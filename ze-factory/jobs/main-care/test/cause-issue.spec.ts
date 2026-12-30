@@ -6,6 +6,7 @@ import { fileCause } from '../src/cause-issue.ts';
 import { mainCareJob } from '../src/job.ts';
 import {
   THREE,
+  HOUR,
   commentOf,
   filedIn,
   issueOf,
@@ -67,7 +68,8 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     expect(issue?.title).toBe('fix(zf-heavy-queue): HVQ-206 fails the merge queue');
     expect(issue?.labels).toStrictEqual(['priority:P0', 'scope:tools', 'scope:test']);
     expect(issue?.body).toContain(LINE);
-    expect(issue?.body).toContain('actions/runs/1');
+    for (const run of [1, 2, 3]) expect(issue?.body).toContain(`actions/runs/${String(run)}`);
+    expect(issue?.body).toContain('the test stays on and still proves its property');
     expect(issue?.body).toContain('#11 #12 #13');
     expect(rig.tracker.commentsOf(14)[0]?.body.startsWith(LINE)).toBe(true);
   });
@@ -85,6 +87,11 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     await pass(rig);
     expect(filedIn(rig.tracker)).toStrictEqual([]);
     expect(rig.tracker.commentsOf(5131)).toHaveLength(1);
+    const said = rig.tracker.commentsOf(5131)[0]?.body.split(/\s+/u) ?? [];
+    for (const run of [1, 2, 3]) {
+      expect(said).toContain(`https://github.com/octo/repo/actions/runs/${String(run)}`);
+    }
+    expect(said).toStrictEqual(expect.arrayContaining(['#11', '#12', '#13']));
   });
 
   it('[QFI-04] another id with the same start or end in a title is another test (invalid)', async () => {
@@ -106,6 +113,7 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     const planned = issueOf(5, { title: 'plan of a repair', body: 'a plan' });
     const rig = await ran(seeded(planned, { seed: { comments: { 5: [commentOf(1, LINE)] } } }));
     expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(await pass(rig)).toContain('already on #5');
   });
 
   it('[QFI-07] a key comment of an author who is not trusted finds nothing (invalid)', async () => {
@@ -142,13 +150,12 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     const rig = mainCareKit();
     rig.tracker.failNext('issuesWithLabel', 'outage');
     expect(await faultOf(rig)).toBe('outage');
-    let reads = 0;
     const late = mainCareKit();
-    late.tracker.before('issuesWithLabel', () => {
-      reads += 1;
-      if (reads === 1) late.tracker.failNext('issuesWithLabel', 'outage');
-    });
-    expect(await faultOf(late)).toBe('outage');
+    late.tracker.failNext('issuesWithLabel', 'outage');
+    const done = await fileCause(late.ports, cause)({});
+    expect(done.kind === 'failure' && 'class' in done.error ? done.error.class : done.kind).toBe(
+      'outage',
+    );
     expect([...filedIn(rig.tracker), ...filedIn(late.tracker)]).toStrictEqual([]);
   });
 
@@ -181,15 +188,22 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     const merged = isoOf(SAMPLE_TIME - 60_000);
     const closed = issueOf(5, { state: 'closed', title: 'HVQ-206 times out' });
     const repair = pullOf(50, { branch: 'issue-5', state: 'merged', mergedAt: merged });
-    const rig = await ran({
+    const seedWith = (pulls: readonly ReturnType<typeof pullOf>[]): RigOver => ({
       seed: {
         issues: [closed],
         closedAt: { 5: merged },
-        pulls: [...THREE.map((run) => pullOf(run.pull)), repair],
+        pulls: [...THREE.map((run) => pullOf(run.pull)), ...pulls],
       },
     });
-    expect(filedIn(rig.tracker)).toStrictEqual([]);
-    expect(postedIn(rig.tracker)).toStrictEqual([]);
+    for (const pulls of [[repair], []]) {
+      const rig = await ran(seedWith(pulls));
+      expect(filedIn(rig.tracker)).toStrictEqual([]);
+      expect(postedIn(rig.tracker)).toStrictEqual([]);
+    }
+    const before = isoOf(SAMPLE_TIME - 2 * HOUR);
+    const early = pullOf(50, { branch: 'issue-5', state: 'merged', mergedAt: before });
+    const later = await ran(seedWith([early]));
+    expect(filedIn(later.tracker)).toHaveLength(1);
   });
 
   it('[QFI-15] an issue of a stranger, and a trusted lower issue that has no key line, are not the issue of the cause (invalid)', async () => {
@@ -202,18 +216,17 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
       seed: { issues, authors: { 5: 'eve', 6: 'eve' }, untrustedAuthors: ['eve'] },
     });
     expect(filedIn(rig.tracker)).toHaveLength(1);
+    expect([5, 6, 7].flatMap((number) => rig.tracker.commentsOf(number))).toStrictEqual([]);
   });
 
-  it('[QFI-16] a later pull request that fails only on the third key of an issue files none (valid)', async () => {
+  it('[QFI-16] later pull requests that fail only on the third key of an issue file none and report on it (valid)', async () => {
     const lines = ['AB-1', 'AB-2', 'AB-3'].map((id) => `queue-cause: \`test a:test ${id}\``);
     const log = ['##[group]❌ > nx run a:test', ' FAIL  test/a.spec.ts > [AB-3] x', '##[endgroup]'];
     const rig = await ran(
-      seeded(issueOf(5, { body: lines.join('\n') }), {
-        logs: { 1: log.join('\n') },
-        runs: THREE.slice(0, 1),
-      }),
+      seeded(issueOf(5, { body: lines.join('\n') }), { logs: three(log.join('\n')) }),
     );
     expect(filedIn(rig.tracker)).toStrictEqual([]);
+    expect(rig.tracker.commentsOf(5)).toHaveLength(1);
   });
 
   it('[QFI-17] a title with a blank at the cut and a path with a backtick give one issue over three passes (invalid)', async () => {
@@ -316,6 +329,11 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     ];
     await pass(rig);
     expect(rig.tracker.issueOf(14)?.body.split('\n')).toContain('Related: #3 #2 #1');
+
+    const many = mainCareKit();
+    many.kit.board.issues = [1, 2, 3, 4, 5, 6, 7].map((number) => low(number, 'HVQ-206 is slow'));
+    await pass(many);
+    expect(many.tracker.issueOf(14)?.body.split('\n')).toContain('Related: #1 #2 #3 #4 #5');
   });
 
   it('[QFI-24] a P0 issue goes before a lower one with a smaller number when both hold the line (valid)', async () => {

@@ -24,6 +24,7 @@ function portOf(open: readonly object[], shut: readonly object[], fails = false)
   const port = trackerPort({
     repository: 'octo/repo',
     trustedLogins: [],
+    actsFor: { 'runner-app[bot]': 'octo' },
     command: ['gh'],
     remoteRefs: () => async () => Promise.resolve(ok([])),
     bodyFolder: '/bodies',
@@ -70,6 +71,14 @@ describe('issues with a label: unit tests generated from this BDD description: G
       },
     ]);
     expect(seen.map((line) => line.includes('--paginate'))).toStrictEqual([true, true]);
+    const path = 'repos/octo/repo/issues\\?labels=priority(?::|%3A)P0';
+    expect(seen[0]).toMatch(new RegExp(`${path}&state=open&per_page=100( |$)`, 'u'));
+    expect(seen[1]).toMatch(
+      new RegExp(
+        `${path}&state=closed&since=2026-12-26T00(?::|%3A)00(?::|%3A)00Z&per_page=100( |$)`,
+        'u',
+      ),
+    );
   });
 
   it('[ADTG-5264-7] a closed row that only changed since the time, and a pull request, are left out (invalid)', async () => {
@@ -77,14 +86,15 @@ describe('issues with a label: unit tests generated from this BDD description: G
     expect(await listed(port)).toStrictEqual([]);
   });
 
-  it('[ADTG-5264-8] a stranger is not trusted and a member is (invalid and valid)', async () => {
+  it('[ADTG-5264-8] a stranger is not trusted, and a member and the bot of actsFor are (invalid and valid)', async () => {
     const stranger = row(1, { user: { login: 'eve' }, author_association: 'NONE' });
-    const { port } = portOf([stranger, row(2)], []);
-    expect((await listed(port)).map(({ trusted }) => trusted)).toStrictEqual([false, true]);
+    const bot = row(3, { user: { login: 'runner-app[bot]' }, author_association: 'NONE' });
+    const { port } = portOf([stranger, row(2), bot], []);
+    expect((await listed(port)).map(({ trusted }) => trusted)).toStrictEqual([false, true, true]);
   });
 
   it('[ADTG-5264-9] a failed second call fails the whole read (exceptional)', async () => {
     const done = await portOf([row(1)], [], true).port.issuesWithLabel('priority:P0', SINCE)({});
-    expect(done.kind).toBe('failure');
+    expect(done.kind === 'failure' ? done.error.class : done.kind).toBe('outage');
   });
 });

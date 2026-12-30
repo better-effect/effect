@@ -117,12 +117,16 @@ describe('the count of shared causes: unit tests generated from this BDD descrip
     expect(causes([seeded(1, 11), seeded(2, 12), old])).toStrictEqual([]);
   });
 
-  it('[QFC-08] 60 keys that share their runs give one cause with the others in its list (valid)', () => {
+  it('[QFC-08] 60 keys that share their runs give one cause with the others in its list, and 120 give 100 (valid)', () => {
     const many = Array.from({ length: 60 }, (_, at) => `AB-${String(at + 10)}`);
     const found = causes([seeded(1, 11, many), seeded(2, 12, many), seeded(3, 13, many)]);
     expect(found).toHaveLength(1);
     expect(found[0]?.main.id).toBe('AB-10');
     expect(found[0]?.keys).toHaveLength(60);
+    const over = Array.from({ length: 120 }, (_, at) => `AB-${String(at + 100)}`);
+    const capped = causes([seeded(1, 11, over), seeded(2, 12, over), seeded(3, 13, over)]);
+    expect(capped[0]?.keys).toHaveLength(100);
+    expect(capped[0]?.keys[0]).toStrictEqual(capped[0]?.main);
   });
 
   it('[QFC-09] a run with a known cause does not count for a second one (invalid)', () => {
