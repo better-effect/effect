@@ -11,7 +11,7 @@ export interface Link {
 }
 
 export interface LinkRuns {
-  readonly failed: readonly MergeGroupRun[];
+  readonly runs: readonly MergeGroupRun[];
   readonly counted: readonly Counted[];
 }
 

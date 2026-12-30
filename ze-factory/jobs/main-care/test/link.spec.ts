@@ -18,6 +18,7 @@ import {
   mainCareKit,
   postedIn,
   queueEvent,
+  sha,
   value,
 } from './support/main-care-rig.ts';
 import { HVQ_206_LOG } from './fixtures/queue-logs.ts';
@@ -148,10 +149,8 @@ describe('the link of an ejected pull request: unit tests generated from this BD
     expect(await posted({ queue, runs: [groupRun(1, 12)] })).toStrictEqual([]);
     expect(await posted({})).toStrictEqual([bodyOf(HALF)]);
     const later = isoOf(SAMPLE_TIME - HOUR / 1.5);
-    for (const over of [{ pull: 12 }, { state: 'passed' }, { state: 'running' }] as const) {
-      const runs = [groupRun(1, 11), groupRun(2, 11, { startedAt: later, ...over })];
-      expect(await posted({ runs })).toStrictEqual([bodyOf(HALF)]);
-    }
+    const runs = [groupRun(1, 11), groupRun(2, 12, { startedAt: later })];
+    expect(await posted({ runs })).toStrictEqual([bodyOf(HALF)]);
   });
 
   it('[RQL-05] an ejection whose run names a file of the pull request gets none, also after an older run with the cause, and a run with no known key gets none (invalid)', async () => {
@@ -264,6 +263,28 @@ describe('the link of an ejected pull request: unit tests generated from this BD
     const same =
       added === undefined || last === undefined ? [] : [added, { ...added, at: HALF }, last];
     expect(await posted({ queue: { ...out, events: same } })).toStrictEqual([]);
+  });
+
+  it('[RQL-14] when the newest group run of the stay did not fail, an older failed run gives no link (invalid)', async () => {
+    const older = groupRun(1, 11, { startedAt: isoOf(Date.parse(HALF) - 2000) });
+    const newest = { startedAt: isoOf(Date.parse(HALF) - 1000) };
+    for (const state of ['running', 'cancelled', 'passed'] as const) {
+      const late = groupRun(2, 11, { ...newest, state });
+      expect([state, await posted({ runs: [late, older] })]).toStrictEqual([state, []]);
+    }
+    const other = groupRun(2, 12, { ...newest, state: 'running' });
+    expect(await posted({ runs: [other, older] })).toStrictEqual([bodyOf(HALF)]);
+  });
+
+  it('[RQL-15] a run that starts in the second of the removal, two runs of one group and two runs in one second give no link, because nobody knows which one counts (invalid)', async () => {
+    const runAt = (id: number, before: number, over: Partial<MergeGroupRun> = {}) =>
+      groupRun(id, 11, { startedAt: isoOf(Date.parse(HALF) - before), ...over });
+    const older = runAt(1, 2000);
+    expect(await posted({ runs: [older, runAt(2, 0, { state: 'running' })] })).toStrictEqual([]);
+    expect(await posted({ runs: [older, runAt(2, 0)] })).toStrictEqual([]);
+    expect(await posted({ runs: [older, runAt(2, 1000, { headSha: sha(1) })] })).toStrictEqual([]);
+    expect(await posted({ runs: [older, runAt(2, 2000)] })).toStrictEqual([]);
+    expect(await posted({ runs: [older, runAt(2, 1000)] })).toStrictEqual([bodyOf(HALF, 2)]);
   });
 
   it('[RQL-12] a run with the keys of two open causes names both in one comment, a cause that is known later gives one more that names all, and a repaired one gives none (valid)', async () => {

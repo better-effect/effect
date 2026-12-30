@@ -1,14 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { isoOf } from '@better-effect/zf-model';
-import type { PullSnapshot } from '@better-effect/zf-model';
-import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
-import { pathsOf, pullFactsOf, requeueProblem } from '../src/requeue-problem.ts';
-import type { RequeueFacts, RequeueSetting, RequeueValues } from '../src/requeue-problem.ts';
+import { pullFactsOf, requeueProblem } from '../src/requeue-problem.ts';
 import {
   CAUSE,
-  MERGED_AT,
   REMOVED_AT,
-  approvedPull,
   commentOf,
   ejected,
   linkText,
@@ -17,10 +12,25 @@ import {
   sha,
   verdictText,
 } from './support/main-care-rig.ts';
+import {
+  MERGED,
+  NOW,
+  MINUTE,
+  facts,
+  setting,
+  problem,
+  pull,
+  labels,
+  claimText,
+  releasedText,
+  said,
+  reviews,
+  check,
+  checks,
+  removedAt,
+  change,
+} from './support/requeue-facts.ts';
 
-const MERGED = Date.parse(MERGED_AT);
-const NOW = MERGED + 7_200_000;
-const MINUTE = 60_000;
 const NOT_OPEN = 'the pull request is not open, trusted, of this repository and ready';
 const NO_STAGE = 'the issue is not in the merge stage';
 const WAITS = 'a person builds the issue, or it waits on a person or changes the system';
@@ -41,99 +51,6 @@ const THREAD = 'a thread is open or a change is requested';
 const PERSON = 'a path that only a person merges';
 const NOT_KNOWN = 'a fact is not known';
 const OPEN_CAUSE = 'a cause of the ejection is open';
-
-type Values = Omit<RequeueValues, 'checks' | 'mergeState' | 'paths' | 'pull'>;
-
-interface Over extends Partial<Values>, Partial<RequeueSetting> {
-  readonly pull?: PullSnapshot;
-  readonly diff?: string;
-}
-
-const known = <A>(value: A) => ({ kind: 'known', value }) as const;
-
-const usual = (): Values & RequeueSetting & { pull: PullSnapshot; diff: string } => ({
-  pull: approvedPull(70),
-  diff: patchOf(['src/other.ts']),
-  repairedAt: MERGED,
-  openCauses: [],
-  issue: { number: 7, state: 'open', labels: ['stage:merge', 'priority:P2'] },
-  blockers: [],
-  claimRefs: [],
-  queue: ejected(70),
-  pullComments: [commentOf(1, linkText(CAUSE, REMOVED_AT))],
-  issueComments: [commentOf(2, verdictText(sha(70)))],
-  threads: 0,
-  decision: '',
-  causes: [CAUSE],
-  now: NOW,
-  repository: SAMPLE_REPOSITORY,
-  personMerges: ['^ai-sdlc/'],
-});
-
-function facts(over: Over = {}): RequeueFacts {
-  const all = { ...usual(), ...over };
-  return {
-    ...pullFactsOf(known(all.pull)),
-    paths: pathsOf(all.diff),
-    repairedAt: known(all.repairedAt),
-    openCauses: known(all.openCauses),
-    issue: known(all.issue),
-    blockers: known(all.blockers),
-    claimRefs: known(all.claimRefs),
-    queue: known(all.queue),
-    pullComments: known(all.pullComments),
-    issueComments: known(all.issueComments),
-    threads: known(all.threads),
-    decision: known(all.decision),
-  };
-}
-
-const setting = (over: Over = {}): RequeueSetting => ({ ...usual(), ...over });
-
-const problem = (over: Over): string | undefined => requeueProblem(facts(over), setting(over));
-
-const pull = (over: Partial<PullSnapshot>) => ({ pull: approvedPull(70, over) });
-
-const labels = (...names: readonly string[]) => ({
-  issue: { number: 7, state: 'open' as const, labels: [...names] },
-});
-
-const claimText = (stage: string, until: number, id = 'r1'): string =>
-  `CLAIM worker=cloud/w-1 stage=${stage} lease-until=${isoOf(until)} run=${id}`;
-
-const releasedText = (stage: string, reason: string, id = 'r1'): string =>
-  `RELEASED worker=cloud/w-1 stage=${stage} lease-until=${isoOf(NOW)} reason=${reason} run=${id}`;
-
-const said = (...bodies: readonly (readonly [body: string, at: number, trusted?: boolean])[]) => ({
-  issueComments: [
-    commentOf(2, verdictText(sha(70))),
-    ...bodies.map(([body, at, trusted], index) => commentOf(10 + index, body, trusted, isoOf(at))),
-  ],
-});
-
-const reviews = (...bodies: readonly string[]) => ({
-  issueComments: bodies.map((body, index) =>
-    commentOf(10 + index, body, true, isoOf(MERGED + index * 1000)),
-  ),
-});
-
-const check = (name: string, status: string) => ({ name, status, link: '', runId: null });
-
-const checks = (verdict: string | undefined, other = 'success') =>
-  pull({
-    checks: [
-      ...(verdict === undefined ? [] : [check('review/verdict', verdict)]),
-      check('unit', other),
-    ],
-  });
-
-const removedAt = (time: number) => {
-  const at = isoOf(time);
-  return { queue: ejected(70, at), pullComments: [commentOf(1, linkText(CAUSE, at))] };
-};
-
-const change = (from: string, to: string, word = 'rename'): string =>
-  `diff --git a/${from} b/${to}\nsimilarity index 90%\n${word} from ${from}\n${word} to ${to}`;
 
 describe('the conditions to queue a pull request again: unit tests generated from this BDD description: Given a pull request that a repaired cause ejected, When the job reads it, Then the first condition that fails is named', () => {
   it('[RQP-01] all conditions hold: no problem (valid)', () => {
