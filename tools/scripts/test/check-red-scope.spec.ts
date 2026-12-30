@@ -215,6 +215,16 @@ describe('check-red-scope paths and message', () => {
     expect(outOfScope.filter((file) => isRedScopePath(file))).toEqual([]);
   });
 
+  it('[RS-1160-1] a feature file in a test or fixtures folder under ai-plans/bdd is in scope, and one outside such a folder is not (valid, invalid) @DL-216', () => {
+    const inScope = [
+      'ai-plans/bdd/test/clock.feature.md',
+      'ai-plans/bdd/fixtures/clock.feature.md',
+      'ai-plans/bdd/test/x.spec.ts',
+    ];
+    const outside = 'ai-plans/bdd/clock.feature.md';
+    expect([...inScope, outside].filter((file) => isRedScopePath(file))).toEqual(inScope);
+  });
+
   it('[RS-18] the error output ends with a hint that a stub belongs in tools/scripts/*.ts, and a stub in tools/scripts/airlocks/x.ts is listed (invalid)', () => {
     const repo = makeRepo({ red: { 'tools/scripts/airlocks/x.ts': STUB_TEXT } });
     const result = runRedScope(repo, [repo.redSha]);
