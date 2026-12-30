@@ -46,7 +46,7 @@ const EVENT_HOLDS: Readonly<RegExp> = Object.freeze(
   /(?<![\w:])(?:owner|person|confirm\w*|wait(?!:))\b/iu,
 );
 
-export type Hold = 'question' | 'text';
+export type Hold = 'question' | 'text' | 'sentence' | 'touched';
 
 function isAsked({ body }: TrackerComment): boolean {
   const key = markerKeyOfLine(firstLineOf(body));
@@ -102,9 +102,11 @@ export function holdOf(
   if (trusted.some(isAsked)) return 'question';
   const from = Date.parse(verdict?.createdAt ?? '1970-01-01');
   const isLeft = (comment: TrackerComment): boolean => {
-    const { url, body, createdAt, updatedAt } = comment;
-    if (url === verdict?.url) return updatedAt !== createdAt || saysKeepOpen(body);
+    const { url, createdAt, updatedAt } = comment;
+    if (url === verdict?.url) return updatedAt !== createdAt;
     return !(Date.parse(touchedAt(comment)) < from) && !isExactForm(comment);
   };
-  return trusted.some(isLeft) ? 'text' : undefined;
+  if (trusted.some(isLeft)) return 'text';
+  const verdictBody = trusted.find(({ url }) => url === verdict?.url)?.body ?? '';
+  return saysKeepOpen(verdictBody) ? 'sentence' : undefined;
 }

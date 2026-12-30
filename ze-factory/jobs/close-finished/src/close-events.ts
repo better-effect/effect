@@ -12,6 +12,7 @@ import { leavesCloseToSweep } from './person-text.ts';
 
 export const OWNER_LABEL = 'wait:owner';
 export const OWNER_RIGHT = 'close-owner-wait';
+const BLOCKED_LABEL = 'blocked';
 
 export interface Board {
   readonly issues: readonly BoardIssue[];
@@ -25,12 +26,19 @@ export type EventEnd =
   | 'unclear'
   | 'untrusted'
   | 'owner'
+  | 'blocked'
   | 'failed';
 
 export interface EventResult {
   readonly number: number;
   readonly end: EventEnd;
 }
+
+export const isBlocked = ({
+  labels,
+  blockedBy,
+}: Pick<BoardIssue, 'labels' | 'blockedBy'>): boolean =>
+  blockedBy > 0 || labels.includes(BLOCKED_LABEL);
 
 export const isClaimed = ({ claimRefs }: Board, issue: number): boolean =>
   [...claimRefs].some((ref) => ref.endsWith(`-${String(issue)}`));
@@ -76,11 +84,12 @@ function eventEnd(ports: JobPassPorts, reads: Reads, issue: BoardIssue): Op<Even
     const check = eventCheckOf(issue);
     if (check === 'none') return 'no-check';
     if (check === 'unclear') return 'unclear';
+    if (isBlocked(issue)) return 'blocked';
     const happened = await ctx.use(happenedOf(reads, check));
     if (happened === undefined) return 'not-happened';
     const { trusted } = await ctx.use(ports.tracker.issueStanding(issue.number));
     if (!trusted) return 'untrusted';
-    if (!leavesCloseToSweep(visibleLinesOf(issue.body).join('\n'))) return 'text';
+    if (!leavesCloseToSweep(visibleLinesOf(issue.body).join('\n'))) return 'sentence';
     if (issue.labels.includes(OWNER_LABEL) && !ports.setup.may(OWNER_RIGHT)) return 'owner';
     const { number, title, body, labels } = issue;
     const { said, lines } = happened;

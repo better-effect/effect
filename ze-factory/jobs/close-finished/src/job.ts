@@ -4,7 +4,7 @@ import type { JobFault, JobPass, JobPassPorts, JobPlugin } from '@better-effect/
 import { closeEvents } from './close-events.ts';
 import type { EventEnd, EventResult } from './close-events.ts';
 import { closeSettled } from './settled-issues.ts';
-import type { SettledEnd } from './settled-issues.ts';
+import type { SettledEnd, SettledResult } from './settled-issues.ts';
 
 const LISTED_MAX = 5;
 const LEFT: Readonly<Partial<Record<SettledEnd, string>>> = Object.freeze({
@@ -12,6 +12,8 @@ const LEFT: Readonly<Partial<Record<SettledEnd, string>>> = Object.freeze({
   claimed: 'claimed',
   question: 'with a question',
   text: 'with a text of a person',
+  sentence: 'with a sentence in the verdict or the body',
+  touched: 'changed after the last comment',
   failed: 'failed',
 });
 
@@ -19,12 +21,16 @@ function countOf(events: readonly EventResult[], end: EventEnd): number {
   return events.filter((event) => event.end === end).length;
 }
 
-function listOf(events: readonly EventResult[], end: EventEnd, what: string): readonly string[] {
-  const numbers = events
-    .filter((event) => event.end === end)
+function namedOf(found: readonly { readonly number: number }[]): string {
+  return found
     .slice(0, LISTED_MAX)
-    .map(({ number }) => `#${String(number)}`);
-  return numbers.length === 0 ? [] : [`${what}: ${numbers.join(', ')}`];
+    .map(({ number }) => `#${String(number)}`)
+    .join(', ');
+}
+
+function listOf(events: readonly EventResult[], end: EventEnd, what: string): readonly string[] {
+  const found = events.filter((event) => event.end === end);
+  return found.length === 0 ? [] : [`${what}: ${namedOf(found)}`];
 }
 
 function extraOf(events: readonly EventResult[]): readonly string[] {
@@ -34,21 +40,22 @@ function extraOf(events: readonly EventResult[]): readonly string[] {
   };
   return [
     ...counted('unclear', 'unclear'),
+    ...counted('blocked', 'blocked'),
     ...counted('reopened', 'left open again'),
     ...counted('claimed', 'claimed'),
     ...counted('failed', 'failed'),
   ];
 }
 
-function leftOf(settled: readonly SettledEnd[]): readonly string[] {
+function leftOf(settled: readonly SettledResult[]): readonly string[] {
   const parts = Object.entries(LEFT).flatMap(([end, what]) => {
-    const count = settled.filter((each) => each === end).length;
-    return count === 0 ? [] : [`${String(count)} ${what}`];
+    const found = settled.filter((each) => each.end === end);
+    return found.length === 0 ? [] : [`${String(found.length)} ${what} (${namedOf(found)})`];
   });
   return parts.length === 0 ? [] : [`left settled issues open: ${parts.join(', ')}`];
 }
 
-function summaryOf(events: readonly EventResult[], settled: readonly SettledEnd[]): string {
+function summaryOf(events: readonly EventResult[], settled: readonly SettledResult[]): string {
   return [
     `closed ${String(countOf(events, 'closed'))} events`,
     `${String(countOf(events, 'not-happened'))} not happened`,
@@ -56,9 +63,10 @@ function summaryOf(events: readonly EventResult[], settled: readonly SettledEnd[
     `left for the owner: ${String(countOf(events, 'owner'))}`,
     ...listOf(events, 'question', 'question'),
     ...listOf(events, 'text', 'text of a person'),
+    ...listOf(events, 'sentence', 'sentence in the body'),
     ...listOf(events, 'untrusted', 'untrusted author'),
     ...extraOf(events),
-    `closed ${String(settled.filter((end) => end === 'closed').length)} settled issues`,
+    `closed ${String(settled.filter(({ end }) => end === 'closed').length)} settled issues`,
     ...leftOf(settled),
   ].join('; ');
 }
