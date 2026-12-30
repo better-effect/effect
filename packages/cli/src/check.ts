@@ -42,6 +42,7 @@ import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
 import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
+import type { LintLibrary } from './check/lint.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
@@ -147,7 +148,7 @@ export const checkWithLookup = (
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
     const placement = await ctx.use(airlockPlacementOf(project, ports));
-    const source = await lintSources(project.cwd, presets, lintAirlockFolder(placement));
+    const source = await lintSources(project.cwd, presets, lintLibraryOf(placement));
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
@@ -466,8 +467,8 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
-function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
-  return placement.kind === 'library' ? placement.folder : undefined;
+function lintLibraryOf(placement: AirlockPlacement): LintLibrary | undefined {
+  return placement.kind === 'library' ? placement : undefined;
 }
 
 async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
