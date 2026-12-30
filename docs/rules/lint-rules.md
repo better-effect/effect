@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 198 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
+This page lists the 199 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `pnpm nx run tools:rules-page`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -30,6 +30,7 @@ rslint --max-warnings 0 .
 | `max-lines-per-function`       | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `naming-convention`            | warn for the repository; enforced on touched files; in `ts`                                                    |
 | `no-comments`                  | warn for the repository; enforced on touched files                                                             |
+| `no-generic-airlock`           | warn for the repository; enforced on touched files                                                             |
 | `no-settled-as-catch`          | warn for the repository; enforced on touched files                                                             |
 | `suggest-extract`              | warn for the repository; enforced on touched files                                                             |
 
@@ -223,6 +224,14 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`
 - This cache construction has a shape without an automatic rewrite
   - Fix: Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`
+- A batched request resolver becomes a batch loader
+  - Fix: Use `batch(loader, { maxBatch, window })` with one result for each key in key order; see `#cache-memo`
+- `Effect.request` is a call of the batched function
+  - Fix: Call `load(key)`; see `#cache-memo`
+- This request resolver has a shape without an automatic rewrite
+  - Fix: Write `batch(loader, { maxBatch, window })` by hand and return one result for each key in key order; see `#cache-memo`
+- The resolver of this request is not a batched function in this file
+  - Fix: Call `load(key)` on the function that `batch` returns; see `#cache-memo`
 
 ## migrate-combinators
 
@@ -920,6 +929,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: Rewrite it as `async` with `await use(...)`
 - An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions
   - Fix: Run `better-effect upgrade`; the `migrate-gen` rule converts the generator
+
+## no-generic-airlock
+
+Severity: error. Autofix: none. Presets: none.
+
+- The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing
+  - Fix: wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback
 
 ## no-generic-error
 
