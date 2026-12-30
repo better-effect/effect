@@ -169,6 +169,8 @@ export interface RunRow {
   readonly outcome: string;
   readonly class: string;
   readonly gate: string;
+  readonly cost: number | string;
+  readonly run: string;
 }
 
 export interface HitRow {
@@ -190,8 +192,13 @@ export interface ClaimRow {
 
 export interface HitsFile {
   readonly version: number;
+  readonly at: string;
   readonly hits: readonly HitRow[];
-  readonly gates: readonly { readonly gate: string; readonly step: number }[];
+  readonly gates: readonly {
+    readonly gate: string;
+    readonly issues: number;
+    readonly step: number;
+  }[];
   readonly claims: readonly ClaimRow[];
   readonly notRead: number;
   readonly weekly: boolean;

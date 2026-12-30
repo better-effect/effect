@@ -43,15 +43,16 @@ function countedOf(marker: TraceMarker, body: string, since: number): CountedRun
 }
 
 export function runsOf(comments: readonly TrackerComment[], since: number): readonly CountedRun[] {
-  const byRun = new Map<string, CountedRun>();
+  const newest = new Map<string, { readonly marker: TraceMarker; readonly body: string }>();
   for (const comment of comments) {
     const marker = parseMarker(comment);
     if (marker?.kind !== 'trace') continue;
-    const counted = countedOf(marker, comment.body, since);
-    const held = byRun.get(marker.run);
-    if (counted !== undefined && (held === undefined || counted.at >= held.at)) {
-      byRun.set(marker.run, counted);
+    const held = newest.get(marker.run);
+    if (held === undefined || marker.createdAt >= held.marker.createdAt) {
+      newest.set(marker.run, { marker, body: comment.body });
     }
   }
-  return [...byRun.values()].toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return [...newest.values()]
+    .flatMap(({ marker, body }) => countedOf(marker, body, since) ?? [])
+    .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }

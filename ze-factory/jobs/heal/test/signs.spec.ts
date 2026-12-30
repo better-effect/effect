@@ -41,6 +41,13 @@ const bounces = (count: number): readonly string[] => [
   plan,
 ];
 
+const laterKind = async (comments: ReturnType<typeof traces>, later: number): Promise<string> => {
+  const r = rig({ items: [{ number: 7, comments }] });
+  await r.pass();
+  await r.clock.advance(later);
+  return (await r.pass()).plan.kind;
+};
+
 const CASES = 'a sign is found exactly at its limit and not one below';
 
 describe(`the signs that code finds: unit tests generated from this BDD description: Given the comments and labels of one issue, When a pass runs, Then ${CASES}`, () => {
@@ -61,6 +68,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     }
     const spread = [...traces(3), ...traces(3, { stage: 'red' })];
     expect(await signsFor({ comments: spread })).toStrictEqual([]);
+    expect(await laterKind(traces(6), 73 * HOUR)).toBe('done');
   });
 
   it('[HSG-02] stopped and ownership-lost do not count, and two traces of one run count once (invalid)', async () => {
@@ -68,11 +76,24 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await signsFor({ comments: [...traces(5), ...ended] })).toStrictEqual([]);
     const twice = [trace({ run: 'w@same' }), trace({ run: 'w@same', hours: 2 })];
     expect(await signsFor({ comments: [...traces(4), ...twice] })).toStrictEqual([]);
+    const ran = (outcome: string, hours: number) => trace({ run: 'w@again', outcome, hours });
+    const failed = traces(2, { outcome: 'failed', hours: 5 });
+    const stopped = [...failed, ran('failed', 3), ran('stopped', 2)];
+    expect(await signsFor({ comments: stopped })).toStrictEqual([]);
+    const resumed = [...failed, ran('stopped', 3), ran('failed', 2)];
+    expect(await signsFor({ comments: resumed })).toStrictEqual(['repeated-failure']);
   });
 
   it('[HSG-03] a trace of a job pass and a trace with no stage do not count (invalid)', async () => {
     const others = [trace({ stage: 'heal' }), trace({ stage: '' }), said('TRACE broken')];
     expect(await signsFor({ comments: [...traces(5), ...others] })).toStrictEqual([]);
+    for (const jobPass of [
+      traces(6, { stage: 'heal' }),
+      traces(3, { stage: 'heal', outcome: 'failed' }),
+      traces(6, { stage: '' }),
+    ]) {
+      expect(await signsFor({ comments: jobPass })).toStrictEqual([]);
+    }
   });
 
   it('[HSG-04] a trace of an untrusted login does not count (invalid)', async () => {
@@ -83,6 +104,8 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
   it('[HSG-05] two stage labels are a hit, and one stage label with kind labels is none (valid, invalid)', async () => {
     const two = await signsFor({ labels: ['stage:red', 'stage:green'] });
     expect(two).toStrictEqual(['two-stage-labels']);
+    const reviews = await signsFor({ labels: ['stage:code-review', 'stage:green'] });
+    expect(reviews).toStrictEqual(['two-stage-labels']);
     expect(await signsFor({ labels: ['stage:red', 'kind:bug', 'kind:tooling'] })).toStrictEqual([]);
   });
 
@@ -94,6 +117,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await signsFor({ comments: old })).toStrictEqual([]);
     const other = [expired(1), expired(2), expired(3, 'handoff'), expired(4, 'done')];
     expect(await signsFor({ comments: other })).toStrictEqual([]);
+    expect(await laterKind(hit, DAY * HOUR)).toBe('done');
   });
 
   it('[HSG-07] 3 failed or blocked runs in one stage are a hit, and 2 failed with 1 handed off are none (valid, invalid)', async () => {
@@ -113,6 +137,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await signsFor({ comments: spread })).toStrictEqual([]);
     const old = [failed(1), failed(2), failed(73)];
     expect(await signsFor({ comments: old })).toStrictEqual([]);
+    expect(await laterKind([failed(1), failed(2), failed(3)], 73 * HOUR)).toBe('done');
   });
 
   it('[HSG-08] plan to plan review and back four times is a hit, three times is none, and two runs of one stage are no move (valid, invalid)', async () => {
@@ -120,9 +145,12 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     const hit = await signsFor({ labels, comments: ladder(bounces(4)) });
     expect(hit).toStrictEqual(['two-states']);
     expect(await signsFor({ labels, comments: ladder(bounces(3)) })).toStrictEqual([]);
+    const oneShort = ladder(bounces(4).slice(0, -1));
+    expect(await signsFor({ labels, comments: oneShort })).toStrictEqual([]);
     const doubled = ['red', 'red', 'green', 'red', 'green', 'red', 'green'];
     expect(await signsFor({ comments: ladder(doubled) })).toStrictEqual([]);
     expect(await signsFor({ labels, comments: ladder(bounces(4), 80) })).toStrictEqual([]);
+    expect(await laterKind(ladder(bounces(4)), 73 * HOUR)).toBe('done');
   });
 
   it('[HSG-09] three live claims of 2 hours whose heads did not move for an hour are one hit, and two, a new comment, a new head, no head, a young or a dead claim give none (valid, invalid)', async () => {
@@ -138,7 +166,9 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
         ],
       });
       expect((await r.completedPass()).kind).toBe('done');
-      await r.clock.advance(1.25 * HOUR);
+      await r.clock.advance(0.5 * HOUR);
+      expect((await r.pass()).plan.kind).toBe('done');
+      await r.clock.advance(0.5 * HOUR);
       await change(r);
       const { plan: second } = await r.pass();
       return second;
@@ -148,6 +178,13 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(file.claims).toStrictEqual(
       [7, 8, 9].map((issue) => ({ issue, stage: 'green', since: hoursAgo(3), head: HEAD })),
     );
+    const stillLong = await twoPasses(claimed(), async (r) => {
+      r.add(7, [said('Any news?', -0.9, false)]);
+      r.touch(8);
+      r.touch(9);
+      await Promise.resolve();
+    });
+    expect(fileOf(stillLong).claims.map(({ issue }) => issue)).toStrictEqual([7, 8, 9]);
     const commented = await twoPasses(claimed(), async (r) => {
       r.add(7, [said('Still at it.', -1)]);
       await Promise.resolve();
@@ -158,7 +195,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
       r.touch(7);
     });
     const headless = { ...claimed(), body: claimText(at(1.6 * HOUR), 'none') };
-    const others = [headless, claimed({ hours: 0.5 }), claimed({ lease: 0.5 * HOUR })];
+    const others = [headless, claimed({ hours: 0.9 }), claimed({ lease: 0.5 * HOUR })];
     const plans = [commented, moved];
     for (const other of others) plans.push(await twoPasses(other));
     expect(plans.map((each) => each.kind)).toStrictEqual(plans.map(() => 'done'));
@@ -221,6 +258,7 @@ describe(`the signs that code finds: unit tests generated from this BDD descript
     expect(await twoPasses([], ['claim/green-7'])).toStrictEqual([[], []]);
     expect(await twoPasses(['claim/green-7'], undefined, true)).toStrictEqual([[], []]);
     expect(await twoPasses(['claim/job-heal', 'claim/green-70'])).toStrictEqual([[], []]);
+    expect(await twoPasses(['claim/review-7'])).toStrictEqual([[], []]);
   });
 
   it('[HSG-13] one gate on 3 issues is a hit, on 2 none, three times on one issue none, and the gate none is none (valid, invalid)', async () => {

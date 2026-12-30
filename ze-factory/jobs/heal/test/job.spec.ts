@@ -3,6 +3,7 @@ import { err, ok, panic, run } from '@better-effect/kernel';
 import { cancellation } from '@better-effect/kernel/internal';
 import { DAY_MS, HOUR_MS, StateError } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
+import { SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { healJob } from '../src/job.ts';
 import { SESSION_GAP, fileOf, hoursAgo, rig, said, sentOf, trace, traces } from './support/rig.ts';
 import type { Item, Rig } from './support/rig.ts';
@@ -85,6 +86,7 @@ describe('the job heal: unit tests generated from this BDD description: Given th
       hits: [{ issue: 7, title: 'Issue 7', stage: 'green', signs: [{ sign: 'too-many-runs' }] }],
     });
     expect(file.hits).toHaveLength(1);
+    expect(Date.parse(file.at)).toBe(SAMPLE_TIME);
     expect(healJob.model).toStrictEqual({ phrase: 'heal the process' });
   });
 
@@ -117,7 +119,7 @@ describe('the job heal: unit tests generated from this BDD description: Given th
   it('[HJP-05] comments that cannot be read leave the other issues, the summary counts one not read and the old facts stay (exceptional)', async () => {
     const r = rig({ items: [{ number: 7 }, { number: 8 }] });
     r.tracker.failNext('comments', 'outage');
-    expect(await summaryOf(r)).toContain('2 issues, 1 read');
+    expect(await summaryOf(r)).toBe('2 issues, 1 read, 0 with a sign, 0 sent, 1 not read');
     const kept = rig({ items: [{ number: 7, labels: TWO }] });
     await kept.completedPass();
     kept.touch(7, TWO);
@@ -152,7 +154,9 @@ describe('the job heal: unit tests generated from this BDD description: Given th
     await old.clock.advance(SESSION_GAP);
     old.touch(7);
     old.tracker.failNext('comments', 'outage');
-    expect(sentOf((await old.pass()).plan)).toStrictEqual([7]);
+    const { plan: again } = await old.pass();
+    expect(sentOf(again)).toStrictEqual([7]);
+    expect(fileOf(again).notRead).toBe(1);
   });
 
   it('[HJP-06] a board that cannot be read fails the pass and keeps the store (exceptional)', async () => {
@@ -203,11 +207,13 @@ describe('the job heal: unit tests generated from this BDD description: Given th
         { number: 7 },
         { number: 8, updatedAt: null },
         { number: 9, updatedAt: hoursAgo(8 * 24) },
+        { number: 10, updatedAt: hoursAgo(7 * 24 - 1) },
+        { number: 11, labels: ['kind:bug'] },
       ],
     });
     await r.pass();
     await r.pass();
-    expect(readsOf(r).toSorted((a, b) => a - b)).toStrictEqual([7, 8, 8]);
+    expect(readsOf(r).toSorted((a, b) => a - b)).toStrictEqual([7, 8, 8, 10]);
     r.touch(7);
     await r.pass();
     expect(readsOf(r).filter((number) => number === 7)).toHaveLength(2);
@@ -249,6 +255,13 @@ describe('the job heal: unit tests generated from this BDD description: Given th
     expect((await r.completedPass()).kind).toBe('done');
     await r.clock.advance(7 * DAY);
     expect(fileOf(await r.completedPass()).weekly).toBe(true);
+    const busy = rig({ items: [{ number: 7 }], options: { weeklyPart: true } });
+    await busy.completedPass();
+    await busy.clock.advance(6 * DAY);
+    busy.add(7, traces(6, { hours: -6 * 24 + 1 }));
+    expect(fileOf(await busy.completedPass()).weekly).toBe(false);
+    await busy.clock.advance(DAY);
+    expect(fileOf(await busy.completedPass()).weekly).toBe(true);
   });
 
   it('[HJP-14] with the option off and no hit no session starts after 7 and after 30 days (invalid)', async () => {
@@ -260,6 +273,9 @@ describe('the job heal: unit tests generated from this BDD description: Given th
       await r.clock.advance(23 * DAY);
       expect((await r.completedPass()).kind).toBe('done');
     }
+    const stored = { version: 1, facts: {}, read: {}, sent: null, loneRefs: [], sessionAt: null };
+    const was = rig({ stored: { ...stored, weeklyAt: 0 } });
+    expect((await was.completedPass()).kind).toBe('done');
   });
 
   it('[HJP-15] a gate over the limit with no issue hit starts one session (valid)', async () => {
