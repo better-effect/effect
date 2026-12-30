@@ -15,10 +15,20 @@ export interface TestAssertionError extends Error {
   readonly operator: 'assertOk' | 'assertFailure';
 }
 
-class AssertionError extends NamedError('AssertionError') {}
+type Asserted = Pick<TestAssertionError, 'actual' | 'expected' | 'operator'>;
+
+const RESULT_KINDS: ReadonlySet<unknown> = new Set(['ok', 'failure', 'defect', 'aborted']);
 
 function read(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function isResult(value: unknown): value is Result<unknown, unknown> {
+  return RESULT_KINDS.has(read(value, 'kind'));
+}
+
+function causeIn(actual: unknown): unknown {
+  return isResult(actual) && actual.kind !== 'ok' ? causeOf(actual) : undefined;
 }
 
 function jsonOf(value: unknown): unknown {
@@ -49,7 +59,16 @@ function describeFailure(error: unknown): string {
   return text === '' || text === tag ? tag : `${tag}: ${text}`;
 }
 
+function describeOther(value: unknown): string {
+  if (typeof read(value, 'then') === 'function') {
+    return 'expected a result but got a promise. Fix: await the promise first';
+  }
+  const received = typeof value === 'function' ? 'a function' : describeValue(value);
+  return `expected a result but got ${received}. Fix: pass the outcome of await run(op, deps)`;
+}
+
 function describeOutcome(outcome: Result<unknown, unknown>): string {
+  if (!isResult(outcome)) return describeOther(outcome);
   switch (outcome.kind) {
     case 'ok':
       return `expected a failure but the outcome is ok with value ${describeValue(outcome.value)}`;
@@ -64,14 +83,36 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
   }
 }
 
+class AssertionError
+  extends NamedError('AssertionError')<{ readonly message: string; readonly cause: unknown }>
+  implements TestAssertionError
+{
+  readonly actual: unknown;
+  readonly expected: unknown;
+  readonly operator: TestAssertionError['operator'];
+
+  constructor(message: string, asserted: Asserted) {
+    super({ message, cause: causeIn(asserted.actual) });
+    this.actual = asserted.actual;
+    this.expected = asserted.expected;
+    this.operator = asserted.operator;
+  }
+}
+
 /**
  * Gives the value of a successful outcome, and throws an assertion error for any other outcome.
  *
  * @see https://better-effect.dev/api/test/assertOk
  */
 export function assertOk<A, E>(outcome: Result<A, E>): A {
-  if (outcome.kind === 'ok') return outcome.value;
-  return panic(new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }));
+  if (isResult(outcome) && outcome.kind === 'ok') return outcome.value;
+  return panic(
+    new AssertionError(describeOutcome(outcome), {
+      actual: outcome,
+      expected: { kind: 'ok' },
+      operator: 'assertOk',
+    }),
+  );
 }
 
 function isTagged<E, T extends NameOf<E>>(
@@ -90,25 +131,26 @@ export function assertFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly name: T }> {
-  if (outcome.kind !== 'failure') {
-    const cause = outcome.kind === 'ok' ? undefined : causeOf(outcome);
-    return panic(new AssertionError({ message: describeOutcome(outcome), cause }));
+  const asserted: Asserted = {
+    actual: outcome,
+    expected: { kind: 'failure', error: { name: tag } },
+    operator: 'assertFailure',
+  };
+  if (!isResult(outcome) || outcome.kind !== 'failure') {
+    return panic(new AssertionError(describeOutcome(outcome), asserted));
   }
-  const actual = read(outcome.error, 'name');
-  if (actual === undefined) {
+  const name = read(outcome.error, 'name');
+  if (name === undefined) {
     return panic(
-      new AssertionError({
-        message: `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
-        cause: outcome.error,
-      }),
+      new AssertionError(
+        `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
+        asserted,
+      ),
     );
   }
   if (!isTagged(outcome.error, tag)) {
     return panic(
-      new AssertionError({
-        message: `expected failure ${tag} but got ${describeValue(actual)}`,
-        cause: outcome.error,
-      }),
+      new AssertionError(`expected failure ${tag} but got ${describeValue(name)}`, asserted),
     );
   }
   return outcome.error;
