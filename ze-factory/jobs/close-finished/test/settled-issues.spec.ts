@@ -224,6 +224,7 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       '- Closing this issue\n\n  Who may close this? Only the owner.',
       'Can we close this?\n  Who can close it? Only the owner.',
       '## Closing\n\nThe owner&#39;s decision.',
+      '## Closing\n\nThe owner&#x2019;s decision.',
       'It wonʼt close now.',
       'It won´t close now.',
       "It won\\'t close now.",
