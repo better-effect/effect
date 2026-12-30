@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T015509Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G19 batch of the research: the last 5 pairs (705, 775, 776, 833, 836) are read, so no pair of G19 is pending. 705 is gone on main. Posts the cumulative G19 progress and table batch 58. No repository change. Left: DL-409 decisions and issues of G19, then G02.",
+  "verification": "Read on main ec58ea476e87f1167ff0f43413d92b17624c9380: proposal-edit.ts, run-report sections.ts and stats.ts, pick categories.ts, pick-markers.ts, verdicts.ts. The index spans of 705 at 322abd1 were read from inputs/test-runs/r2-1-research-2812-read.spec.ts.log, a temporary spec that fails on purpose to print them and is not committed. Earlier findings come from comment 8206406715 and the table from 8206407084. No repository file changed.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g19-progress.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-58.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "guess",
+        "file": "ai-sdlc/responsibilities/green/implement-a-change.md",
+        "missing": "no request reads a file at an older commit; a temporary spec that runs git show was used, and the log of a passing spec holds no console output"
+      }
+    ]
+  }
+}
