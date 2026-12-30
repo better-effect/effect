@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/core';
 import { all, op, panic } from '@better-effect/core';
 import { lintSources } from './lint.ts';
+import type { LintLibrary } from './lint.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset, ProjectInfo } from '../types.ts';
 
@@ -14,7 +15,7 @@ export interface LaneContext {
   readonly project: ProjectInfo;
   readonly ports: Ports;
   readonly presets: readonly CheckPreset[];
-  readonly airlockFolder: string | undefined;
+  readonly airlockFolder: LintLibrary | undefined;
 }
 
 export interface LaneOutcome {
