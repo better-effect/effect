@@ -7,3 +7,4 @@ export type { FakeIdsOptions } from './fake-ids.ts';
 export { fakeRandom } from './fake-random.ts';
 export type { FakeRandomOptions } from './fake-random.ts';
 export { assertFailure, assertOk } from './expect.ts';
+export type { TestAssertionError } from './expect.ts';
