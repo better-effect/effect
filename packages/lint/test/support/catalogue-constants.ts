@@ -202,6 +202,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-hand-rolled-cache': 'D1 DL-34',
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
+  'no-generic-airlock': '#2700',
   'no-unchecked-path': 'D1 DL-247 and #1402',
   'no-ok-flag-union': 'D1 DL-62 and #2702',
 };
@@ -230,6 +231,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-weakmap-side-table',
   'airlock-needs-library-call',
   'no-io-outside-op',
+  'no-generic-airlock',
   'no-unchecked-path',
   'no-ok-flag-union',
 ];
