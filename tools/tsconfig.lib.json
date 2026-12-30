@@ -7,7 +7,7 @@
     "types": ["node"],
     "isolatedDeclarations": false
   },
-  "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
+  "include": ["config/**/*.ts", "scripts/**/*.ts", "lint-local/**/*.ts"],
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
