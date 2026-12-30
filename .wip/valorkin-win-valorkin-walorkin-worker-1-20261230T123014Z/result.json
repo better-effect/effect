@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261230T123014Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Plan round 10 answers the one critical finding of plan review round 9: #3071 moved the preset counts on main, so the four count specs get 82, 80, 80 and 80, with the rule 'one more than main at the RED commit'. presets-oxlint.spec.ts changes only its count, the conflict list names four files, and Base is 769b1a0a91. MC-01 to MC-24 are unchanged.",
+  "verification": "Read: the issue body, the verdict of plan review round 9, the plan proof of round 9, and the scratch worktree at 769b1a0a91. inputs/plan-base-check.txt has exit code 1 and lists 12 files, all changed in #3071 only. In the scratch worktree I read the four count specs: presets-members 81, presets-oxlint 79, borrowed-typescript-rules 79 (recommended 67), eval-ban-presets 79. presets-oxlint.spec.ts there already has the settleSync form. For the other listed files I searched the text that the plan names, and the planned edits still fit. inputs/changed-lint.txt has exit code 1 with 2 findings in 23 files (entry-types.ts see-link-resolves, catalogue.spec.ts no-loop-only-expect); a block of the plan covers each. No spec ran in this round. The values 82 and 80 rest on the run of the reviewer on 3476b81a3, which holds #3071: with 79 and 81 the four specs fail, with 80 and 82 the four counts pass. The mapping hash and the baseline row were right there too. User scenario: a developer upgrades a deploy CLI and keeps handlers, flags and entry point (What). The expected result of each criterion MC-01 to MC-24 is in its Then, and the spec blocks of the How section name the criteria that they cover. The new rule cases have no passing evidence yet, because GREEN does not exist.",
+  "effects": [
+    {
+      "kind": "edit-issue-body",
+      "bodyFile": "bodies/plan.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/answers.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-ready",
+      "bodyFile": "bodies/plan-ready.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "plan",
+      "to": "plan-review",
+      "row": "plan-handoff"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md"
+    ],
+    "offPath": []
+  }
+}
