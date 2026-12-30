@@ -15,7 +15,6 @@ export type RuleName =
   | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
-  | 'migrate-cli'
   | 'migrate-combinators'
   | 'migrate-concurrency'
   | 'migrate-error-handling'

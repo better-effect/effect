@@ -5,7 +5,6 @@ import { FAILURE_AND_DOC_ROWS } from './rows/enforce/failures-and-docs.ts';
 import { OP_AND_IMPORT_ROWS } from './rows/enforce/ops-and-imports.ts';
 import { OUTCOME_ROWS } from './rows/enforce/outcomes.ts';
 import { RESOURCE_ROWS } from './rows/enforce/resources.ts';
-import { CLI_ROWS } from './rows/migrate/cli.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
@@ -18,7 +17,6 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...COMPOSITION_ROWS,
   ...SOURCE_FORM_ROWS,
   ...SCHEMA_ROWS,
-  ...CLI_ROWS,
   ...OUTCOME_ROWS,
   ...RESOURCE_ROWS,
   ...FAILURE_AND_DOC_ROWS,

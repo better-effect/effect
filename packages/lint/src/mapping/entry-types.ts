@@ -25,8 +25,7 @@ export type RuleID =
   | 'migrate-resources'
   | 'migrate-logging'
   | 'migrate-option'
-  | 'migrate-schema'
-  | 'migrate-cli';
+  | 'migrate-schema';
 
 /**
  * The id of the migration group that a mapping entry belongs to.
