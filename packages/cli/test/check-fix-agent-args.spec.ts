@@ -13,7 +13,7 @@ import {
   makeProject,
   projectInfo,
   readFileText,
-  realPorts,
+  quietTscPorts,
 } from './support/project.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -79,14 +79,14 @@ async function runAgent(
   dir: string,
   args: readonly string[],
   hooks: CheckAgentHooks,
-  ports = realPorts,
+  ports = quietTscPorts,
 ) {
   return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const withoutMember = (member: 'realpath' | 'link'): Ports => ({
-  ...realPorts,
-  fs: { ...realPorts.fs, [member]: undefined },
+  ...quietTscPorts,
+  fs: { ...quietTscPorts.fs, [member]: undefined },
 });
 
 const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
@@ -124,7 +124,7 @@ async function expectNoCheckRan(args: readonly string[]): Promise<void> {
     rename: refuse('rename'),
     remove: refuse('remove'),
   };
-  const outcome = await runAgent(dir, args, {}, { ...realPorts, fs });
+  const outcome = await runAgent(dir, args, {}, { ...quietTscPorts, fs });
   expect(outcome.exitCode).toBe(2);
   expect(calls).toStrictEqual([]);
 }

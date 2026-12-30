@@ -167,4 +167,49 @@ describe('repair', () => {
     ]);
     expect(parseTscOutput('')).toStrictEqual([]);
   });
+
+  it('[RDIAG-01] a quoted header in the message starts no second diagnostic', () => {
+    const message = `Type '"different"' is not assignable to type '"file.ts(1,7): error TS1234: nested"'.`;
+    const text = `src/a (copy).ts(1,14): error TS2322: ${message}\r\n  detail\r\n`;
+
+    expect(parseTscOutput(text)).toStrictEqual([
+      {
+        file: 'src/a (copy).ts',
+        line: 1,
+        column: 14,
+        code: 2322,
+        message: `${message}\ndetail`,
+      },
+    ]);
+  });
+
+  it('[RDIAG-02] an indented quoted header stays in the open diagnostic', () => {
+    const quoted =
+      "Type 'different' is not assignable to type 'file.ts(1,7): error TS1234: nested'.";
+    const forms = [
+      ['  ', '\n'],
+      ['\t', '\n'],
+      ['  ', '\r\n'],
+      ['\t', '\r\n'],
+    ] as const;
+    const read = forms.map(([indent, end]) =>
+      parseTscOutput(
+        [
+          'src/a.ts(3,14): error TS2322: Types differ.',
+          `${indent}${quoted}`,
+          'src/b.ts(4,8): error TS2345: Second.',
+        ].join(end),
+      ),
+    );
+    const first = {
+      file: 'src/a.ts',
+      line: 3,
+      column: 14,
+      code: 2322,
+      message: `Types differ.\n${quoted}`,
+    };
+    const second = { file: 'src/b.ts', line: 4, column: 8, code: 2345, message: 'Second.' };
+
+    expect(read).toStrictEqual(forms.map(() => [first, second]));
+  });
 });
