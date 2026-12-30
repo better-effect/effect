@@ -2,7 +2,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { JobFault, JobPass, JobPassPorts, JobPlugin } from '@better-effect/zf-job-contract';
 import { attempt, isoOf } from '@better-effect/zf-model';
-import type { TrackerError } from '@better-effect/zf-model';
 import { mayOf } from '@better-effect/zf-ports';
 import type { CiRunsPort, MergeGroupRun } from '@better-effect/zf-ports';
 import { RUNS_READ_MS, countedRunsOf, sharedCausesOf } from './cause-count.ts';
@@ -111,8 +110,8 @@ function readRuns(
 function causesOf(
   ports: JobPassPorts,
   counted: readonly Counted[],
-): Op<readonly string[], TrackerError> {
-  return op<{ errors: TrackerError }>('main-care-count')(async (ctx) => {
+): Op<readonly string[], JobFault> {
+  return op<{ errors: JobFault }>('main-care-count')(async (ctx) => {
     if (counted.length === 0) return [];
     const rows = await ctx.use(causeRows(ports));
     const keys = [

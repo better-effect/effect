@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sayOnce } from '@better-effect/zf-job-contract';
-import type { JobPassPorts } from '@better-effect/zf-job-contract';
-import { attempt, isoOf } from '@better-effect/zf-model';
+import type { JobFault, JobPassPorts } from '@better-effect/zf-job-contract';
+import { isoOf } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { LabelledIssue } from '@better-effect/zf-ports';
 import { CAUSE_WINDOW_MS } from './cause-count.ts';
@@ -145,11 +145,9 @@ function criteriaOf({ main }: SharedCause): readonly string[] {
   ];
 }
 
-function relatedOf(ports: IssuePorts, key: NotedKey): Op<readonly number[]> {
-  return op('main-care-related')(async (ctx) => {
-    const read = await ctx.use(attempt(ports.board(ports.clock.now())));
-    if (read.kind !== 'ok') return [];
-    const { issues } = read.value.board;
+function relatedOf(ports: IssuePorts, key: NotedKey): Op<readonly number[], JobFault> {
+  return op<{ errors: JobFault }>('main-care-related')(async (ctx) => {
+    const { issues } = (await ctx.use(ports.board(ports.clock.now()))).board;
     const found = [
       ...issues.filter(({ title }) => namesTerm(title, key)),
       ...issues.filter(({ title, body }) => holdsWord(`${title}\n${body}`, key.spec)),
@@ -209,8 +207,8 @@ function mainLineKey(
   return own.includes(main) ? main : (own[0] ?? main);
 }
 
-export function fileCause(ports: IssuePorts, cause: SharedCause): Op<Filed, TrackerError> {
-  return op<{ errors: TrackerError }>('main-care-cause')(async (ctx): Promise<Filed> => {
+export function fileCause(ports: IssuePorts, cause: SharedCause): Op<Filed, JobFault> {
+  return op<{ errors: JobFault }>('main-care-cause')(async (ctx): Promise<Filed> => {
     if (!ports.setup.may(RIGHT)) return { kind: 'off' };
     const rows = await ctx.use(causeRows(ports));
     const open = await ctx.use(openIssueOf(ports, rows, cause.keys));

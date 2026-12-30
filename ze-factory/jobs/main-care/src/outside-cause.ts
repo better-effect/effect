@@ -16,7 +16,7 @@ export function isOutsidePull(
   { files, checks }: PullFacts,
 ): boolean {
   if (keys.length === 0 || files === undefined || files.length === 0) return false;
-  if (!checks.every((check) => checkStateOf(check) === 'success')) return false;
+  if (checks.some((check) => ['failure', 'pending'].includes(checkStateOf(check)))) return false;
   return keys.every(
     ({ paths }) =>
       paths.length > 0 && !paths.some((named) => files.some((file) => samePath(named, file))),
