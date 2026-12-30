@@ -36,6 +36,8 @@ const BEHAVIOURS = {
   'NC-22': 'a doc block above a destructured public name is allowed',
   'NC-23': '[regression] a doc block above a default export is allowed, with or without a name',
   'NC-24': '[regression] a doc block above a destructured name that is not public is reported',
+  'NC-5320-1': '[regression] a banned @param is reported before a missing @mirrors target',
+  'NC-5320-2': '[regression] a long summary is reported before a missing @mirrors target',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -315,6 +317,11 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-18', lines(`/** ${MIRRORS} */`, 'function helper() {}'), [notPublic(1, 1)]),
   reported('NC-18', lines(`/** One. Two. ${MIRRORS} */`, RUN), [shape(MANY_SENTENCES)]),
   reported('NC-18', lines('/** @mirrorsx node:fs */', RUN), [shape(NO_SUMMARY)]),
+
+  reported('NC-5320-1', lines('/** @mirrors @param x The value. */', RUN), [
+    shape(tagNotAllowed('param')),
+  ]),
+  reported('NC-5320-2', lines('/** One. Two. @mirrors */', RUN), [shape(MANY_SENTENCES)]),
 
   ...['export const { run: hidden } = { run: 1 };', 'const { a: [hidden] } = { a: [1] };'].map(
     (code) => reported('NC-24', lines(DOC, code), [notPublic(1, 1)], { output: code }),

@@ -15,7 +15,6 @@ export type RuleName =
   | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
-  | 'migrate-cli'
   | 'migrate-combinators'
   | 'migrate-concurrency'
   | 'migrate-error-handling'
@@ -50,6 +49,7 @@ export type RuleName =
   | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-airlock'
   | 'no-generic-error'
   | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
@@ -59,6 +59,7 @@ export type RuleName =
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
+  | 'no-manual-cause'
   | 'no-manual-release'
   | 'no-mixed-breakers'
   | 'no-mixed-rate-limiters'
@@ -76,6 +77,7 @@ export type RuleName =
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'no-settled-as-catch'
   | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
@@ -150,6 +152,10 @@ export interface RuleOptions {
     readonly airlockModules?: readonly string[];
   };
   'fallible-returns-result': {
+    readonly airlockDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
+  'no-generic-airlock': {
     readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };

@@ -5,8 +5,8 @@ import { CheckFailed, StateError } from '@better-effect/zf-model';
 import type { Answer, JobName } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../src/session-kit.ts';
-import { ensureSlots, retryStart } from '../src/sessions.ts';
-import { startSession } from '../src/session-start.ts';
+import { ensureSlots } from '../src/sessions.ts';
+import { retryStart, startSession } from '../src/session-start.ts';
 import type { SlotOwner, SlotPlan } from '../src/slots.ts';
 import {
   sampleAnswer,
@@ -714,7 +714,9 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       'watch cannot start',
     );
   });
+});
 
+describe('sessions: a slot whose terminal, session or start is not as expected', () => {
   it('[ADSE-39] a terminal whose foreground is not a shell gets no typed line and the slot is not started', async () => {
     const rig = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     rig.core.setForeground(FIRST, ['vim']);

@@ -23,7 +23,8 @@ describe('core/scope', () => {
   }
 
   for (const value of [0, -1, Number.NaN, Number.NEGATIVE_INFINITY, '100']) {
-    it(`[DL-17] an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
+    const regression = value === Number.NEGATIVE_INFINITY ? '[regression] ' : '';
+    it(`[DL-17] ${regression}an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
       expect(() => {
         Reflect.apply(scope, undefined, [async () => Promise.resolve(1), { abandonAfter: value }]);
       }).toThrow(RangeError);

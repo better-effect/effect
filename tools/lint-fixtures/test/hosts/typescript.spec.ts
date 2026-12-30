@@ -1,6 +1,25 @@
-import { beforeAll, describe, it } from '@rstest/core';
-import { HOSTS, expectRowReported, loadRuns } from './expectations.ts';
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import { ESLint } from 'eslint';
+import { HOSTS, expectRowReported, fixturesRoot, loadRuns, repoRoot } from './expectations.ts';
 import type { HostRow } from './expectations.ts';
+
+const STRICT_BOOLEAN_RULE = '@typescript-eslint/strict-boolean-expressions';
+const TYPED_LINT_TIMEOUT_MS = 180_000;
+const NULLABLE_BOOLEAN_SOURCE = [
+  "export const ready = (flag: boolean | undefined): string => (flag ? 'yes' : 'no');",
+  '',
+  'export function volume(options: { readonly quiet?: boolean }): string {',
+  "  if (options.quiet) return 'quiet';",
+  "  return 'loud';",
+  '}',
+  '',
+  'export function answer(flag: boolean | null): string {',
+  "  if (flag) return 'yes';",
+  "  return 'no';",
+  '}',
+  '',
+].join('\n');
 
 const ROWS: readonly HostRow[] = [
   {
@@ -125,7 +144,7 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-20',
     file: 'strict-boolean-nullable.ts',
-    title: 'a nullable boolean used as a condition is reported by eslint',
+    title: '[regression] a nullable string used as a condition is reported by eslint',
     owner: 'eslint',
     rules: { eslint: '@typescript-eslint/strict-boolean-expressions' },
   },
@@ -211,4 +230,19 @@ describe('lint hosts', () => {
       expectRowReported(row);
     });
   }
+
+  it(
+    '[LH-4589-1] the root config accepts a condition that is a boolean or undefined, or a boolean or null',
+    async () => {
+      const eslint = new ESLint({
+        cwd: repoRoot,
+        ruleFilter: ({ ruleId }) => ruleId === STRICT_BOOLEAN_RULE,
+      });
+      const results = await eslint.lintText(NULLABLE_BOOLEAN_SOURCE, {
+        filePath: path.join(repoRoot, fixturesRoot, 'clean/explicit-conditions.ts'),
+      });
+      expect(results.flatMap((result) => result.messages)).toStrictEqual([]);
+    },
+    TYPED_LINT_TIMEOUT_MS,
+  );
 });

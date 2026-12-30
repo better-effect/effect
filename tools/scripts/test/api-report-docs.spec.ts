@@ -16,12 +16,12 @@ import {
   reportOf,
   reported,
   useApiReportSandbox,
-  write,
 } from './support/api-report-fixtures.ts';
 import {
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
+  writeTree,
 } from '@better-effect/tools-test-support/isolated-git';
 
 const DOCUMENTED_FUNCTION =
@@ -443,7 +443,7 @@ describe('api-report judges a package by its listed public exports (DL-268)', ()
     fixtureGit(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'], environment);
     await reportOf(root, 'demo', 'write');
     expect(read(root, REPORT)).toContain('inc');
-    write(root, {
+    writeTree(root, {
       [SOURCE]: 'export function inc(value: number): number { return value + 1; }\n',
     });
     return root;

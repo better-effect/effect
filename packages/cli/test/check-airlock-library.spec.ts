@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
@@ -19,6 +19,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -54,6 +55,15 @@ const SLEEPS =
 
 const TEMPLATE_RULE = 'be/airlock-differs-from-template';
 
+const FIXED_SLEEPS = SLEEPS.replace("'5 seconds'", '5_000');
+
+const RESULT_RULE = '@better-effect/fallible-returns-result';
+
+const READS_COUNT = 'function readCount(): number { return 1; }\n';
+
+const COUNT_MESSAGE =
+  'The function `readCount` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `readCount`';
+
 describe('checks for an airlock library', () => {
   it(
     '[CAL-01] [regression] strict lint reports app airlocks and accepts library airlocks',
@@ -88,7 +98,10 @@ describe('checks for an airlock library', () => {
         '/p/libs/airlocks/src/http.ts': 'export const classify = () => "ready";',
       },
     });
-    await expect(valueOfOp(checkAirlocks(PROJECT, world.ports))).resolves.toHaveLength(1);
+    const findings = await valueOfOp(checkAirlocks(PROJECT, world.ports));
+    expect(findings.map(({ rule, file }) => ({ rule, file }))).toStrictEqual([
+      { rule: 'CK-06', file: 'libs/airlocks/src/http.ts' },
+    ]);
   });
 
   it('[CAL-03] [regression] duplicate scanning includes the library folder', async () => {
@@ -97,10 +110,16 @@ describe('checks for an airlock library', () => {
         '/p/nx.json': '{}',
         '/p/libs/airlocks/src/http.ts': 'export const classify = () => "ready";',
         '/p/.be-jscpd/jscpd-report.json': '{"duplicates":[]}',
+        '/p/src/main.ts': 'export const main = true;',
       },
     });
     await valueOfOp(checkDuplicates(PROJECT, world.ports));
-    expect(world.execCalls[0]?.args).toContain('libs/airlocks');
+    expect(world.execCalls).toHaveLength(1);
+    const args = world.execCalls[0]?.args ?? [];
+    expect(args).toContain('libs/airlocks');
+    for (const directory of ['src', 'libs/airlocks']) {
+      expect(args.filter((word) => word === directory)).toStrictEqual([directory]);
+    }
   });
 
   it('[CAL-308-1] [regression] a single app retains the root duplicate scan arguments', async () => {
@@ -239,4 +258,94 @@ describe('checks for an airlock library', () => {
       );
     }
   });
+
+  it(
+    '[CAL-4722-1] strict lint requires a Result return type in a library airlock file',
+    async () => {
+      const dir = await makeProject({
+        ...LIBRARY_BASE,
+        [LIBRARY_OWN]: READS_COUNT,
+        'src/own.ts': READS_COUNT,
+      });
+      const result = await valueOfOp(
+        check(await projectInfo(dir), { strict: true, json: false, duplicates: false }, realPorts),
+      );
+      expect(result.presets).toStrictEqual(['strict']);
+      expect(
+        result.findings
+          .filter((finding) => finding.rule === RESULT_RULE)
+          .map(({ file, message }) => ({ file, message })),
+      ).toStrictEqual([{ file: LIBRARY_OWN, message: COUNT_MESSAGE }]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CAL-4722-2] check --fix --yes holds a generated airlock reached through a root airlocks link',
+    async () => {
+      const held = OLD_VERSION_LINE + SLEEPS;
+      const dir = await makeProject({
+        ...LIBRARY_BASE,
+        'package.json': '{"name":"@acme/root","workspaces":["libs/*"]}',
+        'libs/airlocks/package.json': '{"name":"@acme/airlocks"}',
+        [LIBRARY_UNKNOWN]: held,
+        'legacy/unknown.ts': held,
+        'legacy-other/unknown.ts': held,
+        'legacy/own.ts': SLEEPS,
+      });
+      await symlink(join(dir, 'legacy'), join(dir, 'airlocks'));
+      const outcome = await valueOfOp(
+        runCheckCommand(['--fix', '--yes'], await projectInfo(dir), realPorts),
+      );
+      expect(await readFileText(dir, LIBRARY_UNKNOWN)).toBe(held);
+      expect(await readFileText(dir, 'legacy-other/unknown.ts')).toBe(
+        OLD_VERSION_LINE + FIXED_SLEEPS,
+      );
+      expect(await readFileText(dir, 'legacy/own.ts')).toBe(FIXED_SLEEPS);
+      expect(await readFileText(dir, 'legacy/unknown.ts')).toBe(held);
+      expect(
+        outcome.lines.filter((line) => line.startsWith('check --fix: legacy/unknown.ts (')),
+      ).toStrictEqual([
+        'check --fix: legacy/unknown.ts (lint): a generated airlock is your file, so this edit was not applied. Make the edit by hand, or delete its version line to allow fixes.',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CAL-4722-3] [regression] a single app keeps its airlock findings and held fix lines',
+    async () => {
+      const held = OLD_VERSION_LINE + SLEEPS;
+      const dir = await makeProject({
+        'package.json': '{"name":"fixture"}',
+        'tsconfig.json': PLAIN_TSCONFIG,
+        'src/airlocks/own.ts': READS_COUNT,
+        [LIBRARY_OWN]: READS_COUNT,
+      });
+      const project = await projectInfo(dir);
+      const result = await valueOfOp(
+        check(project, { strict: true, json: false, duplicates: false }, realPorts),
+      );
+      expect(
+        result.findings
+          .filter((finding) => finding.rule === RESULT_RULE)
+          .map(({ file, message }) => ({ file, message })),
+      ).toStrictEqual([{ file: 'src/airlocks/own.ts', message: COUNT_MESSAGE }]);
+      await writeTree(dir, { 'airlocks/unknown.ts': held });
+      const outcome = await valueOfOp(runCheckCommand(['--fix', '--yes'], project, realPorts));
+      expect(
+        await Promise.all(
+          ['airlocks/unknown.ts', 'src/airlocks/own.ts', LIBRARY_OWN].map(async (file) =>
+            readFileText(dir, file),
+          ),
+        ),
+      ).toStrictEqual([held, READS_COUNT, READS_COUNT]);
+      expect(
+        outcome.lines.filter((line) => line.startsWith('check --fix: airlocks/unknown.ts (')),
+      ).toStrictEqual([
+        'check --fix: airlocks/unknown.ts (lint): a generated airlock is your file, so this edit was not applied. Make the edit by hand, or delete its version line to allow fixes.',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

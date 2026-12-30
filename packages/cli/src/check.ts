@@ -3,7 +3,7 @@ import type { Op, Result } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
-import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
+import { AIRLOCK_DIR, PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkAirlockTemplates, holdAirlocks } from './check/airlock-templates.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
@@ -36,11 +36,10 @@ import {
   agentNameOf,
   dogfoodLine,
   runFixSteps,
-  scopeFixes,
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
 import { airlockPlacementOf } from './init/placement.ts';
@@ -493,6 +492,9 @@ const applyFixes = (
       collected,
       await realAirlocksDir(project.cwd, placement.folder, ports),
       placement.moduleFolder,
+      placement.folder === AIRLOCK_DIR
+        ? undefined
+        : await realAirlocksDir(project.cwd, AIRLOCK_DIR, ports),
     );
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);

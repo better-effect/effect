@@ -7,7 +7,8 @@ import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { DEFAULT_TUNING, gitExtrasOf } from '@better-effect/zf-model';
 import { PricingError } from '@better-effect/zf-pricing';
 import { fakeExec, fakeTracker, sampleConfig, samplePlan } from '@better-effect/zf-testkit';
-import { dailyChecksFor, gitMakerOf, retentionOf } from '../src/main-wiring.ts';
+import { gitMakerOf } from '../src/git-wiring.ts';
+import { dailyChecksFor, retentionOf } from '../src/main-wiring.ts';
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 const SHA = 'a'.repeat(40);

@@ -8,13 +8,14 @@ import type {
   WorkspaceGraph,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const KERNEL_PACKAGE = '@better-effect/kernel';
+const SCHEMA_PACKAGE = '@better-effect/schema';
 const WORKSPACE_RANGE = 'workspace:*';
 const MANIFEST_SECTIONS: readonly string[] = [
   'dependencies',
@@ -28,8 +29,8 @@ function field(value: unknown, key: string): unknown {
 }
 
 async function readJSON(file: string): Promise<unknown> {
-  const text = valueOf(await readText(path.join(ROOT, file), file));
-  return valueOf(await parseJson(text, file));
+  const text = assertOk(await readText(path.join(ROOT, file), file));
+  return assertOk(await parseJson(text, file));
 }
 
 function tagsOf(value: unknown): readonly string[] {
@@ -67,7 +68,7 @@ async function loadProjects(): Promise<void> {
 
 beforeAll(async () => {
   await loadProjects();
-  RULES.push(...valueOf(parseRules(await readJSON('tools/scripts/boundaries.json'))));
+  RULES.push(...assertOk(parseRules(await readJSON('tools/scripts/boundaries.json'))));
 });
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
@@ -213,5 +214,23 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(await kernelEntries('packages/wire/package.json')).toStrictEqual(
       KERNEL_AS_LIBRARY_DEPENDENCY,
     );
+  });
+
+  it('[BK-12] [regression] config may depend on schema @DL-433', () => {
+    expect(refusedOf([['config', 'schema']])).toStrictEqual([]);
+  });
+
+  it('[BK-13] [regression] config is the only package project whose manifest names schema @DL-433', async () => {
+    const packages = [...PROJECTS.values()].filter(({ tags }) => tags.includes('type:package'));
+    const naming = await Promise.all(
+      packages.map(async ({ name, root }) => {
+        const manifest = await readJSON(`${root}/package.json`);
+        const named = MANIFEST_SECTIONS.some(
+          (section) => field(field(manifest, section), SCHEMA_PACKAGE) !== undefined,
+        );
+        return named ? [name] : [];
+      }),
+    );
+    expect(naming.flat()).toStrictEqual(['config']);
   });
 });

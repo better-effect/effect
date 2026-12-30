@@ -11,7 +11,7 @@ import {
   scan,
 } from '../../../packages/tools/banned-words/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/results';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   BANNED_ARGS,
   BANNED_LOCATIONS,
@@ -57,7 +57,7 @@ async function thrownCode(root: string): Promise<unknown> {
 
 describe('banned-words', () => {
   it('[BW-spec-folder] the recipe specs folder is scanned and neighboring spec folders are skipped', () => {
-    const found = valueOf(
+    const found = assertOk(
       scan({
         ...BANNED_LOCATIONS,
         root: workspace({
@@ -68,14 +68,14 @@ describe('banned-words', () => {
     expect(found.map((finding) => [finding.file, finding.line, finding.word])).toStrictEqual([
       ['docs/specs/api-sources/recipe-x.d.ts', 1, 'adapter'],
     ]);
-    const other = valueOf(
+    const other = assertOk(
       scan({
         ...BANNED_LOCATIONS,
         root: workspace({ 'docs/specs/other/recipe-x.d.ts': 'export type Adapter = number;\n' }),
       }),
     );
     expect(other).toStrictEqual([]);
-    const clean = valueOf(
+    const clean = assertOk(
       scan({
         ...BANNED_LOCATIONS,
         root: workspace({
@@ -158,7 +158,7 @@ describe('banned-words', () => {
     const root = workspace({
       'docs/migration/case.md': 'one ADAPTER\ntwo Adapter\nthree adapter\n',
     });
-    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root }));
+    const findings = assertOk(scan({ ...BANNED_LOCATIONS, root }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([1, 2, 3]);
     expect(findings.every((finding) => finding.word === 'adapter')).toBe(true);
   });
@@ -169,7 +169,7 @@ describe('banned-words', () => {
     });
     const result = await run(root);
     expect(result.code).toBe(0);
-    expect(valueOf(scan({ ...BANNED_LOCATIONS, root }))).toStrictEqual([]);
+    expect(assertOk(scan({ ...BANNED_LOCATIONS, root }))).toStrictEqual([]);
   });
 
   it('[BW-08] a third-party package name is allowed (exception)', () => {
@@ -181,7 +181,7 @@ describe('banned-words', () => {
         '',
       ].join('\n'),
     });
-    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root }));
+    const findings = assertOk(scan({ ...BANNED_LOCATIONS, root }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([3]);
   });
 
@@ -247,12 +247,12 @@ describe('banned-words', () => {
   });
 
   it('[BW-17] the repository itself passes and the check is an Nx target', async () => {
-    const project = valueOf(
+    const project = assertOk(
       await parseJson(readFileSync(path.join(REPO_ROOT, 'tools/project.json'), 'utf8'), 'tools'),
     );
     const target = field(field(project, 'targets'), 'banned-words');
     expect(field(field(target, 'options'), 'command')).toContain(TOOLS_TARGET_COMMAND);
-    const packageProject = valueOf(
+    const packageProject = assertOk(
       await parseJson(readFileSync(PACKAGE_PROJECT, 'utf8'), 'banned-words'),
     );
     const packageTarget = field(field(packageProject, 'targets'), 'run');

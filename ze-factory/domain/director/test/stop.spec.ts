@@ -33,7 +33,7 @@ import {
 import { HURRY_STEP_MS } from '../src/stop-policy.ts';
 import { breakerHolds } from '../src/breakers.ts';
 import { leaseRecord } from '@better-effect/zf-jobs';
-import type { EndLineResult } from '@better-effect/zf-jobs';
+import type { EndLineResult } from '@better-effect/zf-team-log';
 import type { EndReport, StopSignal } from '../src/steps.ts';
 import { jobSlot, leaseComment } from '@better-effect/zf-jobs/testkit';
 import { runningSlot, stopRig } from './support/stop-rig.ts';
