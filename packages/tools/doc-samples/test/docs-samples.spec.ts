@@ -69,7 +69,7 @@ const expectedFindings = (
   );
 
 describe('docs sample check: the four-kind result switch', () => {
-  it('[DS-01] a four-kind switch in a ts block is reported at its page line (invalid)', () => {
+  it('[DS-4169-1] a four-kind switch in a ts block is reported at its page line (invalid)', () => {
     expect(findingsOf({ [PAGE]: ['# Page', '', ...fenced('ts', SWITCH)] })).toEqual([
       finding(PAGE, 4, 'copied-result-switch'),
     ]);
@@ -78,7 +78,7 @@ describe('docs sample check: the four-kind result switch', () => {
     }
   });
 
-  it('[DS-02] a docs source file and a package README are read too (invalid)', () => {
+  it('[DS-4169-2] a docs source file and a package README are read too (invalid)', () => {
     expect(
       findingsOf({
         'docs/sample.ts': SWITCH,
@@ -90,7 +90,7 @@ describe('docs sample check: the four-kind result switch', () => {
     ]);
   });
 
-  it('[DS-05] three kinds and an if chain pass (valid)', () => {
+  it('[DS-4169-3] three kinds and an if chain pass (valid)', () => {
     const lines = [
       ...SWITCH.filter((line) => !line.includes("'aborted'")),
       "if (outcome.kind === 'failure') report(outcome);",
@@ -99,7 +99,7 @@ describe('docs sample check: the four-kind result switch', () => {
     expect(findingsOf({ [PAGE]: fenced('ts', lines) })).toEqual([]);
   });
 
-  it('[DS-05] a switch inside a toResponse function or arrow is still a copy (invalid)', () => {
+  it('[DS-4169-4] a switch inside a toResponse function or arrow is still a copy (invalid)', () => {
     const pages = {
       declared: fenced('ts', ['function toResponse(outcome) {', ...SWITCH, '}']),
       arrow: fenced('ts', ['const toResponse = (outcome) => {', ...SWITCH, '};']),
@@ -112,7 +112,7 @@ describe('docs sample check: the four-kind result switch', () => {
 });
 
 describe('docs sample check: the placeholder op name', () => {
-  it('[DS-03] each call form with the placeholder name is reported (invalid)', () => {
+  it('[DS-4169-5] each call form with the placeholder name is reported (invalid)', () => {
     const pages = {
       quoted: fenced('ts', ["op('name')(body);"]),
       typed: fenced('ts', ['op<Spec>("name")(body);']),
@@ -126,7 +126,7 @@ describe('docs sample check: the placeholder op name', () => {
     expect(RULE_MESSAGES['placeholder-op-name']).toContain('descriptive name');
   });
 
-  it('[DS-04] a real op name and other uses of "name" pass (valid)', () => {
+  it('[DS-4169-6] a real op name and other uses of "name" pass (valid)', () => {
     const root = fixtureRoot({
       [PAGE]: fenced('ts', [
         "op('loadUser')(body);",
@@ -141,7 +141,7 @@ describe('docs sample check: the placeholder op name', () => {
 });
 
 describe('docs sample check: what is read', () => {
-  it('[DS-06] prose, inline code, a table cell and a sh block are not samples (valid)', () => {
+  it('[DS-4169-7] prose, inline code, a table cell and a sh block are not samples (valid)', () => {
     const inline = "`op('name')` and `switch (outcome.kind)`";
     const root = fixtureRoot({
       [PAGE]: [
@@ -160,7 +160,7 @@ describe('docs sample check: what is read', () => {
     expect(checkDocSamples(root, SETTINGS.check)).toEqual({ checked: [PAGE], findings: [] });
   });
 
-  it('[DS-08] an unclosed block with incomplete code is still reported (exceptional)', () => {
+  it('[DS-4169-8] an unclosed block with incomplete code is still reported (exceptional)', () => {
     expect(findingsOf({ [PAGE]: ['```ts', "const b = traced('name', op("] })).toEqual([
       finding(PAGE, 2, 'placeholder-op-name'),
     ]);
@@ -190,7 +190,7 @@ describe('docs sample check: the command', () => {
   };
 
   it(
-    '[DS-16] [regression] a finding in a file that is not touched is a warning and the exit code is 0 (valid)',
+    '[DS-4169-9] [regression] a finding in a file that is not touched is a warning and the exit code is 0 (valid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: fenced('ts', [CALL]) }), true);
 
@@ -201,7 +201,7 @@ describe('docs sample check: the command', () => {
   );
 
   it(
-    '[DS-10] [regression] a finding is printed with its place and fix, and the exit code is 1 (invalid)',
+    '[DS-4169-10] [regression] a finding is printed with its place and fix, and the exit code is 1 (invalid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: fenced('ts', [CALL]) }));
 
@@ -217,7 +217,7 @@ describe('docs sample check: the command', () => {
   );
 
   it(
-    '[DS-10] [regression] a clean root prints the number of checked files and exits 0 (valid)',
+    '[DS-4169-11] [regression] a clean root prints the number of checked files and exits 0 (valid)',
     () => {
       const result = command(fixtureRoot({ [PAGE]: ['# Page'], 'docs/sample.ts': ['export {};'] }));
 
@@ -257,7 +257,7 @@ describe('docs sample check: the parser of each language', () => {
   const assertion = ['const value = <number>input;', CALL];
   const element = ['const view = <div>hi</div>;', CALL];
 
-  it('[DS-11] the call after typed syntax is found in each source file and tag (invalid)', () => {
+  it('[DS-4169-12] the call after typed syntax is found in each source file and tag (invalid)', () => {
     const sources = { 'docs/sample.ts': assertion, 'docs/view.tsx': element };
     const pages = {
       ts: fenced('ts', assertion),
@@ -290,7 +290,7 @@ describe('docs sample check: fences inside Markdown containers', () => {
   const quoted = ['> - outer', '>   - inner', '>'];
   const lazy = ['> - item', '> continuation', '>'];
 
-  it('[DS-12] the call is found in every container that keeps the fence (invalid)', () => {
+  it('[DS-4169-13] the call is found in every container that keeps the fence (invalid)', () => {
     const pages = {
       a: ['> ```ts', `> ${CALL}`, '> ```'],
       c: ['- item', '', '  > ```ts', `  > ${CALL}`, '  > ```'],
@@ -333,13 +333,13 @@ describe('docs sample check: fences inside Markdown containers', () => {
     expect(pageFindings(pages)).toEqual(expectedFindings(lines, 'placeholder-op-name'));
   });
 
-  it('[DS-12] page b: the switch is found in a nested quote (invalid)', () => {
+  it('[DS-4169-14] page b: the switch is found in a nested quote (invalid)', () => {
     const lines = [open, ...SWITCH, close].map((line) => `> > ${line}`);
 
     expect(findingsOf({ [PAGE]: lines })).toEqual([finding(PAGE, 2, 'copied-result-switch')]);
   });
 
-  it('[DS-12] text that a container end turns into prose gives no finding (valid)', () => {
+  it('[DS-4169-15] text that a container end turns into prose gives no finding (valid)', () => {
     const pages = {
       n: ['> ```sh', "> op('name')", '> ```'],
       o: [`> ${CALL} and switch (outcome.kind) over ok, failure, defect, aborted`],

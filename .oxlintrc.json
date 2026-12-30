@@ -480,7 +480,7 @@
             "taskMap"
           ],
           "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
-          "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+          "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
           "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -563,6 +563,17 @@
     ],
     "@better-effect/fallible-returns-result": [
       "error",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"],
+        "airlockModules": [
+          "packages/kernel/src/airlock",
+          "packages/kernel/src/airlock-sync",
+          "packages/core/src/index"
+        ]
+      }
+    ],
+    "@better-effect/no-generic-airlock": [
+      "warn",
       {
         "airlockDirs": ["tools/scripts/airlocks"],
         "airlockModules": [
@@ -1029,7 +1040,7 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
-              "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+              "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
@@ -1509,7 +1520,7 @@
                 "taskMap"
               ],
               "packages/sync/src/task-slot.ts": ["TaskSlot", "taskSlot"],
-              "packages/test/src/expect.ts": ["assertFailure", "assertOk"],
+              "packages/test/src/expect.ts": ["TestAssertionError", "assertFailure", "assertOk"],
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
