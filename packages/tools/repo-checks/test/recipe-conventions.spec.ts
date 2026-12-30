@@ -280,6 +280,7 @@ describe('the retry numbers of a recipe', () => {
         await ctx.sleep(Math.ceil(ctx.random() * Math.min(AIRLOCK_RETRY_MAX_DELAY, wait)));
       }
       let attempt = 1;
+      function again(attempt = 1): void {}
       const isFirst = attempt === 1;
       const canRetry = status === 503;
       const pause = retryAfter * 1000;
@@ -330,13 +331,13 @@ describe('the S-rules of a started area', () => {
   });
 
   it('[RTC-08] a folder or a title starts an area, and no test starts none', () => {
-    const cited = demoTest(`it('${tag('S-other-01')} third', run);`, 'shared');
+    const cited = demoTest(`it('${tag('S-demo-01')} first', run);`, 'shared');
     expect(untestedRules(DEMO_SPEC, [])).toStrictEqual([]);
     expect(idsIn(untestedRules(DEMO_SPEC, [demoTest('')]))).toStrictEqual([
       'S-demo-01',
       'S-demo-02',
     ]);
-    expect(untestedRules(DEMO_SPEC, [cited])).toStrictEqual([]);
+    expect(idsIn(untestedRules(DEMO_SPEC, [cited]))).toStrictEqual(['S-demo-02']);
   });
 
   it('[RTC-09] a skipped test, a comment and a longer number give no credit', () => {
@@ -367,8 +368,10 @@ describe('the S-rules of a started area', () => {
     const title = `${tag('S-demo-01')} ${tag('S-demo-02')} \${'row'}`;
     const table = demoTest(`it.each(rows)(\`${title}\`, run);`);
     const hidden = demoTest(`const TITLE = '[S-demo-01]'; it(TITLE, run); check('S-demo-02');`);
+    const plain = demoTest(`test('${tag('S-demo-01')} ${tag('S-demo-02')}', run);`);
     const spec = DEMO_SPEC.replaceAll('\n', '\r\n');
     expect(untestedRules(spec, [table])).toStrictEqual([]);
+    expect(untestedRules(spec, [plain])).toStrictEqual([]);
     expect(idsIn(untestedRules(spec, [hidden]))).toStrictEqual(['S-demo-01', 'S-demo-02']);
   });
 });
