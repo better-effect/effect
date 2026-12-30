@@ -89,6 +89,7 @@ export interface PullSignals {
   readonly conflict: boolean | undefined;
 }
 export interface PullRequest {
+  readonly baseBranch?: string;
   readonly signals?: PullSignals;
   readonly number: number;
   readonly draft: boolean;
