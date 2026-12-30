@@ -29,6 +29,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   [KEY_MODULE]: [KEY_NAME, 'SHAPE_PROBLEM', 'memoCallOf', 'memoText'],
   'migrate-cache/construction.ts': ['migrateMake'],
   'migrate-cache/cache-use.ts': ['checkAwait', 'checkYield', 'migrateCall'],
+  'migrate-cache/resolver.ts': ['checkResolverUse'],
 };
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
 
@@ -104,7 +105,7 @@ describe('lint/migrate-cache-modules', () => {
     expect(declaredVariables(ENTRY_PATH, text)).not.toContain(KEY_NAME);
   });
 
-  it('[MC-03] the entry and its four modules stay within 400 lines (valid)', () => {
+  it('[MC-03] the entry and its modules stay within 400 lines (valid)', () => {
     const full = 'line\n'.repeat(MODULE_LINE_LIMIT);
     expect(lineCount(`${full}line\n`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(`${full}line`)).toBe(MODULE_LINE_LIMIT + 1);
