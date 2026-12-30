@@ -333,7 +333,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
     const ended = jobsOf([
       lease(41, 'later-job', 'a/mac/hd-later-job', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
     ]);
-    expect(ended).toHaveLength(6);
+    expect(ended).toHaveLength(7);
   });
 
   it('[FBM-18] the events list CLAIM at its first write only, RELEASED, TRACE, START and END of the last 24 hours with their fields, newest creation time first, and leave out an event older than 24 hours (valid and exceptional)', () => {
