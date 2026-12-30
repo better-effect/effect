@@ -89,7 +89,9 @@ describe('the issue of a cause: unit tests generated from this BDD description: 
     expect(rig.tracker.commentsOf(5131)).toHaveLength(1);
     const said = rig.tracker.commentsOf(5131)[0]?.body.split(/\s+/u) ?? [];
     for (const run of [1, 2, 3]) {
-      expect(said).toContain(`https://github.com/octo/repo/actions/runs/${String(run)}`);
+      expect(said).toContain(
+        `https://github.com/${rig.ports.setup.repository}/actions/runs/${String(run)}`,
+      );
     }
     expect(said).toStrictEqual(expect.arrayContaining(['#11', '#12', '#13']));
   });
