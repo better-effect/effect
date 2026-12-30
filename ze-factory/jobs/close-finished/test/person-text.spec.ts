@@ -204,6 +204,8 @@ describe('person text: unit tests generated from this BDD description: Given the
       }
     }
     expect(leavesCloseToSweep(body('```sh\ngh pr view 3\n```'))).toBe(true);
+    const split = 'The sweep clo&#39;ses it when the check says "happened".';
+    expect(leavesCloseToSweep(split)).toBe(false);
   });
 
   it('[CFQ-12] for an epic a list of known sentences passes, and a sentence that only names the owner is no word about a close (valid, invalid)', () => {

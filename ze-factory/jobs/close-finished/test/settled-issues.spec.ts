@@ -218,6 +218,20 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       'Only Mr. Shekhovtsov closes this issue.',
       '## Closing\n\nOnly the owner.',
       'Who may close this? Only the owner.',
+      '## Closing\n\n<h3>Who closes this issue</h3>\n- the owner',
+      'Closing this issue:\n\n- please wait\n\nThe release is on Friday.',
+      'We won&#x2019;t close this issue.',
+      '- Closing this issue\n\n  Who may close this? Only the owner.',
+      'Can we close this?\n  Who can close it? Only the owner.',
+      '## Closing\n\nThe owner&#39;s decision.',
+      'It wonʼt close now.',
+      'It won´t close now.',
+      "It won\\'t close now.",
+      'It won&lsquo;t close now.',
+      'Close it un**t**il May.',
+      'Clo&#39;se it un**t**il May.',
+      'Can we close this?\n\n  We close it\n\nWho closes it\n\n1. The owner',
+      '## Closing\n\n  We close it\n\nOnly the owner.',
     ]) {
       expect(settledCloseOf(item({ body: `Why.\n\n${text}` }))).toBe('sentence');
       expect(settledCloseOf(unneeded({ body: `Not needed: main has it.\n\n${text}` }))).toBe(
