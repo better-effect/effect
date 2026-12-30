@@ -436,7 +436,7 @@ Package fate: see package summary (`graphql/index`)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `request` | const | `package` | `const getRepo = batch(loadRepos);` then `await use(getRepo(id))` | `batch` already returns `(key) => Op`; there is no separate resolver value to convert |
-| `ordered` | const | `package` | `const getRepo = batch(async (ids: readonly string[], signal: AbortSignal) => { const r = await run(repoNodes({ ids }), deps, { signal }); return r.kind === 'ok' ? ok(r.value.nodes.map((n, i) => n?.__typename === 'Repository' ? ok(n) : err(new NotFound({ id: ids[i] })))) : r }, { maxBatch: 100 })` | One `Result` per key in key order (loader contract proposed in Q-C11-02). The `typename` filter is the `?.__typename ===` check; a missing entry is your own tagged `NotFound` |
+| `ordered` | const | `package` | `const getRepo = batch<string, Repository, GqlFailure \| NotFound>(async (ids, { signal }) => { const r = await run(repoNodes({ ids }), deps, { signal }); return r.kind === 'ok' ? ok(r.value.nodes.map((n, i) => n?.__typename === 'Repository' ? ok(n) : err(new NotFound({ id: ids[i]! })))) : r }, { maxBatch: 100 })` | One `Result` per key in key order (loader contract proposed in Q-C11-02). The `typename` filter is the `?.__typename ===` check; a missing entry is your own tagged `NotFound` |
 | `findById` | const | `package` | Same `batch(…)`, loader body: `const byId = new Map(r.search.nodes.map((n) => [n.id, n])); return ids.map((id) => byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id })));` | A `Map` built from the response; order and gaps in the server's answer stop mattering |
 | `aliased` | const | `out-of-scope` | Loader body builds one document with a variable and an alias per key: `const query = 'query(' + ids.map((_, i) => '$n' + i + ':Int!') + '){' + ids.map((_, i) => 'a' + i + ':repository(owner:"acme",name:"app"){pullRequest(number:$n' + i + '){title}}') + '}';` then `const { body } = await deps.gql.execute({ query, variables: Object.fromEntries(ids.map((n, i) => ['n' + i, n])) }, signal);` and `return ids.map((_, i) => ok(body.data['a' + i]));` | Still `batch(loader)`; only the document building is yours. Values always travel as variables, never interpolated. For arbitrary documents use `parse`/`visit`/`print` from `graphql` instead of a template string |
 
@@ -451,7 +451,7 @@ DataLoader was invented for GraphQL. It is reassuring to see it find its way bac
 **Provided by better-effect** (3)
 
 - `GraphQLResolver.request` → `const getRepo = batch(loadRepos);` then `await use(getRepo(id))` (`package`)
-- `GraphQLResolver.ordered` → `const getRepo = batch(async (ids: readonly string[], signal: AbortSignal) => { const r = await run(repoNodes({ ids }), deps, { signal }); return r.kind === 'ok' ? ok(r.value.nodes.map((n, i) => n?.__typename === 'Repository' ? ok(n) : err(new NotFound({ id: ids[i] })))) : r }, { maxBatch: 100 })` (`package`)
+- `GraphQLResolver.ordered` → `const getRepo = batch<string, Repository, GqlFailure | NotFound>(async (ids, { signal }) => { const r = await run(repoNodes({ ids }), deps, { signal }); return r.kind === 'ok' ? ok(r.value.nodes.map((n, i) => n?.__typename === 'Repository' ? ok(n) : err(new NotFound({ id: ids[i]! })))) : r }, { maxBatch: 100 })` (`package`)
 - `GraphQLResolver.findById` → Same `batch(…)`, loader body: `const byId = new Map(r.search.nodes.map((n) => [n.id, n])); return ids.map((id) => byId.has(id) ? ok(byId.get(id)!) : err(new NotFound({ id })));` (`package`)
 
 ## Use these instead
@@ -464,7 +464,7 @@ DataLoader was invented for GraphQL. It is reassuring to see it find its way bac
 
 ## Notes and gaps
 
-- Batch window and size are `batch(loader, { windowMs, maxBatch })` (Q-C11-02), replacing upstream's `setDelay` and `batchN` pipes.
+- Batch window and size are `batch(loader, { window, maxBatch })` (Q-C11-02), replacing upstream's `setDelay` and `batchN` pipes.
 - Open sub-question added to Q-C11-02 (recorded here as Q-C20-02): upstream needs a `batchKey` so that lookups made with different services do not share a batch. In better-effect the batched function returns an `Op` that each caller runs with its own `deps` and `signal`. Whose `deps` and `signal` does the single loader call use: the first caller's, or must `batch` take a `groupBy: (deps) => unknown` option and split? And does one caller's abort cancel the shared call?
 - Caching on top is `memo(batch(loader))`, in that order (C11 note).
 - The type-level path argument (`path: ['repository', 'issues', 'nodes']`) has no equivalent: you write `r.repository?.issues.nodes` and the compiler checks it.
