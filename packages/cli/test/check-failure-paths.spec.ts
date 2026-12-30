@@ -1,3 +1,4 @@
+import type { ValueOf } from '@better-effect/core';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -5,7 +6,7 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -15,6 +16,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -98,10 +100,12 @@ async function fixRun(
     'package.json': PACKAGE,
     'src/a.ts': DURATION_SOURCE,
   },
-): ReturnType<typeof runCheckCommand> {
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
   const quiet: Ports = { ...ports, exec: { run: async () => Promise.resolve(OK) } };
-  return runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators });
+  return valueOfOp(
+    runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators }),
+  );
 }
 
 describe('cli/check-failure-paths', () => {
@@ -126,7 +130,7 @@ describe('cli/check-failure-paths', () => {
         fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
       };
 
-      const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
+      const result = await valueOfOp(check(await projectInfo(dir), NO_DUPLICATES, ports));
 
       expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
         'CK-06',
@@ -144,7 +148,7 @@ describe('cli/check-failure-paths', () => {
       fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
     };
 
-    const outcome = await checkDuplicates(await projectInfo(dir), ports);
+    const outcome = await valueOfOp(checkDuplicates(await projectInfo(dir), ports));
 
     expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
@@ -152,14 +156,15 @@ describe('cli/check-failure-paths', () => {
   it('[regression] a report that is not JSON is one warning that says so', async () => {
     const dir = await makeProject({ 'src/a.ts': SOURCE, 'src/b.ts': SOURCE });
 
-    const outcome = await checkDuplicates(
-      await projectInfo(dir),
-      withExec(reportWriter('{ not json')),
+    const outcome = await valueOfOp(
+      checkDuplicates(await projectInfo(dir), withExec(reportWriter('{ not json'))),
     );
 
     expect(outcome.duplicates).toStrictEqual([]);
     expect(outcome.unavailable).toHaveLength(1);
-    expect(outcome.unavailable[0]?.message).toContain('the jscpd report is not valid JSON');
+    expect(outcome.unavailable[0]?.message).toBe(
+      'The duplicate-code scan did not run (the jscpd report is not valid JSON). Install jscpd in the project (pnpm add -D jscpd) to enable it.',
+    );
   });
 
   it('[regression] the detector of the project is started with the running node', async () => {
@@ -170,7 +175,7 @@ describe('cli/check-failure-paths', () => {
     });
     const seen: string[] = [];
 
-    await checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen)));
+    await valueOfOp(checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen))));
 
     expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,
@@ -235,21 +240,28 @@ describe('cli/check-failure-paths', () => {
   );
 
   it(
-    '[regression] a file whose first read failed is read again on the next request',
+    '[CF-1210-4] [regression] a file whose first read failed is read again on the next request',
     async () => {
+      let activeTarget: string | undefined;
+      let firstStatus: string | undefined;
+      let retryText: string | undefined;
       let reads = 0;
       const ports = withFs({
         readText: async (path) => {
-          if (!path.endsWith('b.ts')) return nodeFs.readText(path);
+          if (path !== activeTarget) return nodeFs.readText(path);
           reads += 1;
           return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
         },
       });
       const generator: FixGenerator = {
         id: 'again',
-        generate: async ({ read }) => {
-          await Promise.allSettled([read('src/b.ts')]);
-          return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
+        generate: async ({ cwd, read }) => {
+          activeTarget = join(cwd, 'src', 'b.ts');
+          const [first] = await Promise.allSettled([read('src/b.ts')]);
+          firstStatus = first.status;
+          retryText = await read('src/b.ts');
+          activeTarget = undefined;
+          return [{ file: 'src/b.ts', text: `${retryText ?? ''}// again\n` }];
         },
       };
 
@@ -258,6 +270,9 @@ describe('cli/check-failure-paths', () => {
         'src/b.ts': SOURCE,
       });
 
+      expect(firstStatus).toBe('rejected');
+      expect(reads).toBe(2);
+      expect(retryText).toBe(SOURCE);
       expect(outcome.lines).toContain('fixed: src/b.ts (again)');
     },
     PIPELINE_TEST_TIMEOUT_MS,

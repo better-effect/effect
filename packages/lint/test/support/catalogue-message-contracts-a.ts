@@ -6,9 +6,17 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
       'read the outcome with `settle`',
     ],
+    rawCatchSync: [
+      'a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync',
+    ],
     promiseCatch: [
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
       'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+    ],
+    cancellationController: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
     ],
     cancellationGraph: [
       '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
@@ -26,11 +34,53 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `yieldNow` from `@better-effect/core`',
     ],
+    promiseConstructor: [
+      '`{{name}}` makes a raw promise, which only `@better-effect/kernel` may do (DL-191)',
+      'take `promise`, `resolve` and `reject` from `Promise.withResolvers()`',
+    ],
+    promiseThen: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into an `async` function that awaits the promise, and call that function in place of the chain',
+    ],
+    promiseFinally: [
+      '`.{{name}}(callback)` chains a raw promise callback, which only `@better-effect/kernel` may do (DL-191)',
+      'move the callback into the `finally` block of an `async` function that awaits the promise in its `try` block, and call that function in place of the chain',
+    ],
+    abortListener: [
+      '`{{name}}` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b)',
+      'pass `signal` in the options of the call that waits, so that the call ends on abort',
+    ],
   },
   'no-raw-throw': {
     rawThrow: [
       'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
       'return the failure with `fail` in an op',
+    ],
+  },
+  'no-settled-as-catch': {
+    settledAsCatch: [
+      '`Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result',
+    ],
+    settledCallInOp: [
+      '`Promise.allSettled` with one item in an op body is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'put the call in an `airlock` in `src/airlocks/`, await `use(settle(load))` with `load` as the op that it returns, and read the `kind` of the result',
+    ],
+    settledInAirlock: [
+      '`Promise.allSettled` with one item in an `airlock` callback hides the error: `classify` never sees it, and no retry starts',
+      'await the call itself in the callback of the `airlock`, and map its error in the `classify` option',
+    ],
+    settledUse: [
+      '`Promise.allSettled` around one `use` call is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure',
+      'wrap the op in `settle`, as in `await use(settle(load))`, and read the `kind` of the result',
+    ],
+    settledRun: [
+      '`Promise.allSettled` around one `run` call hides its result: `run` already resolves to a result for a failure, an abort and a defect',
+      'await the `run` call itself and read the `kind` of its result',
+    ],
+    settledSyncCall: [
+      '`Promise.allSettled` around a `new Promise` that only resolves with a synchronous call is a hidden `catch`',
+      'call `settleSync` with a function that makes the call, as in `settleSync(() => JSON.parse(text))`, and read the `kind` of the result',
     ],
   },
   'no-weakmap-side-table': {
@@ -94,6 +144,14 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
       'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
     ],
+    ambientUUID: [
+      '`crypto.randomUUID` inside an op makes an ID that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomUUID()`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+    ],
+    ambientRandomBytes: [
+      '`crypto.getRandomValues` inside an op makes random bytes that tests cannot predict',
+      'Declare `deps: { ids: IdSource }` on the op with `IdSource` from `@better-effect/core`, call `deps.ids.randomBytes(length)` for a new `Uint8Array`, wire `cryptoIds` from `@better-effect/core` in the app, pass `fakeIds({ seed: 1 })` from `@better-effect/test` in tests, and do not write your own ID wrapper; see `#rule-no-ambient-clock`',
+    ],
     useNow: [
       'The op context has a clock that tests can control',
       'Use `now()` from the op context',
@@ -119,7 +177,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-detached-work': {
     detachedWork: [
       'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-      'Use `s.spawn` inside a scope',
+      'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
     ],
   },
   'no-dynamic-span-name': {
@@ -149,7 +207,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-generic-error': {
     genericError: [
       'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+      "Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
     ],
     platformErrorSubclass: [
       '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',
@@ -174,8 +232,12 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
     ],
     docShape: [
-      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-      'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+      'This doc comment of a public export does not have its allowed shape, which is one summary sentence, optional @deprecated or @internal, and one @see link, with the summary and the link optional next to `@mirrors <target>`: {{problem}}',
+      'Write one summary sentence and `@see <https link to the doc page>`, which a block with `@mirrors <target>` does not need; move examples and other prose to the doc page',
+    ],
+    mirrorsShape: [
+      'The @mirrors tag of this doc comment is not one `@mirrors <target>` with no text after the target: {{problem}}',
+      'Write `@mirrors <target>` once with no text after the target, as in `@mirrors @standard-schema/spec`; a block with this tag needs no summary and no `@see`',
     ],
   },
   'no-wildcard-module-syntax': {
@@ -209,9 +271,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
       'check `kind` of the result before you use the value',
     ],
-    expectOk: [
+    assertOk: [
       'A test drops the result of `run` or `settle`',
-      'wrap the awaited call in `expectOk(...)`',
+      'wrap the awaited call in `assertOk(...)`',
     ],
   },
   'no-instanceof-failure': {

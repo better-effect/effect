@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
-import { readExceptions } from '@better-effect/tools-lint-api';
-import { valueOf } from './support/api-map-results.ts';
+import { listExports, resolveMainEntry } from '../package-exports.ts';
+import { checkRepository, casing } from '@better-effect/tools-lint-api';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { repositoryOf } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCHEMA_FOLDER = path.join(REPO_ROOT, 'packages/schema');
@@ -19,7 +20,7 @@ const RENAMED: readonly (readonly [string, string])[] = [
 
 function schemaExportNames(): ReadonlySet<string> {
   const { file = '' } = resolveMainEntry(SCHEMA_FOLDER, '.');
-  const listed = valueOf(listExports([file], REPO_ROOT)).get(file) ?? [];
+  const listed = assertOk(listExports([file], REPO_ROOT)).get(file) ?? [];
   return new Set(listed.map((entry) => entry.name));
 }
 
@@ -36,10 +37,10 @@ describe('schema JSON names', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it('[V-24-2] the casing allow list has no entry for a file of the schema package', () => {
-    const entries = valueOf(readExceptions(REPO_ROOT)).filter(({ file }) =>
-      file.startsWith(SCHEMA_SOURCES),
+  it('[V-24-2] no public name of a file of the schema package breaks the casing rule', () => {
+    const findings = assertOk(checkRepository(repositoryOf(REPO_ROOT), [casing])).findings.filter(
+      ({ file }) => file.startsWith(SCHEMA_SOURCES),
     );
-    expect(entries.map(({ name }) => name)).toStrictEqual([]);
+    expect(findings.map(({ name }) => name)).toStrictEqual([]);
   });
 });

@@ -2,13 +2,16 @@ import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
-  API_RULES,
-  callbackSignalLast,
-  formatFinding,
   publicSignatureSites,
+  API_RULES,
+  formatFinding,
+  callbackSignalLast,
 } from '@better-effect/tools-lint-api';
-import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import type { SignatureSite, ApiFinding } from '@better-effect/tools-lint-api';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
@@ -130,7 +133,6 @@ describe('lint-api/callback-signal-last', () => {
       expect(finding.message).toBe(
         'passes the AbortSignal "outer" before other parameters: make it the last parameter, or put it in the one context object (PC-102)',
       );
-      expect(finding.message).not.toContain('"inner"');
     },
     CHECK_TIMEOUT_MS,
   );

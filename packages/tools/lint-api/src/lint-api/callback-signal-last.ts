@@ -1,6 +1,6 @@
 import { publicSignatureSites } from '../lint-api-signals.ts';
-import type { SignatureSite } from '../lint-api-signals.ts';
-import type { ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { SignatureSite } from '../lint-api-signals-sites.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const CALLBACK_SIGNAL_LAST_RULE = 'callback-signal-last';
 

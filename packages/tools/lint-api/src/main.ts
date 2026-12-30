@@ -1,20 +1,17 @@
 import path from 'node:path';
 import { argv } from 'node:process';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 import { checkRepository, formatFinding } from './lint-api.ts';
+import type { ApiRepository } from './lint-api-types.ts';
 
 const ROOT_FROM_SOURCE = '../../../..';
 const EXIT_PASS = 0;
 const EXIT_FAILED = 1;
 
-export function runCommand(root: string): number {
-  const checked = checkRepository(root);
+export function runCommand(repository: ApiRepository): number {
+  const checked = checkRepository(repository);
   if (checked.kind !== 'ok') {
-    console.error(
-      checked.kind === 'failure'
-        ? checked.error.message
-        : errorMessage(checked.kind === 'defect' ? checked.defect : checked.reason),
-    );
+    console.error(outcomeMessage(checked));
     return EXIT_FAILED;
   }
   const lines = checked.value.findings.map(formatFinding);
@@ -25,5 +22,7 @@ export function runCommand(root: string): number {
 }
 
 if (argv[1] === import.meta.filename) {
-  process.exitCode = runCommand(argv[2] ?? path.resolve(import.meta.dirname, ROOT_FROM_SOURCE));
+  const [, packages = '', root = path.resolve(import.meta.dirname, ROOT_FROM_SOURCE)] =
+    argv.slice(2);
+  process.exitCode = runCommand({ root, packages });
 }

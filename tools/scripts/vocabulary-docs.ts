@@ -1,6 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import { parseSource } from './typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import { fencedBlocks } from './vocabulary-markdown.ts';
 import type { Block } from './vocabulary-markdown.ts';
 import { PACKAGE_PREFIX, isRecord } from './vocabulary-model.ts';
@@ -13,6 +13,8 @@ import {
   toOccurrence,
 } from './vocabulary-surface.ts';
 import type { Declared, Published } from './vocabulary-surface.ts';
+
+const REFERENCE_MARKER = 'reference';
 
 function importedNames(statement: ts.ImportDeclaration): readonly Declared[] {
   const bindings = statement.importClause?.namedBindings;
@@ -54,7 +56,9 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
 }
 
 export function docOccurrences(file: string, text: string): readonly Occurrence[] {
-  return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
+  return fencedBlocks(text)
+    .filter((block) => !block.info.split(/\s+/u).includes(REFERENCE_MARKER))
+    .flatMap((block) => snippetOccurrences(file, block));
 }
 
 function propertyNamed(

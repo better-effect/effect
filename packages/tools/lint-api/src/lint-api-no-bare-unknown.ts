@@ -4,7 +4,7 @@ import type {
   PublicApi,
   PublicParameter,
   PublicSignature,
-} from './lint-api.ts';
+} from './lint-api-types.ts';
 
 export const NO_BARE_UNKNOWN_RULE = 'no-bare-unknown';
 

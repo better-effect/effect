@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../../mapping.ts';
+import type { ModuleFate } from '../entry-types.ts';
 
 export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
@@ -92,7 +92,8 @@ export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
     module: 'Graph',
     disposition: 'out-of-scope',
-    target: '`graphology`, with the traversals that the old API offered written inline',
+    target:
+      '`@dagrejs/graphlib`, with a helper in `src/migrated/` for each algorithm that it lacks',
     anchor: 'not-yet-covered',
     source: 'C09:775',
   }),
@@ -190,7 +191,7 @@ export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Layer',
     disposition: 'package',
     target:
-      '`@better-effect/wire` `wire({ name: (deps) => service, … })` plus `lazy()`; fakes via `@better-effect/test`',
+      'one `wire` call of `@better-effect/wire` with a factory for each service: `wire({ name: (deps) => service })`',
     anchor: 'services-wire',
     source: 'C09:1884',
   }),

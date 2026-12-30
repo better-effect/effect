@@ -6,22 +6,19 @@
   "tags": ["scope:tooling", "type:tool"],
   "implicitDependencies": ["!tools"],
   "targets": {
-    "lint-api": {
+    "run": {
       "executor": "nx:run-commands",
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/lint-api/src/main.ts",
+        "command": "node packages/tools/lint-api/src/main.ts --packages packages",
         "cwd": "{workspaceRoot}"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     }

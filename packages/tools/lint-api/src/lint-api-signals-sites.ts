@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { isHidden, relativeFile } from './lint-api-symbols.ts';
+import { isHidden, pathInPackages, relativeFile } from './lint-api-symbols.ts';
+import type { ApiRepository } from './lint-api-types.ts';
 
 export type SiteShape = 'callable' | 'callback';
 
@@ -24,7 +25,6 @@ export interface SignatureSite {
 export const MAX_RECURSIVE_EXPANSIONS = 2000;
 
 const SIGNAL_TYPE = 'AbortSignal';
-const PACKAGES_FOLDER = 'packages';
 const DEPENDENCY_FOLDER = 'node_modules';
 const RECEIVER_PARAMETER = 'this';
 
@@ -35,8 +35,7 @@ export interface Exported {
   readonly declarations: readonly ts.Declaration[];
 }
 
-export interface Walk {
-  readonly root: string;
+export interface Walk extends ApiRepository {
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
   readonly exported: ReadonlySet<ts.Declaration>;
@@ -70,9 +69,9 @@ export function thenBy(first: number, next: () => number): number {
   return first === 0 ? next() : first;
 }
 
-export function isOurs(root: string, node: ts.Node): boolean {
-  const segments = relativeFile(root, node.getSourceFile().fileName).split('/');
-  return segments[0] === PACKAGES_FOLDER && !segments.includes(DEPENDENCY_FOLDER);
+export function isOurs(repository: ApiRepository, node: ts.Node): boolean {
+  const inside = pathInPackages(repository, node.getSourceFile().fileName);
+  return inside !== undefined && !inside.split('/').includes(DEPENDENCY_FOLDER);
 }
 
 export function isSkipped(node: ts.Node): boolean {

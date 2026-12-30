@@ -20,6 +20,7 @@ import type {
   RegistryLoader,
   WorkspaceReader,
 } from '../tested-reuse.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/tested-reuse.ts');
@@ -29,13 +30,6 @@ const SPAWN_TIMEOUT_MS = 30_000;
 const REPOSITORY_TIMEOUT_MS = 120_000;
 const USAGE = 'usage: pnpm release:check (no arguments)';
 const SETUP_FAILURE = /^tested-reuse: .+; nothing was checked$/;
-const UNTESTED_RECIPES: readonly string[] = [
-  'airlocks/lambda.ts',
-  'airlocks/unknown.ts',
-  'src/migrated/duration.ts',
-  'src/migrated/flip.ts',
-  'src/migrated/log.ts',
-];
 
 const FORMS_SPEC = [
   "import { describe, it } from '@rstest/core';",
@@ -81,8 +75,16 @@ const NAMING_SPEC = [
   "it('writes airlocks/named.ts', () => {});",
 ].join('\n');
 
+interface PrintedLine {
+  readonly channel: 'out' | 'err';
+  readonly text: string;
+}
+
 const tempDirs: string[] = [];
-const printed: { out: string[]; err: string[] } = { out: [], err: [] };
+const printed: PrintedLine[] = [];
+
+const printedOn = (channel: PrintedLine['channel']): readonly string[] =>
+  printed.filter((line) => line.channel === channel).map((line) => line.text);
 
 const manifest = (name: string, fields: Readonly<Record<string, unknown>> = {}): string =>
   JSON.stringify({ name, ...fields });
@@ -143,11 +145,16 @@ async function runMain(
   root: string,
   recipesOf: RegistryLoader,
   lister: CaseLister,
-): Promise<{ readonly code: number; readonly out: string[]; readonly err: string[] }> {
-  printed.out = [];
-  printed.err = [];
+): Promise<{
+  readonly code: number;
+  readonly out: readonly string[];
+  readonly err: readonly string[];
+  readonly channels: readonly string[];
+}> {
+  printed.splice(0);
   const code = await main([], root, recipesOf, lister);
-  return { code, out: printed.out, err: printed.err };
+  const channels = printed.map((line) => line.channel);
+  return { code, out: printedOn('out'), err: printedOn('err'), channels };
 }
 
 const namesIn = (cases: readonly CollectedCase[] | undefined, file: string): readonly string[] =>
@@ -156,11 +163,7 @@ const namesIn = (cases: readonly CollectedCase[] | undefined, file: string): rea
     .map((found) => found.name)
     .toSorted();
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
-async function templateIds(): Promise<readonly string[]> {
+async function templateIDs(): Promise<readonly string[]> {
   const loaded: unknown = await import(pathToFileURL(GENERATE).href);
   const templates = isRecord(loaded) ? loaded['TEMPLATES'] : undefined;
   return isRecord(templates) ? Object.keys(templates) : [];
@@ -168,10 +171,10 @@ async function templateIds(): Promise<readonly string[]> {
 
 beforeEach(() => {
   rs.spyOn(console, 'log').mockImplementation((...parts: readonly unknown[]) => {
-    printed.out.push(parts.map(String).join(' '));
+    printed.push({ channel: 'out', text: parts.map(String).join(' ') });
   });
   rs.spyOn(console, 'error').mockImplementation((...parts: readonly unknown[]) => {
-    printed.err.push(parts.map(String).join(' '));
+    printed.push({ channel: 'err', text: parts.map(String).join(' ') });
   });
 });
 
@@ -248,13 +251,14 @@ describe('tested-reuse command', () => {
     expect(result.err).toEqual([]);
   });
 
-  it('[TR-08] untested items are printed in path order and fail the run', async () => {
+  it('[TR-08] [regression] untested items are printed in path order and fail the run', async () => {
     const root = workspaceOf('zulu', 'cli');
     const { lister } = fakeLister({ cli: ['writes the files'], zulu: [] });
     const result = await runMain(root, registryOf('airlocks/x.ts'), lister);
     expect(result.code).toBe(1);
     expect(result.err).toEqual([noTitleFor('airlocks/x.ts'), noCaseIn('zulu')]);
     expect(result.out).toEqual(['tested-reuse: 2 packages, 1 recipes, 2 without tests']);
+    expect(result.channels).toEqual(['err', 'err', 'out']);
   });
 
   it('[TR-09] a setup failure exits 2 and says that nothing was checked', async () => {
@@ -340,14 +344,12 @@ describe('tested-reuse runner', () => {
         listPackageDirs: () => ['cli', 'sync'],
         readText: (file) => disk.readText(file),
       };
-      const recipes = (await templateIds()).map(recipe);
+      const recipes = (await templateIDs()).map(recipe);
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(15);
-      expect([...report.problems].toSorted()).toEqual(
-        ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).toSorted(),
-      );
+      expect(report.recipes).toBe(19);
+      expect(report.problems).toEqual([]);
     },
   );
 });

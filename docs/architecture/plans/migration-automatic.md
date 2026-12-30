@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-16; do not edit here — edit on Drive.
 
 # Migration from Effect, fully automatic by default (phase 3)
 
@@ -482,7 +482,7 @@ Tools `@better-effect/cli` itself uses for `upgrade` (dev side, never added to t
 
 `be-migrate.config.ts` (erasable syntax only; runs under Node type stripping):
 
-```ts
+```ts reference
 // Types shipped by @better-effect/cli for `upgrade` (DL-31; the phase 2 codemod spec becomes the engine spec, §9 P-01).
 /** Areas a user can override. One area = one kind of third-party capability. */
 export type Area =
@@ -617,7 +617,7 @@ export declare function defineMigration(config: MigrationConfig): MigrationConfi
 
 Example (BYO for SQL only):
 
-```ts
+```ts reference
 import { defineMigration } from "@better-effect/cli";
 export default defineMigration({
   mode: "byo",
@@ -638,7 +638,7 @@ Written to `be-migration/report.md` and `be-migration/report.json` (and printed 
 
 ### 5.1 JSON (types)
 
-```ts
+```ts reference
 export type SiteOutcome = "exact" | "inferred" | "defaulted" | "fallback";
 export type Confidence = "high" | "medium" | "low";
 export type TargetKind =

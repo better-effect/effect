@@ -1,6 +1,12 @@
 import ts from 'typescript';
-import { isHidden, relativeFile } from './lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
+import {
+  ancestorOf,
+  isConstant,
+  isHidden,
+  pathInPackages,
+  relativeFile,
+} from './lint-api-symbols.ts';
+import type { ApiEntry, ApiFinding, ApiRepository, PublicApi } from './lint-api-types.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
 type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;
@@ -15,7 +21,6 @@ export interface PublicName extends Binding {
 
 const IDENTIFIER = Object.freeze(/^[$A-Z_a-z][$\w]*$/);
 
-const SOURCE_PREFIX = 'packages/';
 const DEPENDENCY_SEGMENT = '/node_modules/';
 const DEFAULT_EXPORT = 'default';
 const CONST_ASSERTION = 'const';
@@ -23,10 +28,9 @@ const TYPE_FLAGS = ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFl
 const MEMBERED_VALUE_FLAGS =
   ts.SymbolFlags.Class | ts.SymbolFlags.Variable | ts.SymbolFlags.Function;
 const LITERAL_FLAGS = ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral;
-const DEFAULTS_NAME = /^DEFAULT_[A-Z0-9]+(?:_[A-Z0-9]+)*$/u;
+const DEFAULTS_NAME = Object.freeze(/^DEFAULT_[A-Z0-9]+(?:_[A-Z0-9]+)*$/u);
 
-interface Reader {
-  readonly root: string;
+interface Reader extends ApiRepository {
   readonly checker: ts.TypeChecker;
 }
 
@@ -37,9 +41,16 @@ interface Listed {
 
 type NamedOwner = ts.Node & { readonly name: ts.Identifier };
 
-function isOurs(root: string, declaration: ts.Declaration): boolean {
-  const file = relativeFile(root, declaration.getSourceFile().fileName);
-  return file.startsWith(SOURCE_PREFIX) && !file.includes(DEPENDENCY_SEGMENT);
+type Holder =
+  | ts.VariableDeclaration
+  | ts.InterfaceDeclaration
+  | ts.TypeAliasDeclaration
+  | ts.ClassLikeDeclaration
+  | ts.SignatureDeclaration;
+
+function isOurs(repository: ApiRepository, declaration: ts.Declaration): boolean {
+  const inside = pathInPackages(repository, declaration.getSourceFile().fileName);
+  return inside !== undefined && !`/${inside}`.includes(DEPENDENCY_SEGMENT);
 }
 
 function listedAt(
@@ -65,10 +76,10 @@ function typeOf(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Type {
   return checker.getNonNullableType(checker.getTypeOfSymbol(symbol));
 }
 
-function isConstant(declaration: ts.Declaration | undefined): boolean {
+function isConstantValue(declaration: ts.Declaration | undefined): boolean {
   if (declaration === undefined) return false;
   if (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
-  return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+  return isConstant(declaration);
 }
 
 function exportCasing(checker: ts.TypeChecker, target: ts.Symbol, name: string): Casing {
@@ -82,7 +93,8 @@ function exportCasing(checker: ts.TypeChecker, target: ts.Symbol, name: string):
   const isFunctionValue = type.getCallSignatures().length > 0;
   return {
     style: 'camel',
-    constant: isConstant(target.valueDeclaration) && (!isFunctionValue || DEFAULTS_NAME.test(name)),
+    constant:
+      isConstantValue(target.valueDeclaration) && (!isFunctionValue || DEFAULTS_NAME.test(name)),
     constructible: type.getConstructSignatures().length > 0,
   };
 }
@@ -115,7 +127,7 @@ function exportName(
   binding: Binding,
 ): readonly Listed[] {
   if (exported.name === DEFAULT_EXPORT) return [];
-  const own = target.declarations?.find((node) => isOurs(reader.root, node));
+  const own = target.declarations?.find((node) => isOurs(reader, node));
   const renamed = exported.name !== target.name;
   const declaration = own ?? (renamed ? exported.declarations?.[0] : undefined);
   if (declaration === undefined) return [];
@@ -136,18 +148,20 @@ function isNamedOwner(node: ts.Node): node is NamedOwner {
   return owns && node.name !== undefined && ts.isIdentifier(node.name);
 }
 
+function isHolder(node: ts.Node): node is Holder {
+  return (
+    ts.isVariableDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isClassLike(node) ||
+    ts.isFunctionLike(node)
+  );
+}
+
 function isValueData(declaration: ts.Declaration): boolean {
   const isStatic = (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Static) !== 0;
   if (isStatic && ts.isPropertyDeclaration(declaration)) return true;
-  const holder = ts.findAncestor(
-    declaration.parent,
-    (node) =>
-      ts.isVariableDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isClassLike(node) ||
-      ts.isFunctionLike(node),
-  );
+  const holder = ancestorOf(declaration.parent, isHolder);
   return holder !== undefined && ts.isVariableDeclaration(holder);
 }
 
@@ -173,8 +187,8 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
   };
 }
 
-function isJudged(root: string, declaration: ts.Declaration): boolean {
-  if (!isOurs(root, declaration) || isHidden(declaration)) return false;
+function isJudged(repository: ApiRepository, declaration: ts.Declaration): boolean {
+  if (!isOurs(repository, declaration) || isHidden(declaration)) return false;
   const name = ts.getNameOfDeclaration(declaration);
   return name === undefined || !(ts.isPrivateIdentifier(name) || ts.isComputedPropertyName(name));
 }
@@ -182,9 +196,9 @@ function isJudged(root: string, declaration: ts.Declaration): boolean {
 function memberNames(reader: Reader, member: ts.Symbol, binding: Binding): readonly Listed[] {
   const written = member.name;
   if (!IDENTIFIER.test(written)) return [];
-  const declarations = (member.declarations ?? []).filter((node) => isJudged(reader.root, node));
+  const declarations = (member.declarations ?? []).filter((node) => isJudged(reader, node));
   return declarations.map((declaration) => {
-    const owner = ts.findAncestor(declaration.parent, isNamedOwner);
+    const owner = ancestorOf(declaration.parent, isNamedOwner);
     const name = owner === undefined ? written : `${owner.name.text}.${written}`;
     const casing = memberCasing(declaration, typeOf(reader.checker, member));
     return listedAt(reader, declaration, declaration, { ...binding, name, written, casing });
@@ -223,14 +237,22 @@ function namesOfEntry(
     .flatMap((exported) => namesOfExport(reader, entry, exported));
 }
 
-export function publicNames(api: PublicApi): readonly PublicName[] {
-  const reader: Reader = { root: api.root, checker: api.program.getTypeChecker() };
+export function publicNames(
+  api: PublicApi,
+  isPreferred: (found: PublicName) => boolean = () => true,
+): readonly PublicName[] {
+  const reader: Reader = {
+    root: api.root,
+    packages: api.packages,
+    checker: api.program.getTypeChecker(),
+  };
   const once = new Map<string, PublicName>();
   const listed = api.entries.flatMap((entry) =>
     namesOfEntry(reader, entry, api.program.getSourceFile(entry.file)),
   );
   for (const { key, found } of listed) {
-    if (!once.has(key)) once.set(key, found);
+    const kept = once.get(key);
+    if (kept === undefined || (!isPreferred(kept) && isPreferred(found))) once.set(key, found);
   }
   return [...once.values()];
 }

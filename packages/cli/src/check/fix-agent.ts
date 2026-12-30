@@ -1,3 +1,6 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { posix } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
 import { resolveHarness } from '../polish/launchers.ts';
@@ -6,13 +9,18 @@ import type { Ports } from '../ports.ts';
 import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
 import type { CheckFixHooks } from './fix.ts';
 import { commitFiles, gitRun } from './fix-agent-git.ts';
-import { runAgentStep, scopedCheck } from './fix-agent-loop.ts';
+import { dependencyRefusal, runAgentStep, scopedCheck } from './fix-agent-loop.ts';
 import type { AgentRun, AgentTools } from './fix-agent-loop.ts';
-import { COMPANION_RULES, companionsOf } from './fix-agent-companions.ts';
+import { repositoryOf } from './fix-agent-repository.ts';
+import type { AgentRepository } from './fix-agent-repository.ts';
+import {
+  COMPANION_RULES,
+  companionPaths,
+  companionRules,
+  companionsOf,
+} from './fix-agent-companions.ts';
 import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
-
-export { isInScope, scopeFixes } from './fix-agent-scope.ts';
 
 export type FixAgentName = 'claude' | 'codex';
 
@@ -42,7 +50,7 @@ export interface FixInput {
   readonly ports: Ports;
   readonly hooks: CheckAgentHooks | undefined;
   readonly runCheck: typeof check;
-  readonly stepOne: (scope: readonly string[]) => Promise<StepOne>;
+  readonly stepOne: (scope: readonly string[]) => Op<StepOne>;
 }
 
 interface AgentChoice {
@@ -109,45 +117,39 @@ function stepPorts(ports: Ports): Ports {
   };
 }
 
-async function harnessOf(
-  name: FixAgentName,
-  ports: Ports,
-  hooks: CheckAgentHooks | undefined,
-): Promise<PolishHarness | undefined> {
-  const found = await resolveHarness(
-    FIX_AGENTS[name],
-    stepPorts(ports),
-    hooks?.env ?? ports.env ?? NO_ENV,
-  );
-  return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
-}
+const harnessOf = (name: FixAgentName, ports: Ports, hooks: CheckAgentHooks | undefined) =>
+  op('harnessOf')(async (ctx): Promise<PolishHarness | undefined> => {
+    const found = await ctx.use(
+      resolveHarness(FIX_AGENTS[name], stepPorts(ports), hooks?.env ?? ports.env ?? NO_ENV),
+    );
+    return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
+  });
 
-async function answerOf(
-  ports: Ports,
-  hooks: CheckAgentHooks | undefined,
-): Promise<FixAgentName | undefined> {
-  const interaction = hooks?.interaction;
-  if (interaction?.interactive !== true) return undefined;
-  const installed: FixAgentName[] = [];
-  for (const name of FIX_AGENT_NAMES) {
-    if ((await harnessOf(name, ports, hooks)) !== undefined) installed.push(name);
-  }
-  if (installed.length === 0) return undefined;
-  const answer = (await interaction.ask(questionOf(installed))).trim().toLowerCase();
-  return installed.find((name) => name === answer);
-}
+const answerOf = (ports: Ports, hooks: CheckAgentHooks | undefined) =>
+  op('answerOf')(async (ctx): Promise<FixAgentName | undefined> => {
+    const interaction = hooks?.interaction;
+    if (interaction?.interactive !== true) return undefined;
+    const installed: FixAgentName[] = [];
+    for (const name of FIX_AGENT_NAMES) {
+      if ((await ctx.use(harnessOf(name, ports, hooks))) !== undefined) installed.push(name);
+    }
+    if (installed.length === 0) return undefined;
+    const answer = (await interaction.ask(questionOf(installed))).trim().toLowerCase();
+    return installed.find((name) => name === answer);
+  });
 
-export async function chooseAgent(
+export const chooseAgent = (
   requested: HarnessName | undefined,
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
-): Promise<AgentChoice> {
-  const named = requested === undefined ? undefined : agentNameOf(requested);
-  const agent = named ?? (await answerOf(ports, hooks));
-  if (agent === undefined) return { lines: [] };
-  const harness = await harnessOf(agent, ports, hooks);
-  return harness === undefined ? { lines: [notFoundLine(agent)] } : { agent, harness, lines: [] };
-}
+): Op<AgentChoice> =>
+  op('chooseAgent')(async (ctx): Promise<AgentChoice> => {
+    const named = requested === undefined ? undefined : agentNameOf(requested);
+    const agent = named ?? (await ctx.use(answerOf(ports, hooks)));
+    if (agent === undefined) return { lines: [] };
+    const harness = await ctx.use(harnessOf(agent, ports, hooks));
+    return harness === undefined ? { lines: [notFoundLine(agent)] } : { agent, harness, lines: [] };
+  });
 
 export function agentToolsOf(ports: Ports): AgentTools | string {
   const { fs } = ports;
@@ -156,22 +158,22 @@ export function agentToolsOf(ports: Ports): AgentTools | string {
   return { realpath: fs.realpath, linkDir: fs.link };
 }
 
-async function untrackedOutputOnly(project: ProjectInfo, ports: Ports): Promise<boolean> {
-  const listed = await gitRun(ports, project.cwd, ['status', '--porcelain']);
-  return listed.out.trim() === `?? ${CHECK_REPORT_FILE}`;
+async function untrackedOutputOnly(
+  repository: AgentRepository,
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<boolean> {
+  const listed = await gitRun(ports, project.cwd, ['status', '--porcelain', '-z']);
+  return listed.out === `?? ${posix.join(repository.prefix, CHECK_REPORT_FILE)}\0`;
 }
 
-export async function gitRefusal(project: ProjectInfo, ports: Ports): Promise<string | undefined> {
-  const prefix = await gitRun(ports, project.cwd, ['rev-parse', '--show-prefix']);
-  if (!prefix.ok) {
-    return `check --fix: git is needed for the agent step, and ${project.cwd} is not in a git repository; nothing was written`;
-  }
-  const below = prefix.out.trim();
-  if (below !== '') {
-    return `check --fix: the agent step runs from the root of the git repository, not from ${below}; run it there and name the files`;
-  }
+async function dirtyLine(
+  repository: AgentRepository,
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<string | undefined> {
   if (await ports.git.isClean(project.cwd)) return undefined;
-  return (await untrackedOutputOnly(project, ports)) ? OUTPUT_FILE_LINE : DIRTY_LINE;
+  return (await untrackedOutputOnly(repository, project, ports)) ? OUTPUT_FILE_LINE : DIRTY_LINE;
 }
 
 async function commitStepOne(
@@ -209,68 +211,82 @@ const refused = (refusal: string): FixSteps => ({
   afterStepOne: 0,
 });
 
-async function agentSteps(
+const agentSteps = (
   input: FixInput,
   scope: readonly string[],
   chosen: { readonly agent: FixAgentName; readonly harness: PolishHarness },
-): Promise<FixSteps> {
-  const { options, project, ports, runCheck } = input;
-  const tools = agentToolsOf(ports);
-  if (typeof tools === 'string') return refused(tools);
-  const refusal = await gitRefusal(project, ports);
-  if (refusal !== undefined) return refused(refusal);
-  const run: AgentRun = {
-    project,
-    options,
-    ports,
-    harness: chosen.harness,
-    agent: chosen.agent,
-    flags: AGENT_STEP_FLAGS[chosen.agent],
-    scope,
-    allowed: [],
-    companions: [],
-    blockedRules: new Set(),
-    runCheck,
-    tools,
-  };
-  const findings = (await scopedCheck(run, project)).findings.length;
-  const one = await input.stepOne(scope);
-  const failure = await commitStepOne(project, ports, one.written);
-  if (failure !== undefined) {
-    return { lines: [...one.lines, failure], agent: true, scope, findings, afterStepOne: findings };
-  }
-  const first = await scopedCheck(run, project);
-  const companionRules = [...new Set(first.findings.map((finding) => finding.rule))]
-    .map((rule) => COMPANION_RULES[rule])
-    .filter((paths) => paths !== undefined);
-  const companions = [
-    ...new Set(companionRules.flatMap((paths) => [...paths.project, ...paths.repository])),
-  ].toSorted();
-  const allowed = await companionsOf(first.findings, project, ports);
-  const lines = await runAgentStep({ ...run, allowed, companions }, first);
-  return {
-    lines: [...one.lines, ...lines],
-    agent: true,
-    scope,
-    findings,
-    afterStepOne: first.findings.length,
-  };
-}
-
-export async function runFixSteps(input: FixInput): Promise<FixSteps> {
-  const { options, project, ports, hooks } = input;
-  const scoped = await resolveScope(project, ports, options.files ?? []);
-  if (!scoped.ok) return refused(scoped.line);
-  const choice = await chooseAgent(options.fixAgent, ports, hooks);
-  if (choice.agent === undefined || choice.harness === undefined) {
-    const one = await input.stepOne(scoped.scope);
-    return {
-      lines: [...choice.lines, ...one.lines],
-      agent: false,
-      scope: scoped.scope,
-      findings: 0,
-      afterStepOne: 0,
+) =>
+  op('agentSteps')(async (ctx): Promise<FixSteps> => {
+    const { options, project, ports, runCheck } = input;
+    const tools = agentToolsOf(ports);
+    if (typeof tools === 'string') return refused(tools);
+    const repository = await ctx.use(repositoryOf(project, ports));
+    if (typeof repository === 'string') return refused(repository);
+    const dirty = await dirtyLine(repository, project, ports);
+    if (dirty !== undefined) return refused(dirty);
+    const run: AgentRun = {
+      project,
+      repository,
+      options,
+      ports,
+      harness: chosen.harness,
+      agent: chosen.agent,
+      flags: AGENT_STEP_FLAGS[chosen.agent],
+      scope,
+      allowed: [],
+      companions: [],
+      companionRules: COMPANION_RULES,
+      blockedRules: new Set(),
+      runCheck,
+      tools,
     };
-  }
-  return agentSteps(input, scoped.scope, { agent: choice.agent, harness: choice.harness });
-}
+    const unlinkable = await ctx.use(dependencyRefusal(run));
+    if (unlinkable !== undefined) return refused(unlinkable);
+    const findings = (await ctx.use(scopedCheck(run, project))).findings.length;
+    const one = await ctx.use(input.stepOne(scope));
+    const failure = await commitStepOne(project, ports, one.written);
+    if (failure !== undefined) {
+      return {
+        lines: [...one.lines, failure],
+        agent: true,
+        scope,
+        findings,
+        afterStepOne: findings,
+      };
+    }
+    const first = await ctx.use(scopedCheck(run, project));
+    const rules = await companionRules(project, ports);
+    const companions = companionPaths(first.findings, rules);
+    const allowed = await companionsOf(first.findings, project, ports);
+    const lines = await ctx.use(
+      runAgentStep({ ...run, allowed, companions, companionRules: rules }, first),
+    );
+    return {
+      lines: [...one.lines, ...lines],
+      agent: true,
+      scope,
+      findings,
+      afterStepOne: first.findings.length,
+    };
+  });
+
+export const runFixSteps = (input: FixInput): Op<FixSteps> =>
+  op('runFixSteps')(async (ctx): Promise<FixSteps> => {
+    const { options, project, ports, hooks } = input;
+    const scoped = await ctx.use(resolveScope(project, ports, options.files ?? []));
+    if (!scoped.ok) return refused(scoped.line);
+    const choice = await ctx.use(chooseAgent(options.fixAgent, ports, hooks));
+    if (choice.agent === undefined || choice.harness === undefined) {
+      const one = await ctx.use(input.stepOne(scoped.scope));
+      return {
+        lines: [...choice.lines, ...one.lines],
+        agent: false,
+        scope: scoped.scope,
+        findings: 0,
+        afterStepOne: 0,
+      };
+    }
+    return ctx.use(
+      agentSteps(input, scoped.scope, { agent: choice.agent, harness: choice.harness }),
+    );
+  });

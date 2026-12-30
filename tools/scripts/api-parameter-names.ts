@@ -71,7 +71,7 @@ export async function parameterNameReport(root: string): Promise<Result<readonly
   const { checkRepository, formatFinding } = await import('@better-effect/tools-lint-api');
   return run(
     op('api-parameter-names')(async () => {
-      const checked = checkRepository(root, [parameterNames]);
+      const checked = checkRepository({ root, packages: 'packages' }, [parameterNames]);
       if (checked.kind !== 'ok') return panic(causeOf(checked));
       return await Promise.resolve([...new Set(checked.value.findings.map(formatFinding))]);
     }),

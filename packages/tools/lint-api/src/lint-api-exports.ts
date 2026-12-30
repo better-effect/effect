@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { entryExports } from './lint-api-symbols.ts';
 import type { EntryExport } from './lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, PublicApi } from './lint-api-model.ts';
+import type { ApiEntry, ApiFinding, PublicApi } from './lint-api-types.ts';
 
 const DEPENDENCY_FOLDER = '/node_modules/';
 

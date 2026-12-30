@@ -1,9 +1,12 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, factoryNaming, formatFinding } from '@better-effect/tools-lint-api';
+import { API_RULES, formatFinding, factoryNaming } from '@better-effect/tools-lint-api';
 import type { ApiFinding } from '@better-effect/tools-lint-api';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 

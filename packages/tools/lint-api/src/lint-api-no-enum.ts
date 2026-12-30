@@ -3,7 +3,7 @@ import { compareText } from './lint-api-signals-sites.ts';
 import { entryExports, relativeFile } from './lint-api-symbols.ts';
 import { isPublicMember } from './lint-api/bytes-walk.ts';
 import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from './lint-api.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from './lint-api-types.ts';
 
 export const NO_ENUM_RULE = 'no-enum';
 

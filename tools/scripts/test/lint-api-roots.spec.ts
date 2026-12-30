@@ -15,8 +15,11 @@ import {
   parameterView,
   required,
 } from './support/lint-api-spec-helpers.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import { reportOk } from './support/lint-api-entries.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import { reportOk, repositoryOf } from './support/lint-api-entries.ts';
 
 describe('lint-api roots and routes', () => {
   afterEach(removeFixtureRoots);
@@ -26,7 +29,7 @@ describe('lint-api roots and routes', () => {
       `[LA-08] a root that cannot be checked gives an ApiCheckError failure: ${name} (exceptional)`,
       () => {
         const root = build();
-        const result = checkRepository(root, []);
+        const result = checkRepository(repositoryOf(root), []);
         expect(result.kind).toBe('failure');
         const error = result.kind === 'failure' ? result.error : undefined;
         expect(error?.name).toBe('ApiCheckError');

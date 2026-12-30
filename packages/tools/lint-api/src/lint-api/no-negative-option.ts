@@ -1,13 +1,12 @@
 import ts from 'typescript';
-import { isOurs } from '../lint-api-exports.ts';
-import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import { isHidden, relativeFile } from '../lint-api-symbols.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const NO_NEGATIVE_OPTION_RULE = 'no-negative-option';
-export const NEGATED_PREFIX: RegExp = Object.freeze(/^(?:no|disable)[A-Z]/u);
-export const UN_NEGATION: RegExp = Object.freeze(/^un[a-z]+(?:ed|able|ible)$/u);
+export const NEGATED_PREFIX = Object.freeze(/^(?:no|disable)[A-Z]/u);
+export const UN_NEGATION = Object.freeze(/^un[a-z]+(?:ed|able|ible)$/u);
 export const UN_ADJECTIVES: readonly string[] = Object.freeze(['safe']);
-export const IDENTIFIER_NAME: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
+export const IDENTIFIER_NAME = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
 export const OPTIONS_TYPE_SUFFIX = 'Options';
 
 const MESSAGE =
@@ -54,11 +53,21 @@ interface Walk {
 }
 
 function bindingsOf(api: PublicApi, entry: ApiEntry): readonly Binding[] {
-  return entryExports(api.program, entry).map(({ name, target }) => ({
+  const checker = api.program.getTypeChecker();
+  const source = api.program.getSourceFile(entry.file);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) return [];
+  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
     entry,
-    exportName: name,
-    symbol: target,
+    exportName: exported.name,
+    symbol:
+      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
   }));
+}
+
+function isOurs(program: ts.Program, node: ts.Node): boolean {
+  const source = node.getSourceFile();
+  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
 }
 
 function ownName(program: ts.Program, type: ts.Type): string | undefined {

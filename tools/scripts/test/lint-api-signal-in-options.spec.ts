@@ -2,13 +2,16 @@ import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  publicSignatureSites,
   API_RULES,
   formatFinding,
-  publicSignatureSites,
   signalInOptions,
 } from '@better-effect/tools-lint-api';
-import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import type { SignatureSite, ApiFinding } from '@better-effect/tools-lint-api';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
@@ -21,6 +24,9 @@ const SUBJECT_LINE =
   'export function abortWhen(signal: AbortSignal): (source: AsyncIterable<number>) => AsyncIterable<number> { return (source) => source; }';
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
+
+const takenAs = (parameter: string): string =>
+  `takes an AbortSignal as the parameter "${parameter}": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)`;
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
   reportOk(root, [signalInOptions], SOURCES).findings;
@@ -91,10 +97,7 @@ describe('lint-api/signal-in-options', () => {
         expected(2, 'takeUntil', STREAM_FILE),
         expected(3, 'Feed.abortWhen', STREAM_FILE),
       ]);
-      expect(others.map((finding) => finding.message)).toStrictEqual([
-        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
-        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
-      ]);
+      for (const finding of others) expect(finding.message).toBe(takenAs('signal'));
       expect(siteOf(sitesOf(stream), 'abortWhen', 'callable').signals).toStrictEqual([
         { name: 'signal', index: 0, optional: false, last: true },
       ]);
@@ -104,9 +107,7 @@ describe('lint-api/signal-in-options', () => {
       });
       const shiftedFindings = findingsOf(shifted);
       expect(brief(shiftedFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
-      expect(only(shiftedFindings).message).toBe(
-        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
-      );
+      expect(only(shiftedFindings).message).toBe(takenAs('signal'));
       expect(only(siteOf(sitesOf(shifted), 'abortWhen', 'callable').signals).index).toBe(1);
 
       const second = createFixtureRoot({
@@ -116,9 +117,7 @@ describe('lint-api/signal-in-options', () => {
       });
       const secondFindings = findingsOf(second);
       expect(brief(secondFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
-      expect(only(secondFindings).message).toBe(
-        'takes an AbortSignal as the parameter "cancelCall": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
-      );
+      expect(only(secondFindings).message).toBe(takenAs('cancelCall'));
 
       const elsewhere = createFixtureRoot({
         demo: lines('export function abortWhen(signal: AbortSignal): void {}'),
@@ -141,9 +140,7 @@ describe('lint-api/signal-in-options', () => {
       });
       const entryFindings = findingsOf(entries);
       expect(brief(entryFindings)).toStrictEqual([expected(1, 'abortWhen', extraFile)]);
-      expect(only(entryFindings).message).toBe(
-        'takes an AbortSignal as the parameter "cancelCall": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
-      );
+      expect(only(entryFindings).message).toBe(takenAs('cancelCall'));
       const extraSites = sitesOf(entries).filter((site) => site.file === extraFile);
       expect(siteOf(extraSites, 'abortWhen', 'callable').subpath).toBe('./extra');
     },

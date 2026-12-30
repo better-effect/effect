@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { ApiEntry, PublicApi } from './lint-api.ts';
+import type { ApiEntry, PublicApi } from './lint-api-types.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
   addSite,
@@ -21,9 +21,6 @@ import type {
   SiteShape,
   Walk,
 } from './lint-api-signals-sites.ts';
-
-export { MAX_RECURSIVE_EXPANSIONS } from './lint-api-signals-sites.ts';
-export type { SignalParameter, SignatureSite, SiteShape } from './lint-api-signals-sites.ts';
 
 function visitSignature(
   walk: Walk,
@@ -55,7 +52,7 @@ function addTypeSignatures(
   return signatures.flatMap((signature) => {
     const node = signature.declaration;
     if (node === undefined || ts.isJSDocSignature(node)) return [];
-    if (!isOurs(walk.root, node) || isSkipped(node) || place.claimed.has(node)) return [];
+    if (!isOurs(walk, node) || isSkipped(node) || place.claimed.has(node)) return [];
     const found = shape ?? shapeOf(node);
     if (found === undefined) return [];
     addSite(walk, place, node, found, signature);
@@ -91,8 +88,7 @@ function bindsNothing(walk: Walk, type: ts.Type): boolean {
   );
 }
 
-const isWritten = (walk: Walk, node: ts.Node): boolean =>
-  isOurs(walk.root, node) && !isSkipped(node);
+const isWritten = (walk: Walk, node: ts.Node): boolean => isOurs(walk, node) && !isSkipped(node);
 
 function callableAndConstructSignatures(type: ts.Type): readonly ts.Signature[] {
   return [...type.getCallSignatures(), ...type.getConstructSignatures()];
@@ -246,7 +242,7 @@ function isFirstVisit(walk: Walk, declaration: ts.Declaration, binding: Binding)
 function reach(walk: Walk, place: Place, declaration: ts.Declaration): void {
   if (ts.isTypeParameterDeclaration(declaration) || ts.isParameter(declaration)) return;
   if (ts.isSourceFile(declaration) || walk.exported.has(declaration)) return;
-  if (!isOurs(walk.root, declaration) || !isFirstVisit(walk, declaration, place.binding)) return;
+  if (!isOurs(walk, declaration) || !isFirstVisit(walk, declaration, place.binding)) return;
   const name = ts.getNameOfDeclaration(declaration)?.getText() ?? place.name;
   visit(walk, { ...place, name }, declaration);
 }
@@ -289,10 +285,11 @@ function exportsOf(program: ts.Program, entry: ApiEntry): readonly Exported[] {
 }
 
 export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
-  const { root, program } = api;
+  const { root, packages, program } = api;
   const exports = api.entries.flatMap((entry) => exportsOf(program, entry));
   const walk: Walk = {
     root,
+    packages,
     program,
     checker: program.getTypeChecker(),
     exported: new Set(exports.flatMap((found) => found.declarations)),
@@ -302,7 +299,7 @@ export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
   };
   for (const { binding, declarations } of exports) {
     const place: Place = { binding, name: binding.exportName, claimed: new Set() };
-    const ours = declarations.filter((node) => isOurs(root, node));
+    const ours = declarations.filter((node) => isOurs(api, node));
     for (const declaration of withoutImplementations(ours)) visit(walk, place, declaration);
   }
   return walk.sites.toSorted((left, right) =>

@@ -1,13 +1,12 @@
 import ts from 'typescript';
-import { isOurs } from '../lint-api-exports.ts';
-import { entryExports, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import { relativeFile } from '../lint-api-symbols.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
 export const MIRRORS_TAG = 'mirrors';
 
-export const MIRRORS_TARGET: RegExp = Object.freeze(
+export const MIRRORS_TARGET = Object.freeze(
   /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/,
 );
 
@@ -48,22 +47,30 @@ function isTypeDeclaration(node: ts.Declaration): node is TypeDeclaration {
   );
 }
 
-function exportedType(
-  api: PublicApi,
-  entry: ApiEntry,
-  exportName: string,
-  symbol: ts.Symbol,
-): ExportedType {
+function isOurs(program: ts.Program, node: ts.Node): boolean {
+  const source = node.getSourceFile();
+  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
+}
+
+function exportedType(api: PublicApi, entry: ApiEntry, exported: ts.Symbol): ExportedType {
+  const symbol =
+    (exported.flags & ts.SymbolFlags.Alias) === 0
+      ? exported
+      : api.program.getTypeChecker().getAliasedSymbol(exported);
   const declarations = (symbol.declarations ?? [])
     .filter(isTypeDeclaration)
     .filter((node) => isOurs(api.program, node));
-  return { entry, exportName, declarations };
+  return { entry, exportName: exported.name, declarations };
 }
 
 function typesOfEntry(api: PublicApi, entry: ApiEntry): readonly ExportedType[] {
-  return entryExports(api.program, entry).map(({ name, target }) =>
-    exportedType(api, entry, name, target),
-  );
+  const checker = api.program.getTypeChecker();
+  const source = api.program.getSourceFile(entry.file);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) return [];
+  return checker
+    .getExportsOfModule(moduleSymbol)
+    .map((exported) => exportedType(api, entry, exported));
 }
 
 function exportedTypes(api: PublicApi): readonly ExportedType[] {

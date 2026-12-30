@@ -1,4 +1,5 @@
-import { causeOf, err, ok } from '@better-effect/kernel';
+import { causeOf, err, ok, op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import {
   listEntries,
@@ -9,7 +10,8 @@ import {
   writeFile,
 } from '@better-effect/tools-io';
 import path from 'node:path';
-import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
+import { CHANGELOG, CHANGESET_DIR, MANIFEST } from './constants.ts';
+import type { ReleaseTree } from './constants.ts';
 import { ReleaseVersionError } from './errors.ts';
 import type { Step } from './errors.ts';
 import { packageFolders } from './manifests.ts';
@@ -25,7 +27,8 @@ interface Tree {
 }
 
 function listTree(root: string, folder: string): Step<Tree> {
-  if (!pathExists(path.join(root, folder))) return ok({ directories: [], files: [] });
+  const there = pathExists(path.join(root, folder));
+  if (there.kind !== 'ok' || !there.value) return ok({ directories: [], files: [] });
   const entries = listEntries(path.join(root, folder));
   if (entries.kind !== 'ok') return entries;
   const directories = [folder];
@@ -44,10 +47,11 @@ function listTree(root: string, folder: string): Step<Tree> {
   return ok({ directories, files });
 }
 
-export function takeSnapshot(root: string): Step<Snapshot> {
+export function takeSnapshot(tree: ReleaseTree): Step<Snapshot> {
+  const { root } = tree;
   const changesets = listTree(root, CHANGESET_DIR);
   if (changesets.kind !== 'ok') return changesets;
-  const folders = packageFolders(root);
+  const folders = packageFolders(tree);
   if (folders.kind !== 'ok') return folders;
   const packageFiles = folders.value.flatMap((folder) => [
     `${folder}/${MANIFEST}`,
@@ -56,7 +60,7 @@ export function takeSnapshot(root: string): Step<Snapshot> {
   const paths = [
     ...changesets.value.files,
     ...packageFiles,
-    ...LITERAL_SITES.map((site) => site.file),
+    ...tree.sites.map((site) => site.file),
   ];
   const files = new Map<string, Buffer | undefined>();
   for (const file of paths) {
@@ -68,12 +72,14 @@ export function takeSnapshot(root: string): Step<Snapshot> {
 }
 
 function readBytesIfPresent(full: string): Step<Buffer | undefined> {
-  return pathExists(full) ? readBytes(full) : ok(undefined);
+  const there = pathExists(full);
+  return there.kind === 'ok' && there.value ? readBytes(full) : ok(undefined);
 }
 
 function restoreFile(full: string, bytes: Buffer | undefined): Step<void> {
   if (bytes === undefined) return removePath(full);
-  if (pathExists(full)) {
+  const there = pathExists(full);
+  if (there.kind === 'ok' && there.value) {
     const current = readBytes(full);
     if (current.kind !== 'ok') return current;
     if (current.value.equals(bytes)) return ok(undefined);
@@ -112,12 +118,22 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
   return failures;
 }
 
-export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<A> {
-  const snapshot = takeSnapshot(root);
+export function restoringOnFailure<A>(tree: ReleaseTree, write: () => Step<A>): Step<A> {
+  const snapshot = takeSnapshot(tree);
   if (snapshot.kind !== 'ok') return snapshot;
-  const done = write();
+  return restoredAfter(tree, snapshot.value, write());
+}
+
+export const restoringOnFailureOf = <A>(tree: ReleaseTree, write: Op<Step<A>>): Op<Step<A>> =>
+  op('restoringOnFailure')(async (ctx) => {
+    const snapshot = takeSnapshot(tree);
+    if (snapshot.kind !== 'ok') return snapshot;
+    return restoredAfter(tree, snapshot.value, await ctx.use(write));
+  });
+
+function restoredAfter<A>(tree: ReleaseTree, snapshot: Snapshot, done: Step<A>): Step<A> {
   if (done.kind === 'ok') return done;
-  const failures = restore(root, snapshot.value);
+  const failures = restore(tree.root, snapshot);
   if (failures.length === 0) return done;
   const thrown = causeOf(done);
   const failed = failures.map((failure) => failure.message).join('; ');

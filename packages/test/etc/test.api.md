@@ -8,24 +8,73 @@ import { DEFAULT_FAKE_CLOCK_START } from '@better-effect/kernel';
 import { FakeClock } from '@better-effect/kernel';
 import { fakeClock } from '@better-effect/kernel';
 import { FakeClockOptions } from '@better-effect/kernel';
+import type { IdSource } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/kernel';
 import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-export { DEFAULT_FAKE_CLOCK_START }
-
-// @public (undocumented)
-export function expectFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
+// @public
+export function assertFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 
-// @public (undocumented)
-export function expectOk<A, E>(outcome: Result<A, E>): A;
+// @public
+export function assertOk<A, E>(outcome: Result<A, E>): A;
+
+export { DEFAULT_FAKE_CLOCK_START }
 
 export { FakeClock }
 
 export { fakeClock }
 
 export { FakeClockOptions }
+
+// @public
+export function fakeDeps<D extends object>(scripted?: FakeDepsInput<NoInfer<D>>): D;
+
+// @public
+export type FakeDepsInput<D> = {
+    readonly [K in keyof D]?: D[K] extends (...args: never) => unknown ? D[K] : D[K] extends object ? Partial<D[K]> : D[K];
+};
+
+// @public
+export function fakeIds(options: FakeIdsOptions): IdSource;
+
+// @public
+export interface FakeIdsOptions {
+    // (undocumented)
+    readonly seed: number;
+}
+
+// @public
+export function fakeRandom(options: FakeRandomOptions): () => number;
+
+// @public
+export interface FakeRandomOptions {
+    // (undocumented)
+    readonly seed: string | number;
+}
+
+// @public
+export interface TestAssertionError extends Error {
+    // (undocumented)
+    readonly actual: unknown;
+    // (undocumented)
+    readonly expected: unknown;
+    // (undocumented)
+    readonly name: 'AssertionError';
+    // (undocumented)
+    readonly operator: 'assertOk' | 'assertFailure';
+}
+
+// Warning: (ae-forgotten-export) The symbol "Unimplemented_base" needs to be exported by the entry point index.d.ts
+//
+// @public
+export class Unimplemented extends Unimplemented_base<{
+    readonly path: string;
+    readonly message: string;
+}> {
+}
 
 // (No @packageDocumentation comment for this package)
 

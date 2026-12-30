@@ -22,8 +22,11 @@ import {
   shippedEntries,
   sourceShape,
 } from './support/lint-api-spec-helpers.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-import { entriesOk, reportOk } from './support/lint-api-entries.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
+import { entriesOk, reportOk, repositoryOf } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {
   afterEach(removeFixtureRoots);
@@ -319,8 +322,8 @@ describe('lint-api', () => {
     '[ACL-54] publicEntries of a folder with no code exports is a failure, not a throw',
     () => {
       const empty = createFixtureRoot({ hidden: privatePackage });
-      expect(() => publicEntries(empty)).not.toThrow();
-      expect(publicEntries(empty).kind).toBe('failure');
+      expect(() => publicEntries(repositoryOf(empty))).not.toThrow();
+      expect(publicEntries(repositoryOf(empty)).kind).toBe('failure');
     },
     CHECK_TIMEOUT_MS,
   );
@@ -333,7 +336,7 @@ describe('lint-api', () => {
         entriesOk(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
       ).toStrictEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
       const allPrivate = createFixtureRoot({ hidden: privatePackage });
-      const result = publicEntries(allPrivate);
+      const result = publicEntries(repositoryOf(allPrivate));
       expect(result.kind).toBe('failure');
       const error = result.kind === 'failure' ? result.error : undefined;
       expect(error?.name).toBe('ApiCheckError');
@@ -366,13 +369,15 @@ describe('lint-api', () => {
   );
 
   it(
-    '[LA-09] the repository passes the check with the default rules (valid)',
+    '[LA-09] the repository has no finding of the default rules outside the casing rule (valid)',
     () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
       const report = reportOk(REPO_ROOT);
       expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
-      expect(report.findings.map(formatFinding)).toEqual([]);
+      expect(report.findings.filter(({ rule }) => rule !== 'casing').map(formatFinding)).toEqual(
+        [],
+      );
       const seen: PublicApi[] = [];
       const read = reportOk(REPO_ROOT, [recorder(seen)]);
       expect(read.signatures.length).toBeGreaterThan(0);

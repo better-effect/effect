@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import type { PackageFinding } from '../package-check.ts';
-import { valueOf } from './support/api-map-results.ts';
+import type { PackageFinding } from '../../../packages/tools/package-check/src/index.ts';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
 import {
   ADD_TYPES,
   BASE_EXPORTS,
@@ -45,7 +45,7 @@ function findingsIn(folders: Readonly<Record<string, unknown>>): readonly Packag
       mkdirSync(path.join(root, folder), { recursive: true });
       writeFileSync(path.join(root, folder, 'package.json'), JSON.stringify(content));
     }
-    return valueOf(checkPackages(root)).findings;
+    return assertOk(checkPackages(root)).findings;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

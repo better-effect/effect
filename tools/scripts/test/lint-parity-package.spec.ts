@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/lint-parity';
@@ -13,7 +14,7 @@ const OLD_FILES: readonly string[] = [
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
   '.oxlintrc.json',
-  'packages/lint/src/catalogue/globs.ts',
+  'tools/config/lint/scopes.ts',
 ]);
 const IMPORT_SOURCE = /\bfrom\s+'([^']+)'/g;
 
@@ -21,16 +22,12 @@ function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
 }
 
 async function jsonOf(file: string): Promise<Readonly<Record<string, unknown>>> {
-  return recordOf(valueOf(await parseJson(textOf(file), file)));
+  return recordOf(assertOk(await parseJson(textOf(file), file)));
 }
 
 function keysOf(value: unknown): readonly string[] {
@@ -81,7 +78,7 @@ describe('lint-parity package', () => {
     expect(stray).toStrictEqual([]);
   });
 
-  it('[LPP-03] the import check flags a path outside the package and a path under tools/scripts (invalid)', () => {
+  it('[LPP-05] [regression] the import check flags a path outside the package and a path under tools/scripts (invalid)', () => {
     const file = `${PACKAGE}/src/hosts.ts`;
     expect(strayImports(file, "import { a } from '../../../scripts/a.ts';")).toStrictEqual([
       '../../../scripts/a.ts',

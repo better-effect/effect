@@ -2,22 +2,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { compareText } from './lint-api-order.ts';
-import { failed, isRecord, METADATA_EXPORT, SOURCE_CONDITION } from './lint-api-model.ts';
-import type { ApiCheckError, ApiEntry, JSONRecord } from './lint-api-model.ts';
+import { compareText } from './lint-api-signals-sites.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { failed, METADATA_EXPORT, SOURCE_CONDITION } from './lint-api-model.ts';
+import type { ApiCheckError, JSON as Manifest } from './lint-api-model.ts';
+import type { ApiEntry, ApiRepository } from './lint-api-types.ts';
 import { relativeFile } from './lint-api-symbols.ts';
 
 type EntryScope = 'published' | 'all';
 
 export const INTERNAL_SUBPATH = './internal';
 
-const NO_CODE_EXPORTS = Object.freeze({
-  published:
-    'no published package under packages/ has a code export: the API check has nothing to check',
-  all: 'no package under packages/ has a code export: the API check has nothing to check',
-} as const);
-function packageFolders(root: string): readonly string[] {
-  const packages = path.join(root, 'packages');
+function noCodeExports(scope: EntryScope, folder: string): string {
+  const published = scope === 'published' ? 'published ' : '';
+  return `no ${published}package under ${folder}/ has a code export: the API check has nothing to check`;
+}
+
+function packageFolders({ root, packages: folderOfPackages }: ApiRepository): readonly string[] {
+  const packages = path.join(root, folderOfPackages);
   if (!existsSync(packages)) return [];
   return readdirSync(packages)
     .toSorted(compareText)
@@ -25,13 +27,13 @@ function packageFolders(root: string): readonly string[] {
     .filter((folder) => existsSync(path.join(folder, 'package.json')));
 }
 
-function shippedMap(manifest: JSONRecord): JSONRecord {
+function shippedMap(manifest: Manifest): Manifest {
   const publish = manifest['publishConfig'];
   const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
   return isRecord(map) ? map : {};
 }
 
-function sourceOf(manifest: JSONRecord, subpath: string): string | undefined {
+function sourceOf(manifest: Manifest, subpath: string): string | undefined {
   const workspace = manifest['exports'];
   const target = isRecord(workspace) ? workspace[subpath] : undefined;
   const source = isRecord(target) ? target[SOURCE_CONDITION] : undefined;
@@ -45,7 +47,7 @@ export function subjectOf(root: string, folder: string, subpath: string): string
 function toEntry(
   root: string,
   folder: string,
-  manifest: JSONRecord,
+  manifest: Manifest,
   subpath: string,
 ): Result<ApiEntry, ApiCheckError> {
   const subject = subjectOf(root, folder, subpath);
@@ -92,25 +94,29 @@ function codeEntries(
 }
 
 function collectEntries(
-  root: string,
+  repository: ApiRepository,
   scope: EntryScope,
 ): Result<readonly ApiEntry[], ApiCheckError> {
   const entries: ApiEntry[] = [];
-  for (const folder of packageFolders(root)) {
-    const found = codeEntries(root, folder, scope);
+  for (const folder of packageFolders(repository)) {
+    const found = codeEntries(repository.root, folder, scope);
     if (found.kind !== 'ok') return found;
     entries.push(...found.value);
   }
   if (entries.length === 0) {
-    return failed(NO_CODE_EXPORTS[scope]);
+    return failed(noCodeExports(scope, repository.packages));
   }
   return ok(entries);
 }
 
-export function publicEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
-  return collectEntries(root, 'published');
+export function publicEntries(
+  repository: ApiRepository,
+): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(repository, 'published');
 }
 
-export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
-  return collectEntries(root, 'all');
+export function checkedEntries(
+  repository: ApiRepository,
+): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(repository, 'all');
 }

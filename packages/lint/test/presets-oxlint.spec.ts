@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
 import { MIGRATE_EXTRA, RECOMMENDED_IDS, TYPES_ROWS, sorted } from './support/preset-members.ts';
-import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson } from './support/preset-rows.ts';
+import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJSON } from './support/preset-rows.ts';
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
@@ -44,25 +45,21 @@ function ruleIdsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
-async function oxlintRuleIds(run: CommandRun): Promise<RuleList> {
+function oxlintRuleIds(run: CommandRun): RuleList {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
   const stdout = run.stdout ?? '';
   if (stdout.trim() === '') return failed('printed nothing');
-  const [parsing] = await Promise.allSettled([
-    Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
-  ]);
-  if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
+  const parsing = settleSync((): unknown => JSON.parse(stdout));
+  if (parsing.kind === 'defect') return failed('did not print JSON', parsing.defect);
   const ids = ruleIdsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
   return { kind: 'ids', ids };
 }
 
-async function oxlintBuiltinIds(
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<ReadonlySet<string>> {
-  const list = await oxlintRuleIds(
+function oxlintBuiltinIds(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
+  const list = oxlintRuleIds(
     spawnSync('pnpm', ['oxlint', '--rules', '--format=json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -74,11 +71,11 @@ async function oxlintBuiltinIds(
 }
 
 describe('[presets] generated presets', () => {
-  it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', async () => {
-    const builtins = await oxlintBuiltinIds();
+  it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', () => {
+    const builtins = oxlintBuiltinIds();
     const ours = new Set(Object.keys(rules).map(fullId));
     for (const name of ['recommended', 'migrate-from-effect']) {
-      const json = oxlintJson(name);
+      const json = oxlintJSON(name);
       expect(Array.isArray(json.jsPlugins), `${name} jsPlugins`).toBe(true);
       const ruleIds = Object.keys(json.rules);
       expect(ruleIds.length, name).toBeGreaterThan(0);
@@ -89,55 +86,55 @@ describe('[presets] generated presets', () => {
 
   it(
     "[presets] exceptional: oxlint's rule list does not depend on who runs it",
-    async () => {
+    () => {
       const person: NodeJS.ProcessEnv = Object.fromEntries(
         Object.entries(process.env).filter(([key]) => PNPM_ENV_KEYS.includes(key)),
       );
-      const idsIn = async (env: NodeJS.ProcessEnv): Promise<readonly string[]> =>
-        sorted([...(await oxlintBuiltinIds(env))]);
-      const agent = await idsIn({ ...person, AI_AGENT: '1' });
+      const idsIn = (env: NodeJS.ProcessEnv): readonly string[] =>
+        sorted([...oxlintBuiltinIds(env)]);
+      const agent = idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
-      expect(await idsIn(person)).toStrictEqual(agent);
-      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
+      expect(idsIn(person)).toStrictEqual(agent);
+      expect(idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
 
-  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
+  it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', () => {
     const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(await oxlintRuleIds(missing)).toStrictEqual({
+    expect(oxlintRuleIds(missing)).toStrictEqual({
       kind: 'failed',
       message:
         'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
       cause: missing.error,
     });
-    expect(await oxlintRuleIds({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
+    expect(oxlintRuleIds({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json was stopped by signal SIGTERM',
     });
     const validList = '[{"scope":"eslint","value":"no-empty"}]';
-    expect(await oxlintRuleIds({ signal: null, status: 2, stdout: validList })).toMatchObject({
+    expect(oxlintRuleIds({ signal: null, status: 2, stdout: validList })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json exited with status 2',
     });
   });
 
-  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', async () => {
-    const reading = async (stdout: string | null): Promise<RuleList> =>
+  it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', () => {
+    const reading = (stdout: string | null): RuleList =>
       oxlintRuleIds({ signal: null, status: 0, stdout });
     for (const stdout of [null, ' ']) {
-      expect(await reading(stdout), String(stdout)).toMatchObject({
+      expect(reading(stdout), String(stdout)).toMatchObject({
         kind: 'failed',
         message: 'oxlint --rules --format=json printed nothing',
       });
     }
-    expect(await reading('| no-empty | eslint |')).toMatchObject({
+    expect(reading('| no-empty | eslint |')).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json did not print JSON',
       cause: { name: 'SyntaxError' },
     });
     for (const stdout of ['[]', '[{"scope":1}]']) {
-      expect(await reading(stdout), stdout).toMatchObject({
+      expect(reading(stdout), stdout).toMatchObject({
         kind: 'failed',
         message: 'oxlint --rules --format=json listed no rules',
       });
@@ -147,7 +144,7 @@ describe('[presets] generated presets', () => {
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       const generated: PresetRules = presets[name];
-      const json = oxlintJson(name).rules;
+      const json = oxlintJSON(name).rules;
       const typed = new Set(
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
@@ -166,7 +163,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     ];
     for (const [name, ids] of cases) {
       const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
-      const json = oxlintJson(name).rules;
+      const json = oxlintJSON(name).rules;
       expect(
         sorted(
           Object.keys(json)
@@ -179,17 +176,17 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(61);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(74);
+    expect(Object.keys(oxlintJSON('recommended').rules)).toHaveLength(67);
+    expect(Object.keys(oxlintJSON('migrate-from-effect').rules)).toHaveLength(79);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
+      expect(oxlintJSON(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ]);
     }
     for (const id of ['no-eval', 'no-new-func']) {
-      expect(oxlintJson('recommended').rules[id], id).toBe('error');
-      expect(oxlintJson('migrate-from-effect').rules[id], id).toBeUndefined();
+      expect(oxlintJSON('recommended').rules[id], id).toBe('error');
+      expect(oxlintJSON('migrate-from-effect').rules[id], id).toBeUndefined();
     }
   });
 
@@ -199,7 +196,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-comments'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+      expect(Object.keys(oxlintJSON(name).rules), name).not.toContain(fullId('no-comments'));
     }
   });
 
@@ -208,7 +205,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('see-link-resolves'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('see-link-resolves'));
+      expect(Object.keys(oxlintJSON(name).rules), name).not.toContain(fullId('see-link-resolves'));
     }
   });
 });

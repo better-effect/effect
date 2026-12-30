@@ -1,9 +1,18 @@
 import path from 'node:path';
 import ts from 'typescript';
-import type { ApiEntry } from './lint-api-model.ts';
+import type { ApiEntry, ApiRepository } from './lint-api-types.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
+}
+
+export function pathInPackages(
+  { root, packages }: ApiRepository,
+  file: string,
+): string | undefined {
+  const inside = relativeFile(path.join(root, packages), file);
+  const outside = inside === '..' || inside.startsWith('../') || path.isAbsolute(inside);
+  return outside ? undefined : inside;
 }
 
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
@@ -11,15 +20,15 @@ export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boole
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
-export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
-  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
+export function isConstant(node: ts.VariableDeclaration | ts.BindingElement): boolean {
+  return (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0;
+}
+
+export function ancestorOf<T extends ts.Node>(
+  node: ts.Node | undefined,
+  is: (ancestor: ts.Node) => ancestor is T,
+): T | undefined {
+  return ts.findAncestor(node, is);
 }
 
 interface Origin {
@@ -97,6 +106,7 @@ export function isValueExport(
 
 export interface EntryExport {
   readonly name: string;
+  readonly written: ts.Symbol;
   readonly target: ts.Symbol;
   readonly value: boolean;
 }
@@ -111,6 +121,7 @@ export function entryExports(
   if (moduleSymbol === undefined) return [];
   return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
     name: exported.name,
+    written: exported,
     target:
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
     value: isValueExport(checker, moduleSymbol, exported.name),

@@ -2,20 +2,24 @@ import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { baseCompilerOptions, programOf } from './airlocks/lint-api-typescript.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
-import { AMBIENT_TYPE_ROOT, AMBIENT_TYPES, failed } from './lint-api-model.ts';
+import {
+  ambientTypeRoot,
+  baseCompilerOptions,
+  programOf,
+} from '@better-effect/tools-io/typescript-source';
+import { AMBIENT_TYPES, failed } from './lint-api-model.ts';
+import type { ApiCheckError, Label, Reader } from './lint-api-model.ts';
 import type {
-  ApiCheckError,
   ApiEntry,
-  Label,
+  ApiRepository,
   PublicApi,
   PublicParameter,
   PublicSignature,
-  Reader,
   SignatureKind,
-} from './lint-api-model.ts';
-import { byPosition, compareText, thenBy } from './lint-api-order.ts';
+} from './lint-api-types.ts';
+import { byPosition } from './lint-api-order.ts';
+import { compareText, thenBy } from './lint-api-signals-sites.ts';
 import { subjectOf } from './lint-api-entries.ts';
 import { returnsNonOkResultCauseOf } from './lint-api-cause.ts';
 
@@ -48,7 +52,7 @@ function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError
   return ok({
     ...base,
     types: [...AMBIENT_TYPES],
-    typeRoots: [AMBIENT_TYPE_ROOT],
+    typeRoots: [ambientTypeRoot(import.meta.url)],
     noEmit: true,
     composite: false,
     declaration: false,
@@ -233,13 +237,13 @@ function exportSignatures(
 }
 
 function sourceFileOf(
-  root: string,
+  { root, packages: folderOfPackages }: ApiRepository,
   program: ts.Program,
   entry: ApiEntry,
 ): Result<ts.SourceFile, ApiCheckError> {
   const source = program.getSourceFile(entry.file);
   if (source !== undefined) return ok(source);
-  const packages = path.join(root, 'packages');
+  const packages = path.join(root, folderOfPackages);
   const folder = path.join(packages, ...path.relative(packages, entry.file).split(path.sep, 1));
   return failed(
     `${subjectOf(root, folder, entry.subpath)} points at ${relativeFile(root, entry.file)}, which the compiler cannot load: point it at a TypeScript source file`,
@@ -247,17 +251,17 @@ function sourceFileOf(
 }
 
 function entrySignatures(
-  root: string,
+  repository: ApiRepository,
   program: ts.Program,
   entry: ApiEntry,
 ): Result<readonly PublicSignature[], ApiCheckError> {
   const checker = program.getTypeChecker();
-  const source = sourceFileOf(root, program, entry);
+  const source = sourceFileOf(repository, program, entry);
   if (source.kind !== 'ok') return source;
   const moduleSymbol = checker.getSymbolAtLocation(source.value);
   if (moduleSymbol === undefined) return ok([]);
   const { packageName, subpath } = entry;
-  const reader: Reader = { root, program, checker, packageName, subpath };
+  const reader: Reader = { root: repository.root, program, checker, packageName, subpath };
   return ok(
     checker
       .getExportsOfModule(moduleSymbol)
@@ -266,10 +270,11 @@ function entrySignatures(
 }
 
 export function readPublicApi(
-  root: string,
+  repository: ApiRepository,
   entries: readonly ApiEntry[],
   reusable?: ReusableSources,
 ): Result<PublicApi, ApiCheckError> {
+  const { root, packages } = repository;
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
   const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
@@ -280,12 +285,12 @@ export function readPublicApi(
   );
   const collected: PublicSignature[] = [];
   for (const entry of entries) {
-    const found = entrySignatures(root, program, entry);
+    const found = entrySignatures(repository, program, entry);
     if (found.kind !== 'ok') return found;
     collected.push(...found.value);
   }
   const signatures = collected.toSorted((left, right) =>
     thenBy(byPosition(left, right), () => compareText(left.name, right.name)),
   );
-  return ok({ root, program, entries, signatures });
+  return ok({ root, packages, program, entries, signatures });
 }

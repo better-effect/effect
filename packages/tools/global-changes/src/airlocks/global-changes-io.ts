@@ -7,10 +7,6 @@ import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { GlobalProbeError } from '../errors.ts';
 
-function failureOf(thrown: unknown): GlobalProbeError {
-  return new GlobalProbeError(errorMessage(thrown), { cause: thrown });
-}
-
 export function execProbe<E>(
   file: string,
   args: readonly string[],
@@ -34,29 +30,28 @@ export function parseJsonText<E>(
   return airlockSync((): unknown => JSON.parse(text), toFailure);
 }
 
-function packageDirectories(
-  packagesDir: string,
-  groups: readonly string[],
-  manifestFile: string,
-): readonly string[] {
-  return groups
-    .filter((group) => existsSync(join(packagesDir, group)))
-    .flatMap((group) =>
-      readdirSync(join(packagesDir, group), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(group, entry.name)),
-    )
-    .filter((directory) => existsSync(join(packagesDir, directory, manifestFile)));
-}
-
 export function listPackageDirectories(
   packagesDir: string,
   groups: readonly string[],
   manifestFile: string,
 ): SyncResult<readonly string[], GlobalProbeError> {
-  return airlockSync(() => packageDirectories(packagesDir, groups, manifestFile), failureOf);
+  return airlockSync(
+    () =>
+      groups
+        .filter((group) => existsSync(join(packagesDir, group)))
+        .flatMap((group) =>
+          readdirSync(join(packagesDir, group), { withFileTypes: true })
+            .filter((entry) => entry.isDirectory())
+            .map((entry) => join(group, entry.name)),
+        )
+        .filter((directory) => existsSync(join(packagesDir, directory, manifestFile))),
+    (thrown) => new GlobalProbeError(errorMessage(thrown), { cause: thrown }),
+  );
 }
 
 export function pathExists(file: string): SyncResult<boolean, GlobalProbeError> {
-  return airlockSync(() => existsSync(file), failureOf);
+  return airlockSync(
+    () => existsSync(file),
+    (thrown) => new GlobalProbeError(errorMessage(thrown), { cause: thrown }),
+  );
 }

@@ -3,15 +3,18 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
+  formatFinding,
   bareUnknownParameterMessage,
   bareUnknownReturnMessage,
-  formatFinding,
   noBareUnknown,
   UNKNOWN_ROLE_NAMES,
 } from '@better-effect/tools-lint-api';
 import type { ApiFinding, PublicSignature } from '@better-effect/tools-lint-api';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -243,7 +246,7 @@ describe('lint-api/no-bare-unknown', () => {
   );
 
   it(
-    '[NB-14] the rule runs in the default rules (invalid)',
+    '[NB-14] [regression] the rule runs in the default rules (invalid)',
     () => {
       expect(API_RULES).toContain(noBareUnknown);
       const root = demoRoot('export function f(x: unknown): void {}');
@@ -305,7 +308,7 @@ describe('lint-api/no-bare-unknown', () => {
       '  }',
       '}',
     );
-    expect(Reflect.get(signatureNamed(root, 'causeOf'), 'returnsNonOkResultCause')).toBe(true);
+    expect(signatureNamed(root, 'causeOf').returnsNonOkResultCause).toBe(true);
     expect(findingsOf(root)).toEqual([]);
   });
 });

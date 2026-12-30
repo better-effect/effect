@@ -5,10 +5,14 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isRecord } from '@better-effect/kernel/guards';
 import { SOURCE_CONDITION } from '@better-effect/tools-lint-api';
 import type { PublicApi } from '@better-effect/tools-lint-api';
 import { apiOk } from './support/lint-api-entries.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -70,8 +74,9 @@ function parameterTypes(api: PublicApi, name: string): readonly string[] {
 const CHILD_SCRIPT = `
 import { cwd, stdout } from 'node:process';
 import { publicEntries, readPublicApi } from ${JSON.stringify(READER_URL)};
-const entries = publicEntries(cwd());
-const api = entries.kind === 'ok' ? readPublicApi(cwd(), entries.value) : entries;
+const repository = { root: cwd(), packages: 'packages' };
+const entries = publicEntries(repository);
+const api = entries.kind === 'ok' ? readPublicApi(repository, entries.value) : entries;
 if (api.kind !== 'ok') throw new Error('the API check failed');
 const diagnostics = [...api.value.program.getGlobalDiagnostics(), ...api.value.program.getSemanticDiagnostics()];
 const pad = api.value.signatures.find((signature) => signature.name === 'pad');
@@ -88,7 +93,7 @@ function readFromInside(root: string): unknown {
 }
 
 function field(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+  return isRecord(value) ? value[key] : undefined;
 }
 
 afterEach(removeFixtureRoots);

@@ -1,55 +1,35 @@
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { byPosition, compareText, thenBy } from './lint-api-order.ts';
+import { byPosition } from './lint-api-order.ts';
+import { compareText, thenBy } from './lint-api-signals-sites.ts';
 import { checkedEntries } from './lint-api-entries.ts';
 import { readPublicApi } from './lint-api-signatures.ts';
 import type { ReusableSources } from './lint-api-signatures.ts';
 import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
-import { API_RULES, RULE_PREFIX } from './lint-api-model.ts';
-import type { ApiCheckError, ApiCheckReport, ApiFinding, ApiRule } from './lint-api-model.ts';
-
-export {
-  AMBIENT_TYPE_ROOT,
-  AMBIENT_TYPES,
-  API_RULES,
-  ApiCheckError,
-  METADATA_EXPORT,
-  RULE_PREFIX,
-  SOURCE_CONDITION,
-} from './lint-api-model.ts';
-export type {
-  ApiCheckReport,
-  ApiEntry,
-  ApiFinding,
-  ApiRule,
-  PublicApi,
-  PublicParameter,
-  PublicSignature,
-  SignatureKind,
-} from './lint-api-model.ts';
-export { INTERNAL_SUBPATH, publicEntries, checkedEntries } from './lint-api-entries.ts';
-export { guardedParameterOf, readPublicApi, returnTypeTextOf } from './lint-api-signatures.ts';
-export { returnsNonOkResultCauseOf } from './lint-api-cause.ts';
-export type { ReusableSources } from './lint-api-signatures.ts';
+import { API_RULES, NO_NODE_BUILTINS_IN_ROOT_RULE, RULE_PREFIX } from './lint-api-model.ts';
+import type { ApiCheckError } from './lint-api-model.ts';
+import type { ApiCheckReport, ApiFinding, ApiRepository, ApiRule } from './lint-api-types.ts';
 
 export function createReusableSources(): ReusableSources {
   return new Map();
 }
 
 export function checkRepository(
-  root: string,
+  repository: ApiRepository,
   rules: readonly ApiRule[] = API_RULES,
   reusable?: ReusableSources,
 ): Result<ApiCheckReport, ApiCheckError> {
-  const entries = checkedEntries(root);
+  const entries = checkedEntries(repository);
   if (entries.kind !== 'ok') return entries;
-  const read = readPublicApi(root, entries.value, reusable);
+  const read = readPublicApi(repository, entries.value, reusable);
   if (read.kind !== 'ok') return read;
   const api = read.value;
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
-    .filter((finding) => !isExempt(finding, mirrored))
+    .filter(
+      (finding) => finding.rule === NO_NODE_BUILTINS_IN_ROOT_RULE || !isExempt(finding, mirrored),
+    )
     .toSorted((left, right) =>
       thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
     );
