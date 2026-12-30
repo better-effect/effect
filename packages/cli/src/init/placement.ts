@@ -37,6 +37,7 @@ export type AirlockPlacement =
       readonly evidence: string;
       readonly name: string | undefined;
       readonly isLinked: boolean;
+      readonly pathsConfig?: string;
       readonly packages: readonly WorkspacePackage[];
     };
 
