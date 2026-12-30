@@ -1,5 +1,5 @@
 import { presetMembers, rowOf } from '../../src/catalogue.ts';
-import type { PresetName } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue/row-types.ts';
 import { rules } from '../../src/rules/index.ts';
 
 export const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
@@ -29,8 +29,6 @@ export const TYPE_CHECKED_TIERS: readonly string[] = [
 ];
 
 export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
-
-export const GATES: readonly string[] = ['root', 'changed'];
 
 export const IMPERATIVE_VERBS: readonly string[] = [
   'add',
@@ -70,6 +68,7 @@ export const IMPERATIVE_VERBS: readonly string[] = [
   'spawn',
   'state',
   'switch',
+  'take',
   'throw',
   'update',
   'use',
@@ -160,6 +159,7 @@ export const FAILURE_NAME_IDS: readonly string[] = [
 ];
 
 export const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-manual-cause': '#2705 and #2727',
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
@@ -178,6 +178,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
+  'no-race-with-sleep': 'D1 DL-465 and #2900',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
@@ -188,13 +189,22 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'no-raw-throw': '#2593',
+  'no-settled-as-catch': '#2703',
+  'no-unwrap-as-throw': '#2701',
   'airlock-at-edges': 'D1 DL-196',
+  'airlock-needs-library-call': 'D1 DL-196 and #2698',
   'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
   'transient-flag': 'D1 DL-169',
   'no-mixed-breakers': 'lint-and-tooling-plan §3.2d #62',
   'no-mixed-rate-limiters': 'lint-and-tooling-plan §3.2d #63',
+  'no-hand-rolled-cache': 'D1 DL-34',
+  'fallible-returns-result': 'D1 DL-557 and #3528',
+  'no-io-outside-op': 'D1 DL-484 and #3123',
+  'no-generic-airlock': '#2700',
+  'no-unchecked-path': 'D1 DL-247 and #1402',
+  'no-ok-flag-union': 'D1 DL-62 and #2702',
 };
 
 export function textsOf(id: string): readonly string[] {
@@ -215,9 +225,15 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
+  'no-settled-as-catch',
+  'no-unwrap-as-throw',
   'no-magic-option-values',
   'no-weakmap-side-table',
+  'airlock-needs-library-call',
+  'no-io-outside-op',
+  'no-generic-airlock',
+  'no-unchecked-path',
+  'no-ok-flag-union',
 ];
 
 export type MessageTable = Readonly<

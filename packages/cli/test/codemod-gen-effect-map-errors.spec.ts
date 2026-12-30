@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -86,16 +87,16 @@ async function migrate(): Promise<Migrated> {
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await runCodemod(options, realPorts);
+  await valueOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await repairLoop(await projectInfo(dir), realPorts);
+  const repaired = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,
@@ -116,7 +117,7 @@ async function migrated(): Promise<Migrated> {
 describe('codemod over generators that yield a mapped fallible op', () => {
   it('[T-1417] the multi-pass codemod writes the entries and the file type-checks', async () => {
     const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(first).not.toMatch(/\bpipe\b/);
     expect(first).not.toContain('typeof pipe');
     expect(first).not.toContain("from 'effect'");
@@ -131,7 +132,7 @@ describe('codemod over generators that yield a mapped fallible op', () => {
   it('[T-1417] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   }, 120_000);
 });

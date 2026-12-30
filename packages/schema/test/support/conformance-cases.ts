@@ -1,7 +1,7 @@
 import { ok } from 'node:assert/strict';
 import type { StandardSchema } from '../../src/index.ts';
 
-export type Family = 'zod' | 'zod-mini';
+export type Family = 'zod' | 'zod-mini' | 'valibot';
 export type ChildFamily = Family | 'codegen-fixture';
 
 export interface CaseSummary {
@@ -21,6 +21,19 @@ export interface ChildReport {
 
 export interface Manifest {
   readonly devDependencies: { readonly zod: string };
+}
+
+export const VALIBOT_VERSION = '1.5.0';
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function readSection(text: string, name: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return {};
+  const section = parsed[name];
+  return isRecord(section) ? section : {};
 }
 
 const KINDS: readonly unknown[] = ['ok', 'failure', 'defect', 'aborted'];
@@ -146,4 +159,20 @@ export const EXPECTED: readonly CaseSummary[] = [
     kind: 'ok',
     checks: { runKeepsThenable: true, settledKeepsThenable: true, thenNotCalled: true },
   },
+];
+
+export const VALIBOT_OVERRIDES: readonly CaseSummary[] = [
+  { id: 'K15', kind: 'defect', errorName: 'TypeError' },
+];
+
+export const VALIBOT_V01: CaseSummary = {
+  id: 'V01',
+  kind: 'failure',
+  errorName: 'ParseError',
+  issuePaths: [['value']],
+};
+
+export const VALIBOT_EXPECTED: readonly CaseSummary[] = [
+  ...EXPECTED.map((entry) => VALIBOT_OVERRIDES.find((over) => over.id === entry.id) ?? entry),
+  VALIBOT_V01,
 ];

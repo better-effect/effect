@@ -25,8 +25,8 @@ function isFakeClock(value: unknown): value is FakeClock {
     typeof value.now === 'function' &&
     'advance' in value &&
     typeof value.advance === 'function' &&
-    'set' in value &&
-    typeof value.set === 'function'
+    'setTime' in value &&
+    typeof value.setTime === 'function'
   );
 }
 
@@ -45,7 +45,9 @@ describe('test/fake-clock', () => {
 
   it('[B-DateTime-coreother02-01] a chosen start instant', async () => {
     const clock = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
-    const reading = op('reading')((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
+    const reading = op('reading')(async (ctx) =>
+      Promise.resolve(new Date(ctx.now()).toISOString()),
+    );
     const first = await run(reading, {}, { clock });
     expect(first).toEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
     await flush();
@@ -143,14 +145,13 @@ describe('test/fake-clock', () => {
       ),
     );
     await flush();
-    await clock.set(1000 + 11 * HOUR);
+    await clock.setTime(1000 + 11 * HOUR);
     expect(completed).toBe(true);
     await pending;
   });
 
   it('[B-TestClock-coreconc05-10] detached methods work', async () => {
     const clock = fakeClock({ now: 7 });
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
     const inherited: unknown = Object.create(clock);
@@ -201,7 +202,7 @@ describe('test/fake-clock', () => {
     const bySet = { n: 0 };
     watch(run(loop(bySet), {}, { clock: second }));
     await flush();
-    await second.set(5000);
+    await second.setTime(5000);
     expect(bySet.n).toBe(5);
 
     const third = fakeClock();
@@ -221,11 +222,15 @@ describe('test/fake-clock', () => {
     expect(nested.n).toBe(5);
   });
 
-  it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', () => {
-    const clock = fakeClock();
+  it('[B-TestClock-coreconc05-01] pending() lists absolute deadlines, soonest first', async () => {
+    const clock = fakeClock({ now: 5_000 });
     watch(clock.sleep(2 * 60_000));
     watch(clock.sleep(60_000));
-    expect(clock.pending).toEqual([60_000, 120_000]);
+    expect(clock.pending()).toEqual([65_000, 125_000]);
+    await clock.advance(60_000);
+    expect(clock.now()).toBe(65_000);
+    expect(clock.monotonic()).toBe(60_000);
+    expect(clock.pending()).toEqual([125_000]);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {
@@ -234,15 +239,15 @@ describe('test/fake-clock', () => {
     const reason = new Error('stop');
     const seen: number[] = [];
     const sleeper = early(clock.sleep(60_000, { signal: controller.signal }));
-    const observer = early(
-      clock.sleep(90_000).then(() => {
-        seen.push(clock.now());
-      }),
-    );
-    expect(clock.pending).toContain(60_000);
+    async function observeWake(): Promise<void> {
+      await clock.sleep(90_000);
+      seen.push(clock.now());
+    }
+    const observer = early(observeWake());
+    expect(clock.pending()).toContain(60_000);
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending).not.toContain(60_000);
+    expect(clock.pending()).not.toContain(60_000);
     await clock.advance(120_000);
     await observer;
     expect(seen).not.toContain(60_000);
@@ -250,15 +255,15 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-04] a finished timeout clears its timer', async () => {
     const clock = fakeClock();
-    const quick = op('quick')(() => Promise.resolve(5));
+    const quick = op('quick')(async () => Promise.resolve(5));
     expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending()).toEqual([]);
     const stops: number[] = [];
-    const watcher = early(
-      clock.sleep(100_000).then(() => {
-        stops.push(clock.now());
-      }),
-    );
+    async function recordStop(): Promise<void> {
+      await clock.sleep(100_000);
+      stops.push(clock.now());
+    }
+    const watcher = early(recordStop());
     await clock.advance(120_000);
     await watcher;
     expect(stops).toEqual([100_000]);

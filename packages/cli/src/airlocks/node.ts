@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process';
-import type { Stats } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
 import {
   access,
   lstat,
-  mkdir,
   open,
+  mkdir,
   readdir,
   readFile,
   realpath,
@@ -15,13 +15,12 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { airlock, causeOf, NamedError, panic, run, unwrap } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
+import type { EntryKind } from '../dist-scan.ts';
 import { incompleteFileError } from '../atomic-write.ts';
-import type { DistFs, EntryKind } from '../dist-scan.ts';
-import type { Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
+import { isMissingPath, kindOf, makeParent, stoppedBy } from '../node-support.ts';
+import type { ExecOptions, ExecResult } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
@@ -43,19 +42,6 @@ export class NodeProcessError extends NamedError('NodeProcessError')<{
   readonly transient = false;
 }
 
-type NodeFailure = NodeFsError | NodeProcessError;
-
-const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
-
-export function isMissingPath(thrown: unknown): boolean {
-  const code = errorCode(thrown);
-  return code !== undefined && MISSING_PATH_CODES.includes(code);
-}
-
-export function isNotDirectory(thrown: unknown): boolean {
-  return errorCode(thrown) === 'ENOTDIR';
-}
-
 function fsOp<Value>(
   operation: string,
   path: string,
@@ -72,15 +58,6 @@ function fsOp<Value>(
       }),
     retryOnError: false,
   })(call);
-}
-
-async function makeParent(path: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-}
-
-function kindOf(stats: Stats): EntryKind {
-  if (stats.isFile()) return 'file';
-  return stats.isDirectory() ? 'directory' : 'other';
 }
 
 export const readTextOp = (path: string): Op<string, NodeFsError> =>
@@ -118,10 +95,44 @@ export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
     return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
   });
 
+export interface ExclusiveWriteSteps {
+  readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
+  readonly remove: (path: string) => Promise<void>;
+}
+
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
+  writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
+  remove: async (path) => rm(path, { force: true }),
+});
+
+export async function writeExclusive(
+  path: string,
+  content: string,
+  steps: Partial<ExclusiveWriteSteps> = {},
+): Promise<Result<void, unknown>> {
+  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
+  const opened = await attempt(async () => open(path, 'wx'));
+  if (opened.kind !== 'ok') return opened;
+  const handle = opened.value;
+  const written = await attempt(async () => {
+    await writeContent(handle, content);
+    await handle.close();
+  });
+  if (written.kind === 'ok') return ok(undefined);
+  await attempt(async () => handle.close());
+  const removed = await attempt(async () => remove(path));
+  return err(
+    removed.kind === 'ok'
+      ? causeOf(written)
+      : incompleteFileError(path, causeOf(written), causeOf(removed)),
+  );
+}
+
 export const createTextOp = (path: string, content: string): Op<void, NodeFsError> =>
   fsOp('createText', path, async () => {
     await makeParent(path);
-    await writeExclusive(path, content);
+    const written = await writeExclusive(path, content);
+    if (written.kind === 'failure') panic(written.error);
   });
 
 export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
@@ -148,7 +159,7 @@ export const execOp = (
   command: string,
   args: readonly string[],
   cwd: string,
-  options?: Parameters<Exec['run']>[3],
+  options?: ExecOptions,
 ): Op<ExecResult, NodeProcessError> =>
   airlock({
     classify: (thrown: unknown) =>
@@ -158,101 +169,25 @@ export const execOp = (
         cause: thrown,
       }),
     retryOnError: false,
-  })(
-    async () =>
-      new Promise<ExecResult>((resolve) => {
-        execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
-          const failure = typeof error?.code === 'number' ? error.code : 1;
-          const code = error === null ? 0 : failure;
-          resolve({ code, stdout, stderr });
-        });
-      }),
-  );
-
-async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value> {
-  return unwrap(await run(operation));
-}
-
-export const nodeExec: Exec = Object.freeze<Exec>({
-  run: async (command, args, cwd, options) => settled(execOp(command, args, cwd, options)),
-});
-
-export const nodeFs: Fs = Object.freeze<Fs>({
-  readText: async (path) => settled(readTextOp(path)),
-  writeText: async (path, content) => settled(writeTextOp(path, content)),
-  exists: async (path) => settled(existsOp(path)),
-  list: async (dir) => settled(listOp(dir)),
-  rename: async (from, to) => settled(renameOp(from, to)),
-  remove: async (path) => settled(removeOp(path)),
-  realpath: async (path) => settled(realpathOp(path)),
-  entryExists: async (path) => settled(entryExistsOp(path)),
-  createText: async (path, content) => settled(createTextOp(path, content)),
-  link: async (target, path) => settled(linkOp(target, path)),
-  createDir: async (path) => settled(createDirOp(path)),
-});
-
-export interface ExclusiveWriteSteps {
-  readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
-  readonly remove: (path: string) => Promise<void>;
-}
-
-export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
-  writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
-  remove: async (path) => rm(path, { force: true }),
-});
-
-export async function writeExclusive(
-  path: string,
-  content: string,
-  steps: Partial<ExclusiveWriteSteps> = {},
-): Promise<void> {
-  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
-  const handle = await open(path, 'wx');
-  const written = await attempt(async () => {
-    await writeContent(handle, content);
-    await handle.close();
+  })(async () => {
+    const limits: ExecOptions = { ...options };
+    const killSignal = limits.timeout === undefined ? 'SIGTERM' : 'SIGKILL';
+    const { promise, resolve } = Promise.withResolvers<ExecResult>();
+    const child: ChildProcess = execFile(
+      command,
+      [...args],
+      { cwd, ...limits, killSignal },
+      (error, stdout, stderr) => {
+        const failure = typeof error?.code === 'number' ? error.code : 1;
+        const code = error === null ? 0 : failure;
+        const settle = (): void => {
+          resolve({ code, stdout, stderr, ...stoppedBy(error) });
+        };
+        const running =
+          child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+        if (running && limits.signal?.aborted === true) child.once('exit', settle);
+        else settle();
+      },
+    );
+    return promise;
   });
-  if (written.kind === 'ok') return;
-  await attempt(async () => handle.close());
-  const removed = await attempt(async () => remove(path));
-  return panic(
-    removed.kind === 'ok'
-      ? causeOf(written)
-      : incompleteFileError(path, causeOf(written), causeOf(removed)),
-  );
-}
-
-export const nodeDistFs: DistFs = Object.freeze<DistFs>({
-  list: async (dir) => nodeFs.list(dir),
-  readText: async (path) => nodeFs.readText(path),
-  realpath: async (path) => settled(realpathOp(path)),
-  entryKind: async (path) => settled(entryKindOp(path)),
-});
-
-export const nodeGit: Git = Object.freeze<Git>({
-  isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
-  headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
-});
-
-async function askOnTerminal(question: string): Promise<string> {
-  const lines = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await lines.question(question);
-  } finally {
-    lines.close();
-  }
-}
-
-export function nodeIo(cwd: string): Io {
-  return {
-    out: (text) => void process.stdout.write(text),
-    err: (text) => void process.stderr.write(text),
-    cwd,
-    exec: nodeExec,
-    fs: nodeFs,
-    git: nodeGit,
-    env: process.env,
-    interactive: process.stdin.isTTY && process.stdout.isTTY,
-    ask: askOnTerminal,
-  };
-}

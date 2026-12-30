@@ -10,13 +10,13 @@
 
 <do>
 
-- Name the session, its slot and the time of its last beat in the sweep note.
+- Name the machine, the slot and the time of its last beat in the sweep note. The start lines in `inputs/team-state.json` name the machine of each slot.
 
 </do>
 
 <do-not>
 
-- Do not start, wake, restart or stop a session. The list of slots starts the workers. Only `restart-a-stuck-slot.md` restarts a slot.
+- Do not start, wake, message or stop a session. The runner of each machine starts its workers and stops their stuck runs.
 - Do not free the claim. A worker takes it over.
 
 </do-not>
@@ -29,7 +29,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 - `ai-sdlc/common-knowledge/team-tools/slots.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`

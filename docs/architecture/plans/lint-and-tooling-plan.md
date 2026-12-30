@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-16; do not edit here — edit on Drive.
 
 # better-effect: lint and tooling plan
 
@@ -124,7 +124,7 @@ Alternatives considered:
 
 Config shape (TypeScript, `rslint.config.ts`):
 
-```ts
+```ts reference
 import be from "@better-effect/lint";
 export default [
   {
@@ -195,7 +195,7 @@ error size-limit packages/core/dist/index.js 5.1 kB gzip, budget 4.5 kB | fix: r
 
 Rules for the formatter (`scripts/be-check/format.ts`, erasable-syntax TS):
 
-```ts
+```ts reference
 type Finding = {
   severity: "error" | "warn";
   rule: string;            // "@better-effect/no-floating-op", "TS2345", "publint", "size-limit"

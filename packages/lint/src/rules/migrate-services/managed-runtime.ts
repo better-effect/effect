@@ -18,6 +18,7 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
+import type { RuntimeFile } from './runtime-uses.ts';
 
 interface RuntimeFix {
   readonly range: readonly [number, number];
@@ -38,12 +39,12 @@ function managedLayerText(
 }
 
 function heldRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   program: NodeRecord,
   make: NodeRecord,
   wireEdit: Edit,
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const holders = factoryConsumers(program, make);
   if (holders.length === 0) return { range: rangeOf(make), text: wireEdit.text };
   const edits: Edit[] = [wireEdit];
@@ -57,20 +58,20 @@ function heldRuntimeFix(
         .filter((candidate) => identifierName(candidate['id']) === holderName)
         .map((candidate) => candidate['id']),
     );
-    const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
+    const used = runtimeUseEdits(file, program, holderName, own);
     if (used !== undefined) edits.push(...used);
   }
   return spanningReplacement(sourceCode.text, edits);
 }
 
 function declaredRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   program: NodeRecord,
   declarator: NodeRecord,
   wireEdit: Edit,
   clock?: ClockRuntimePlan,
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const declaration = parentOf(declarator);
   const name = identifierName(declarator['id']);
   if (
@@ -80,14 +81,7 @@ function declaredRuntimeFix(
   ) {
     return undefined;
   }
-  const used = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    name,
-    new Set([declarator['id']]),
-    clock?.name,
-  );
+  const used = runtimeUseEdits(file, program, name, new Set([declarator['id']]), clock?.name);
   return used === undefined
     ? undefined
     : spanningReplacement(sourceCode.text, [
@@ -98,13 +92,13 @@ function declaredRuntimeFix(
 }
 
 export function managedRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   make: NodeRecord,
   bindings: Bindings,
   plain: PlainDeps = NO_PLAIN_DEPS,
   clockExports: ReadonlySet<string> = new Set(),
 ): RuntimeFix | undefined {
+  const { sourceCode } = file;
   const declarator = parentOf(make);
   const layerText = managedLayerText(sourceCode, make, bindings, plain);
   if (layerText === undefined) return undefined;
@@ -115,11 +109,10 @@ export function managedRuntimeFix(
   const program = programOf(make);
   if (program === undefined) return undefined;
   if (declarator?.['type'] !== 'VariableDeclarator' || declarator['init'] !== make) {
-    return heldRuntimeFix(sourceCode, filename, program, make, wireEdit);
+    return heldRuntimeFix(file, program, make, wireEdit);
   }
   return declaredRuntimeFix(
-    sourceCode,
-    filename,
+    file,
     program,
     declarator,
     wireEdit,
@@ -180,10 +173,10 @@ function firstRunCall(program: NodeRecord, name: string): NodeRecord | undefined
 }
 
 export function importedRuntimeFix(
-  sourceCode: SourceCode,
-  filename: string,
+  file: RuntimeFile,
   init: NodeRecord,
 ): (RuntimeFix & { readonly node: NodeRecord }) | undefined {
+  const { sourceCode } = file;
   const declared = declaredRuntime(init);
   const factory = identifierName(init['callee']);
   const program = programOf(init);
@@ -191,13 +184,7 @@ export function importedRuntimeFix(
   if (!importsRelative(program, factory)) return undefined;
   const call = firstRunCall(program, declared.name);
   if (call === undefined) return undefined;
-  const edits = runtimeUseEdits(
-    sourceCode,
-    filename,
-    program,
-    declared.name,
-    new Set([declared.id]),
-  );
+  const edits = runtimeUseEdits(file, program, declared.name, new Set([declared.id]));
   const spanned = edits === undefined ? undefined : spanningReplacement(sourceCode.text, edits);
   return spanned === undefined ? undefined : { node: call, ...spanned };
 }

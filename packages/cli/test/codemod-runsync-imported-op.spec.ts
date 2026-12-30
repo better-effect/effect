@@ -13,6 +13,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -107,9 +108,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -151,14 +152,16 @@ export function legacy(value: string): string {
       'package.json': JSON.stringify({ type: 'module' }),
     });
     await linkWorkspace(dir, ['core', 'wire']);
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/key.ts', 'src/legacy.ts'], plugin: await loadRealPlugin() },
-      realPorts,
+    const result = await valueOfOp(
+      runCodemod(
+        { cwd: dir, files: ['src/key.ts', 'src/legacy.ts'], plugin: await loadRealPlugin() },
+        realPorts,
+      ),
     );
     expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/legacy.ts')).toBe(legacy);
     expect(
-      result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageId),
+      result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageID),
     ).toStrictEqual(['fallbackRunSync']);
   }, 90_000);
 
@@ -183,13 +186,15 @@ it('stamps', () => {
       'package.json': JSON.stringify({ type: 'module' }),
     });
     await linkWorkspace(dir, ['core', 'wire']);
-    const result = await runCodemod(
-      {
-        cwd: dir,
-        files: ['src/plain.ts', 'src/plain.test.ts', 'src/harness.ts'],
-        plugin: await loadRealPlugin(),
-      },
-      realPorts,
+    const result = await valueOfOp(
+      runCodemod(
+        {
+          cwd: dir,
+          files: ['src/plain.ts', 'src/plain.test.ts', 'src/harness.ts'],
+          plugin: await loadRealPlugin(),
+        },
+        realPorts,
+      ),
     );
     expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/plain.ts')).not.toContain('op(');

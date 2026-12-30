@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { idempotentCalls, retryCalls } from '../src/idempotent-marks.ts';
-import { parseUpgradeArgs } from '../src/upgrade.ts';
+import { parseUpgradeArgs } from '../src/upgrade/args.ts';
 
 function messageOf(args: readonly string[]): string | undefined {
   const parsed = parseUpgradeArgs(args);
-  return parsed.ok ? undefined : parsed.message;
+  return parsed.kind === 'invalid' ? parsed.message : undefined;
 }
 
 describe('[T-1245 parseUpgradeArgs]', () => {
@@ -15,7 +15,7 @@ describe('[T-1245 parseUpgradeArgs]', () => {
 
   it('a later flag of the same kind wins', () => {
     const parsed = parseUpgradeArgs(['--report-dir', 'a', '--report-dir', 'b']);
-    expect(parsed.ok && parsed.options.reportDir).toBe('b');
+    expect(parsed.kind === 'ok' && parsed.options.reportDir).toBe('b');
   });
 
   it('an unknown option is reported with its name', () => {

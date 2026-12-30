@@ -1,12 +1,13 @@
-import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import type { Context, Node, Variable } from '@oxlint/plugins';
+import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { createCoreImports, isFunctionNode, isOpBuild, opContextAt } from '../kit/core-ops.ts';
+import { floatingOwnedCall, isImportedOpBuild } from '../kit/core-callee.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { messagesOf } from '../catalogue.ts';
+import { importedNames, scopeOf, variableNamed } from '../kit/imports.ts';
+import { isErased } from '../kit/platform-globals.ts';
 
-/** Globals whose callback runs later, outside any scope. */
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'queueMicrotask',
   'setTimeout',
@@ -14,79 +15,86 @@ export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'setImmediate',
 ]);
 
-/** Reports work started outside a structured scope: `void run(...)` and timer callbacks that start ops. */
-export const noDetachedWorkRule: YagniRule = defineYagniRule({
-  name: 'no-detached-work',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: {
-      description:
-        'Report `void run(...)` and timer callbacks that start ops, which nobody waits for.',
+const TIMER_MODULES: ReadonlySet<string> = new Set(['node:timers', 'timers']);
+
+const isAmbient = (declaration: unknown): boolean =>
+  isRecord(declaration) &&
+  (declaration['declare'] === true || parentOf(declaration)?.['declare'] === true);
+
+const bindsValue = (variable: Variable): boolean => !variable.defs.every(isErased);
+
+function isPlatformTimer(context: Context, callee: NodeRecord): boolean {
+  const name = identifierName(callee);
+  if (name === undefined || !DEFERRING_CALLS.has(name)) return false;
+  const definition = variableNamed(scopeOf(context, callee), name, bindsValue)?.defs.find(
+    (candidate) => !isErased(candidate),
+  );
+  if (definition === undefined) return true;
+  if (definition.type !== 'ImportBinding') return isAmbient(definition.node);
+  const source = importedNames(context.sourceCode.ast).get(name)?.source;
+  return source !== undefined && TIMER_MODULES.has(source);
+}
+
+export const noDetachedWorkRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-detached-work',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: {
+        description:
+          'Report `void run(...)` and timer callbacks that start ops, which nobody waits for.',
+      },
     },
-    messages: messagesOf('no-detached-work'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    const core = createCoreImports(context);
+    createOnce: (context) => {
+      const core = createCoreImports(context);
 
-    const isContextUse = (call: NodeRecord): boolean => {
-      const access = opContextAt(call, core.names());
-      const callee = call['callee'];
-      return (
-        access !== undefined &&
-        isRecord(callee) &&
-        context.sourceCode.getText(asNode(callee)) === access.text
-      );
-    };
+      const isDeferredCallback = (fn: NodeRecord): boolean => {
+        const owner = parentOf(fn);
+        const callee = owner?.['callee'];
+        const args = owner?.['arguments'];
+        return (
+          owner?.['type'] === 'CallExpression' &&
+          Array.isArray(args) &&
+          args[0] === fn &&
+          isRecord(callee) &&
+          isPlatformTimer(context, callee)
+        );
+      };
 
-    /** True when the function is the first argument of a deferring global such as `setTimeout`. */
-    const isDeferredCallback = (fn: NodeRecord): boolean => {
-      const owner = parentOf(fn);
-      const callee = owner?.['callee'];
-      const args = owner?.['arguments'];
-      return (
-        owner?.['type'] === 'CallExpression' &&
-        isRecord(callee) &&
-        callee['type'] === 'Identifier' &&
-        DEFERRING_CALLS.has(String(callee['name'])) &&
-        Array.isArray(args) &&
-        args[0] === fn
-      );
-    };
+      const inDeferredCallback = (call: NodeRecord): boolean => {
+        let current = parentOf(call);
+        while (current !== undefined) {
+          if (isFunctionNode(current) && isDeferredCallback(current)) return true;
+          current = parentOf(current);
+        }
+        return false;
+      };
 
-    /** True when an ancestor function is the callback argument of a deferring global. */
-    const inDeferredCallback = (call: NodeRecord): boolean => {
-      let current = parentOf(call);
-      while (current !== undefined) {
-        if (isFunctionNode(current) && isDeferredCallback(current)) return true;
-        current = parentOf(current);
-      }
-      return false;
-    };
+      const isRunOrContextUse = (call: NodeRecord): boolean =>
+        core.isImported(call['callee'], 'run') ||
+        floatingOwnedCall(context.sourceCode, call, core.names()) === 'use';
 
-    const isRunOrContextUse = (call: NodeRecord): boolean =>
-      core.isImported(call['callee'], 'run') || isContextUse(call);
+      const isDetached = (call: NodeRecord): boolean => {
+        const parent = parentOf(call);
+        if (isRunOrContextUse(call)) {
+          const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
+          return voided || inDeferredCallback(call);
+        }
+        if (!isImportedOpBuild(context.sourceCode, call, core.names())) return false;
+        if (!inDeferredCallback(call)) return false;
+        return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
+      };
 
-    /** The call starts an op that nobody waits for: voided or deferred, or an op build in a deferred callback. */
-    const isDetached = (call: NodeRecord): boolean => {
-      const parent = parentOf(call);
-      if (isRunOrContextUse(call)) {
-        const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
-        return voided || inDeferredCallback(call);
-      }
-      if (!isOpBuild(call, core.names()) || !inDeferredCallback(call)) return false;
-      return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
-    };
-
-    return {
-      Program(program: Node): void {
-        core.read(program);
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        if (isDetached(call)) context.report({ node, messageId: 'detachedWork' });
-      },
-    };
-  },
-});
+      return {
+        Program(program: Node): void {
+          core.read(program);
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          if (isDetached(call)) context.report({ node, messageId: 'detachedWork' });
+        },
+      };
+    },
+  }),
+);

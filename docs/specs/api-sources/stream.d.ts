@@ -7,13 +7,13 @@
  * Clean room (ST-46): written from the better-effect design docs, the conversion ledgers and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 22 = the 19 functions of the frozen operator set (N-C08-05, N-C12-01, N-C18-01,
+ * Runtime exports: 21 = the 18 functions of the frozen operator set (N-C08-05, N-C12-01, N-C18-01,
  * plus `idleTimeout`; ⚑ D-45 / Q-P03-01), the typed failure `LineTooLong` (N-C18-01) and two named
  * defaults (CC-15). Type-only exports do not count (⚑ D-36).
  *
  * Streams carry no typed failure (⚑ D-06 / Q-C08-10, option c). A stream is a plain
  * `AsyncIterable<T>`; typed failures enter only through the enclosing op body's own `use` or `fail`,
- * handed to the operator that needs them (`mapOp(…, { use })`, `splitLines(…, { fail })`), or through
+ * handed to the operator that needs them (`map(…, { use })`, `splitLines(…, { fail })`), or through
  * the terminal ops, which are ops.
  *
  * In the spec the import below reads `from "@better-effect/core"`.
@@ -63,7 +63,7 @@ export type Concurrency = number | "unbounded";
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Default `concurrency` of `mapOp`: one element at a time, in order.
+ * Default `concurrency` of `map`: one element at a time, in order.
  * ⚑ Q-API-stream-03 (differs on purpose from `all`, which is unbounded by default, D-61; not decided).
  */
 export declare const DEFAULT_MAP_CONCURRENCY: 1;
@@ -79,24 +79,8 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Transforms each element. `f(value, index)` is called once per element, in order, with
- * `this === undefined`; its return value is yielded as is (not awaited: use `mapOp` for async work).
- * `index` is 0-based, counts every source element and restarts at 0 for each iteration
- * (⚑ D-45 / Q-B-coreconc04-04). A throw inside `f` ends the iteration with that value.
- */
-/**
- * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, { concurrency })` returns a stream
- * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(src)`. `concurrency` defaults to
- * `DEFAULT_MAP_CONCURRENCY` (1), like JavaScript and Effect's `mapEffect`. A typed failure inside `fn` or a nested op
- * passes straight through and ends the enclosing op with the same typed failure (Q-API-stream-05, DL-131).
- * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
- */
-export declare function map<T, B>(f: (value: T, index: number) => B, options?: { readonly concurrency?: Concurrency }): (src: Source<T>) => AsyncIterable<B>;
-export declare function map<T, B>(src: Source<T>, f: (value: T, index: number) => B): AsyncIterable<B>;
-
-/**
  * Keeps the elements for which `pred(value, index)` is truthy, in order. A type guard narrows
- * the element type. The predicate is not awaited (an async check is `mapOp` then `filter`).
+ * the element type. The predicate is not awaited (an async check is `map` then `filter`).
  */
 export declare function filter<T, S extends T>(src: Source<T>, pred: (value: T, index: number) => value is S): AsyncIterable<S>;
 export declare function filter<T>(src: Source<T>, pred: (value: T, index: number) => unknown): AsyncIterable<T>;
@@ -140,7 +124,7 @@ export declare function takeUntil<T>(src: Source<T>, signal: AbortSignal): Async
 // 4. Concurrent operators
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `mapOp`. */
+/** Options of `map`. */
 export interface MapOpOptions {
   /** How many elements are worked on at once. Default `DEFAULT_MAP_CONCURRENCY` (1). ⚑ Q-API-stream-03. */
   readonly concurrency?: Concurrency;
@@ -151,39 +135,48 @@ export interface MapOpOptions {
   readonly unordered?: boolean;
 }
 
-/** Options of `mapOp` when the callback returns an op: the body's `use` runs it. */
+/** Options of `map` when the callback returns an op: the body's `use` runs it. */
 export interface MapOpUseOptions<E, R> extends MapOpOptions {
   readonly use: UseFn<E, R>;
 }
 
 /**
- * Async work per element, with bounded concurrency.
+ * Transforms each element: a value, a promise or an op per element, with bounded concurrency.
  *
- * Two forms:
- * - Op form: `mapOp(src, (x, i) => enrich(x), { concurrency: 4, use })`. The callback returns an op;
- *   `mapOp` runs it through the body's `use` with a per-element signal (linked to the body's
+ * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, options)` returns a stream
+ * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(source)`.
+ * The source comes later, so nothing gives `T` to the callback: annotate its parameter.
+ * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ *
+ * Two kinds of callback:
+ * - Op form: `map((x: Item) => enrich(x), { concurrency: 4, use })(source)`. The callback returns an op;
+ *   `map` runs it through the body's `use` with a per-element signal (linked to the body's
  *   signal). Its typed failures and deps are checked against the enclosing op exactly as `use`
- *   checks them (DL-02). A typed failure ends the enclosing body with that failure (⚑ D-06).
- * - Plain form: `mapOp(src, async (x, i, signal) => …)`. The callback returns a value or a promise;
- *   `signal` is the per-element signal. Without `use` a returned op is only a value (yielded, never run).
+ *   checks them (DL-02). A typed failure passes straight through and ends the enclosing op with the
+ *   same typed failure (⚑ D-06; Q-API-stream-05, DL-131).
+ * - Plain form: `map(async (x: Item, i, signal) => …)(source)`. The callback returns a value or a promise,
+ *   which is awaited; `signal` is the per-element signal. Without `use` a returned op is only a
+ *   value (yielded, never run).
  *
- * Rules: at most `concurrency` callbacks run at once; the source is pulled only when a slot is
- * free. The first element that ends in a throw, a rejection or a typed failure aborts the per-element
- * signals of all others still running, waits for them to finish, closes the source, and then ends
- * the iteration with that first value (fail-fast). When the consumer stops early (`return()`,
+ * The callback is called once per element with `this === undefined`. `index` is 0-based, counts
+ * every source element and restarts at 0 for each iteration (⚑ D-45 / Q-B-coreconc04-04).
+ *
+ * Rules: at most `concurrency` callbacks run at once (default `DEFAULT_MAP_CONCURRENCY`, 1, like
+ * JavaScript and Effect's `mapEffect`); the source is pulled only when a slot is free. The first
+ * element that ends in a throw, a rejection or a typed failure aborts the per-element signals of
+ * all others still running, waits for them to finish, closes the source, and then ends the
+ * iteration with that first value (fail-fast). When the consumer stops early (`return()`,
  * `break`, `take`), the same abort-and-wait happens and the stream ends `done`. The stream ends
  * after the source has ended and every started element has finished.
  */
-export declare function mapOp<T, B>(
-  src: Source<T>,
-  f: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
+export declare function map<T, B>(
+  fn: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
   options?: MapOpOptions,
-): AsyncIterable<B>;
-export declare function mapOp<T, B, E, R>(
-  src: Source<T>,
-  f: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
+): (source: Source<T>) => AsyncIterable<B>;
+export declare function map<T, B, E, R>(
+  fn: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
   options: MapOpUseOptions<E, R>,
-): AsyncIterable<B>;
+): (source: Source<T>) => AsyncIterable<B>;
 
 /** Options of `merge`. */
 export interface MergeOptions {
@@ -387,7 +380,7 @@ export declare function drain(src: Source<unknown>): Op<void, never, {}>;
  *   the run's signal. `forEach` then has no typed failures.
  *
  * One signature, typed like the recovery callbacks of core (`ReturnedError`, `ReturnedDeps`).
- * For concurrent work per element, `drain(mapOp(src, f, { concurrency, use }))`.
+ * For concurrent work per element, `drain(map(fn, { concurrency, use })(src))`.
  */
 export declare function forEach<T, X>(
   src: Source<T>,

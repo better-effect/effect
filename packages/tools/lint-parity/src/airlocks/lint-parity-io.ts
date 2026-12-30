@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { airlock, err, ok, run } from '@better-effect/kernel';
+import { airlock, causeOf, err, ok, run } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import type { Airlock, Result } from '@better-effect/kernel';
 import { LintParityError } from '../errors.ts';
@@ -18,13 +18,6 @@ export interface ExecOutput {
 }
 
 type Answer<A> = Promise<Result<A, LintParityError>>;
-
-function outcomeMessage(result: Result<unknown, LintParityError>): string {
-  if (result.kind === 'failure') return result.error.message;
-  if (result.kind === 'defect') return errorMessage(result.defect);
-  if (result.kind === 'aborted') return errorMessage(result.reason);
-  return '';
-}
 
 const door: Airlock<LintParityError> = Object.freeze(
   airlock({
@@ -80,10 +73,14 @@ export async function resolveModule(fromFile: string, specifier: string): Answer
   return await run(door(() => createRequire(fromFile).resolve(specifier)));
 }
 
-export async function parseJson(text: string, label: string): Answer<unknown> {
+export async function parseJSON(text: string, label: string): Answer<unknown> {
   const parsed = await run(door((): unknown => JSON.parse(text)));
   if (parsed.kind === 'ok') return parsed;
-  return err(new LintParityError({ message: `${label}: ${outcomeMessage(parsed)}` }));
+  if (parsed.kind === 'failure') {
+    return err(new LintParityError({ message: `${label}: ${parsed.error.message}` }));
+  }
+  const reason = errorMessage(causeOf(parsed));
+  return err(new LintParityError({ message: `${label}: ${reason}` }));
 }
 
 export async function execHost(

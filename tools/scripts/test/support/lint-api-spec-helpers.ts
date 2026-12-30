@@ -8,9 +8,10 @@ import type {
   ApiRule,
   PublicApi,
   PublicSignature,
-} from '../../lint-api.ts';
-import { createFixtureRoot } from './lint-api-root.ts';
-import type { FixturePackage } from './lint-api-root.ts';
+} from '../../lint-api-types.ts';
+import { createFixtureRoot } from '@better-effect/tools-test-support/lint-api-root';
+import type { FixturePackage } from '@better-effect/tools-test-support/lint-api-root';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const CHECK_TIMEOUT_MS = 60_000;
@@ -106,10 +107,6 @@ export function parameterView(signature: PublicSignature): unknown {
   };
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   return isRecord(parsed) ? parsed : unreachable(`${file} is not an object`);
@@ -181,7 +178,7 @@ export function rawPackage(
 ): FixturePackage {
   return {
     files: { 'src/index.ts': source },
-    packageJson: { name: `@better-effect/${name}`, type: 'module', ...manifest },
+    manifest: { name: `@better-effect/${name}`, type: 'module', ...manifest },
   };
 }
 

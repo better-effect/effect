@@ -2,8 +2,8 @@ import { existsSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { checkApiReport, main } from '../api-report.ts';
-import { messageOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf } from '@better-effect/tools-test-support/results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import {
   CHECK_TIMEOUT_MS,
   DECLARATIONS,
@@ -17,8 +17,8 @@ import {
   reported,
   staleByAnExport,
   useApiReportSandbox,
-  write,
 } from './support/api-report-fixtures.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const OUT_OF_DATE =
   'packages/demo/etc/demo.api.md is out of date for @better-effect/demo: run pnpm nx run demo:api-report-write and commit the report';
@@ -81,7 +81,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     const root = await staleByAnExport();
     expect((await reportOf(root, 'demo', 'write')).status).toBe('written');
     expect(read(root, REPORT)).toContain('export const added: string;');
-    write(root, { [DECLARATIONS]: ONE });
+    writeTree(root, { [DECLARATIONS]: ONE });
     expect(command(root, ['demo', '--write']).status).toBe(0);
     expect(read(root, REPORT)).not.toContain('export const added: string;');
     expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
@@ -92,7 +92,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it('[AR-15] an unexpected crash prints one line without a stack and exits 1 (exceptional)', () => {
     const root = fixture();
-    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    writeTree(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
     const run = command(root, ['demo', '--write']);
     expect(run.output).toContain('EEXIST');
     expect(run.output).not.toMatch(/^\s+at /m);
@@ -101,7 +101,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it('[ACL-36] main prints the first line of a defect and exits failed, not as a usage error', async () => {
     const root = fixture();
-    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    writeTree(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
     const code = await main(['demo', '--write'], root);
     expect(code).toBe(1);
     expect(capture.errors).toHaveLength(1);
@@ -135,7 +135,7 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     [
       'no types in the published exports',
       (root) => {
-        write(root, { [MANIFEST]: UNTYPED_MANIFEST });
+        writeTree(root, { [MANIFEST]: UNTYPED_MANIFEST });
       },
       ['demo'],
       [MANIFEST, 'types'],
