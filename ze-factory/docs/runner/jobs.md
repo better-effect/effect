@@ -150,6 +150,10 @@ The right `file-p0` in `jobRights["main-care"]` lets the job file and comment. W
 - The same marker comes once for each head of a PR. So an item goes back again only after a push. Put an item back by hand and it stays there.
 - A failed check is one that failed, timed out or did not start. The verdict, the job `CI` and a cancelled run do not count: the marker names the job that failed.
 - A PR with no open issue gets one comment. A process PR, a sync PR and a fork get none.
+- The job writes `Closes #<n>` on the first line of a PR body when the body names one open issue for sure: the closing line stands lower, a line starts with a closing word and the number, or the branch is `issue-<n>` and the body does not name the issue. A line in a code block or in an HTML comment does not count.
+- It takes the issue of a PR into `stage:plan` only when nothing is left to read: no stage, no excluded label, no open blocker, no trusted comment, and no word that names a person or holds the work in the title or the body. Else the list says `for-a-person`. The labels `process`, `owner-merge` and `system-change` do not stop it, and the list of words is short. So the sure way to keep an issue is `kind:person-built` or a comment. The job sets the label once for each PR: it notes the PR in its store. When a person takes `stage:plan` off, it stays off. When the note is lost (a lost answer, or another machine), the label can come back while the marker is less than 1 hour old.
+- It updates the branch of a PR in green that is more than 50 commits behind, at most once in 24 hours for one PR and at most 2 in one pass. An issue with an open blocker, `wait:owner`, `blocked`, `kind:person-built` or another label that the adoption excludes gets no update. A read that fails counts the PR as not read.
+- A process PR, a sync PR, a fork, a PR of a stranger and a PR to another base get none of these three writes.
 - A pass moves at most 10 items. It writes the list `pulls.json` and the event `pr-care-list` with the counts.
 
 ## The beat of the start comment
