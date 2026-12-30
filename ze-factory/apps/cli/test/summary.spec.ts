@@ -337,6 +337,23 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(summaryLines(input()).join('\n')).not.toContain('Job ');
   });
 
+  it('[AD-SUM-23] the WARN about the model of a job stands only when a chosen job has one (valid, invalid)', () => {
+    const code: JobChoice = {
+      job: 'broom',
+      harness: 'code',
+      model: 'none',
+      everyMinutes: 10,
+      vendor: 'code',
+    };
+    const warned = (choices: readonly JobChoice[]) =>
+      jobSummaryLines(jobInput({ choices })).some((line) => line.startsWith('WARN a job session'));
+    expect(warned([code])).toBe(false);
+    expect(warned([code, WATCH_CHOICE_CLAUDE])).toBe(true);
+    expect(jobSummaryLines(jobInput({ choices: [code] }))).toContain(
+      'Job broom  code  none  code  every 10 min  slot mbp-broom',
+    );
+  });
+
   it('[AD-SUM-12] no choices and no saved job line gives no job line at all (valid)', () => {
     expect(jobSummaryLines(jobInput({ choices: [], saved: [] }))).toStrictEqual([]);
   });

@@ -16,6 +16,7 @@ export type {
 } from './contract.ts';
 export {
   DEFAULT_JOB_MINUTES,
+  isCodeOnly,
   jobOf,
   partnerIn,
   vendorLineOf,
@@ -25,3 +26,5 @@ export {
 export type { VendorPair } from './job-list.ts';
 export { firstLineOf, oneLineOf } from './one-line.ts';
 export { ASK_MODEL, askModel } from './ask-model.ts';
+export { sayOnce } from './say-once.ts';
+export type { OnceComment } from './say-once.ts';

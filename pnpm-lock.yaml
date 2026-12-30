@@ -1527,6 +1527,13 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../ports
+    devDependencies:
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
 
   ze-factory/contracts/model:
     dependencies:

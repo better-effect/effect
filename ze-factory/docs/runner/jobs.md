@@ -7,10 +7,10 @@ Packages: `ze-factory/domain/jobs` does the job lease and the team state. `ze-fa
 - A job is a plugin behind a contract, as a harness is. The contract is `JobPlugin` in `ze-factory/contracts/job`: the name, the fallback interval in minutes, the job that must run on another vendor, and the phrase of its job order.
 - The registry lists the jobs (`JOBS` and `JOB_NAMES` in `ze-factory/apps/registry/src/jobs.ts`). The director and the CLI read that list and name no job of it. The runtime reads it too and names no job. The factory board is a browser app and holds its own names (`ze-factory/apps/factory-board/src/model/jobs.ts`). It shows one more row for each other job with a live lease.
 - A job name has 1 to 20 characters: lower case letters, digits and hyphens, with a letter first. `worker` is not a job name. The slot of a job is `<prefix>-<job>`. A job named `worker-<number>` gets `<prefix>-worker_<number>`, so that it never takes the slot of a worker.
-- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. Until #5285, a job line needs a harness and a model with a price.
+- A name that this build does not know starts nothing. A state file, an `answer.json` or a lease line with such a name still reads, and `--jobs` keeps its saved line. When the start refuses `answer.json` for another reason and asks again, the new file keeps that line too. An older build refuses the file, so put a new name into `answer.json` only after the new code runs on the machine. A job line of a job with a model needs a harness and a model with a price. A job with no model needs none (see "A job with no session").
 - The interval comes from the line of the job in the limits file. With no valid line it is the fallback of the plugin.
-- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job.
-- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>`, and add its name to the list of the factory board.
+- The vendor rule: a job with `otherVendorThan` and the job that it names are a pair. Today the watch and the sweep are the only pair. A job stands in at most one vendor pair: the runner checks only the first pair of a job. `otherVendorThan` is for jobs with a model. Two jobs with no model in a pair have the same vendor `code`, so one of them is left out.
+- To add a job: write its plugin, add it to `JOBS`, add its task file under the config key `jobTasks.<name>` when it has a `model`, and add its name to the list of the factory board.
 
 ## The pass of a job
 
@@ -39,12 +39,26 @@ A failed `prepare` logs the event `job-prepare-failed` with `job`, `cause` and `
 
 A job keeps a small memory in its store, one JSON file `<home>/job-memory/<job>.json`. A broken file reads as empty and logs `job-store-unreadable`. An equal value is not written again. A job with `between` also has work between two passes. It runs when a tick finds the slot free, after a fresh beat of the lease that finds no other holder.
 
+The runner isolates the work between two passes. A throw of `between()`, of `unheld` or of `next` logs the event `job-between-failed` with `job`, `step` and `why`, and the tick goes on. A throw of the work that `next` returns is a `job-tick-failed` of the slot of the job, and the tick goes on too.
+
+## A job with no session
+
+A job plugin with no `model` is a code-only job. Its slot has the harness `code` and the model `none`. No terminal and no agent stand behind it.
+
+- Its line in `answer.json`: `{ "job": "main-care", "harness": "code", "model": "none", "everyMinutes": 10 }`. The flag `--jobs main-care` writes this line.
+- A pass of it has no main clone step, no order, no session to clear and no usage. It runs `prepare`, which must end with "done". "ask the model" is a `code-fault`.
+- A slot changes to `code` when it is free. A busy slot ends its last pass with its old harness first. The runner leaves the old terminal open and warns, and a person ends it. A slot that changes from `code` to a real harness opens its terminal, also with a lease run.
+- When the line of a job changes while the runner runs, a free slot that holds its lease has its next pass on the old model. It changes at the end of that pass.
+- A line with `code` may go into `answer.json` only when the runner of that machine has this code, and its last good commit too. An older runner finds no price for `none` and refuses its whole start.
+- A runner without this code refuses a config file that holds the key `jobRights` or `jobOptions`.
+- A job sleeps with `ctx.sleep`, or it gives `ctx.signal` to the clock. Then a stop ends the sleep.
+
 ## The start of a job
 
 - The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish`, `heal` and `triage`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the five jobs tell that person to start the job with the flag, and stop.
 - A saved job line of `answer.json` starts its job slot with no flag (config `jobs.fromAnswer`, `ze-factory/apps/cli/src/jobs-to-start.ts`). It does so at a first start, at a restart by the supervisor, at a restart after a resume stop, and when the runner loads a changed `answer.json`. The code default is `false`, and the repository file sets `true`. With `false`, only the flag `--jobs` starts a job.
 - The flag and the file add up: the runner starts the jobs of both. The flag saves its job line, so the job of a flag also runs at the next start with no flag. To stop a job, remove its line from `answer.json`. A flagged job with no line at a first start asks for its harness and its model. A job that only the file names asks nothing.
-- A job line that does not start gives one event `job-left-out` with the job and the reason, and one line on the terminal. The reasons are: the key `jobs.fromAnswer` is off and `--jobs` does not name the job, its harness or model is not offered now, this build does not know the job, or the sweep and the watch run on one vendor. In the last case the watch is left out, or the sweep when only the watch has its flag. A dry run writes no event.
+- A job line that does not start gives one event `job-left-out` with the job and the reason, and one line on the terminal. The reasons are: the key `jobs.fromAnswer` is off and `--jobs` does not name the job, its harness or model is not offered now, the job has a model and its line has the harness `code` (name a harness for it), this build does not know the job, or the sweep and the watch run on one vendor. In the last case the watch is left out, or the sweep when only the watch has its flag. A dry run writes no event.
 - A job whose harness the restart checks left out keeps its slot. The slot waits and is probed, as a worker slot does.
 - A job slot that starts and waits for the lease of another holder logs `job-standby`.
 
