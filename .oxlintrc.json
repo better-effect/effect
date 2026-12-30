@@ -191,6 +191,7 @@
             "sinkOf"
           ],
           "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+          "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
           "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
           "packages/kernel/src/named-error.ts": [
             "NamedError",
@@ -484,6 +485,11 @@
           "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
           "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
           "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+          "packages/tracing-channel/src/tracing-channel.ts": [
+            "TRACING_CHANNEL_NAME",
+            "TracingChannelContext",
+            "tracingChannel"
+          ],
           "packages/wire/src/background.ts": ["BackgroundOptions"],
           "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
           "packages/wire/src/wire.ts": [
@@ -746,6 +752,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
               "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
@@ -1044,6 +1051,11 @@
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/tracing-channel/src/tracing-channel.ts": [
+                "TRACING_CHANNEL_NAME",
+                "TracingChannelContext",
+                "tracingChannel"
+              ],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
@@ -1226,6 +1238,7 @@
                 "sinkOf"
               ],
               "packages/kernel/src/internal/retry-after.ts": ["retryAfterOf"],
+              "packages/kernel/src/internal/run-hook.ts": ["resolvedFieldsOf"],
               "packages/kernel/src/key-value-store.ts": ["KeyValueStore"],
               "packages/kernel/src/named-error.ts": [
                 "NamedError",
@@ -1524,6 +1537,11 @@
               "packages/test/src/fake-deps.ts": ["FakeDepsInput", "Unimplemented", "fakeDeps"],
               "packages/test/src/fake-ids.ts": ["FakeIdsOptions", "fakeIds"],
               "packages/test/src/fake-random.ts": ["FakeRandomOptions", "fakeRandom"],
+              "packages/tracing-channel/src/tracing-channel.ts": [
+                "TRACING_CHANNEL_NAME",
+                "TracingChannelContext",
+                "tracingChannel"
+              ],
               "packages/wire/src/background.ts": ["BackgroundOptions"],
               "packages/wire/src/error-reporter.ts": ["ErrorReporter"],
               "packages/wire/src/wire.ts": [
