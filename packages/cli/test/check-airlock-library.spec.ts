@@ -66,6 +66,26 @@ const READS_COUNT = 'function readCount(): number { return 1; }\n';
 const COUNT_MESSAGE =
   'The function `readCount` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `readCount`';
 
+const DEADLINE_RULE = '@better-effect/bound-hard-deadlines';
+
+const UNBOUNDED_SCOPE = [
+  "import { op, scope } from '@better-effect/core';",
+  "const body = op('work')(async () => 1);",
+  "export const task = scope(body, { onExit: 'abort' });",
+  '',
+].join('\n');
+
+async function deadlineFiles(files: Readonly<Record<string, string>>): Promise<readonly string[]> {
+  const dir = await makeProject(files);
+  const result = await valueOfOp(
+    check(await projectInfo(dir), { strict: true, json: false, duplicates: false }, realPorts),
+  );
+  return result.findings
+    .filter((finding) => finding.rule === DEADLINE_RULE)
+    .map((finding) => finding.file)
+    .toSorted();
+}
+
 describe('checks for an airlock library', () => {
   it(
     '[CAL-01] [regression] strict lint reports app airlocks and accepts library airlocks',
@@ -338,6 +358,43 @@ describe('checks for an airlock library', () => {
       ).toStrictEqual([
         'check --fix: airlocks/unknown.ts (lint): a generated airlock is your file, so this edit was not applied. Make the edit by hand, or delete its version line to allow fixes.',
       ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CAL-4304-1] the deadline rule reads every edge recipe of the library and keeps its own edges',
+    async () => {
+      await expect(
+        deadlineFiles({
+          ...LIBRARY_BASE,
+          'libs/airlocks/src/lambda.ts': UNBOUNDED_SCOPE,
+          'libs/airlocks/src/main.ts': UNBOUNDED_SCOPE,
+          'libs/airlocks/src/workers.ts': UNBOUNDED_SCOPE,
+          'libs/airlocks/src/lambda-local.ts': UNBOUNDED_SCOPE,
+          'src/airlocks/lambda.ts': UNBOUNDED_SCOPE,
+        }),
+      ).resolves.toStrictEqual([
+        'libs/airlocks/src/lambda.ts',
+        'libs/airlocks/src/main.ts',
+        'libs/airlocks/src/workers.ts',
+        'src/airlocks/lambda.ts',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[CAL-4304-2] [regression] a single app keeps the default edges of the deadline rule',
+    async () => {
+      await expect(
+        deadlineFiles({
+          'package.json': '{"name":"fixture"}',
+          'tsconfig.json': PLAIN_TSCONFIG,
+          'libs/airlocks/src/lambda.ts': UNBOUNDED_SCOPE,
+          'airlocks/lambda.ts': UNBOUNDED_SCOPE,
+        }),
+      ).resolves.toStrictEqual(['airlocks/lambda.ts']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

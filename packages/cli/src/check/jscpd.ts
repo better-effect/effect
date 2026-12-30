@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { op, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
@@ -38,21 +38,17 @@ function jscpdCommand(cwd: string): { command: string; args: readonly string[] }
   return { command: 'jscpd', args: [] };
 }
 
-function projectPath(cwd: string, name: string, dirs: readonly string[]): string {
+function projectPath(roots: readonly string[], name: string): string {
   const flat = (path: string): string => path.split(sep).join('/');
   if (!isAbsolute(name)) return flat(name);
-  const inside = relative(cwd, name);
-  if (!inside.startsWith('..') && !isAbsolute(inside)) return flat(inside);
-  const parts = flat(name).split('/');
-  for (let index = parts.length - 2; index >= 0; index -= 1) {
-    if (parts[index] === basename(cwd) && dirs.includes(parts[index + 1] ?? '')) {
-      return parts.slice(index + 1).join('/');
-    }
+  for (const root of roots) {
+    const inside = relative(root, name);
+    if (!inside.startsWith('..') && !isAbsolute(inside)) return flat(inside);
   }
   return flat(name);
 }
 
-function sideOf(cwd: string, value: unknown, dirs: readonly string[]): Side | undefined {
+function sideOf(roots: readonly string[], value: unknown): Side | undefined {
   if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
   const startLoc = value['startLoc'];
   const endLoc = value['endLoc'];
@@ -63,22 +59,21 @@ function sideOf(cwd: string, value: unknown, dirs: readonly string[]): Side | un
   const start = lineOf(startLoc, value['start']);
   const end = lineOf(endLoc, value['end']);
   if (start === undefined || end === undefined) return undefined;
-  return { file: projectPath(cwd, value['name'], dirs), start, end };
+  return { file: projectPath(roots, value['name']), start, end };
 }
 
 const place = (side: Side): string => `${side.file}:${String(side.start)}-${String(side.end)}`;
 
 function duplicatesOf(
-  cwd: string,
-  dirs: readonly string[],
+  roots: readonly string[],
   report: unknown,
 ): readonly CheckFinding[] | undefined {
   if (!isRecord(report) || !isArray(report['duplicates'])) return undefined;
   const found: CheckFinding[] = [];
   for (const clone of report['duplicates']) {
     if (!isRecord(clone)) continue;
-    const first = sideOf(cwd, clone['firstFile'], dirs);
-    const second = sideOf(cwd, clone['secondFile'], dirs);
+    const first = sideOf(roots, clone['firstFile']);
+    const second = sideOf(roots, clone['secondFile']);
     if (first === undefined || second === undefined) continue;
     if (TEST_FILE.test(first.file) || TEST_FILE.test(second.file)) continue;
     const lines =
@@ -103,6 +98,12 @@ const unavailable = (reason: string): JscpdOutcome => ({
     },
   ],
 });
+
+const rootsOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('rootsOf')(async (): Promise<readonly string[]> => {
+    const real = await attempt(async () => ports.fs.realpath?.(cwd));
+    return real.kind === 'ok' && real.value !== undefined ? [cwd, real.value] : [cwd];
+  });
 
 export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOutcome> =>
   op('checkDuplicates')(async (ctx): Promise<JscpdOutcome> => {
@@ -149,7 +150,8 @@ export const checkDuplicates = (project: ProjectInfo, ports: Ports): Op<JscpdOut
       }
       const parsed = settleSync((): unknown => JSON.parse(report.value));
       if (parsed.kind !== 'ok') return unavailable('the jscpd report is not valid JSON');
-      const duplicates = duplicatesOf(project.cwd, dirs, parsed.value);
+      const roots = await ctx.use(rootsOf(project.cwd, ports));
+      const duplicates = duplicatesOf(roots, parsed.value);
       return duplicates === undefined
         ? unavailable('the jscpd report has an unknown shape')
         : { duplicates, unavailable: [] };
