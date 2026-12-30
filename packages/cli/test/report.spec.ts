@@ -115,7 +115,7 @@ describe('report', () => {
     expect(two).toStrictEqual(one);
   });
 
-  it('[POL311-14] reports a generated policies file after helpers', () => {
+  it('[POL311-14] [regression] reports a generated policies file after helpers', () => {
     const markdown = renderMarkdown(
       buildReport(
         parts({

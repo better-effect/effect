@@ -230,7 +230,7 @@ async function policyOutput(): Promise<string | undefined> {
 }
 
 describe('policies template', () => {
-  it('[POL311-01] airlocks/policies.ts gives both retry entries the capped waits', async () => {
+  it('[POL311-01] [regression] airlocks/policies.ts gives both retry entries the capped waits', async () => {
     const output = await policyOutput();
     expect(output).toBe(
       JSON.stringify([
@@ -253,14 +253,14 @@ describe('policies template', () => {
     );
   });
 
-  it('[POL311-02] each outbound recipe imports and consumes its shared policy entry', async () => {
+  it('[POL311-02] [regression] each outbound recipe imports and consumes its shared policy entry', async () => {
     expect(policyImportProblems()).toStrictEqual([]);
     const dir = await makeProject({ 'package.json': '{"name":"@acme/app"}' });
     expect(await generateModules(await projectInfo(dir), [], realPorts)).toStrictEqual([]);
   });
 
   it(
-    '[POL311-03] outbound policy imports keep each relative extension',
+    '[POL311-03] [regression] outbound policy imports keep each relative extension',
     async () => {
       expect(extensionProblems()).toStrictEqual([]);
       for (const layout of ['app', 'nx'] as const)
@@ -286,7 +286,7 @@ describe('policies template', () => {
   });
 
   it(
-    '[POL311-12] transaction recipes use the policy budget once per commit retry',
+    '[POL311-12] [regression] transaction recipes use the policy budget once per commit retry',
     async () => {
       const one = await transactionResults(policySource('1', '() => 16.25'));
       const two = await transactionResults(policySource('2', '() => 16.25'));
@@ -315,7 +315,7 @@ describe('policies template', () => {
   );
 
   it(
-    '[POL311-13] transaction recipes reject invalid counts and waits with field defects',
+    '[POL311-13] [regression] transaction recipes reject invalid counts and waits with field defects',
     async () => {
       const noRetries = await transactionResults(policySource('0', '() => 0'));
       const zeroWait = await transactionResults(policySource('1', '() => 0'));

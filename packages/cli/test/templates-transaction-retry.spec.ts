@@ -179,7 +179,7 @@ for (const library of LIBRARIES) {
     );
 
     it(
-      `[TX-25] ${library}: the retry fields come from database and no retry constants are inlined (valid)`,
+      `[TX-25] [regression] ${library}: the retry fields come from database and no retry constants are inlined (valid)`,
       TIMEOUT,
       () => {
         const text = textOf(library);

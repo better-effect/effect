@@ -120,7 +120,7 @@ const recipePaths = (path: string): readonly string[] =>
   );
 
 describe('init policies', () => {
-  it('[POL311-04] writes policies during init when no recipe imports it', async () => {
+  it('[POL311-04] [regression] writes policies during init when no recipe imports it', async () => {
     for (const [path, expected] of [
       [APP, 'src/policies.ts'],
       [LIBRARY, 'libs/airlocks/src/policies.ts'],
@@ -160,7 +160,7 @@ describe('init policies', () => {
     }
   });
 
-  it('[POL311-05] leaves a concurrent creator file unchanged', async () => {
+  it('[POL311-05] [regression] leaves a concurrent creator file unchanged', async () => {
     for (const [path, expected] of [
       [APP, 'src/policies.ts'],
       [LIBRARY, 'libs/airlocks/src/policies.ts'],
@@ -194,7 +194,7 @@ describe('init policies', () => {
     }
   });
 
-  it('[POL311-06] an unreadable target stops init without creating the file', async () => {
+  it('[POL311-06] [regression] an unreadable target stops init without creating the file', async () => {
     const world = formatterWorld([], []);
     const fs = {
       ...world.ports.fs,
@@ -235,7 +235,7 @@ describe('init policies', () => {
     expect(world.files.has(POLICY_PATH)).toBe(false);
   });
 
-  it('[POL311-09] refuses a stale placement before writing', async () => {
+  it('[POL311-09] [regression] refuses a stale placement before writing', async () => {
     const world = formatterWorld([], []);
     const stages = {
       ...fakeStages(
@@ -261,7 +261,7 @@ describe('init policies', () => {
     expect(world.writes.filter((file) => file.endsWith('/policies.ts'))).toStrictEqual([]);
   });
 
-  it('[POL311-10] a failed policy write can succeed on retry', async () => {
+  it('[POL311-10] [regression] a failed policy write can succeed on retry', async () => {
     const world = formatterWorld([], []);
     const fs = {
       ...world.ports.fs,
@@ -286,7 +286,7 @@ describe('init policies', () => {
     expect(world.files.get(POLICY_PATH)).toContain('export const network');
   });
 
-  it('[POL311-11] an abort while checking the target prevents creation', async () => {
+  it('[POL311-11] [regression] an abort while checking the target prevents creation', async () => {
     const world = formatterWorld([], []);
     const controller = cancellation();
     const reason = new Error('stop at policies');
@@ -314,45 +314,45 @@ describe('init policies', () => {
     expect(world.files.has(POLICY_PATH)).toBe(false);
   });
 
-  it('[POL311-15] uninterrupted app upgrade declares core', async () => {
+  it('[POL311-15] [regression] uninterrupted app upgrade declares core', async () => {
     expect(await dependencyCase(APP, 'packages', false)).toBe(
       RELEASE_VERSIONS['@better-effect/core'],
     );
   });
 
-  it('[POL311-16] uninterrupted app upgrade declares kit', async () => {
+  it('[POL311-16] [regression] uninterrupted app upgrade declares kit', async () => {
     expect(await dependencyCase(APP, 'kit', false)).toBe(RELEASE_VERSIONS['@better-effect/kit']);
   });
 
-  it('[POL311-17] uninterrupted Nx upgrade declares core', async () => {
+  it('[POL311-17] [regression] uninterrupted Nx upgrade declares core', async () => {
     expect(await dependencyCase(LIBRARY, 'packages', false)).toBe(
       RELEASE_VERSIONS['@better-effect/core'],
     );
   });
 
-  it('[POL311-18] uninterrupted Nx upgrade declares kit', async () => {
+  it('[POL311-18] [regression] uninterrupted Nx upgrade declares kit', async () => {
     expect(await dependencyCase(LIBRARY, 'kit', false)).toBe(
       RELEASE_VERSIONS['@better-effect/kit'],
     );
   });
 
-  it('[POL311-19] restarted app upgrade declares core', async () => {
+  it('[POL311-19] [regression] restarted app upgrade declares core', async () => {
     expect(await dependencyCase(APP, 'packages', true)).toBe(
       RELEASE_VERSIONS['@better-effect/core'],
     );
   });
 
-  it('[POL311-20] restarted app upgrade declares kit', async () => {
+  it('[POL311-20] [regression] restarted app upgrade declares kit', async () => {
     expect(await dependencyCase(APP, 'kit', true)).toBe(RELEASE_VERSIONS['@better-effect/kit']);
   });
 
-  it('[POL311-21] restarted Nx upgrade declares core', async () => {
+  it('[POL311-21] [regression] restarted Nx upgrade declares core', async () => {
     expect(await dependencyCase(LIBRARY, 'packages', true)).toBe(
       RELEASE_VERSIONS['@better-effect/core'],
     );
   });
 
-  it('[POL311-22] restarted Nx upgrade declares kit', async () => {
+  it('[POL311-22] [regression] restarted Nx upgrade declares kit', async () => {
     expect(await dependencyCase(LIBRARY, 'kit', true)).toBe(RELEASE_VERSIONS['@better-effect/kit']);
   });
 
@@ -402,7 +402,7 @@ describe('init policies', () => {
     expect(world.files.get(target)).toBe(changed);
   });
 
-  it('[POL311-26] a failed policy read during dependency discovery stops the manifest write', async () => {
+  it('[POL311-26] [regression] a failed policy read during dependency discovery stops the manifest write', async () => {
     const world = cleanProject(APP);
     const target = `${CWD}/${APP}`;
     seedPolicy(world, APP);
@@ -456,7 +456,7 @@ describe('init policies', () => {
     expect(world.writes).not.toContain(`${CWD}/package.json`);
   });
 
-  it('[POL311-28] a failed manifest rename can resume with the original policy', async () => {
+  it('[POL311-28] [regression] a failed manifest rename can resume with the original policy', async () => {
     const world = cleanProject(LIBRARY);
     const target = `${CWD}/${LIBRARY}`;
     const manifest = `${CWD}/package.json`;
@@ -480,7 +480,7 @@ describe('init policies', () => {
     expect(world.writes.filter((file) => file === target)).toStrictEqual([target]);
   });
 
-  it('[POL311-29] edited and incomplete templates do not request the template dependency', async () => {
+  it('[POL311-29] [regression] edited and incomplete templates do not request the template dependency', async () => {
     const world = cleanProject(APP);
     const target = `${CWD}/${APP}`;
     const text = seedPolicy(world, APP);
@@ -529,7 +529,7 @@ describe('init policies', () => {
     );
   });
 
-  it('[POL311-30] a driver recipe of init and the policies file are each written once', async () => {
+  it('[POL311-30] [regression] a driver recipe of init and the policies file are each written once', async () => {
     for (const path of [APP, LIBRARY]) {
       const world = driverProject(path);
       const options = settings('packages');
@@ -553,7 +553,7 @@ describe('init policies', () => {
     }
   });
 
-  it('[POL311-31] a stop before the policies write keeps the recipe, and the next run adds the file', async () => {
+  it('[POL311-31] [regression] a stop before the policies write keeps the recipe, and the next run adds the file', async () => {
     for (const path of [APP, LIBRARY]) {
       const world = driverProject(path);
       const target = `${CWD}/${path}`;

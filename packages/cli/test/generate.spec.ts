@@ -294,7 +294,7 @@ describe('generate', () => {
     expect(lambda.defect).toStrictEqual({ rejected: 'kaput' });
   }, 60_000);
 
-  it('[POL311-08] keeps one policies id in the template registry', () => {
+  it('[POL311-08] [regression] keeps one policies id in the template registry', () => {
     const ids = Object.keys(TEMPLATES).filter((key) => key === 'airlocks/policies.ts');
     expect(ids).toStrictEqual(['airlocks/policies.ts']);
   });
