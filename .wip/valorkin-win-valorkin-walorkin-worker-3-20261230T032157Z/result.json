@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-3@20261230T032157Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "G19 is complete: its group comment accounts for every assigned pair ID and names #5463 as lint owner and #5464 as dedup owner. Table batch 63 marks it done. G02 and G11 stay open. Next: copy the G19 comment into a record issue, then G02.",
+  "effects": [
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/g19.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-63.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
