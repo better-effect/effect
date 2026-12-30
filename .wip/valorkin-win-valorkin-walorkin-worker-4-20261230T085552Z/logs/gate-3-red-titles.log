@@ -1,0 +1,8 @@
+HEAD:packages/kernel/test/entry-points.spec.ts
+HEAD:packages/kernel/test/resolved-fields.spec.ts
+HEAD:packages/tools/repo-checks/test/lint-config/runtime-tags.spec.ts
+HEAD:packages/tools/repo-checks/test/nx-inputs.spec.ts
+HEAD:packages/tracing-channel/test/observer.spec.ts
+HEAD:packages/tracing-channel/test/tracing-channel.spec.ts
+HEAD:tools/scripts/test/runtime-entries.spec.ts
+origin/main:packages/kernel/test/entry-points.spec.ts

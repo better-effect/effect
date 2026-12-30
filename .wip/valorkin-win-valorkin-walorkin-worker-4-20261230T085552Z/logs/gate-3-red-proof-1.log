@@ -1,0 +1,465 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-30T09:17:43.457Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-941/packages/kernel"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 1,
+    "tests": 24,
+    "failedTests": 7,
+    "passedTests": 17,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 539,
+    "build": 57,
+    "tests": 482
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-01] the hook gets the original context and reads the attempt with no false abort
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-01\] the hook gets the original context and reads the attempt with no false abort'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-01] the hook gets the original context and reads the attempt with no false abort",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "resolvedFieldsOf"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 25
+    },
+    {
+      "path": "src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/internal/run-hook.ts",
+      "line": 79
+    },
+    {
+      "path": "src/op.ts",
+      "line": 109
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F02] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-02] two calls that overlap keep their own attempts
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-02\] two calls that overlap keep their own attempts'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-02] two calls that overlap keep their own attempts",
+  "status": "fail",
+  "duration": 3,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected [] to strictly equal [ 1, 2 ]",
+      "topFrame": {
+        "file": "test/resolved-fields.spec.ts",
+        "line": 47,
+        "column": 59,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 47
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+- [
+-   1,
+-   2,
+- ]
++ []
+```
+
+codeFrame (error 1):
+
+```text
+45 |       run(attemptOfBody, {}, { attempt: 2, runHook }),
+46 |     ]);
+47 |     expect(found.toSorted((left, right) => left - right)).toStrictEqual([1, 2]);
+   |                                                           ^
+48 |   });
+49 | 
+```
+
+### [F03] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-03] the observation of a default context is frozen and holds attempt 1
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-03\] the observation of a default context is frozen and holds attempt 1'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-03] the observation of a default context is frozen and holds attempt 1",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be 1 // Object.is equality",
+      "topFrame": {
+        "file": "test/resolved-fields.spec.ts",
+        "line": 53,
+        "column": 31,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 53
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+1
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+51 |     const found: Fields[] = [];
+52 |     await run(attemptOfBody, {}, { runHook: reading(found) });
+53 |     expect(found[0]?.attempt).toBe(1);
+   |                               ^
+54 |     expect(Object.isFrozen(found[0])).toBe(true);
+55 |   });
+```
+
+### [F04] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-04] a continuation with no metadata and no frame gives undefined
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-04\] a continuation with no metadata and no frame gives undefined'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-04] a continuation with no metadata and no frame gives undefined",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "resolvedFieldsOf"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 58
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F05] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-05] a forwarded continuation knows the pre-abort reason by identity
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-05\] a forwarded continuation knows the pre-abort reason by identity'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-05] a forwarded continuation knows the pre-abort reason by identity",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected undefined to be true // Object.is equality",
+      "topFrame": {
+        "file": "test/resolved-fields.spec.ts",
+        "line": 70,
+        "column": 39,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 70
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected:
+true
+
++ Received:
+undefined
+```
+
+codeFrame (error 1):
+
+```text
+68 |     };
+69 |     await run(attemptOfBody, {}, { signal: AbortSignal.abort(reason), runHook });
+70 |     expect(found[0]?.aborted(reason)).toBe(true);
+   |                                       ^
+71 |     expect(found[0]?.aborted(new Error('halt'))).toBe(false);
+72 |   });
+```
+
+### [F06] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-06] an unreadable descriptor with no frame gives null
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-06\] an unreadable descriptor with no frame gives null'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-06] an unreadable descriptor with no frame gives null",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "resolvedFieldsOf"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 78
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F07] test/resolved-fields.spec.ts :: resolved fields of a hook invocation > [RFO-07] a hook that throws synchronously leaves no active frame
+
+repro:
+
+```bash
+pnpm exec rstest 'test/resolved-fields.spec.ts' --testNamePattern 'resolved fields of a hook invocation > \[RFO-07\] a hook that throws synchronously leaves no active frame'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/resolved-fields.spec.ts",
+  "project": "rstest",
+  "fullName": "resolved fields of a hook invocation > [RFO-07] a hook that throws synchronously leaves no active frame",
+  "status": "fail",
+  "duration": 2,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "AssertionError",
+      "message": "expected { kind: 'defect', …(1) } to strictly equal { kind: 'defect', defect: Error: boom }",
+      "topFrame": {
+        "file": "test/resolved-fields.spec.ts",
+        "line": 90,
+        "column": 55,
+        "method": "<unknown>"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "test/resolved-fields.spec.ts",
+      "line": 90
+    }
+  ]
+}
+```
+
+diff:
+
+```diff
+- Expected
++ Received
+
+  {
+-   "defect": Error {
+-     "message": "boom",
++   "defect": NotImplemented {
++     "message": "not implemented (RED placeholder)",
+    },
+    "kind": "defect",
+  }
+```
+
+codeFrame (error 1):
+
+```text
+88 |       return panic(boom);
+89 |     };
+90 |     expect(await run(attemptOfBody, {}, { runHook })).toStrictEqual({
+   |                                                       ^
+91 |       kind: 'defect',
+92 |       defect: boom,
+```
+

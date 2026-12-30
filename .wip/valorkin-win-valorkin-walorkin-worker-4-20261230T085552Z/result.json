@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261230T085552Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-failing-tests",
+  "summary": "Main is merged and the RED changes of plan round 12 are in 344f6a1668. 34 rows fail: 22 tracing-channel and 7 reader rows on stubs, and LRT941-01, LRT941-02, TCC941-01, RB-941-1 and CGN-05 on what main does today.",
+  "verification": "Read gate-3-red-proof-1 to -4 logs and the spec files. Scenario: a subscriber or reader runs a named op (criteria 1-7, 11): 22 of 22 tracing rows and 7 of 24 kernel rows (RFO-01..07) fail on the NotImplemented stubs; the 17 other kernel rows pass. Node tag (criterion 8): RB-941-1, LRT941-01/02 and CGN-05 fail on assertions. Criterion 10: TCC941-01 gets false for a helper watch. The other rows of repo-checks (46), tools (134) and cli (10) pass.",
+  "expectedRedFailures": true,
+  "effects": [
+    {
+      "kind": "push"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "tests-ready",
+      "bodyFile": "bodies/ready.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red",
+      "to": "red-review",
+      "row": "red-handoff"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}

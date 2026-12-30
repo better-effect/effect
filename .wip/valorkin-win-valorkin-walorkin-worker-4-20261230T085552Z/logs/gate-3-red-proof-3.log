@@ -1,0 +1,1337 @@
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-30T09:17:50.013Z"
+runtime: {"node":"v26.15.1","platform":"linux","cwd":"<clone>/.worktrees/red-941/packages/tracing-channel"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "fail",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 2,
+    "tests": 22,
+    "failedTests": 22,
+    "passedTests": 0,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 123,
+    "build": 47,
+    "tests": 76
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Failures
+
+### [F01] test/observer.spec.ts :: tracing-channel observer > [TCH-15] the hook leaves the signal reads and the ending as they are (getter)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/observer.spec.ts' --testNamePattern 'tracing-channel observer > \[TCH-15\] the hook leaves the signal reads and the ending as they are \(getter\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/observer.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel observer > [TCH-15] the hook leaves the signal reads and the ending as they are (getter)",
+  "status": "fail",
+  "duration": 7,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/observer.spec.ts",
+      "line": 139
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F02] test/observer.spec.ts :: tracing-channel observer > [TCH-15] the hook leaves the signal reads and the ending as they are (proxy)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/observer.spec.ts' --testNamePattern 'tracing-channel observer > \[TCH-15\] the hook leaves the signal reads and the ending as they are \(proxy\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/observer.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel observer > [TCH-15] the hook leaves the signal reads and the ending as they are (proxy)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/observer.spec.ts",
+      "line": 139
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F03] test/observer.spec.ts :: tracing-channel observer > [TCH-16] each forwarding form runs the body once with one read of the attempt
+
+repro:
+
+```bash
+pnpm exec rstest 'test/observer.spec.ts' --testNamePattern 'tracing-channel observer > \[TCH-16\] each forwarding form runs the body once with one read of the attempt'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/observer.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel observer > [TCH-16] each forwarding form runs the body once with one read of the attempt",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/observer.spec.ts",
+      "line": 167
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F04] test/observer.spec.ts :: tracing-channel observer > [TCH-17] two calls that overlap on one context keep their own attempt and result
+
+repro:
+
+```bash
+pnpm exec rstest 'test/observer.spec.ts' --testNamePattern 'tracing-channel observer > \[TCH-17\] two calls that overlap on one context keep their own attempt and result'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/observer.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel observer > [TCH-17] two calls that overlap on one context keep their own attempt and result",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/observer.spec.ts",
+      "line": 189
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F05] test/observer.spec.ts :: tracing-channel observer > [TCH-18] a subscriber that freezes the start event does not change the run
+
+repro:
+
+```bash
+pnpm exec rstest 'test/observer.spec.ts' --testNamePattern 'tracing-channel observer > \[TCH-18\] a subscriber that freezes the start event does not change the run'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/observer.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel observer > [TCH-18] a subscriber that freezes the start event does not change the run",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/observer.spec.ts",
+      "line": 207
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F06] test/tracing-channel.spec.ts :: tracing-channel > [TCH-01] an op that ends ok publishes start, end, asyncStart and asyncEnd in order
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-01\] an op that ends ok publishes start, end, asyncStart and asyncEnd in order'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-01] an op that ends ok publishes start, end, asyncStart and asyncEnd in order",
+  "status": "fail",
+  "duration": 9,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 127
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F07] test/tracing-channel.spec.ts :: tracing-channel > [TCH-02] a typed failure publishes error once, before asyncStart, with the same value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-02\] a typed failure publishes error once, before asyncStart, with the same value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-02] a typed failure publishes error once, before asyncStart, with the same value",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 145
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F08] test/tracing-channel.spec.ts :: tracing-channel > [TCH-03] a defect publishes error once, before asyncStart, with the same value
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-03\] a defect publishes error once, before asyncStart, with the same value'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-03] a defect publishes error once, before asyncStart, with the same value",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 163
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F09] test/tracing-channel.spec.ts :: tracing-channel > [TCH-04] an aborted op publishes the outcome aborted and the abort reason
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-04\] an aborted op publishes the outcome aborted and the abort reason'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-04] an aborted op publishes the outcome aborted and the abort reason",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 179
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F10] test/tracing-channel.spec.ts :: tracing-channel > [TCH-05] a sub-op publishes its own events and ends before its parent
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-05\] a sub-op publishes its own events and ends before its parent'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-05] a sub-op publishes its own events and ends before its parent",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 199
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F11] test/tracing-channel.spec.ts :: tracing-channel > [TCH-06] with no subscriber the hook reads nothing from the context
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-06\] with no subscriber the hook reads nothing from the context'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-06] with no subscriber the hook reads nothing from the context",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 231
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F12] test/tracing-channel.spec.ts :: tracing-channel > [TCH-07] the events hold the name, the attempt, the outcome and the result, never the deps
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-07\] the events hold the name, the attempt, the outcome and the result, never the deps'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-07] the events hold the name, the attempt, the outcome and the result, never the deps",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 248
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F13] test/tracing-channel.spec.ts :: tracing-channel > [TCH-08] a subscriber of error alone gets the failure
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-08\] a subscriber of error alone gets the failure'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-08] a subscriber of error alone gets the failure",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 280
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F14] test/tracing-channel.spec.ts :: tracing-channel > [TCH-09] an op that ends after an abort has the same result with the hook
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-09\] an op that ends after an abort has the same result with the hook'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-09] an op that ends after an abort has the same result with the hook",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 287
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F15] test/tracing-channel.spec.ts :: tracing-channel > [TCH-10] two ops on one context keep the lost errors with the hook
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-10\] two ops on one context keep the lost errors with the hook'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-10] two ops on one context keep the lost errors with the hook",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 301
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F16] test/tracing-channel.spec.ts :: tracing-channel > [TCH-11] a sub-op that rejects with the abort reason is aborted, as its parent
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-11\] a sub-op that rejects with the abort reason is aborted, as its parent'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-11] a sub-op that rejects with the abort reason is aborted, as its parent",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 320
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F17] test/tracing-channel.spec.ts :: tracing-channel > [TCH-12] a context field that throws at a second read keeps the typed failure (getter)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-12\] a context field that throws at a second read keeps the typed failure \(getter\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-12] a context field that throws at a second read keeps the typed failure (getter)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 337
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F18] test/tracing-channel.spec.ts :: tracing-channel > [TCH-12] a context field that throws at a second read keeps the typed failure (proxy)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-12\] a context field that throws at a second read keeps the typed failure \(proxy\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-12] a context field that throws at a second read keeps the typed failure (proxy)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 337
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F19] test/tracing-channel.spec.ts :: tracing-channel > [TCH-13] the events hold the attempt that the body gets when the field changes (getter)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-13\] the events hold the attempt that the body gets when the field changes \(getter\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-13] the events hold the attempt that the body gets when the field changes (getter)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 355
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F20] test/tracing-channel.spec.ts :: tracing-channel > [TCH-13] the events hold the attempt that the body gets when the field changes (proxy)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-13\] the events hold the attempt that the body gets when the field changes \(proxy\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-13] the events hold the attempt that the body gets when the field changes (proxy)",
+  "status": "fail",
+  "duration": 1,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 355
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F21] test/tracing-channel.spec.ts :: tracing-channel > [TCH-14] a defect stays a defect when a later read gives a signal aborted with its value (getter)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-14\] a defect stays a defect when a later read gives a signal aborted with its value \(getter\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-14] a defect stays a defect when a later read gives a signal aborted with its value (getter)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 372
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
+### [F22] test/tracing-channel.spec.ts :: tracing-channel > [TCH-14] a defect stays a defect when a later read gives a signal aborted with its value (proxy)
+
+repro:
+
+```bash
+pnpm exec rstest 'test/tracing-channel.spec.ts' --testNamePattern 'tracing-channel > \[TCH-14\] a defect stays a defect when a later read gives a signal aborted with its value \(proxy\)'
+```
+
+details:
+
+```json
+{
+  "testPath": "test/tracing-channel.spec.ts",
+  "project": "rstest",
+  "fullName": "tracing-channel > [TCH-14] a defect stays a defect when a later read gives a signal aborted with its value (proxy)",
+  "status": "fail",
+  "duration": 0,
+  "retryCount": 0,
+  "errors": [
+    {
+      "type": "NotImplemented",
+      "message": "not implemented (RED placeholder)",
+      "topFrame": {
+        "file": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+        "line": 10,
+        "column": 16,
+        "method": "notImplemented"
+      },
+      "stackFrames": []
+    }
+  ],
+  "candidateFiles": [
+    {
+      "path": "<clone>/.worktrees/red-941/packages/kernel/src/not-implemented.ts",
+      "line": 10
+    },
+    {
+      "path": "src/tracing-channel.ts",
+      "line": 30
+    },
+    {
+      "path": "test/tracing-channel.spec.ts",
+      "line": 372
+    }
+  ]
+}
+```
+
+codeFrame (error 1):
+
+```text
+ 8 | 
+ 9 | export function notImplemented(): never {
+10 |   return panic(new NotImplemented({ message: 'not implemented (RED placeholder)' }));
+   |                ^
+11 | }
+12 | 
+```
+
