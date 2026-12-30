@@ -572,6 +572,17 @@
         ]
       }
     ],
+    "@better-effect/no-generic-airlock": [
+      "warn",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"],
+        "airlockModules": [
+          "packages/kernel/src/airlock",
+          "packages/kernel/src/airlock-sync",
+          "packages/core/src/index"
+        ]
+      }
+    ],
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-manual-cause": "error",
     "@better-effect/no-mixed-breakers": "error",
