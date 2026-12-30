@@ -17,6 +17,9 @@ import type { Item } from './support/rig.ts';
 const ASK = 'NEEDS-HUMAN escalation stage=green runs=3 window=7d';
 const TWO = ['stage:red', 'stage:green'];
 
+const expired = (hours: number) =>
+  said('RELEASED stage=green worker=w lease-until=none reason=lease-expired run=w@r', hours);
+
 const gated = (count: number): readonly Item[] =>
   Array.from({ length: count }, (_, index) => ({
     number: 10 + index,
@@ -32,14 +35,15 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
   it('[HHT-01] the issue with the most runs is first, before an escalation and the rest (valid)', async () => {
     const r = rig({
       items: [
-        { number: 7, labels: TWO },
+        { number: 6, labels: TWO },
+        { number: 7, labels: TWO, comments: [expired(1), expired(2), expired(3)] },
         { number: 8, comments: [said(ASK)] },
-        { number: 9, comments: traces(7) },
-        { number: 10, comments: traces(9) },
+        { number: 9, comments: traces(9) },
+        { number: 10, comments: traces(7) },
       ],
     });
     const { plan } = await r.pass();
-    expect(sentOf(plan)).toStrictEqual([10, 9, 8, 7]);
+    expect(sentOf(plan)).toStrictEqual([9, 10, 8, 7, 6]);
   });
 
   it('[HHT-02] one issue with three signs is one hit with three signs (valid)', async () => {
@@ -94,6 +98,9 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     const { plan } = await r.pass();
     expect(plan.kind).toBe('done');
     expect(plan).not.toStrictEqual(plain.plan);
+    const near = rig({ items: [{ number: 7 }] });
+    near.board.pulls = [boardPull(70, 7)];
+    expect((await near.pass()).plan).toStrictEqual(plain.plan);
   });
 
   it('[HHT-07] a hit holds at most 20 runs, newest first, each with its class and gate (valid)', async () => {
@@ -111,6 +118,8 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
       outcome: 'completed',
       class: 'runner-fault',
       gate: 'red-proof',
+      cost: 1.5,
+      run: /run=(\S+)/u.exec(comments[24]?.body ?? '')?.[1],
     });
   });
 
@@ -118,12 +127,22 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     const r = rig({ items: gated(6) });
     r.set(gated(3));
     const first = await r.completedPass();
-    expect(fileOf(first).gates).toMatchObject([{ gate: 'frozen-paths', step: 1 }]);
+    expect(fileOf(first).gates).toMatchObject([{ gate: 'frozen-paths', issues: 3, step: 1 }]);
     r.set(gated(5));
     expect((await r.completedPass()).kind).toBe('done');
     r.set(gated(6));
     const third = await r.completedPass();
-    expect(fileOf(third).gates).toMatchObject([{ gate: 'frozen-paths', step: 2 }]);
+    expect(fileOf(third).gates).toMatchObject([{ gate: 'frozen-paths', issues: 6, step: 2 }]);
+    const other = [30, 31, 32].map((number) => ({
+      number,
+      comments: [trace({ gate: 'red-proof', outcome: 'failed' })],
+    }));
+    const two = rig({ items: [...gated(3), ...other] });
+    two.set(gated(3));
+    await two.completedPass();
+    two.set([...gated(3), ...other]);
+    const second = fileOf(await two.completedPass());
+    expect(second.gates).toMatchObject([{ gate: 'red-proof', step: 1 }]);
   });
 
   it('[HHT-09] a gate that falls and comes back within 72 hours sends nothing (invalid)', async () => {
@@ -186,6 +205,13 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     });
     r.add(7, traces(1, { stage: 'plan', hours: 0.5 }));
     expect(sentOf(await r.completedPass())).toStrictEqual([]);
+    const planned = traces(3, { stage: 'plan', outcome: 'failed', hours: 20 });
+    const failing = rig({ items: [{ number: 7, comments: planned }] });
+    expect(sentOf(await failing.completedPass())).toStrictEqual([7]);
+    failing.add(7, traces(3, { stage: 'red', outcome: 'failed', hours: 2 }));
+    const [second] = fileOf(await failing.completedPass()).hits;
+    expect(second).toMatchObject({ issue: 7, stage: 'red' });
+    expect(sentOf(await failing.completedPass())).toStrictEqual([]);
   });
 
   it('[HHT-13] a second escalation after an answer goes to the model, and one that was read does not (valid, invalid)', async () => {
@@ -262,6 +288,13 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     expect((await r.completedPass()).kind).toBe('done');
     r.set(items);
     expect(sentOf(await r.completedPass())).toStrictEqual([7]);
+    const looped = [{ number: 8, comments: traces(6) }];
+    const loop = rig({ items: looped });
+    await loop.completedPass();
+    loop.set([]);
+    await loop.completedPass();
+    loop.set(looped);
+    expect(sentOf(await loop.completedPass())).toStrictEqual([8]);
   });
 
   it('[HHT-17] long claims that were read do not come again, and three new ones do (valid, invalid)', async () => {
@@ -287,6 +320,13 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     await r.clock.advance(SESSION_GAP);
     expect(await issues()).toStrictEqual([4, 5, 6]);
     expect(await issues()).toStrictEqual([]);
+    for (const number of [1, 2, 3]) {
+      const body = `CLAIM stage=green worker=w model=m lease-until=${hoursAgo(-40)} step=code head=${'2'.repeat(40)} run=w@next-${String(number)}`;
+      r.add(number, [{ ...said(body, 1), updatedAt: hoursAgo(-40) }]);
+    }
+    expect(await issues()).toStrictEqual([]);
+    await r.clock.advance(SESSION_GAP);
+    expect(await issues()).toStrictEqual([1, 2, 3]);
   });
 
   it('[HHT-20] a gate that was away for 71 hours stays read, and one that was away for 72 hours is new (valid, invalid)', async () => {
@@ -323,5 +363,9 @@ describe('which hits go to the model: unit tests generated from this BDD descrip
     expect(sentOf(await review.completedPass())).toStrictEqual([7]);
     review.touch(7, ['stage:code-review']);
     expect(sentOf(await review.completedPass())).toStrictEqual([7]);
+    const odd = rig({ items: [{ number: 7, labels: ['stage:unknown'] }] });
+    expect(sentOf(await odd.completedPass())).toStrictEqual([7]);
+    odd.touch(7, ['stage:odd']);
+    expect(sentOf(await odd.completedPass())).toStrictEqual([7]);
   });
 });
