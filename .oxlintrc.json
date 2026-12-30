@@ -572,6 +572,7 @@
         ]
       }
     ],
+    "@better-effect/no-error-reporting-fields": "warn",
     "@better-effect/no-generic-airlock": [
       "warn",
       {
