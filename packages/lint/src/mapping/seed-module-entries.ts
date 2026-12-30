@@ -6,7 +6,7 @@ const BATCH_ROW: Pick<
   'target' | 'introduces' | 'fix' | 'rule' | 'anchor'
 > = Object.freeze({
   target: '@better-effect/cache',
-  introduces: ['batch'],
+  introduces: Object.freeze(['batch']),
   fix: 'auto',
   rule: 'migrate-cache',
   anchor: 'cache-memo',
