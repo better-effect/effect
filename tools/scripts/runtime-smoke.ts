@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULT_PACKAGES_ROOT, listPublishable } from './pack-offline.ts';
 import type { PackageDir } from './pack-offline.ts';
 import { isUnknownList } from '@better-effect/tools-io/unknown-list';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 
 export const SMOKE_TIMEOUT_MS = 60_000;
 
@@ -278,7 +278,7 @@ function fillStage(stage: string, packages: readonly Published[]): void {
 }
 
 function endingOf(result: SpawnSyncReturns<string>, timeoutMs: number): string {
-  if (Reflect.get(Object(result.error), 'code') === 'ETIMEDOUT') {
+  if (propertyOf(result.error, 'code', isString) === 'ETIMEDOUT') {
     return `did not finish within ${String(timeoutMs)} ms`;
   }
   const lines = result.stderr.split('\n').filter((line) => line.trim() !== '');
