@@ -11,13 +11,15 @@ const REAL = [
   'summary: Test repair of #709: GREEN changes no file.',
 ].join('\n');
 
+const FOLDER = 'ai-sdlc';
+
 const pagesIn = (body: string): readonly (string | undefined)[] =>
-  entriesOf(comment(body), 9).map((entry) => entry.page);
+  entriesOf(comment(body), 9, FOLDER).map((entry) => entry.page);
 
 describe('the entries of a trace note: unit tests generated from the cases of #5290', () => {
   it('[PTN-01] the real note gives one guess with its page, its text, the issue and the time (valid)', () => {
     const note = comment(REAL, { id: 8121513098, createdAt: '2026-12-27T13:32:00Z' });
-    expect(entriesOf(note, 709)).toStrictEqual([
+    expect(entriesOf(note, 709, FOLDER)).toStrictEqual([
       {
         page: 'responsibilities/green/mark-the-pr-ready.md',
         kind: 'guess',
@@ -37,14 +39,14 @@ describe('the entries of a trace note: unit tests generated from the cases of #5
       'stop in AGENTS.md: three',
     ]);
     expect(
-      entriesOf(comment(body), 9).map(({ page, kind }) => `${kind} ${page ?? ''}`),
+      entriesOf(comment(body), 9, FOLDER).map(({ page, kind }) => `${kind} ${page ?? ''}`),
     ).toStrictEqual(['guess tasks/x.md', 'search tasks/x.md', 'stop AGENTS.md']);
   });
 
   it('[PTN-03] an untrusted comment, a note that the marker parser refuses and a quoted note give nothing (invalid)', () => {
     const good = traceBody(['guess in tasks/x.md: one']);
     expect(pagesIn(good)).toStrictEqual(['tasks/x.md']);
-    expect(entriesOf(comment(good, { trusted: false }), 9)).toStrictEqual([]);
+    expect(entriesOf(comment(good, { trusted: false }), 9, FOLDER)).toStrictEqual([]);
     expect(pagesIn('TRACE worker=a/b/c\nguess in tasks/x.md: one')).toStrictEqual([]);
     expect(pagesIn(`I saw this:\n${good}`)).toStrictEqual([]);
   });
@@ -69,8 +71,8 @@ describe('the entries of a trace note: unit tests generated from the cases of #5
       '\n',
       '\r\n',
     );
-    expect(entriesOf(comment(body), 9).map(({ page, missing }) => [page, missing])).toStrictEqual([
-      ['tasks/x.md', 'one'],
-    ]);
+    expect(
+      entriesOf(comment(body), 9, FOLDER).map(({ page, missing }) => [page, missing]),
+    ).toStrictEqual([['tasks/x.md', 'one']]);
   });
 });

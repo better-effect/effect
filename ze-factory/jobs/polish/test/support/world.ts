@@ -1,4 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import type { JobFault, PassPlan } from '@better-effect/zf-job-contract';
 import { jobPortsKit } from '@better-effect/zf-job-contract/testkit';
 import type { JobPortsKit, KitOver } from '@better-effect/zf-job-contract/testkit';
 import { HOUR_MS, TrackerError, isoOf, runIDOf } from '@better-effect/zf-model';
@@ -165,7 +167,10 @@ export function world(seed: Seed = {}): World {
   return { kit: { ...kit, ports }, git, unreadable, bare, batches };
 }
 
-export const run = async (at: World, runId = at.kit.pass.runId) =>
+export const run = async (
+  at: World,
+  runId = at.kit.pass.runId,
+): Promise<Result<PassPlan, JobFault>> =>
   polishJob.prepare(at.kit.ports, { ...at.kit.pass, runId })({});
 
 export const nextRun = (at: World): string => runIDOf('next', at.kit.clock.now());

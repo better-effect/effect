@@ -12,5 +12,8 @@ export interface PathEntry {
   readonly at: string;
 }
 
-export const entriesOf: (comment: TrackerComment, issue: number) => readonly PathEntry[] = () =>
-  notImplemented();
+export const entriesOf: (
+  comment: TrackerComment,
+  issue: number,
+  folder: string,
+) => readonly PathEntry[] = () => notImplemented();

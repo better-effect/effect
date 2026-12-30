@@ -3,6 +3,7 @@ import type { ReadPage } from './pages.ts';
 
 export interface SentPass {
   readonly runId: string;
+  readonly at: string;
   readonly pages: readonly string[];
 }
 

@@ -62,6 +62,7 @@ export interface PageList {
 export const heldOf: (
   markers: readonly TrackerComment[],
   read: readonly ReadPage[],
+  folder: string,
 ) => ReadonlyMap<string, Hold> = () => notImplemented();
 
 export const candidatesOf: (input: CandidateInput) => readonly PageCount[] = () => notImplemented();

@@ -9,8 +9,10 @@ import { comment } from './support/notes.ts';
 const NOW = Date.parse('2026-12-27T12:00:00Z');
 const ago = (hours: number): string => isoOf(NOW - hours * HOUR_MS);
 
+let comments = 8000;
+
 function entry(page: string | undefined, issue: number, hours = 1, missing = 'm'): PathEntry {
-  return { page, kind: 'guess', missing, issue, comment: issue, at: ago(hours) };
+  return { page, kind: 'guess', missing, issue, comment: ++comments, at: ago(hours) };
 }
 
 const threeOf = (page: string, hours = 1): readonly PathEntry[] =>
@@ -109,6 +111,7 @@ describe('the pages of a pass: unit tests generated from the cases of #5290', ()
     const holds = heldOf(
       [comment(body, { createdAt: at, updatedAt: at })],
       [{ page: 'tasks/r.md', at: ago(2) }],
+      'ai-sdlc',
     );
     expect(
       [...holds]
@@ -140,7 +143,7 @@ describe('the pages of a pass: unit tests generated from the cases of #5290', ()
 
   it('[PPG-06] an untrusted POLISH comment holds nothing (invalid)', () => {
     const body = 'POLISH until=2026-12-27T00:00:00Z\nfix tasks/a.md: done';
-    expect(heldOf([comment(body, { trusted: false })], []).size).toBe(0);
+    expect(heldOf([comment(body, { trusted: false })], [], 'ai-sdlc').size).toBe(0);
   });
 
   it('[PPG-07] an entry of yesterday does not count when the page changed today, and an entry of today counts when it changed two days ago (valid, invalid)', () => {
@@ -183,6 +186,13 @@ describe('the pages of a pass: unit tests generated from the cases of #5290', ()
     expect(found?.kinds).toStrictEqual({ guess: 7, search: 0, stop: 0 });
     expect(found?.samples.map((sample) => sample.issue)).toStrictEqual([6, 5, 4, 3, 2]);
     expect(found?.samples.every((sample) => sample.missing.length <= 200)).toBe(true);
+    expect(found?.samples[0]).toStrictEqual({
+      kind: 'guess',
+      missing: 'newest',
+      issue: 6,
+      comment: entries.at(-1)?.comment,
+      at: ago(0.5),
+    });
   });
 
   it('[PPG-11] a page with no file that changed on main is gone, and the next page takes its place (invalid)', () => {
