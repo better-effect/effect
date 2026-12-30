@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-4@20261230T030020Z",
+  "outcome": "blocked",
+  "releaseReason": "blocked",
+  "step": "write-the-backbone",
+  "summary": "Nothing committed or pushed. The director confirmed that the files hold the text of the last commit, so the conflict with main stays in package.json, pnpm-lock.yaml and tools/tsconfig.lib.json. After the repair: take the lint-api entries out of those three files and remove packages/tools/lint-api/package.json until main is merged.",
+  "cause": "environment: pnpm install --lockfile-only --offline fails with ERR_PNPM_NO_OFFLINE_META for @astrojs/runtime in ~/.cache/pnpm/v11/metadata-full, as in the run of 20261230T024516Z. The change adds no external dependency. A person must run one pnpm install with network access on this machine to fill the metadata cache, then run the item again.",
+  "effects": [],
+  "trace": {
+    "read": [],
+    "offPath": [
+      {
+        "kind": "stop",
+        "file": "ai-sdlc/responsibilities/red/write-the-backbone.md",
+        "missing": "A way to clear a package.json conflict when the director's offline lockfile step cannot run on this machine."
+      }
+    ]
+  }
+}
