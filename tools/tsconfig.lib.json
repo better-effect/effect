@@ -32,6 +32,9 @@
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/lint-api/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
@@ -54,9 +57,6 @@
     },
     {
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/lint-api/tsconfig.lib.json"
     },
     {
       "path": "../packages/kernel/tsconfig.lib.json"
