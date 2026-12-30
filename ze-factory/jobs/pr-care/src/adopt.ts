@@ -80,7 +80,7 @@ export function adoptIssue(ports: JobPassPorts, facts: PullFacts): Op<Adopted, J
     await ctx.use(sayOnce(ports, { item: number, firstLine, lines: [WRITTEN_BY] }));
     await ctx.use(ports.tracker.addLabel(number, 'stage:plan'));
     const noted = [...labelled, pull].slice(-LABELLED_MAX);
-    await ctx.use(ports.store.write({ version: 1, labelled: noted }));
+    await ctx.use(tried(ports.store.write({ version: 1, labelled: noted })));
     const after = await ctx.use(tried(ports.tracker.issue(number)));
     if (after.ok && stageOf(after.value.labels) === undefined) {
       ports.log.event({
