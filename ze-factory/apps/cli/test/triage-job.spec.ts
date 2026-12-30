@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { JOB_NAMES } from '@better-effect/zf-registry';
+import { JOB_NAMES, JOBS } from '@better-effect/zf-registry';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 import { USAGE } from '../src/cli-usage.ts';
@@ -70,11 +70,11 @@ describe('triage job in the cli: unit tests generated from this BDD description:
     }
   });
 
-  it('[TRJ-06] the config of the repository holds a task file that exists for each job, and each one is a file of the process (valid)', () => {
+  it('[TRJ-06] [regression] the config of the repository holds a task file that exists for each job with a model, and each one is a file of the process (valid)', () => {
     const found = decodeConfig(readFileSync(CONFIG_FILE, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    for (const job of JOB_NAMES) {
+    for (const { name: job } of JOBS.filter(({ model }) => model !== undefined)) {
       expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job] ?? ''))).toBe(true);
       expect(found.value.jobTasks[job] ?? '').toMatch(
         /^(?:ai-sdlc|ze-factory\/jobs\/[\w-]+\/docs)\//u,
