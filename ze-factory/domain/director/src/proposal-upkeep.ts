@@ -6,13 +6,18 @@ import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
+import { runFilesOf } from '@better-effect/zf-state';
 import {
   LINK_ARGS,
   LOCKFILE,
   LOCKFILE_ONLY_ARGS,
   LOCKFILE_STEP_MS,
+  METADATA_FILL_ARGS,
   SYNC_ARGS,
   SYNC_STEP_MS,
+  checkLock,
+  fillMetadata,
+  metadataMissing,
   prepareEnv,
   tsconfigPath,
 } from '@better-effect/zf-worktrees';
@@ -29,8 +34,18 @@ export interface UpkeepInput {
   readonly files: readonly string[];
 }
 
+interface LockInput extends UpkeepInput {
+  readonly head: string;
+}
+
+interface LockTools {
+  readonly run: Run;
+  readonly fill: () => Op<boolean>;
+}
+
 export const NEEDS_PERSON_TEXT =
   'A new external dependency needs a person: remove it from the manifest, or end with outcome blocked.';
+const UNFIT_TEXT = `Undo your edit of ${LOCKFILE}, or end with outcome blocked.`;
 const DONE: Upkeep = Object.freeze({ kind: 'done', files: Object.freeze([]) });
 const FAILED: Upkeep = Object.freeze({ kind: 'failed' });
 const NOTE_LINES = 8;
@@ -82,7 +97,7 @@ export function passed(ran: Ran): boolean {
   return ran.kind === 'ran' && ran.output.code === 0;
 }
 
-function runnerOf(a: ActInput, held: Held, input: UpkeepInput): Run {
+function runnerOf(a: ActInput, held: Held, cwd: string): Run {
   const { d } = a;
   const slot = held.slot.slot;
   const exec = queuedExec(
@@ -95,7 +110,7 @@ function runnerOf(a: ActInput, held: Held, input: UpkeepInput): Run {
       exec({
         command: PROGRAM,
         args,
-        cwd: input.path,
+        cwd,
         env: prepareEnv(d.mainClone, d.commands.cacheFolder),
         timeout: limitMs,
       }),
@@ -106,12 +121,48 @@ function refusal(what: string, ran: Ran, advice: string): Upkeep {
   return { kind: 'refused', text: `${what}. It printed: ${printedLines(ran)}. ${advice}` };
 }
 
-function lockfileStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, StateError> {
+function fillerOf(a: ActInput, held: Held): LockTools['fill'] {
+  return () =>
+    op('upkeep-metadata-fill')(async (inner) => {
+      const privateDir = a.d.privateDirOf?.(held.run.runId);
+      if (privateDir === undefined) return false;
+      const run = (folder: string): Op<Ran> =>
+        runnerOf(a, held, folder)(METADATA_FILL_ARGS, LOCKFILE_STEP_MS);
+      const files = runFilesOf(a.d.files);
+      return inner.use(fillMetadata({ git: a.d.git, files, privateDir, run }));
+    });
+}
+
+function updatedLock(tools: LockTools): Op<Ran> {
+  return op('upkeep-updated-lock')(async (inner) => {
+    const first = await inner.use(tools.run(LOCKFILE_ONLY_ARGS, LOCKFILE_STEP_MS));
+    if (!metadataMissing(first)) return first;
+    if (!(await inner.use(tools.fill()))) return first;
+    return inner.use(tools.run(LOCKFILE_ONLY_ARGS, LOCKFILE_STEP_MS));
+  });
+}
+
+function listedStep(a: ActInput, input: LockInput): Op<Upkeep> {
+  return op('upkeep-listed')(async (inner) => {
+    const { git, files } = a.d;
+    const place = { git, files: runFilesOf(files), worktree: input.path, head: input.head };
+    const check = await inner.use(checkLock(place));
+    if (check.kind === 'listed') return DONE;
+    if (check.kind === 'unread') return FAILED;
+    const text =
+      check.kind === 'unlisted'
+        ? `${LOCKFILE} holds packages that neither the branch head nor origin/main holds: ${check.text}. ${NEEDS_PERSON_TEXT}`
+        : `The director cannot read a lockfile: ${check.text} is in a form that pnpm does not write. ${UNFIT_TEXT}`;
+    return { kind: 'refused', text };
+  });
+}
+
+function lockfileStep(a: ActInput, input: LockInput, tools: LockTools): Op<Upkeep, StateError> {
   return op<{ errors: StateError }>('upkeep-lockfile')(async (inner) => {
     const { git } = a.d;
     const before = await inner.use(attempt(git.status(input.path)));
     if (before.kind !== 'ok') return FAILED;
-    const fixed = await inner.use(run(LOCKFILE_ONLY_ARGS, LOCKFILE_STEP_MS));
+    const fixed = await inner.use(updatedLock(tools));
     if (!passed(fixed)) {
       const what = `The director could not update ${LOCKFILE} for your change with pnpm ${LOCKFILE_ONLY_ARGS.join(' ')}`;
       return refusal(what, fixed, NEEDS_PERSON_TEXT);
@@ -119,10 +170,15 @@ function lockfileStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, Sta
     const after = await inner.use(attempt(git.status(input.path)));
     if (after.kind !== 'ok') return FAILED;
     const changed = changedBy(before.value, after.value, (file) => file === LOCKFILE);
+    const listed = await inner.use(listedStep(a, input));
+    if (listed.kind !== 'done') {
+      if (changed.length > 0) await inner.use(attempt(git.restoreUnstaged(input.path, changed)));
+      return listed;
+    }
     if (changed.length === 0) return DONE;
     const staged = await inner.use(attempt(git.stagePaths(input.path, changed)));
     if (staged.kind !== 'ok') return FAILED;
-    const linked = await inner.use(run(LINK_ARGS, LOCKFILE_STEP_MS));
+    const linked = await inner.use(tools.run(LINK_ARGS, LOCKFILE_STEP_MS));
     if (passed(linked)) return { kind: 'done', files: changed };
     const what = `The director could not link the workspace packages of your change with pnpm ${LINK_ARGS.join(' ')}`;
     return refusal(what, linked, NEEDS_PERSON_TEXT);
@@ -150,18 +206,18 @@ function syncStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, StateEr
   });
 }
 
-export function workspaceUpkeep(
-  a: ActInput,
-  held: Held,
-  input: UpkeepInput,
-): Op<Upkeep, StateError> {
+function lockedStep(a: ActInput, input: LockInput, tools: LockTools): Op<Upkeep, StateError> {
+  return op<{ errors: StateError }>('upkeep-locked')(async (inner) => {
+    if (input.files.some(manifestPath)) return inner.use(lockfileStep(a, input, tools));
+    return input.files.includes(LOCKFILE) ? inner.use(listedStep(a, input)) : DONE;
+  });
+}
+
+export function workspaceUpkeep(a: ActInput, held: Held, input: LockInput): Op<Upkeep, StateError> {
   return op<{ errors: StateError }>('workspace-upkeep')(async (inner) => {
-    if (!input.files.some(graphPath)) return DONE;
-    const run = runnerOf(a, held, input);
-    const locked = input.files.some(manifestPath)
-      ? await inner.use(lockfileStep(a, input, run))
-      : DONE;
-    if (locked.kind !== 'done') return locked;
+    const run = runnerOf(a, held, input.path);
+    const locked = await inner.use(lockedStep(a, input, { run, fill: fillerOf(a, held) }));
+    if (locked.kind !== 'done' || !input.files.some(graphPath)) return locked;
     const synced = await inner.use(syncStep(a, input, run));
     return synced.kind === 'done'
       ? { kind: 'done', files: [...locked.files, ...synced.files] }
