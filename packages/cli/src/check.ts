@@ -41,9 +41,8 @@ import {
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
 import { leftOutLines, resolveScope, scopeFixes } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
-import { eslintLane, outcomeOf, runLanes } from './check/lanes.ts';
-import type { CheckLane } from './check/lanes.ts';
-import { tscLane } from './check/tsc.ts';
+import { lintSources } from './check/lint.ts';
+import type { LintLibrary } from './check/lint.ts';
 import { airlockPlacementOf } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
 import { choosePresets, scopeOf } from './check/presets.ts';
@@ -80,11 +79,7 @@ export interface CheckOptions {
   readonly files?: readonly string[];
   readonly duplicates?: boolean;
   readonly presets?: readonly CheckPreset[];
-  readonly typecheck?: boolean;
 }
-
-const lanesOf = (options: CheckOptions): readonly CheckLane[] =>
-  options.typecheck === true ? [eslintLane, tscLane] : [eslintLane];
 
 export type ParsedCheckArgs = Result<CheckOptions, string>;
 
@@ -153,23 +148,13 @@ export const checkWithLookup = (
     const presets =
       options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
     const placement = await ctx.use(airlockPlacementOf(project, ports));
-    const lanes = lanesOf(options);
-    const laneResults = await ctx.use(
-      runLanes(lanes, {
-        project,
-        ports,
-        presets,
-        airlockFolder: lintAirlockFolder(placement),
-      }),
-    );
-    const source = outcomeOf(laneResults, 'eslint');
-    const tsc = outcomeOf(laneResults, 'tsc');
+    const source = await lintSources(project.cwd, presets, lintLibraryOf(placement));
     const files = await ctx.use(listSourceFiles(project.cwd, ports));
     const imported = new Set(await ctx.use(effectStillImported(project.cwd, files, ports)));
     const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
     const lockfile = await lockfileFindings(project, ports);
     const configs = await checkConfigs(project.cwd, ports);
-    const airlocks = await ctx.use(checkAirlocks(project, ports, lanes.includes(tscLane)));
+    const airlocks = await ctx.use(checkAirlocks(project, ports));
     const templates = await ctx.use(checkAirlockTemplates(project, ports));
     const fixMessages = await fixMessageFindings(plugin);
     const depNames = await checkDepNames(project, ports);
@@ -180,7 +165,6 @@ export const checkWithLookup = (
         : await ctx.use(checkDuplicates(project, ports));
     const findings = [
       ...source.findings,
-      ...tsc.findings,
       ...manifest,
       ...(options.strict ? lockfile : []),
       ...configs,
@@ -483,8 +467,8 @@ const withSites =
       return { ...result, findings: [...result.findings, ...sites], exitCode: 1 };
     });
 
-function lintAirlockFolder(placement: AirlockPlacement): string | undefined {
-  return placement.kind === 'library' ? placement.folder : undefined;
+function lintLibraryOf(placement: AirlockPlacement): LintLibrary | undefined {
+  return placement.kind === 'library' ? placement : undefined;
 }
 
 async function realAirlocksDir(cwd: string, folder: string, ports: Ports): Promise<string> {
@@ -624,7 +608,7 @@ export const runCheckCommand = (
     if (parsed.kind === 'failure') return { exitCode: 2, lines: [parsed.error] };
     if (parsed.kind !== 'ok') return panic(causeOf(parsed));
     const outcome = await attempt(async () =>
-      ctx.use(runParsed({ ...parsed.value, typecheck: true }, project, ports, hooks)),
+      ctx.use(runParsed(parsed.value, project, ports, hooks)),
     );
     if (outcome.kind === 'ok') return outcome.value;
     const message = errorMessage(causeOf(outcome));
