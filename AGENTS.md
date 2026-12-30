@@ -2,14 +2,16 @@
 
 Take the first line that is true. Read only the file that it names. The same holds for each switch of a route: when two lines are true, the first one wins.
 
-Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says. The part before the colon is a file, and each dot in it is a folder. For example, <fact>limits:beat</fact> is the line of the key `beat` in `ai-sdlc/common-knowledge/limits.md`. Two runs searched the tree for that file (#355, #772, 14 Dec).
+Each path in backticks starts at the root of the repository, in this file and in each file under `ai-sdlc/`. It never starts at the folder of the file that names it: a step of a task that names a route or a responsibility file opens that path as written, not a path under `ai-sdlc/tasks/`.
+
+Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says. The part before the colon is a file, and each dot in it is a folder. For example, <fact>limits:beat</fact> is the line of the key `beat` in `ai-sdlc/common-knowledge/limits.md`.
 
 <switch>
 
-- When the prompt asks you to start a number of agents: read `ai-sdlc/tasks/start-agents.md`.
-- When the prompt names one or more activities (planning, plan review, red, red review, green or code review): read `ai-sdlc/tasks/work-in-your-activities.md`.
-- When the prompt asks you to run the team or to work unattended: read `ai-sdlc/tasks/run-the-team.md`.
+- When the prompt names a work order: read `ai-sdlc/tasks/work-a-work-order.md`.
+- When the prompt names a job order: read `ai-sdlc/tasks/work-a-job-order.md`.
 - When the prompt asks for a sweep, or calls you the supervisor: read `ai-sdlc/tasks/run-a-sweep.md`.
+- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.
 - When the prompt asks you to watch the team, or calls you the watchdog: read `ai-sdlc/tasks/watch-the-team.md`.
 - When the prompt asks which questions are open: read `ai-sdlc/tasks/run-the-question-desk.md`.
 - When the prompt asks why a PR is blocked: read `ai-sdlc/tasks/explain-a-blocked-pr.md`.

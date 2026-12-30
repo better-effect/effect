@@ -13,6 +13,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -64,9 +65,9 @@ async function migrate(): Promise<{
   const dir = await makeProject({ 'src/fixtures.ts': FIXTURES });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/fixtures.ts'], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/fixtures.ts');
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { dir, first, second: await readFileText(dir, 'src/fixtures.ts') };
 }
 

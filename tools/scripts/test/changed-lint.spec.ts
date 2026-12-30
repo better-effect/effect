@@ -1,7 +1,7 @@
 import { renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { commitAll } from './support/isolated-git.ts';
+import { commitAll } from '@better-effect/tools-test-support/isolated-git';
 import {
   ASSERTED,
   ASSERTION_TEXT,

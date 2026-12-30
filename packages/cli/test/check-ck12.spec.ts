@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { batchOf } from '../src/polish.ts';
 import type { Ports } from '../src/ports.ts';
-import { REPORT_DIR } from '../src/report.ts';
+import { REPORT_DIR } from '../src/report-model.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
@@ -16,9 +16,8 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
+import { isRecord } from './support/json-read.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const isFinding = (value: unknown): value is CheckFinding =>
   isRecord(value) &&
@@ -86,13 +85,13 @@ const OWN_NAMES: Readonly<Record<string, string>> = {
 
 async function checked(files: Readonly<Record<string, string>>): Promise<CheckResult> {
   const dir = await makeProject({ 'package.json': PACKAGE, ...files });
-  return check(await projectInfo(dir), OPTIONS, realPorts);
+  return valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
 }
 
 function removed(findings: readonly CheckFinding[]): readonly CheckFinding[] {
   return findings
     .filter((finding) => finding.rule === 'CK-12')
-    .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0));
+    .toSorted((left, right) => (left.line ?? 0) - (right.line ?? 0));
 }
 
 function placesOf(findings: readonly CheckFinding[]): readonly string[] {
@@ -172,7 +171,7 @@ describe('check removed exports', () => {
           "export { used } from './x.ts';\nimport { deferred } from '@better-effect/core';\n",
         'src/x.ts': 'export const used = 1;\n',
       });
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines.filter((line) => line.startsWith('src/old.ts:2: CK-12: '))).toHaveLength(
         1,
@@ -239,18 +238,20 @@ describe('check removed exports', () => {
         'package.json': PACKAGE,
         'src/old.ts': REMOVED_IMPORTS,
       });
-      const code = await upgrade(
-        {
-          cwd: dir,
-          install: false,
-          bench: false,
-          reportDir: REPORT_DIR,
-          timeout: 'wait-for-cleanup',
-          importStyle: 'packages',
-          allowNodeMismatch: false,
-          stages: QUIET_STAGES,
-        },
-        QUIET_GIT,
+      const code = await valueOfOp(
+        upgrade(
+          {
+            cwd: dir,
+            install: false,
+            bench: false,
+            reportDir: REPORT_DIR,
+            timeout: 'wait-for-cleanup',
+            importStyle: 'packages',
+            allowNodeMismatch: false,
+            stages: QUIET_STAGES,
+          },
+          QUIET_GIT,
+        ),
       );
       expect(code).toBe(1);
       const written: unknown = JSON.parse(

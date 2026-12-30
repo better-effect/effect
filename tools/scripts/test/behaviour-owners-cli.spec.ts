@@ -2,13 +2,16 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { DEFAULT_LEDGER } from '../../../packages/tools/behaviour-coverage/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../behaviour-owners.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { writeFiles } from './support/behaviour-ratchet.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
-import type { Files } from './support/behaviour-ratchet.ts';
+import { assertOk } from '../../../packages/kernel/test/support/outcomes.ts';
+import {
+  DEFAULT_LEDGER,
+  writeFiles,
+} from '../../../packages/tools/behaviour-coverage/test/support/behaviour-tree.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
+import type { Files } from '../../../packages/tools/behaviour-coverage/test/support/behaviour-tree.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const RECIPE_PATTERN = '[Rr]ecipe|airlocks/|R-\\d\\d';
@@ -57,10 +60,6 @@ function linesText(): string {
   return captured.lines.join('\n');
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
 }
@@ -75,7 +74,7 @@ describe('behaviour-owners cli', () => {
     const root = treeWith({ [LEDGER_NAME]: TREE_LEDGER, [RULES_NAME]: TREE_RULES });
     const code = await main(['--ledger', LEDGER_NAME, '--rules', RULES_NAME, '--json'], root);
     expect(code).toBe(0);
-    const printed = recordOf(valueOf(await parseJson(linesText(), 'stdout')));
+    const printed = recordOf(assertOk(await parseJson(linesText(), 'stdout')));
     expect(Object.keys(printed)).toStrictEqual(['537', '538', '578']);
     expect(printed['537']).toStrictEqual(['B-core-list-02']);
     expect(printed['538']).toStrictEqual(['B-cache-demo-01']);

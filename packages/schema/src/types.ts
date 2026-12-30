@@ -41,30 +41,58 @@ export interface StandardJSONSchema<In = unknown, Out = In> {
   };
 }
 
+/**
+ * The type of the input that a schema accepts.
+ * @see https://better-effect.dev/api/schema/InferInput
+ */
 export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<
   S['~standard']['types']
 >['input'];
 
+/**
+ * The type of the value that a schema gives after a successful check.
+ * @see https://better-effect.dev/api/schema/InferOutput
+ */
 export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<
   S['~standard']['types']
 >['output'];
 
+/**
+ * One problem that a validator found: a message and the path to the value.
+ * @see https://better-effect.dev/api/schema/Issue
+ */
 export interface Issue {
   readonly message: string;
   readonly path: readonly PropertyKey[];
 }
 
+/**
+ * The options of `formatIssues`: whether each line also shows the value that was found in the input.
+ * @see https://better-effect.dev/api/schema/FormatIssuesOptions
+ */
 export type FormatIssuesOptions =
   | { readonly includeInput?: false }
   | { readonly includeInput: true; readonly input: unknown };
 
+/**
+ * The JSON Schema drafts that `jsonSchema` can write.
+ * @see https://better-effect.dev/api/schema/JSONSchemaTarget
+ */
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
+/**
+ * The options of `jsonSchema`: the target draft and whether a failed conversion throws.
+ * @see https://better-effect.dev/api/schema/JSONSchemaOptions
+ */
 export interface JSONSchemaOptions {
   readonly target?: JSONSchemaTarget;
   readonly strict?: boolean;
 }
 
+/**
+ * The JSON Schema document that `jsonSchema` returns, with its `$schema` address.
+ * @see https://better-effect.dev/api/schema/JSONSchemaDocument
+ */
 export interface JSONSchemaDocument {
   readonly $schema: string;
   readonly [keyword: string]: unknown;

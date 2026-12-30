@@ -1,4 +1,6 @@
 import { join, posix } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import {
   ScriptTarget,
   SyntaxKind,
@@ -15,6 +17,7 @@ import {
 import type { Node } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
+import { PROBE_SUFFIX } from './check/probe-suffix.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -31,115 +34,127 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
+const LINT_IGNORED_DIRECTORY = 'out-tsc';
 
-export async function readPackageJson(
-  cwd: string,
-  ports: Ports,
-): Promise<Readonly<Record<string, unknown>>> {
-  const parsed = await attempt(async (): Promise<unknown> =>
-    JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
-  );
-  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
-}
+export const readPackageJSON = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
+  op('readPackageJSON')(async (): Promise<Readonly<Record<string, unknown>>> => {
+    const parsed = await attempt(async (): Promise<unknown> =>
+      JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
+    );
+    return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
+  });
 
-export async function bundlerEntriesOf(cwd: string, ports: Ports): Promise<readonly string[]> {
-  const entries = await attempt(async () => readEntries({ path: cwd, gitSha: '' }, ports));
-  return entries.kind === 'ok' ? Object.values(entries.value) : [];
-}
+export const bundlerEntriesOf = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('bundlerEntriesOf')(async (ctx): Promise<readonly string[]> => {
+    const entries = await attempt(async () =>
+      ctx.use(readEntries({ path: cwd, gitSha: '' }, ports)),
+    );
+    return entries.kind === 'ok' ? Object.values(entries.value) : [];
+  });
 
-export async function loadProject(
+export const loadProject = (
   cwd: string,
   importStyle: ImportStyle,
   ports: Ports,
   bundlerEntries: readonly string[] = [],
-): Promise<ProjectInfo> {
-  return {
-    cwd,
-    tsconfig: 'tsconfig.json',
-    packageJson: await readPackageJson(cwd, ports),
-    bundlerEntries,
-    importStyle,
-    extension: '.ts',
-  };
-}
+): Op<ProjectInfo> =>
+  op('loadProject')(async (ctx): Promise<ProjectInfo> => {
+    return {
+      cwd,
+      tsconfig: 'tsconfig.json',
+      packageJSON: await ctx.use(readPackageJSON(cwd, ports)),
+      bundlerEntries,
+      importStyle,
+      extension: '.ts',
+    };
+  });
 
 function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
 }
 
 function isLintFile(name: string): boolean {
-  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name);
+  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name) && !name.endsWith(PROBE_SUFFIX);
 }
 
-async function walk(
+const walk = (
   dir: string,
   relative: string,
   ports: Ports,
   accepts: (name: string) => boolean,
   into: string[],
-): Promise<void> {
-  const listed = await attempt(async () => ports.fs.list(dir));
-  if (listed.kind !== 'ok') return;
-  for (const name of [...listed.value].toSorted()) {
-    if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
-    const path = relative === '' ? name : posix.join(relative, name);
-    if (accepts(name)) {
-      into.push(path);
-    } else if (!name.includes('.')) {
-      await walk(join(dir, name), path, ports, accepts, into);
+) =>
+  op('walk')(async (ctx): Promise<void> => {
+    const listed = await attempt(async () => ports.fs.list(dir));
+    if (listed.kind !== 'ok') return;
+    for (const name of [...listed.value].toSorted()) {
+      if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
+      const path = relative === '' ? name : posix.join(relative, name);
+      if (accepts(name)) {
+        into.push(path);
+      } else if (!name.includes('.')) {
+        await ctx.use(walk(join(dir, name), path, ports, accepts, into));
+      }
     }
-  }
-}
+  });
 
-export async function listSourceFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
-  const found: string[] = [];
-  await walk(cwd, '', ports, isSourceFile, found);
-  return found;
-}
+export const listSourceFiles = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('listSourceFiles')(async (ctx): Promise<readonly string[]> => {
+    const found: string[] = [];
+    await ctx.use(walk(cwd, '', ports, isSourceFile, found));
+    return found;
+  });
 
-export async function listLintableFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
-  const found: string[] = [];
-  await walk(cwd, '', ports, isLintFile, found);
-  return found;
-}
+export const listLintableFiles = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('listLintableFiles')(async (ctx): Promise<readonly string[]> => {
+    const found: string[] = [];
+    await ctx.use(walk(cwd, '', ports, isLintFile, found));
+    return found.filter((file) => !file.split('/').includes(LINT_IGNORED_DIRECTORY));
+  });
 
-export async function listMarkdownFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
-  const found: string[] = [];
-  await walk(cwd, '', ports, (name) => name.endsWith('.md'), found);
-  return found;
-}
+export const listMarkdownFiles = (cwd: string, ports: Ports): Op<readonly string[]> =>
+  op('listMarkdownFiles')(async (ctx): Promise<readonly string[]> => {
+    const found: string[] = [];
+    await ctx.use(walk(cwd, '', ports, (name) => name.endsWith('.md'), found));
+    return found;
+  });
 
-async function readOrEmpty(ports: Ports, path: string): Promise<string> {
-  const read = await attempt(async () => ports.fs.readText(path));
-  return read.kind === 'ok' ? read.value : '';
-}
+const readOrEmpty = (ports: Ports, path: string) =>
+  op('readOrEmpty')(async (): Promise<string> => {
+    const read = await attempt(async () => ports.fs.readText(path));
+    return read.kind === 'ok' ? read.value : '';
+  });
 
 function effectImports(): RegExp {
   return /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
 }
 
-export async function effectStillImported(
+export const effectStillImported = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<readonly string[]> {
-  const found = new Set<string>();
-  for (const file of files) {
-    const text = await readOrEmpty(ports, join(cwd, file));
-    for (const match of text.matchAll(effectImports())) {
-      const specifier = match[1];
-      if (specifier === undefined) continue;
-      const parts = specifier.split('/');
-      found.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier));
+): Op<readonly string[]> =>
+  op('effectStillImported')(async (ctx): Promise<readonly string[]> => {
+    const found = new Set<string>();
+    for (const file of files) {
+      const text = await ctx.use(readOrEmpty(ports, join(cwd, file)));
+      for (const match of text.matchAll(effectImports())) {
+        const specifier = match[1];
+        if (specifier === undefined) continue;
+        const parts = specifier.split('/');
+        found.add(
+          specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier),
+        );
+      }
     }
-  }
-  return [...found].toSorted();
-}
+    return [...found].toSorted();
+  });
 
 const EFFECT_SPECIFIER = Object.freeze(/^(?:effect(?:\/|$)|@effect\/[^/]+(?:\/|$))/u);
+const REGISTRY_SPECIFIER = Object.freeze(/^(?:npm|jsr):((?:@[^/]+\/)?[^/@]+)(?:@[^/]*)?/u);
 
 function isEffectSpecifier(specifier: string): boolean {
-  return EFFECT_SPECIFIER.test(specifier);
+  return EFFECT_SPECIFIER.test(specifier.replace(REGISTRY_SPECIFIER, '$1'));
 }
 
 function textOfModuleSpecifier(node: Node | undefined): string | undefined {
@@ -178,15 +193,16 @@ function hasEffectReference(text: string, fileName: string): boolean {
   return found;
 }
 
-export async function filesImportingEffect(
+export const filesImportingEffect = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<readonly string[]> {
-  const found: string[] = [];
-  for (const file of files) {
-    const text = await readOrEmpty(ports, join(cwd, file));
-    if (text.includes('effect') && hasEffectReference(text, file)) found.push(file);
-  }
-  return found;
-}
+): Op<readonly string[]> =>
+  op('filesImportingEffect')(async (ctx): Promise<readonly string[]> => {
+    const found: string[] = [];
+    for (const file of files) {
+      const text = await ctx.use(readOrEmpty(ports, join(cwd, file)));
+      if (text.includes('effect') && hasEffectReference(text, file)) found.push(file);
+    }
+    return found;
+  });

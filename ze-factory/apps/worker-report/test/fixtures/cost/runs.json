@@ -1,0 +1,17 @@
+{
+  "slots": [
+    {
+      "slot": "worker-3",
+      "threadID": "t-3",
+      "runs": []
+    }
+  ],
+  "links": [
+    {
+      "session": "ses_o1",
+      "threadID": "t-3",
+      "live": false,
+      "lastStatus": "completed"
+    }
+  ]
+}

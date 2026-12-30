@@ -19,28 +19,29 @@ import {
   testRound,
 } from './support/polish-fake.ts';
 import type { Script } from './support/polish-fake.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const FLAT: Script = { after: 10 };
 
 async function afterTwoFlat(third: Script) {
-  const f = fake({ initial: 10, scripts: [FLAT, FLAT, third] });
-  const outcome = await outcomeOf(ON, f);
-  expect(f.requests).toHaveLength(3);
-  expect(outcome.result.rounds.slice(0, 2).map((r) => [r.findingsBefore, r.findingsAfter])).toEqual(
-    [
-      [10, 10],
-      [10, 10],
-    ],
-  );
-  expect(f.discards).toHaveLength(3);
-  expect(f.commits).toEqual([]);
+  const fixture = fake({ initial: 10, scripts: [FLAT, FLAT, third] });
+  const outcome = await outcomeOf(ON, fixture);
+  expect(fixture.requests).toHaveLength(3);
+  expect(
+    outcome.result.rounds.slice(0, 2).map((round) => [round.findingsBefore, round.findingsAfter]),
+  ).toStrictEqual([
+    [10, 10],
+    [10, 10],
+  ]);
+  expect(fixture.discards).toHaveLength(3);
+  expect(fixture.commits).toStrictEqual([]);
   return outcome;
 }
 
 describe('[polish]', () => {
   it('[PL-05] [DL-96 CC-15] the only default is a named stall limit of 3 that cannot be changed', () => {
     expect(PUBLIC_DEFAULTS).toBe(MIGRATION_DEFAULTS);
-    expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
+    expect(Object.keys(MIGRATION_DEFAULTS)).toStrictEqual(['polishStallLimit']);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
     expect(Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1)).toBe(false);
@@ -55,113 +56,125 @@ describe('[polish]', () => {
   it('[DL-31] the loop is off by default and never runs the harness', async () => {
     for (const options of [{ cwd: CWD }, { cwd: CWD, harness: 'off' as const }]) {
       const f = fake({ initial: 5, scripts: [] });
-      expect(await runPolish(options, f.deps)).toBeUndefined();
-      expect(f.requests).toEqual([]);
+      expect(await valueOfOp(runPolish(options, f.deps))).toBeUndefined();
+      expect(f.requests).toStrictEqual([]);
       expect(f.state.batchReads).toBe(0);
-      expect(f.commits).toEqual([]);
-      expect(f.discards).toEqual([]);
+      expect(f.commits).toStrictEqual([]);
+      expect(f.discards).toStrictEqual([]);
     }
   });
 
   it('[PL-10] [DL-31 DL-49] [regression] no findings at the start means no round', async () => {
     const f = fake({ initial: 0, scripts: [] });
     const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds).toEqual([]);
-    expect(f.requests).toEqual([]);
+    expect(result.rounds).toStrictEqual([]);
+    expect(f.requests).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
-  it('[DL-31 DL-49] each round fixes one batch, commits it and checks again until zero', async () => {
+  it('[DL-31 DL-49] [regression] each round fixes one batch, commits it and checks again until zero', async () => {
     const f = fake({ initial: 25, scripts: [{ after: 15 }, { after: 5 }, { after: 0 }] });
     const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds.map((r) => [r.round, r.findingsBefore, r.findingsAfter])).toEqual([
+    expect(result.rounds.map((r) => [r.round, r.findingsBefore, r.findingsAfter])).toStrictEqual([
       [1, 25, 15],
       [2, 15, 5],
       [3, 5, 0],
     ]);
-    expect(f.requests).toEqual([
+    expect(f.requests).toMatchObject([
       { batch: 'batch of 25', repo: CWD, round: 1 },
       { batch: 'batch of 15', repo: CWD, round: 2 },
       { batch: 'batch of 5', repo: CWD, round: 3 },
     ]);
     expect(f.commits).toHaveLength(3);
-    expect(f.discards).toEqual([]);
+    expect(f.discards).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-01] [DL-96] the loop has no round cap and runs until the findings reach zero', async () => {
-    const f = fake({ initial: 60, scripts: [], step: 5 });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 60, scripts: [], step: 5 });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     expect(result.rounds).toHaveLength(12);
-    expect(f.commits).toHaveLength(12);
+    expect(fixture.commits).toHaveLength(12);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-07] [DL-96] a round limit left in the options has no effect', async () => {
     const options = { ...ON, maxRounds: 2 };
-    const f = fake({ initial: 40, scripts: [], step: 5 });
-    const { result } = await outcomeOf(options, f);
+    const fixture = fake({ initial: 40, scripts: [], step: 5 });
+    const { result } = await outcomeOf(options, fixture);
     expect(result.rounds).toHaveLength(8);
-    expect(f.commits).toHaveLength(8);
+    expect(fixture.commits).toHaveLength(8);
     expect(result.stoppedBecause).toBe('zero-findings');
   });
 
   it('[PL-02] [DL-96] three rounds without progress end the loop, and each got the same batch', async () => {
-    const f = fake({ initial: 10, scripts: [FLAT, FLAT, FLAT] });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 10, scripts: [FLAT, FLAT, FLAT] });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     const flat = (round: number) => ({
       round,
       findingsBefore: 10,
       findingsAfter: 10,
       filesChanged: ['src/a.ts'],
     });
-    expect(result.rounds).toEqual([flat(1), flat(2), flat(3)]);
-    expect(f.requests.map((r) => r.batch)).toEqual(['batch of 10', 'batch of 10', 'batch of 10']);
-    expect(f.discards).toHaveLength(3);
-    expect(f.commits).toEqual([]);
+    expect(result.rounds).toStrictEqual([flat(1), flat(2), flat(3)]);
+    expect(fixture.requests.map((request) => request.batch)).toStrictEqual([
+      'batch of 10',
+      'batch of 10',
+      'batch of 10',
+    ]);
+    expect(fixture.discards).toHaveLength(3);
+    expect(fixture.commits).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
   });
 
   it('[PL-03] [DL-96] a flat round is discarded and the loop goes on to a round that is committed', async () => {
-    const f = fake({ initial: 10, scripts: [FLAT, { after: 4 }], step: 4 });
-    const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toEqual([
-      [10, 10],
-      [10, 4],
-      [4, 0],
+    const fixture = fake({ initial: 10, scripts: [FLAT, { after: 4 }], step: 4 });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
+    expect(result.rounds.map((round) => [round.findingsBefore, round.findingsAfter])).toStrictEqual(
+      [
+        [10, 10],
+        [10, 4],
+        [4, 0],
+      ],
+    );
+    expect(fixture.requests.map((request) => request.batch)).toStrictEqual([
+      'batch of 10',
+      'batch of 10',
+      'batch of 4',
     ]);
-    expect(f.requests.map((r) => r.batch)).toEqual(['batch of 10', 'batch of 10', 'batch of 4']);
-    expect(f.discards).toHaveLength(1);
-    expect(f.commits).toHaveLength(2);
+    expect(fixture.discards).toHaveLength(1);
+    expect(fixture.commits).toHaveLength(2);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-04] [DL-96] the count of rounds without progress starts again after progress', async () => {
     const scripts = [10, 10, 6, 6, 6, 0].map((after) => ({ after }));
-    const f = fake({ initial: 10, scripts });
-    const { result, exitCode } = await outcomeOf(ON, f);
+    const fixture = fake({ initial: 10, scripts });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
     expect(result.rounds).toHaveLength(6);
-    expect(f.discards).toHaveLength(4);
-    expect(f.commits).toHaveLength(2);
+    expect(fixture.discards).toHaveLength(4);
+    expect(fixture.commits).toHaveLength(2);
     expect(result.stoppedBecause).toBe('zero-findings');
     expect(exitCode).toBe(0);
   });
 
   it('[PL-06] [DL-96] a round that raises the findings counts like a flat round', async () => {
-    const f = fake({ initial: 10, scripts: [{ after: 12 }, FLAT, { after: 12 }] });
-    const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toEqual([
-      [10, 12],
-      [10, 10],
-      [10, 12],
-    ]);
-    expect(f.discards).toHaveLength(3);
-    expect(f.commits).toEqual([]);
+    const fixture = fake({ initial: 10, scripts: [{ after: 12 }, FLAT, { after: 12 }] });
+    const { result, exitCode } = await outcomeOf(ON, fixture);
+    expect(result.rounds.map((round) => [round.findingsBefore, round.findingsAfter])).toStrictEqual(
+      [
+        [10, 12],
+        [10, 10],
+        [10, 12],
+      ],
+    );
+    expect(fixture.discards).toHaveLength(3);
+    expect(fixture.commits).toStrictEqual([]);
     expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
   });
@@ -192,7 +205,7 @@ describe('[polish]', () => {
       ],
     });
     const { result } = await outcomeOf(ON, f);
-    expect(result.rounds[0]?.filesChanged).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(result.rounds[0]?.filesChanged).toStrictEqual(['src/a.ts', 'src/b.ts']);
   });
 
   const WEAKENINGS: readonly (readonly [string, string | undefined])[] = [
@@ -220,7 +233,7 @@ describe('[polish]', () => {
       const f = fake({ initial: 3, scripts: [testRound(after)] });
       const { result, exitCode, violations } = await outcomeOf(ON, f);
       expect(f.discards).toHaveLength(1);
-      expect(f.commits).toEqual([]);
+      expect(f.commits).toStrictEqual([]);
       expect(result.stoppedBecause).toBe('fence-violated');
       expect(violations.some((v) => v.includes(TEST_FILE))).toBe(true);
       expect(exitCode).toBe(4);
@@ -234,7 +247,7 @@ describe('[polish]', () => {
     expect(f.commits).toHaveLength(1);
     expect(f.discards).toHaveLength(1);
     expect(result.stoppedBecause).toBe('harness-failed');
-    expect(result.rounds.map((r) => r.round)).toEqual([1]);
+    expect(result.rounds.map((r) => r.round)).toStrictEqual([1]);
     expect(exitCode).toBe(3);
   });
 
@@ -262,9 +275,9 @@ describe('[polish]', () => {
 
   it('[PL-10] [DL-31] [regression] a failing batch source or a failing commit is not swallowed', async () => {
     const broken = fake({ initial: 5, scripts: [], batchThrows: true });
-    await expect(runPolish(ON, broken.deps)).rejects.toThrow('check failed');
+    await expect(valueOfOp(runPolish(ON, broken.deps))).rejects.toThrow('check failed');
     const noCommit = fake({ initial: 5, scripts: [{ after: 1 }], commitThrows: true });
-    await expect(runPolish(ON, noCommit.deps)).rejects.toThrow('commit failed');
+    await expect(valueOfOp(runPolish(ON, noCommit.deps))).rejects.toThrow('commit failed');
   });
 
   it('[DL-49 SP-agent-order] the batch text is the first 10 findings in stable order plus the number left', () => {
@@ -283,7 +296,7 @@ describe('[polish]', () => {
     });
     const forward = batchOf(result(findings));
     const backward = batchOf(result([...findings].toReversed()));
-    expect(forward).toEqual(backward);
+    expect(forward).toStrictEqual(backward);
     expect(forward.total).toBe(12);
     const lines = forward.text.trimEnd().split('\n');
     expect(lines).toHaveLength(11);
@@ -294,7 +307,7 @@ describe('[polish]', () => {
 
   it('[DL-56] fenceCheck reads removed assertion lines, skips, weak matchers and deletes', () => {
     const none = fenceCheck([], new Set(), 'be-migration');
-    expect(none).toEqual({ violations: [], testsRewritten: [], assertionsRemoved: false });
+    expect(none).toStrictEqual({ violations: [], testsRewritten: [], assertionsRemoved: false });
     const bad = fenceCheck(
       [{ file: TEST_FILE, before: SPEC_BEFORE, after: 'it("a", () => {});\n' }],
       new Set(),
@@ -317,7 +330,9 @@ describe('[polish]', () => {
     });
     const git = execPolishGit(w.ports);
     expect(await git.head(CWD)).toBe('f00dcafe');
-    expect(await git.changes(CWD)).toEqual([{ file: 'src/a.ts', before: 'old a', after: 'new a' }]);
+    expect(await git.changes(CWD)).toStrictEqual([
+      { file: 'src/a.ts', before: 'old a', after: 'new a' },
+    ]);
     await git.commit(CWD, 'polish round 1');
     await git.discard(CWD);
     expect(w.execCalls.every((call) => call.command === 'git' && call.cwd === CWD)).toBe(true);

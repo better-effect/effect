@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { writeAtomic } from './atomic-write.ts';
 import type { DependencyPlan } from './deps-types.ts';
 import type { Ports } from './ports.ts';
@@ -47,7 +49,7 @@ function dropEntry(
   name: string,
 ): Readonly<Record<string, unknown>> {
   const map = holder[key];
-  if (!isRecord(map)) return holder;
+  if (!isRecord(map) || !Object.hasOwn(map, name)) return holder;
   const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
   return { ...holder, [key]: rest };
 }
@@ -57,16 +59,21 @@ function withRemovals(
   removed: readonly DependencyChange[],
 ): Record<string, unknown> {
   let top: Readonly<Record<string, unknown>> = manifest;
-  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
+  const initial = manifest['pnpm'];
+  let pnpm: Readonly<Record<string, unknown>> = isRecord(initial) ? initial : {};
+  const touched = new Set<string>();
   for (const change of removed) {
-    if (change.field === 'pnpm.overrides') pnpm = dropEntry(pnpm, 'overrides', change.name);
-    else top = dropEntry(top, change.field, change.name);
+    if (change.field === 'pnpm.overrides') {
+      const next = dropEntry(pnpm, 'overrides', change.name);
+      if (next !== pnpm) touched.add('pnpm');
+      pnpm = next;
+    } else {
+      const next = dropEntry(top, change.field, change.name);
+      if (next !== top) touched.add(change.field);
+      top = next;
+    }
   }
-  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
-  const withPnpm = {
-    ...top,
-    ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}),
-  };
+  const withPnpm = touched.has('pnpm') ? { ...top, pnpm: pnpmWithout(pnpm) } : top;
   return Object.fromEntries(
     Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
   );
@@ -135,44 +142,46 @@ export async function packageManager(
   return name === 'pnpm' || name === 'yarn' || name === 'bun' ? name : 'npm';
 }
 
-export async function cleanTsconfigs(
+export const cleanTsconfigs = (
   project: ProjectInfo,
   removedTooling: readonly string[],
   ports: Ports,
-): Promise<readonly ToolingChange[]> {
-  if (removedTooling.length === 0) return [];
-  const names = new Set(removedTooling);
-  const tsconfigName = /^(tsconfig(\..+)?|jsconfig)\.json$/;
-  const changes: ToolingChange[] = [];
-  for (const file of [...(await ports.fs.list(project.cwd))].toSorted()) {
-    if (!tsconfigName.test(file)) continue;
-    const path = join(project.cwd, file);
-    const text = await ports.fs.readText(path);
-    const result = removeTsconfigPlugins(file, text, names);
-    if (result.removed.length === 0) continue;
-    await writeAtomic(ports, path, result.text);
-    for (const name of result.removed) {
-      changes.push({
-        kind: 'tsconfig-plugin-removed',
-        file,
-        name,
-        before: name,
-        reason: 'compilerOptions.plugins entry of a removed package',
-      });
+): Op<readonly ToolingChange[]> =>
+  op('cleanTsconfigs')(async (ctx): Promise<readonly ToolingChange[]> => {
+    if (removedTooling.length === 0) return [];
+    const names = new Set(removedTooling);
+    const tsconfigName = /^(tsconfig(\..+)?|jsconfig)\.json$/;
+    const changes: ToolingChange[] = [];
+    for (const file of [...(await ports.fs.list(project.cwd))].toSorted()) {
+      if (!tsconfigName.test(file)) continue;
+      const path = join(project.cwd, file);
+      const text = await ports.fs.readText(path);
+      const result = removeTsconfigPlugins(file, text, names);
+      if (result.removed.length === 0) continue;
+      await ctx.use(writeAtomic(ports, path, result.text));
+      for (const name of result.removed) {
+        changes.push({
+          kind: 'tsconfig-plugin-removed',
+          file,
+          name,
+          before: name,
+          reason: 'compilerOptions.plugins entry of a removed package',
+        });
+      }
     }
-  }
-  return changes;
-}
+    return changes;
+  });
 
-export async function writeManifest(
+export const writeManifest = (
   path: string,
   text: string,
   parsed: Readonly<Record<string, unknown>>,
   plan: DependencyPlan,
   ports: Ports,
-): Promise<void> {
-  const edits = plan.scriptEdits ?? [];
-  if (plan.changes.length === 0 && edits.length === 0) return;
-  const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
-  await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
-}
+): Op<void> =>
+  op('writeManifest')(async (ctx): Promise<void> => {
+    const edits = plan.scriptEdits ?? [];
+    if (plan.changes.length === 0 && edits.length === 0) return;
+    const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
+    await ctx.use(writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next));
+  });

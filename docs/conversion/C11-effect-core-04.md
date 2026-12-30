@@ -366,7 +366,7 @@ Package fate: see package summary
 | `MaxOpsBeforeYield` | re-export | `not-needed` | Nothing to configure; in a long sync loop: `if (i % 1000 === 0) await new Promise((r) => setImmediate(r))` | No scheduler (DL-01) |
 | `MinimumTraceLevel` | re-export | `standard` | OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`) | Same as CurrentTraceLevel |
 | `PreventSchedulerYield` | re-export | `not-needed` | Nothing to write; code between two `await`s already runs without interruption | No scheduler (DL-01) |
-| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
+| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
 | `CurrentLogAnnotations` | const | `not-needed` | `const log = deps.log.child({ requestId, tenant })` and pass `log` on | Bound fields are a logger feature |
 | `CurrentLogLevel` | const | `not-needed` | `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call | No ambient "current level" |
 | `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `traced("load", op)` | Log spans are just elapsed time |
@@ -410,7 +410,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.CurrentTraceLevel` → OTel sampling: `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`; per span: `span.setAttribute("level", "debug")`
 - `References.DisablePropagation` → `context.with(suppressTracing(context.active()), () => fetch(url, { signal }))` (`@opentelemetry/core`)
 - `References.MinimumTraceLevel` → OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`)
-- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it
+- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("loadUser", op)` from `@better-effect/opentelemetry` uses it
 - `References.TracerEnabled` → Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true`
 - `References.TracerSpanAnnotations` → Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones
 - `References.TracerSpanLinks` → `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)`
@@ -571,7 +571,7 @@ Package fate: see package summary
 | `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
-| `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.kv.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
+| `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.store.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
 
 ## You already have this
 
@@ -959,7 +959,7 @@ A user-land scheduler, for when the engine's own one felt too built-in.
 
 # packages/effect/Schema → better-effect
 
-`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+`jsonText` on this page is the codec that "Notes and gaps" defines (DL-455).
 
 Upstream purpose: The upstream data-modelling library: schema constructors for every TypeScript shape, a large catalogue of ready-made schemas (strings, numbers, dates, binary, network addresses, DNS records, crypto keys, HTTP pieces, upstream data types), refinements and checks, transformations and codecs, class-based models, decoding and encoding in several result styles, and derivation of JSON Schema, formatters, equivalences, optics and Standard Schema recipes.
 
@@ -1275,9 +1275,9 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `DateFromString` | const | `standard` | `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))` |  |
 | `DateFromMillis` | interface | `not-needed` | Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `DateFromMillis` | const | `standard` | `z.pipe(z.number(), z.transform((ms) => new Date(ms)))` |  |
-| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` | A `JSON.parse` throw should become an issue: use the validator's JSON codec where it has one |
-| `UnknownFromJsonString` | const | `standard` | `jsonText` |  |
+| `fromJsonString` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `decodeJSON(Payload)(text)` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
+| `fromJsonString` | function | `package` | `decodeJSON(Payload)(text)` | From `@better-effect/schema`: text that is not JSON and a wrong shape both fail with `ParseError` |
+| `UnknownFromJsonString` | const | `package` | `decodeJSON(z.unknown())(text)` | From `@better-effect/schema`: the value stays `unknown`, and text that is not JSON fails with `ParseError` |
 | `File` | interface | `not-needed` | Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `File` | const | `standard` | `z.file()` |  |
 | `FormData` | interface | `not-needed` | Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>` | Per-schema interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
@@ -1788,7 +1788,7 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.Date` (interface) → Nothing to declare: write `typeof Date` after `const Date = z.date()`; the value type is `z.output<typeof Date>`
 - `Schema.DateFromString` (interface) → Nothing to declare: write `typeof DateFromString` after `const DateFromString = z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`; the value type is `z.output<typeof DateFromString>`
 - `Schema.DateFromMillis` (interface) → Nothing to declare: write `typeof DateFromMillis` after `const DateFromMillis = z.pipe(z.number(), z.transform((ms) => new Date(ms)))`; the value type is `z.output<typeof DateFromMillis>`
-- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `z.pipe(jsonText, Payload)`
+- `Schema.fromJsonString` (interface) → Nothing to declare: the type is inferred from what you write, `decodeJSON(Payload)(text)`
 - `Schema.File` (interface) → Nothing to declare: write `typeof File` after `const File = z.file()`; the value type is `z.output<typeof File>`
 - `Schema.FormData` (interface) → Nothing to declare: write `typeof FormData` after `const FormData = z.instanceof(FormData)`; the value type is `z.output<typeof FormData>`
 - `Schema.fromFormData` (interface) → Nothing to declare: the type is inferred from what you write, `decode(SignupForm)(Object.fromEntries(formData))`
@@ -1902,7 +1902,7 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.overrideToEquivalence` → `util.isDeepStrictEqual(a, b)`
 - `Schema.toEquivalence` → `util.isDeepStrictEqual(a, b)`
 
-**An open standard covers it** (`standard`, 224)
+**An open standard covers it** (`standard`, 222)
 
 - `Schema.MakeOptions` → Validator parse options, e.g. `User.parse(input, { reportInput: false })`
 - `Schema.BottomWithoutNew` → `StandardSchemaV1<Input, Output>` from `@standard-schema/spec`
@@ -2072,8 +2072,6 @@ Seven hundred and nine exports, including a schema for IPv6 unique-local address
 - `Schema.Date` (const) → `z.date()`
 - `Schema.DateFromString` (const) → `z.pipe(z.iso.datetime(), z.transform((s) => new Date(s)))`
 - `Schema.DateFromMillis` (const) → `z.pipe(z.number(), z.transform((ms) => new Date(ms)))`
-- `Schema.fromJsonString` (function) → `z.pipe(jsonText, Payload)`
-- `Schema.UnknownFromJsonString` → `jsonText`
 - `Schema.File` (const) → `z.file()`
 - `Schema.FormData` (const) → `z.instanceof(FormData)`
 - `Schema.fromFormData` (function) → `decode(SignupForm)(Object.fromEntries(formData))`
@@ -2388,6 +2386,8 @@ A validation library, a codec framework, a network-address catalogue and a class
 - Upstream data types (Option, Chunk, HashMap, Cause, Exit, Redacted, Duration, DateTime, BigDecimal) follow their own modules: absent values are `undefined`, collections are platform collections, failures are `NamedError` values, secrets use the `redacted` proposal, time is milliseconds or (in application code) Temporal.
 - Class-based models (`Schema.Class`, `TaggedClass`) become an object schema plus an inferred type. Behaviour lives in functions beside the data, not in methods on a validated class (C-07).
 - Sketch (example only): `const User = z.object({ id: z.uuid(), email: z.email(), role: z.prefault(z.enum(["admin", "member"]), "member") }); const createUser = (body: unknown) => op<{ errors: ParseError | DbError; deps: { db: Db } }>('createUser')(async ({ use, deps, signal }) => { const user = await use(decode(User)(body)); return deps.db.insert(user, { signal }); });`
+- JSON text: `fromJsonString` and `UnknownFromJsonString` become `decodeJSON(schema)(text)` from `@better-effect/schema` (DL-455), an op that fails with `ParseError`. `encodeJSON(schema)(value)` writes the text.
+- JSON text inside a schema field: `decodeJSON` returns an op, not a schema, so the field keeps a codec: `z.pipe(jsonText, Payload)`. `jsonText` is not a zod export. You keep it in `domain/schemas.ts`: `z.codec(z.string(), z.json(), { decode: async (text, context) => { const decoded = await run(decodeJSON(z.json())(text)); if (decoded.kind !== "failure") return unwrap(decoded); context.issues.push({ code: "custom", input: text, message: decoded.error.message }); return z.NEVER; }, encode: async (value, context) => { const encoded = await run(encodeJSON(z.json())(value)); if (encoded.kind !== "failure") return unwrap(encoded); context.issues.push({ code: "custom", input: value, message: encoded.error.message }); return z.NEVER; } })`. `run` and `unwrap` come from `@better-effect/core`. The codec is async, so read the schema with `decode(schema)`, not with `z.parse`. Text that is not JSON becomes an issue at the path of the field.
 
 ---
 <!-- file: api/packages/effect/SchemaAST.md -->
@@ -3492,7 +3492,7 @@ A bespoke schema-of-schemas plus ninety revivers to bring it back to life. JSON 
 
 # packages/effect/SchemaTransformation → better-effect
 
-`jsonText` on this page is the shared JSON-text codec: `z.codec(z.string(), z.json(), { decode: (s, ctx) => { try { return JSON.parse(s) } catch { ctx.issues.push({ code: "invalid_format", format: "json", input: s }); return z.NEVER } }, encode: (v) => JSON.stringify(v) })`, kept in `domain/schemas.ts`. Bad JSON becomes a `ParseError` issue, never a throw (S-schema-09, DL-104).
+JSON text is decoded with `decodeJSON(schema)(text)` from `@better-effect/schema` (DL-455).
 
 Upstream purpose: Two-way transformations for upstream schemas: a transformation pairs a decode getter with an encode getter, and a middleware wraps the whole parse. Includes constructors, composition and a catalogue of ready-made pairs (string to number, bigint, date, duration, URL, bytes; Option conversions; JSON, form data and URL params; time zones and date-times).
 
@@ -3548,7 +3548,7 @@ Package fate: see package summary
 | `stringFromBase64UrlString` | const | `standard` | `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`. |
 | `stringFromHexString` | const | `standard` | `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` | Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`. |
 | `stringFromUriComponent` | const | `standard` | `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))` |  |
-| `fromJsonString` | function | `standard` | `z.pipe(jsonText, Payload)` |  |
+| `fromJsonString` | function | `package` | `decodeJSON(Payload)(text)` | From `@better-effect/schema`: text that is not JSON and a wrong shape both fail with `ParseError` |
 | `fromFormData` | const | `standard` | `decode(Form)(Object.fromEntries(formData))` | Convert, then decode |
 | `fromURLSearchParams` | const | `standard` | `decode(Query)(Object.fromEntries(url.searchParams))` | Convert, then decode |
 | `timeZoneOffsetFromNumber` | const | `standard` | `z.int()` | Offset in milliseconds |
@@ -3575,7 +3575,7 @@ Pairs of functions, promoted to a concept. The decode half is `.transform`; the 
 - `SchemaTransformation.optionFromOptionalKey` → `z.object({ nick: z.optional(z.string()) })`
 - `SchemaTransformation.optionFromOptional` → `z.object({ nick: z.optional(z.string()) })`
 
-**An open standard covers it** (`standard`, 33)
+**An open standard covers it** (`standard`, 32)
 
 - `SchemaTransformation.transform` → `z.pipe(z.string(), z.transform((s) => s.length))`
 - `SchemaTransformation.transformOptional` → `z.pipe(z.optional(z.string()), z.transform((s) => s ?? "n/a"))`
@@ -3602,7 +3602,6 @@ Pairs of functions, promoted to a concept. The decode half is `.transform`; the 
 - `SchemaTransformation.stringFromBase64UrlString` → `z.pipe(z.string().check(z.regex(/^[A-Za-z0-9_-]*={0,2}$/)), z.transform((s) => new TextDecoder().decode(Uint8Array.fromBase64(s, { alphabet: "base64url" }))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'base64url'))`)
 - `SchemaTransformation.stringFromHexString` → `z.pipe(z.hex(), z.transform((s) => new TextDecoder().decode(Uint8Array.fromHex(s))))` (Node 24 (C-02; floor is Node ≥ 24, DL-36): `new Uint8Array(Buffer.from(s, 'hex'))`)
 - `SchemaTransformation.stringFromUriComponent` → `z.pipe(z.string(), z.transform((s) => decodeURIComponent(s)))`
-- `SchemaTransformation.fromJsonString` → `z.pipe(jsonText, Payload)`
 - `SchemaTransformation.fromFormData` → `decode(Form)(Object.fromEntries(formData))`
 - `SchemaTransformation.fromURLSearchParams` → `decode(Query)(Object.fromEntries(url.searchParams))`
 - `SchemaTransformation.timeZoneOffsetFromNumber` → `z.int()`
@@ -3629,6 +3628,7 @@ A catalogue of conversion pairs. Validators ship the same ones as coercions and 
 - Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `traced` apply to it like to any other op.
 - Effectful transformations are split in two steps: decode, then run an op on the decoded value (see SchemaGetter).
 - Option-producing transformations disappear with Option: optional and nullable inputs normalise to `undefined`.
+- `fromJsonString` is one op here, not a transformation: `decodeJSON(Payload)(text)` from `@better-effect/schema` (DL-455). For JSON text inside a schema field, see the notes of the Schema page.
 
 ---
 <!-- file: api/packages/effect/Scope.md -->
@@ -4014,7 +4014,7 @@ Package fate: see package summary
 | `makeUnsafe` | const | `package` | `const sem = semaphore(5)` | No safe/unsafe pair: creating one is not an effect |
 | `isSemaphore` | const | `not-needed` | Nothing to check; you created it and its type says so |  |
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
-| `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
+| `resize` | const | `package` | `sem.resize(n)` | DL-172(3) |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
 | `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
@@ -4043,7 +4043,7 @@ Fourteen exports, most of them different ways to remember calling `release`. `us
 - G1 parity row "Semaphore → `semaphore`" (`@better-effect/sync`, S4). Uses the shape assumed by the parallel batch (to confirm in the `@better-effect/sync` design): `semaphore(permits)` returns `{ acquire(opts?): Promise<Disposable>, tryAcquire(opts?): Disposable | undefined, available, capacity }` with `opts = { permits?, signal?, partition? }`.
 - A permit is released by disposal (CC-05), so `release` / `releaseAll` have no free-standing equivalent, and a permit cannot be released twice or forgotten on a failure path.
 - `acquire` rejects with the abort reason when `signal` fires while waiting (CC-02), which replaces interruption of a waiting fiber.
-- Q-C11-06 (open): does `semaphore` support changing capacity at run time (`sem.resize(n)`), as upstream does? Use case: adaptive concurrency limits. Without it, the limit is fixed at construction.
+- Q-C11-06 (decided: yes, DL-172(3)): `semaphore` changes its capacity at run time with `sem.resize(n)`, as upstream does. Use case: adaptive concurrency limits.
 - For "run at most n of these ops at once" without holding a handle, `all(ops, { concurrency: n })` in `@better-effect/core` is simpler.
 - Sketch (example only): `const db = semaphore(5); const guarded = op<{ deps: { db: Db } }>('guarded')(async ({ use, signal }) => { using _permit = await db.acquire({ signal }); return use(query); });`
 

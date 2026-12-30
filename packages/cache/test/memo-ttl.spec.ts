@@ -37,19 +37,19 @@ describe('cache/memo', () => {
     const F1 = failure(1);
     const clock = fakeClock();
     const l = loader<string, number, Failure>((_k, n) => (n === 1 ? failWith(F1) : succeed(7)));
-    const m = memo(l.factory, { key: id, ttl: 1000 });
-    const at0 = await call(m('k'), { clock });
+    const m = memo(l.factory, { key: id, ttl: 1000, clock });
+    const at0 = await call(m('k'));
     await clock.advance(999);
-    const at999 = await call(m('k'), { clock });
+    const at999 = await call(m('k'));
     expect(l.loads).toHaveLength(1);
     expect(at0.kind === 'failure' && at0.error).toBe(F1);
     expect(at999.kind === 'failure' && at999.error).toBe(F1);
     await clock.advance(2);
-    const at1001 = await call(m('k'), { clock });
+    const at1001 = await call(m('k'));
     expect(at1001).toEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
     await clock.advance(499);
-    expect(await call(m('k'), { clock })).toEqual({ kind: 'ok', value: 7 });
+    expect(await call(m('k'))).toEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
   });
 
@@ -74,35 +74,36 @@ describe('cache/memo', () => {
     const ttl = (r: Result<number, Failure>): number => (r.kind === 'ok' ? HOUR : SECOND);
     const clock = fakeClock();
     const bad = loader<string, number, Failure>(always(failWith(failure(1))));
-    const mb = memo(bad.factory, { key: id, ttl });
-    await call(mb('k'), { clock });
+    const mb = memo(bad.factory, { key: id, ttl, clock });
+    await call(mb('k'));
     await clock.advance(500);
-    await call(mb('k'), { clock });
+    await call(mb('k'));
     expect(bad.loads).toHaveLength(1);
     await clock.advance(600);
-    await call(mb('k'), { clock });
+    await call(mb('k'));
     expect(bad.loads).toHaveLength(2);
 
     const good = loader<string, number, Failure>(always(succeed(1)));
-    const mg = memo(good.factory, { key: id, ttl });
-    await call(mg('k'), { clock });
+    const mg = memo(good.factory, { key: id, ttl, clock });
+    await call(mg('k'));
     await clock.advance(30 * MINUTE);
-    await call(mg('k'), { clock });
+    await call(mg('k'));
     await clock.advance(29 * MINUTE);
-    await call(mg('k'), { clock });
+    await call(mg('k'));
     expect(good.loads).toHaveLength(1);
     await clock.advance(2 * MINUTE);
-    await call(mg('k'), { clock });
+    await call(mg('k'));
     expect(good.loads).toHaveLength(2);
 
     const forever = loader<string, number, never>(always(succeed(1)));
     const mi = memo(forever.factory, {
       key: id,
       ttl: Number.POSITIVE_INFINITY,
+      clock,
     });
-    await call(mi('k'), { clock });
+    await call(mi('k'));
     await clock.advance(10000 * HOUR);
-    await call(mi('k'), { clock });
+    await call(mi('k'));
     expect(forever.loads).toHaveLength(1);
   });
 
@@ -120,9 +121,9 @@ describe('cache/memo', () => {
     const l = loader<string, string, Failure>((k) =>
       k === 'bad' ? failWith(failure(1)) : succeed(`v-${k}`),
     );
-    const m = memo(l.factory, { key: id, ttl });
-    for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
-    for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
+    const m = memo(l.factory, { key: id, ttl, clock });
+    for (const k of ['short', 'long', 'bad']) await call(m(k));
+    for (const k of ['short', 'long', 'bad']) await call(m(k));
     expect(calls).toHaveLength(3);
     expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toEqual([
       [true, 'short'],
@@ -140,18 +141,18 @@ describe('cache/memo', () => {
     expect(calls).toHaveLength(3);
 
     await clock.advance(SECOND + 1);
-    await call(m('short'), { clock });
-    await call(m('long'), { clock });
+    await call(m('short'));
+    await call(m('long'));
     expect(l.loads).toEqual(['short', 'long', 'bad']);
-    await call(m('bad'), { clock });
+    await call(m('bad'));
     expect(l.loads).toEqual(['short', 'long', 'bad', 'bad']);
     await clock.advance(MINUTE);
-    await call(m('long'), { clock });
+    await call(m('long'));
     expect(l.loads).toHaveLength(4);
-    await call(m('short'), { clock });
+    await call(m('short'));
     expect(l.loads).toEqual(['short', 'long', 'bad', 'bad', 'short']);
     await clock.advance(HOUR);
-    await call(m('long'), { clock });
+    await call(m('long'));
     expect(l.loads.at(-1)).toBe('long');
   });
 
@@ -181,10 +182,10 @@ describe('cache/memo', () => {
     expect(capped.loads).toEqual(['a', 'x', 'b']);
   });
 
-  it('[B-Cache-coreconc01-12] ttl counts from completion', async () => {
+  it('[B-Cache-coreconc01-12] [regression] ttl counts from completion', async () => {
     const clock = fakeClock();
     const l = loader<string, string, never>(always(succeed('slow', 2 * MINUTE)));
-    const m = memo(l.factory, { key: id, ttl: MINUTE });
+    const m = memo(l.factory, { key: id, ttl: MINUTE, clock });
     const first = call(m('k'), { clock });
     await flush();
     await clock.advance(MINUTE);

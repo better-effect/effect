@@ -1,17 +1,16 @@
-import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { isRedScopePath } from '../check-red-scope.ts';
 import {
   RED_SPEC,
   SECOND_RED_SPEC,
   PLAIN_BODY,
-  tempDirs,
+  removeTempDirs,
   git,
   commit,
   makeRepo,
   remove,
   expectEnding,
-} from './support/pr-frozen.ts';
+} from '@better-effect/tools-test-support/pr-frozen';
 import {
   GENERATED_ATTRIBUTES,
   GENERATED_FILE,
@@ -28,11 +27,7 @@ import {
 
 const STUB_TEXT = 'export const stub = 1;\n';
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe('check-red-scope on the files of the RED commits', () => {
   it('[RS-01] a RED commit with specs, a src stub, a tools script stub and a changeset passes (valid)', () => {
@@ -266,6 +261,27 @@ describe('check-red-scope paths and message', () => {
     ]);
     expect(isRedScopePath('packages/tools/entry/src/index.ts')).toBe(true);
     expect(isRedScopePath('packages/tools/entry/src/notes.md')).toBe(false);
+  });
+
+  it('[RS-23] stubs under ze-factory/<group>/<name>/src and its airlocks folder are in scope, and a manifest, a nested src folder or a file at the root of ze-factory is listed (valid, invalid, exceptional)', () => {
+    const repo = makeRepo({
+      red: {
+        'ze-factory/contracts/model/src/index.ts': STUB_TEXT,
+        'ze-factory/contracts/model/src/airlocks/git.ts': STUB_TEXT,
+        'ze-factory/contracts/model/package.json': '{}\n',
+        'ze-factory/contracts/model/deep/src/x.ts': STUB_TEXT,
+        'ze-factory/x.ts': STUB_TEXT,
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([
+      'ze-factory/contracts/model/deep/src/x.ts',
+      'ze-factory/contracts/model/package.json',
+      'ze-factory/x.ts',
+    ]);
+    expect(isRedScopePath('ze-factory/contracts/model/src/index.ts')).toBe(true);
+    expect(isRedScopePath('ze-factory/contracts/model/src/notes.md')).toBe(false);
   });
 
   it('[RS-21] a mark that reached main after the RED branch forked exempts the marked file, and no merge is needed (valid)', () => {

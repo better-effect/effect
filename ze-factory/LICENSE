@@ -1,0 +1,21 @@
+Copyright (c) 2026 Dmitriy Shekhovtsov <valorkin@gmail.com>. All rights reserved.
+
+The files in this folder (`ze-factory/`) and in all of its subfolders are not
+covered by the MIT License in the root of this repository. This notice applies
+to them in its place. Their package manifests say "UNLICENSED".
+
+No permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense or sell these files, in whole or in part, with these exceptions:
+
+1. You may view them on GitHub, and fork the repository, as the GitHub Terms of
+   Service allow.
+2. You may use and change them to contribute to this repository.
+
+For any other use, ask the copyright holder for permission in writing.
+
+THE FILES ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+FILES OR THEIR USE.

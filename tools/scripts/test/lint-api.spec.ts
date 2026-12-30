@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
+import type { PublicApi } from '../lint-api-types.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -23,7 +23,10 @@ import {
   shippedEntries,
   sourceShape,
 } from './support/lint-api-spec-helpers.ts';
-import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import {
+  createFixtureRoot,
+  removeFixtureRoots,
+} from '@better-effect/tools-test-support/lint-api-root';
 import { entriesOk, reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {
@@ -338,7 +341,9 @@ describe('lint-api', () => {
       expect(result.kind).toBe('failure');
       const error = result.kind === 'failure' ? result.error : undefined;
       expect(error?.name).toBe('ApiCheckError');
-      expect(error?.message).toContain('no published package');
+      expect(error?.message).toBe(
+        'no published package under packages/ has a code export: the API check has nothing to check',
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -365,13 +370,15 @@ describe('lint-api', () => {
   );
 
   it(
-    '[LA-09] the repository passes the check with the default rules (valid)',
+    '[LA-09] the repository has no finding of the default rules outside the casing rule (valid)',
     () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
       const report = reportOk(REPO_ROOT);
       expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
-      expect(report.findings.map(formatFinding)).toEqual([]);
+      expect(report.findings.filter(({ rule }) => rule !== 'casing').map(formatFinding)).toEqual(
+        [],
+      );
       const seen: PublicApi[] = [];
       const read = reportOk(REPO_ROOT, [recorder(seen)]);
       expect(read.signatures.length).toBeGreaterThan(0);

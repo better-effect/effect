@@ -11,12 +11,23 @@ import {
   packageEntries,
   snapshotObjects,
 } from '../../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from '../support/api-map-results.ts';
+import { assertOk } from '../../../../packages/kernel/test/support/outcomes.ts';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const fixtures = path.join(root, 'tools/fixtures/global-changes');
+const SOURCE_SCAN = Object.freeze({ groups: Object.freeze(['.', 'tools']) });
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
+function sourceEntryOf(name: string): string {
+  const manifest: unknown = JSON.parse(
+    readFileSync(path.join(packages, name, 'package.json'), 'utf8'),
+  );
+  const exported = field(field(manifest, 'exports'), '.');
+  const source = field(exported, '@better-effect/source');
+  const entry = typeof source === 'string' ? source : './src/index.ts';
+  return `packages/${name}/${entry.replace(/^\.\//u, '')}`;
+}
 const DEADLINES: readonly number[] = [
   0,
   -1,
@@ -29,10 +40,10 @@ const HANG_TIMEOUT_MS = 2_000;
 const HANG_RETURN_BOUND_MS = 15_000;
 
 const probe = async (...args: Parameters<typeof globalChanges>) =>
-  valueOf(await runOp(globalChanges(...args)));
+  assertOk(await runOp(globalChanges(...args)));
 
 const entriesOf = async (...args: Parameters<typeof packageEntries>) =>
-  valueOf(await runOp(packageEntries(...args)));
+  assertOk(await runOp(packageEntries(...args)));
 
 const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name)).href;
 
@@ -40,7 +51,7 @@ const relativeTo = (dir: string, url: string): string =>
   path.relative(dir, fileURLToPath(url)).split(path.sep).join('/');
 
 function field(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+  return isRecordOrArray(value) ? value[key] : undefined;
 }
 
 function expectProbeFailure(
@@ -57,23 +68,23 @@ function expectProbeFailure(
 
 describe('PC-056 importing an entry changes no global', () => {
   it('[PC-056:1] a module that only declares exports changes nothing', async () => {
-    expect(valueOf(await probe(fixture('clean.ts')))).toEqual([]);
+    expect(assertOk(await probe(fixture('clean.ts')))).toEqual([]);
   });
 
   it('[PC-056:2] a module that adds a global is reported by name', async () => {
-    expect(valueOf(await probe(fixture('adds-global.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('adds-global.ts')))).toEqual([
       'added globalThis.leakedByFixture',
     ]);
   });
 
   it('[PC-056:3] a module that replaces a built-in prototype method is reported by name', async () => {
-    expect(valueOf(await probe(fixture('patches-prototype.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('patches-prototype.ts')))).toEqual([
       'changed Array.prototype.at',
     ]);
   });
 
   it('[PC-056:4] a module that patches a prototype no global names is reported by name', async () => {
-    expect(valueOf(await probe(fixture('patches-typed-array.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('patches-typed-array.ts')))).toEqual([
       'changed TypedArray.prototype.at',
     ]);
   });
@@ -99,7 +110,7 @@ describe('PC-056 importing an entry changes no global', () => {
 
   it('[PC-056:7] exports without the source condition are found, JSON exports are not', async () => {
     const dir = path.join(fixtures, 'packages-valid');
-    expect(valueOf(await entriesOf(dir)).map((url) => relativeTo(dir, url))).toEqual([
+    expect(assertOk(await entriesOf(dir)).map((url) => relativeTo(dir, url))).toEqual([
       'plain/lib/extra.js',
       'plain/lib/plain.js',
       'plain/src/index.ts',
@@ -122,7 +133,7 @@ describe('PC-056 importing an entry changes no global', () => {
 
   it('[PGC-04] a folder of packages without a manifest is skipped and the packages beside it are listed', async () => {
     const dir = path.join(fixtures, 'packages-nested');
-    expect(valueOf(await entriesOf(dir)).map((url) => relativeTo(dir, url))).toEqual([
+    expect(assertOk(await entriesOf(dir)).map((url) => relativeTo(dir, url))).toEqual([
       'plain/src/index.ts',
     ]);
   });
@@ -145,9 +156,11 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PGC-07] [regression] the source scan finds the tool package entries and the published scan skips them', async () => {
-    const source = valueOf(await entriesOf(packages)).map((url) => relativeTo(root, url));
+    const source = assertOk(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
+      relativeTo(root, url),
+    );
     expect(source).toContain('packages/tools/release-version/src/index.ts');
-    const published = valueOf(await entriesOf(packages, { published: true })).map((url) =>
+    const published = assertOk(await entriesOf(packages, { published: true })).map((url) =>
       relativeTo(root, url),
     );
     expect(published.length).toBeGreaterThan(0);
@@ -163,25 +176,27 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', async () => {
-    const found = valueOf(await entriesOf(packages)).map((url) => relativeTo(root, url));
-    const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
+    const found = assertOk(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
+      relativeTo(root, url),
+    );
+    const expected = SOURCE_PACKAGES.map((name) => sourceEntryOf(name));
     expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
     expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });
 
   it('[PC-056:11] importing any package entry changes no global or built-in', async () => {
-    const entries = valueOf(await entriesOf(packages));
+    const entries = assertOk(await entriesOf(packages, SOURCE_SCAN));
     expect(entries.length).toBeGreaterThanOrEqual(SOURCE_PACKAGES.length);
     const changed: (readonly [string, readonly string[]])[] = [];
     for (const url of entries) {
-      const changes = valueOf(await probe(url));
+      const changes = assertOk(await probe(url));
       if (changes.length > 0) changed.push([relativeTo(root, url), changes]);
     }
     expect(changed).toEqual([]);
   });
 
   it('[PC-056:12] a module that patches a constructor inside a namespace object is reported by name', async () => {
-    expect(valueOf(await probe(fixture('patches-intl.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('patches-intl.ts')))).toEqual([
       'changed Intl.Collator.prototype.resolvedOptions',
     ]);
   });
@@ -196,27 +211,27 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:14] a module that only keeps a timer alive is probed and reported clean', async () => {
-    expect(valueOf(await probe(fixture('keeps-alive.ts')))).toEqual([]);
+    expect(assertOk(await probe(fixture('keeps-alive.ts')))).toEqual([]);
   });
 
   it('[PC-056:15] a module that relinks a built-in prototype without touching its properties is reported by name', async () => {
-    expect(valueOf(await probe(fixture('relinks-prototype.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('relinks-prototype.ts')))).toEqual([
       'changed Map.prototype.[[Prototype]]',
     ]);
   });
 
   it('[PC-056:16] a module that stops a built-in prototype from taking new properties is reported by name', async () => {
-    expect(valueOf(await probe(fixture('seals-prototype.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('seals-prototype.ts')))).toEqual([
       'changed Map.prototype.[[Extensible]]',
     ]);
   });
 
   it('[PC-056:17] a module that replaces the comparison function is still reported', async () => {
-    expect(valueOf(await probe(fixture('replaces-object-is.ts')))).toEqual(['changed Object.is']);
+    expect(assertOk(await probe(fixture('replaces-object-is.ts')))).toEqual(['changed Object.is']);
   });
 
   it('[PC-056:18] a module that replaces the tools of the probe is still reported', async () => {
-    expect(valueOf(await probe(fixture('replaces-probe-tools.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('replaces-probe-tools.ts')))).toEqual([
       'added Array.prototype.toJSON',
       'changed JSON.stringify',
       'changed Map.prototype.forEach',
@@ -226,19 +241,19 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:19] a module that reassigns a global through its setter is reported by name', async () => {
-    expect(valueOf(await probe(fixture('reassigns-global.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('reassigns-global.ts')))).toEqual([
       'changed globalThis.Buffer',
     ]);
   });
 
   it('[PC-056:20] a module that patches a prototype behind an accessor global is reported by name', async () => {
-    expect(valueOf(await probe(fixture('patches-buffer.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('patches-buffer.ts')))).toEqual([
       'changed Buffer.prototype.toJSON',
     ]);
   });
 
   it('[PC-056:21] a module that replaces a member of process is reported by name', async () => {
-    expect(valueOf(await probe(fixture('patches-process.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('patches-process.ts')))).toEqual([
       'changed process.emitWarning',
     ]);
   });
@@ -262,8 +277,14 @@ describe('PC-056 importing an entry changes no global', () => {
   }
 
   it('[PC-056:24] a module that patches Object.prototype is reported under that name', async () => {
-    expect(valueOf(await probe(fixture('adds-object-prototype.ts')))).toEqual([
+    expect(assertOk(await probe(fixture('adds-object-prototype.ts')))).toEqual([
       'added Object.prototype.leakedOnObjectPrototype',
+    ]);
+  });
+
+  it('[PC-056:25] [regression] a module that replaces next on the array iterator prototype is still reported', async () => {
+    expect(assertOk(await probe(fixture('replaces-array-iterator.ts')))).toEqual([
+      'changed ArrayIterator.prototype.next',
     ]);
   });
 });

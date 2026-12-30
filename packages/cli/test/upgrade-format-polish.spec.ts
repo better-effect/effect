@@ -27,6 +27,7 @@ import {
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -98,19 +99,18 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
     expect(formattedArgs(w)).toContainEqual([inSrc('src/polished.ts')]);
-    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toEqual([
+    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toStrictEqual([
       'fix',
       'check',
       'format',
       'check',
     ]);
-    expect(formattedArgs(w)[1]).toEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[1]).toStrictEqual([inSrc('src/polished.ts')]);
     expect(formattedArgs(w).flat()).not.toContain(inSrc('src/keep.ts'));
   });
 
@@ -119,13 +119,12 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish }, w.ports),
     );
     expect(log.filter((entry) => entry === 'fix')).toHaveLength(MIXED_SCRIPT.length);
     expect(code).toBe(ExitCode.FINDINGS);
-    expect(sourceCalls(w)).toEqual([KEPT_FILES]);
+    expect(sourceCalls(w)).toStrictEqual([KEPT_FILES]);
     for (const file of DISCARDED_FILES) expect(formattedArgs(w).flat()).not.toContain(file);
   });
 
@@ -141,13 +140,13 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
         : Promise.resolve(withFindings(state.findings));
     };
     const stages = { ...fakeStages(log, state, NO_EARLIER_CHANGE), check };
-    const code = await upgrade({ ...FAKE_BASE, stages, polish }, w.ports);
+    const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages, polish }, w.ports));
     expect(code).toBe(ExitCode.INTERNAL);
     const calls = formattedArgs(w);
     expect(calls).toHaveLength(3);
-    expect(calls[0]).toEqual(KEPT_FILES);
-    expect(calls[1]).toEqual(KEPT_FILES);
-    expect(calls[2]).toEqual([RECORD]);
+    expect(calls[0]).toStrictEqual(KEPT_FILES);
+    expect(calls[1]).toStrictEqual(KEPT_FILES);
+    expect(calls[2]).toStrictEqual([RECORD]);
     for (const file of DISCARDED_FILES) expect(calls.flat()).not.toContain(file);
   });
 
@@ -157,12 +156,11 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const w = formatterWorld(log, ['oxfmt'], BOOM);
     const polish = scriptedPolish(log, state, [{ file: 'src/polished.ts', findingsAfter: 0 }]);
     const choices: StageChoices = { ...POLISH_CHOICES, codemodChanged: [] };
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, state, choices), polish },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, state, choices), polish }, w.ports),
     );
     expect(code).toBe(ExitCode.OK);
-    expect(formattedArgs(w)[0]).toEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[0]).toStrictEqual([inSrc('src/polished.ts')]);
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
@@ -212,7 +210,7 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
       const dir = await oxfmtProject();
       expect((await formatCheck(dir)).code).toBe(0);
       const ports = projectPorts();
-      expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
+      expect(await valueOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
       expect(await readFileText(dir, 'src/polished.ts')).toContain('Polished');
       await expectFormatCheckPasses(dir);
     },
@@ -224,10 +222,10 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
     async () => {
       const dir = await oxfmtProject();
       const ports = projectPorts();
-      await upgrade(polishOptions(dir, ports), ports);
+      await valueOfOp(upgrade(polishOptions(dir, ports), ports));
       const first = await sourceTree(dir);
-      expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
-      expect(await sourceTree(dir)).toEqual(first);
+      expect(await valueOfOp(upgrade(polishOptions(dir, ports), ports))).toBe(ExitCode.OK);
+      expect(await sourceTree(dir)).toStrictEqual(first);
       await expectFormatCheckPasses(dir);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { hintRuleOptions, runCodemod } from '../src/codemod.ts';
-import type { FileHintOptions } from '../src/codemod.ts';
+import { runCodemod } from '../src/codemod.ts';
+import { hintRuleOptions } from '../src/codemod-rules.ts';
+import type { FileHintOptions } from '../src/codemod-rules.ts';
 import {
   cleanupProjects,
   loadRealPlugin,
@@ -9,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -189,9 +191,8 @@ describe('codemod with service imports', () => {
         ].join('\n'),
       });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod({ cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin }, realPorts),
       );
       expect(result.errors).toStrictEqual([]);
       const delivery = await readFileText(dir, 'src/delivery.ts');
@@ -234,13 +235,13 @@ describe('codemod service import beside a generator rewrite', () => {
       });
       const plugin = await loadRealPlugin();
       const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
-      const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      const result = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
       expect(result.errors).toStrictEqual([]);
       const handler = await readFileText(dir, 'src/handler.ts');
       expect(handler).toContain('= deliveryAlb');
       expect(handler).not.toContain('Delivery.alb');
       expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
-      const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      const again = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
       expect(again.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
     },

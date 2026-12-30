@@ -1,4 +1,4 @@
-import type { ApiFinding, ApiRule, PublicApi, PublicSignature } from '../lint-api.ts';
+import type { ApiFinding, ApiRule, PublicApi, PublicSignature } from '../lint-api-types.ts';
 
 export const FACTORY_NAMING_RULE = 'factory-naming';
 
