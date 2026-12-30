@@ -157,19 +157,45 @@ function listedStep(a: ActInput, input: LockInput): Op<Upkeep> {
   });
 }
 
+interface Watched {
+  readonly path: string;
+  readonly command: Op<Ran>;
+  readonly wanted: (file: string) => boolean;
+  readonly refused: (ran: Ran) => Upkeep;
+}
+
+type Seen =
+  | { readonly kind: 'stop'; readonly upkeep: Upkeep }
+  | { readonly kind: 'ran'; readonly changed: readonly string[] };
+
+function watchedRun(a: ActInput, watched: Watched): Op<Seen> {
+  return op('upkeep-watched-run')(async (inner) => {
+    const { git } = a.d;
+    const { path: cwd, command, wanted, refused } = watched;
+    const before = await inner.use(attempt(git.status(cwd)));
+    if (before.kind !== 'ok') return { kind: 'stop', upkeep: FAILED };
+    const ran = await inner.use(command);
+    if (!passed(ran)) return { kind: 'stop', upkeep: refused(ran) };
+    const after = await inner.use(attempt(git.status(cwd)));
+    if (after.kind !== 'ok') return { kind: 'stop', upkeep: FAILED };
+    return { kind: 'ran', changed: changedBy(before.value, after.value, wanted) };
+  });
+}
+
 function lockfileStep(a: ActInput, input: LockInput, tools: LockTools): Op<Upkeep, StateError> {
   return op<{ errors: StateError }>('upkeep-lockfile')(async (inner) => {
     const { git } = a.d;
-    const before = await inner.use(attempt(git.status(input.path)));
-    if (before.kind !== 'ok') return FAILED;
-    const fixed = await inner.use(updatedLock(tools));
-    if (!passed(fixed)) {
-      const what = `The director could not update ${LOCKFILE} for your change with pnpm ${LOCKFILE_ONLY_ARGS.join(' ')}`;
-      return refusal(what, fixed, NEEDS_PERSON_TEXT);
-    }
-    const after = await inner.use(attempt(git.status(input.path)));
-    if (after.kind !== 'ok') return FAILED;
-    const changed = changedBy(before.value, after.value, (file) => file === LOCKFILE);
+    const what = `The director could not update ${LOCKFILE} for your change with pnpm ${LOCKFILE_ONLY_ARGS.join(' ')}`;
+    const updated = await inner.use(
+      watchedRun(a, {
+        path: input.path,
+        command: updatedLock(tools),
+        wanted: (file) => file === LOCKFILE,
+        refused: (ran) => refusal(what, ran, NEEDS_PERSON_TEXT),
+      }),
+    );
+    if (updated.kind === 'stop') return updated.upkeep;
+    const { changed } = updated;
     const listed = await inner.use(listedStep(a, input));
     if (listed.kind !== 'done') {
       if (changed.length > 0) await inner.use(attempt(git.restoreUnstaged(input.path, changed)));
@@ -180,26 +206,27 @@ function lockfileStep(a: ActInput, input: LockInput, tools: LockTools): Op<Upkee
     if (staged.kind !== 'ok') return FAILED;
     const linked = await inner.use(tools.run(LINK_ARGS, LOCKFILE_STEP_MS));
     if (passed(linked)) return { kind: 'done', files: changed };
-    const what = `The director could not link the workspace packages of your change with pnpm ${LINK_ARGS.join(' ')}`;
-    return refusal(what, linked, NEEDS_PERSON_TEXT);
+    const unlinked = `The director could not link the workspace packages of your change with pnpm ${LINK_ARGS.join(' ')}`;
+    return refusal(unlinked, linked, NEEDS_PERSON_TEXT);
   });
 }
 
 function syncStep(a: ActInput, input: UpkeepInput, run: Run): Op<Upkeep, StateError> {
   return op<{ errors: StateError }>('upkeep-sync')(async (inner) => {
     const { git } = a.d;
-    const before = await inner.use(attempt(git.status(input.path)));
-    if (before.kind !== 'ok') return FAILED;
-    const synced = await inner.use(run(SYNC_ARGS, SYNC_STEP_MS));
-    if (!passed(synced)) {
-      const what = `The director's pnpm ${SYNC_ARGS.join(' ')} failed for your change`;
-      const advice =
-        'Fix the project.json, package.json or tsconfig files that it names, or end with outcome blocked.';
-      return refusal(what, synced, advice);
-    }
-    const after = await inner.use(attempt(git.status(input.path)));
-    if (after.kind !== 'ok') return FAILED;
-    const changed = changedBy(before.value, after.value, tsconfigPath);
+    const what = `The director's pnpm ${SYNC_ARGS.join(' ')} failed for your change`;
+    const advice =
+      'Fix the project.json, package.json or tsconfig files that it names, or end with outcome blocked.';
+    const synced = await inner.use(
+      watchedRun(a, {
+        path: input.path,
+        command: run(SYNC_ARGS, SYNC_STEP_MS),
+        wanted: tsconfigPath,
+        refused: (ran) => refusal(what, ran, advice),
+      }),
+    );
+    if (synced.kind === 'stop') return synced.upkeep;
+    const { changed } = synced;
     if (changed.length === 0) return DONE;
     const staged = await inner.use(attempt(git.stagePaths(input.path, changed)));
     return staged.kind === 'ok' ? { kind: 'done', files: changed } : FAILED;
