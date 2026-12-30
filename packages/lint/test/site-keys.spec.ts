@@ -63,7 +63,9 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-time/autoClockMover', 'TestClock'],
   ['migrate-time/autoDuration', 'Duration.millis'],
   ['migrate-time/autoFakeClock', 'TestClock'],
+  ['migrate-time/autoFakeRandom', 'Random.next'],
   ['migrate-time/autoNow', 'Clock.currentTimeMillis'],
+  ['migrate-time/autoRandom', 'Random.next'],
 ];
 
 const keyOf = (id: string): string | undefined =>

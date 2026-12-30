@@ -33,6 +33,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>> = Obj
   'migrate-time/autoFakeClock': 'TestClock',
   'migrate-time/autoClockMover': 'TestClock',
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
+  'migrate-time/autoRandom': 'Random.next',
+  'migrate-time/autoFakeRandom': 'Random.next',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
   'migrate-combinators/autoShield': 'Effect.uninterruptible',

@@ -17,6 +17,7 @@ import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { isEmitted, isEmittedCallee } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
+import { randomDrawText } from '../../kit/random-draw.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
@@ -144,6 +145,7 @@ export class Renderer {
       this.serviceMemberRead(operand) ??
       this.serviceVarRead(operand) ??
       this.clockRead(operand) ??
+      this.randomRead(operand) ??
       this.plainOperand(operand, parent)
     );
   }
@@ -191,6 +193,12 @@ export class Renderer {
     if (!isMember(resolved, 'Clock', 'currentTimeMillis')) return undefined;
     this.state.context.add('now');
     return `${this.m('now')}()`;
+  }
+
+  private randomRead(operand: NodeRecord): string | undefined {
+    const text = randomDrawText(operand, this.env, `${this.m('random')}()`);
+    if (text !== undefined) this.state.context.add('random');
+    return text;
   }
 
   private plainOperand(operand: NodeRecord, parent: NodeRecord | undefined): string | undefined {
