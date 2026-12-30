@@ -3,6 +3,7 @@ import { op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claims, CLAIM_CONCURRENCY } from '../src/airlocks/tracker.ts';
 import type { GhRead } from '../src/airlocks/tracker.ts';
+import { CLAIM_REF } from '../src/claims-parse.ts';
 
 const REPOSITORY = 'owner/name';
 const COUNT = 12;
@@ -39,6 +40,16 @@ function reader(): Reader {
 }
 
 describe('[worker-report-claims] the claim comments are read several at a time', () => {
+  it('[WRC-20] the claim ref of a job is no claim of an issue, also when its name ends in a number (invalid)', () => {
+    const issueOf = (ref: string) => CLAIM_REF.exec(`refs/heads/claim/${ref}`)?.groups?.['issue'];
+    expect(['job-x-12', 'job-worker-1', 'job-triage'].map(issueOf)).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(['plan-review-12', 'sync-12'].map(issueOf)).toStrictEqual(['12', '12']);
+  });
+
   it('[WRC-01] reads the comments of the claim refs in parallel and keeps the order of the refs', async () => {
     const source = reader();
     const result = await run(claims(REPOSITORY, source.read));
