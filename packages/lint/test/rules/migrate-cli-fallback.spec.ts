@@ -126,13 +126,13 @@ const valid: ValidCase[] = [
     name: '[migrate-cli][MC-12] [regression] a namespace hides the imported Command',
     code: lines(
       "import { Command } from 'effect/cli';",
-      'function wrap(): string {',
+      'namespace Wrap {',
       '  namespace Command {',
       '    export function make(label: string): string {',
       '      return label;',
       '    }',
       '  }',
-      "  return Command.make('app');",
+      "  export const label = Command.make('app');",
       '}',
     ),
     filename: FILENAME,
@@ -386,11 +386,11 @@ const invalid: InvalidCase[] = [
       '  return appHandler;',
       '}',
       'const appHandler2 = () => {};',
-      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler2({ }), { deps }) });",
+      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(appHandler2(), { deps }) });",
     ),
   },
   {
-    name: '[migrate-cli][MC-16] [regression] a parameter named appHandler gets a fresh handler name',
+    name: '[migrate-cli][MC-16] a parameter named appHandler gets a fresh handler name',
     code: lines(
       CLI_IMPORT,
       'function wrap(appHandler: unknown): void {}',
@@ -403,11 +403,11 @@ const invalid: InvalidCase[] = [
       CITTY_IMPORT,
       'function wrap(appHandler: unknown): void {}',
       'const appHandler2 = () => {};',
-      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler2({ }), { deps }) });",
+      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(appHandler2(), { deps }) });",
     ),
   },
   {
-    name: '[migrate-cli][MC-16] [regression] a var named appHandler gets a fresh handler name',
+    name: '[migrate-cli][MC-16] a var named appHandler gets a fresh handler name',
     code: lines(
       CLI_IMPORT,
       '{',
@@ -424,7 +424,7 @@ const invalid: InvalidCase[] = [
       '  var appHandler = 1;',
       '}',
       'const appHandler2 = () => {};',
-      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler2({ }), { deps }) });",
+      "const app = (deps: Deps<ReturnType<typeof appHandler2>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(appHandler2(), { deps }) });",
     ),
   },
   unsupported(
@@ -534,7 +534,7 @@ const invalid: InvalidCase[] = [
     lines(CLI_IMPORT, 'namespace ReturnType { export const make = 1; }', LEAF),
   ),
   {
-    name: '[migrate-cli][MC-16] [regression] a value named Parameters still rewrites the command',
+    name: '[migrate-cli][MC-16] a value named Parameters still rewrites the command',
     code: lines(
       CLI_IMPORT,
       'const Parameters = 1;',
@@ -548,12 +548,12 @@ const invalid: InvalidCase[] = [
       CITTY_IMPORT,
       'const Parameters = 1;',
       'const childHandler = () => {};',
-      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: ({ args }) => runMain(childHandler({ }), { deps }) });",
+      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: () => runMain(childHandler(), { deps }) });",
       "const app = (deps: Parameters<typeof child>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { child: child(deps) } });",
     ),
   },
   {
-    name: '[migrate-cli][MC-16] [regression] a var named Parameters still rewrites the command',
+    name: '[migrate-cli][MC-16] a var named Parameters still rewrites the command',
     code: lines(
       CLI_IMPORT,
       '{',
@@ -571,12 +571,12 @@ const invalid: InvalidCase[] = [
       '  var Parameters = 1;',
       '}',
       'const childHandler = () => {};',
-      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: ({ args }) => runMain(childHandler({ }), { deps }) });",
+      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: () => runMain(childHandler(), { deps }) });",
       "const app = (deps: Parameters<typeof child>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { child: child(deps) } });",
     ),
   },
   {
-    name: '[migrate-cli][MC-16] [regression] a parameter named Parameters still rewrites the command',
+    name: '[migrate-cli][MC-16] a parameter named Parameters still rewrites the command',
     code: lines(
       CLI_IMPORT,
       'function wrap(Parameters: unknown): void {}',
@@ -590,7 +590,7 @@ const invalid: InvalidCase[] = [
       CITTY_IMPORT,
       'function wrap(Parameters: unknown): void {}',
       'const childHandler = () => {};',
-      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: ({ args }) => runMain(childHandler({ }), { deps }) });",
+      "const child = (deps: Deps<ReturnType<typeof childHandler>>) => defineCommand({ meta: { name: 'child' }, run: () => runMain(childHandler(), { deps }) });",
       "const app = (deps: Parameters<typeof child>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { child: child(deps) } });",
     ),
   },
@@ -616,7 +616,7 @@ const invalid: InvalidCase[] = [
   ),
   unsupported(
     '[migrate-cli][MC-16] a block-local runCli at the run site keeps the tree',
-    'Command.run',
+    'Command.make',
     lines(
       "import { NodeRuntime } from '@effect/platform-node';",
       CLI_IMPORT,

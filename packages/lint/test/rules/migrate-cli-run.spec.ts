@@ -10,6 +10,7 @@ const RUN_IMPORT = "import { defineCommand, runMain as runCli } from 'citty';";
 const CITTY_IMPORT = "import { defineCommand } from 'citty';";
 
 const lines = (...rows: string[]): string => rows.join('\n');
+const crlfLines = (...rows: string[]): string => rows.join('\r\n');
 
 const APP_IN =
   "const app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });";
@@ -313,7 +314,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[migrate-cli][MC-08] [regression] a type import of Flag stays while the command is rewritten',
+    name: '[migrate-cli][MC-08] a type import of Flag stays while the command is rewritten',
     code: lines(
       "import { type Flag, Command } from 'effect/cli';",
       'type Paint = Flag.Flag<boolean>;',
@@ -326,7 +327,7 @@ const invalid: InvalidCase[] = [
       CITTY_IMPORT,
       'type Paint = Flag.Flag<boolean>;',
       'const appHandler = () => {};',
-      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: ({ args }) => runMain(appHandler({ }), { deps }) });",
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'app' }, run: () => runMain(appHandler(), { deps }) });",
     ),
   },
   {
@@ -429,9 +430,9 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-cli][MC-05][MCS-186] a merged platform layer keeps the tree',
     code: lines(
-      "import { NodeRuntime, NodeServices } from '@effect/platform-node';",
       EFFECT_IMPORT,
       CLI_IMPORT,
+      "import { NodeRuntime, NodeServices } from '@effect/platform-node';",
       APP_IN,
       "Command.run(app, { version: '1.0.0' }).pipe(Effect.provide(Layer.merge(NodeServices.layer, Own)), NodeRuntime.runMain);",
     ),
@@ -468,6 +469,56 @@ const invalid: InvalidCase[] = [
       }),
     ],
     output: null,
+  },
+  {
+    name: '[migrate-cli][MC-06][MC-07][MCS-192] a last platform import is removed whole and the citty import follows the surviving import',
+    code: lines(
+      CLI_IMPORT,
+      "import { NodeRuntime } from '@effect/platform-node';",
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(CLI_IMPORT, RUN_IMPORT, ...appOut(VERSIONED), 'await runCli(app({}));'),
+  },
+  {
+    name: '[migrate-cli][MC-06][MC-07][MCS-193] a last platform import is trimmed and CRLF line endings are kept',
+    code: crlfLines(
+      CLI_IMPORT,
+      "import { NodeFileSystem, NodeRuntime } from '@effect/platform-node';",
+      'const files = NodeFileSystem.layer;',
+      APP_IN,
+      "Command.run(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: crlfLines(
+      CLI_IMPORT,
+      "import { NodeFileSystem } from '@effect/platform-node';",
+      RUN_IMPORT,
+      'const files = NodeFileSystem.layer;',
+      ...appOut(VERSIONED),
+      'await runCli(app({}));',
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-05][MC-15] a quote in a command name and in a flag name of a run stays escaped',
+    code: lines(
+      "import { NodeRuntime } from '@effect/platform-node';",
+      CLI_IMPORT,
+      "const app = Command.make('it\\'s', { note: Flag.String('o\\'clock') }, ({ note }) => { show(note); });",
+      "Command.run(app, { version: '1.0.0' }).pipe(NodeRuntime.runMain);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      RUN_IMPORT,
+      'const appHandler = ({ note }: { readonly note: string }) => { show(note); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>>) => defineCommand({ meta: { name: 'it\\'s', version: '1.0.0' }, args: { 'o\\'clock': { type: 'string', required: true } }, run: ({ args }) => runMain(appHandler({ note: args['o\\'clock'] }), { deps }) });",
+      'await runCli(app({}));',
+    ),
   },
   ...importForms.map(importCase),
 ];

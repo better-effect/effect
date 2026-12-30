@@ -116,6 +116,17 @@ const SCHEMA_BESIDE_DIVISION: Fixture = {
   code: "import { Schema } from 'effect';\nconst check = Schema.makeFilter<string>((value) => 1n / 0n === 1n || 'invalid');",
 };
 
+const RANDOM_DRAW: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nconst draw = Random.nextIntBetween(1, 6);",
+};
+
+const RANDOM_SEED: Fixture = {
+  rule: 'migrate-time',
+  code: "import { Random } from 'effect';\nrun(Random.withSeed(program, 42), {});",
+  filename: 'src/sample.test.ts',
+};
+
 function linted(
   plugins: Record<string, ESLint.Plugin>,
   rules: Linter.RulesRecord,
@@ -233,6 +244,18 @@ describe('migrate rules keep comments', () => {
     ]);
   });
 
+  it('[migrate-cli][MK-352-1][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
+    const code = [
+      "import { Command, Flag } from 'effect/cli';",
+      "const/*keep*/app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+    ].join('\n');
+    const output = rewrite(sweptRules, { rule: 'migrate-cli', code }, code);
+    const comments = parsed(output)?.comments.filter((comment) => comment.value.trim() === 'keep');
+
+    expect(comments?.map((comment) => comment.value)).toStrictEqual(['keep']);
+    expect(output.includes('constapp')).toBe(false);
+  });
+
   it('[MK-05] migrate-run keeps its fix and the comment beside a regular expression', () => {
     expect([
       unfixed(sweptRules, RUN_BESIDE_REGEX, blockComment),
@@ -247,15 +270,10 @@ describe('migrate rules keep comments', () => {
     ]).toStrictEqual([[], []]);
   });
 
-  it('[migrate-cli][MK-352-1][MCS-160] [regression] the separator comment in const/*keep*/app is kept once', () => {
-    const code = [
-      "import { Command, Flag } from 'effect/cli';",
-      "const/*keep*/app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
-    ].join('\n');
-    const output = rewrite(sweptRules, { rule: 'migrate-cli', code }, code);
-    const comments = parsed(output)?.comments.filter((comment) => comment.value.trim() === 'keep');
-
-    expect(comments?.map((comment) => comment.value)).toStrictEqual(['keep']);
-    expect(output.includes('constapp')).toBe(false);
+  it('[MK-362-1] migrate-time keeps its fix and the comment in a random draw and a seed', () => {
+    const lost = [RANDOM_DRAW, RANDOM_SEED].flatMap((fixture) =>
+      [blockComment, lineComment].map((comment) => unfixed(sweptRules, fixture, comment)),
+    );
+    expect(lost).toStrictEqual([[], [], [], []]);
   });
 });

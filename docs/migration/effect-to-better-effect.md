@@ -63,7 +63,6 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Checks.canThrow` | @better-effect/schema | inferred | medium | MG-09 | DV-47 |
 | `Clock.Clock` | @better-effect/core | exact | high | MG-01 | DV-20 |
 | `Clock.currentTimeMillis` | @better-effect/core | exact | high | MG-01 | DV-20 |
-| `Command.make` | @better-effect/core | inferred | medium | OS-07 |  |
 | `Context.GenericTag` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Context.Reference` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
 | `Context.Service` | @better-effect/core | inferred | medium | MG-07 | DV-18, DV-19 |
@@ -1765,4 +1764,3 @@ A worked example on a real service: a webhook router for a payment provider (a L
 | type-check, types / instantiations | 17,011 / 28,812 | pending T-854 |
 
 Two notes. The minified size is the number to compare; the raw bundle is unmangled by configuration. The check time is not comparable with older figures from other machines and Node versions. The after column is filled once the migration of the router lands (T-854).
-
