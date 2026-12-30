@@ -78,6 +78,15 @@ const RF17_ROWS = [
   '}',
 ];
 
+const OVERLOAD_ROWS = [
+  IMPORT,
+  "export class Coded extends NamedError('Coded')<{}> {",
+  '  constructor();',
+  '  constructor(code: number);',
+  "  constructor(code?: number) { super({}); this.severity = 'warn'; }",
+  '}',
+];
+
 const valid: ValidCase[] = [
   {
     name: '[RF-06] the transient flag is allowed on an error class and in its data type',
@@ -179,7 +188,13 @@ const invalid: InvalidCase[] = [
     ],
   },
   {
-    name: '[RF-05] an aliased import, a namespace import and a class expression are judged like the plain form',
+    name: '[RF-04] a write in a constructor that has overload signatures is reported',
+    code: lines(...OVERLOAD_ROWS),
+    filename: 'src/sample.ts',
+    errors: [siteAt(OVERLOAD_ROWS, 5, 'severity', 'severity')],
+  },
+  {
+    name: '[RF-05] an aliased import,a namespace import and a class expression are judged like the plain form',
     code: lines(...RF05_ROWS),
     filename: 'src/sample.ts',
     errors: [
@@ -258,6 +273,7 @@ describe('no-error-reporting-fields catalogue row', () => {
       fix: 'none',
       engine: 'L1',
       status: 'built',
+      host: ['oxlint'],
       presets: ['recommended', 'strict', 'migrate-from-effect'],
       docRow: 'D1 DL-135',
       goal: 'Errors carry no reporting policy (DL-135)',

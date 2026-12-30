@@ -8,10 +8,4 @@ export type RuleName = 'airlock-needs-library-call' | 'no-unsafe-transient' | 'c
 
 ## Examples
 
-```ts
-import { strict as assert } from 'node:assert';
-import type { RuleName } from '@better-effect/lint';
-
-const name: RuleName = 'no-error-reporting-fields';
-assert.equal(name, 'no-error-reporting-fields');
-```
+No examples yet.

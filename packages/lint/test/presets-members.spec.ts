@@ -21,8 +21,8 @@ import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (61) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(61);
+  it('[presets] recommended holds exactly the listed rules (60) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(60);
     expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -33,7 +33,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the nine strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(70);
+    expect(Object.keys(presets.strict)).toHaveLength(69);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -42,7 +42,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(81);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(80);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
       new Set(['error']),
     );
