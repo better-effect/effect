@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-1@20261230T132653Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "hand-off-a-plan",
+  "summary": "Closes the plan gap: GREEN makes the public API rule no-node-builtins-in-root leave out a library tagged runtime:node, and RED adds [NBR-941-1] and [NBR-941-2]. The public API of the package stays. The Base is bb3145948, and the finished merge steps are removed.",
+  "verification": "Read: the gap report, the issue, lint-api-model.ts and its spec, DL-202, DL-527, PC-047, and the failed log of CI 52720279509 (only expected RED failures). plan-base-check exit 0: no listed file needs a new plan. Reports: r1, new cases alone on bb3145948: 35 tests, 1 failed, [NBR-941-1]. r1-2, branch merged with main plus the Node import: 35 tests, 2 failed, [NBR-941-1] and [NBR-12]. r1-3, the same plus the rule change: 35 of 35 pass, and a probe with all API rules finds nothing in the plan's source files (it read the stub, not the final body). r1-4 changed-lint: 2 files, 0 findings. r1-5 typecheck of tools-repo-checks: exit 0. Criteria: 1-7 and 11, a subscriber of a named op sees ordered events and unchanged results: tracing-channel 22/22 and kernel 882/882 on the GREEN tree of the gap run. 8, a Node library beside a portable one, only the portable one is checked: r1, r1-3, runtime-entries 17/17, config-generators 11/11. 9, unchanged callers still work: kernel 882/882 and the earlier 118/118 that the plan names. 10, every gate passes: tools-repo-checks 951/952 on the GREEN tree, and the one failure [NBR-12] passes in r1-3. Not run: the whole tools-repo-checks with the rule change, the target lint-api, full CI on the integrated branch.",
+  "effects": [
+    { "kind": "edit-issue-body", "bodyFile": "bodies/plan.md" },
+    { "kind": "comment", "on": "issue", "marker": "plan-ready", "bodyFile": "bodies/plan-ready.md" },
+    { "kind": "swap-state-label", "from": "plan", "to": "plan-review", "row": "plan-handoff" }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/planning/plan-sections.md",
+      "ai-sdlc/repository/knowledge/scope.md",
+      "ai-sdlc/repository/knowledge/planning.md",
+      "ai-sdlc/common-knowledge/worktree.md"
+    ],
+    "offPath": []
+  }
+}
