@@ -307,6 +307,36 @@ describe('pick categories: unit tests generated from this BDD description: Given
     expect(wholePicks([])).toStrictEqual([]);
   });
 
+  it('[PKC-25] a VERIFIED marker after a request for changes opens the plan review again, and a verdict after it decides again (valid, invalid)', async () => {
+    const asked = [said(T1, PLAN_READY), verdict(T2, 'CHANGES_REQUESTED', 'plan-review')];
+    const verified = said(T3, 'VERIFIED sha=9ca58403 files=28 command="pnpm check" findings=0');
+    expect(stagesOf(await planBoard([...asked, verified]).picked())).toStrictEqual(PLAN_CATEGORIES);
+    const again = verdict(T4, 'CHANGES_REQUESTED', 'plan-review');
+    expect(await planBoard([...asked, verified, again]).picked()).toStrictEqual([]);
+    const done = verdict(T4, 'APPROVED', 'plan-review');
+    expect((await planBoard([...asked, verified, done]).picked()).map(lineOf)).toStrictEqual([
+      `#7 plan-review priority:P2 no-pr issue 7 (${UNMOVED_HINT})`,
+    ]);
+    for (const near of ['VERIFIED: it works', 'VERIFIED on main', 'VERIFIEDsha=9ca58403']) {
+      expect(await planBoard([...asked, said(T3, near)]).picked()).toStrictEqual([]);
+    }
+    const untrusted = said(T3, verified.body, false);
+    expect(await planBoard([...asked, untrusted]).picked()).toStrictEqual([]);
+  });
+
+  it('[PKC-26] a verdict with no stage after a VERIFIED marker is a verdict of plan review (valid)', () => {
+    const markers = markersOf([
+      said(T1, GREEN_READY),
+      said(T2, 'VERIFIED sha=9ca58403 files=1 command="x" findings=0'),
+      said(T3, 'VERDICT: APPROVED'),
+    ]);
+    expect(markers.map((marker) => [marker.word, marker.stage])).toStrictEqual([
+      ['GREEN READY', undefined],
+      ['PLAN READY', undefined],
+      ['VERDICT', 'plan-review'],
+    ]);
+  });
+
   it('[PKC-24] the whole choice gives one line of the whole state for an item with open categories, inside the limit, and no line when every category of the round has its verdict (valid, invalid)', async () => {
     const issues = [7, 8, 9].map((number) => issue(number, ['stage:plan-review']));
     const done = [said(T1, PLAN_READY), verdict(T2, 'CHANGES_REQUESTED', 'plan-review')];

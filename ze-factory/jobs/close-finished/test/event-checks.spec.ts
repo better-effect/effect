@@ -111,6 +111,9 @@ describe('event checks: unit tests generated from this BDD description: Given th
     expect(happens(passed, pull(run('Verdict', 'success'), run('Verdict', 'failure', 2)))).toBe(
       false,
     );
+    expect(happens(passed, pull(run('Verdict', 'failure', 2), run('Verdict', 'success')))).toBe(
+      false,
+    );
     expect(happens({ ...passed, head: 'fffffff' }, pull(run('Verdict', 'success')))).toBe(false);
   });
 

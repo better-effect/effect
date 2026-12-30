@@ -110,7 +110,7 @@ describe('the close-finished job: unit tests generated from this BDD description
 
   it('[CFB-12] a title or a body that changed between the board and the write gives no write (exceptional)', async () => {
     for (const change of [{ title: title(9) }, { body: `${NEW_EVENT_BODY} Now.` }]) {
-      const rig = rigOf(one);
+      const rig = rigOf(one, { pulls: [pullOf(1), pullOf(9)] });
       rig.kit.board.issues = rig.kit.board.issues.map((issue) => ({ ...issue, ...change }));
       await rig.pass();
       expect(writes(rig)).toStrictEqual([]);

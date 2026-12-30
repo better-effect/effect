@@ -365,7 +365,7 @@ function otherLines(order: WorkOrder): readonly string[] {
   const other = otherOf(order);
   return [
     ...(other === undefined ? [] : [`- ${other}`]),
-    '- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.',
+    '- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.',
     ...(order.state === 'decide'
       ? []
       : [

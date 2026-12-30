@@ -12,6 +12,7 @@ const LISTED_JOBS: readonly JobName[] = Object.freeze([
   'heal',
   'triage',
   'main-care',
+  'pr-care',
   'close-finished',
 ]);
 
