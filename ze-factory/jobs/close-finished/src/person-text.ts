@@ -1,7 +1,7 @@
 import { notImplemented } from '@better-effect/kernel';
 import type { TrackerComment } from '@better-effect/zf-model';
 
-export type Hold = 'question' | 'text';
+export type Hold = 'question' | 'text' | 'sentence' | 'touched';
 
 export const holdOf: (
   comments: readonly TrackerComment[],

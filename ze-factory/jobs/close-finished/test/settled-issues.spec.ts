@@ -24,14 +24,22 @@ const planned = at(1, 'PLAN READY round=1 planner=a model=b', '2026-12-27T09:00:
 const verdict = (body = APPROVED, createdAt = '2026-12-27T10:00:00Z', trusted = true) =>
   at(2, body, createdAt, trusted);
 
-const item = (over: Partial<SettledItem> = {}): SettledItem => ({
-  number: 7,
-  body: '',
-  labels: [],
-  comments: [verified, verdict()],
-  now: NOW,
-  ...over,
-});
+const item = (over: Partial<SettledItem> = {}): SettledItem => {
+  const comments = over.comments ?? [verified, verdict()];
+  return {
+    number: 7,
+    body: '',
+    labels: ['stage:plan-review'],
+    blockedBy: 0,
+    updatedAt: comments
+      .map(({ updatedAt }) => updatedAt)
+      .toSorted()
+      .at(-1),
+    comments,
+    now: NOW,
+    ...over,
+  };
+};
 const unneeded = (over: Partial<SettledItem> = {}) =>
   item({ body: 'Not needed: the docs say it', comments: [planned, verdict()], ...over });
 
@@ -45,9 +53,19 @@ describe('settled issues: unit tests generated from this BDD description: Given 
     });
   });
 
-  it('[CFX-02] the same with any stage label stays open (invalid)', () => {
-    for (const label of ['stage:plan-review', 'stage:plan', 'stage:green']) {
-      expect(settledCloseOf(item({ labels: [label] }))).toBeUndefined();
+  it('[CFX-02] both kinds close with stage:plan-review, as #4146, and with no stage label, and stay open with any other stage, also when the owner sets stage:plan with no word (valid, invalid)', () => {
+    for (const settled of [item, unneeded]) {
+      for (const labels of [['stage:plan-review', 'priority:P2'], ['priority:P2']]) {
+        expect(settledCloseOf(settled({ labels }))).toMatchObject({ url: URL });
+      }
+      for (const labels of [
+        ['stage:plan'],
+        ['stage:green'],
+        ['stage:plan-review', 'stage:plan'],
+        ['wait:owner', 'stage:plan-review'],
+      ]) {
+        expect(settledCloseOf(settled({ labels }))).toBeUndefined();
+      }
     }
   });
 
@@ -110,7 +128,11 @@ describe('settled issues: unit tests generated from this BDD description: Given 
   });
 
   it('[CFX-10] an epic whose body says "not needed" is no candidate (invalid)', () => {
-    expect(settledCloseOf(unneeded({ labels: ['epic'], body: 'Not needed' }))).toBeUndefined();
+    for (const settled of [item, unneeded]) {
+      for (const label of ['epic', 'kind:tracking']) {
+        expect(settledCloseOf(settled({ labels: ['stage:plan-review', label] }))).toBeUndefined();
+      }
+    }
   });
 
   it('[CFX-11] a text of a trusted person after the verdict keeps the issue open, and lines of a run do not (invalid, valid)', () => {
@@ -185,13 +207,55 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       'Keep it open until the release.',
       '## What stays open',
     ]) {
-      expect(settledCloseOf(item({ body: `Why.\n\n${text}` }))).toBe('text');
+      expect(settledCloseOf(item({ body: `Why.\n\n${text}` }))).toBe('sentence');
       expect(settledCloseOf(unneeded({ body: `Not needed: main has it.\n\n${text}` }))).toBe(
-        'text',
+        'sentence',
       );
       expect(settledCloseOf(item({ body: `~~~\n${text}\n~~~` }))).toMatchObject({
         word: 'Verified',
       });
+    }
+  });
+
+  it('[CFX-15] an issue that changed after its last comment, with no comment about it, stays open (invalid, valid)', () => {
+    const last = Date.parse('2026-12-27T10:00:00Z');
+    const after = (seconds: number) => new Date(last + seconds * 1000).toISOString();
+    expect(settledCloseOf(item({ updatedAt: after(60) }))).toMatchObject({ word: 'Verified' });
+    for (const updatedAt of [after(61), after(5400), undefined, 'no date']) {
+      expect(settledCloseOf(item({ updatedAt }))).toBe('touched');
+      expect(settledCloseOf(unneeded({ updatedAt }))).toBe('touched');
+    }
+    const released = 'RELEASED stage=plan-review worker=a lease-until=none reason=done';
+    const run = at(3, released, after(120));
+    const comments = [verified, verdict(), run];
+    expect(settledCloseOf(item({ comments, updatedAt: after(121) }))).toMatchObject({
+      word: 'Verified',
+    });
+    const edited = { ...run, updatedAt: after(600) };
+    expect(
+      settledCloseOf(item({ comments: [verified, verdict(), edited], updatedAt: after(600) })),
+    ).toMatchObject({ word: 'Verified' });
+    const beat = {
+      ...at(3, 'CLAIM stage=plan-review worker=a lease-until=none', after(-60)),
+      updatedAt: after(600),
+    };
+    expect(
+      settledCloseOf(item({ comments: [verified, beat, verdict()], updatedAt: after(600) })),
+    ).toMatchObject({ word: 'Verified' });
+    const stranger = [verified, verdict(), at(3, 'Thanks!', after(900), false)];
+    expect(settledCloseOf(item({ comments: stranger, updatedAt: after(900) }))).toMatchObject({
+      word: 'Verified',
+    });
+    const fresh = [verified, verdict(APPROVED, '2026-12-27T11:40:00Z')];
+    expect(settledCloseOf(item({ comments: fresh, updatedAt: '2026-12-27T11:45:00Z' }))).toBe(
+      'young',
+    );
+  });
+
+  it('[CFX-16] the label blocked and an open blocker keep a settled issue open (invalid)', () => {
+    for (const settled of [item, unneeded]) {
+      expect(settledCloseOf(settled({ blockedBy: 1 }))).toBeUndefined();
+      expect(settledCloseOf(settled({ labels: ['blocked'] }))).toBeUndefined();
     }
   });
 });

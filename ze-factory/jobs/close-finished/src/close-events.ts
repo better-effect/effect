@@ -18,6 +18,7 @@ export interface EventResult {
     | 'unclear'
     | 'untrusted'
     | 'owner'
+    | 'blocked'
     | 'failed';
 }
 
