@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-10@20261230T114639Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "request-changes",
+  "summary": "Changes requested, round 1: 2 critical findings, 2 notes. (1) The job closes an issue whose body says that only the owner closes it, when certain Markdown forms stand before the sentence (criterion 18). (2) An older text 'Verified: ...' stops the comment with the link of the verdict (criteria 8 and 9). Both were seen in a run. Both are a plan gap: the approved plan asks for part of the wrong result, and the cases need frozen specs.",
+  "verification": "Representative run at dddd2cd1f (inputs/test-report-r1-2.md): 10 spec files, 133 cases, 0 failed, with all 84 cases of zf-job-close-finished. Throwaway spec at the same head (inputs/test-report-r1.md): 21 cases, 14 failed. 13 of them close an issue that the body holds, and 1 closes with no link of the verdict. Compatibility with existing users: the job is off by default, the two expressions moved out of stage-history.ts are the same in the diff, and the 31 cases of stage-rebuild.spec.ts pass. Read: inputs/diff.patch, each source file and spec of the package, the approved plan in inputs/issue.md, inputs/frozen-diff.md (no frozen path changed), inputs/body-history.json (no edit after the plan approval), inputs/pr-checks.json (only Verdict and CI fail). inputs/gate-logs/index.md lists no log on this machine. The proposed fixes were not run.",
+  "effects": [
+    { "kind": "review", "file": "bodies/review.json" },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-changes-requested",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "verdict-status",
+      "state": "failure",
+      "description": "CHANGES REQUESTED round 1 by claude-opus-5-6"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "plan-gap",
+      "bodyFile": "bodies/plan-gap.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "code-review",
+      "to": "plan",
+      "row": "review-plan-gap"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/responsibilities/any-stage/request-changes.md",
+      "ai-sdlc/common-knowledge/pipeline/5w1h.md"
+    ],
+    "offPath": []
+  }
+}
