@@ -1,0 +1,287 @@
+
+ NX   Running targets lint, typecheck for project tools and 17 tasks it depends on:
+
+- tools
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run tools-io:typecheck  [local cache]
+✔  nx run tools-otel-report:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run tools-global-changes:typecheck  [local cache]
+✔  nx run tools-lint-parity:typecheck  [local cache]
+✔  nx run tools-pick:typecheck  [local cache]
+✔  nx run tools-banned-words:typecheck  [local cache]
+✔  nx run tools-behaviour-coverage:typecheck  [local cache]
+✔  nx run tools-check-boundaries:typecheck  [local cache]
+✔  nx run tools-process-docs:typecheck  [local cache]
+✔  nx run tools-clean-room:typecheck  [local cache]
+✔  nx run tools-release-version:typecheck  [local cache]
+✔  nx run tools-plan-base-check:typecheck  [local cache]
+✔  nx run tools-worker-report:typecheck  [local cache]
+✔  nx run tools-dependencies-migration:typecheck  [local cache]
+
+> nx run tools:typecheck
+
+> node node_modules/typescript-7/bin/tsc --build tools --emitDeclarationOnly
+
+tools/scripts/api-parameter-names.ts(4,76): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/api-parameter-names.ts(41,40): error TS7006: Parameter 'parameter' implicitly has an 'any' type.
+tools/scripts/api-parameter-names.ts(61,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/api-parameter-names.ts(67,3): error TS2322: Type 'Result<unknown[], never>' is not assignable to type 'Result<readonly string[], never>'.
+  Type 'Ok<unknown[]>' is not assignable to type 'Result<readonly string[], never>'.
+    Type 'Ok<unknown[]>' is not assignable to type 'Ok<readonly string[]>'.
+      Type 'unknown[]' is not assignable to type 'readonly string[]'.
+        Type 'unknown' is not assignable to type 'string'.
+tools/scripts/lint-api-model.ts(8,53): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(9,30): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(11,24): error TS2307: Cannot find module './lint-api-no-enum.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(13,36): error TS2307: Cannot find module './lint-api/bytes-are-uint8array.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(16,31): error TS2307: Cannot find module './lint-api/factory-naming.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(19,36): error TS2307: Cannot find module './lint-api/no-duplicate-concept.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(54,16): error TS7031: Binding element 'subpath' implicitly has an 'any' type.
+tools/scripts/lint-api-model.ts(54,25): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/lint-api-model.ts(55,17): error TS7031: Binding element 'packageName' implicitly has an 'any' type.
+tools/scripts/lint-api-model.ts(55,30): error TS7031: Binding element 'subpath' implicitly has an 'any' type.
+tools/scripts/lint-api-model.ts(55,39): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/lint-api-no-bare-unknown.ts(1,76): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api-no-bare-unknown.ts(44,6): error TS7006: Parameter 'parameter' implicitly has an 'any' type.
+tools/scripts/lint-api-no-bare-unknown.ts(47,33): error TS7006: Parameter 'parameter' implicitly has an 'any' type.
+tools/scripts/lint-api-no-bare-unknown.ts(48,80): error TS7006: Parameter 'message' implicitly has an 'any' type.
+tools/scripts/lint-api-no-bare-unknown.ts(55,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/lint-api.ts(12,55): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api.ts(32,8): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/boolean-is-prefix.ts(2,55): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/boolean-is-prefix.ts(3,63): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/boolean-is-prefix.ts(54,56): error TS7006: Parameter 'exported' implicitly has an 'any' type.
+tools/scripts/lint-api/boolean-is-prefix.ts(149,31): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+tools/scripts/lint-api/callback-signal-last.ts(1,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(2,36): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(3,42): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(11,36): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/callback-signal-last.ts(29,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/lint-api/casing.ts(1,29): error TS2307: Cannot find module '../lint-api-casing-names.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(2,33): error TS2307: Cannot find module '../lint-api-casing-names.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(3,27): error TS2307: Cannot find module '../lint-api-casing-spelling.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(4,53): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(29,48): error TS7006: Parameter 'found' implicitly has an 'any' type.
+tools/scripts/lint-api/casing.ts(37,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/lint-api/mirrors-tag.ts(2,30): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/mirrors-tag.ts(3,63): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/mirrors-tag.ts(61,14): error TS7006: Parameter 'node' implicitly has an 'any' type.
+tools/scripts/lint-api/mirrors-tag.ts(72,11): error TS7006: Parameter 'exported' implicitly has an 'any' type.
+tools/scripts/lint-api/mirrors-tag.ts(76,31): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+tools/scripts/lint-api/no-date-object.ts(2,70): error TS2307: Cannot find module '../lint-api-members.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(3,53): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(4,50): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(5,40): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(6,42): error TS2307: Cannot find module './bytes-walk.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(181,57): error TS7006: Parameter 'member' implicitly has an 'any' type.
+tools/scripts/lint-api/no-date-object.ts(194,64): error TS7006: Parameter 'item' implicitly has an 'any' type.
+tools/scripts/lint-api/no-date-object.ts(201,45): error TS7006: Parameter 'root' implicitly has an 'any' type.
+tools/scripts/lint-api/no-negative-option.ts(2,40): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-negative-option.ts(3,63): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-negative-option.ts(60,56): error TS7006: Parameter 'exported' implicitly has an 'any' type.
+tools/scripts/lint-api/no-negative-option.ts(196,31): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+tools/scripts/lint-api/no-negative-option.ts(237,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/lint-api/signal-in-options.ts(1,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(2,53): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(3,42): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(40,14): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/signal-in-options.ts(41,11): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/signal-in-options.ts(58,11): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(2,70): error TS2307: Cannot find module '../lint-api-members.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(3,50): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(4,34): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(5,53): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(232,59): error TS7006: Parameter 'member' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(242,26): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(242,34): error TS2339: Property 'value' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(249,11): error TS2339: Property 'name' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(249,17): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(255,11): error TS2339: Property 'name' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(257,57): error TS7006: Parameter 'member' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(267,62): error TS7031: Binding element 'entry' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(267,69): error TS7031: Binding element 'exported' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(292,49): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(293,34): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/llms.ts(7,44): error TS2307: Cannot find module './changed-lint-pages.ts' or its corresponding type declarations.
+tools/scripts/llms.ts(8,15): error TS2305: Module '"./doc-pages-model.ts"' has no exported member 'DocPage'.
+tools/scripts/llms.ts(10,31): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/llms.ts(11,30): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/llms.ts(12,34): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/llms.ts(293,13): error TS7006: Parameter 'exported' implicitly has an 'any' type.
+tools/scripts/llms.ts(294,18): error TS7006: Parameter 'left' implicitly has an 'any' type.
+tools/scripts/llms.ts(294,24): error TS7006: Parameter 'right' implicitly has an 'any' type.
+tools/scripts/llms.ts(468,35): error TS7006: Parameter 'page' implicitly has an 'any' type.
+tools/scripts/test/lint-api-boolean-is-prefix.spec.ts(5,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts(3,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts(4,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts(5,49): error TS2307: Cannot find module '../lint-api/bytes-are-uint8array.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts(26,26): error TS7031: Binding element 'rule' implicitly has an 'any' type.
+tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts(28,24): error TS7031: Binding element 'message' implicitly has an 'any' type.
+tools/scripts/test/lint-api-callback-signal-last.spec.ts(4,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-callback-signal-last.spec.ts(5,36): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-callback-signal-last.spec.ts(6,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-callback-signal-last.spec.ts(7,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-callback-signal-last.spec.ts(115,14): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/lint-api-factory-naming.spec.ts(4,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-factory-naming.spec.ts(5,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-factory-naming.spec.ts(6,31): error TS2307: Cannot find module '../lint-api/factory-naming.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-mirrors-tag-exemptions.spec.ts(3,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-mirrors-tag-real-rules.spec.ts(2,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-mirrors-tag.spec.ts(3,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-mirrors-tag.spec.ts(179,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-no-bare-unknown.spec.ts(4,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-no-bare-unknown.spec.ts(5,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-no-bare-unknown.spec.ts(5,27): error TS2305: Module '"../lint-api.ts"' has no exported member 'PublicSignature'.
+tools/scripts/test/lint-api-no-bare-unknown.spec.ts(249,51): error TS7006: Parameter 'finding' implicitly has an 'any' type.
+tools/scripts/test/lint-api-no-date-object.spec.ts(3,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-no-date-object.spec.ts(4,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-no-enum.spec.ts(4,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-no-enum.spec.ts(5,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-no-enum.spec.ts(6,24): error TS2307: Cannot find module '../lint-api-no-enum.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-no-enum.spec.ts(253,34): error TS7031: Binding element 'id' implicitly has an 'any' type.
+tools/scripts/test/lint-api-no-negative-option.spec.ts(3,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-no-negative-option.spec.ts(4,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-no-negative-option.spec.ts(4,27): error TS2459: Module '"../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/lint-api-node-types.spec.ts(8,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'SOURCE_CONDITION'.
+tools/scripts/test/lint-api-node-types.spec.ts(9,15): error TS2459: Module '"../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/lint-api-node-types.spec.ts(48,6): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+tools/scripts/test/lint-api-node-types.spec.ts(51,42): error TS7006: Parameter 'node' implicitly has an 'any' type.
+tools/scripts/test/lint-api-node-types.spec.ts(64,14): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/lint-api-node-types.spec.ts(65,15): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/lint-api-node-types.spec.ts(65,55): error TS7006: Parameter 'parameter' implicitly has an 'any' type.
+tools/scripts/test/lint-api-reusable-sources.spec.ts(25,12): error TS7006: Parameter 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-reusable-sources.spec.ts(30,43): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(2,33): error TS2307: Cannot find module '@better-effect/tools-lint-api' or its corresponding type declarations.
+tools/scripts/test/lint-api-roots.spec.ts(56,36): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(56,42): error TS7031: Binding element 'kind' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(56,48): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(56,54): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(78,50): error TS7006: Parameter 'left' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(78,56): error TS7006: Parameter 'right' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(118,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(118,45): error TS7031: Binding element 'kind' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(118,51): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(157,36): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(157,42): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(157,48): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(173,36): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(173,42): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-roots.spec.ts(173,48): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(4,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(5,36): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(6,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(7,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(103,14): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(278,14): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(323,40): error TS7006: Parameter 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-signal-in-options.spec.ts(359,40): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/lint-api-static-methods.spec.ts(2,15): error TS2459: Module '"../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/lint-api-static-methods.spec.ts(120,14): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(121,13): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(121,19): error TS7031: Binding element 'kind' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(121,25): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(121,31): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(121,37): error TS7031: Binding element 'parameters' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(126,35): error TS7006: Parameter 'parameter' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(131,30): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/lint-api-static-methods.spec.ts(168,68): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/lint-api-sync-twin-naming.spec.ts(4,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'API_RULES'.
+tools/scripts/test/lint-api-sync-twin-naming.spec.ts(5,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api-sync-twin-nested.spec.ts(2,15): error TS2459: Module '"../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/lint-api-sync-twin-nested.spec.ts(168,43): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api-sync-twin-nested.spec.ts(168,49): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api-sync-twin-nested.spec.ts(168,55): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api-sync-twin-nested.spec.ts(172,42): error TS7006: Parameter 'finding' implicitly has an 'any' type.
+tools/scripts/test/lint-api-sync-twin-pairs.spec.ts(4,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/lint-api.spec.ts(4,15): error TS2459: Module '"../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/lint-api.spec.ts(120,34): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(120,40): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(120,46): error TS7031: Binding element 'parameters' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(154,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(154,45): error TS7031: Binding element 'kind' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(161,48): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(161,54): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(184,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(184,45): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(184,51): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(223,31): error TS7031: Binding element 'packageName' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(223,44): error TS7031: Binding element 'subpath' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(223,53): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(230,39): error TS7031: Binding element 'packageName' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(230,52): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(252,37): error TS7031: Binding element 'rule' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(252,43): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(252,49): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(264,40): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/lint-api.spec.ts(282,32): error TS7031: Binding element 'rule' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(282,38): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(282,44): error TS7031: Binding element 'line' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(282,50): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(313,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(360,37): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(360,43): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/lint-api.spec.ts(380,10): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+tools/scripts/test/llms.spec.ts(17,10): error TS2305: Module '"../lint-api.ts"' has no exported member 'SOURCE_CONDITION'.
+tools/scripts/test/llms.spec.ts(18,15): error TS2459: Module '"../lint-api.ts"' declares 'ApiEntry' locally, but it is not exported.
+tools/scripts/test/schema-json-names.spec.ts(4,32): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+tools/scripts/test/schema-json-names.spec.ts(40,21): error TS2571: Object is of type 'unknown'.
+tools/scripts/test/schema-json-names.spec.ts(40,66): error TS7031: Binding element 'file' implicitly has an 'any' type.
+tools/scripts/test/schema-json-names.spec.ts(43,27): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-casing.ts(2,15): error TS2459: Module '"../../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/support/lint-api-casing.ts(2,27): error TS2459: Module '"../../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/support/lint-api-casing.ts(4,29): error TS2307: Cannot find module '../../lint-api-casing-names.ts' or its corresponding type declarations.
+tools/scripts/test/support/lint-api-casing.ts(24,11): error TS7006: Parameter 'found' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-entries.ts(6,67): error TS2307: Cannot find module '../../lint-api-types.ts' or its corresponding type declarations.
+tools/scripts/test/support/lint-api-mirrors-tag.ts(1,15): error TS2459: Module '"../../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/support/lint-api-mirrors-tag.ts(1,27): error TS2459: Module '"../../lint-api.ts"' declares 'ApiRule' locally, but it is not exported.
+tools/scripts/test/support/lint-api-sources.ts(1,39): error TS2307: Cannot find module '@better-effect/tools-lint-api' or its corresponding type declarations.
+tools/scripts/test/support/lint-api-sources.ts(2,38): error TS2307: Cannot find module '@better-effect/tools-lint-api' or its corresponding type declarations.
+tools/scripts/test/support/lint-api-spec-helpers.ts(6,3): error TS2459: Module '"../../lint-api.ts"' declares 'ApiCheckReport' locally, but it is not exported.
+tools/scripts/test/support/lint-api-spec-helpers.ts(7,3): error TS2459: Module '"../../lint-api.ts"' declares 'ApiFinding' locally, but it is not exported.
+tools/scripts/test/support/lint-api-spec-helpers.ts(8,3): error TS2459: Module '"../../lint-api.ts"' declares 'ApiRule' locally, but it is not exported.
+tools/scripts/test/support/lint-api-spec-helpers.ts(9,3): error TS2459: Module '"../../lint-api.ts"' declares 'PublicApi' locally, but it is not exported.
+tools/scripts/test/support/lint-api-spec-helpers.ts(10,3): error TS2305: Module '"../../lint-api.ts"' has no exported member 'PublicSignature'.
+tools/scripts/test/support/lint-api-spec-helpers.ts(78,41): error TS7031: Binding element 'parameter' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(78,52): error TS7031: Binding element 'typeText' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(78,62): error TS7031: Binding element 'optional' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(78,72): error TS7031: Binding element 'rest' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(101,45): error TS7031: Binding element 'name' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(101,51): error TS7031: Binding element 'typeText' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(101,61): error TS7031: Binding element 'optional' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(130,13): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(140,13): error TS7006: Parameter 'api' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(142,18): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(143,15): error TS7006: Parameter 'signature' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(298,25): error TS7031: Binding element 'packageName' implicitly has an 'any' type.
+tools/scripts/test/support/lint-api-spec-helpers.ts(298,38): error TS7031: Binding element 'subpath' implicitly has an 'any' type.
+Warning: command "node node_modules/typescript-7/bin/tsc --build tools --emitDeclarationOnly" exited with non-zero status code
+> nx run tools:lint
+
+> oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+> eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+Terminated
+Warning: command "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck for project tools and 17 tasks it depends on failed
+
+Tasks stopped before they finished:
+
+- tools:lint
+
+Failed tasks:
+
+- tools:typecheck
+
+Output of 17 successful tasks and 1 stopped task were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      15.7s
+  Cache:             17/17 hit (100%)
+  Critical path:     15.6s (5 tasks)
+  Recoverable time:  <1ms
