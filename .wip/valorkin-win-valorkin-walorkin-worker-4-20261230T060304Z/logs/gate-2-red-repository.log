@@ -1,0 +1,219 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 109ms on 7173 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/lint-api/src/airlocks/lint-api-typescript.ts:5:17 @better-effect/fallible-returns-result The function `baseCompilerOptions` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `baseCompilerOptions`
+packages/tools/lint-api/src/airlocks/lint-api-typescript.ts:15:17 @better-effect/fallible-returns-result The function `programOf` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `programOf`
+packages/tools/lint-api/src/lint-api-casing-names.ts:18:23 @better-effect/no-repo-paths `packages/` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages/` to the repository config and pass it in as an option
+packages/tools/lint-api/src/lint-api-casing-names.ts:26:23 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api-casing-names.ts:203:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:204:21 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:204:34 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:230:28 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:230:38 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:230:44 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:230:53 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:230:57 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:232:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:232:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:232:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:233:33 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `SourceFile | undefined`.
+packages/tools/lint-api/src/lint-api-casing-names.ts:233:33 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:233:37 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-casing-names.ts:233:65 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on an `any` value.
+packages/tools/lint-api/src/lint-api-casing-names.ts:236:27 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api-casing-names.ts:237:66 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `PublicName`.
+packages/tools/lint-api/src/lint-api-casing-names.ts:237:84 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api-casing-names.ts:237:89 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `PublicName`.
+packages/tools/lint-api/src/lint-api-entries.ts:20:20 @better-effect/no-repo-paths `packages` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages` to the repository config and pass it in as an option
+packages/tools/lint-api/src/lint-api-members.ts:69:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-members.ts:69:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-members.ts:69:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-members.ts:71:24 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+packages/tools/lint-api/src/lint-api-members.ts:72:31 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `TypeChecker`.
+packages/tools/lint-api/src/lint-api-members.ts:75:45 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+packages/tools/lint-api/src/lint-api-members.ts:75:49 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-model.ts:18:1 local/no-pass-through-module This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+packages/tools/lint-api/src/lint-api-model.ts:90:14 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-no-enum.ts:123:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-no-enum.ts:123:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:124:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-no-enum.ts:124:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:134:23 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:134:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:134:36 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `{ readonly file: string; }`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:137:17 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:137:21 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:139:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-no-enum.ts:139:28 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:139:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:145:41 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `PublicApi`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:147:42 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:147:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-no-enum.ts:148:20 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `EnumDeclaration`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:148:46 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `ApiFinding`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:148:76 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `EnumDeclaration`.
+packages/tools/lint-api/src/lint-api-no-enum.ts:150:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+packages/tools/lint-api/src/lint-api-order.ts:3:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/lint-api-signals.ts:25:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/lint-api-signals.ts:26:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/lint-api-signals.ts:281:40 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api-signals.ts:281:46 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:284:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:286:16 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:286:29 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:292:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:293:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:293:19 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:293:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:293:60 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+packages/tools/lint-api/src/lint-api-signals.ts:295:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:296:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:297:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:297:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:297:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .getTypeChecker on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:298:23 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Iterable<Declaration> | null | undefined`.
+packages/tools/lint-api/src/lint-api-signals.ts:298:23 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:298:31 @typescript-eslint/no-unsafe-member-access Unsafe member access .flatMap on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:298:50 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any`.
+packages/tools/lint-api/src/lint-api-signals.ts:298:56 @typescript-eslint/no-unsafe-member-access Unsafe member access .declarations on an `any` value.
+packages/tools/lint-api/src/lint-api-signals.ts:304:28 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:304:37 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:304:51 @typescript-eslint/no-unsafe-member-access Unsafe member access .exportName on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:305:11 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api-signals.ts:305:18 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:305:31 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api-signals.ts:305:55 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api-signals.ts:305:61 @typescript-eslint/no-unsafe-argument Unsafe argument of type `any` assigned to a parameter of type `Node`.
+packages/tools/lint-api/src/lint-api-signals.ts:306:54 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `readonly Node[]`.
+packages/tools/lint-api/src/lint-api-signatures.ts:42:16 @better-effect/no-io-outside-op The function `compilerOptions` does I/O outside an op, so no cancellation, timeout or retry can reach `baseCompilerOptions`. Fix: make `compilerOptions` an op: `op('<name>')(async ({ signal }) => { … baseCompilerOptions … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
+packages/tools/lint-api/src/lint-api-signatures.ts:242:20 @better-effect/no-repo-paths `packages` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages` to the repository config and pass it in as an option
+packages/tools/lint-api/src/lint-api-signatures.ts:276:19 @better-effect/no-io-outside-op The function `readPublicApi` does I/O outside an op, so no cancellation, timeout or retry can reach `programOf`. Fix: make `readPublicApi` an op: `op('<name>')(async ({ signal }) => { … programOf … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
+packages/tools/lint-api/src/lint-api-symbols.ts:121:27 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `{ readonly file: string; }`.
+packages/tools/lint-api/src/lint-api-symbols.ts:121:55 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api.ts:11:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-model.ts"
+packages/tools/lint-api/src/lint-api.ts:20:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-model.ts"
+packages/tools/lint-api/src/lint-api.ts:30:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-entries.ts"
+packages/tools/lint-api/src/lint-api.ts:31:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-signatures.ts"
+packages/tools/lint-api/src/lint-api.ts:32:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-cause.ts"
+packages/tools/lint-api/src/lint-api.ts:33:1 local/no-pass-through-module This line only passes names on: delete it and import them from "./lint-api-signatures.ts"
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:310:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:310:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:311:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:311:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:317:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:317:15 @typescript-eslint/no-unsafe-member-access Unsafe member access .root on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:318:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:318:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:319:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:319:14 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:319:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts:23:3 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts:25:22 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts:27:21 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts:29:25 local/no-module-state Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:198:17 @better-effect/suggest-extract The library call `ts.findAncestor` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:213:5 @better-effect/suggest-extract The library call `ts.findAncestor` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:297:26 local/no-reflect-get `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:311:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:320:37 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Program`.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:320:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .program on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:320:50 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `readonly ApiEntry[]`.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:320:54 @typescript-eslint/no-unsafe-member-access Unsafe member access .entries on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:30:16 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:30:45 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:35:10 @typescript-eslint/no-redundant-type-constituents 'CasingException' is an 'error' type that acts as 'any' and overrides all other types in this union type.
+packages/tools/lint-api/src/lint-api/casing.ts:38:11 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:38:24 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:38:33 @typescript-eslint/no-unsafe-assignment Unsafe object destructuring of a property with an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:40:21 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:40:34 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:40:43 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:43:22 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:45:62 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:45:68 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:45:80 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:45:86 @typescript-eslint/no-unsafe-member-access Unsafe member access .reason on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:49:74 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:49:80 @typescript-eslint/no-unsafe-member-access Unsafe member access .expires on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:56:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:58:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:58:17 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:59:35 @typescript-eslint/restrict-template-expressions Invalid type "any" of template literal expression.
+packages/tools/lint-api/src/lint-api/casing.ts:59:41 @typescript-eslint/no-unsafe-member-access Unsafe member access .file on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:68:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:70:7 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:77:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:77:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:78:12 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:78:60 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Result<unknown, { readonly message: string; }>`.
+packages/tools/lint-api/src/lint-api/casing.ts:79:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:79:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .value on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:84:7 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:84:18 @typescript-eslint/no-unsafe-member-access Unsafe member access .find on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:88:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/casing.ts:88:16 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:88:27 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:89:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+packages/tools/lint-api/src/lint-api/casing.ts:89:24 @typescript-eslint/no-unsafe-assignment Unsafe spread of an error typed value in an array.
+packages/tools/lint-api/src/lint-api/casing.ts:89:27 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/casing.ts:89:32 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:26:75 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:34:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:35:21 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:35:34 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:35:43 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:36:51 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:36:57 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:36:63 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:36:88 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `string`.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:40:9 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:40:20 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:40:31 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:25 @typescript-eslint/no-unsafe-argument Unsafe argument of type error typed assigned to a parameter of type `Iterable<readonly [unknown, unknown]> | null | undefined`.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:25 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:25 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:34 @typescript-eslint/no-unsafe-member-access Unsafe member access .toReversed on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:47 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:41:60 @typescript-eslint/no-unsafe-return Unsafe return of a value of type `any[]`.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:42:3 @typescript-eslint/no-unsafe-return Unsafe return of a value of type error.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:42:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:42:10 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:42:19 @typescript-eslint/no-unsafe-member-access Unsafe member access .filter on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:42:71 @typescript-eslint/no-unsafe-member-access Unsafe member access .map on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:166:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:166:24 @typescript-eslint/no-unsafe-member-access Unsafe member access .packageName on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:167:5 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:167:20 @typescript-eslint/no-unsafe-member-access Unsafe member access .subpath on a type that cannot be resolved.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:423:38 local/no-module-state Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>
+packages/tools/lint-api/src/main.ts:16:24 @better-effect/no-manual-cause This code reads the cause of `checked` by hand, so a new failed `Result` kind can be missed. Fix: call `causeOf(checked)` from `@better-effect/core`
+changed-lint: 32 files, 185 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      8.5s
+  Cache:             0/1 hit (0%)
+  Critical path:     8.5s (1 task)
+  Recoverable time:  <1ms

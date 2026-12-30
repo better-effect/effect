@@ -1,0 +1,941 @@
+The affected projects might have not been identified properly. The package(s) @better-effect/tools-lint-api were not found. Please open an issue in GitHub including the package.json file.
+
+ NX   Running targets lint, typecheck, build for 87 projects and 1 task they depend on:
+
+- cache
+- cli
+- config
+- core
+- kernel
+- kit
+- lint
+- recipes
+- schedule
+- schema
+- sql-pg
+- sync
+- test
+- tools-banned-words
+- tools-behaviour-coverage
+- tools-build-info-check
+- tools-changed-files
+- tools-check-boundaries
+- tools-clean-room
+- tools-dependencies-migration
+- tools-doc-samples
+- tools-docs-ci-pins
+- tools-docs-nav
+- tools-entry
+- tools-global-changes
+- tools-hooks
+- tools-io
+- tools-lint-api
+- tools-lint-config
+- tools-lint-parity
+- tools-lint-rules
+- tools-new-package
+- tools-otel-report
+- tools-package-check
+- tools-pick
+- tools-plan-base-check
+- tools-plan-readers
+- tools-plan-shape
+- tools-pr-size
+- tools-preflight
+- tools-process-docs
+- tools-queue-verdict
+- tools-release-version
+- tools-repo-checks
+- tools-test-support
+- tools-worker-report
+- tools
+- website
+- wire
+- zf-claims
+- zf-cli
+- zf-director
+- zf-effects
+- zf-eligibility
+- zf-factory-board
+- zf-gates
+- zf-git
+- zf-harness-claude
+- zf-harness-codex
+- zf-harness-contract
+- zf-harness-grok
+- zf-harness-opencode
+- zf-heavy-queue
+- zf-host-node
+- zf-job-contract
+- zf-job-main-care
+- zf-job-triage
+- zf-jobs
+- zf-model
+- zf-otel-setup
+- zf-ports
+- zf-pricing
+- zf-process-rules
+- zf-registry
+- zf-run-report
+- zf-session-check
+- zf-session-host-contract
+- zf-session-host-herdr
+- zf-sessions
+- zf-state
+- zf-tap-bridge
+- zf-team-log
+- zf-testkit
+- zf-tracing
+- zf-tracker-github
+- zf-work-order
+- zf-worktrees
+
+
+✔  nx run kernel:typecheck  [local cache]
+✔  nx run core:typecheck  [local cache]
+✔  nx run kernel:build  [local cache]
+✔  nx run lint:typecheck  [local cache]
+✔  nx run core:build  [local cache]
+✔  nx run lint:build  [local cache]
+✔  nx run tools-test-support:typecheck
+✔  nx run tools-entry:typecheck
+✔  nx run test:typecheck
+✔  nx run schema:typecheck
+✔  nx run tools-io:typecheck
+✔  nx run sql-pg:typecheck
+✔  nx run schedule:typecheck
+✔  nx run cache:typecheck
+✔  nx run tools-changed-files:typecheck
+✔  nx run zf-model:typecheck
+✔  nx run tools-pick:typecheck
+✔  nx run tools-lint-config:typecheck
+✔  nx run zf-ports:typecheck
+✔  nx run tools-process-docs:typecheck
+✔  nx run test:build
+✔  nx run zf-eligibility:typecheck
+✔  nx run zf-harness-contract:typecheck
+✔  nx run zf-session-host-contract:typecheck
+✔  nx run zf-pricing:typecheck
+✔  nx run sync:typecheck
+✔  nx run zf-testkit:typecheck
+✔  nx run zf-process-rules:typecheck
+✔  nx run schedule:build
+✔  nx run zf-state:typecheck
+✔  nx run cache:build
+✔  nx run schema:build
+✔  nx run zf-job-contract:typecheck
+✔  nx run zf-sessions:typecheck
+✔  nx run zf-claims:typecheck
+✔  nx run zf-gates:typecheck
+✔  nx run zf-worktrees:typecheck
+✔  nx run zf-harness-claude:typecheck
+✔  nx run zf-host-node:typecheck
+✔  nx run zf-harness-codex:typecheck
+✔  nx run zf-work-order:typecheck
+✔  nx run zf-harness-grok:typecheck
+✔  nx run zf-harness-opencode:typecheck
+✔  nx run sql-pg:build
+✔  nx run zf-session-host-herdr:typecheck
+✔  nx run zf-jobs:typecheck
+✔  nx run tools-new-package:typecheck
+✔  nx run tools-hooks:typecheck
+✔  nx run tools-pr-size:typecheck
+✔  nx run tools-check-boundaries:typecheck
+✔  nx run tools-lint-rules:typecheck
+✔  nx run zf-git:typecheck
+✔  nx run zf-heavy-queue:typecheck
+✔  nx run zf-tracker-github:typecheck
+✔  nx run cli:typecheck
+✔  nx run zf-team-log:typecheck
+✔  nx run tools-otel-report:typecheck
+✔  nx run zf-effects:typecheck
+✔  nx run wire:typecheck
+✔  nx run config:typecheck
+✔  nx run zf-job-main-care:typecheck
+✔  nx run zf-job-triage:typecheck
+✔  nx run tools-preflight:typecheck
+✔  nx run zf-registry:typecheck
+✔  nx run tools-doc-samples:typecheck
+✔  nx run sync:build
+✔  nx run tools-plan-readers:typecheck
+✔  nx run tools-package-check:typecheck
+✔  nx run website:sync
+✔  nx run tools-queue-verdict:typecheck
+✔  nx run tools-plan-base-check:typecheck
+✔  nx run zf-otel-setup:typecheck
+
+> nx run tools-repo-checks:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/repo-checks --emitDeclarationOnly
+
+packages/tools/lint-api/src/index.ts(1,35): error TS2307: Cannot find module './lint-api-casing-allow-error.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(2,32): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(3,38): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(25,10): error TS2305: Module '"./lint-api-symbols.ts"' has no exported member 'isTypeOnly'.
+packages/tools/lint-api/src/lint-api-casing-names.ts(3,54): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-casing-names.ts(232,39): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-members.ts(2,32): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-no-enum.ts(6,63): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-no-enum.ts(147,63): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(2,42): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-signals.ts(293,40): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(298,40): error TS7006: Parameter 'found' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(305,39): error TS7006: Parameter 'node' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-symbols.ts(3,31): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts(2,53): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts(2,42): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(2,51): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(3,38): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(84,24): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/casing.ts(88,35): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(1,70): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(41,52): error TS7006: Parameter 'one' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(42,27): error TS7006: Parameter 'one' implicitly has an 'any' type.
+tools/scripts/lint-api-model.ts(9,30): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(11,24): error TS2307: Cannot find module './lint-api-no-enum.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(13,36): error TS2307: Cannot find module './lint-api/bytes-are-uint8array.ts' or its corresponding type declarations.
+tools/scripts/lint-api-model.ts(16,31): error TS2307: Cannot find module './lint-api/factory-naming.ts' or its corresponding type declarations.
+tools/scripts/lint-api.ts(12,55): error TS2307: Cannot find module './lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/boolean-is-prefix.ts(2,55): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(1,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(2,36): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/callback-signal-last.ts(11,36): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/casing.ts(1,29): error TS2307: Cannot find module '../lint-api-casing-names.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(2,33): error TS2307: Cannot find module '../lint-api-casing-names.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(3,27): error TS2307: Cannot find module '../lint-api-casing-spelling.ts' or its corresponding type declarations.
+tools/scripts/lint-api/casing.ts(29,48): error TS7006: Parameter 'found' implicitly has an 'any' type.
+tools/scripts/lint-api/mirrors-tag.ts(2,30): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(2,70): error TS2307: Cannot find module '../lint-api-members.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(4,50): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(5,40): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(6,42): error TS2307: Cannot find module './bytes-walk.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-date-object.ts(181,57): error TS7006: Parameter 'member' implicitly has an 'any' type.
+tools/scripts/lint-api/no-date-object.ts(194,64): error TS7006: Parameter 'item' implicitly has an 'any' type.
+tools/scripts/lint-api/no-date-object.ts(201,45): error TS7006: Parameter 'root' implicitly has an 'any' type.
+tools/scripts/lint-api/no-duplicate-concept.ts(3,50): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-duplicate-concept.ts(4,40): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/no-duplicate-concept.ts(81,15): error TS7006: Parameter 'item' implicitly has an 'any' type.
+tools/scripts/lint-api/no-negative-option.ts(2,40): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(1,38): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(2,53): error TS2307: Cannot find module '../lint-api-signals.ts' or its corresponding type declarations.
+tools/scripts/lint-api/signal-in-options.ts(40,14): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/signal-in-options.ts(41,11): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(2,70): error TS2307: Cannot find module '../lint-api-members.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(3,50): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(4,34): error TS2307: Cannot find module '../lint-api-symbols.ts' or its corresponding type declarations.
+tools/scripts/lint-api/sync-twin-naming.ts(242,26): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(242,34): error TS2339: Property 'value' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(249,11): error TS2339: Property 'name' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(249,17): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(255,11): error TS2339: Property 'name' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(257,57): error TS7006: Parameter 'member' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(267,62): error TS7031: Binding element 'entry' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(267,69): error TS7031: Binding element 'exported' implicitly has an 'any' type.
+tools/scripts/lint-api/sync-twin-naming.ts(292,49): error TS2339: Property 'target' does not exist on type 'Exported'.
+tools/scripts/lint-api/sync-twin-naming.ts(293,34): error TS2339: Property 'target' does not exist on type 'Exported'.
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/repo-checks --emitDeclarationOnly" exited with non-zero status code
+✔  nx run zf-tracing:typecheck
+✔  nx run zf-run-report:typecheck
+✔  nx run tools-banned-words:typecheck
+✔  nx run tools-lint-parity:typecheck
+✔  nx run zf-director:typecheck
+✔  nx run tools-global-changes:typecheck
+✔  nx run config:build
+✔  nx run tools-dependencies-migration:typecheck
+✔  nx run tools-clean-room:typecheck
+✔  nx run wire:build
+✔  nx run tools-worker-report:typecheck
+✔  nx run tools-release-version:typecheck
+✔  nx run kit:typecheck
+✔  nx run zf-factory-board:typecheck
+✔  nx run website:typecheck
+✔  nx run tools-test-support:lint
+✔  nx run tools-io:lint
+✔  nx run test:lint
+✔  nx run tools-entry:lint
+✔  nx run kernel:lint
+✔  nx run core:lint
+✔  nx run schedule:lint
+✔  nx run zf-ports:lint
+✔  nx run zf-model:lint
+✔  nx run cache:lint
+✔  nx run tools-pick:lint
+✔  nx run zf-session-host-contract:lint
+✔  nx run zf-state:lint
+✔  nx run zf-testkit:lint
+✔  nx run zf-process-rules:lint
+✔  nx run zf-eligibility:lint
+✔  nx run zf-harness-contract:lint
+✔  nx run zf-worktrees:lint
+✔  nx run zf-gates:lint
+✔  nx run zf-claims:lint
+✔  nx run zf-job-contract:lint
+✔  nx run zf-work-order:lint
+✔  nx run tools-changed-files:lint
+✔  nx run tools-process-docs:lint
+✔  nx run zf-sessions:lint
+✔  nx run sql-pg:lint
+✔  nx run schema:lint
+✔  nx run zf-jobs:lint
+✔  nx run zf-session-host-herdr:lint
+✔  nx run zf-harness-opencode:lint
+✔  nx run zf-harness-claude:lint
+✔  nx run tools-lint-config:lint
+✔  nx run zf-harness-codex:lint
+✔  nx run zf-harness-grok:lint
+✔  nx run zf-job-main-care:lint
+✔  nx run zf-job-triage:lint
+✔  nx run sync:lint
+✔  nx run tools-plan-readers:lint
+✔  nx run tools-doc-samples:lint
+✔  nx run zf-host-node:lint
+✔  nx run zf-pricing:lint
+✔  nx run tools-new-package:lint
+✔  nx run tools-preflight:lint
+✔  nx run zf-registry:lint
+✔  nx run tools-lint-rules:lint
+✔  nx run tools-pr-size:lint
+✔  nx run tools-hooks:lint
+✔  nx run tools-check-boundaries:lint
+✔  nx run cli:build
+✔  nx run lint:lint
+✔  nx run zf-heavy-queue:lint
+✔  nx run zf-tracker-github:lint
+✔  nx run zf-team-log:lint
+✔  nx run tools-repo-checks:lint
+✔  nx run zf-git:lint
+✔  nx run zf-effects:lint
+✔  nx run tools-plan-base-check:lint
+✔  nx run tools-otel-report:lint
+✔  nx run tools-package-check:lint
+✔  nx run cli:lint
+✔  nx run zf-otel-setup:lint
+✔  nx run tools-queue-verdict:lint
+✔  nx run zf-tracing:lint
+✔  nx run config:lint
+✔  nx run zf-run-report:lint
+✔  nx run tools-release-version:lint
+✔  nx run tools-behaviour-coverage:lint
+✔  nx run wire:lint
+✔  nx run tools-global-changes:lint
+✔  nx run tools-banned-words:lint
+✔  nx run tools-lint-parity:lint
+✔  nx run tools-clean-room:lint
+✔  nx run tools-worker-report:lint
+✔  nx run tools-dependencies-migration:lint
+✔  nx run tools-build-info-check:lint
+✔  nx run zf-session-check:lint
+✔  nx run tools-docs-ci-pins:lint
+✔  nx run tools-plan-shape:lint
+✔  nx run zf-factory-board:lint
+✔  nx run tools-docs-nav:lint
+✔  nx run zf-tap-bridge:lint
+
+> nx run tools-lint-api:lint
+
+> oxlint packages/tools/lint-api
+
+packages/tools/lint-api/src/lint-api-order.ts:3:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/airlocks/lint-api-typescript.ts:5:17: error @better-effect(fallible-returns-result): The function `baseCompilerOptions` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `baseCompilerOptions`
+packages/tools/lint-api/src/airlocks/lint-api-typescript.ts:15:17: error @better-effect(fallible-returns-result): The function `programOf` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw. Fix: declare `Result<T, E>` as the return type of `programOf`
+packages/tools/lint-api/src/lint-api-entries.ts:20:20: error @better-effect(no-repo-paths): `packages` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages` to the repository config and pass it in as an option
+packages/tools/lint-api/src/main.ts:16:24: error @better-effect(no-manual-cause): This code reads the cause of `checked` by hand, so a new failed `Result` kind can be missed. Fix: call `causeOf(checked)` from `@better-effect/core`
+packages/tools/lint-api/src/lint-api.ts:11:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-model.ts"
+packages/tools/lint-api/src/lint-api.ts:20:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-model.ts"
+packages/tools/lint-api/src/lint-api.ts:30:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-entries.ts"
+packages/tools/lint-api/src/lint-api.ts:31:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signatures.ts"
+packages/tools/lint-api/src/lint-api.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-cause.ts"
+packages/tools/lint-api/src/lint-api.ts:33:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signatures.ts"
+packages/tools/lint-api/src/lint-api-model.ts:18:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+packages/tools/lint-api/src/lint-api-casing-names.ts:18:23: error @better-effect(no-repo-paths): `packages/` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages/` to the repository config and pass it in as an option
+packages/tools/lint-api/src/lint-api-signals.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/lint-api-signals.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./lint-api-signals-sites.ts"
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:198:17: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:213:5: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:297:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+packages/tools/lint-api/src/lint-api-signatures.ts:42:16: error @better-effect(no-io-outside-op): The function `compilerOptions` does I/O outside an op, so no cancellation, timeout or retry can reach `baseCompilerOptions`. Fix: make `compilerOptions` an op: `op('<name>')(async ({ signal }) => { … baseCompilerOptions … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
+packages/tools/lint-api/src/lint-api-signatures.ts:242:20: error @better-effect(no-repo-paths): `packages` names `packages`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository. Fix: move `packages` to the repository config and pass it in as an option
+packages/tools/lint-api/src/lint-api-signatures.ts:276:19: error @better-effect(no-io-outside-op): The function `readPublicApi` does I/O outside an op, so no cancellation, timeout or retry can reach `programOf`. Fix: make `readPublicApi` an op: `op('<name>')(async ({ signal }) => { … programOf … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
+Warning: command "oxlint packages/tools/lint-api" exited with non-zero status code
+✔  nx run recipes:typecheck
+✔  nx run recipes:lint
+✔  nx run tools-build-info-check:typecheck
+✔  nx run tools-docs-ci-pins:typecheck
+✔  nx run tools-docs-nav:typecheck
+
+> nx run tools-lint-api:typecheck
+
+> node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly
+
+packages/tools/lint-api/src/index.ts(1,35): error TS2307: Cannot find module './lint-api-casing-allow-error.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(2,32): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(3,38): error TS2307: Cannot find module './lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/index.ts(25,10): error TS2305: Module '"./lint-api-symbols.ts"' has no exported member 'isTypeOnly'.
+packages/tools/lint-api/src/lint-api-casing-names.ts(3,54): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-casing-names.ts(232,39): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-members.ts(2,32): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-no-enum.ts(6,63): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-no-enum.ts(147,63): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(2,42): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api-signals.ts(293,40): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(298,40): error TS7006: Parameter 'found' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-signals.ts(305,39): error TS7006: Parameter 'node' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api-symbols.ts(3,31): error TS2307: Cannot find module './lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts(2,53): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts(2,42): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(2,51): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(3,38): error TS2307: Cannot find module '../lint-api-casing-allow.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/casing.ts(84,24): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/casing.ts(88,35): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(1,70): error TS2307: Cannot find module '../lint-api-types.ts' or its corresponding type declarations.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(41,52): error TS7006: Parameter 'one' implicitly has an 'any' type.
+packages/tools/lint-api/src/lint-api/factory-naming.ts(42,27): error TS7006: Parameter 'one' implicitly has an 'any' type.
+Warning: command "node --conditions=@better-effect/source --import=./packages/tools/build-info-check/src/main.ts node_modules/typescript-7/bin/tsc --build packages/tools/lint-api --emitDeclarationOnly" exited with non-zero status code
+✔  nx run zf-session-check:typecheck
+✔  nx run zf-tap-bridge:typecheck
+✔  nx run tools-plan-shape:typecheck
+✔  nx run zf-cli:typecheck
+✔  nx run zf-factory-board:build
+✔  nx run website:lint
+✔  nx run zf-director:lint
+✔  nx run kit:lint
+✔  nx run kit:build
+✔  nx run website:build
+✔  nx run zf-cli:lint
+
+> nx run tools:lint
+
+> oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+tools/scripts/vocabulary-model.ts:2:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/test-id-map.ts:22:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-syntax.ts"
+tools/scripts/test-id-map.ts:32:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./test-id-harness.ts"
+tools/scripts/generated-paths.ts:55:6: warning @better-effect(no-ok-flag-union): The type `Loaded` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/lint-fixtures/test/modern-ways-config.spec.ts:50:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/runtime-smoke.ts:267:7: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/render-export-migration.ts:25:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/scripts/render-export-migration.ts:26:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-export-parse.ts"
+tools/lint-fixtures/test/hosts/expectations.ts:58:14: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/changed-lint-public.ts:76:25: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/lint-fixtures/test/core-one-way-config.spec.ts:34:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/doc-pages.ts:49:6: warning @better-effect(no-ok-flag-union): The type `Read` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test-id-harness.ts:5:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:8:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:11:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:14:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:32:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:47:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:65:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-harness.ts:85:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/vocabulary-check.ts:24:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-model.ts"
+tools/scripts/vocabulary-check.ts:42:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-model.ts"
+tools/scripts/vocabulary-check.ts:50:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-docs.ts"
+tools/scripts/vocabulary-check.ts:51:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-match.ts"
+tools/scripts/vocabulary-check.ts:52:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-parse.ts"
+tools/scripts/vocabulary-check.ts:53:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-surface.ts"
+tools/scripts/vocabulary-check.ts:54:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./vocabulary-table.ts"
+tools/lint-fixtures/clean/caught-cause.ts:11:24: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/lint-fixtures/clean/caught-cause.ts:6:5: warning @better-effect(kernel-boundary): a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
+tools/scripts/test/export-drift.spec.ts:35:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/vocabulary-name-of.spec.ts:9:56: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test-id-focus.ts:16:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:35:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:53:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:61:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:76:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:83:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:100:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:108:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:117:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:128:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-focus.ts:72:16: warning @better-effect(suggest-extract): The library call `ts.findAncestor` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/lint-fixtures/clean/global-this-and-listeners.ts:4:10: warning @better-effect(kernel-boundary): `addEventListener` on an abort signal is raw cancellation code, which only `@better-effect/kernel` may hold (DL-191 reason b). Fix: pass `signal` in the options of the call that waits, so that the call ends on abort
+tools/lint-fixtures/clean/single-resolution.ts:2:3: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/api-report-docs.ts:49:18: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 4 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/runtime-smoke-probe.ts:40:27: warning @better-effect(no-settled-as-catch): `Promise.allSettled` with one item is a hidden `catch`: it folds bugs and aborts into the same rejected result as an expected failure. Fix: put the call in an `airlock` in `src/airlocks/`, start the op that it returns with `run`, and read the `kind` of the result
+tools/scripts/runtime-smoke-probe.ts:21:21: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:21:61: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:29:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/runtime-smoke-probe.ts:31:10: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/check-no-stubs.ts:76:18: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 5 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/changed-lint-sweep.ts:36:13: warning @better-effect(no-ok-flag-union): The type `Outcome` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint-sweep.ts:266:7: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:93:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:93:45: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:98:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-names.spec.ts:140:32: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/clean/deferred-call.ts:2:52: warning @better-effect(kernel-boundary): `setInterval` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c). Fix: use `ctx.sleep` so that the clock can be replaced in tests
+tools/lint-fixtures/clean/deferred-call.ts:1:52: warning @better-effect(kernel-boundary): `setTimeout` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c). Fix: use `ctx.sleep` so that the clock can be replaced in tests
+tools/scripts/doc-pages-exports.ts:260:29: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 6 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/doc-pages-exports.ts:279:19: warning @better-effect(suggest-extract): The library call `ts.createProgram` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test-id-syntax.ts:4:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:7:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:10:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:13:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:16:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:19:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:22:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:25:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:28:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:31:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:39:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:45:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:47:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:49:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:51:3: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:90:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:121:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:136:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:170:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:181:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:196:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:209:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:218:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:227:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/scripts/test-id-syntax.ts:239:1: warning @better-effect(no-comments): This doc comment is not on an exported declaration of the public entry. Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
+tools/lint-fixtures/clean/one-way-forms.ts:26:3: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/lint-fixtures/clean/one-way-forms.ts:16:5: warning @better-effect(kernel-boundary): a `catch` clause around a synchronous call is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a). Fix: move the call into a file under `airlocks/`, wrap it there in `airlockSync(call, toFailure)`, and rethrow through `panic()`, never with `throw`. Guide: https://better-effect.dev/api/core/airlockSync
+tools/scripts/behaviour-owners.ts:31:13: warning @better-effect(no-ok-flag-union): The type `OwnerResult` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test/changed-lint-baseline.spec.ts:48:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:68:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:83:35: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/changed-lint-baseline.spec.ts:105:26: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/red-scope-plan.ts:144:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/test/support/red-scope-plan.ts:179:9: warning @better-effect(kernel-boundary): `new Promise()` makes a raw promise, which only `@better-effect/kernel` may do (DL-191). Fix: take `promise`, `resolve` and `reject` from `Promise.withResolvers()`
+tools/scripts/test/support/runtime-smoke-fixtures.ts:32:7: warning local(no-shared-copy): `writeTree` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/lint-fixtures/test/import-cycles.spec.ts:28:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/test/support/package-check-module.ts:31:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:32:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/package-check-module.ts:33:12: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/conformance/support/libraries.ts:11:55: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/lint-fixtures/test/node-rules-config.spec.ts:37:7: warning local(no-shared-copy): `isRecord` has the same body as the shared `isRecord`. Delete it and import `isRecord` from `@better-effect/kernel/guards`
+tools/scripts/api-report-settings.ts:9:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "@better-effect/kernel/guards"
+tools/scripts/test/export-drift-stars.spec.ts:41:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/changed-lint.ts:46:6: warning @better-effect(no-ok-flag-union): The type `Configured` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/changed-lint.ts:142:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/render-migration-guide.ts:16:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/render-migration-guide.ts:17:1: warning local(no-pass-through-module): This line only passes names on: delete it and import them from "./render-guide-input.ts"
+tools/scripts/airlocks/vocabulary-io.ts:12:17: warning @better-effect(no-generic-airlock): The exported function `checkVocabulary` runs its parameter `execute` through an airlock, so the library call stays in the caller and the border checks nothing. Fix: wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback
+tools/scripts/test/lint-api-sync-twin-shared.spec.ts:19:3: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 7 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/export-drift-release.ts:45:33: warning @better-effect(suggest-extract): The library call `ts.getModifiers` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/check-test-ids.ts:62:6: warning @better-effect(no-ok-flag-union): The type `Attempt` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/check-test-ids.ts:66:6: warning @better-effect(no-ok-flag-union): The type `Parsed` is a local result type on an `ok` flag, so a failure, a defect and an abort all read as `ok: false`, and plain data is told apart by `kind`, not `ok`. Fix: use `Result` from `@better-effect/core`
+tools/scripts/test/support/full-set-findings.ts:57:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/full-set-findings.ts:60:25: warning local(no-reflect-get): `Reflect.get` hides a missing member from the type checker. Fix: for a value of our own type, state the optional member in the type and call it; for an unknown value, use `propertyOf` from @better-effect/kernel/guards
+tools/scripts/test/support/vocabulary-check.ts:80:10: warning local(no-shared-copy): `writeFiles` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+tools/scripts/test/geolocation-recipe.spec.ts:22:22: warning @better-effect(suggest-extract): The library call `ts.createSourceFile` appears 8 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+tools/scripts/test/export-drift-refusals.spec.ts:44:10: warning local(no-shared-copy): `write` has the same body as the shared `writeTree`. Delete it and import `writeTree` from `@better-effect/tools-test-support/isolated-git`
+> eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts
+
+
+<clone>/.worktrees/red-2170/tools/scripts/doc-pages-render.ts
+  234:17  warning  Function name `pageUrlPath` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api-model.ts
+  61:9   error  Unsafe assignment of an error typed value         @typescript-eslint/no-unsafe-assignment
+  61:15  error  Unsafe call of a type that could not be resolved  @typescript-eslint/no-unsafe-call
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api.ts
+  105:13  error  Invalid type "any" of template literal expression                                           @typescript-eslint/restrict-template-expressions
+  105:13  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  123:43  error  Invalid type "any" of template literal expression                                           @typescript-eslint/restrict-template-expressions
+  123:43  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  451:62  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  451:62  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  464:7   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  464:13  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  493:38  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  493:38  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  549:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  549:17  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  551:9   error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  554:9   error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  563:48  error  Unsafe argument of type error typed assigned to a parameter of type `boolean`               @typescript-eslint/no-unsafe-argument
+  563:48  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  578:60  error  Invalid type "any" of template literal expression                                           @typescript-eslint/restrict-template-expressions
+  578:60  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/boolean-is-prefix.ts
+   60:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+   60:12  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+   82:36  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+   82:36  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  114:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  114:11  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/callback-signal-last.ts
+  11:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  11:17  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  11:22  error  Unsafe member access .signals on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+  11:48  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  11:55  error  Unsafe member access .last on an `any` value                                                @typescript-eslint/no-unsafe-member-access
+  12:12  error  Unsafe member access .shape on a type that cannot be resolved                               @typescript-eslint/no-unsafe-member-access
+  13:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  16:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  17:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  18:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  19:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  20:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  21:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  22:40  error  Unsafe argument of type error typed assigned to a parameter of type `string`                @typescript-eslint/no-unsafe-argument
+  22:46  error  Unsafe member access .name on a type that cannot be resolved                                @typescript-eslint/no-unsafe-member-access
+  29:19  error  Unsafe return of a value of type error                                                      @typescript-eslint/no-unsafe-return
+  29:19  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  29:19  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  29:45  error  Unsafe member access .flatMap on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/casing.ts
+  12:9   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  15:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  16:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  17:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  18:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  19:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  20:5   error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  28:32  error  Unsafe argument of type error typed assigned to a parameter of type `string`  @typescript-eslint/no-unsafe-argument
+  28:38  error  Unsafe member access .name on a type that cannot be resolved                  @typescript-eslint/no-unsafe-member-access
+  29:3   error  Unsafe return of a value of type error                                        @typescript-eslint/no-unsafe-return
+  29:10  error  Unsafe call of a type that could not be resolved                              @typescript-eslint/no-unsafe-call
+  29:10  error  Unsafe call of a type that could not be resolved                              @typescript-eslint/no-unsafe-call
+  29:39  error  Unsafe member access .flatMap on a type that cannot be resolved               @typescript-eslint/no-unsafe-member-access
+  30:11  error  Unsafe assignment of an error typed value                                     @typescript-eslint/no-unsafe-assignment
+  30:17  error  Unsafe call of a type that could not be resolved                              @typescript-eslint/no-unsafe-call
+  30:33  error  Unsafe member access .written on an `any` value                               @typescript-eslint/no-unsafe-member-access
+  30:48  error  Unsafe member access .casing on an `any` value                                @typescript-eslint/no-unsafe-member-access
+  31:55  error  Unsafe argument of type error typed assigned to a parameter of type `string`  @typescript-eslint/no-unsafe-argument
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/mirrors-tag.ts
+  96:5   error  Unsafe assignment of an error typed value         @typescript-eslint/no-unsafe-assignment
+  96:11  error  Unsafe call of a type that could not be resolved  @typescript-eslint/no-unsafe-call
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/no-date-object.ts
+   68:5   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+   68:11  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  104:9   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  104:18  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  117:7   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  117:16  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  156:55  error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  156:64  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  166:5   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  166:24  error  Unsafe member access .packageName on a type that cannot be resolved                                         @typescript-eslint/no-unsafe-member-access
+  167:5   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  167:20  error  Unsafe member access .subpath on a type that cannot be resolved                                             @typescript-eslint/no-unsafe-member-access
+  168:5   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  168:26  error  Unsafe member access .name on a type that cannot be resolved                                                @typescript-eslint/no-unsafe-member-access
+  170:9   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  170:32  error  Unsafe member access .target on a type that cannot be resolved                                              @typescript-eslint/no-unsafe-member-access
+  170:68  error  Unsafe member access .target on a type that cannot be resolved                                              @typescript-eslint/no-unsafe-member-access
+  172:15  error  Unsafe member access .target on a type that cannot be resolved                                              @typescript-eslint/no-unsafe-member-access
+  177:11  error  Unsafe argument of type error typed assigned to a parameter of type `string`                                @typescript-eslint/no-unsafe-argument
+  177:20  error  Unsafe member access .name on a type that cannot be resolved                                                @typescript-eslint/no-unsafe-member-access
+  178:35  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                                @typescript-eslint/no-unsafe-argument
+  178:44  error  Unsafe member access .target on a type that cannot be resolved                                              @typescript-eslint/no-unsafe-member-access
+  179:11  error  Unsafe argument of type error typed assigned to a parameter of type `Declaration | undefined`               @typescript-eslint/no-unsafe-argument
+  181:9   error  Unsafe assignment of an error typed value                                                                   @typescript-eslint/no-unsafe-assignment
+  181:19  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  181:19  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  181:48  error  Unsafe member access .flatMap on a type that cannot be resolved                                             @typescript-eslint/no-unsafe-member-access
+  185:10  error  Invalid type "any" of template literal expression                                                           @typescript-eslint/restrict-template-expressions
+  185:19  error  Unsafe member access .name on a type that cannot be resolved                                                @typescript-eslint/no-unsafe-member-access
+  185:27  error  Invalid type "any" of template literal expression                                                           @typescript-eslint/restrict-template-expressions
+  185:34  error  Unsafe member access .member on an `any` value                                                              @typescript-eslint/no-unsafe-member-access
+  186:31  error  Unsafe argument of type `any` assigned to a parameter of type `Symbol`                                      @typescript-eslint/no-unsafe-argument
+  186:38  error  Unsafe member access .symbol on an `any` value                                                              @typescript-eslint/no-unsafe-member-access
+  187:7   error  Unsafe argument of type `any` assigned to a parameter of type `Declaration`                                 @typescript-eslint/no-unsafe-argument
+  187:14  error  Unsafe member access .declaration on an `any` value                                                         @typescript-eslint/no-unsafe-member-access
+  190:3   error  Unsafe return of a value of type `any[]`                                                                    @typescript-eslint/no-unsafe-return
+  190:22  error  Unsafe spread of an error typed value in an array                                                           @typescript-eslint/no-unsafe-assignment
+  194:3   error  Unsafe return of a value of type error                                                                      @typescript-eslint/no-unsafe-return
+  194:10  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  194:10  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  194:55  error  Unsafe member access .flatMap on a type that cannot be resolved                                             @typescript-eslint/no-unsafe-member-access
+  201:23  error  Unsafe argument of type error typed assigned to a parameter of type `Iterable<Symbol> | null | undefined`   @typescript-eslint/no-unsafe-argument
+  201:23  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  201:23  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  201:40  error  Unsafe member access .map on a type that cannot be resolved                                                 @typescript-eslint/no-unsafe-member-access
+  201:54  error  Unsafe return of a value of type `any`                                                                      @typescript-eslint/no-unsafe-return
+  201:59  error  Unsafe member access .target on an `any` value                                                              @typescript-eslint/no-unsafe-member-access
+  237:38  error  Unexpected any value in array predicate return type. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  238:7   error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  315:8   error  Unexpected any value in conditional. An explicit comparison or type conversion is required                  @typescript-eslint/strict-boolean-expressions
+  315:8   error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  316:8   error  Unexpected any value in conditional. An explicit comparison or type conversion is required                  @typescript-eslint/strict-boolean-expressions
+  316:8   error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+  353:37  error  Unexpected any value in conditional. An explicit comparison or type conversion is required                  @typescript-eslint/strict-boolean-expressions
+  353:37  error  Unsafe call of a type that could not be resolved                                                            @typescript-eslint/no-unsafe-call
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/no-duplicate-concept.ts
+  44:30  error  Unsafe argument of type error typed assigned to a parameter of type `string`              @typescript-eslint/no-unsafe-argument
+  44:30  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  55:9   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  55:32  error  Unsafe member access .written on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  56:16  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  57:9   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  57:18  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  57:30  error  Unsafe member access .getSourceFile on a type that cannot be resolved                     @typescript-eslint/no-unsafe-member-access
+  58:9   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  58:41  error  Unsafe argument of type error typed assigned to a parameter of type `string`              @typescript-eslint/no-unsafe-argument
+  58:47  error  Unsafe member access .file on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  58:62  error  Unsafe member access .packageName on a type that cannot be resolved                       @typescript-eslint/no-unsafe-member-access
+  61:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  62:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  63:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  63:22  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  64:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  64:13  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  64:43  error  Unsafe member access .fileName on a type that cannot be resolved                          @typescript-eslint/no-unsafe-member-access
+  65:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  65:13  error  Invalid operand for a '+' operation. Operands must each be a number or string. Got `any`  @typescript-eslint/restrict-plus-operands
+  65:13  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  65:20  error  Unsafe member access .getLineAndCharacterOfPosition on a type that cannot be resolved     @typescript-eslint/no-unsafe-member-access
+  65:50  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  65:62  error  Unsafe member access .getStart on a type that cannot be resolved                          @typescript-eslint/no-unsafe-member-access
+  65:80  error  Unsafe member access .line on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  66:7   error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  66:24  error  Unsafe member access .target on a type that cannot be resolved                            @typescript-eslint/no-unsafe-member-access
+  67:54  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`              @typescript-eslint/no-unsafe-argument
+  67:63  error  Unsafe member access .target on a type that cannot be resolved                            @typescript-eslint/no-unsafe-member-access
+  80:3   error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+  80:10  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  80:10  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  80:10  error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+  81:6   error  Unsafe member access .flatMap on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  82:6   error  Unsafe member access .toSorted on a type that cannot be resolved                          @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/no-negative-option.ts
+  100:79  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  100:79  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  147:79  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  147:79  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  153:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  153:16  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  155:31  error  Invalid type "any" of template literal expression                                           @typescript-eslint/restrict-template-expressions
+  155:63  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/signal-in-options.ts
+  22:12  error  Unsafe member access .shape on a type that cannot be resolved           @typescript-eslint/no-unsafe-member-access
+  25:36  error  Unsafe member access .packageName on a type that cannot be resolved     @typescript-eslint/no-unsafe-member-access
+  26:32  error  Unsafe member access .subpath on a type that cannot be resolved         @typescript-eslint/no-unsafe-member-access
+  27:35  error  Unsafe member access .exportName on a type that cannot be resolved      @typescript-eslint/no-unsafe-member-access
+  28:35  error  Unsafe member access .name on a type that cannot be resolved            @typescript-eslint/no-unsafe-member-access
+  29:32  error  Unsafe member access .index on a type that cannot be resolved           @typescript-eslint/no-unsafe-member-access
+  34:3   error  Unsafe return of a value of type error                                  @typescript-eslint/no-unsafe-return
+  34:15  error  Unsafe member access .shape on a type that cannot be resolved           @typescript-eslint/no-unsafe-member-access
+  34:46  error  Unsafe member access .optional on a type that cannot be resolved        @typescript-eslint/no-unsafe-member-access
+  38:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  39:3   error  Unsafe return of a value of type error                                  @typescript-eslint/no-unsafe-return
+  39:10  error  Unsafe call of a type that could not be resolved                        @typescript-eslint/no-unsafe-call
+  39:10  error  Unsafe call of a type that could not be resolved                        @typescript-eslint/no-unsafe-call
+  39:15  error  Unsafe member access .signals on a type that cannot be resolved         @typescript-eslint/no-unsafe-member-access
+  41:6   error  Unsafe member access .map on a type that cannot be resolved             @typescript-eslint/no-unsafe-member-access
+  44:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  45:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  46:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  47:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  48:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  49:9   error  Unsafe assignment of an error typed value                               @typescript-eslint/no-unsafe-assignment
+  50:41  error  Unsafe argument of type `any` assigned to a parameter of type `string`  @typescript-eslint/no-unsafe-argument
+  50:48  error  Unsafe member access .name on an `any` value                            @typescript-eslint/no-unsafe-member-access
+  58:19  error  Unsafe return of a value of type error                                  @typescript-eslint/no-unsafe-return
+  58:19  error  Unsafe call of a type that could not be resolved                        @typescript-eslint/no-unsafe-call
+  58:19  error  Unsafe call of a type that could not be resolved                        @typescript-eslint/no-unsafe-call
+  58:45  error  Unsafe member access .flatMap on a type that cannot be resolved         @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/lint-api/sync-twin-naming.ts
+   69:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+   69:11  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  195:41  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  195:41  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  196:12  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  196:12  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  235:10  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  235:10  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  235:57  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  235:57  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  244:3   error  Unsafe return of a value of type error                                                      @typescript-eslint/no-unsafe-return
+  244:10  error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  244:27  error  Unsafe member access .flags on a type that cannot be resolved                               @typescript-eslint/no-unsafe-member-access
+  250:26  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                @typescript-eslint/no-unsafe-argument
+  250:58  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  250:76  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  250:82  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  256:43  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  257:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  257:19  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  257:19  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  257:48  error  Unsafe member access .flatMap on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+  258:11  error  Unsafe assignment of an `any` value                                                         @typescript-eslint/no-unsafe-assignment
+  259:21  error  Unsafe assignment of an `any` value                                                         @typescript-eslint/no-unsafe-assignment
+  259:35  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  260:48  error  Unsafe assignment of an `any` value                                                         @typescript-eslint/no-unsafe-assignment
+  261:42  error  Unsafe argument of type `any` assigned to a parameter of type `Symbol`                      @typescript-eslint/no-unsafe-argument
+  261:49  error  Unsafe member access .symbol on an `any` value                                              @typescript-eslint/no-unsafe-member-access
+  261:57  error  Unsafe argument of type `any` assigned to a parameter of type `Declaration`                 @typescript-eslint/no-unsafe-argument
+  261:64  error  Unsafe member access .declaration on an `any` value                                         @typescript-eslint/no-unsafe-member-access
+  263:3   error  Unsafe return of a value of type `any[]`                                                    @typescript-eslint/no-unsafe-return
+  263:45  error  Unsafe spread of an error typed value in an array                                           @typescript-eslint/no-unsafe-assignment
+  267:3   error  Unsafe return of a value of type error                                                      @typescript-eslint/no-unsafe-return
+  267:10  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  267:10  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  267:55  error  Unsafe member access .map on a type that cannot be resolved                                 @typescript-eslint/no-unsafe-member-access
+  267:85  error  Unsafe return of a value of type `any`                                                      @typescript-eslint/no-unsafe-return
+  268:5   error  Unsafe assignment of an `any` value                                                         @typescript-eslint/no-unsafe-assignment
+  268:24  error  Unsafe member access .packageName on an `any` value                                         @typescript-eslint/no-unsafe-member-access
+  269:5   error  Unsafe assignment of an `any` value                                                         @typescript-eslint/no-unsafe-assignment
+  269:20  error  Unsafe member access .subpath on an `any` value                                             @typescript-eslint/no-unsafe-member-access
+  292:45  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                @typescript-eslint/no-unsafe-argument
+  293:30  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                @typescript-eslint/no-unsafe-argument
+
+<clone>/.worktrees/red-2170/tools/scripts/llms.ts
+  265:59  error  Unsafe member access .flags on a type that cannot be resolved                               @typescript-eslint/no-unsafe-member-access
+  266:7   error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  267:7   error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  268:7   error  Unexpected any value in conditional. An explicit comparison or type conversion is required  @typescript-eslint/strict-boolean-expressions
+  281:9   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  283:18  error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  283:58  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                @typescript-eslint/no-unsafe-argument
+  285:40  error  Unsafe argument of type error typed assigned to a parameter of type `Symbol`                @typescript-eslint/no-unsafe-argument
+  292:5   error  Unsafe assignment of an error typed value                                                   @typescript-eslint/no-unsafe-assignment
+  292:14  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  292:14  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  292:14  error  Unsafe call of a type that could not be resolved                                            @typescript-eslint/no-unsafe-call
+  293:8   error  Unsafe member access .map on a type that cannot be resolved                                 @typescript-eslint/no-unsafe-member-access
+  294:8   error  Unsafe member access .toSorted on a type that cannot be resolved                            @typescript-eslint/no-unsafe-member-access
+  294:46  error  Unsafe argument of type `any` assigned to a parameter of type `string`                      @typescript-eslint/no-unsafe-argument
+  294:51  error  Unsafe member access .name on an `any` value                                                @typescript-eslint/no-unsafe-member-access
+  294:57  error  Unsafe argument of type `any` assigned to a parameter of type `string`                      @typescript-eslint/no-unsafe-argument
+  294:63  error  Unsafe member access .name on an `any` value                                                @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/runtime-entries.ts
+  49:16  warning  Function name `readJson` must not match the RegExp: /(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)/u  @typescript-eslint/naming-convention
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-bytes-are-uint8array.spec.ts
+  243:13  error  Unsafe assignment of an error typed value                                                @typescript-eslint/no-unsafe-assignment
+  243:21  error  Unsafe call of a type that could not be resolved                                         @typescript-eslint/no-unsafe-call
+  244:20  error  Unsafe member access .length on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  245:26  error  Unsafe argument of type error typed assigned to a parameter of type `readonly string[]`  @typescript-eslint/no-unsafe-argument
+  252:31  error  Unsafe member access .id on a type that cannot be resolved                               @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-callback-signal-last.spec.ts
+   28:3   error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+   28:3   error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+   92:24  error  Unsafe member access .shape on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+   92:53  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+   94:37  error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+   94:42  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  117:13  error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  117:61  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  118:19  error  Unsafe member access .shape on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+  119:19  error  Unsafe argument of type error typed assigned to a parameter of type `readonly unknown[]`  @typescript-eslint/no-unsafe-argument
+  119:24  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  144:24  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  144:57  error  Unsafe member access .shape on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+  146:40  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-casing-scope.spec.ts
+  233:13  error  Unsafe assignment of an error typed value                       @typescript-eslint/no-unsafe-assignment
+  233:23  error  Unsafe call of a type that could not be resolved                @typescript-eslint/no-unsafe-call
+  233:23  error  Unsafe call of a type that could not be resolved                @typescript-eslint/no-unsafe-call
+  233:71  error  Unsafe member access .filter on a type that cannot be resolved  @typescript-eslint/no-unsafe-member-access
+  234:26  error  Unsafe member access .name on an `any` value                    @typescript-eslint/no-unsafe-member-access
+  236:14  error  Unsafe call of a type that could not be resolved                @typescript-eslint/no-unsafe-call
+  236:22  error  Unsafe member access .map on a type that cannot be resolved     @typescript-eslint/no-unsafe-member-access
+  236:37  error  Unsafe return of a value of type `any`                          @typescript-eslint/no-unsafe-return
+  236:43  error  Unsafe member access .exportName on an `any` value              @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-factory-naming.spec.ts
+  162:28  error  Unsafe member access .id on a type that cannot be resolved  @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-members.spec.ts
+  15:9   error  Unsafe assignment of an error typed value                         @typescript-eslint/no-unsafe-assignment
+  15:17  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  15:17  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  15:62  error  Unsafe member access .filter on a type that cannot be resolved    @typescript-eslint/no-unsafe-member-access
+  16:32  error  Unsafe member access .name on an `any` value                      @typescript-eslint/no-unsafe-member-access
+  19:3   error  Unsafe return of a value of type error                            @typescript-eslint/no-unsafe-return
+  19:10  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  19:10  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  19:10  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  20:6   error  Unsafe member access .flatMap on a type that cannot be resolved   @typescript-eslint/no-unsafe-member-access
+  20:32  error  Unsafe return of a value of type error                            @typescript-eslint/no-unsafe-return
+  20:32  error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  21:6   error  Unsafe member access .map on a type that cannot be resolved       @typescript-eslint/no-unsafe-member-access
+  21:26  error  Unsafe return of a value of type `any`                            @typescript-eslint/no-unsafe-return
+  22:6   error  Unsafe member access .toSorted on a type that cannot be resolved  @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-no-enum.spec.ts
+   56:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+   78:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  109:26  error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  122:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  152:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  180:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  196:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  213:9   error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  240:32  error  Unsafe argument of type error typed assigned to a parameter of type `ApiRule`  @typescript-eslint/no-unsafe-argument
+  256:19  error  Unsafe member access .id on a type that cannot be resolved                     @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/lint-api-signal-in-options.spec.ts
+   34:3   error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+   34:3   error  Unsafe call of a type that could not be resolved                                          @typescript-eslint/no-unsafe-call
+   60:54  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+   60:76  error  Unsafe member access .shape on a type that cannot be resolved                             @typescript-eslint/no-unsafe-member-access
+  100:63  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  110:19  error  Unsafe argument of type error typed assigned to a parameter of type `readonly unknown[]`  @typescript-eslint/no-unsafe-argument
+  110:69  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  143:65  error  Unsafe member access .file on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  144:58  error  Unsafe member access .subpath on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  238:60  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  240:51  error  Invalid type "SignatureSite" of template literal expression                               @typescript-eslint/restrict-template-expressions
+  240:63  error  Invalid type "SignatureSite" of template literal expression                               @typescript-eslint/restrict-template-expressions
+  248:21  error  Unsafe member access .subpath on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  249:21  error  Unsafe member access .packageName on a type that cannot be resolved                       @typescript-eslint/no-unsafe-member-access
+  284:13  error  Unsafe assignment of an error typed value                                                 @typescript-eslint/no-unsafe-assignment
+  285:19  error  Unsafe argument of type error typed assigned to a parameter of type `readonly unknown[]`  @typescript-eslint/no-unsafe-argument
+  285:24  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+  333:45  error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+  333:50  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  353:49  error  Unsafe return of a value of type error                                                    @typescript-eslint/no-unsafe-return
+  353:54  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  365:49  error  Unsafe member access .name on a type that cannot be resolved                              @typescript-eslint/no-unsafe-member-access
+  366:45  error  Unsafe argument of type error typed assigned to a parameter of type `readonly unknown[]`  @typescript-eslint/no-unsafe-argument
+  366:50  error  Unsafe member access .signals on a type that cannot be resolved                           @typescript-eslint/no-unsafe-member-access
+
+<clone>/.worktrees/red-2170/tools/scripts/test/support/lint-api-casing.ts
+  23:3   error  Unsafe return of a value of type error                            @typescript-eslint/no-unsafe-return
+  23:3   error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  23:3   error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  23:3   error  Unsafe call of a type that could not be resolved                  @typescript-eslint/no-unsafe-call
+  24:6   error  Unsafe member access .map on a type that cannot be resolved       @typescript-eslint/no-unsafe-member-access
+  24:21  error  Unsafe return of a value of type `any`                            @typescript-eslint/no-unsafe-return
+  24:27  error  Unsafe member access .name on an `any` value                      @typescript-eslint/no-unsafe-member-access
+  25:6   error  Unsafe member access .toSorted on a type that cannot be resolved  @typescript-eslint/no-unsafe-member-access
+
+✖ 340 problems (338 errors, 2 warnings)
+
+Warning: command "eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts" exited with non-zero status code
+
+
+ NX   Running targets lint, typecheck, build for 87 projects and 1 task they depend on failed
+
+Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:
+
+- tools-behaviour-coverage:typecheck
+- tools:typecheck
+
+Failed tasks:
+
+- tools-repo-checks:typecheck
+- tools-lint-api:lint
+- tools-lint-api:typecheck
+- tools:lint
+
+Output of 184 successful tasks were not shown. Run with --verbose or --output-style=static to see it.
+
+  Run duration:      3m 28s
+  Cache:             6/184 hit (3%)
+  Critical path:     56.3s (1 task)
+  Recoverable time:  2m 31s (73% of the run)
+
+  Recommendation: Increase parallelism to recover up to 2m 31s → https://nx.dev/docs/concepts/ci-concepts/parallelization-distribution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=parallelization.

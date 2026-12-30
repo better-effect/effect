@@ -1,0 +1,74 @@
+
+ NX   Running targets format-check, changed-lint for project tools:
+
+- tools
+
+
+
+> nx run tools:format-check
+
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 136ms on 7169 files using 28 threads.
+
+> nx run tools:changed-lint
+
+> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main
+
+packages/tools/lint-api/src/airlocks/lint-api-typescript.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/airlocks/lint-api-typescript.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/index.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/index.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-casing-names.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-casing-names.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-casing-spelling.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-casing-spelling.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-cause.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-cause.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-entries.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-entries.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-exports.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-exports.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-members.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-members.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-model.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-model.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-no-bare-unknown.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-no-bare-unknown.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-no-enum.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-no-enum.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-order.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-order.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-signals-sites.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-signals-sites.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-signals.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-signals.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-signatures.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-signatures.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api-symbols.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api-symbols.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/boolean-is-prefix.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/boolean-is-prefix.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/bytes-are-uint8array.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/bytes-generic-forms.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/bytes-walk.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/bytes-walk.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/callback-signal-last.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/callback-signal-last.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/casing.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/casing.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/factory-naming.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/factory-naming.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/mirrors-tag.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/mirrors-tag.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/no-date-object.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/no-date-object.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/no-negative-option.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/no-negative-option.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/signal-in-options.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/signal-in-options.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/lint-api/sync-twin-naming.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/lint-api/sync-twin-naming.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+packages/tools/lint-api/src/main.ts:0:0 parse Parsing error: <clone>/.worktrees/red-2170/packages/tools/lint-api/src/main.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject.
+tools/scripts/test/lint-api-roots.spec.ts:32:15 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/test/lint-api-roots.spec.ts:32:24 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+tools/scripts/test/lint-api-roots.spec.ts:33:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+tools/scripts/test/lint-api-roots.spec.ts:34:15 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/test/lint-api-roots.spec.ts:34:30 @typescript-eslint/no-unsafe-member-access Unsafe member access .kind on a type that cannot be resolved.
+tools/scripts/test/lint-api-roots.spec.ts:34:58 @typescript-eslint/no-unsafe-member-access Unsafe member access .error on a type that cannot be resolved.
+tools/scripts/test/lint-api-roots.spec.ts:35:23 @typescript-eslint/no-unsafe-member-access Unsafe member access .name on a type that cannot be resolved.
+tools/scripts/test/lint-api-roots.spec.ts:36:57 @typescript-eslint/no-unsafe-member-access Unsafe member access .message on a type that cannot be resolved.
+tools/scripts/test/support/lint-api-sources.ts:4:14 @typescript-eslint/no-unsafe-assignment Unsafe assignment of an error typed value.
+tools/scripts/test/support/lint-api-sources.ts:4:41 @typescript-eslint/no-unsafe-call Unsafe call of a type that could not be resolved.
+changed-lint: 32 files, 40 findings
+Warning: command "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main" exited with non-zero status code
+
+
+ NX   Running targets format-check, changed-lint for project tools failed
+
+Failed tasks:
+
+- tools:changed-lint
+
+  Run duration:      3.6s
+  Cache:             0/1 hit (0%)
+  Critical path:     3.6s (1 task)
+  Recoverable time:  <1ms
