@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-11@20261230T030520Z",
+  "outcome": "handed-off",
+  "releaseReason": "waiting",
+  "step": "implement-a-change",
+  "summary": "Files record 7 of #2812 with copies of the G31-G37 group comments and posts group table batch 62. G02, G11 and G19 stay open; next is the rest of G19, then G02.",
+  "verification": "inputs/test-report-r1.md: the copy check on origin/main e21e88f04 with the patch exited 0, 8 tests, 0 failed (one size and count case, seven copies equal to their comments). inputs/search-1.json shows records 1-6, so this is record 7. No repository file changes.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "record-7",
+      "title": "Research record 7 of #2812: G31, G32, G33, G34, G35, G36, G37",
+      "bodyFile": "bodies/record-7.md",
+      "labels": ["scope:tools", "priority:P2"],
+      "parent": 2812
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/table-62.md"
+    }
+  ],
+  "trace": {
+    "read": [],
+    "offPath": []
+  }
+}
