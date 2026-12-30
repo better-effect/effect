@@ -77,7 +77,7 @@ export const noLeakedSecretRule: YagniRule = Object.freeze(
             if (entry.pkg === 'config' && entry.name === 'reveal') locals.add(local);
           }
           revealLocals = locals;
-          const tagged = taggedClassNames(program, names, namespaces);
+          const tagged = taggedClassNames(context, program, { names, namespaces });
           const loggerMethods = new Set([...LOGGER_METHODS, ...options.sinks]);
           sink = { names, namespaces, taggedClassNames: tagged, loggerMethods };
         },

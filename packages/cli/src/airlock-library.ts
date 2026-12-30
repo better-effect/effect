@@ -55,9 +55,8 @@ function hasImport(file: string, text: string, name: string): boolean {
 const addDependency = (path: string, name: string, spec: string, ports: Ports): Op<boolean> =>
   op('addAirlockDependency')(async (ctx): Promise<boolean> => {
     const absolute = join(path, 'package.json');
-    const read = await attempt(async () => await ports.fs.readText(absolute));
-    if (read.kind !== 'ok') return false;
-    const parsed = settleSync((): unknown => JSON.parse(read.value));
+    const text = await ports.fs.readText(absolute);
+    const parsed = settleSync((): unknown => JSON.parse(text));
     if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return false;
     const manifest = parsed.value;
     if (skipConsumer(manifest, name)) return false;
@@ -66,12 +65,12 @@ const addDependency = (path: string, name: string, spec: string, ports: Ports): 
       changes: [{ name, field: 'dependencies', action: 'added', spec }],
       install: false,
     };
-    if ((await ports.fs.readText(absolute)) !== read.value) {
+    if ((await ports.fs.readText(absolute)) !== text) {
       return panic(
         new LibraryChangedError({ message: `Manifest changed during generation: ${absolute}` }),
       );
     }
-    await ctx.use(writeManifest(absolute, read.value, manifest, plan, ports));
+    await ctx.use(writeManifest(absolute, text, manifest, plan, ports));
     return true;
   });
 
@@ -86,6 +85,12 @@ function skipConsumer(manifest: Readonly<Record<string, unknown>>, name: string)
 
 class LibraryChangedError extends NamedError('LibraryChangedError')<{ readonly message: string }> {}
 
+function expectsNoManifest(
+  placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
+): boolean {
+  return placement.isLinked && placement.packages.every((item) => item.folder !== placement.folder);
+}
+
 const libraryManifestPath = (
   project: ProjectInfo,
   placement: Extract<AirlockPlacement, { readonly kind: 'library' }>,
@@ -96,7 +101,7 @@ const libraryManifestPath = (
     const result = await ctx.use(
       createGenerated(project.cwd, file, libraryManifest(placement.name), ports),
     );
-    if (result === 'collision') {
+    if (result === 'collision' || (result === 'present' && expectsNoManifest(placement))) {
       return panic(
         new LibraryChangedError({ message: `Library appeared during generation: ${file}` }),
       );
@@ -141,26 +146,65 @@ const importerOwners = (
     return [...owners].toSorted();
   });
 
+interface LibraryDependency {
+  readonly name: string;
+  readonly spec: string;
+}
+
+interface Consumers {
+  readonly owners: readonly string[];
+  readonly apps: ReadonlySet<string>;
+}
+
 const consumerDependencies = (
   project: ProjectInfo,
-  owners: readonly string[],
-  name: string,
-  spec: string,
+  { owners, apps }: Consumers,
+  { name, spec }: LibraryDependency,
   ports: Ports,
-): Op<readonly string[]> =>
-  op('consumerDependencies')(async (ctx): Promise<readonly string[]> => {
-    const changed: string[] = [];
+  into: string[],
+): Op<void> =>
+  op('consumerDependencies')(async (ctx): Promise<void> => {
     for (const owner of owners) {
       const root = owner === '';
       const path = root ? project.cwd : join(project.cwd, owner);
-      if (!(await ports.fs.exists(join(path, 'package.json')))) continue;
+      if (!apps.has(owner) && !(await ports.fs.exists(join(path, 'package.json')))) continue;
       const manifestFile = root ? 'package.json' : `${owner}/package.json`;
       await ctx.use(assertDestination(project.cwd, manifestFile, ports));
       if (await ctx.use(addDependency(path, name, spec, ports))) {
-        changed.push(manifestFile);
+        into.push(manifestFile);
       }
     }
-    return changed;
+  });
+
+interface AirlockFiles {
+  readonly generated: readonly GeneratedFile[];
+  readonly changedFiles: readonly string[];
+}
+
+export const linkAirlockLibrary = (
+  project: ProjectInfo,
+  placement: AirlockPlacement,
+  { generated, changedFiles }: AirlockFiles,
+  ports: Ports,
+  into: string[],
+): Op<void> =>
+  op('linkAirlockLibrary')(async (ctx): Promise<void> => {
+    if (placement.kind !== 'library') return;
+    const manifest = await ctx.use(libraryManifestPath(project, placement, ports));
+    if (manifest !== undefined) into.push(manifest);
+    if (!placement.isLinked || placement.name === undefined) return;
+    const rootManifest = await ctx.use(rootManifestOf(project, ports));
+    const spec = managerSpec(await packageManager(project, rootManifest, ports));
+    const files = new Set(changedFiles);
+    for (const file of generated) {
+      if (file.module.startsWith('src/migrated/')) files.add(file.path);
+    }
+    const owners = await ctx.use(importerOwners(project, placement, [...files], ports));
+    const dependency = { name: placement.name, spec };
+    const apps = new Set(
+      placement.packages.filter((item) => item.isApp).map((item) => item.folder),
+    );
+    await ctx.use(consumerDependencies(project, { owners, apps }, dependency, ports, into));
   });
 
 export const ensureAirlockLibrary = (
@@ -172,19 +216,8 @@ export const ensureAirlockLibrary = (
   op('ensureAirlockLibrary')(async (ctx): Promise<readonly string[]> => {
     if (!moduleOf(generated)) return [];
     const placement = await ctx.use(airlockPlacementOf(project, ports));
-    if (placement.kind !== 'library') return [];
-    const manifest = await ctx.use(libraryManifestPath(project, placement, ports));
-    const changed = manifest === undefined ? [] : [manifest];
-    if (!placement.isLinked || placement.name === undefined) return changed;
-    const rootManifest = await ctx.use(rootManifestOf(project, ports));
-    const spec = managerSpec(await packageManager(project, rootManifest, ports));
-    const files = new Set(changedFiles);
-    for (const file of generated) {
-      if (file.module.startsWith('src/migrated/')) files.add(file.path);
-    }
-    const owners = await ctx.use(importerOwners(project, placement, [...files], ports));
-    changed.push(
-      ...(await ctx.use(consumerDependencies(project, owners, placement.name, spec, ports))),
-    );
+    const changed: string[] = [];
+    const files = { generated, changedFiles };
+    await ctx.use(linkAirlockLibrary(project, placement, files, ports, changed));
     return changed.toSorted();
   });

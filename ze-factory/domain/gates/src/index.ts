@@ -1,6 +1,6 @@
 export { gateEnv, gatesLeftOut } from './gate-parse.ts';
 export { CACHED_GATES, MODULES_FILE, foundPass, modulesHashOf, withPass } from './gate-pass.ts';
-export { digestOf, indexedTree } from './gate-inputs.ts';
+export { digestOf, entriesOf, indexedTree } from './gate-inputs.ts';
 export type { TreeEntry } from './gate-inputs.ts';
 export type { GatePass, PassKey } from './gate-pass.ts';
 export { MAX_FAILED_RUNS, memoryPassStore } from './gate-pass-memory.ts';

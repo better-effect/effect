@@ -45,6 +45,7 @@ import { noFloatingOpRule } from './no-floating-op.ts';
 import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
+import { noGenericAirlockRule } from './no-generic-airlock.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
 import { noHandRolledCacheRule } from './no-hand-rolled-cache.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
@@ -55,6 +56,7 @@ import { noIoOutsideOpRule } from './no-io-outside-op.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
+import { noManualCauseRule } from './no-manual-cause.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noMixedBreakersRule } from './no-mixed-breakers.ts';
 import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
@@ -72,6 +74,7 @@ import { noRepoPathsRule } from './no-repo-paths.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
+import { noSettledAsCatchRule } from './no-settled-as-catch.ts';
 import { airlockAtEdgesRule } from './airlock-at-edges.ts';
 import { airlockNeedsLibraryCallRule } from './airlock-needs-library-call.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
@@ -152,6 +155,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-foreign-fail': noForeignFailRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
+  'no-generic-airlock': noGenericAirlockRule,
   'no-generic-error': noGenericErrorRule,
   'no-hand-rolled-cache': noHandRolledCacheRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
@@ -162,6 +166,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
+  'no-manual-cause': noManualCauseRule,
   'no-manual-release': noManualReleaseRule,
   'no-mixed-breakers': noMixedBreakersRule,
   'no-mixed-rate-limiters': noMixedRateLimitersRule,
@@ -179,6 +184,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
+  'no-settled-as-catch': noSettledAsCatchRule,
   'airlock-at-edges': airlockAtEdgesRule,
   'airlock-needs-library-call': airlockNeedsLibraryCallRule,
   'no-shared-op-state': noSharedOpStateRule,

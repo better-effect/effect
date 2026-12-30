@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-manual-cause': {
+    manualCause: [
+      'This code reads the cause of `{{result}}` by hand, so a new failed `Result` kind can be missed',
+      'call `causeOf({{result}})` from `@better-effect/core`',
+    ],
+  },
   'no-foreign-fail': {
     foreignFail: [
       "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
@@ -367,6 +373,12 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ioOutsideOp: [
       'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
       "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
+    ],
+  },
+  'no-generic-airlock': {
+    genericAirlock: [
+      'The exported function `{{fn}}` runs its parameter `{{callback}}` through an airlock, so the library call stays in the caller and the border checks nothing',
+      'wrap the library call itself in the airlock; use `settleSync` / `settle` in a caller that must run any callback',
     ],
   },
   'no-unwrap-as-throw': {

@@ -2,11 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { globSync } from 'node:fs';
 import path from 'node:path';
 import { GENERATED_NAMES, MAPPING } from '@better-effect/lint/internal';
+import { docSampleSettingsOf } from '@better-effect/tools-doc-samples/settings';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { pathExists, readText } from '../../../kernel/test/support/files.ts';
-import { fencedBlocks } from '../../../../tools/scripts/doc-sample-blocks.ts';
-import { SAMPLE_PAGE_GLOBS } from '../../../../tools/scripts/doc-sample-model.ts';
+import { fencedBlocks } from '../../doc-samples/test/support/doc-sample-guide.ts';
 import { flagValues, nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
 
 interface TaskRow {
@@ -19,6 +19,7 @@ interface TaskRow {
 const GUIDE_FOLDER = 'docs/agent-guide';
 const GUIDE_PATH = path.join(REPOSITORY_ROOT, GUIDE_FOLDER, 'agent-guide.md');
 const BANNED_WORDS = 'packages/tools/banned-words';
+const SETTINGS_FILE = 'tools/config/doc-samples/doc-samples.json';
 const SCOPE = '@better-effect/';
 const TASK_HEADERS: readonly string[] = ['Task', 'Function', 'Package', 'Example'];
 const NAME_HEADERS: readonly string[] = ['Effect', 'better-effect', 'Note'];
@@ -400,7 +401,9 @@ describe('the agent guide', () => {
   });
 
   it('[AGD-08] [regression] the sample gate reads each guide, package and recipe page', () => {
-    const read = new Set(pagesOf(SAMPLE_PAGE_GLOBS));
+    const run = docSampleSettingsOf(SETTINGS_FILE, REPOSITORY_ROOT)?.run;
+    expect(run).toBeDefined();
+    const read = new Set(pagesOf(run?.pages ?? []));
     for (const glob of REQUIRED_GLOBS) {
       const pages = pagesOf([glob]);
       expect(pages, glob).not.toStrictEqual([]);

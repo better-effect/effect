@@ -16,11 +16,14 @@ interface Gate {
 }
 
 function gate(): Gate {
-  let release: () => void = () => undefined;
-  const open = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { entered: [], release, open };
+  const { promise: open, resolve } = Promise.withResolvers<undefined>();
+  return {
+    entered: [],
+    release: () => {
+      resolve(undefined);
+    },
+    open,
+  };
 }
 
 function team(): { readonly node: JobNode; readonly rig: SimRig } {
@@ -50,7 +53,7 @@ function started(node: JobNode, job: string): boolean {
 }
 
 describe('jobs-settle: unit tests generated from this BDD description: Feature: the job slots tick side by side and one slot cannot stop the others. Given five job slots with leases, When one slot tick fails with a state error, or many slots send their order at the same time, Then the failed slot is logged with its name and the others finish their tick, all five slots tick at once, and the running set is empty after the batch', () => {
-  it('[JJS-01] all five job slots tick at the same time, not four at a time (valid)', async () => {
+  it('[JJS-01] a repeated tick skips all five slots while their first sends are in progress (valid)', async () => {
     const { node, rig } = team();
     const hold = gate();
     const ports = through(
@@ -64,6 +67,7 @@ describe('jobs-settle: unit tests generated from this BDD description: Feature: 
     );
     const done = value(tickJobs(ports, { memory: rig.memory, retiring: new Set<string>() }));
     await pause();
+    await value(tickJobs(ports, { memory: rig.memory, retiring: new Set<string>() }));
     expect(hold.entered.toSorted()).toStrictEqual([
       'mbp-heal',
       'mbp-polish',

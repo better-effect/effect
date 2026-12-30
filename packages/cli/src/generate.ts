@@ -18,6 +18,7 @@ import { unknownTemplate } from './templates/unknown.ts';
 import { hashRingTemplate } from './templates/hash-ring.ts';
 import { eventLogTemplate } from './templates/event-log.ts';
 import { bunSqliteTemplate } from './templates/bun-sqlite.ts';
+import { entityRegistryTemplate } from './templates/entity-registry.ts';
 import { withVersionLine } from './template-version.ts';
 import { airlockPlacementOf, airlockSpecifier } from './init/placement.ts';
 import type { AirlockPlacement } from './init/placement.ts';
@@ -46,6 +47,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/hash-ring.ts': hashRingTemplate,
   'src/migrated/event-log.ts': eventLogTemplate,
   'src/migrated/bun-sqlite.ts': bunSqliteTemplate,
+  'src/migrated/entity-registry.ts': entityRegistryTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
@@ -53,6 +55,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/mssql.ts': Object.freeze(sqlTemplate('mssql')),
   'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
   'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
@@ -175,8 +178,7 @@ export async function generateModules(
     }
     addWantedFromImports(wanted, file, text, placement);
   }
-  addTemplateImports(wanted, project);
-  const result = await writeGeneratedModules(project, wanted, placement, ports);
+  const result = await writeTemplates(project, wanted, placement, ports, []);
   if (placement.kind === 'library') {
     await rewriteMigratedImports(project, migratedFiles, placement, ports);
   }
@@ -252,30 +254,35 @@ export const createGenerated = (
     return 'collision';
   });
 
-async function writeGeneratedModules(
+async function writeTemplate(
   project: ProjectInfo,
-  wanted: ReadonlySet<GeneratedModuleId>,
+  id: GeneratedModuleId,
   placement: AirlockPlacement,
   ports: Ports,
+): Promise<GeneratedFile> {
+  const targetPath = id.startsWith('airlocks/')
+    ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
+    : id;
+  const text = replaceImports(targetPath, textOfModule(id, project), placement, project.extension);
+  const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
+  const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
+  const status = created === 'collision' ? 'present' : created;
+  return { module: id, path: targetPath, status };
+}
+
+export async function writeTemplates(
+  project: ProjectInfo,
+  requested: ReadonlySet<GeneratedModuleId>,
+  placement: AirlockPlacement,
+  ports: Ports,
+  into: GeneratedFile[],
 ): Promise<readonly GeneratedFile[]> {
-  const result: GeneratedFile[] = [];
+  const wanted = new Set(requested);
+  addTemplateImports(wanted, project);
   for (const id of templateIDs()) {
-    if (!wanted.has(id)) continue;
-    const targetPath = id.startsWith('airlocks/')
-      ? `${placement.moduleFolder}/${id.slice('airlocks/'.length)}`
-      : id;
-    const text = replaceImports(
-      targetPath,
-      textOfModule(id, project),
-      placement,
-      project.extension,
-    );
-    const content = id.startsWith('airlocks/') ? withVersionLine(id, text) : text;
-    const created = await operationValue(createGenerated(project.cwd, targetPath, content, ports));
-    const status = created === 'collision' ? 'present' : created;
-    result.push({ module: id, path: targetPath, status });
+    if (wanted.has(id)) into.push(await writeTemplate(project, id, placement, ports));
   }
-  return result;
+  return into;
 }
 
 async function rewriteMigratedImports(

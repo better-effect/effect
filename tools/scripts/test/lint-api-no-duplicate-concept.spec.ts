@@ -1,8 +1,9 @@
 import { ok } from 'node:assert/strict';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api.ts';
+import { API_RULES } from '../lint-api-model.ts';
+import { formatFinding } from '../lint-api.ts';
+import type { ApiFinding, PublicApi } from '../lint-api-types.ts';
 import {
   NO_DUPLICATE_CONCEPT_RULE,
   isShapeCandidate,

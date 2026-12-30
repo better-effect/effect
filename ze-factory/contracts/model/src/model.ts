@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, WORK_STATE_NAMES } from './constants.ts';
 import {
+  CODE_HARNESS,
   HARNESS_ID_PATTERN,
   HOME_FILES,
   HOME_FOLDER,
@@ -28,6 +29,10 @@ export type HarnessID = string;
 
 export function isHarnessID(text: unknown): text is HarnessID {
   return typeof text === 'string' && HARNESS_ID_PATTERN.test(text);
+}
+
+export function isCodeHarness(id: HarnessID): boolean {
+  return id === CODE_HARNESS;
 }
 
 export type JobName = string;

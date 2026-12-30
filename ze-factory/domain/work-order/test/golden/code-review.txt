@@ -200,5 +200,5 @@ stage=code-review round=1 reviewer=octo/mbp/mbp-worker-1 model=claude-sonnet-5-5
 The other outcomes:
 
 - To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, then `verdict-status` with the state `success`, then `rerun-verdict`, then the swap to `merge` with the row `code-approve` and the release reason `waiting`.
-- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
+- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, a `comment` with the marker `question`, or a `comment` with the marker `needs-a-person` and then `add-label` with `wait:owner`.
 - `needs-input`: no `releaseReason`, `"effects": []`, and `requests`, for example `[{"kind":"issue","number":12}]`.

@@ -23,7 +23,6 @@ import {
   fakeExec,
   fakeLog,
   fakeTracker,
-  sampleIssue,
   SAMPLE_ISO,
   SAMPLE_REPOSITORY,
   SAMPLE_SWEEP_LOG,
@@ -32,8 +31,7 @@ import {
 } from '@better-effect/zf-testkit';
 import { fakeHarness, fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { SAMPLE_JOBS, boardIssue, boardKit, kitPorts } from '../src/testkit/index.ts';
-import type { IntakePorts } from '../src/job-intake.ts';
+import { SAMPLE_JOBS } from '../src/testkit/index.ts';
 
 const RUN = 'octo/mbp/mbp-sweep@20261218T100000Z';
 const RUN_DIR = '/work/effect/.git/scratch/octo/mbp/mbp-sweep@20261218T100000Z';
@@ -111,7 +109,6 @@ function world(
     rules?: readonly ExecRule[];
     comments?: ReturnType<typeof comment>[];
     events?: string;
-    intake?: IntakePorts;
     config?: JobConfig;
     issues?: readonly IssueSnapshot[];
   } = {},
@@ -147,7 +144,6 @@ function world(
     config: over.config ?? CONFIG,
     clock,
     log,
-    ...(over.intake === undefined ? {} : { intake: over.intake }),
   };
   return { ports, files, log, tracker };
 }
@@ -225,84 +221,6 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).not.toContain('sweep.md');
   });
 
-  it('[JOR-41] the order of the triage names the intake input in one line and the sweep order names none, and a missing input says to take nothing (valid, invalid)', () => {
-    const triage = { ...INPUT, job: 'triage' as const };
-    const named = jobOrderText(triage, [], 'file');
-    expect(named).toContain(`- ${RUN_DIR}/inputs/intake.json: the intake input of this pass.`);
-    expect(named.split('\n').filter((line) => line.includes('intake.json'))).toHaveLength(1);
-    const missing = jobOrderText(triage, [], 'missing');
-    expect(missing).toContain('- The intake input is missing in this pass');
-    expect(missing).toContain('Take no issue into plan in this pass.');
-    expect(missing).not.toContain('intake.json');
-    for (const text of [jobOrderText(INPUT, []), jobOrderText(INPUT, [], 'none')]) {
-      expect(text).not.toContain('intake');
-    }
-  });
-
-  it('[JOR-42] a triage order writes inputs/intake.json beside the team state and names it, a sweep order writes none and reads no board (valid, invalid)', async () => {
-    const kit = boardKit([
-      boardIssue(1, ['stage:plan']),
-      boardIssue(2, ['priority:P1']),
-      boardIssue(3, []),
-    ]);
-    const w = world({ intake: kitPorts(kit) });
-    const triage = { ...INPUT, job: 'triage' as const, logIssue: SAMPLE_SWEEP_LOG };
-    await value(writeJobOrder(w.ports, triage));
-    const written = w.files.runFiles();
-    const parsed = parseJson(written[`${RUN_DIR}/inputs/intake.json`] ?? '');
-    expect(parsed.kind).toBe('ok');
-    expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
-      version: 2,
-      stage: 'plan',
-      pickableInPlan: 1,
-      room: 5,
-      candidates: [{ number: 2 }, { number: 3 }],
-      unprioritized: [1, 3],
-    });
-    expect(written[`${RUN_DIR}/inputs/team-state.json`]).toBeDefined();
-    expect(written[`${RUN_DIR}/job-order.md`]).toContain('inputs/intake.json');
-    expect(kit.reads).toBe(1);
-    const sweep = world({ intake: kitPorts(boardKit()) });
-    await value(writeJobOrder(sweep.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
-    expect(sweep.files.runFiles()[`${RUN_DIR}/inputs/intake.json`]).toBeUndefined();
-    expect(sweep.files.runFiles()[`${RUN_DIR}/job-order.md`]).not.toContain('intake');
-  });
-
-  it('[JOR-43] a failed board read writes no intake file, puts the missing line in the order, logs one event with the first line of the error and does not fail the pass (invalid, exceptional)', async () => {
-    const kit = boardKit();
-    kit.failure = 'gh: HTTP 502\nGateway\nmore';
-    const w = world({ intake: kitPorts(kit) });
-    const done = await value(
-      writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
-    );
-    expect(done.orderFile).toBe(`${RUN_DIR}/job-order.md`);
-    const files = w.files.runFiles();
-    expect(files[`${RUN_DIR}/inputs/intake.json`]).toBeUndefined();
-    expect(files[`${RUN_DIR}/inputs/team-state.json`]).toBeDefined();
-    expect(files[`${RUN_DIR}/job-order.md`]).toContain('The intake input is missing in this pass');
-    const events = w.log.events.filter((event) => event.event === 'intake-input-missing');
-    expect(events).toHaveLength(1);
-    expect(events[0]?.detail).toStrictEqual({ why: 'gh: HTTP 502' });
-  });
-
-  it('[JOR-44] a triage order with no board source or with an intake line that is not valid says the input is missing and logs why (invalid, exceptional)', async () => {
-    const none = world();
-    await value(writeJobOrder(none.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }));
-    expect(
-      none.log.events.find((event) => event.event === 'intake-input-missing')?.detail,
-    ).toStrictEqual({
-      why: 'no board source',
-    });
-    expect(none.files.runFiles()[`${RUN_DIR}/job-order.md`]).toContain('intake input is missing');
-    const bad = world({ intake: { ...kitPorts(boardKit()), limits: undefined } });
-    await value(writeJobOrder(bad.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }));
-    expect(
-      bad.log.events.find((event) => event.event === 'intake-input-missing')?.detail,
-    ).toStrictEqual({
-      why: 'the intake line of the limits file is not valid',
-    });
-  });
-
   it('[JOR-45] the end of the order says exactly five keys, no code fence, counts and not lists, a note that is never empty and never null, and rule 6 gives none as the default note (valid)', () => {
     const text = jobOrderText(INPUT, []);
     expect(text).toContain('It has exactly these five keys and no other key:');
@@ -319,82 +237,20 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text.split('\n').filter((line) => /^\d+\. /u.test(line))).toHaveLength(9);
   });
 
-  it('[JOR-46] with the runner take on, a triage order moves the prioritized candidates to plan, lowers the room, empties the candidate list and writes the taken list (valid)', async () => {
-    const issues = [
-      sampleIssue({ number: 2, labels: ['priority:P1'] }),
-      sampleIssue({ number: 3, labels: ['priority:P2'] }),
-    ];
-    const kit = boardKit([boardIssue(2, ['priority:P1']), boardIssue(3, ['priority:P2'])]);
-    const w = world({
-      intake: kitPorts(kit),
-      issues,
-      config: { ...CONFIG, intake: { runnerTakes: true, skipIdlePass: false } },
-    });
-    const done = await value(
-      writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
+  it('[JOR-5283-1] a file input and a note input stand in the order in their order, each in one line, and an order with no input names only the team state (valid, empty)', () => {
+    const text = jobOrderText(
+      INPUT,
+      [],
+      [
+        { kind: 'file', name: 'hits.json', value: {}, about: 'the hits of this pass.' },
+        { kind: 'note', text: 'Take nothing in this pass.' },
+      ],
     );
-    const parsed = parseJson(w.files.runFiles()[`${RUN_DIR}/inputs/intake.json`] ?? '');
-    expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
-      version: 2,
-      room: 3,
-      pickableInPlan: 2,
-      candidates: [],
-      taken: [{ number: 2 }, { number: 3 }],
-      deferred: [],
-      skipped: [],
-    });
-    expect(w.tracker.labelsOf(2)).toContain('stage:plan');
-    expect(w.tracker.labelsOf(3)).toContain('stage:plan');
-    expect(done.takenCount).toBe(2);
-    expect(done.idle).toBe(false);
-  });
-
-  it('[JOR-47] with the take off or no intake config, no label is written, the lists are empty and the candidates stay as they were (invalid)', async () => {
-    const issues = [sampleIssue({ number: 2, labels: ['priority:P1'] })];
-    for (const config of [
-      CONFIG,
-      { ...CONFIG, intake: { runnerTakes: false, skipIdlePass: true } },
-    ]) {
-      const kit = boardKit([boardIssue(2, ['priority:P1'])]);
-      const w = world({ intake: kitPorts(kit), issues, config });
-      const done = await value(
-        writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
-      );
-      const parsed = parseJson(w.files.runFiles()[`${RUN_DIR}/inputs/intake.json`] ?? '');
-      expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
-        room: 5,
-        candidates: [{ number: 2 }],
-        taken: [],
-        deferred: [],
-      });
-      expect(w.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(0);
-      expect(done.idle).toBe(false);
-    }
-  });
-
-  it('[JOR-48] the pass is idle when the take is on, the skip is on and nothing is deferred or unprioritized, and not idle with one deferred issue, with a missing input or for a sweep (valid, invalid, exceptional)', async () => {
-    const config = { ...CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
-    const triage = { ...INPUT, job: 'triage' as const, logIssue: SAMPLE_SWEEP_LOG };
-    const idle = world({
-      intake: kitPorts(boardKit([boardIssue(2, ['priority:P1'])])),
-      issues: [sampleIssue({ number: 2, labels: ['priority:P1'] })],
-      config,
-    });
-    expect((await value(writeJobOrder(idle.ports, triage))).idle).toBe(true);
-    const busy = world({
-      intake: kitPorts(boardKit([boardIssue(2, [])])),
-      issues: [sampleIssue({ number: 2, labels: [] })],
-      config,
-    });
-    expect((await value(writeJobOrder(busy.ports, triage))).idle).toBe(false);
-    const missing = world({ config });
-    expect((await value(writeJobOrder(missing.ports, triage))).idle).toBe(false);
-    const sweep = world({ intake: kitPorts(boardKit()), config });
-    expect(
-      (await value(writeJobOrder(sweep.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }))).idle,
-    ).toBe(false);
-    const named = jobOrderText(triage, [], 'file');
-    expect(named).toContain('the lists taken (already in plan: do not touch them), deferred');
+    expect(text).toContain(
+      `\n- ${RUN_DIR}/inputs/hits.json: the hits of this pass.\n- Take nothing in this pass.\n\n## Rules\n`,
+    );
+    const inputs = jobOrderText(INPUT, []).split('## Your inputs\n')[1]?.split('\n\n')[0] ?? '';
+    expect(inputs.split('\n')).toHaveLength(1);
   });
 
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {
@@ -431,7 +287,9 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
         comment(3, 600_000, lease(1)),
       ],
     });
-    const written = await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    const written = await value(
+      writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG, inputs: [] }),
+    );
     const team = teamOf(w);
     expect(written.orderFile).toBe(`${RUN_DIR}/job-order.md`);
     expect(written.resultFile).toBe(`${RUN_DIR}/result.json`);
@@ -536,7 +394,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
         { match: ['node', 'otel.ts'], error: 'timeout' },
       ],
     });
-    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG, inputs: [] }));
     const team = teamOf(w);
     expect(team.reports.workers).toStrictEqual({ kind: 'unread', error: 'exit 1: boom' });
     expect(team.reports.otel).toStrictEqual({ kind: 'unread', error: 'timeout' });
@@ -553,14 +411,14 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
 
   it('[JOR-12] no events.jsonl: events is empty (exceptional)', async () => {
     const w = world();
-    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG, inputs: [] }));
     expect(teamOf(w).events).toStrictEqual([]);
   });
 
   it('[JOR-13] the sweep log read fails: lines and leases are empty and team-state-partial is logged (exceptional)', async () => {
     const w = world({ comments: [comment(1, 1000, 'CONTRIBUTE START x')] });
     w.tracker.failNext('comments', 'outage');
-    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG, inputs: [] }));
     const team = teamOf(w);
     expect(team.sweepLog.lines).toStrictEqual([]);
     expect(team.sweepLog.leases).toStrictEqual([]);
@@ -582,7 +440,9 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
         },
       },
     };
-    const done = await writeJobOrder(broken, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG })({});
+    const done = await writeJobOrder(broken, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG, inputs: [] })(
+      {},
+    );
     expect(done.kind).toBe('failure');
   });
 

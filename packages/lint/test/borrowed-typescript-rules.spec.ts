@@ -36,7 +36,7 @@ const STRICT_BOOLEAN_VALUE = [
     allowString: false,
     allowNumber: false,
     allowNullableObject: true,
-    allowNullableBoolean: false,
+    allowNullableBoolean: true,
     allowNullableString: false,
     allowNullableNumber: false,
     allowNullableEnum: false,

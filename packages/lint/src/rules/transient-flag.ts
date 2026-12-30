@@ -5,6 +5,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { returnedClassCallees } from '../kit/classify-returns.ts';
+import { failureBaseOf } from '../kit/const-base.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -114,6 +115,7 @@ function createTransientFlag(context: Context) {
       return isCoreCallee(heritage) ? 'undeclared' : undefined;
     }
     if (base['type'] !== 'Identifier') return undefined;
+    if (failureBaseOf(context, cls, state) !== undefined) return 'undeclared';
     const binding = bindingOf(context, base);
     if (binding.kind === 'unbound') return 'undeclared';
     return binding.kind === 'local' ? flagOf(binding.value, seen) : undefined;

@@ -1,8 +1,9 @@
-import type { Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asRecord, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { beCallee } from '../../kit/better-effect-imports.ts';
-import { isNamedErrorCall } from '../../kit/failure-tag.ts';
+import { failureBaseOf } from '../../kit/const-base.ts';
+import type { BetterEffectImports } from '../../kit/const-base.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
 import { identifierMemberName } from '../../kit/scan.ts';
@@ -109,26 +110,17 @@ export function isInSink(node: NodeRecord, context: SinkContext): boolean {
   return false;
 }
 
-function extendsTagged(
-  cls: NodeRecord,
-  context: Pick<SinkContext, 'names' | 'namespaces'>,
-): boolean {
-  let current: unknown = cls['superClass'];
-  while (isRecord(current) && current['type'] === 'CallExpression') {
-    if (isNamedErrorCall(current, context.names, context.namespaces)) return true;
-    current = current['callee'];
-  }
-  return false;
-}
-
 export function taggedClassNames(
+  context: Context,
   program: Node,
-  names: ReadonlyMap<string, BeName>,
-  namespaces: ReadonlyMap<string, string>,
+  imports: BetterEffectImports,
 ): ReadonlySet<string> {
   const found = new Set<string>();
   const visit = (node: NodeRecord): void => {
-    if (node['type'] === 'ClassDeclaration' && extendsTagged(node, { names, namespaces })) {
+    if (
+      node['type'] === 'ClassDeclaration' &&
+      failureBaseOf(context, node, imports) !== undefined
+    ) {
       const id = node['id'];
       if (isRecord(id) && typeof id['name'] === 'string') found.add(id['name']);
     }
