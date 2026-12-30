@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "runId": "valorkin/win-valorkin/walorkin-worker-2@20261230T140537Z",
+  "outcome": "handed-off",
+  "releaseReason": "handoff",
+  "step": "freeze-the-tests",
+  "summary": "Approved the tests of #352 at c5fa9feec4. All six critical findings of red review round 8 are fixed and no critical finding is left. Four coverage gaps that are older than this round go into one follow-up issue; #3160 and #3188 stay open. The Gates log was not available.",
+  "verification": "I read the seven migrate-cli specs, the pin changes in inputs/diff.patch and inputs/red-commit.patch, and compared each case with MC-01 to MC-24. inputs/test-report.md at c5fa9feec4: commands 36 of 150 failed, run 22 of 110, fallback 100 of 240, dropped-code 140 of 142 (MC-01 to MC-10, MC-12, MC-15 to MC-21, MC-23, MC-24); codemod-cli-tree 3 of 5 (MC-11, MC-22); catalogue-contracts 1 of 25, mapping-table 1 of 9, site-keys 1 of 10 (MC-13); migrate-cli-modules 3 of 4. Error types: AssertionError, and Error for the overlapping fixes of MCS-186 and MCS-192. The preset pins, the mapping hash and migrate-keeps-comments pass. The run merged with origin/main shows the same counts for the 19 specs that the report shows. Untagged older cases that pass at the head failed on the stub at 91eb536d46 (inputs/test-runs 55, 57, 58), except three titles of migrate-cli.spec.ts, which are in the follow-up. The gate logs show scope, changed-lint, format, lint, types and build passing. Scenario, expected result and evidence for each criterion are in the table of bodies/verdict.md. MC-14 did not run: it needs GREEN. Not confirmed: the cause of the red Gates check, because its log was not available.",
+  "effects": [
+    {
+      "kind": "file-issue",
+      "id": "cli-cases",
+      "title": "test(lint): cover the core imports, unbound platform names and positional defaults of migrate-cli",
+      "bodyFile": "bodies/follow-up.md",
+      "labels": ["scope:lint", "priority:P2"],
+      "parent": 352
+    },
+    {
+      "kind": "comment",
+      "on": "pr",
+      "marker": "verdict-approved",
+      "bodyFile": "bodies/verdict.md"
+    },
+    {
+      "kind": "edit-pr-body",
+      "bodyFile": "bodies/pr-body.md"
+    },
+    {
+      "kind": "comment",
+      "on": "issue",
+      "marker": "none",
+      "bodyFile": "bodies/filed.md"
+    },
+    {
+      "kind": "swap-state-label",
+      "from": "red-review",
+      "to": "green",
+      "row": "tests-approve"
+    }
+  ],
+  "trace": {
+    "read": [
+      "ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md",
+      "ai-sdlc/common-knowledge/review/findings.md",
+      "ai-sdlc/common-knowledge/review/reviews-and-verdicts.md",
+      "ai-sdlc/common-knowledge/review/reviews.md",
+      "ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md",
+      "ai-sdlc/common-knowledge/questions/follow-up-work.md",
+      "ai-sdlc/common-knowledge/tracker/pr-body-lines.md"
+    ],
+    "offPath": []
+  }
+}
