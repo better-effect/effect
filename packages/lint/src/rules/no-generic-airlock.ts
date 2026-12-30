@@ -36,6 +36,7 @@ const DEFAULTS = Object.freeze({
   airlockModules: DEFAULT_AIRLOCK_MODULES,
 });
 const NON_PUBLIC_ACCESS: ReadonlySet<string> = new Set(['private', 'protected']);
+const CLASS_TYPES: ReadonlySet<unknown> = new Set(['ClassDeclaration', 'ClassExpression']);
 
 interface Reading {
   readonly context: Context;
@@ -172,12 +173,16 @@ function onlyCall(fn: NodeRecord): NodeRecord | undefined {
   return called?.['type'] === 'CallExpression' ? called : undefined;
 }
 
+function passedValue(argument: NodeRecord): unknown {
+  return argument['type'] === 'SpreadElement' ? argument['argument'] : argument;
+}
+
 function callbackName(context: Context, fn: NodeRecord, argument: unknown): string | undefined {
   const node = unwrapped(argument);
   if (node === undefined || !isFunctionNode(node)) return parameterName(context, fn, node);
   const call = onlyCall(node);
   const plain = nodesOf(call?.['arguments']).every(
-    (passed) => parameterName(context, node, passed) !== undefined,
+    (passed) => parameterName(context, node, passedValue(passed)) !== undefined,
   );
   return plain ? parameterName(context, fn, call?.['callee']) : undefined;
 }
@@ -214,7 +219,8 @@ function classExports(declaration: NodeRecord): readonly Candidate[] {
 
 function valueExports(context: Context, value: unknown, at: unknown): readonly Candidate[] {
   const target = resolved(context, value);
-  return target?.['type'] === 'ClassDeclaration' ? classExports(target) : candidateOf(target, at);
+  if (target !== undefined && CLASS_TYPES.has(target['type'])) return classExports(target);
+  return candidateOf(target, at);
 }
 
 function localExports(context: Context, identifier: unknown): readonly Candidate[] {
@@ -249,7 +255,7 @@ function namedExports(context: Context, statement: NodeRecord): readonly Candida
 function defaultExports(context: Context, statement: NodeRecord): readonly Candidate[] {
   const node = unwrapped(statement['declaration']);
   if (node?.['type'] === 'Identifier') return localExports(context, node);
-  if (node?.['type'] === 'ClassDeclaration') return classExports(node);
+  if (node !== undefined && CLASS_TYPES.has(node['type'])) return classExports(node);
   return candidateOf(node, isRecord(node?.['id']) ? node['id'] : node);
 }
 
