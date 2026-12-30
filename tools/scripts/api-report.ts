@@ -32,6 +32,7 @@ import {
   projectRootOf,
   readJSONFile,
   reportPathOf,
+  rootlessCliReport,
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -105,13 +106,6 @@ const usageError = (message: string): Err<ApiReportUsageError> =>
 function typesOf(exportsField: unknown): string | undefined {
   const types = field(field(exportsField, '.'), 'types');
   return typeof types === 'string' ? types : undefined;
-}
-
-function hasRootExport(manifest: unknown): boolean {
-  const published = field(field(manifest, 'publishConfig'), 'exports');
-  return (
-    field(field(manifest, 'exports'), '.') !== undefined || field(published, '.') !== undefined
-  );
 }
 
 async function subjectOf(
@@ -320,44 +314,6 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
   return diff.kind === 'ok'
     ? reportResult(subject, 'changed', { diff: diff.value })
     : panic(causeOf(diff));
-}
-
-async function rootlessCliReport(
-  root: string,
-  project: string,
-  mode: Mode,
-): Promise<Result<ReportResult, ApiReportUsageError> | undefined> {
-  if (project !== 'cli') return undefined;
-  const manifestPath = posix('packages', project, MANIFEST_FILE);
-  const manifestFile = path.join(root, manifestPath);
-  if (!existsSync(manifestFile)) return undefined;
-  const manifest = await readJSONFile(manifestFile, manifestPath);
-  if (manifest.kind !== 'ok') return manifest;
-  if (hasRootExport(manifest.value)) return undefined;
-  const name = field(manifest.value, 'name');
-  if (typeof name !== 'string') return undefined;
-  const reportPath = reportPathOf(project, name);
-  const committedFile = path.join(root, reportPath);
-  const subject: Subject = {
-    root,
-    project,
-    packageName: name,
-    entry: reportPath,
-    reportPath,
-  };
-  if (mode === 'write') {
-    const present = existsSync(committedFile);
-    rmSync(committedFile, { force: true });
-    return ok(reportResult(subject, present ? 'written' : 'unchanged'));
-  }
-  if (!existsSync(committedFile)) return ok(reportResult(subject, 'unchanged'));
-  return ok(
-    reportResult(subject, 'failed', {
-      messages: [
-        `${reportPath} is stale for ${name}: run pnpm nx run ${project}:${WRITE_TARGET} to remove it`,
-      ],
-    }),
-  );
 }
 
 export async function checkApiReport(

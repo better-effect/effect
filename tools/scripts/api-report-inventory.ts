@@ -3,6 +3,7 @@ import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { gitSync } from '@better-effect/tools-io/git';
+import { isRecord } from '@better-effect/kernel/guards';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   MANIFEST_FILE,
@@ -10,7 +11,6 @@ import {
   WRITE_FLAG,
   WRITE_TARGET,
   field,
-  isRecord,
   posix,
   projectRootOf,
   readJSONFile,
