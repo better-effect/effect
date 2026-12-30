@@ -206,6 +206,18 @@ describe('settled issues: unit tests generated from this BDD description: Given 
       'Only the owner closes this issue.',
       'Keep it open until the release.',
       '## What stays open',
+      'This issue cannot be closed yet.',
+      'You cant close this issue.',
+      'Please dont close this issue.',
+      'Nobody closes this issue but me.',
+      'Don&#39;t close this issue.',
+      'Don&rsquo;t close this issue.',
+      'We won&#39;t close this issue.',
+      'It shouldn&rsquo;t be closed now.',
+      'Only the owner (D. Shekhovtsov) closes this issue.',
+      'Only Mr. Shekhovtsov closes this issue.',
+      '## Closing\n\nOnly the owner.',
+      'Who may close this? Only the owner.',
     ]) {
       expect(settledCloseOf(item({ body: `Why.\n\n${text}` }))).toBe('sentence');
       expect(settledCloseOf(unneeded({ body: `Not needed: main has it.\n\n${text}` }))).toBe(
