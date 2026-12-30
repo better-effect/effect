@@ -77,13 +77,13 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       id: 'ADTK-5265-1',
       title: 'issueStanding answers an open issue with the login of its author',
       kind: 'valid',
-      run: () => notImplemented(),
+      run: notImplemented,
     },
     {
       id: 'ADTK-5265-2',
       title: 'issueStanding of an issue that is not there is a tracker error',
       kind: 'invalid',
-      run: () => notImplemented(),
+      run: notImplemented,
     },
     {
       id: 'ADTK-12',
