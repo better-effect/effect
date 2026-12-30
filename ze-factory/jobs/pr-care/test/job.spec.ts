@@ -909,8 +909,18 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     expect(r.tracker.labelsOf(7)).toStrictEqual(['stage:code-review']);
     expect(rowFor(plan, 70)?.facts).toStrictEqual(['conflict', 'returned-before']);
     const many = rig({
-      pulls: [70, 80, 90].map((number) => ({ ...CONFLICTED_PULL, number, issue: number / 10 })),
-      issues: [{ number: 7 }, { number: 8 }, { number: 9, labels: ['stage:plan'] }],
+      pulls: [6, 7, 8, 9].map((issue) => ({
+        ...CONFLICTED_PULL,
+        number: issue * 10,
+        issue,
+        body: `Closes #${String(issue)}`,
+      })),
+      issues: [
+        { number: 6, labels: ['stage:green'] },
+        { number: 7 },
+        { number: 8 },
+        { number: 9, labels: ['stage:plan'] },
+      ],
     });
     await passOf(many);
     for (const issue of [7, 8]) {
@@ -918,10 +928,10 @@ describe('the job pr-care: unit tests generated from this BDD description: Given
     }
     many.board.issues = many.board.issues.map((issue) => ({ ...issue, updatedAt: later }));
     expect(summary(await passOf(many))).toBe(
-      '3 PRs: 0 lost, 0 process, 0 returned, 3 conflicts, 0 stale, 2 returned before',
+      '4 PRs: 0 lost, 0 process, 0 returned, 4 conflicts, 0 stale, 2 returned before',
     );
     const lists = many.log.events.filter((e) => e.event === 'pr-care-list');
-    expect(lists.at(-1)?.detail).toMatchObject({ conflicts: 3, returnedBefore: 2 });
+    expect(lists.at(-1)?.detail).toMatchObject({ conflicts: 4, returnedBefore: 2 });
   });
 
   it('[PCJ-31] a closed issue in the first line and an open one below it: the comment says only that the first is closed (valid)', async () => {
