@@ -35,16 +35,14 @@ export async function regenerateAfterRepair(
     ensureAirlockLibrary(project, again, repaired.changedFiles, runState.ports),
   );
   const placement = await operationValue(airlockPlacementOf(project, runState.ports));
-  for (const file of added) {
-    runState.changed.add(file);
-    if (
-      file === `${placement.folder}/package.json` &&
-      placement.kind === 'library' &&
-      placement.isLinked &&
-      placement.name !== undefined
-    )
-      runState.notes.push(`init: run the package manager install to link ${placement.name}`);
-  }
+  for (const file of added) runState.changed.add(file);
+  if (
+    added.length > 0 &&
+    placement.kind === 'library' &&
+    placement.isLinked &&
+    placement.name !== undefined
+  )
+    runState.notes.push(`init: run the package manager install to link ${placement.name}`);
   const known = new Set(first.map((file) => file.module));
   return [...first, ...again.filter((file) => !known.has(file.module))];
 }
