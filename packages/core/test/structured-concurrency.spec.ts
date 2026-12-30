@@ -9,6 +9,7 @@ import { scope } from '../../kernel/src/scope.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { afterTask } from '../../kernel/test/support/host-timers.ts';
+import { stopAbortEvent } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   defectOf,
@@ -337,6 +338,59 @@ const STOP_VALUES: readonly (readonly [string, unknown])[] = [
   ['undefined', undefined],
   ['NaN', Number.NaN],
 ];
+
+describe('caller abort events', () => {
+  for (const [name, start, stopped, forged, later] of [
+    ['all', (children: readonly Op<string>[]) => all(children), 'SCF-84', 'SCF-85', 'SCF-90'],
+    [
+      'allSettled',
+      (children: readonly Op<string>[]) => allSettled(children),
+      'SCF-86',
+      'SCF-87',
+      'SCF-91',
+    ],
+    ['scope', spawnAll<string, never>, 'SCF-88', 'SCF-89', 'SCF-92'],
+  ] as const) {
+    for (const [id, mode] of [
+      [stopped, 'stopped'],
+      [forged, 'forged'],
+      [later, 'forged then real'],
+    ] as const) {
+      it(`[${id}] ${name} follows the caller signal when the abort event is ${mode} @D-38`, async () => {
+        const caller = cancellation();
+        const gate = deferred<undefined>();
+        const reasons: unknown[] = [];
+        const child = op('child')(async (ctx) => {
+          onAbort(ctx.signal, () => {
+            reasons.push(ctx.signal.reason);
+          });
+          await gate.promise;
+          return ctx.signal.aborted ? throwNow(ctx.signal.reason) : 'done';
+        });
+        if (mode === 'stopped') {
+          stopAbortEvent(caller.signal);
+        }
+        const target: Op<unknown> = start([child]);
+        const pending = run(target, {}, { signal: caller.signal });
+        if (mode !== 'stopped') {
+          caller.signal.dispatchEvent(new Event('abort'));
+        }
+        const before = [...reasons];
+        if (mode !== 'forged') {
+          caller.abort(EXTERNAL);
+        }
+        gate.resolve(undefined);
+        const outcome = await pending;
+        expect(before).toStrictEqual([]);
+        expect(reasons).toStrictEqual(mode === 'forged' ? [] : [EXTERNAL]);
+        expect(outcome.kind).toBe(mode === 'forged' ? 'ok' : 'aborted');
+        if (outcome.kind === 'aborted') {
+          expect(outcome.reason).toBe(EXTERNAL);
+        }
+      });
+    }
+  }
+});
 
 describe('core structured concurrency conformance', () => {
   for (const starter of STARTERS) {
