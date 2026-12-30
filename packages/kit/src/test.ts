@@ -14,4 +14,5 @@ export type {
   FakeDepsInput,
   FakeIdsOptions,
   FakeRandomOptions,
+  TestAssertionError,
 } from '@better-effect/test';
