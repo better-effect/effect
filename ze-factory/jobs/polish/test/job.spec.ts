@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { err, panic } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { PassPlan } from '@better-effect/zf-job-contract';
+import { StateError } from '@better-effect/zf-model';
 import { polishJob } from '../src/job.ts';
-import { comment } from './support/notes.ts';
+import { HEAD, comment } from './support/notes.ts';
 import {
   BASE,
   POLISH_ISSUE,
@@ -205,6 +206,7 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     expect(
       alone.map((call) => call.args[0]).toSorted((a, b) => Number(a) - Number(b)),
     ).toStrictEqual([2, POLISH_ISSUE]);
+    expect(alone.map((call) => call.args[1])).toContain(ago(72));
     expect(alone.every((call) => typeof call.args[1] === 'string')).toBe(true);
   });
 
@@ -228,6 +230,14 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     const found = await plan(at);
     expect(fileOf(found).issue).toBeNull();
     expect(textOf(found)).toMatch(/file one/iu);
+    const bare = { ...task, title: POLISH_TITLE, labels: [], createdAt: ago(3000) };
+    const named = world({
+      notes: threeNotes(A),
+      files: [PATH_A],
+      polishIssue: false,
+      extra: [bare],
+    });
+    expect(fileOf(await plan(named)).issue).toBeNull();
     const newer = { ...task, number: 12, title: POLISH_TITLE, createdAt: ago(500) };
     const there = world({ notes: threeNotes(A), files: [PATH_A], extra: [newer] });
     expect(fileOf(await plan(there)).issue).toBe(POLISH_ISSUE);
@@ -251,7 +261,9 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
   });
 
   it('[PJP-12] a store that cannot be understood and an old store count as empty (exceptional)', async () => {
-    for (const stored of ['garbage', { version: 0, sent: 3, read: 'x' }, null]) {
+    const old = { version: 0, read: [{ page: A, at: ago(1) }] };
+    const noDate = { version: 1, read: [{ page: A, at: 'no date' }] };
+    for (const stored of ['garbage', { version: 0, sent: 3, read: 'x' }, null, old, noDate]) {
       const at = world({ notes: threeNotes(A), files: [PATH_A], stored });
       expect(await pagesOf(at)).toStrictEqual([A]);
     }
@@ -264,6 +276,7 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     expect(polishJob.optionProblems?.({ issuesOfPage: 5 })).toStrictEqual([]);
     expect(polishJob.optionProblems?.({ issuesOfPage: '5' })).not.toStrictEqual([]);
     expect(polishJob.optionProblems?.({ pagesInPass: 0 })).not.toStrictEqual([]);
+    expect(polishJob.optionProblems?.({ pages: 5 })).not.toStrictEqual([]);
   });
 
   it('[PJP-14] git.showFile is asked once for each candidate that ends in .md (valid, invalid)', async () => {
@@ -363,5 +376,134 @@ describe('the polish job: unit tests generated from the cases of #5290', () => {
     const at = world({ notes, files: [PATH_A], polishIssue: false });
     await plan(at);
     expect(at.batches).toStrictEqual([[41, 40, 39, 38, 37, 36, 35, 34, 33, 32], [31]]);
+  });
+
+  it('[PJP-21] a note that keeps its text on the wip branch gives the entries of its trace.md, after the fetch (valid)', async () => {
+    const notes = threeNotes(A).map((note) => ({ ...note, wip: 'kept' as const }));
+    const at = world({ notes, files: [PATH_A] });
+    const found = await plan(at);
+    expect(fileOf(found).pages).toMatchObject([{ page: A, issues: 3, entries: 3 }]);
+    expect(textOf(found)).not.toContain('not read');
+    expect(at.git.calls[0]?.method).toBe('fetch');
+    expect(shownPaths(at)).toStrictEqual([
+      '.wip/a-b-c-1/trace.md',
+      '.wip/a-b-c-2/trace.md',
+      '.wip/a-b-c-3/trace.md',
+      PATH_A,
+    ]);
+  });
+
+  it('[PJP-22] a note whose commit is gone or cannot be read counts as not read, with a page and with none (exceptional)', async () => {
+    const gone = { issue: 4, pages: [A], wip: 'gone' as const };
+    const most = world({ notes: [...threeNotes(A), gone], files: [PATH_A] });
+    const found = await plan(most);
+    expect(fileOf(found).pages).toMatchObject([{ page: A, issues: 3 }]);
+    expect(textOf(found)).toContain('1 note not read');
+    const lost = Array.from({ length: 11 }, (_, at) => ({ ...gone, issue: at + 11 }));
+    const none = world({ notes: lost, files: [PATH_A] });
+    expect(textOf(await plan(none))).toBe('no page to polish; 11 notes not read');
+    const kept = threeNotes(A).map((note) => ({ ...note, wip: 'kept' as const }));
+    const cut = world({ notes: kept, files: [PATH_A] });
+    cut.git.failNext('showFile', 'bad object');
+    expect(textOf(await plan(cut))).toBe('no page to polish; 1 note not read');
+  });
+
+  it('[PJP-23] a note from before the window and a note of an untrusted author are not asked from git and are not counted (invalid)', async () => {
+    const old = { issue: 4, pages: [A], hours: 80, updated: 1, wip: 'gone' as const };
+    const at = world({ notes: [...threeNotes(A), old], files: [PATH_A] });
+    const strange = `${HEAD}\nwip: branch=wip/1 sha=${BASE} folder=.wip/x`;
+    at.kit.tracker.addComment(1, comment(strange, { createdAt: ago(1), trusted: false }));
+    expect(textOf(await plan(at))).not.toContain('not read');
+    expect(shownPaths(at)).toStrictEqual([PATH_A]);
+  });
+
+  it('[PJP-24] an issue whose time of change is absent or no date is read, after the others (exceptional)', async () => {
+    const at = world({ notes: threeNotes(A), files: [PATH_A], polishIssue: false });
+    at.kit.board.issues = at.kit.board.issues.map(({ updatedAt, ...issue }) =>
+      issue.number === 1
+        ? issue
+        : { ...issue, updatedAt: issue.number === 2 ? 'no date' : (updatedAt ?? '') },
+    );
+    expect(fileOf(await plan(at)).pages).toMatchObject([{ page: A, issues: 3 }]);
+    expect(at.batches.map((batch) => batch[0])).toStrictEqual([3]);
+  });
+
+  it('[PJP-25] with 20 fixes that wait the summary names the oldest fix and the pages behind them (valid)', async () => {
+    const lines = Array.from({ length: 20 }, (_, at) => `fix tasks/w${String(at)}.md: waits`);
+    const at = world({
+      notes: [...threeNotes(A), ...threeNotes('tasks/b.md', 4)],
+      files: [PATH_A, 'ai-sdlc/tasks/b.md'],
+      markers: [lines.join('\n')],
+    });
+    expect(textOf(await plan(at))).toBe(
+      '20 fixes wait for a person to merge them, so no session starts; the oldest is the fix of tasks/w0.md; 2 pages wait behind them',
+    );
+  });
+
+  it('[PJP-26] two commits after a marker: the change of the older one ends the hold too (valid)', async () => {
+    const at = world({
+      notes: threeNotes(A),
+      files: [PATH_A],
+      markers: [`fix ${A}: done`],
+      markerHours: 60,
+      commits: [
+        { hours: 50, files: [PATH_A] },
+        { hours: 40, files: ['ai-sdlc/tasks/b.md'] },
+      ],
+    });
+    expect(await pagesOf(at)).toStrictEqual([A]);
+  });
+
+  it('[PJP-27] a batch, a state of an earlier pass, a commit with no parent or an absent origin/main that cannot be read fails the pass (exceptional)', async () => {
+    const seed = { notes: threeNotes(A), files: [PATH_A] };
+    const lost = new StateError({ message: 'cut', file: 'x', problems: [] });
+    const failed = () => async () => Promise.resolve(err(lost));
+    const batch = world(seed);
+    batch.lostBatches = true;
+    const past = world(seed);
+    await plan(past);
+    const ports = { ...past.kit.ports, completed: failed };
+    const pass = { ...past.kit.pass, runId: nextRun(past) };
+    expect((await polishJob.prepare(ports, pass)({})).kind).toBe('failure');
+    const root = world({ ...seed, commits: [{ hours: 5, files: [PATH_A] }], noParent: true });
+    const noMain = world({ ...seed, mainGone: true });
+    for (const at of [batch, root, noMain]) expect((await run(at)).kind).toBe('failure');
+  });
+
+  it('[PJP-28] the pages of each earlier pass stay out, not only those of the last one (valid)', async () => {
+    const files = [PATH_A, 'ai-sdlc/tasks/b.md'];
+    const at = world({
+      notes: [...threeNotes(A), ...threeNotes('tasks/b.md', 4)],
+      files,
+      options: { pagesInPass: 1 },
+    });
+    expect(await pagesOf(at, 'one')).toStrictEqual([A]);
+    at.kit.completed.add('one');
+    expect(await pagesOf(at, 'two')).toStrictEqual(['tasks/b.md']);
+    at.kit.completed.add('two');
+    expect(await pagesOf(at, 'three')).toStrictEqual([]);
+  });
+
+  it('[PJP-29] a trace.md that is empty or holds no note counts as not read (exceptional)', async () => {
+    const notes = threeNotes(A).map((note) => ({ ...note, wip: 'empty' as const }));
+    const at = world({ notes, files: [PATH_A] });
+    expect(textOf(await plan(at))).toBe('no page to polish; 3 notes not read');
+  });
+
+  it('[PJP-30] a completed pass holds its pages also when its run folder goes away after a pass with no page (exceptional)', async () => {
+    const at = world({ notes: threeNotes(A), files: [PATH_A] });
+    expect(await pagesOf(at, 'one')).toStrictEqual([A]);
+    at.kit.completed.add('one');
+    expect(await pagesOf(at, 'two')).toStrictEqual([]);
+    at.kit.completed.delete('one');
+    expect(await pagesOf(at, 'three')).toStrictEqual([]);
+  });
+
+  it('[PJP-31] a page of the store leaves it after holdDays (valid)', async () => {
+    const recent = { page: 'tasks/b.md', at: ago(24) };
+    const stored = { version: 1, read: [{ page: A, at: ago(15 * 24) }, recent] };
+    const at = world({ notes: [], files: [PATH_A], stored });
+    await plan(at);
+    expect(at.kit.stored.value).toStrictEqual({ version: 1, sent: undefined, read: [recent] });
   });
 });

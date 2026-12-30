@@ -102,7 +102,7 @@ export function heldOf(
 }
 
 export function isHolding(state: HoldState, page: string, hold: Hold): boolean {
-  if (state.now - hold.at > state.options.holdDays * DAY_MS) return false;
+  if (!(state.now - hold.at <= state.options.holdDays * DAY_MS)) return false;
   return !state.changedSince(hold.at).has(page);
 }
 
@@ -161,6 +161,7 @@ export function pagesOf(input: PagesInput): PageList {
   const there = candidates.filter((found) => !isGone(found));
   const waitingFixes = [...holds]
     .filter(([page, hold]) => hold.word === 'fix' && isHolding(input, page, hold))
+    .toSorted(([, a], [, b]) => a.at - b.at)
     .map(([page]) => page);
   const take =
     waitingFixes.length >= options.waitingFixes ? [] : there.slice(0, options.pagesInPass);

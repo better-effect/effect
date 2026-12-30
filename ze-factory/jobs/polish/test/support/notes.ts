@@ -17,7 +17,7 @@ export function comment(body: string, over: Partial<TrackerComment> = {}): Track
   };
 }
 
-const HEAD =
+export const HEAD =
   'TRACE worker=a/b/c model=m run=a/b/c@20261227T132505Z outcome=handed-off off-path=1 tokens=1 cost=0.1';
 
 export function traceBody(lines: readonly string[], after: readonly string[] = []): string {

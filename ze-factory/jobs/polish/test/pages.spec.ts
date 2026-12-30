@@ -203,4 +203,61 @@ describe('the pages of a pass: unit tests generated from the cases of #5290', ()
     expect(list.take.map((found) => found.page)).toStrictEqual(pages.slice(1));
     expect(list.rest).toBe(0);
   });
+
+  it('[PPG-12] an entry that is older than the last change of its page does not count, also when both are of one day (invalid)', () => {
+    const page = 'tasks/a.md';
+    expect(counted(threeOf(page, 5), state({}, [{ page, hours: 2 }]))).toStrictEqual([]);
+    expect(counted(threeOf(page, 30), state({}, [{ page, hours: 26 }]))).toStrictEqual([]);
+    expect(counted(threeOf(page, 5), state({}, [{ page, hours: 26 }]))).toStrictEqual([page]);
+  });
+
+  it('[PPG-13] the newest line of a page wins, in each order of the markers (valid)', () => {
+    const marker = (word: string, hours: number) =>
+      comment(`POLISH until=${ago(hours)}\n${word} tasks/a.md: x`, {
+        createdAt: ago(hours),
+        updatedAt: ago(0),
+      });
+    const markers = [marker('fix', 48), marker('watch', 2)];
+    for (const list of [markers, markers.toReversed()]) {
+      const read = [{ page: 'tasks/a.md', at: ago(90) }];
+      const holds = heldOf(list, read, 'ai-sdlc');
+      expect([...holds]).toStrictEqual([['tasks/a.md', holdOf('watch', 2)]]);
+      const change = [{ page: 'tasks/a.md', hours: 24 }];
+      expect(counted(threeOf('tasks/a.md'), state({ holds }, change))).toStrictEqual([]);
+    }
+  });
+
+  it('[PPG-14] only a fix that still stands waits: a fix that is on main, a fix of 15 days and the other words do not count, and the oldest is first (valid, invalid)', () => {
+    const standing = numbered(19).map((page, at) => [page, holdOf('fix', 19 - at)] as const);
+    const others = [
+      ['x/on-main.md', holdOf('fix', 48)],
+      ['x/old.md', holdOf('fix', 15 * 24)],
+      ['x/watch.md', holdOf('watch', 1)],
+      ['x/ask.md', holdOf('ask', 1)],
+      ['x/read.md', holdOf('read', 1)],
+    ] as const;
+    const list = pagesOf({
+      ...state({ holds: new Map([...standing.toReversed(), ...others]) }, [
+        { page: 'x/on-main.md', hours: 24 },
+      ]),
+      candidates: [candidate('tasks/a.md')],
+      existing: new Set(['tasks/a.md']),
+      changed: new Set(),
+    });
+    expect(list.waitingFixes).toStrictEqual(numbered(19));
+    expect(list.take).toHaveLength(1);
+  });
+
+  it('[PPG-15] a marker that is quoted, indented or not at the start, and a line that is indented or in a list, hold nothing (invalid)', () => {
+    const line = 'fix tasks/a.md: done';
+    const bodies = [
+      `> POLISH until=x\n${line}`,
+      ` POLISH until=x\n${line}`,
+      `I saw this:\nPOLISH until=x\n${line}`,
+      `POLISHED until=x\n${line}`,
+      `POLISH until=x\n  ${line}\n- ${line}\n> ${line}`,
+    ];
+    for (const body of bodies) expect(heldOf([comment(body)], [], 'ai-sdlc').size).toBe(0);
+    expect(heldOf([comment(`POLISH until=x\n${line}`)], [], 'ai-sdlc').size).toBe(1);
+  });
 });

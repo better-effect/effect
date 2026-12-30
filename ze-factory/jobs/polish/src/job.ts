@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { processLayoutOf } from '@better-effect/tools-process-docs';
+import { traceText } from '@better-effect/zf-job-contract';
 import type {
   JobFault,
   JobPass,
@@ -10,6 +11,7 @@ import type {
 } from '@better-effect/zf-job-contract';
 import { DAY_MS, GitError, HOUR_MS, attempt, isoOf } from '@better-effect/zf-model';
 import type { BoardIssue, TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { parseMarker } from '@better-effect/zf-process-rules';
 import { entriesOf } from './entries.ts';
 import type { PathEntry } from './entries.ts';
 import { optionProblems, optionsOf } from './options.ts';
@@ -32,6 +34,31 @@ const BATCH = 10;
 interface Items {
   readonly entries: readonly PathEntry[];
   readonly unread: number;
+  readonly unreadNotes: number;
+}
+
+interface IssueNotes {
+  readonly issue: number;
+  readonly comments: readonly TrackerComment[];
+  readonly since: string;
+}
+
+function notesOf(ports: JobPassPorts, notes: IssueNotes): Op<Omit<Items, 'unread'>> {
+  return op('polish-notes')(async (ctx) => {
+    const { issue, comments, since } = notes;
+    const entries: PathEntry[] = [];
+    let unreadNotes = 0;
+    for (const note of comments) {
+      const isOld = Date.parse(note.createdAt) < Date.parse(since);
+      if (isOld || parseMarker(note)?.kind !== 'trace') continue;
+      const body = await ctx.use(traceText(ports, note));
+      const text = { ...note, body: body ?? '' };
+      if (parseMarker(text)?.kind === 'trace')
+        entries.push(...entriesOf(text, issue, ports.setup.config.processFolder));
+      else unreadNotes += 1;
+    }
+    return { entries, unreadNotes };
+  });
 }
 
 function batchOf(
@@ -44,21 +71,22 @@ function batchOf(
     const held = tracker.heldItems && (await ctx.use(tracker.heldItems(numbers)));
     const entries: PathEntry[] = [];
     let unread = 0;
-    for (const number of numbers) {
-      let comments = held?.get(number)?.comments;
+    let unreadNotes = 0;
+    for (const issue of numbers) {
+      let comments = held?.get(issue)?.comments;
       if (comments === undefined) {
-        const alone = await ctx.use(attempt(tracker.comments(number, since)));
+        const alone = await ctx.use(attempt(tracker.comments(issue, since)));
         comments = alone.kind === 'ok' ? alone.value : undefined;
       }
-      if (comments === undefined) unread += 1;
-      else
-        entries.push(
-          ...comments.flatMap((comment) =>
-            entriesOf(comment, number, ports.setup.config.processFolder),
-          ),
-        );
+      if (comments === undefined) {
+        unread += 1;
+        continue;
+      }
+      const notes = await ctx.use(notesOf(ports, { issue, comments, since }));
+      entries.push(...notes.entries);
+      unreadNotes += notes.unreadNotes;
     }
-    return { entries, unread };
+    return { entries, unread, unreadNotes };
   });
 }
 
@@ -71,13 +99,17 @@ function itemsOf(
     const { numbers, since } = input;
     const entries: PathEntry[] = [];
     let unread = 0;
+    let unreadNotes = 0;
     for (let at = 0; at < numbers.length; at += BATCH) {
-      if (!pass.mayGoOn()) return { entries, unread: unread + numbers.length - at };
+      if (!pass.mayGoOn()) {
+        return { entries, unread: unread + numbers.length - at, unreadNotes };
+      }
       const batch = await ctx.use(batchOf(ports, numbers.slice(at, at + BATCH), since));
       entries.push(...batch.entries);
       unread += batch.unread;
+      unreadNotes += batch.unreadNotes;
     }
-    return { entries, unread };
+    return { entries, unread, unreadNotes };
   });
 }
 
@@ -116,7 +148,10 @@ function polishIssueOf(issues: readonly BoardIssue[]): number | undefined {
 }
 
 function changedNumbers(issues: readonly BoardIssue[], from: number): readonly number[] {
-  const at = ({ updatedAt }: BoardIssue): number => Date.parse(updatedAt ?? '');
+  const at = ({ updatedAt }: BoardIssue): number => {
+    const time = Date.parse(updatedAt ?? '');
+    return Number.isNaN(time) ? from : time;
+  };
   return issues
     .filter((issue) => at(issue) >= from)
     .toSorted((a, b) => at(b) - at(a))
@@ -157,10 +192,9 @@ interface Picked {
   readonly read: readonly ReadPage[];
 }
 
-function pickedOf(ports: JobPassPorts, seen: Seen): Op<Picked, JobFault> {
+function pickedOf(reads: ProcessReads, seen: Seen): Op<Picked, JobFault> {
   return op<{ errors: JobFault }>('polish-pick')(async (ctx) => {
     const { now, options, past, markers, items } = seen;
-    const reads = await ctx.use(baseOf(ports));
     const holds = heldOf(markers, past.read, reads.layout.folder);
     const windowDays = Math.ceil(options.windowHours / 24);
     const goneSince = now - (options.windowHours + 24) * HOUR_MS;
@@ -204,9 +238,10 @@ function unlisted({ past, markers }: Seen, folder: string): number {
 }
 
 function countsOf(seen: Seen, { gone }: PageList, folder: string): readonly string[] {
-  const { entries, unread } = seen.items;
+  const { entries, unread, unreadNotes } = seen.items;
   return [
     ...counted(unread, 'issue not read', 'issues not read'),
+    ...counted(unreadNotes, 'note not read', 'notes not read'),
     ...counted(gone.length, 'page gone', 'pages gone'),
     ...counted(unlisted(seen, folder), 'page with no line', 'pages with no line'),
     ...counted(
@@ -217,16 +252,23 @@ function countsOf(seen: Seen, { gone }: PageList, folder: string): readonly stri
   ];
 }
 
+function waitTextOf({ waitingFixes, rest }: PageList): readonly string[] {
+  const [oldest = ''] = waitingFixes;
+  return [
+    `${String(waitingFixes.length)} fixes wait for a person to merge them, so no session starts`,
+    `the oldest is the fix of ${oldest}`,
+    ...counted(rest, 'page waits behind them', 'pages wait behind them'),
+  ];
+}
+
 function planOf(seen: Seen, list: PageList, folder: string): PassPlan {
   const { now, options, issue } = seen;
   const counts = countsOf(seen, list, folder);
   const { take, rest, waitingFixes } = list;
   if (take.length === 0) {
     const why =
-      waitingFixes.length >= options.waitingFixes
-        ? `${String(waitingFixes.length)} fixes wait for a person, so no session starts`
-        : 'no page to polish';
-    return { kind: 'done', summary: [why, ...counts].join('; ') };
+      waitingFixes.length >= options.waitingFixes ? waitTextOf(list) : ['no page to polish'];
+    return { kind: 'done', summary: [...why, ...counts].join('; ') };
   }
   const value = {
     version: 1,
@@ -250,8 +292,9 @@ function planOf(seen: Seen, list: PageList, folder: string): PassPlan {
 
 function polishPass(ports: JobPassPorts, pass: JobPass): Op<PassPlan, JobFault> {
   return op<{ errors: JobFault }>('polish-pass')(async (ctx) => {
+    const reads = await ctx.use(baseOf(ports));
     const seen = await ctx.use(seenBy(ports, pass));
-    const { list, read } = await ctx.use(pickedOf(ports, seen));
+    const { list, read } = await ctx.use(pickedOf(reads, seen));
     const plan = planOf(seen, list, ports.setup.config.processFolder);
     const sent =
       plan.kind === 'done'

@@ -14,10 +14,12 @@ export interface PathEntry {
 
 const ENTRY: Readonly<RegExp> = Object.freeze(/^(guess|search|stop) in (.+?): (.+)$/u);
 const PAGE: Readonly<RegExp> = Object.freeze(/^[\w./-]{1,200}$/u);
+const ORDER_OF_ROUND: Readonly<RegExp> = Object.freeze(/^work-order-\d+\.md$/u);
 const AFTER_ENTRIES = 'self-check:';
 
 export function pageOf(name: string, folder: string): string | undefined {
   const page = name.startsWith(`${folder}/`) ? name.slice(folder.length + 1) : name;
+  if (ORDER_OF_ROUND.test(page)) return 'work-order.md';
   return PAGE.test(page) && !page.split('/').includes('..') ? page : undefined;
 }
 

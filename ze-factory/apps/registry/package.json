@@ -25,6 +25,7 @@
     "@better-effect/zf-job-contract": "workspace:*",
     "@better-effect/zf-job-main-care": "workspace:*",
     "@better-effect/zf-job-polish": "workspace:*",
+    "@better-effect/zf-job-pr-care": "workspace:*",
     "@better-effect/zf-job-triage": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-session-host-contract": "workspace:*",
