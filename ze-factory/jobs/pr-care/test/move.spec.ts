@@ -243,6 +243,7 @@ describe('the move that the table gives for a broken PR: unit tests generated fr
       ['docs/old.md', 'ai-sdlc/tasks/new.md'],
       ['AGENTS.md'],
       ['CLAUDE.md'],
+      ['README.md'],
       ['.claude/settings.json'],
       ['.gemini/config.yaml'],
     ];
