@@ -47,10 +47,10 @@ const completing = (value: string): string =>
 const generating = (...statements: string[]): string =>
   resolverOf(`(${LIST}) => Effect.gen(function* () { ${statements.join(' ')} })`);
 
-const rewritten = (name: string, code: string, output: string): InvalidCase => ({
+const rewritten = (name: string, code: string, output: string, count = 1): InvalidCase => ({
   name,
   code,
-  errors: [report('autoBatch')],
+  errors: Array.from({ length: count }, () => report('autoBatch')),
   output,
 });
 
@@ -107,6 +107,7 @@ const rewrites: InvalidCase[] = [
       `const Posts = RequestResolver.makeBatched((requests: GetPost[]) => ${EACH});`,
     ),
     file(`const Users = ${emitted()};`, `const Posts = ${emitted({ type: 'GetPost' })};`),
+    2,
   ),
   simple(
     '[MRS-03] a stated concurrency stays and discard goes',
@@ -140,6 +141,7 @@ const rewrites: InvalidCase[] = [
     '[MRS-08] a resolver that is exported by a specifier or a declaration is rewritten',
     file(USERS, 'export { Users };', `export const Posts = ${MADE};`),
     file(`const Users = ${emitted()};`, 'export { Users };', `export const Posts = ${emitted()};`),
+    2,
   ),
   rewritten(
     '[MRS-09] the names run and batch of the file get aliases',
@@ -412,6 +414,10 @@ const reports: InvalidCase[] = [
     file(`const Users = RequestResolver.batchN(${MADE}, 1.5);`),
   ),
   reported('[MRS-66] an async loader is reported', file(resolverOf(`async (${LIST}) => ${EACH}`))),
+  reported(
+    '[MRS-67] a statement after the loop in the generator is reported',
+    file(generating(`yield* ${EACH};`, 'yield* audit(requests);')),
+  ),
 ];
 
 const rule = rules['migrate-cache'];
